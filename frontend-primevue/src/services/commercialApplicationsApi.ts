@@ -5,12 +5,13 @@ import { api } from "@/services/api";
 export interface CommercialApp {
   id: number;
   client_customer_code: string;
+  policy_id: number | null;
   application_type: string;
   application_type_id: number | null;
   template_id: number | null;
   enabled_components: string[] | null;
   enabled_coverages: string[] | null;
-  status: "draft" | "completed" | "submitted";
+  status: "draft" | "completed" | "submitted" | "bound";
   generated_document_id: number | null;
   created_by: string | null;
   created_at: string;
@@ -49,6 +50,7 @@ interface ClientListResponse {
 export interface CreateCommercialAppPayload {
   client_customer_code: string;
   application_type_id: number;
+  policy_id?: number;
   form_data?: Record<string, any>;
   created_by?: string;
   status?: "draft";
@@ -56,8 +58,23 @@ export interface CreateCommercialAppPayload {
 
 export interface UpdateCommercialAppPayload {
   form_data?: Record<string, any>;
-  status?: "draft" | "completed" | "submitted";
+  form_data_mode?: "merge" | "replace";
+  status?: "draft" | "completed" | "submitted" | "bound";
   application_type_id?: number;
+}
+
+export interface BindCommercialAppPayload {
+  insurance_company_id?: number;
+  line_of_business_id?: number;
+  commission_agreement_id?: number;
+  billing_type?: string;
+  premium?: number | null;
+  start_date?: string;
+  expiry_date?: string;
+  transaction_date?: string;
+  statement_month?: string;
+  notes?: string;
+  named_insured_ids?: number[];
 }
 
 // ─── API functions ────────────────────────────────────────────────────────────
@@ -79,6 +96,25 @@ export const commercialApplicationsApi = {
   /** Get all commercial applications for a specific client. */
   listByClient(clientCode: string) {
     return api.get<ClientListResponse>(`/accounts/${clientCode}/commercial-applications`);
+  },
+
+  /** Get the application linked to a quote Policy (1:1), or null if none exists yet. */
+  getByPolicy(policyId: number) {
+    return api
+      .get<{ success: boolean; data: CommercialAppDetail | null }>(
+        `/policies/${policyId}/commercial-application`,
+      )
+      .then((r) => r.data.data);
+  },
+
+  /** Convert a commercial quote Policy into an active issued policy. */
+  bind(policyId: number, payload: BindCommercialAppPayload) {
+    return api
+      .post<{ success: boolean; data: CommercialAppDetail }>(
+        `/policies/${policyId}/commercial-application/bind`,
+        payload,
+      )
+      .then((r) => r.data.data);
   },
 
   /** Get a single application with form_data. Pass includeDocument=true to embed document metadata. */

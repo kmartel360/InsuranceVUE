@@ -73,6 +73,19 @@ async function onCoverage(q: Policy) {
     router.push({ path: `/home-policy/${q.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
     return;
   }
+  const isCommercial =
+    q.lob_coverage_type === "commercial" ||
+    lobName.includes("commercial") ||
+    lobName.includes("liability");
+  if (isCommercial) {
+    // Legacy policies with existing flat CommercialCoverage data keep using the
+    // old page; everything else (including brand-new quotes) uses the wizard.
+    if (!q.has_commercial_coverage || q.commercial_application_id) {
+      tabStore.pendingNewTab = true;
+      router.push({ path: `/commercial-application/policy/${q.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
+      return;
+    }
+  }
   openCoverageTab({ name: "commercial-coverage", params: { policyId: q.id } });
 }
 

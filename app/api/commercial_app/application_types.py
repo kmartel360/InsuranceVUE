@@ -66,6 +66,68 @@ def get_application_type_by_code(code):
     return jsonify(schema.dump(app_type))
 
 
+@commercial_app_bp.route('/application-types/<int:id>/full-config', methods=['GET'])
+def get_application_type_full_config(id):
+    """Return every wizard step's components in a single response.
+
+    Replaces the per-step N+1 pattern where the wizard page fired one
+    GET /components/<id>/components per step on every page load. Response is
+    keyed by step id so the wizard can look up each step's components in O(1).
+    """
+    app_type = models.ApplicationType.query.get_or_404(id)
+    wizard_config = app_type.wizard_config or {}
+    step_ids = [s.get('step_id') for s in wizard_config.get('steps', []) if s.get('step_id')]
+
+    if not step_ids:
+        return jsonify({'application_type_id': id, 'steps': {}})
+
+    steps = models.WizardStep.query.filter(models.WizardStep.id.in_(step_ids)).all()
+    steps_by_id = {s.id: s for s in steps}
+
+    # Single query for every link across all requested steps, instead of one
+    # query per step.
+    links = (
+        models.StepComponents.query
+        .filter(models.StepComponents.wizard_step_id.in_(step_ids))
+        .order_by(models.StepComponents.order_position)
+        .all()
+    )
+    component_ids = {link.form_component_id for link in links}
+    components_by_id = {
+        c.id: c for c in models.FormComponent.query.filter(models.FormComponent.id.in_(component_ids)).all()
+    } if component_ids else {}
+
+    links_by_step: dict[int, list] = {}
+    for link in links:
+        links_by_step.setdefault(link.wizard_step_id, []).append(link)
+
+    schema = FormComponentSchema()
+    result = {}
+    for step_id in step_ids:
+        step = steps_by_id.get(step_id)
+        if not step:
+            continue
+        components = []
+        for link in links_by_step.get(step_id, []):
+            child = components_by_id.get(link.form_component_id)
+            if not child:
+                continue
+            section_data = schema.dump(child)
+            section_data['component_id'] = child.id
+            section_data['order_position'] = link.order_position
+            section_data['is_required'] = link.is_required
+            section_data['conditional_logic'] = link.conditional_logic
+            components.append(section_data)
+        result[str(step_id)] = {
+            'section_id': step.id,
+            'section_code': step.code,
+            'section_name': step.name,
+            'components': components,
+        }
+
+    return jsonify({'application_type_id': id, 'steps': result})
+
+
 @commercial_app_bp.route('/application-types', methods=['POST'])
 def create_application_type():
     """Create new application type with optional template file upload."""
@@ -107,6 +169,7 @@ def create_application_type():
                 description=description,
                 category=category or None,
                 enabled_components=enabled_components,
+                wizard_config={"steps": []},
                 is_active=True
             )
             
@@ -173,6 +236,10 @@ def create_application_type():
             # JSON request (no file upload)
             schema = ApplicationTypeSchema()
             app_type = schema.load(request.get_json())
+            if not app_type.wizard_config:
+                app_type.wizard_config = {"steps": []}
+            if app_type.enabled_components is None:
+                app_type.enabled_components = []
             db.session.add(app_type)
             db.session.commit()
             return jsonify(schema.dump(app_type)), 201

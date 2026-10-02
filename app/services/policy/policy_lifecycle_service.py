@@ -130,6 +130,12 @@ class PolicyLifecycleService:
                 auto_policy.policy_status = 'active'
                 db.session.flush()
 
+        # Same sync for the linked CommercialApplication (new commercial quote flow).
+        commercial_app = models.CommercialApplication.query.filter_by(policy_id=policy.id).first()
+        if commercial_app and commercial_app.status != 'bound':
+            commercial_app.status = 'bound'
+            db.session.flush()
+
         _uid = current_user.id if current_user else policy.writing_user_id
 
         # Find the pre-existing NBS event (created when quote was saved)

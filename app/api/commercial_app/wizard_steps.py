@@ -206,8 +206,6 @@ def unlink_section_from_component(component_id, section_id):
     db.session.delete(link)
     db.session.commit()
     return jsonify({'message': 'Section unlinked successfully'})
-    
-    return jsonify({'message': 'Component unlinked successfully'})
 
 
 # ============================================================================

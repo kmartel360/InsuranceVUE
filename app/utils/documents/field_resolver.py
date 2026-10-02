@@ -16,7 +16,7 @@ from models import (
     Client, Policy, AdditionalInterest, InsuranceCompany,
     CommercialCoverage, LineOfBusiness, User,
     AutoCoverage, HomePolicyDetail, AccountMember, AccountMemberLink,
-    AutoPolicy, AutoVehicle,
+    AutoPolicy, AutoVehicle, CommercialApplication,
 )
 
 # Maximum number of vehicle slots exposed to templates
@@ -145,6 +145,32 @@ def vehicles_for_policy(policy_id: int) -> List[dict]:
     return (ac.vehicles or []) if ac else []
 
 
+def commercial_application_fields_for_policy(policy_id: int) -> dict:
+    """Return a flat dict bridging a policy's CommercialApplication into the
+    general document-template system (field_resolver's 'commercial_application'
+    table). Flattens form_data one level (section_code.field_name -> value) plus
+    a few scalar fields, so templates can reference arbitrary wizard answers
+    without needing a per-ApplicationType field catalog.
+    """
+    app = CommercialApplication.query.filter_by(policy_id=policy_id).first()
+    if not app:
+        return {}
+
+    flat = {
+        'status': app.status,
+        'application_type': app.application_type,
+        'application_type_name': app.app_type.name if app.app_type else None,
+        'submitted_at': app.submitted_at.isoformat() if app.submitted_at else None,
+    }
+    for section_code, section_data in (app.form_data or {}).items():
+        if isinstance(section_data, dict):
+            for field_name, value in section_data.items():
+                flat[f'{section_code}.{field_name}'] = value
+        else:
+            flat[section_code] = section_data
+    return flat
+
+
 class FieldResolver:
     """Resolves database field values for template variables."""
     
@@ -163,6 +189,9 @@ class FieldResolver:
         # legacy JSON-blob predecessor, has been removed).
         'home_coverage': HomePolicyDetail,
         'auto_coverage': AutoCoverage,
+        # Bridges to the commercial quote wizard's arbitrary form_data JSON —
+        # see commercial_application_fields_for_policy() for the flattening.
+        'commercial_application': CommercialApplication,
         # Vehicle slot pseudo-tables (auto_vehicle_1 … auto_vehicle_8)
         **{f'auto_vehicle_{n}': AutoCoverage for n in range(1, _MAX_VEHICLES + 1)},
         # User-selected vehicle slots — index resolved at generation time
@@ -370,6 +399,17 @@ class FieldResolver:
             if not ac:
                 return ""
             return FieldResolver._get_nested_value(ac, field_path)
+
+        elif table_name == 'commercial_application':
+            if not policy_id:
+                raise ValueError("policy_id required to resolve commercial_application fields")
+            # Flattened dict already uses 'section.field' as a single key (not a
+            # nested path) — direct lookup, not _resolve_from_dict's dot-walker.
+            flat = commercial_application_fields_for_policy(policy_id)
+            value = flat.get(field_path)
+            if isinstance(value, bool):
+                return 'Yes' if value else 'No'
+            return value if value is not None else ""
 
         elif table_name.startswith('auto_vehicle_selected_'):
             # Slot is the user's selection order (1-based), resolved via selected_vehicle_indices
@@ -750,6 +790,12 @@ class FieldResolver:
                 'description': 'Auto policy-level fields (not vehicle-specific)',
                 'requires': ['policy_id']
             },
+            {
+                'name': 'commercial_application',
+                'label': 'Commercial Application',
+                'description': 'Commercial quote wizard answers (field paths are "section_code.field_name")',
+                'requires': ['policy_id']
+            },
             *[
                 {
                     'name': f'auto_vehicle_{n}',
@@ -795,6 +841,17 @@ class FieldResolver:
 
         if table_name.startswith('auto_vehicle_selected_') or table_name.startswith('auto_vehicle_'):
             return [{**f, 'nullable': True, 'is_json': True} for f in catalog.get('auto_vehicle', [])]
+
+        if table_name == 'commercial_application':
+            # Field set is dynamic per ApplicationType (arbitrary wizard sections) —
+            # only the fixed scalar fields are enumerable here. Any 'section_code.field_name'
+            # path also resolves (see commercial_application_fields_for_policy()).
+            return [
+                {'name': 'status', 'label': 'Status', 'type': 'String', 'nullable': True, 'is_json': True},
+                {'name': 'application_type', 'label': 'Application Type (code)', 'type': 'String', 'nullable': True, 'is_json': True},
+                {'name': 'application_type_name', 'label': 'Application Type (name)', 'type': 'String', 'nullable': True, 'is_json': True},
+                {'name': 'submitted_at', 'label': 'Submitted At', 'type': 'String', 'nullable': True, 'is_json': True},
+            ]
 
         # ORM-backed tables (including home_coverage -> HomePolicyDetail) — introspect columns, filter noise
         model = FieldResolver.TABLE_MODEL_MAP[table_name]
@@ -856,6 +913,14 @@ class FieldResolver:
             if field_path not in known:
                 return False, f"Field '{field_path}' not found for commercial_coverage"
             return True, None
+
+        if table_name == 'commercial_application':
+            known = {'status', 'application_type', 'application_type_name', 'submitted_at'}
+            # 'section_code.field_name' paths are valid but not statically
+            # enumerable (field set is dynamic per ApplicationType).
+            if field_path in known or '.' in field_path:
+                return True, None
+            return False, f"Field '{field_path}' not found for commercial_application"
 
         # ORM-backed tables: validate against visible columns + virtuals
         model = FieldResolver.TABLE_MODEL_MAP[table_name]

@@ -2372,7 +2372,7 @@ class ApplicationType(db.Model):
     template_id = db.Column(db.Integer, db.ForeignKey("commapp_document_templates.id"), nullable=True)
     
     # Wizard step configuration
-    enabled_components = db.Column(db.JSON, nullable=False)  # List of WizardStep IDs (not codes)
+    enabled_components = db.Column(db.JSON, nullable=False)  # List of FormComponent IDs, enabled order
     required_components = db.Column(db.JSON)  # WizardStep IDs that must be completed
     optional_components = db.Column(db.JSON)  # WizardStep IDs that can be skipped
     
@@ -2410,6 +2410,17 @@ class CommercialApplication(db.Model):
         nullable=False,
         index=True
     )
+
+    # Link to the quote/policy this application IS (1:1) — every new application
+    # gets one immediately on creation, mirroring HomePolicyDetail.policy_id.
+    # Nullable only for pre-existing rows that predate this column.
+    policy_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy.id", ondelete="CASCADE"),
+        nullable=True,
+        unique=True,
+        index=True,
+    )
     
     # Application metadata (LEGACY - kept for backward compatibility)
     application_type = db.Column(db.String(50), nullable=False, index=True)
@@ -2444,6 +2455,7 @@ class CommercialApplication(db.Model):
     
     # Relationships
     client = db.relationship("Account", backref=sa_backref("commercial_applications", passive_deletes=True))
+    policy = db.relationship("Policy", backref=db.backref("commercial_application", uselist=False, cascade="all, delete-orphan"))
     document = db.relationship("Document", foreign_keys=[generated_document_id])
     app_type = db.relationship("ApplicationType", foreign_keys=[application_type_id], backref="applications")
     template = db.relationship("CommAppDocumentTemplate", foreign_keys=[template_id])
@@ -2457,6 +2469,7 @@ class CommercialApplication(db.Model):
             'id': self.id,
             'client_customer_code': self.client_customer_code,
             'client_name': self.client.name if self.client else None,
+            'policy_id': self.policy_id,
             'application_type': self.application_type,
             'application_type_id': self.application_type_id,
             'template_id': self.template_id,

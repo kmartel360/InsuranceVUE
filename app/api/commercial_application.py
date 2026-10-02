@@ -4,8 +4,10 @@ Commercial Application API endpoints
 from flask import jsonify, request
 from app.extensions import db
 from app.utils.settings_service import SettingsService
+from app.api.utils import require_auth
+from app.auth import get_current_user
 from . import api_bp
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 import traceback
 import models
@@ -23,6 +25,9 @@ def get_commercial_applications():
     - limit: Number of results (default 50)
     - offset: Pagination offset
     """
+    err = require_auth()
+    if err:
+        return err
     client_code = request.args.get('client_code')
     status = request.args.get('status')
     application_type = request.args.get('application_type')
@@ -56,9 +61,77 @@ def get_commercial_applications():
 @api_bp.route('/commercial-applications/<int:id>', methods=['GET'])
 def get_commercial_application(id):
     """Get a single commercial application by ID."""
+    err = require_auth()
+    if err:
+        return err
     include_document = request.args.get('include_document', 'false').lower() == 'true'
     application = models.CommercialApplication.query.get_or_404(id)
     return jsonify(application.to_dict(include_form_data=True, include_document=include_document))
+
+
+@api_bp.route('/policies/<int:policy_id>/commercial-application', methods=['GET'])
+def get_commercial_application_by_policy(policy_id):
+    """Get the CommercialApplication linked to a main Policy record, or null if none."""
+    err = require_auth()
+    if err:
+        return err
+    models.Policy.query.get_or_404(policy_id)
+    application = models.CommercialApplication.query.filter_by(policy_id=policy_id).first()
+    return jsonify({'success': True, 'data': application.to_dict(include_form_data=True) if application else None})
+
+
+@api_bp.route('/policies/<int:policy_id>/commercial-application/bind', methods=['POST'])
+def bind_commercial_application(policy_id):
+    """Convert a commercial quote Policy into an active issued policy.
+
+    Mirrors Auto's /auto-policy/<id>/bind and Home's /home-policy/<id>/bind —
+    the detailed wizard form_data already carries over automatically (it IS
+    the quote), this just confirms/overrides a few policy-level fields and
+    runs the standard issue lifecycle (NBS event, commission calc).
+    """
+    err = require_auth()
+    if err:
+        return err
+    p = models.Policy.query.get_or_404(policy_id)
+    application = models.CommercialApplication.query.filter_by(policy_id=policy_id).first()
+    if not application:
+        return jsonify({'success': False, 'error': 'No commercial application linked to this policy'}), 404
+    if p.issued_at is not None:
+        return jsonify({'success': False, 'error': 'Policy is not a quote'}), 400
+
+    data = request.get_json() or {}
+    current_user = get_current_user()
+
+    for field in ('insurance_company_id', 'line_of_business_id', 'commission_agreement_id', 'billing_type'):
+        if data.get(field) is not None:
+            setattr(p, field, data[field])
+
+    for date_field in ('start_date', 'expiry_date'):
+        if data.get(date_field):
+            setattr(p, date_field, date.fromisoformat(data[date_field]))
+
+    if data.get('premium') is not None:
+        p.premium = data['premium']
+        p.latest_premium = data['premium']
+
+    for mid in (data.get('named_insured_ids') or []):
+        if not models.PolicyInsured.query.filter_by(policy_id=p.id, member_id=mid).first():
+            db.session.add(models.PolicyInsured(policy_id=p.id, member_id=mid, role='named_insured'))
+
+    db.session.flush()
+
+    from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
+    try:
+        PolicyLifecycleService.issue(p, data, current_user)
+    except PolicyLifecycleError as exc:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(exc)}), 400
+    except Exception:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': 'An unexpected error occurred while issuing the policy'}), 500
+
+    db.session.commit()
+    return jsonify({'success': True, 'data': application.to_dict(include_form_data=True)})
 
 
 @api_bp.route('/commercial-applications', methods=['POST'])
@@ -73,7 +146,12 @@ def create_commercial_application():
     Optional fields:
     - form_data: Initial form data (default: {})
     - created_by: User who created it
+    - policy_id: Link to an existing quote Policy (1:1) — set when the
+      application is created from the commercial quote-creation flow
     """
+    err = require_auth()
+    if err:
+        return err
     data = request.get_json()
     
     if not data:
@@ -94,10 +172,19 @@ def create_commercial_application():
     app_type = models.ApplicationType.query.get(data['application_type_id'])
     if not app_type:
         return jsonify({'error': f'Application type {data["application_type_id"]} not found'}), 404
+
+    policy_id = data.get('policy_id')
+    if policy_id is not None:
+        policy = models.Policy.query.get(policy_id)
+        if not policy:
+            return jsonify({'error': f'Policy {policy_id} not found'}), 404
+        if models.CommercialApplication.query.filter_by(policy_id=policy_id).first():
+            return jsonify({'error': f'Policy {policy_id} already has a linked commercial application'}), 409
     
     # Create application
     application = models.CommercialApplication(
         client_customer_code=data['client_customer_code'],
+        policy_id=policy_id,
         application_type=app_type.code,
         application_type_id=data['application_type_id'],
         form_data=data.get('form_data', {}),
@@ -117,32 +204,50 @@ def update_commercial_application(id):
     Update a commercial application.
     
     Updateable fields:
-    - form_data: Form data (merged with existing)
+    - form_data: Form data (deep-merged with existing by default)
+    - form_data_mode: 'merge' (default) or 'replace' — 'replace' wholesale
+      overwrites form_data instead of merging, so a field can be cleared/removed
     - status: Application status
     - application_type: Application type (legacy - contractor_with_location or contractor_no_location)
     - application_type_id: Application type ID (new modular system)
     """
+    err = require_auth()
+    if err:
+        return err
     application = models.CommercialApplication.query.get_or_404(id)
     data = request.get_json()
     
     if not data:
         return jsonify({'error': 'No data provided'}), 400
     
-    # Update form_data (merge with existing)
+    # Update form_data (merge with existing, unless form_data_mode == 'replace')
     if 'form_data' in data:
-        existing_data = application.form_data or {}
-        
-        # Deep merge - update nested dictionaries
-        for key, value in data['form_data'].items():
-            if isinstance(value, dict) and key in existing_data and isinstance(existing_data[key], dict):
-                existing_data[key].update(value)
-            else:
-                existing_data[key] = value
-        
-        # Flag as modified for SQLAlchemy to detect the change
         from sqlalchemy.orm.attributes import flag_modified
+
+        if data.get('form_data_mode') == 'replace':
+            existing_data = data['form_data'] or {}
+        else:
+            existing_data = application.form_data or {}
+            # Deep merge - update nested dictionaries
+            for key, value in data['form_data'].items():
+                if isinstance(value, dict) and key in existing_data and isinstance(existing_data[key], dict):
+                    existing_data[key].update(value)
+                else:
+                    existing_data[key] = value
+
         application.form_data = existing_data
         flag_modified(application, 'form_data')
+
+        # Track which sections actually have data filled in — surfaced for
+        # coverage review/reporting. No distinct "coverage" concept exists
+        # anymore (the hardcoded CoverageStep was retired in favour of plain
+        # FormComponent sections), so enabled_coverages mirrors enabled_components.
+        filled_sections = sorted(
+            key for key, value in existing_data.items()
+            if value not in (None, '', [], {}, False)
+        )
+        application.enabled_components = filled_sections
+        application.enabled_coverages = filled_sections
     
     # Update application_type_id if provided (new modular system)
     if 'application_type_id' in data:
@@ -179,6 +284,9 @@ def update_commercial_application(id):
 @api_bp.route('/commercial-applications/<int:id>', methods=['DELETE'])
 def delete_commercial_application(id):
     """Delete a commercial application."""
+    err = require_auth()
+    if err:
+        return err
     application = models.CommercialApplication.query.get_or_404(id)
     
     db.session.delete(application)
@@ -190,6 +298,9 @@ def delete_commercial_application(id):
 @api_bp.route('/commercial-applications/<int:id>/duplicate', methods=['POST'])
 def duplicate_commercial_application(id):
     """Create a copy of an existing application."""
+    err = require_auth()
+    if err:
+        return err
     original = models.CommercialApplication.query.get_or_404(id)
     
     # Create new application with copied data
@@ -211,6 +322,9 @@ def duplicate_commercial_application(id):
 @api_bp.route('/commercial-applications/<int:id>/debug-fields', methods=['GET'])
 def debug_commercial_application_fields(id):
     """Return form_data structure and built replacements — for debugging missing fields."""
+    err = require_auth()
+    if err:
+        return err
     from app.services.document_generator import CommercialApplicationGenerator
     application = models.CommercialApplication.query.get_or_404(id)
     generator = CommercialApplicationGenerator()
@@ -227,6 +341,9 @@ def debug_commercial_application_fields(id):
 @api_bp.route('/commercial-applications/<int:id>/generate', methods=['POST'])
 def generate_commercial_application_document(id):
     """Generate a filled Word document from the application data."""
+    err = require_auth()
+    if err:
+        return err
     from app.services.document_generator import CommercialApplicationGenerator
     
     application = models.CommercialApplication.query.get_or_404(id)
@@ -282,6 +399,9 @@ def generate_commercial_application_document(id):
 @api_bp.route('/accounts/<customer_code>/commercial-applications', methods=['GET'])
 def get_client_commercial_applications(customer_code):
     """Get all commercial applications for a specific client."""
+    err = require_auth()
+    if err:
+        return err
     # Verify client exists
     client = models.Account.query.get_or_404(customer_code)
     
@@ -298,6 +418,9 @@ def get_client_commercial_applications(customer_code):
 @api_bp.route('/commercial-applications/<int:id>/download', methods=['GET'])
 def download_commercial_application_document(id):
     """Download the generated document for a commercial application."""
+    err = require_auth()
+    if err:
+        return err
     from flask import send_file
     from pathlib import Path
     

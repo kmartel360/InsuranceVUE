@@ -106,6 +106,9 @@ const props = defineProps<{
   enabledCoverages?: string[] | null;
   /** When provided, only render components whose IDs appear in this list (in the given order). */
   onlyComponentIds?: number[];
+  /** Pre-fetched components for this step (from a batched full-config call) —
+   * skips this component's own GET /components/<id>/components round-trip. */
+  preloadedComponents?: FormComponent[];
 }>();
 
 const emit = defineEmits<{
@@ -123,13 +126,11 @@ async function loadSections(): Promise<void> {
   if (!props.stepConfig.id) return;
   loading.value = true;
   try {
-    // The /components/{stepId}/components endpoint already returns full FormComponent
-    // data (serialized by FormComponentSchema), including field_schema.
-    // No need for a second round of individual getSectionLibraryItem calls.
-    const { data: listResp } = await commercialWizardApi.getSectionComponents(
-      props.stepConfig.id,
-    );
-    const rawComponents = listResp.components ?? [];
+    // Pre-fetched by the parent (batched full-config call) — skip the round-trip.
+    const rawComponents = props.preloadedComponents
+      ? props.preloadedComponents
+      : ((await commercialWizardApi.getSectionComponents(props.stepConfig.id)).data.components ??
+        []);
 
     if (rawComponents.length === 0) {
       sections.value = [];
@@ -171,5 +172,6 @@ async function loadSections(): Promise<void> {
 }
 
 watch(() => props.stepConfig.id, loadSections);
+watch(() => props.preloadedComponents, loadSections);
 onMounted(loadSections);
 </script>

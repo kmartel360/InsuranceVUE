@@ -219,6 +219,7 @@ class PolicySchema(ma.SQLAlchemySchema):
     billing_type = ma.auto_field()
 
     auto_policy_id = ma.auto_field(dump_only=True)
+    commercial_application_id = fields.Method('get_commercial_application_id', dump_only=True)
 
     # Optional nested events - only included when explicitly requested
     events = fields.Nested('PolicyEventSchema', many=True, dump_only=True)
@@ -278,6 +279,12 @@ class PolicySchema(ma.SQLAlchemySchema):
         if obj.line_of_business_rel:
             return obj.line_of_business_rel.coverage_type
         return None
+
+    def get_commercial_application_id(self, obj):
+        """Id of the linked CommercialApplication (new module), or None if this
+        policy only has the legacy flat CommercialCoverage."""
+        app = getattr(obj, 'commercial_application', None)
+        return app.id if app else None
 
 
 class PolicyEventSchema(ma.SQLAlchemySchema):
@@ -773,24 +780,6 @@ class SystemSettingsSchema(ma.SQLAlchemySchema):
     is_editable = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
-
-
-class CommercialApplicationSchema(ma.SQLAlchemySchema):
-    """Schema for CommercialApplication model - wizard-based commercial applications"""
-    class Meta:
-        model = models.CommercialApplication
-        load_instance = True
-
-    id = ma.auto_field(dump_only=True)
-    client_customer_code = ma.auto_field(required=True)
-    application_type = ma.auto_field(required=True, validate=validate.OneOf(['contractor_no_location', 'contractor_with_location', 'business_services']))
-    status = ma.auto_field(validate=validate.OneOf(['draft', 'completed', 'submitted', 'bound']))
-    form_data = fields.Raw(required=True)  # JSON field with 150-200 fields
-    generated_document_id = ma.auto_field()
-    created_by = ma.auto_field()
-    created_at = ma.auto_field(dump_only=True)
-    updated_at = ma.auto_field(dump_only=True)
-    submitted_at = ma.auto_field()
 
 
 class CommercialCoverageSchema(ma.SQLAlchemySchema):

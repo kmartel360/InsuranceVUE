@@ -194,6 +194,20 @@ interface GetSectionComponentsResponse {
   components: RawComponent[];
 }
 
+/** One step's pre-fetched component list, keyed by step id (string). Full
+ * FormComponentSchema shape (includes field_schema), same as getSectionComponents(). */
+export interface FullConfigStep {
+  section_id: number;
+  section_code: string;
+  section_name: string;
+  components: FormComponent[];
+}
+
+interface GetFullConfigResponse {
+  application_type_id: number;
+  steps: Record<string, FullConfigStep>;
+}
+
 // ─── Request payloads ──────────────────────────────────────────────────────────
 
 export interface UpdateApplicationTypePayload {
@@ -228,10 +242,28 @@ export const commercialWizardApi = {
     );
   },
 
+  /** All steps' components in one call — avoids the N+1 pattern of calling
+   * getSectionComponents() once per step on every wizard page load. */
+  getFullConfig(applicationTypeId: number) {
+    return api.get<GetFullConfigResponse>(
+      `/template-management/application-types/${applicationTypeId}/full-config`,
+    );
+  },
+
   createApplicationType(formData: FormData) {
     return api.post<ApplicationType>("/template-management/application-types", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     });
+  },
+
+  /** Validate complete form_data against every required section for this application type. */
+  validateApplication(applicationTypeId: number, formData: Record<string, any>) {
+    return api
+      .post<{ is_valid: boolean; errors_by_section: Record<string, string[]> }>(
+        `/template-management/validate/application/${applicationTypeId}`,
+        formData,
+      )
+      .then((r) => r.data);
   },
 
   updateApplicationType(id: number, data: UpdateApplicationTypePayload) {

@@ -101,12 +101,16 @@ class SectionProcessor:
             if conditional_logic and not self._evaluate_condition(conditional_logic, data):
                 continue
             
-            # Validate component fields
+            # Validate component fields — form_data is keyed by FormComponent
+            # code at the top level (e.g. form_data['broker_info'] = {...}),
+            # so each component's own fields must be validated against its
+            # own slice of data, not the whole section-level dict.
             field_schema = component.field_schema
-            component_errors = self._validate_component_fields(
+            component_data = data.get(component.code, {}) if isinstance(data, dict) else {}
+            component_errors = SectionProcessor._validate_component_fields(
                 component.code,
                 field_schema,
-                data,
+                component_data,
                 is_required
             )
             
@@ -114,8 +118,8 @@ class SectionProcessor:
         
         return len(errors) == 0, errors
     
+    @staticmethod
     def _validate_component_fields(
-        self,
         component_code: str,
         field_schema: Dict[str, Any],
         data: Dict[str, Any],
@@ -156,7 +160,7 @@ class SectionProcessor:
             
             # Type validation
             value = data[field_name]
-            type_error = self._validate_field_type(field_name, field_label, value, field_type)
+            type_error = SectionProcessor._validate_field_type(field_name, field_label, value, field_type)
             if type_error:
                 errors.append(type_error)
             
@@ -194,8 +198,8 @@ class SectionProcessor:
         
         return errors
     
+    @staticmethod
     def _validate_field_type(
-        self,
         field_name: str,
         field_label: str,
         value: Any,
@@ -514,20 +518,41 @@ class ApplicationProcessor:
         self.app_type = models.ApplicationType.query.get(application_type_id)
         if not self.app_type:
             raise ValueError(f"Application type with ID {application_type_id} not found")
-        
-        self.enabled_components = self.app_type.enabled_components or []
-        self.required_components = self.app_type.required_components or []
-        self.processors = {
-            section_code: SectionProcessor(section_code)
-            for section_code in self.enabled_components
-        }
+
+        # enabled_components holds FormComponent IDs (not WizardStep codes —
+        # see the doc comment on ApplicationType.enabled_components). Load the
+        # components directly rather than going through SectionProcessor,
+        # since form_data is keyed by FormComponent.code at the top level,
+        # not by WizardStep.
+        self.enabled_component_ids = self.app_type.enabled_components or []
+        self.components = {
+            c.id: c for c in models.FormComponent.query.filter(
+                models.FormComponent.id.in_(self.enabled_component_ids)
+            ).all()
+        } if self.enabled_component_ids else {}
+
+        # is_required comes from the step-component link (StepComponents.is_required)
+        # — a component is treated as required if it's required on ANY step it's
+        # linked to within this application type's wizard_config.
+        step_ids = [
+            s.get('step_id') for s in (self.app_type.wizard_config or {}).get('steps', [])
+            if s.get('step_id')
+        ]
+        self.required_component_ids: set = set()
+        if step_ids and self.components:
+            links = models.StepComponents.query.filter(
+                models.StepComponents.wizard_step_id.in_(step_ids),
+                models.StepComponents.form_component_id.in_(self.components.keys()),
+                models.StepComponents.is_required.is_(True),
+            ).all()
+            self.required_component_ids = {link.form_component_id for link in links}
     
     def validate_application(self, form_data: Dict[str, Any]) -> Tuple[bool, Dict[str, List[str]]]:
         """
         Validate complete application data.
         
         Args:
-            form_data: Complete form data with section keys
+            form_data: Complete form data, keyed by FormComponent.code at the top level
         
         Returns:
             Tuple of (is_valid, errors_by_section)
@@ -535,31 +560,30 @@ class ApplicationProcessor:
         Example:
             >>> processor = ApplicationProcessor(application_type_id=1)
             >>> form_data = {
-            ...     'business_info': {'broker_name': 'John', ...},
+            ...     'broker_info': {'broker_name': 'John', ...},
             ...     'operations': {'revenue_breakdown': [...], ...}
             ... }
             >>> is_valid, errors = processor.validate_application(form_data)
         """
         errors_by_section = {}
-        
-        for section_code in self.enabled_components:
-            section_data = form_data.get(section_code, {})
-            
-            # Check if required section is missing
-            if section_code in self.required_components and not section_data:
-                errors_by_section[section_code] = [
-                    f"Section '{section_code}' is required"
+
+        for component_id, component in self.components.items():
+            is_required = component_id in self.required_component_ids
+            component_data = form_data.get(component.code, {}) if isinstance(form_data, dict) else {}
+
+            if is_required and not component_data:
+                errors_by_section[component.code] = [
+                    f"Section '{component.name}' is required"
                 ]
                 continue
-            
-            # Validate section data
-            if section_data:
-                processor = self.processors[section_code]
-                is_valid, errors = processor.validate_data(section_data)
-                
-                if not is_valid:
-                    errors_by_section[section_code] = errors
-        
+
+            if component_data:
+                errors = SectionProcessor._validate_component_fields(
+                    component.code, component.field_schema, component_data, is_required
+                )
+                if errors:
+                    errors_by_section[component.code] = errors
+
         return len(errors_by_section) == 0, errors_by_section
     
     def process_application(self, form_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -573,16 +597,11 @@ class ApplicationProcessor:
             Processed data ready for TemplateEngine
         """
         processed = {}
-        
-        for section_code in self.enabled_components:
-            section_data = form_data.get(section_code, {})
-            
-            if section_data:
-                processor = self.processors[section_code]
-                section_processed = processor.process_data(section_data)
-                
-                # Merge into processed data
-                processed[section_code] = section_processed
-        
+
+        for component in self.components.values():
+            component_data = form_data.get(component.code, {}) if isinstance(form_data, dict) else {}
+            if component_data:
+                processed[component.code] = component_data
+
         return processed
 

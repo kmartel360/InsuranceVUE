@@ -132,10 +132,13 @@ class CommercialApplicationGenerator:
                 # Repeater data should be an array of row objects
                 # Example: form_data['commercial_revenue_breakdown_table'] = [{"operation": "Plumbing", "revenue": 50000}, ...]
                 repeater_rows = section_data if isinstance(section_data, list) else []
-                
-                # Always generate placeholders for rows 1-10 (even if empty)
-                # This prevents Word template tags from being left unreplaced
-                MAX_REPEATER_ROWS = 10
+
+                # Generate placeholders for rows 1..max_rows (even if empty) so
+                # Word template tags are never left unreplaced. max_rows comes
+                # from the section's own field_schema — falls back to 10 for
+                # sections that don't specify one.
+                schema_max_rows = section.field_schema.get('max_rows') if isinstance(section.field_schema, dict) else None
+                MAX_REPEATER_ROWS = schema_max_rows or 10
                 
                 # Generate numbered placeholders for each field
                 for field in fields:

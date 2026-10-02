@@ -5,8 +5,8 @@
     <p class="text-sm text-surface-500 m-0">Loading application…</p>
   </div>
 
-  <!-- ── Application Type Selection (new-app only) ────────────────────────── -->
-  <div v-else-if="isNew && !selectedApplicationType" class="max-w-3xl mx-auto space-y-6">
+  <!-- ── Application Type Selection (new application only) ───────────────── -->
+  <div v-else-if="(isNew || isPolicyMode) && !selectedApplicationType" class="max-w-3xl mx-auto space-y-6">
     <div>
       <h2 class="text-2xl font-bold text-surface-900 m-0">New Commercial Application</h2>
       <p class="text-sm text-surface-500 m-0 mt-0.5">Select the application type to begin</p>
@@ -94,6 +94,14 @@
         :severity="statusSeverity"
         class="text-xs"
       />
+      <Button
+        v-if="isPolicyMode && recordId && formData.status !== 'bound'"
+        label="Bind &amp; Issue Policy"
+        icon="pi pi-check-circle"
+        size="small"
+        :loading="binding"
+        @click="bindAndIssue"
+      />
     </div>
 
     <!-- Stepper -->
@@ -127,6 +135,7 @@
               :modelValue="formData"
               :enabled-coverages="selectedApplicationType.available_coverages ?? null"
               :only-component-ids="step.components"
+              :preloaded-components="fullConfigSteps[String(step.step_id)]?.components"
               @update:modelValue="formData = $event"
             />
           </StepPanel>
@@ -143,7 +152,7 @@
           outlined
           size="small"
           :loading="saving"
-          @click="saveAsDraft"
+          @click="saveAsDraft()"
         />
 
         <!-- Right: Previous / Next / Submit -->
@@ -195,7 +204,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, watch, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
@@ -207,11 +216,13 @@ import StepPanels from "primevue/steppanels";
 import StepPanel from "primevue/steppanel";
 import ProgressSpinner from "primevue/progressspinner";
 import { useAuthStore } from "@/stores/auth";
+import { api } from "@/services/api";
 import { commercialApplicationsApi } from "@/services/commercialApplicationsApi";
 import {
   commercialWizardApi,
   type ApplicationType,
   type WizardConfigStep,
+  type FullConfigStep,
 } from "@/services/commercialWizardApi";
 import DynamicStep from "@/components/wizard/DynamicStep.vue";
 import CommAppSignoffPicker from "@/components/wizard/CommAppSignoffPicker.vue";
@@ -225,15 +236,28 @@ const auth = useAuthStore();
 
 // ─── Route params ────────────────────────────────────────────────────────────
 
-const clientCode = computed(() => route.params.clientCode as string);
+const routePolicyId = computed(() =>
+  route.params.policyId ? Number(route.params.policyId) : null,
+);
+const isPolicyMode = computed(() => routePolicyId.value !== null);
 const applicationId = computed(() => route.params.id as string);
-const isNew = computed(() => applicationId.value === "new");
+const isNew = computed(() => !isPolicyMode.value && applicationId.value === "new");
+
+// Resolved client code — from the route in account-code mode, or fetched via
+// the policy in policy mode.
+const linkedClientCode = ref<string | null>(null);
+const clientCode = computed(() => linkedClientCode.value ?? (route.params.clientCode as string));
+
+// The real CommercialApplication id once known/created — used for all
+// update/generate calls instead of assuming it always comes from the route.
+const recordId = ref<number | null>(null);
 
 // ─── State ───────────────────────────────────────────────────────────────────
 
 const loading = ref(false);
 const configLoading = ref(false);
 const saving = ref(false);
+const binding = ref(false);
 
 const applicationTypes = ref<ApplicationType[]>([]);
 const selectedTypeId = ref<number | null>(null);
@@ -242,6 +266,8 @@ const selectedApplicationType = ref<ApplicationType | null>(null);
 const SIGNOFF_STEP_ID = -1;
 
 const wizardSteps = ref<WizardConfigStep[]>([]);
+/** Pre-fetched components per step id (string key) — avoids one GET per step. */
+const fullConfigSteps = ref<Record<string, FullConfigStep>>({});
 
 const currentStep = ref("0");
 const formData = ref<Record<string, any>>({ status: "draft" });
@@ -320,6 +346,14 @@ async function loadWizardConfiguration(appTypeId: number) {
     }
     wizardSteps.value = [...steps, { step_id: SIGNOFF_STEP_ID, name: "Sign-offs & Restrictions", components: [] }];
     currentStep.value = "0";
+
+    // Batched fetch — one request for every step's components instead of one per step.
+    try {
+      const { data: fullConfig } = await commercialWizardApi.getFullConfig(appTypeId);
+      fullConfigSteps.value = fullConfig.steps ?? {};
+    } catch {
+      fullConfigSteps.value = {}; // DynamicStep falls back to its own per-step fetch
+    }
   } catch (err: any) {
     showError(
       "Failed to load wizard configuration: " +
@@ -330,12 +364,13 @@ async function loadWizardConfiguration(appTypeId: number) {
   }
 }
 
-// ─── Load existing application ────────────────────────────────────────────────
+// ─── Load existing application (account-code entry: /accounts/:code/commercial-applications/:id) ──
 
 async function loadExistingApplication() {
   loading.value = true;
   try {
     const { data: app } = await commercialApplicationsApi.get(Number(applicationId.value));
+    recordId.value = app.id;
     formData.value = { ...app.form_data, status: app.status ?? "draft" };
 
     await loadApplicationTypes();
@@ -360,39 +395,95 @@ async function loadExistingApplication() {
   }
 }
 
+// ─── Load/create by policy (entry: /commercial-application/policy/:policyId) ──
+
+async function loadByPolicy() {
+  loading.value = true;
+  try {
+    const [policyRes, app] = await Promise.all([
+      api.get<{ client_customer_code: string }>(`/policies/${routePolicyId.value}`),
+      commercialApplicationsApi.getByPolicy(routePolicyId.value!),
+    ]);
+    linkedClientCode.value = policyRes.data?.client_customer_code ?? null;
+
+    if (!app) {
+      // No application linked yet — fall through to the type-picker, which
+      // will create one (with policy_id set) on the first Save Draft.
+      await loadApplicationTypes();
+      return;
+    }
+
+    recordId.value = app.id;
+    formData.value = { ...app.form_data, status: app.status ?? "draft" };
+
+    await loadApplicationTypes();
+    const found = applicationTypes.value.find((t) => t.id === app.application_type_id);
+    if (found) selectedApplicationType.value = found;
+    if (app.application_type_id) await loadWizardConfiguration(app.application_type_id);
+  } catch (err: any) {
+    showError(
+      "Failed to load commercial application: " +
+        (err?.response?.data?.error ?? err?.message ?? "Unknown error"),
+    );
+  } finally {
+    loading.value = false;
+  }
+}
+
 // ─── Save draft ──────────────────────────────────────────────────────────────
 
-async function saveAsDraft() {
+async function saveAsDraft(silent = false) {
   if (!selectedApplicationType.value) return;
   saving.value = true;
   try {
-    if (isNew.value) {
+    if (recordId.value === null) {
       const { data: created } = await commercialApplicationsApi.create({
         client_customer_code: clientCode.value,
         application_type_id: selectedApplicationType.value.id,
         form_data: formData.value,
         ...(auth.user?.username ? { created_by: auth.user.username } : {}),
+        ...(isPolicyMode.value ? { policy_id: routePolicyId.value! } : {}),
         status: "draft",
       });
-      showSuccess("Application saved as draft");
-      // Update URL to the real ID without remounting
-      router.replace({
-        name: "commercial-application-wizard",
-        params: { clientCode: clientCode.value, id: String(created.id) },
-      });
+      recordId.value = created.id;
+      if (!silent) showSuccess("Application saved as draft");
+      if (isNew.value) {
+        // Update URL to the real ID without remounting (account-code entry only —
+        // policy-mode entry keeps its stable /commercial-application/policy/:id URL)
+        router.replace({
+          name: "commercial-application-wizard",
+          params: { clientCode: clientCode.value, id: String(created.id) },
+        });
+      }
     } else {
-      await commercialApplicationsApi.update(Number(applicationId.value), {
+      await commercialApplicationsApi.update(recordId.value, {
         form_data: formData.value,
         status: "draft",
       });
-      showSuccess("Application saved");
+      if (!silent) showSuccess("Application saved");
     }
   } catch {
-    showError("Failed to save application");
+    if (!silent) showError("Failed to save application");
   } finally {
     saving.value = false;
   }
 }
+
+// ─── Auto-save (debounced) ──────────────────────────────────────────────────
+
+let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+watch(
+  formData,
+  () => {
+    if (!selectedApplicationType.value || saving.value) return;
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => {
+      saveAsDraft(true);
+    }, 3000);
+  },
+  { deep: true },
+);
 
 // ─── Navigation ──────────────────────────────────────────────────────────────
 
@@ -413,25 +504,53 @@ function goPrev() {
 
 async function submitApplication() {
   if (!selectedApplicationType.value) return;
+
+  // Validate against every required section before submitting (bug #6 fix —
+  // these backend endpoints existed but were never called from the wizard).
+  try {
+    const result = await commercialWizardApi.validateApplication(
+      selectedApplicationType.value.id,
+      formData.value,
+    );
+    if (!result.is_valid) {
+      const messages = Object.values(result.errors_by_section).flat();
+      toast.add({
+        severity: "warn",
+        summary: "Missing required information",
+        detail: messages.slice(0, 6).join(" · ") + (messages.length > 6 ? ` · +${messages.length - 6} more` : ""),
+        life: 10000,
+      });
+      return;
+    }
+  } catch {
+    // Validation call itself failing shouldn't block submission — fall through.
+  }
+
   saving.value = true;
   try {
     let submittedId: number;
 
-    if (isNew.value) {
+    if (recordId.value === null) {
       const { data: created } = await commercialApplicationsApi.create({
         client_customer_code: clientCode.value,
         application_type_id: selectedApplicationType.value.id,
         form_data: formData.value,
         ...(auth.user?.username ? { created_by: auth.user.username } : {}),
+        ...(isPolicyMode.value ? { policy_id: routePolicyId.value! } : {}),
         status: "draft",
       });
+      recordId.value = created.id;
       submittedId = created.id;
-    } else {
-      await commercialApplicationsApi.update(Number(applicationId.value), {
+      await commercialApplicationsApi.update(submittedId, {
         form_data: formData.value,
         status: "submitted",
       });
-      submittedId = Number(applicationId.value);
+    } else {
+      await commercialApplicationsApi.update(recordId.value, {
+        form_data: formData.value,
+        status: "submitted",
+      });
+      submittedId = recordId.value;
     }
 
     // Generate the Word document
@@ -464,10 +583,34 @@ async function submitApplication() {
   }
 }
 
+// ─── Bind & Issue (policy-mode only) ──────────────────────────────────────────
+
+async function bindAndIssue() {
+  if (!routePolicyId.value) return;
+  binding.value = true;
+  try {
+    // Save the latest form_data first so nothing entered since the last Save
+    // Draft is lost, then issue — the detailed wizard data already carries
+    // over automatically (it IS the quote), same as Auto/Home.
+    await saveAsDraft();
+    await commercialApplicationsApi.bind(routePolicyId.value, {});
+    formData.value = { ...formData.value, status: "bound" };
+    showSuccess("Policy issued successfully");
+  } catch (err: any) {
+    showError(
+      "Failed to issue policy: " + (err?.response?.data?.error ?? err?.message ?? "Unknown error"),
+    );
+  } finally {
+    binding.value = false;
+  }
+}
+
 // ─── Lifecycle ───────────────────────────────────────────────────────────────
 
 onMounted(async () => {
-  if (isNew.value) {
+  if (isPolicyMode.value) {
+    await loadByPolicy();
+  } else if (isNew.value) {
     await loadApplicationTypes();
   } else {
     await loadExistingApplication();
