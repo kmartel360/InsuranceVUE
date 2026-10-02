@@ -6,6 +6,8 @@ Two-tier system:
 1. **Admin Builder** — Admins compose `ApplicationType` configurations (steps → sections → fields) and upload document templates.
 2. **User Wizard** — Brokers fill in a dynamic multi-step form per client; the backend merges answers into a Word or PDF template on submit.
 
+**Commercial quote integration (2026-10-02):** `CommercialApplication` now has an optional `policy_id` (1:1 with `Policy`), making the wizard the commercial-quote creation flow — mirrors Auto/Home's "quote = a real Policy row from the start" pattern. A brand-new commercial-LOB `Policy` created via `NewPolicyDialog` routes straight to `/commercial-application/policy/:policyId`, which shows the ApplicationType picker if nothing is linked yet, or loads the existing linked application. `POST /policies/<id>/commercial-application/bind` converts the quote into an active issued policy (mirrors Auto's `/bind`, Home's `/bind`) — the detailed wizard `form_data` carries over automatically, no re-entry. The legacy flat `CommercialCoverage` model/page (`CommercialCoveragePage.vue`) is unchanged and still used as a fallback for pre-existing policies that have `CommercialCoverage` data but no linked `CommercialApplication`.
+
 ---
 
 ## Data Model
@@ -24,6 +26,7 @@ ApplicationType ──── CommAppDocumentTemplate  (template_id FK)
 CommercialApplication → ApplicationType  (application_type_id FK)
                       → CommAppDocumentTemplate  (template_id FK, nullable)
                       → Account  (client_customer_code FK)
+                      → Policy  (policy_id FK, nullable, 1:1 — new 2026-10-02)
                       → Document  (generated_document_id FK, nullable)
 ```
 
@@ -145,19 +148,20 @@ The "recipe" that defines one type of commercial application.
 |---|---|---|
 | `id` | Integer PK | |
 | `client_customer_code` | String(6) FK → `account.customer_code` | |
+| `policy_id` | Integer FK → `policy.id`, nullable, unique | **New 2026-10-02** — 1:1 link making this application a quote. `ondelete='CASCADE'`. |
 | `application_type` | String(50) | **Legacy** string — kept for backward compat, set from `ApplicationType.code` on create |
 | `application_type_id` | Integer FK → `commapp_application_types` | New modular field |
 | `template_id` | Integer FK → `commapp_document_templates` | Nullable |
-| `enabled_components` / `enabled_coverages` | JSON | **Never written** — always null (bug #11) |
-| `status` | String(20) | `'draft'`, `'completed'`, `'submitted'`, `'bound'` |
-| `form_data` | JSON | All wizard answers as a flat/nested dict |
+| `enabled_components` / `enabled_coverages` | JSON | Both computed identically on every `PUT` — the list of top-level `form_data` keys with non-empty values. No distinct "coverage" concept exists since `CoverageStep` was superseded by regular FormComponent sections. |
+| `status` | String(20) | `'draft'`, `'completed'`, `'submitted'`, `'bound'` — set to `'bound'` automatically by `PolicyLifecycleService.issue()` when the linked Policy is issued |
+| `form_data` | JSON | All wizard answers as a flat/nested dict, keyed by `FormComponent.code` at the top level |
 | `generated_document_id` | Integer FK → `documents` | Nullable |
 | `created_by` | String(100) | |
 | `created_at` / `updated_at` / `submitted_at` | DateTime | |
 
 ### `commapp_coverage_types` — `CoverageType`
 
-⚠ **Structurally disconnected** — records exist, CRUD endpoints exist, but nothing reads this table at runtime. The 8 coverage sections are hardcoded in `CoverageStep.vue`. Adding DB records here does nothing.
+⚠ **Structurally disconnected, status unresolved** — records exist, CRUD endpoints exist, but nothing reads this table at runtime. The 8 coverage sections are hardcoded in `CoverageStep.vue`. User initially reported this concept fully superseded by regular FormComponent-based coverage sections, but a live DB check found all current `ApplicationType` rows still reference the hardcoded `section_type='hardcoded_coverage'` FormComponent (id 351, `commercial_coverage_schedule`) — so **do not delete `CoverageStep.vue`/`CoverageType` yet**; pending confirmation against production data.
 
 ---
 
@@ -217,6 +221,11 @@ Registered directly on `app` in `app/__init__.py`. **No auth on any route** (see
 | POST | `/validate/application/<application_type_id>` | Validate full `form_data` against all sections |
 | GET | `/section-schema/<section_code>` | Get full field schema for a section |
 
+#### Full Config (batched, fixes bug #11)
+| Method | URL | What it does |
+|---|---|---|
+| GET | `/application-types/<id>/full-config` | Returns every wizard step's components in one response, keyed by step id. Replaces N calls to `/components/<id>/components` with one. |
+
 #### Coverage Types CRUD
 `GET/POST/PUT/DELETE /coverages` and `GET /coverages/<id>` — standard CRUD. Records are not consumed at runtime (see above).
 
@@ -236,6 +245,12 @@ Registered directly on `app` in `app/__init__.py`. **No auth on any route** (see
 | GET | `/api/commercial-applications/<id>/download` | Stream generated document as binary |
 | GET | `/api/accounts/<customer_code>/commercial-applications` | List apps for a specific client |
 
+#### Policy integration (new 2026-10-02)
+| Method | URL | What it does |
+|---|---|---|
+| GET | `/api/policies/<policy_id>/commercial-application` | Get the application linked to a quote Policy (1:1), or `null` if none exists yet |
+| POST | `/api/policies/<policy_id>/commercial-application/bind` | Convert the quote into an active issued policy. Optional body overrides (`insurance_company_id`, `line_of_business_id`, `billing_type`, `premium`, dates, `named_insured_ids`) — mirrors Auto's `/bind` and Home's `/bind`. Runs `PolicyLifecycleService.issue()`, which also syncs `CommercialApplication.status → 'bound'`. |
+
 ---
 
 ## Frontend Architecture
@@ -248,6 +263,11 @@ Registered directly on `app` in `app/__init__.py`. **No auth on any route** (see
 
 /accounts/:clientCode/commercial-applications/:id  → CommercialApplicationWizardPage.vue
   (id = 'new' for new applications)
+
+/commercial-application/policy/:policyId  → CommercialApplicationWizardPage.vue
+  (policy-linked entry — new 2026-10-02; shows the ApplicationType picker if no
+  application is linked yet, else loads the existing one. Used by the commercial
+  quote-creation flow via ClientPoliciesTab/ClientQuotesTab's onCoverage().)
 ```
 
 ### Component Hierarchy
@@ -443,29 +463,29 @@ docs/clientdocuments/{SanitizedClientName}_{client_code}/general/
 
 ## Known Issues & Gaps
 
-### Bugs
+### Bugs — ALL FIXED except #10/#13 (2026-10-02)
 
-| # | File | Issue |
-|---|---|---|
-| 1 | `app/api/template_management.py` | **Dead unreachable code** in `unlink_section_from_component` — second `return` statement after the first is never reached |
-| 2 | `app/api/template_management.py`, `app/api/commercial_application.py` | **No auth on any route** — backend does not validate JWTs on either blueprint. Frontend sends the token but it is not checked. |
-| 3 | `models.py` `ApplicationType.enabled_components` | **Wrong doc comment** — says "WizardStep IDs" but `ApplicationBuilderPage` writes **FormComponent IDs** |
-| 4 | `app/api/commercial_application.py` | **Legacy `application_type` string validation** — PUT validates against `['contractor_with_location', 'contractor_no_location']`, a hardcoded list that predates the modular system |
-| 5 | `app/services/documents/document_generator.py` | **Dead method** `_fill_contractor_with_location_template()` — never called by `generate()`, legacy pre-modular code |
+| # | File | Issue | Status |
+|---|---|---|---|
+| 1 | `app/api/commercial_app/wizard_steps.py` | Dead unreachable code in `unlink_section_from_component` — second `return` after the first was never reached | ✅ Fixed — removed |
+| 2 | `app/api/commercial_app/__init__.py`, `app/api/commercial_application.py` | No auth on any route | ✅ Fixed — blanket `before_request` auth hook on `commercial_app_bp`; `require_auth()` added to every route in `commercial_application.py` |
+| 3 | `models.py` `ApplicationType.enabled_components` | Wrong doc comment — said "WizardStep IDs", actually FormComponent IDs | ✅ Fixed — comment corrected |
+| 4 | `app/api/commercial_application.py` | Legacy `application_type` string validation against a hardcoded list | ✅ Fixed — the dead, unused `CommercialApplicationSchema` (with the hardcoded `OneOf`) was deleted entirely; the live code path already validates against real `ApplicationType.code` values |
+| 5 | `app/services/documents/document_generator.py` | Dead method `_fill_contractor_with_location_template()` | ✅ Already removed in an earlier pass — doc was stale |
 
 ### Missing Features / Gaps
 
-| # | Area | Gap |
-|---|---|---|
-| 6 | Wizard | **No client-side validation on Next/Submit** — required field asterisks are visual-only. Backend `/validate/section/` and `/validate/application/` endpoints exist but are never called. |
-| 7 | Wizard | **No auto-save** — loss on accidental navigation. Drafts only saved on "Next". |
-| 8 | `CommercialApplication` model | **`enabled_components` and `enabled_coverages` never written** — always null despite columns existing |
-| 9 | `wizard_config` | **Null on freshly created `ApplicationType`** — `POST /application-types` does not initialize `wizard_config`. Wizard shows "No steps configured" until admin runs save in ApplicationBuilderPage. |
-| 10 | `CoverageType` model | **Completely disconnected** — DB records play no role. 8 coverage types are hardcoded in `CoverageStep.vue`. Adding/removing DB records has no effect. |
-| 11 | `DynamicStep` | **N+1 API calls** — each mounted `DynamicStep` fires its own `GET /components/<id>/components`. 6-step wizard = 6 sequential requests on every page load. |
-| 12 | Generator | **Repeater cap hardcoded at 10** — `_build_replacements_from_database` always generates 10 slots per repeater regardless of `field_schema.max_rows`. Rows 11+ are silently dropped from the document. |
-| 13 | `CoverageStep` | **Field keys completely disconnected from `field_schema`** — hardcoded keys must manually match `{{placeholder}}` names in template. Mismatches silently produce empty cells. |
-| 14 | `form_data` | **No wholesale replace** — PUT always deep-merges. No API to clear `form_data` or reset a field to absent (must explicitly null it). |
+| # | Area | Gap | Status |
+|---|---|---|---|
+| 6 | Wizard | No client-side validation on Next/Submit — backend `/validate/section/`, `/validate/application/` existed but were never called | ✅ Fixed — but required a **deeper fix than expected**: `ApplicationProcessor` was passing FormComponent IDs into a lookup expecting WizardStep code strings (crashed immediately), and field-level required checks weren't sliced to the right `form_data` nesting level. Rewrote `ApplicationProcessor`/`SectionProcessor` validation to match the real `form_data` structure (keyed by `FormComponent.code`). Wired `/validate/application/<id>` into the wizard's Submit button. |
+| 7 | Wizard | No auto-save | ✅ Fixed — debounced (3s) silent auto-save on any `form_data` change |
+| 8 | `CommercialApplication` model | `enabled_components`/`enabled_coverages` never written | ✅ Fixed — computed on every `PUT` from non-empty `form_data` keys |
+| 9 | `wizard_config` | Null on freshly created `ApplicationType` | ✅ Fixed — `POST /application-types` now initializes `{"steps": []}` |
+| 10 | `CoverageType` model | Completely disconnected from `CoverageStep.vue`'s hardcoded 8 sections | ⚠️ **Open, paused** — contradicts an initial claim that this was superseded; live DB check shows all current `ApplicationType`s still depend on it. Awaiting production confirmation before touching. |
+| 11 | `DynamicStep` | N+1 API calls — one `GET /components/<id>/components` per step per page load | ✅ Fixed — new batched `GET /application-types/<id>/full-config`; `DynamicStep` accepts a `preloadedComponents` prop |
+| 12 | Generator | Repeater cap hardcoded at 10 regardless of `field_schema.max_rows` | ✅ Fixed — reads `max_rows` from the schema, falls back to 10 only if unset |
+| 13 | `CoverageStep` | Field keys disconnected from `field_schema` | ⚠️ **Open, paused** — same status as #10, same component |
+| 14 | `form_data` | No wholesale replace, PUT always deep-merges | ✅ Fixed — `form_data_mode: 'replace'` option added |
 
 ---
 

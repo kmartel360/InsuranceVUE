@@ -28,7 +28,7 @@
 
     <template v-else>
       <!-- ── KPI row ───────────────────────────────────────────────────────── -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <Card class="!shadow-sm">
           <template #content>
             <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Expiring</p>
@@ -39,6 +39,12 @@
           <template #content>
             <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Premium at Risk</p>
             <p class="text-2xl font-bold text-surface-900 m-0 mt-1">{{ fmtShort(totalPremium) }}</p>
+          </template>
+        </Card>
+        <Card class="!shadow-sm">
+          <template #content>
+            <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Commission at Risk</p>
+            <p class="text-2xl font-bold text-primary m-0 mt-1">{{ fmtShort(totalAtRiskCommission) }}</p>
           </template>
         </Card>
         <Card class="!shadow-sm">
@@ -173,6 +179,21 @@
           </template>
         </Column>
 
+        <!-- Commission at Risk -->
+        <Column
+          header="Commission"
+          sortable
+          sort-field="at_risk_commission"
+          style="min-width: 120px"
+        >
+          <template #body="{ data }: { data: RenewalTerm }">
+            <span v-if="data.at_risk_commission != null" class="text-sm font-semibold text-primary">
+              ${{ formatCurrency(data.at_risk_commission) }}
+            </span>
+            <span v-else class="text-surface-300">—</span>
+          </template>
+        </Column>
+
         <!-- Renewal Status -->
         <Column header="Pipeline Status" style="min-width: 165px">
           <template #body="{ data }: { data: RenewalTerm }">
@@ -261,6 +282,7 @@ interface RenewalTerm {
   premium?: number;
   commission_rate?: number;
   commission_agreement_id?: number | null;
+  at_risk_commission?: number | null;
   renewal_status: RenewalStatus;
 }
 
@@ -310,7 +332,16 @@ const selectedAction = ref<PolicyAction>("renewal");
 
 // ─── Computed ─────────────────────────────────────────────────────────────────
 
-const totalPremium = computed(() => terms.value.reduce((sum, t) => sum + (t.premium ?? 0), 0));
+// Premium/commission arrive from the API as numeric-strings (Decimal serialization),
+// so values must be coerced with Number() before summing — otherwise `+` concatenates
+// strings instead of adding, silently producing NaN once formatted.
+const totalPremium = computed(() =>
+  terms.value.reduce((sum, t) => sum + (Number(t.premium) || 0), 0),
+);
+
+const totalAtRiskCommission = computed(() =>
+  terms.value.reduce((sum, t) => sum + (Number(t.at_risk_commission) || 0), 0),
+);
 
 const actionedCount = computed(
   () => terms.value.filter((t) => t.renewal_status !== "pending").length,

@@ -96,20 +96,35 @@ def get_renewals():
             'id', 'policy_number', 'client_customer_code', 'start_date', 'expiry_date',
             'premium', 'latest_premium', 'line_of_business_id', 'line_of_business',
             'insurance_company_id', 'insurance_company', 'commission_agreement_id',
-            'is_active', 'is_renewal', 'renewal_status',
+            'commission_rate', 'is_active', 'is_renewal', 'renewal_status',
         ])
         terms = schema.dump(paginated)
 
-        # Enrich with client name and backward-compat aliases
+        # Enrich with client name, backward-compat aliases, and estimated at-risk commission
         client_cache = {}
         for i, term in enumerate(terms):
-            code = paginated[i].client_customer_code
+            policy = paginated[i]
+            code = policy.client_customer_code
             if code not in client_cache:
                 client_cache[code] = Client.query.filter_by(customer_code=code).first()
             client = client_cache[code]
             term['client_name'] = client.name if client else None
             term['customer_code'] = term['client_customer_code']
             term['client_id'] = term['client_customer_code']
+
+            # Prefer the linked agreement's rate (authoritative) over the policy's
+            # own fallback commission_rate — same precedence as the comment on
+            # Policy.commission_rate documents.
+            agreement = policy.commission_agreement_rel
+            rate = (
+                float(agreement.commission_rate)
+                if agreement and agreement.commission_rate is not None
+                else float(policy.commission_rate) if policy.commission_rate is not None
+                else None
+            )
+            premium = float(policy.latest_premium or policy.premium or 0)
+            term['commission_rate'] = rate
+            term['at_risk_commission'] = round(premium * rate, 2) if rate is not None else None
 
         terms.sort(key=lambda x: (x.get('client_name') or x.get('customer_code') or '').lower())
 

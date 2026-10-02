@@ -456,9 +456,10 @@ async function saveAsDraft(silent = false) {
         });
       }
     } else {
+      // Only form_data — status is intentionally omitted so saving/auto-saving
+      // never downgrades an already-submitted/bound application back to draft.
       await commercialApplicationsApi.update(recordId.value, {
         form_data: formData.value,
-        status: "draft",
       });
       if (!silent) showSuccess("Application saved");
     }
