@@ -10,6 +10,7 @@ from sqlalchemy import and_
 from models import Policy, Client
 from app.extensions import db
 from app.api.schemas import PolicySchema
+from app.services.commissions.commission_calculator import CommissionCalculator, CommissionCalculationError
 
 renewals_bp = Blueprint('renewals', __name__, url_prefix='/renewals')
 
@@ -124,7 +125,26 @@ def get_renewals():
             )
             premium = float(policy.latest_premium or policy.premium or 0)
             term['commission_rate'] = rate
-            term['at_risk_commission'] = round(premium * rate, 2) if rate is not None else None
+
+            # 'At-risk commission' is the producer's (agent's) actual earned share,
+            # not the brokerage's full/gross commission — apply the same
+            # brokerage/branch/agent split CommissionCalculator uses for real
+            # transactions, run prospectively against the renewal (RWL) split.
+            agent_commission = None
+            if rate is not None:
+                total_commission = premium * rate
+                effective_user_id = policy.writing_user_id or policy.servicing_user_id
+                try:
+                    structure, _uca = CommissionCalculator._find_structure(
+                        user_id=effective_user_id,
+                        branch_id=policy.branch_id,
+                        transaction_type='RWL',
+                        effective_date=policy.expiry_date or date.today(),
+                    )
+                    agent_commission = round(total_commission * float(structure.user_percentage) / 100, 2)
+                except CommissionCalculationError:
+                    agent_commission = None
+            term['at_risk_commission'] = agent_commission
 
         terms.sort(key=lambda x: (x.get('client_name') or x.get('customer_code') or '').lower())
 
