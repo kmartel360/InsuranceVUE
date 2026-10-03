@@ -112,6 +112,16 @@
         :loading="binding"
         @click="bindAndIssue"
       />
+      <Button
+        v-if="isPolicyMode && formData.status === 'bound'"
+        label="Revert to Quote"
+        icon="pi pi-undo"
+        severity="secondary"
+        outlined
+        size="small"
+        :loading="reverting"
+        @click="confirmRevertToQuote"
+      />
     </div>
 
     <!-- Stepper -->
@@ -225,6 +235,7 @@
 import { ref, computed, watch, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
+import { useConfirm } from "primevue/useconfirm";
 import Button from "primevue/button";
 import Tag from "primevue/tag";
 import Stepper from "primevue/stepper";
@@ -244,7 +255,7 @@ import {
   type WizardConfigStep,
   type FullConfigStep,
 } from "@/services/commercialWizardApi";
-import type { Policy } from "@/services/policiesApi";
+import { policiesApi, type Policy } from "@/services/policiesApi";
 import DynamicStep from "@/components/wizard/DynamicStep.vue";
 import CommAppSignoffPicker from "@/components/wizard/CommAppSignoffPicker.vue";
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
@@ -254,6 +265,7 @@ import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialo
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const confirm = useConfirm();
 const auth = useAuthStore();
 
 // ─── Route params ────────────────────────────────────────────────────────────
@@ -280,6 +292,7 @@ const loading = ref(false);
 const configLoading = ref(false);
 const saving = ref(false);
 const binding = ref(false);
+const reverting = ref(false);
 
 const applicationTypes = ref<ApplicationType[]>([]);
 const selectedTypeId = ref<number | null>(null);
@@ -688,6 +701,41 @@ async function bindAndIssue() {
     );
   } finally {
     binding.value = false;
+  }
+}
+
+// ─── Revert to quote (undo an accidental issue) ───────────────────────────────
+
+function confirmRevertToQuote() {
+  if (!routePolicyId.value) return;
+  confirm.require({
+    header: "Revert to Quote?",
+    message:
+      "This un-issues the policy and clears its commission calculation and billing ledger entries. " +
+      "The quote data itself (coverages, insureds, application form) is kept. This cannot be undone " +
+      "if the transaction has already been reconciled against a statement.",
+    icon: "pi pi-exclamation-triangle",
+    acceptLabel: "Revert to Quote",
+    acceptProps: { severity: "danger" },
+    rejectProps: { severity: "secondary", outlined: true },
+    accept: revertToQuote,
+  });
+}
+
+async function revertToQuote() {
+  if (!routePolicyId.value) return;
+  reverting.value = true;
+  try {
+    const policy = await policiesApi.revertToQuote(routePolicyId.value);
+    mainPolicy.value = policy;
+    formData.value = { ...formData.value, status: "draft" };
+    showSuccess("Policy reverted to quote");
+  } catch (err: any) {
+    showError(
+      "Failed to revert to quote: " + (err?.response?.data?.error ?? err?.message ?? "Unknown error"),
+    );
+  } finally {
+    reverting.value = false;
   }
 }
 

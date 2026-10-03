@@ -234,6 +234,14 @@ function openPolicyActions(p: Policy, event: MouseEvent) {
     });
   }
 
+  if (p.policy_status !== "pending") {
+    items.push({ separator: true }, {
+      label: "Revert to Quote",
+      icon: "pi pi-replay",
+      command: () => onRevertToQuote(p),
+    });
+  }
+
   policyActionsMenuItems.value = items;
   policyActionsMenuRef.value?.show(event);
 }
@@ -261,6 +269,40 @@ function onLapsed(p: Policy) {
 }
 function onReinstate(p: Policy) {
   openAction(p, "reinstate");
+}
+function onRevertToQuote(p: Policy) {
+  confirm.require({
+    message:
+      "This un-issues the policy and clears its commission calculation and billing ledger entries. " +
+      "The quote data is kept. This cannot be undone if the transaction has already been reconciled " +
+      "against a statement.",
+    header: "Revert to Quote?",
+    icon: "pi pi-exclamation-triangle",
+    acceptProps: { severity: "danger" },
+    acceptLabel: "Revert to Quote",
+    rejectLabel: "Cancel",
+    accept: () => doRevertToQuote(p),
+  });
+}
+async function doRevertToQuote(p: Policy) {
+  try {
+    await policiesApi.revertToQuote(p.id);
+    toast.add({
+      severity: "success",
+      summary: "Reverted",
+      detail: "Policy reverted to quote status.",
+      life: 3000,
+    });
+    emit("reload");
+  } catch (err: unknown) {
+    const resp = (err as { response?: { data?: { error?: string } } })?.response?.data;
+    toast.add({
+      severity: "error",
+      summary: "Revert Failed",
+      detail: resp?.error ?? "Failed to revert to quote",
+      life: 6000,
+    });
+  }
 }
 function onShortRateCalc(p: Policy) {
   shortRateCalcPolicy.value = p;

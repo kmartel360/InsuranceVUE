@@ -48,13 +48,23 @@
           size="small"
           @click="showIssueDialog = true"
         />
-        <Button
-          v-else
-          icon="pi pi-pencil"
-          label="Make a Change"
-          size="small"
-          @click="router.push(`/auto-policies/${policy.id}/change`)"
-        />
+        <template v-else>
+          <Button
+            icon="pi pi-undo"
+            label="Revert to Quote"
+            size="small"
+            severity="secondary"
+            outlined
+            :loading="reverting"
+            @click="confirmRevertToQuote"
+          />
+          <Button
+            icon="pi pi-pencil"
+            label="Make a Change"
+            size="small"
+            @click="router.push(`/auto-policies/${policy.id}/change`)"
+          />
+        </template>
       </div>
     </div>
 
@@ -652,6 +662,7 @@ const regeneratingLetter = ref<number | null>(null);
 // ── Issue-quote dialog state ──────────────────────────────────────────────────
 const showIssueDialog = ref(false);
 const issuing = ref(false);
+const reverting = ref(false);
 const issueInsurerId = ref<number | null>(null);
 const issueLobId = ref<number | null>(null);
 const issueEffective = ref<Date | null>(null);
@@ -899,6 +910,38 @@ async function issueQuote() {
     issuing.value = false;
   }
 }
+
+function confirmRevertToQuote() {
+  const linkedId = mainPolicy.value?.id ?? policy.value?.linked_policy_id;
+  if (!linkedId) return;
+  confirm.require({
+    header: "Revert to Quote?",
+    message:
+      "This un-issues the policy and clears its commission calculation and billing ledger entries. " +
+      "The quote data (vehicles, drivers, coverages) is kept. This cannot be undone if the transaction " +
+      "has already been reconciled against a statement.",
+    icon: "pi pi-exclamation-triangle",
+    acceptLabel: "Revert to Quote",
+    acceptProps: { severity: "danger" },
+    rejectProps: { severity: "secondary", outlined: true },
+    accept: async () => {
+      reverting.value = true;
+      try {
+        await policiesApi.revertToQuote(linkedId);
+        mainPolicy.value = await policiesApi.get(linkedId);
+        policy.value = await autoApi.getPolicy(policyId);
+        events.value = await policiesApi.listEvents({ policy_id: linkedId, per_page: 50 });
+        toast.add({ severity: "success", summary: "Policy reverted to quote", life: 3000 });
+      } catch (err: unknown) {
+        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to revert to quote.";
+        toast.add({ severity: "error", summary: msg, life: 5000 });
+      } finally {
+        reverting.value = false;
+      }
+    },
+  });
+}
+
 
 onMounted(async () => {
   // Load lookup lists needed by the Issue Quote dialog

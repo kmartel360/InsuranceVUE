@@ -601,6 +601,39 @@ def issue_policy(id):
     return jsonify({'success': True, 'policy': policy_schema.dump(policy)})
 
 
+@api_bp.route('/policies/<int:id>/revert-to-quote', methods=['POST'])
+@other_responses({404: 'Policy not found', 400: 'Policy cannot be reverted to a quote', 500: 'Internal server error'})
+def revert_policy_to_quote(id):
+    """
+    Undo an accidental issue, restoring the policy to quote status.
+
+    Keeps the Policy row and its NBS event, but removes the commission
+    calculation and billing ledger entries written at issue time.
+    """
+    from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
+
+    policy = models.Policy.query.get_or_404(id)
+
+    try:
+        PolicyLifecycleService.revert_to_quote(policy)
+    except PolicyLifecycleError as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), e.status_code
+    except Exception:
+        db.session.rollback()
+        logger.exception('Failed to revert policy to quote')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
+
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.exception('Failed to revert policy to quote')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
+
+    return jsonify({'success': True, 'policy': policy_schema.dump(policy)})
+
+
 @api_bp.route('/policies/<int:id>', methods=['DELETE'])
 @other_responses({404: 'Policy not found'})
 def delete_policy(id):

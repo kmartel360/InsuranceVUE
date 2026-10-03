@@ -66,6 +66,13 @@ export const policiesApi = {
       .then((r) => r.data.data);
   },
 
+  /** Undo an accidental issue, restoring the policy to quote status (preserves data). */
+  revertToQuote(policyId: number): Promise<Policy> {
+    return api
+      .post<{ success: boolean; policy: Policy }>(`/policies/${policyId}/revert-to-quote`)
+      .then((r) => r.data.policy);
+  },
+
   /** Perform a policy action (cancel, reinstate, renew, reactivate, etc.). */
   action(policyId: number, payload: {
     action: string;

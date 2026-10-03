@@ -229,6 +229,82 @@ class PolicyLifecycleService:
 
         return policy
 
+    # ── Revert to quote ─────────────────────────────────────────────────────
+
+    @classmethod
+    def revert_to_quote(cls, policy: models.Policy) -> models.Policy:
+        """Undo an accidental issue, restoring the policy to quote status.
+
+        Unlike deleting the NBS event (which deletes the whole Policy, since
+        NBS is what created it), this keeps the Policy row and its NBS event —
+        only the financial side-effects of ``issue()`` are undone: the mirrored
+        ``PolicyTransaction`` (and its ``CommissionAllocation`` rows) and the
+        ``BillingLedger`` entries written at issue time. Flushes but does
+        **not** commit.
+
+        Raises:
+            :class:`PolicyLifecycleError`: Not issued, other events exist besides
+                the initial NBS, the policy has already been renewed, or the
+                transaction has already been reconciled against a statement.
+        """
+        if policy.issued_at is None:
+            raise PolicyLifecycleError('Policy is already a quote')
+
+        events = models.PolicyEvent.query.filter_by(policy_id=policy.id).all()
+        other_events = [e for e in events if (e.transaction_type or '').upper() != 'NBS']
+        if other_events:
+            raise PolicyLifecycleError(
+                f'Cannot revert — {len(other_events)} other policy event(s) exist on this '
+                'policy. Delete those first before reverting to a quote.'
+            )
+
+        nbs_event = next((e for e in events if (e.transaction_type or '').upper() == 'NBS'), None)
+        if not nbs_event:
+            raise PolicyLifecycleError('No NBS event found on this policy')
+
+        # Any other row sharing this policy_number is necessarily a later renewal
+        # term — this policy's own event set is NBS-only, so it can't be one itself.
+        if policy.policy_number and models.Policy.query.filter(
+            models.Policy.policy_number == policy.policy_number,
+            models.Policy.id != policy.id,
+        ).first():
+            raise PolicyLifecycleError(
+                'This policy has already been renewed — cannot revert to a quote.'
+            )
+
+        if models.BillingLedger.query.filter_by(policy_id=policy.id, reconciled=True).first():
+            raise PolicyLifecycleError(
+                'This policy has reconciled billing ledger entries — cannot revert to a quote.'
+            )
+        if models.StatementItem.query.filter_by(policy_event_id=nbs_event.id).first():
+            raise PolicyLifecycleError(
+                'This transaction has already been matched to an insurer statement — '
+                'cannot revert to a quote.'
+            )
+
+        # Undo the commission calculation — cascade-deletes CommissionAllocation rows.
+        models.PolicyTransaction.query.filter_by(id=nbs_event.id).delete(synchronize_session=False)
+
+        # Undo the ledger entries written by issue()'s write_transaction_entries() call.
+        models.BillingLedger.query.filter_by(policy_id=policy.id).delete(synchronize_session=False)
+
+        nbs_event.actual_commission = None
+        policy.actual_commission = None
+        policy.issued_at = None
+        policy.policy_status = 'pending'
+
+        if policy.auto_policy_id:
+            auto_policy = models.AutoPolicy.query.get(policy.auto_policy_id)
+            if auto_policy and auto_policy.policy_status != 'quote':
+                auto_policy.policy_status = 'quote'
+
+        commercial_app = models.CommercialApplication.query.filter_by(policy_id=policy.id).first()
+        if commercial_app and commercial_app.status == 'bound':
+            commercial_app.status = 'draft'
+
+        db.session.flush()
+        return policy
+
     # ── Policy actions ─────────────────────────────────────────────────────
 
     @classmethod
