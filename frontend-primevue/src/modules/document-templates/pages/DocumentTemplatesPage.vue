@@ -303,12 +303,8 @@
 
     <!-- ── Dialogs ───────────────────────────────────────────────────────── -->
 
-    <!-- Upload + field mapping (single continuous flow) -->
-    <TemplateWizardDialog
-      v-model="showWizardDialog"
-      :template-id="wizardTemplateId"
-      @saved="loadTemplates"
-    />
+    <!-- Upload (field mapping now lives on its own full page) -->
+    <TemplateWizardDialog v-model="showWizardDialog" @saved="loadTemplates" />
 
     <!-- Generate document dialogs are available on the client detail page -->
 
@@ -520,6 +516,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
@@ -547,6 +544,7 @@ import TemplateWizardDialog from "@/components/templates/TemplateWizardDialog.vu
 
 const toast = useToast();
 const confirm = useConfirm();
+const router = useRouter();
 
 // ─── State ───────────────────────────────────────────────────────────────────
 const loading = ref(false);
@@ -559,7 +557,6 @@ const showInactive = ref(false);
 
 // ─── Dialog flags ─────────────────────────────────────────────────────────────
 const showWizardDialog = ref(false);
-const wizardTemplateId = ref<number | null>(null);
 
 async function downloadStarterTemplate() {
   try {
@@ -749,13 +746,11 @@ onMounted(loadAll);
 
 // ─── Template actions ─────────────────────────────────────────────────────────
 function openUploadWizard() {
-  wizardTemplateId.value = null;
   showWizardDialog.value = true;
 }
 
 function openFieldMapping(tpl: DocumentTemplate) {
-  wizardTemplateId.value = tpl.id;
-  showWizardDialog.value = true;
+  router.push({ name: "admin-template-field-mapping", params: { id: tpl.id } });
 }
 
 function openGenerate(_tpl: DocumentTemplate) {
