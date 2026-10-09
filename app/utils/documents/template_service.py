@@ -395,7 +395,15 @@ class TemplateService:
             # If custom fields parsing fails, fall back to direct values
             logger.warning("Failed to process custom fields: %s", e)
             context.update(custom_values)
-        
+
+        # Raw list context variables for native Jinja2 table loops — any vehicle/
+        # driver count works via {%tr for v in vehicles %}...{%tr endfor %}, no slot
+        # cap. Docx-only (PDF AcroForms have no loop concept).
+        if policy_id and not is_pdf_form:
+            from app.utils.field_resolver import vehicles_for_policy_enriched, drivers_for_policy
+            context['vehicles'] = vehicles_for_policy_enriched(policy_id)
+            context['drivers'] = drivers_for_policy(policy_id)
+
         # Add automatic system fields
         from datetime import datetime
         context['current_date'] = datetime.now().strftime('%Y-%m-%d')

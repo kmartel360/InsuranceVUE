@@ -26,6 +26,7 @@ export interface FieldMappingsPayload {
 export interface TableInfo {
   name: string;
   label: string;
+  category?: string;
 }
 
 export interface FieldInfo {

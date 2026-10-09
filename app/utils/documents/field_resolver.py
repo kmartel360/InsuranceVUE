@@ -14,9 +14,9 @@ from sqlalchemy.orm import class_mapper
 from app.extensions import db
 from models import (
     Client, Policy, AdditionalInterest, InsuranceCompany,
-    CommercialCoverage, LineOfBusiness, User,
+    CommercialCoverage, LineOfBusiness,
     AutoCoverage, HomePolicyDetail, AccountMember, AccountMemberLink,
-    AutoPolicy, AutoVehicle, CommercialApplication,
+    AutoPolicy, AutoVehicle, AutoDriver, CommercialApplication,
 )
 
 # Maximum number of vehicle slots exposed to templates
@@ -62,6 +62,24 @@ def _is_orm_field_visible(col_name: str) -> bool:
     if col_name.endswith('_id'):
         return False
     return True
+
+
+# Fields hidden from client-facing document templates (CRM pipeline data, internal
+# financials, optimistic-locking counters, etc). Not deleted from the model — just
+# excluded from the picker when scope='client'. A future internal-reports template
+# type can request scope='internal' to see everything.
+_INTERNAL_ONLY_FIELDS: Dict[str, frozenset] = {
+    'client': frozenset({
+        '_version', 'is_prospect', 'do_not_solicit', 'is_test_auto_account',
+        'lifecycle_status', 'prospect_stage', 'source', 'follow_up_date',
+        'estimated_annual_premium',
+    }),
+    'policy': frozenset({
+        '_version', 'events_json', 'renewal_status', 'last_statement_date',
+        'commission_rate', 'actual_commission',
+    }),
+    'policy_type': frozenset({'commission_rate', 'raw_lobs'}),
+}
 
 
 def _vehicle_row_to_legacy_dict(v) -> dict:
@@ -145,6 +163,68 @@ def vehicles_for_policy(policy_id: int) -> List[dict]:
     return (ac.vehicles or []) if ac else []
 
 
+def vehicles_for_policy_enriched(policy_id: int) -> List[dict]:
+    """vehicles_for_policy() dicts enriched with the same computed display fields
+    available on the auto_vehicle_N / auto_vehicle_selected_N pseudo-tables.
+
+    Meant to be injected as a raw `vehicles` context list so docx templates can
+    use a native Jinja2 row loop (``{%tr for v in vehicles %}...{%tr endfor %}``)
+    instead of being capped at the fixed vehicle slots.
+    """
+    enriched = []
+    for v in vehicles_for_policy(policy_id):
+        v = dict(v)
+        v['year_make_model'] = ' '.join(str(x) for x in [v.get('year', ''), v.get('make', ''), v.get('model', '')] if x)
+        v['endorsements_summary'] = FieldResolver._compute_endorsements_summary(v)
+        v['loss_or_damage'] = FieldResolver._compute_loss_or_damage(v)
+        v['loss_damage_summary'] = FieldResolver._compute_loss_damage_summary(v)
+        v['collision_deductible_formatted'] = FieldResolver._compute_vehicle_formatted(v, 'collision_deductible_formatted')
+        v['comp_deductible_formatted'] = FieldResolver._compute_vehicle_formatted(v, 'comp_deductible_formatted')
+        for key in ('opcf_5a', 'opcf_20', 'opcf_23a', 'opcf_43', 'opcf_44',
+                    'accident_waiver', 'minor_conviction_protection', 'collision', 'comp'):
+            v[f'{key}_display'] = FieldResolver._compute_endorsement_display(v, key)
+        enriched.append(v)
+    return enriched
+
+
+def _driver_row_to_dict(d) -> dict:
+    """Convert an AutoDriver row to a flat dict for the `drivers` loop variable."""
+    return {
+        'first_name': d.first_name,
+        'last_name': d.last_name,
+        'full_name': f"{d.first_name or ''} {d.last_name or ''}".strip(),
+        'date_of_birth': d.date_of_birth.isoformat() if d.date_of_birth else '',
+        'gender': d.gender,
+        'marital_status': d.marital_status,
+        'licence_number': d.licence_number,
+        'licence_province': d.licence_province,
+        'licence_class': d.licence_class,
+        'g1_date': d.g1_date.isoformat() if d.g1_date else '',
+        'g2_date': d.g2_date.isoformat() if d.g2_date else '',
+        'g_date': d.g_date.isoformat() if d.g_date else '',
+        'drivers_training': d.drivers_training,
+        'years_licensed': d.years_licensed,
+        'role': d.role,
+        'occupation': d.occupation,
+        'relationship': d.relationship,
+        'retired': d.retired,
+        'current_carrier': d.current_carrier,
+    }
+
+
+def drivers_for_policy(policy_id: int) -> List[dict]:
+    """Return driver dicts for a policy's linked AutoPolicy, for use as a raw
+    `drivers` context list (native Jinja2 loop — any driver count, no slot cap).
+
+    Legacy AutoCoverage-backed policies have no structured driver data.
+    """
+    ap = AutoPolicy.query.filter_by(linked_policy_id=policy_id).first()
+    if not ap:
+        return []
+    rows = ap.drivers.filter_by(removed_date=None).order_by(AutoDriver.id).all()
+    return [_driver_row_to_dict(d) for d in rows]
+
+
 def commercial_application_fields_for_policy(policy_id: int) -> dict:
     """Return a flat dict bridging a policy's CommercialApplication into the
     general document-template system (field_resolver's 'commercial_application'
@@ -184,18 +264,16 @@ class FieldResolver:
         'insurance_company': InsuranceCompany,
         'commercial_coverage': CommercialCoverage,
         'policy_type': LineOfBusiness,
-        'user': User,
         # Bridges directly to the relational Home module (HomeCoverage, the
         # legacy JSON-blob predecessor, has been removed).
         'home_coverage': HomePolicyDetail,
-        'auto_coverage': AutoCoverage,
         # Bridges to the commercial quote wizard's arbitrary form_data JSON —
         # see commercial_application_fields_for_policy() for the flattening.
         'commercial_application': CommercialApplication,
         # Vehicle slot pseudo-tables (auto_vehicle_1 … auto_vehicle_8)
-        **{f'auto_vehicle_{n}': AutoCoverage for n in range(1, _MAX_VEHICLES + 1)},
+        **{f'auto_vehicle_{n}': AutoVehicle for n in range(1, _MAX_VEHICLES + 1)},
         # User-selected vehicle slots — index resolved at generation time
-        **{f'auto_vehicle_selected_{n}': AutoCoverage for n in range(1, _MAX_VEHICLES + 1)},
+        **{f'auto_vehicle_selected_{n}': AutoVehicle for n in range(1, _MAX_VEHICLES + 1)},
     }
 
     # NOTE: JSON field lists live in field_catalog.json — edit that file to
@@ -341,28 +419,19 @@ class FieldResolver:
             return getattr(member, field_path, '') or ''
 
         elif table_name == 'contact':
-            # Certificate holder contact: use certificate_holder_id if provided,
-            # otherwise fall back to the policy's primary contact.
-            if certificate_holder_id:
-                query = model.query.get(certificate_holder_id)
-            elif policy_id:
-                policy = Policy.query.get(policy_id)
-                if policy and policy.contact_id:
-                    query = model.query.get(policy.contact_id)
-            else:
-                raise ValueError("Either certificate_holder_id or policy_id required to resolve contact fields")
+            # Certificate holder contact — always picked explicitly at generation
+            # time (no policy-level fallback; Policy has no primary-contact column).
+            if not certificate_holder_id:
+                raise ValueError("certificate_holder_id required to resolve certificate holder fields")
+            query = model.query.get(certificate_holder_id)
 
         elif table_name == 'named_insured_contact':
-            # Named insured contact: use named_insured_id if provided,
-            # otherwise fall back to the policy's primary contact.
-            if named_insured_id:
-                query = model.query.get(named_insured_id)
-            elif policy_id:
-                policy = Policy.query.get(policy_id)
-                if policy and policy.contact_id:
-                    query = model.query.get(policy.contact_id)
-            else:
-                raise ValueError("Either named_insured_id or policy_id required to resolve named insured fields")
+            # Additional named insured contact — always picked explicitly at
+            # generation time (distinct from the policy's actual named insured(s),
+            # which live in account_member / policy_insureds).
+            if not named_insured_id:
+                raise ValueError("named_insured_id required to resolve additional named insured fields")
+            query = model.query.get(named_insured_id)
                 
         elif table_name == 'insurance_company':
             if not policy_id:
@@ -390,15 +459,9 @@ class FieldResolver:
             hc = HomePolicyDetail.query.filter_by(policy_id=policy_id).first()
             if not hc:
                 return ""
+            if field_path == 'endorsements_summary':
+                return FieldResolver._compute_home_endorsements_summary(hc)
             return FieldResolver._get_nested_value(hc, field_path)
-
-        elif table_name == 'auto_coverage':
-            if not policy_id:
-                raise ValueError("policy_id required to resolve auto_coverage fields")
-            ac = AutoCoverage.query.filter_by(policy_id=policy_id).first()
-            if not ac:
-                return ""
-            return FieldResolver._get_nested_value(ac, field_path)
 
         elif table_name == 'commercial_application':
             if not policy_id:
@@ -681,6 +744,27 @@ class FieldResolver:
         return False
 
     @staticmethod
+    def _compute_home_endorsements_summary(hc) -> str:
+        """Return a newline-separated list of a HomePolicyDetail's selected
+        endorsements with limit/deductible, for the ``endorsements_summary``
+        template placeholder (mirrors the auto vehicle equivalent).
+        """
+        lines = []
+        for e in (hc.endorsements or []):
+            label = e.get('label') or e.get('code') or ''
+            if not label:
+                continue
+            parts = [label]
+            limit = e.get('limit')
+            if limit:
+                parts.append(f'${int(limit):,}')
+            deductible = e.get('deductible')
+            if deductible:
+                parts.append(f'${int(deductible):,} deductible')
+            lines.append(' — '.join(parts) if len(parts) > 1 else label)
+        return '\n'.join(lines)
+
+    @staticmethod
     def _get_nested_value(obj: Any, field_path: str) -> Any:
         """
         Get value from object supporting nested paths.
@@ -730,70 +814,80 @@ class FieldResolver:
     @staticmethod
     def get_available_tables() -> List[Dict[str, str]]:
         """
-        Get list of available tables for field mapping.
-        
+        Get list of available tables for field mapping, grouped by category.
+
         Returns:
-            List of dictionaries with table name and description
+            List of dictionaries with table name, label, description, category
         """
         return [
             {
                 'name': 'client',
                 'label': 'Client',
                 'description': 'Client information (name, address, contact details)',
+                'category': 'Client & Contacts',
                 'requires': ['client_code']
+            },
+            {
+                'name': 'account_member',
+                'label': 'Account Member (Named Insured)',
+                'description': 'A named insured / member on the account (person or entity), including computed name and address fields',
+                'category': 'Client & Contacts',
+                'requires': ['client_code']
+            },
+            {
+                'name': 'contact',
+                'label': 'Certificate Holder',
+                'description': 'Certificate holder for this document (selected at generation time)',
+                'category': 'Client & Contacts',
+                'requires': ['policy_id']
+            },
+            {
+                'name': 'named_insured_contact',
+                'label': 'Additional Named Insured',
+                'description': 'Additional named insured for this document (selected at generation time) — distinct from the policy\'s actual named insured(s)',
+                'category': 'Client & Contacts',
+                'requires': ['policy_id']
             },
             {
                 'name': 'policy',
                 'label': 'Policy',
                 'description': 'Policy details (number, dates, premium)',
-                'requires': ['policy_id']
-            },
-            {
-                'name': 'contact',
-                'label': 'Certificate Holder Contact',
-                'description': 'Certificate holder contact (or policy primary contact as fallback)',
-                'requires': ['policy_id']
-            },
-            {
-                'name': 'named_insured_contact',
-                'label': 'Named Insured Contact',
-                'description': 'Named insured contact (or policy primary contact as fallback)',
-                'requires': ['policy_id']
-            },
-            {
-                'name': 'insurance_company',
-                'label': 'Insurance Company',
-                'description': 'Insurer details',
-                'requires': ['policy_id']
-            },
-            {
-                'name': 'commercial_coverage',
-                'label': 'Commercial Coverage',
-                'description': 'Commercial insurance coverage details',
+                'category': 'Policy',
                 'requires': ['policy_id']
             },
             {
                 'name': 'policy_type',
                 'label': 'Policy Type / Line of Business',
                 'description': 'Type of insurance policy',
+                'category': 'Policy',
+                'requires': ['policy_id']
+            },
+            {
+                'name': 'insurance_company',
+                'label': 'Insurance Company',
+                'description': 'Insurer details',
+                'category': 'Policy',
                 'requires': ['policy_id']
             },
             {
                 'name': 'home_coverage',
                 'label': 'Home Coverage',
                 'description': 'Home / Tenants / Condo coverage details',
+                'category': 'Home',
                 'requires': ['policy_id']
             },
             {
-                'name': 'auto_coverage',
-                'label': 'Auto Coverage',
-                'description': 'Auto policy-level fields (not vehicle-specific)',
+                'name': 'commercial_coverage',
+                'label': 'Commercial Coverage',
+                'description': 'Commercial insurance coverage details',
+                'category': 'Commercial',
                 'requires': ['policy_id']
             },
             {
                 'name': 'commercial_application',
                 'label': 'Commercial Application',
                 'description': 'Commercial quote wizard answers (field paths are "section_code.field_name")',
+                'category': 'Commercial',
                 'requires': ['policy_id']
             },
             *[
@@ -801,6 +895,7 @@ class FieldResolver:
                     'name': f'auto_vehicle_{n}',
                     'label': f'Auto Vehicle #{n} (position)',
                     'description': f'Vehicle at position {n} in the auto coverage list',
+                    'category': 'Auto',
                     'requires': ['policy_id']
                 }
                 for n in range(1, _MAX_VEHICLES + 1)
@@ -810,6 +905,7 @@ class FieldResolver:
                     'name': f'auto_vehicle_selected_{n}',
                     'label': f'Selected Vehicle #{n}',
                     'description': f'The {["1st","2nd","3rd","4th","5th","6th","7th","8th"][n-1]} vehicle chosen at generation time',
+                    'category': 'Auto',
                     'requires': ['policy_id']
                 }
                 for n in range(1, _MAX_VEHICLES + 1)
@@ -817,12 +913,15 @@ class FieldResolver:
         ]
     
     @staticmethod
-    def get_table_fields(table_name: str) -> List[Dict[str, Any]]:
+    def get_table_fields(table_name: str, scope: str = 'client') -> List[Dict[str, Any]]:
         """
         Get list of fields for a specific table.
         
         Args:
             table_name: Name of the table
+            scope: 'client' (default) hides internal-only fields (CRM pipeline data,
+                commission figures, optimistic-locking counters, etc). Pass 'internal'
+                to see every field, for a future internal-reports template type.
             
         Returns:
             List of dictionaries with field information
@@ -839,6 +938,9 @@ class FieldResolver:
         if table_name == 'commercial_coverage':
             return [{**f, 'nullable': True, 'is_json': True} for f in catalog.get('commercial_coverage', [])]
 
+        if table_name == 'home_coverage':
+            return [{**f, 'nullable': True, 'is_json': True} for f in catalog.get('home_coverage', [])]
+
         if table_name.startswith('auto_vehicle_selected_') or table_name.startswith('auto_vehicle_'):
             return [{**f, 'nullable': True, 'is_json': True} for f in catalog.get('auto_vehicle', [])]
 
@@ -853,13 +955,14 @@ class FieldResolver:
                 {'name': 'submitted_at', 'label': 'Submitted At', 'type': 'String', 'nullable': True, 'is_json': True},
             ]
 
-        # ORM-backed tables (including home_coverage -> HomePolicyDetail) — introspect columns, filter noise
+        # ORM-backed tables — introspect columns, filter noise + (optionally) internal-only fields
         model = FieldResolver.TABLE_MODEL_MAP[table_name]
         mapper = class_mapper(model)
+        internal_only = _INTERNAL_ONLY_FIELDS.get(table_name, frozenset()) if scope == 'client' else frozenset()
 
         fields = []
         for column in mapper.columns:
-            if not _is_orm_field_visible(column.name):
+            if not _is_orm_field_visible(column.name) or column.name in internal_only:
                 continue
             fields.append({
                 'name': column.name,
@@ -880,6 +983,15 @@ class FieldResolver:
                 'nullable': True,
                 'is_json': False,
             })
+        if table_name == 'account_member':
+            fields.extend([
+                {'name': 'full_name', 'label': 'Full Name', 'type': 'String', 'nullable': True, 'is_json': False},
+                {'name': 'mailing_address', 'label': 'Mailing Address', 'type': 'String', 'nullable': True, 'is_json': False},
+                {'name': 'city', 'label': 'City', 'type': 'String', 'nullable': True, 'is_json': False},
+                {'name': 'province', 'label': 'Province', 'type': 'String', 'nullable': True, 'is_json': False},
+                {'name': 'postal_code', 'label': 'Postal Code', 'type': 'String', 'nullable': True, 'is_json': False},
+                {'name': 'address2', 'label': 'Address 2', 'type': 'String', 'nullable': True, 'is_json': False},
+            ])
 
         return sorted(fields, key=lambda x: x['name'])
     
@@ -914,6 +1026,12 @@ class FieldResolver:
                 return False, f"Field '{field_path}' not found for commercial_coverage"
             return True, None
 
+        if table_name == 'home_coverage':
+            known = {f['name'] for f in catalog.get('home_coverage', [])}
+            if field_path not in known:
+                return False, f"Field '{field_path}' not found for home_coverage"
+            return True, None
+
         if table_name == 'commercial_application':
             known = {'status', 'application_type', 'application_type_name', 'submitted_at'}
             # 'section_code.field_name' paths are valid but not statically
@@ -931,6 +1049,7 @@ class FieldResolver:
         visible_columns = {col.name for col in mapper.columns if _is_orm_field_visible(col.name)}
         virtual_fields = {
             'policy': {'named_insureds_display'},
+            'account_member': {'full_name', 'mailing_address', 'city', 'province', 'postal_code', 'address2'},
         }
         virtual_for_table = virtual_fields.get(table_name, set())
 

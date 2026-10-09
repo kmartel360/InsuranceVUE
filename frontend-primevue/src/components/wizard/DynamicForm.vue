@@ -578,7 +578,7 @@ watch(
   (newVal) => {
     const calcFields = (props.schema.fields ?? []).filter((f) => f.type === "calculated");
     if (!calcFields.length) return;
-    let updated = { ...(newVal ?? {}) };
+    let updated = { ...newVal };
     let changed = false;
     for (const field of calcFields) {
       const formula = (field as any).formula as string | undefined;

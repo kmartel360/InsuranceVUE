@@ -406,5 +406,43 @@
       "label": "Vehicle — Flag: Comp/Specified declined (chk_ var for ☒/☐)",
       "type": "Boolean"
     }
+  ],
+
+  "home_coverage": [
+    { "name": "policy_type", "label": "Property — Policy Type (homeowner/condo/tenant)", "type": "String" },
+    { "name": "risk_address", "label": "Property — Risk Address", "type": "String" },
+    { "name": "risk_city", "label": "Property — Risk City", "type": "String" },
+    { "name": "risk_province", "label": "Property — Risk Province", "type": "String" },
+    { "name": "risk_postal_code", "label": "Property — Risk Postal Code", "type": "String" },
+    { "name": "construction_type", "label": "Property — Construction Type", "type": "String" },
+    { "name": "roof_type", "label": "Property — Roof Type", "type": "String" },
+    { "name": "roof_year", "label": "Property — Roof Year", "type": "Numeric" },
+    { "name": "year_built", "label": "Property — Year Built", "type": "Numeric" },
+    { "name": "num_stories", "label": "Property — Number of Stories", "type": "Numeric" },
+    { "name": "square_footage", "label": "Property — Square Footage", "type": "Numeric" },
+    { "name": "occupancy_type", "label": "Property — Occupancy Type", "type": "String" },
+
+    { "name": "dwelling_limit", "label": "Dwelling — Limit", "type": "Numeric" },
+    { "name": "detached_structures", "label": "Dwelling — Detached Structures Limit", "type": "Numeric" },
+
+    { "name": "improvements_limit", "label": "Condo — Improvements & Betterments Limit", "type": "Numeric" },
+    { "name": "loss_assessment", "label": "Condo — Loss Assessment Limit", "type": "Numeric" },
+    { "name": "unit_owners_protection", "label": "Condo — Unit Owners Protection", "type": "Boolean" },
+
+    { "name": "contents_limit", "label": "Contents & Liability — Contents Limit", "type": "Numeric" },
+    { "name": "contents_deductible", "label": "Contents & Liability — Contents Deductible", "type": "Numeric" },
+    { "name": "liability_limit", "label": "Contents & Liability — Liability Limit", "type": "Numeric" },
+    { "name": "additional_living", "label": "Contents & Liability — Additional Living Expenses", "type": "Numeric" },
+    { "name": "all_risk_contents", "label": "Contents & Liability — All-Risk Contents (vs. Named Perils)", "type": "Boolean" },
+    { "name": "all_peril_deductible", "label": "Contents & Liability — All-Peril Deductible", "type": "Numeric" },
+
+    { "name": "mortgagee_name", "label": "Mortgagee — Name", "type": "String" },
+    { "name": "mortgagee_address", "label": "Mortgagee — Address", "type": "String" },
+
+    {
+      "name": "endorsements_summary",
+      "label": "Endorsements — Summary (all selected, formatted list)",
+      "type": "String"
+    }
   ]
 }

@@ -44,10 +44,20 @@
       v-if="unmappedVariables.length > 0"
       class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3"
     >
-      <p class="text-xs font-semibold text-amber-700 uppercase tracking-wider m-0 mb-2">
-        {{ unmappedVariables.length }} unmapped variable{{ unmappedVariables.length > 1 ? "s" : "" }}
-        — you can save now and finish mapping later
-      </p>
+      <div class="flex items-center justify-between mb-2">
+        <p class="text-xs font-semibold text-amber-700 uppercase tracking-wider m-0">
+          {{ unmappedVariables.length }} unmapped variable{{ unmappedVariables.length > 1 ? "s" : "" }}
+          — you can save now and finish mapping later
+        </p>
+        <Button
+          label="Suggest All"
+          icon="pi pi-sparkles"
+          size="small"
+          text
+          :loading="suggesting"
+          @click="suggestAllMappings"
+        />
+      </div>
       <div class="flex flex-wrap gap-1.5">
         <span
           v-for="v in unmappedVariables"
@@ -55,6 +65,13 @@
           class="inline-flex items-center gap-1 text-xs bg-white border border-amber-300 text-amber-800 rounded px-2 py-0.5"
         >
           {{ v }}
+          <button
+            class="text-blue-600 hover:text-blue-900"
+            title="Suggest a mapping"
+            @click="openSuggestPopover($event, v)"
+          >
+            <i class="pi pi-sparkles text-[10px]" />
+          </button>
           <button
             class="ml-1 text-violet-600 hover:text-violet-900"
             title="Map as database field"
@@ -83,6 +100,32 @@
       <i class="pi pi-check-circle text-emerald-500" />
       All variables mapped or ignored ({{ ignoredVariables.size }} ignored this session).
     </div>
+
+    <Popover ref="suggestPopover">
+      <div class="w-72">
+        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-2">
+          Suggestions for "{{ suggestPopoverVariable }}"
+        </p>
+        <div v-if="suggestingPopover" class="text-xs text-surface-400 py-2 text-center">
+          <i class="pi pi-spin pi-spinner mr-1" />Searching fields...
+        </div>
+        <div v-else-if="popoverCandidates.length === 0" class="text-xs text-surface-400 py-2">
+          No close matches found — map it manually instead.
+        </div>
+        <div v-else class="space-y-1">
+          <button
+            v-for="c in popoverCandidates"
+            :key="`${c.table}.${c.field}`"
+            class="w-full text-left px-2 py-1.5 rounded hover:bg-surface-100 flex items-center justify-between gap-2"
+            @click="acceptSuggestion(c)"
+          >
+            <span class="text-sm text-surface-700 truncate">{{ c.tableLabel }} — {{ c.fieldLabel }}</span>
+            <span class="text-xs text-surface-400 shrink-0">{{ Math.round(c.score * 100) }}%</span>
+          </button>
+        </div>
+      </div>
+    </Popover>
+
 
     <!-- Tabs -->
     <Tabs v-model:value="activeTab">
@@ -123,8 +166,29 @@
               <div
                 v-for="(field, idx) in databaseFields"
                 :key="idx"
-                class="border border-surface-200 rounded-lg p-3 bg-surface-50"
+                class="border rounded-lg p-3"
+                :class="
+                  suggestedVariables[field.variable_name] !== undefined
+                    ? 'border-amber-300 bg-amber-50/60 ring-1 ring-amber-200'
+                    : 'border-surface-200 bg-surface-50'
+                "
               >
+                <div
+                  v-if="suggestedVariables[field.variable_name] !== undefined"
+                  class="flex items-center justify-between mb-2"
+                >
+                  <span class="text-[10px] font-semibold text-amber-700 uppercase tracking-wider">
+                    <i class="pi pi-sparkles mr-1" />Suggested match ·
+                    {{ Math.round(suggestedVariables[field.variable_name] * 100) }}% confidence — review before saving
+                  </span>
+                  <Button
+                    label="Confirm"
+                    icon="pi pi-check"
+                    size="small"
+                    text
+                    @click="confirmSuggestion(field.variable_name)"
+                  />
+                </div>
                 <div class="grid grid-cols-12 gap-2 items-end">
                   <div class="col-span-12 sm:col-span-4">
                     <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
@@ -143,14 +207,20 @@
                     >
                     <Select
                       v-model="field.source_table"
-                      :options="availableTables"
+                      :options="groupedTables"
                       option-label="label"
                       option-value="name"
+                      option-group-label="label"
+                      option-group-children="items"
                       placeholder="Select table..."
                       class="w-full"
                       size="small"
                       @change="onTableSelected(idx)"
-                    />
+                    >
+                      <template #optiongroup="{ option }">
+                        <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">{{ option.label }}</span>
+                      </template>
+                    </Select>
                   </div>
                   <div class="col-span-12 sm:col-span-4">
                     <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
@@ -356,6 +426,54 @@
         />
       </div>
     </div>
+
+    <!-- Loop Variables reference -->
+    <div class="border border-surface-200 rounded-lg overflow-hidden">
+      <button
+        type="button"
+        class="w-full flex items-center justify-between px-4 py-2.5 bg-surface-50 hover:bg-surface-100 transition-colors"
+        @click="showLoopVariables = !showLoopVariables"
+      >
+        <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Loop Variables (for repeating tables — vehicles, drivers)</span
+        >
+        <i :class="showLoopVariables ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" class="text-surface-400" />
+      </button>
+      <div v-if="showLoopVariables" class="p-4 space-y-4">
+        <p v-pre class="text-sm text-surface-500 m-0">
+          These aren't scalar field mappings above — they're raw lists available in every policy-linked docx
+          template. Type the loop directly into the Word table using docxtpl's row-repeating syntax, e.g.
+          <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{%tr for v in vehicles %}</code> in the first
+          row of a table, referencing <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{{ v.year_make_model }}</code>
+          in cells, then <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{%tr endfor %}</code> in the last row.
+          Works for any number of vehicles/drivers — no fixed slot limit.
+        </p>
+
+        <div>
+          <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1.5">vehicles[] fields</p>
+          <div class="flex flex-wrap gap-1.5">
+            <span
+              v-for="f in LOOP_VARIABLE_FIELDS.vehicles"
+              :key="f"
+              class="text-xs font-mono bg-surface-100 text-surface-700 rounded px-2 py-0.5"
+              >v.{{ f }}</span
+            >
+          </div>
+        </div>
+
+        <div>
+          <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1.5">drivers[] fields</p>
+          <div class="flex flex-wrap gap-1.5">
+            <span
+              v-for="f in LOOP_VARIABLE_FIELDS.drivers"
+              :key="f"
+              class="text-xs font-mono bg-surface-100 text-surface-700 rounded px-2 py-0.5"
+              >d.{{ f }}</span
+            >
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -373,6 +491,7 @@ import Tab from "primevue/tab";
 import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
 import AutoComplete from "primevue/autocomplete";
+import Popover from "primevue/popover";
 import { useToast } from "primevue/usetoast";
 import {
   templateApi,
@@ -383,6 +502,7 @@ import {
 } from "@/services/templateApi";
 import { policiesApi } from "@/services/policiesApi";
 import { api } from "@/services/api";
+import { suggestFieldMatches, SUGGESTION_THRESHOLD, type MatchCandidate } from "../utils/fieldMatcher";
 
 const SYSTEM_FIELDS = new Set(["current_date", "today", "current_datetime", "current_year"]);
 
@@ -398,12 +518,32 @@ const error = ref("");
 
 const activeTab = ref<"database" | "custom">("database");
 const template = ref<DocumentTemplate | null>(null);
-const availableTables = ref<{ name: string; label: string }[]>([]);
+const availableTables = ref<{ name: string; label: string; category?: string }[]>([]);
+
+const groupedTables = computed(() => {
+  const groups = new Map<string, { name: string; label: string; category?: string }[]>();
+  for (const t of availableTables.value) {
+    const category = t.category || "Other";
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category)!.push(t);
+  }
+  return [...groups.entries()].map(([label, items]) => ({ label, items }));
+});
 const tableFieldsCache = ref<Record<string, { name: string; label: string }[]>>({});
 const ignoredVariables = ref<Set<string>>(new Set());
 const unmappedVariables = ref<string[]>([]);
 const databaseFields = ref<DatabaseFieldMapping[]>([]);
 const customFields = ref<CustomFieldDef[]>([]);
+
+// ── Fuzzy field-match suggestions ───────────────────────────────────────────
+// Keyed by variable_name -> confidence (0-1). Purely a local UI hint: never
+// sent to the backend, cleared on confirm/reject, never auto-saved.
+const suggestedVariables = ref<Record<string, number>>({});
+const suggesting = ref(false);
+const suggestPopover = ref();
+const suggestPopoverVariable = ref("");
+const suggestingPopover = ref(false);
+const popoverCandidates = ref<MatchCandidate[]>([]);
 
 const fieldTypeOptions = [
   { label: "Text", value: "text" },
@@ -472,8 +612,74 @@ function addDatabaseField(varName: string) {
 }
 
 function removeDatabaseField(idx: number) {
+  const variableName = databaseFields.value[idx]?.variable_name;
   databaseFields.value.splice(idx, 1);
+  if (variableName) {
+    const { [variableName]: _removed, ...rest } = suggestedVariables.value;
+    suggestedVariables.value = rest;
+  }
   recomputeUnmapped();
+}
+
+function confirmSuggestion(variableName: string) {
+  const { [variableName]: _confirmed, ...rest } = suggestedVariables.value;
+  suggestedVariables.value = rest;
+}
+
+/** Fetch field metadata for every table not yet cached, so fuzzy matching can search across all of them. */
+async function preloadAllTableFields() {
+  const missing = availableTables.value.filter((t) => !tableFieldsCache.value[t.name]);
+  await Promise.all(missing.map((t) => loadTableFields(t.name)));
+}
+
+async function suggestAllMappings() {
+  suggesting.value = true;
+  try {
+    await preloadAllTableFields();
+    let appliedCount = 0;
+    for (const variable of unmappedVariables.value) {
+      const [best] = suggestFieldMatches(variable, availableTables.value, tableFieldsCache.value, 1);
+      if (best && best.score >= SUGGESTION_THRESHOLD) {
+        databaseFields.value.push({ variable_name: variable, source_table: best.table, source_field: best.field });
+        suggestedVariables.value = { ...suggestedVariables.value, [variable]: best.score };
+        appliedCount++;
+      }
+    }
+    activeTab.value = "database";
+    recomputeUnmapped();
+    toast.add({
+      severity: appliedCount ? "success" : "info",
+      summary: appliedCount ? "Suggestions applied" : "No confident matches",
+      detail: appliedCount
+        ? `${appliedCount} field${appliedCount > 1 ? "s" : ""} suggested — review and confirm each.`
+        : "No fields matched closely enough — try mapping these manually.",
+      life: 4000,
+    });
+  } finally {
+    suggesting.value = false;
+  }
+}
+
+async function openSuggestPopover(event: Event, variableName: string) {
+  suggestPopoverVariable.value = variableName;
+  popoverCandidates.value = [];
+  suggestPopover.value?.toggle(event);
+  suggestingPopover.value = true;
+  try {
+    await preloadAllTableFields();
+    popoverCandidates.value = suggestFieldMatches(variableName, availableTables.value, tableFieldsCache.value, 3);
+  } finally {
+    suggestingPopover.value = false;
+  }
+}
+
+function acceptSuggestion(candidate: MatchCandidate) {
+  const variableName = suggestPopoverVariable.value;
+  databaseFields.value.push({ variable_name: variableName, source_table: candidate.table, source_field: candidate.field });
+  suggestedVariables.value = { ...suggestedVariables.value, [variableName]: candidate.score };
+  activeTab.value = "database";
+  recomputeUnmapped();
+  suggestPopover.value?.hide();
 }
 
 function addCustomField(varName: string) {
@@ -531,6 +737,39 @@ async function handleSave() {
 
 // ── Test generate ───────────────────────────────────────────────────────────
 const showTestGenerate = ref(false);
+const showLoopVariables = ref(false);
+
+const LOOP_VARIABLE_FIELDS = {
+  vehicles: [
+    "year_make_model",
+    "endorsements_summary",
+    "loss_or_damage",
+    "loss_damage_summary",
+    "collision_deductible_formatted",
+    "comp_deductible_formatted",
+  ],
+  drivers: [
+    "first_name",
+    "last_name",
+    "full_name",
+    "date_of_birth",
+    "gender",
+    "marital_status",
+    "licence_number",
+    "licence_province",
+    "licence_class",
+    "g1_date",
+    "g2_date",
+    "g_date",
+    "drivers_training",
+    "years_licensed",
+    "role",
+    "occupation",
+    "relationship",
+    "retired",
+    "current_carrier",
+  ],
+};
 const testClientSearch = ref<{ label: string; value: string } | null>(null);
 const testClientSuggestions = ref<{ label: string; value: string }[]>([]);
 const loadingTestClients = ref(false);
