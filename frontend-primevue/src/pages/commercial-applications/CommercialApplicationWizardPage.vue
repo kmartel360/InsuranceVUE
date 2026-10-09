@@ -58,7 +58,16 @@
       </div>
     </div>
 
-    <div class="flex justify-end pt-2">
+    <div class="flex items-center pt-2" :class="isPolicyMode ? 'justify-between' : 'justify-end'">
+      <Button
+        v-if="isPolicyMode"
+        label="Just need basic coverage? Use the simple form instead"
+        icon="pi pi-shield"
+        text
+        size="small"
+        severity="secondary"
+        @click="useBasicCoverageInstead"
+      />
       <Button
         label="Continue"
         icon="pi pi-arrow-right"
@@ -247,6 +256,7 @@ import ProgressSpinner from "primevue/progressspinner";
 import Menu from "primevue/menu";
 import type { MenuItem } from "primevue/menuitem";
 import { useAuthStore } from "@/stores/auth";
+import { useTabStore } from "@/stores/tabs";
 import { api } from "@/services/api";
 import { commercialApplicationsApi } from "@/services/commercialApplicationsApi";
 import {
@@ -267,6 +277,7 @@ const router = useRouter();
 const toast = useToast();
 const confirm = useConfirm();
 const auth = useAuthStore();
+const tabStore = useTabStore();
 
 // ─── Route params ────────────────────────────────────────────────────────────
 
@@ -367,6 +378,18 @@ function showSuccess(msg: string) {
 
 function showError(msg: string) {
   toast.add({ severity: "error", summary: "Error", detail: msg, life: 6000 });
+}
+
+// Not every commercial policy needs the full application — jump to the
+// legacy flat coverage form instead (policy-mode entry only).
+function useBasicCoverageInstead() {
+  if (!routePolicyId.value) return;
+  tabStore.pendingNewTab = true;
+  router.push({
+    name: "commercial-coverage",
+    params: { policyId: routePolicyId.value },
+    query: { returnTo: `/accounts/${clientCode.value}` },
+  });
 }
 
 // ─── Load application types (new-app type selection) ─────────────────────────

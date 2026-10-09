@@ -142,6 +142,18 @@ function openCoverageTab(loc: { name: string; params: { policyId: number } }) {
   router.push({ ...loc, query: { returnTo } });
 }
 
+function isCommercialPolicy(p: Policy): boolean {
+  const lobName = (p.line_of_business ?? "").toLowerCase();
+  return (
+    p.lob_coverage_type === "commercial" || lobName.includes("commercial") || lobName.includes("liability")
+  );
+}
+
+function goToCommercialWizard(p: Policy) {
+  tabStore.pendingNewTab = true;
+  router.push({ path: `/commercial-application/policy/${p.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
+}
+
 async function onCoverage(p: Policy) {
   // lob_coverage_type is authoritative; fall back to name-matching for LOBs without it set (Fleet, Garage, etc.)
   const lobName = (p.line_of_business ?? "").toLowerCase();
@@ -180,16 +192,12 @@ async function onCoverage(p: Policy) {
     router.push({ path: `/home-policy/${p.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
     return;
   }
-  const isCommercial =
-    p.lob_coverage_type === "commercial" ||
-    lobName.includes("commercial") ||
-    lobName.includes("liability");
-  if (isCommercial) {
+  if (isCommercialPolicy(p)) {
     // Legacy policies with existing flat CommercialCoverage data keep using the
-    // old page; everything else (including brand-new quotes) uses the wizard.
+    // old page; everything else (including brand-new quotes) uses the wizard,
+    // which itself offers a "use basic coverage instead" escape hatch.
     if (!p.has_commercial_coverage || p.commercial_application_id) {
-      tabStore.pendingNewTab = true;
-      router.push({ path: `/commercial-application/policy/${p.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
+      goToCommercialWizard(p);
       return;
     }
   }
