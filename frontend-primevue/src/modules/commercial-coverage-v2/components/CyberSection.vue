@@ -16,13 +16,12 @@
             release of personal information.
           </div>
         </div>
-        <div class="col-span-12 flex items-center gap-2">
-          <Checkbox inputId="cyber_quote_requested" v-model="local.cyber_quote_requested" binary />
-          <label for="cyber_quote_requested" class="text-sm text-surface-700 cursor-pointer">
-            Quote Cyber/Privacy Breach Coverage
-          </label>
+        <div v-if="loading" class="col-span-12 text-sm text-surface-400">Loading fields…</div>
+        <div v-else-if="error" class="col-span-12 text-sm text-red-500">{{ error }}</div>
+        <div v-else-if="schema" class="col-span-12">
+          <DynamicForm :schema="schema" v-model="local" />
         </div>
-        <div v-if="local.cyber_quote_requested" class="col-span-12">
+        <div class="col-span-12">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
             >Specific Requirements or Details</label
           >
@@ -40,12 +39,15 @@
 
 <script setup lang="ts">
 import Card from "primevue/card";
-import Checkbox from "primevue/checkbox";
 import Textarea from "primevue/textarea";
+import DynamicForm from "@/components/wizard/DynamicForm.vue";
 import { useCategorySync } from "../composables/useCategorySync";
+import { useFormComponentSchema } from "../composables/useFormComponentSchema";
 
 const props = defineProps<{ modelValue: Record<string, any> }>();
 const emit = defineEmits<{ "update:modelValue": [value: Record<string, any>] }>();
+
+const { schema, loading, error } = useFormComponentSchema(343);
 
 const DEFAULTS: Record<string, any> = {
   cyber_quote_requested: false,

@@ -7,23 +7,12 @@
     >
     <template #content>
       <div class="grid grid-cols-12 gap-4 pt-1">
-        <div class="col-span-12 sm:col-span-6 flex items-center gap-2">
-          <Checkbox inputId="legal_legal_advice" v-model="local.legal_legal_advice" binary />
-          <label for="legal_legal_advice" class="text-sm text-surface-700 cursor-pointer">
-            Legal Advice
-            <span class="text-surface-400 text-xs"
-              >(Free access to lawyer for business inquiries)</span
-            >
-          </label>
+        <div v-if="loading" class="col-span-12 text-sm text-surface-400">Loading fields…</div>
+        <div v-else-if="error" class="col-span-12 text-sm text-red-500">{{ error }}</div>
+        <div v-else-if="schema" class="col-span-12">
+          <DynamicForm :schema="schema" v-model="local" />
         </div>
-        <div class="col-span-12 sm:col-span-6 flex items-center gap-2">
-          <Checkbox inputId="legal_legal_expense" v-model="local.legal_legal_expense" binary />
-          <label for="legal_legal_expense" class="text-sm text-surface-700 cursor-pointer">
-            Legal Expense
-            <span class="text-surface-400 text-xs">(Coverage for legal expenses)</span>
-          </label>
-        </div>
-        <div v-if="local.legal_legal_advice || local.legal_legal_expense" class="col-span-12">
+        <div class="col-span-12">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
             >Specific Requirements or Details</label
           >
@@ -41,16 +30,19 @@
 
 <script setup lang="ts">
 import Card from "primevue/card";
-import Checkbox from "primevue/checkbox";
 import Textarea from "primevue/textarea";
+import DynamicForm from "@/components/wizard/DynamicForm.vue";
 import { useCategorySync } from "../composables/useCategorySync";
+import { useFormComponentSchema } from "../composables/useFormComponentSchema";
 
 const props = defineProps<{ modelValue: Record<string, any> }>();
 const emit = defineEmits<{ "update:modelValue": [value: Record<string, any>] }>();
 
+const { schema, loading, error } = useFormComponentSchema(344);
+
 const DEFAULTS: Record<string, any> = {
-  legal_legal_advice: false,
-  legal_legal_expense: false,
+  legal_advice: false,
+  legal_expense: false,
   legal_requirements: "",
 };
 
