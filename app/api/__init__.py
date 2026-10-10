@@ -72,3 +72,7 @@ api_bp.register_blueprint(auto_policy_bp)
 
 from .home_policy import home_policy_bp
 api_bp.register_blueprint(home_policy_bp)
+
+# Standalone commercial coverage v2 module
+from .commercial_coverage_v2 import commercial_coverage_v2_bp
+api_bp.register_blueprint(commercial_coverage_v2_bp)

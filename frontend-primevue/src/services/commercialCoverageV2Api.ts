@@ -1,0 +1,241 @@
+import { api } from "@/services/api";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+// Mirrors CommercialPolicyCoverage / CommercialPolicyCoverageLocation / CommercialCoverageChangeLog
+// in models.py. See COMMERCIAL_COVERAGE_MODULE_PLAN.md for the field inventory per category.
+
+export interface CommercialCoverageLocationV2 {
+  id?: number;
+  coverage_id?: number;
+  order_position?: number;
+  address_line1?: string | null;
+  city?: string | null;
+  province?: string | null;
+  postal_code?: string | null;
+  broad_form_all_risk?: boolean;
+  named_perils?: boolean;
+  actual_cash_value?: boolean;
+  replacement_cost?: boolean;
+  delete_same_site_clause?: boolean;
+  sewer_backup?: boolean;
+  flood?: boolean;
+  earthquake?: boolean;
+  blanket_coverage?: boolean;
+  stated_amount_waiver?: boolean;
+  bylaws?: boolean;
+  extension_endorsement?: boolean;
+  building_coverage?: boolean;
+  building_deductible?: number | null;
+  building_coinsurance?: string | null;
+  building_limit?: number | null;
+  contents_coverage?: boolean;
+  contents_deductible?: number | null;
+  equipment_limit?: number | null;
+  tenants_improvements_limit?: number | null;
+  stock_acv_limit?: number | null;
+  customers_goods_limit?: number | null;
+  contents_total?: number | null;
+  condo_coverage?: boolean;
+  condo_a_deductible?: number | null;
+  condo_a_limit?: number | null;
+  condo_b_deductible?: number | null;
+  condo_b_limit?: number | null;
+  condo_c_deductible?: number | null;
+  condo_c_limit?: number | null;
+  edp_coverage?: boolean;
+  edp_deductible?: number | null;
+  edp_limit?: number | null;
+  off_premises_laptops?: boolean;
+  number_of_laptops?: number | null;
+  laptop_value?: number | null;
+  sign_floater?: boolean;
+  sign_floater_deductible?: number | null;
+  sign_floater_limit?: number | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CommercialPolicyCoverageV2 {
+  id: number;
+  policy_id: number | null;
+  client_customer_code: string | null;
+  commercial_application_id: number | null;
+  status: "draft" | "confirmed";
+  description_of_operations: string | null;
+  construction_type: string | null;
+  year_built: number | null;
+  square_footage: number | null;
+  number_of_employees: number | null;
+  occupancy_type: string | null;
+  sprinklered: boolean | null;
+  liability_data: Record<string, any>;
+  automobile_liability_data: Record<string, any>;
+  multi_peril_data: Record<string, any>;
+  business_interruption_data: Record<string, any>;
+  equipment_breakdown_data: Record<string, any>;
+  crime_data: Record<string, any>;
+  cyber_data: Record<string, any>;
+  legal_data: Record<string, any>;
+  additional_coverages: Record<string, any>;
+  custom_coverages: Record<string, any>;
+  insurance_company_id: number | null;
+  created_at: string;
+  updated_at: string;
+  locations?: CommercialCoverageLocationV2[];
+}
+
+export interface CommercialCoverageChangeLogV2 {
+  id: number;
+  coverage_id: number;
+  effective_date: string;
+  change_types: string[];
+  change_summary: Array<{ section: string; field: string; before: string; after: string }>;
+  notes?: string | null;
+  requested_by?: string | null;
+  change_document_id?: number | null;
+  linked_policy_event_id?: number | null;
+  created_at: string;
+  before_state?: Record<string, any>;
+  after_state?: Record<string, any>;
+}
+
+export interface CommercialCoverageSnapshotV2 {
+  business_profile: Record<string, any>;
+  locations: CommercialCoverageLocationV2[];
+  liability_data: Record<string, any>;
+  automobile_liability_data: Record<string, any>;
+  multi_peril_data: Record<string, any>;
+  business_interruption_data: Record<string, any>;
+  equipment_breakdown_data: Record<string, any>;
+  crime_data: Record<string, any>;
+  cyber_data: Record<string, any>;
+  legal_data: Record<string, any>;
+  additional_coverages: Record<string, any>;
+  custom_coverages: Record<string, any>;
+}
+
+// ─── Coverage CRUD ──────────────────────────────────────────────────────────
+
+async function getCoverage(id: number): Promise<CommercialPolicyCoverageV2> {
+  const { data } = await api.get(`/commercial-coverage-v2/${id}`);
+  return data.data;
+}
+
+async function createCoverage(
+  payload: Partial<CommercialPolicyCoverageV2>,
+): Promise<CommercialPolicyCoverageV2> {
+  const { data } = await api.post("/commercial-coverage-v2/", payload);
+  return data.data;
+}
+
+async function updateCoverage(
+  id: number,
+  payload: Partial<CommercialPolicyCoverageV2>,
+): Promise<CommercialPolicyCoverageV2> {
+  const { data } = await api.put(`/commercial-coverage-v2/${id}`, payload);
+  return data.data;
+}
+
+// ─── Locations ──────────────────────────────────────────────────────────────
+
+async function listLocations(coverageId: number): Promise<CommercialCoverageLocationV2[]> {
+  const { data } = await api.get(`/commercial-coverage-v2/${coverageId}/locations`);
+  return data.data;
+}
+
+async function addLocation(
+  coverageId: number,
+  payload: Partial<CommercialCoverageLocationV2>,
+): Promise<CommercialCoverageLocationV2> {
+  const { data } = await api.post(`/commercial-coverage-v2/${coverageId}/locations`, payload);
+  return data.data;
+}
+
+async function updateLocation(
+  coverageId: number,
+  locationId: number,
+  payload: Partial<CommercialCoverageLocationV2>,
+): Promise<CommercialCoverageLocationV2> {
+  const { data } = await api.put(
+    `/commercial-coverage-v2/${coverageId}/locations/${locationId}`,
+    payload,
+  );
+  return data.data;
+}
+
+async function deleteLocation(coverageId: number, locationId: number): Promise<void> {
+  await api.delete(`/commercial-coverage-v2/${coverageId}/locations/${locationId}`);
+}
+
+// ─── Application mapping ────────────────────────────────────────────────────
+
+export interface ApplicationMappingEntry {
+  section: string;
+  field: string;
+  value?: any;
+  note?: string;
+}
+
+export interface ApplicationMappingResult {
+  mapped: ApplicationMappingEntry[];
+  left_default: ApplicationMappingEntry[];
+}
+
+async function pullFromApplication(
+  coverageId: number,
+  applicationId: number,
+): Promise<ApplicationMappingResult> {
+  const { data } = await api.post(`/commercial-coverage-v2/${coverageId}/pull-from-application`, {
+    application_id: applicationId,
+  });
+  return data.data;
+}
+
+// ─── Change workflow ────────────────────────────────────────────────────────
+
+async function startChange(coverageId: number): Promise<CommercialCoverageSnapshotV2> {
+  const { data } = await api.post(`/commercial-coverage-v2/${coverageId}/changes/start`);
+  return data.data;
+}
+
+async function commitChange(
+  coverageId: number,
+  payload: {
+    after_state: CommercialCoverageSnapshotV2;
+    effective_date: string;
+    notes?: string;
+    requested_by?: string;
+    generate_document?: boolean;
+  },
+): Promise<CommercialCoverageChangeLogV2> {
+  const { data } = await api.post(`/commercial-coverage-v2/${coverageId}/changes/commit`, payload);
+  return data.data;
+}
+
+async function listChanges(coverageId: number): Promise<CommercialCoverageChangeLogV2[]> {
+  const { data } = await api.get(`/commercial-coverage-v2/${coverageId}/changes`);
+  return data.data;
+}
+
+async function getChange(
+  coverageId: number,
+  logId: number,
+): Promise<CommercialCoverageChangeLogV2> {
+  const { data } = await api.get(`/commercial-coverage-v2/${coverageId}/changes/${logId}`);
+  return data.data;
+}
+
+export const commercialCoverageV2Api = {
+  getCoverage,
+  createCoverage,
+  updateCoverage,
+  listLocations,
+  addLocation,
+  updateLocation,
+  deleteLocation,
+  pullFromApplication,
+  startChange,
+  commitChange,
+  listChanges,
+  getChange,
+};

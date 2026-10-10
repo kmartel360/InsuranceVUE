@@ -4,6 +4,7 @@ import commercialAppRoutes from "@/modules/commercial-app/router";
 import documentTemplatesRoutes from "@/modules/document-templates/router";
 import autoPolicyRoutes from "@/modules/auto-policy/router";
 import homePolicyRoutes from "@/modules/home-policy/router";
+import commercialCoverageV2Routes from "@/modules/commercial-coverage-v2/router";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -224,6 +225,7 @@ const router = createRouter({
         ...commercialAppRoutes,
         ...autoPolicyRoutes,
         ...homePolicyRoutes,
+        ...commercialCoverageV2Routes,
         {
           path: "admin/insurance-companies",
           name: "admin-insurance-companies",

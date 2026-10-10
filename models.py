@@ -1267,6 +1267,164 @@ class CommercialCoverage(db.Model):
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
 
 
+class CommercialPolicyCoverage(db.Model):
+    """Standalone v2 commercial coverage record (richer successor to CommercialCoverage).
+
+    See COMMERCIAL_COVERAGE_MODULE_PLAN.md — not wired into any production flow yet.
+    Property lives entirely in CommercialPolicyCoverageLocation (multi-location support);
+    the other 7 coverage categories are JSON blobs whose field lists are documented in
+    the plan doc (sourced from CoverageStep.vue's defaultData).
+    """
+    __tablename__ = "commercial_policy_coverage"
+
+    id = db.Column(db.Integer, primary_key=True)
+    # nullable stub until the Future/Integration phase, mirrors AutoPolicy.linked_policy_id
+    policy_id = db.Column(db.Integer, db.ForeignKey("policy.id", ondelete="SET NULL"), nullable=True, unique=True, index=True)
+    client_customer_code = db.Column(db.String(6), nullable=True)
+    commercial_application_id = db.Column(db.Integer, db.ForeignKey("commercial_applications.id", ondelete="SET NULL"), nullable=True)
+    status = db.Column(db.String(20), nullable=False, default="draft")  # draft | confirmed
+
+    # Business profile
+    description_of_operations = db.Column(db.String(512))
+    construction_type = db.Column(db.String(100))
+    year_built = db.Column(db.Integer)
+    square_footage = db.Column(db.Integer)
+    number_of_employees = db.Column(db.Integer)
+    occupancy_type = db.Column(db.String(100))
+    sprinklered = db.Column(db.Boolean)
+
+    # Coverage category JSON blobs — field lists documented in COMMERCIAL_COVERAGE_MODULE_PLAN.md.
+    # liability_data includes explicit *_included flags (default True) for carrier-bundled items
+    # (personal/advertising injury, pollution, non-owned/hired auto) that applications never ask about.
+    liability_data = db.Column(db.JSON, nullable=True)
+    automobile_liability_data = db.Column(db.JSON, nullable=True)
+    multi_peril_data = db.Column(db.JSON, nullable=True)
+    business_interruption_data = db.Column(db.JSON, nullable=True)
+    equipment_breakdown_data = db.Column(db.JSON, nullable=True)
+    crime_data = db.Column(db.JSON, nullable=True)
+    cyber_data = db.Column(db.JSON, nullable=True)
+    legal_data = db.Column(db.JSON, nullable=True)
+    additional_coverages = db.Column(db.JSON, nullable=True)
+    custom_coverages = db.Column(db.JSON, nullable=True)
+
+    insurance_company_id = db.Column(db.Integer, db.ForeignKey("insurance_company.id"), nullable=True)
+    insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
+
+    policy = db.relationship("Policy", backref=db.backref("policy_coverage_v2", uselist=False))
+    commercial_application = db.relationship("CommercialApplication", foreign_keys=[commercial_application_id])
+
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    locations = db.relationship(
+        "CommercialPolicyCoverageLocation",
+        backref="coverage",
+        order_by="CommercialPolicyCoverageLocation.order_position",
+        cascade="all, delete-orphan",
+    )
+
+    def __repr__(self):
+        return f"<CommercialPolicyCoverage {self.id} policy_id={self.policy_id}>"
+
+
+class CommercialPolicyCoverageLocation(db.Model):
+    """One property location row for a CommercialPolicyCoverage.
+
+    Numbered by order_position so the template system can resolve them as
+    commercial_coverage_location_1..N pseudo-tables, mirroring auto_vehicle_1..8.
+    """
+    __tablename__ = "commercial_policy_coverage_location"
+
+    id = db.Column(db.Integer, primary_key=True)
+    coverage_id = db.Column(db.Integer, db.ForeignKey("commercial_policy_coverage.id", ondelete="CASCADE"), nullable=False, index=True)
+    order_position = db.Column(db.Integer, nullable=False, default=0)
+
+    address_line1 = db.Column(db.String(255))
+    city = db.Column(db.String(100))
+    province = db.Column(db.String(50))
+    postal_code = db.Column(db.String(10))
+
+    # Property — form/options
+    broad_form_all_risk = db.Column(db.Boolean, default=False)
+    named_perils = db.Column(db.Boolean, default=False)
+    actual_cash_value = db.Column(db.Boolean, default=False)
+    replacement_cost = db.Column(db.Boolean, default=False)
+    delete_same_site_clause = db.Column(db.Boolean, default=False)
+    sewer_backup = db.Column(db.Boolean, default=False)
+    flood = db.Column(db.Boolean, default=False)
+    earthquake = db.Column(db.Boolean, default=False)
+    blanket_coverage = db.Column(db.Boolean, default=False)
+    stated_amount_waiver = db.Column(db.Boolean, default=False)
+    bylaws = db.Column(db.Boolean, default=False)
+    extension_endorsement = db.Column(db.Boolean, default=False)
+
+    # Property — building
+    building_coverage = db.Column(db.Boolean, default=False)
+    building_deductible = db.Column(db.Numeric(12, 2))
+    building_coinsurance = db.Column(db.String(10))
+    building_limit = db.Column(db.Numeric(12, 2))
+
+    # Property — contents
+    contents_coverage = db.Column(db.Boolean, default=False)
+    contents_deductible = db.Column(db.Numeric(12, 2))
+    equipment_limit = db.Column(db.Numeric(12, 2))
+    tenants_improvements_limit = db.Column(db.Numeric(12, 2))
+    stock_acv_limit = db.Column(db.Numeric(12, 2))
+    customers_goods_limit = db.Column(db.Numeric(12, 2))
+    contents_total = db.Column(db.Numeric(12, 2))
+
+    # Property — condo
+    condo_coverage = db.Column(db.Boolean, default=False)
+    condo_a_deductible = db.Column(db.Numeric(12, 2))
+    condo_a_limit = db.Column(db.Numeric(12, 2))
+    condo_b_deductible = db.Column(db.Numeric(12, 2))
+    condo_b_limit = db.Column(db.Numeric(12, 2))
+    condo_c_deductible = db.Column(db.Numeric(12, 2))
+    condo_c_limit = db.Column(db.Numeric(12, 2))
+
+    # Property — EDP (electronic data processing)
+    edp_coverage = db.Column(db.Boolean, default=False)
+    edp_deductible = db.Column(db.Numeric(12, 2))
+    edp_limit = db.Column(db.Numeric(12, 2))
+    off_premises_laptops = db.Column(db.Boolean, default=False)
+    number_of_laptops = db.Column(db.Integer)
+    laptop_value = db.Column(db.Numeric(12, 2))
+
+    # Property — sign floater
+    sign_floater = db.Column(db.Boolean, default=False)
+    sign_floater_deductible = db.Column(db.Numeric(12, 2))
+    sign_floater_limit = db.Column(db.Numeric(12, 2))
+
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def __repr__(self):
+        return f"<CommercialPolicyCoverageLocation {self.id} coverage_id={self.coverage_id} pos={self.order_position}>"
+
+
+class CommercialCoverageChangeLog(db.Model):
+    """Before/after snapshot per coverage change — mirrors AutoChangeLog."""
+    __tablename__ = "commercial_coverage_change_log"
+
+    id = db.Column(db.Integer, primary_key=True)
+    coverage_id = db.Column(db.Integer, db.ForeignKey("commercial_policy_coverage.id", ondelete="CASCADE"), nullable=False, index=True)
+    effective_date = db.Column(db.Date, nullable=False)
+    change_types = db.Column(db.JSON)  # list of strings, e.g. ["location_add", "liability_change"]
+    before_state = db.Column(db.JSON)  # full snapshot: all category data + locations
+    after_state = db.Column(db.JSON)  # full snapshot after change
+    change_summary = db.Column(db.JSON)  # [{"section":"Location 1","field":"Building Limit","before":"$500,000","after":"$750,000"}]
+    notes = db.Column(db.Text)
+    requested_by = db.Column(db.String(255))
+    change_document_id = db.Column(db.Integer, db.ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
+    linked_policy_event_id = db.Column(db.Integer, db.ForeignKey("policy_event.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    coverage = db.relationship("CommercialPolicyCoverage", backref=db.backref("change_logs", cascade="all, delete-orphan"))
+
+    def __repr__(self):
+        return f"<CommercialCoverageChangeLog {self.id} coverage_id={self.coverage_id}>"
+
+
 
 
 class AutoCoverage(db.Model):
