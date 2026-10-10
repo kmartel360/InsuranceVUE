@@ -1,0 +1,21 @@
+ id |                 code                 |                 name                 |   category   | order_priority 
+----+--------------------------------------+--------------------------------------+--------------+----------------
+ 25 | commercial_business_information      | Business Information                 | core         |              1
+ 26 | commercial_operations_revenue        | Operations & Revenue                 | Operations   |              2
+ 33 | garage_auto                          | Garage Auto                          | Garage Auto  |              2
+ 34 | intact_garage_auto_supplement        | Intact Garage Auto Supplement        | Garage Auto  |              2
+ 35 | totten_roofing_-_renewal_application | Totten Roofing - Renewal Application | Roofing      |              2
+ 36 | fleet_test                           | Fleet Test                           | Auto         |              2
+ 37 | garage_auto_insured_information      | Garage Auto Insured Information      | Garage Auto  |              2
+ 38 | garage_auto_coverage                 | Garage Auto Coverage                 | Garage Auto  |              2
+ 39 | all-risks_tire_supplement            | All-Risks Tire Supplement            | Garage Auto  |              2
+ 41 | property_coverage                    | Property Coverage                    | Coverage     |              2
+ 27 | commercial_insurance_history         | Insurance History                    |              |              3
+ 28 | commercial_other_exposures           | Other Exposures                      |              |              4
+ 29 | commercial_location_premises         | Location & Premises                  |              |              5
+ 30 | commercial_additional_parties        | Additional Parties                   |              |              6
+ 32 | commercial_step_7_coverage           | Contractors - No Location Coverage   | Coverage     |              7
+ 40 | liability_coverage                   | Liability Coverage                   | Coverage     |              7
+ 31 | commercial_review_declarations       | Review & Declarations                | Declarations |              8
+(17 rows)
+

@@ -108,7 +108,14 @@
           <Tabs v-model:value="activeTab" class="coverage-tabs">
             <TabList>
               <Tab value="property"><i class="pi pi-building mr-2" />Property</Tab>
+              <Tab value="location"><i class="pi pi-map-marker mr-2" />Location &amp; Premises</Tab>
               <Tab value="liability"><i class="pi pi-shield mr-2" />Liability</Tab>
+              <Tab value="multi_peril"><i class="pi pi-th-large mr-2" />Multi-Peril</Tab>
+              <Tab value="business_interruption"><i class="pi pi-chart-line mr-2" />Business Interruption</Tab>
+              <Tab value="equipment_breakdown"><i class="pi pi-cog mr-2" />Equipment Breakdown</Tab>
+              <Tab value="crime"><i class="pi pi-lock mr-2" />Crime</Tab>
+              <Tab value="cyber"><i class="pi pi-desktop mr-2" />Cyber</Tab>
+              <Tab value="legal"><i class="pi pi-book mr-2" />Legal</Tab>
               <Tab value="floaters"><i class="pi pi-box mr-2" />Floaters</Tab>
             </TabList>
             <TabPanels>
@@ -1055,54 +1062,56 @@
             </template>
             <template #content>
               <p class="max-w-[70ch] text-sm text-surface-500 m-0 mb-4">
-                Use this section for the primary building and business personal property limits that
-                support the commercial package.
+                Building, contents, condo, electronic data processing, and sign floater coverage
+                for the commercial package.
               </p>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                    >Building Limit</label
-                  >
-                  <InputText
-                    v-model="form.property_data.building_limit"
-                    placeholder="e.g. $500,000"
-                    class="w-full"
-                  />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                    >Building Deductible</label
-                  >
-                  <InputText
-                    v-model="form.property_data.building_deductible"
-                    placeholder="e.g. $5,000"
-                    class="w-full"
-                  />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                    >Business Personal Property</label
-                  >
-                  <InputText
-                    v-model="form.property_data.business_personal_property"
-                    placeholder="e.g. $100,000"
-                    class="w-full"
-                  />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                    >BPP Deductible</label
-                  >
-                  <InputText
-                    v-model="form.property_data.bpp_deductible"
-                    placeholder="e.g. $1,000"
-                    class="w-full"
-                  />
-                </div>
-              </div>
+              <PropertyCoverageFields v-model="form.property_data" />
             </template>
           </Card>
               </TabPanel>
+
+              <TabPanel value="location" class="flex flex-col gap-6 pt-1 sm:pt-2">
+          <!-- Location & Premises -->
+          <Card class="detail-card">
+            <template #title>
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                >Location &amp; Premises</span
+              >
+            </template>
+            <template #content>
+              <p class="max-w-[70ch] text-sm text-surface-500 m-0 mb-4">
+                Construction, protection, occupancy, and renovation details for the insured
+                premises.
+              </p>
+              <LocationPremisesFields v-model="form.location_data" />
+            </template>
+          </Card>
+              </TabPanel>
+
+              <TabPanel value="multi_peril" class="flex flex-col gap-6 pt-1 sm:pt-2">
+                <MultiPerilSection v-model="form.multi_peril_data" />
+              </TabPanel>
+
+              <TabPanel value="business_interruption" class="flex flex-col gap-6 pt-1 sm:pt-2">
+                <BusinessInterruptionSection v-model="form.business_interruption_data" />
+              </TabPanel>
+
+              <TabPanel value="equipment_breakdown" class="flex flex-col gap-6 pt-1 sm:pt-2">
+                <EquipmentBreakdownSection v-model="form.equipment_breakdown_data" />
+              </TabPanel>
+
+              <TabPanel value="crime" class="flex flex-col gap-6 pt-1 sm:pt-2">
+                <CrimeSection v-model="form.crime_data" />
+              </TabPanel>
+
+              <TabPanel value="cyber" class="flex flex-col gap-6 pt-1 sm:pt-2">
+                <CyberSection v-model="form.cyber_data" />
+              </TabPanel>
+
+              <TabPanel value="legal" class="flex flex-col gap-6 pt-1 sm:pt-2">
+                <LegalSection v-model="form.legal_data" />
+              </TabPanel>
+
               <TabPanel value="floaters" class="flex flex-col gap-6 pt-1 sm:pt-2">
           <!-- Floaters & Scheduled Items -->
           <Card class="detail-card">
@@ -1261,6 +1270,14 @@ import { ref, reactive, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import PageLoadState from "@/components/ui/PageLoadState.vue";
+import PropertyCoverageFields from "./components/PropertyCoverageFields.vue";
+import LocationPremisesFields from "./components/LocationPremisesFields.vue";
+import MultiPerilSection from "@/modules/commercial-coverage-v2/components/MultiPerilSection.vue";
+import BusinessInterruptionSection from "@/modules/commercial-coverage-v2/components/BusinessInterruptionSection.vue";
+import EquipmentBreakdownSection from "@/modules/commercial-coverage-v2/components/EquipmentBreakdownSection.vue";
+import CrimeSection from "@/modules/commercial-coverage-v2/components/CrimeSection.vue";
+import CyberSection from "@/modules/commercial-coverage-v2/components/CyberSection.vue";
+import LegalSection from "@/modules/commercial-coverage-v2/components/LegalSection.vue";
 import {
   commercialCoverageApi,
   type CommercialCoverage,
@@ -1268,6 +1285,7 @@ import {
   type AdditionalCoverages,
   type LiabilityData,
   type PropertyData,
+  type LocationData,
   type ExcessLiability,
   type AutomobileLiabilityData,
 } from "@/services/coverageApi";
@@ -1346,6 +1364,13 @@ const form = reactive<{
   additional_coverages: AdditionalCoverages;
   property_data: PropertyData;
   automobile_liability_data: AutomobileLiabilityData;
+  location_data: LocationData;
+  multi_peril_data: Record<string, any>;
+  business_interruption_data: Record<string, any>;
+  equipment_breakdown_data: Record<string, any>;
+  crime_data: Record<string, any>;
+  cyber_data: Record<string, any>;
+  legal_data: Record<string, any>;
 }>({
   description_of_operations: "",
   liability_data: {
@@ -1376,6 +1401,13 @@ const form = reactive<{
     bi_pd_deductible: "",
     bi_pd_limit: "",
   },
+  location_data: {},
+  multi_peril_data: {},
+  business_interruption_data: {},
+  equipment_breakdown_data: {},
+  crime_data: {},
+  cyber_data: {},
+  legal_data: {},
 });
 
 const customCoverages = ref<CustomCoverage[]>([]);
@@ -1460,6 +1492,13 @@ function applyServerData(data: CommercialCoverage) {
     Object.assign(form.additional_coverages, merged);
   }
   form.property_data = { ...data.property_data };
+  form.location_data = { ...data.location_data };
+  form.multi_peril_data = { ...data.multi_peril_data };
+  form.business_interruption_data = { ...data.business_interruption_data };
+  form.equipment_breakdown_data = { ...data.equipment_breakdown_data };
+  form.crime_data = { ...data.crime_data };
+  form.cyber_data = { ...data.cyber_data };
+  form.legal_data = { ...data.legal_data };
   form.automobile_liability_data = {
     chk_described_automobiles: false,
     chk_all_owned_automobiles: false,
@@ -1506,6 +1545,13 @@ async function save() {
       additional_coverages: form.additional_coverages,
       property_data: form.property_data,
       automobile_liability_data: form.automobile_liability_data,
+      location_data: form.location_data,
+      multi_peril_data: form.multi_peril_data,
+      business_interruption_data: form.business_interruption_data,
+      equipment_breakdown_data: form.equipment_breakdown_data,
+      crime_data: form.crime_data,
+      cyber_data: form.cyber_data,
+      legal_data: form.legal_data,
       custom_coverages: { coverages: customCoverages.value },
     };
     await commercialCoverageApi.save(policyId.value, payload);

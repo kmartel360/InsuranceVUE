@@ -1251,10 +1251,17 @@ class CommercialCoverage(db.Model):
 
     # JSON storage for structured coverage data (primary storage)
     liability_data = db.Column(db.JSON, nullable=True)  # general_aggregate, each_occurrence, etc.
-    property_data = db.Column(db.JSON, nullable=True)   # property coverage amounts
+    property_data = db.Column(db.JSON, nullable=True)   # building/contents/condo/EDP/sign floater coverage amounts
     additional_coverages = db.Column(db.JSON, nullable=True)  # checkboxes and deductibles
     custom_coverages = db.Column(db.JSON, nullable=True)  # user-defined custom coverages
     automobile_liability_data = db.Column(db.JSON, nullable=True)  # automobile liability section
+    location_data = db.Column(db.JSON, nullable=True)  # location & premises details (construction, protection, occupancy, renovations)
+    multi_peril_data = db.Column(db.JSON, nullable=True)  # multi-peril coverage section
+    business_interruption_data = db.Column(db.JSON, nullable=True)  # business interruption coverage section
+    equipment_breakdown_data = db.Column(db.JSON, nullable=True)  # equipment breakdown coverage section
+    crime_data = db.Column(db.JSON, nullable=True)  # crime coverage section
+    cyber_data = db.Column(db.JSON, nullable=True)  # cyber coverage section
+    legal_data = db.Column(db.JSON, nullable=True)  # legal expense coverage section
 
     # Required fields
     description_of_operations = db.Column(db.String(512))

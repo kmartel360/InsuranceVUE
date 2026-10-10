@@ -242,10 +242,153 @@ export interface AutomobileLiabilityData {
 }
 
 export interface PropertyData {
+  // Legacy summary fields (kept for backward compatibility with existing data/templates)
   building_limit?: string | null;
   business_personal_property?: string | null;
   building_deductible?: string | null;
   bpp_deductible?: string | null;
+
+  // Coverage form basis
+  building_broad_form_all_risk?: boolean;
+  building_named_perils?: boolean;
+  actual_cash_value?: boolean;
+  replacement_cost?: boolean;
+  delete_same_site_clause?: boolean;
+  sewer_backup?: boolean;
+  flood?: boolean;
+  earthquake?: boolean;
+  blanket_coverage?: boolean;
+  stated_amount_waiver?: boolean;
+  bylaws_coverage?: boolean;
+  broadest_extensions?: boolean;
+
+  // Building
+  building_coverage?: boolean;
+  building_coinsurance?: string | null;
+
+  // Contents
+  contents_coverage?: boolean;
+  contents_coinsurance?: string | null;
+  contents_equipment?: string | null;
+  contents_tenants_improvements?: string | null;
+  contents_stock_acv?: string | null;
+  contents_customers_goods_bailees?: string | null;
+
+  // Condo
+  condo_coverage?: boolean;
+  condo_a_deductible?: string | null;
+  condo_a_limit?: string | null;
+  condo_b_deductible?: string | null;
+  condo_b_limit?: string | null;
+  condo_c_deductible?: string | null;
+  condo_c_limit?: string | null;
+
+  // Electronic Data Processing (EDP)
+  edp_coverage?: boolean;
+  edp_deductible?: string | null;
+  edp_limit?: string | null;
+  off_premises_laptops?: boolean;
+  number_of_laptops?: number | null;
+  value_of_laptops?: string | null;
+
+  // Sign Floater
+  sign_floater?: boolean;
+  sign_floater_deductible?: string | null;
+  sign_floater_limit?: string | null;
+}
+
+export interface OtherOccupant {
+  name?: string;
+}
+
+/** Location & Premises details — matches the commercial application wizard's "Location & Premises" step */
+export interface LocationData {
+  // Address / broker visit
+  location_address?: string | null;
+  location_city?: string | null;
+  location_province?: string | null;
+  location_postal_code?: string | null;
+  broker_visited?: "Yes" | "No" | null;
+  broker_visit_inside?: boolean;
+  broker_visit_outside?: boolean;
+  broker_visit_date?: string | null;
+  broker_assessment?: string | null;
+  operational_on_effective_date?: "Yes" | "No" | null;
+  not_operational_reason?: string | null;
+
+  // Construction
+  year_built?: number | null;
+  total_sq_ft?: number | null;
+  number_of_stories?: number | null;
+  construction_walls?: string | null;
+  construction_floors?: string | null;
+  construction_basement?: string | null;
+  construction_roof?: string | null;
+  roof_covering?: string | null;
+  electrical_type?: string | null;
+  plumbing_type?: string | null;
+  heating_type?: string | null;
+  heating_fuel?: string | null;
+
+  // Building updates
+  updates_none_known?: boolean;
+  electrical_update_year?: number | null;
+  electrical_update_extent?: string | null;
+  plumbing_update_year?: number | null;
+  plumbing_update_extent?: string | null;
+  heating_update_year?: number | null;
+  heating_update_extent?: string | null;
+  roof_update_year?: number | null;
+  roof_update_extent?: string | null;
+
+  // Planned renovations
+  renovations_planned?: "Yes" | "No" | null;
+  renovation_start_date?: string | null;
+  renovation_completion_date?: string | null;
+  renovation_description?: string | null;
+  renovation_value?: string | null;
+  renovation_structural_work?: "Yes" | "No" | null;
+  renovation_structural_details?: string | null;
+  renovation_occupied_during?: "Yes" | "No" | null;
+  renovation_occupied_explain?: string | null;
+  renovation_performed_by?: "Insured" | "Contractor" | null;
+  renovation_insured_experience?: string | null;
+  renovation_contractor_cgl?: "Yes" | "No" | null;
+
+  // Fire & crime protection
+  hydrants_distance?: string | null;
+  fire_dept_distance?: string | null;
+  portable_extinguishers?: "Yes" | "No" | null;
+  extinguishing_agent?: string | null;
+  sprinkler_system?: "Yes" | "No" | null;
+  sprinkler_coverage_pct?: number | null;
+  sprinkler_design_occupancy?: string | null;
+  fire_alarm_type?: string | null;
+  standpipe_hose?: "Yes" | "No" | null;
+  burglar_alarm_type?: string | null;
+  safe_type?: string | null;
+  safe_class?: string | null;
+  other_protection?: string | null;
+
+  // Occupancy & exposures
+  sq_ft_occupied_by_insured?: number | null;
+  occupied_as?: string | null;
+  sq_ft_occupied_by_others?: number | null;
+  portion_vacant?: "Yes" | "No" | null;
+  vacant_sq_ft?: number | null;
+  vacancy_reason?: string | null;
+  vacancy_duration?: string | null;
+  exposure_left_distance?: string | null;
+  exposure_left_occupancy?: string | null;
+  exposure_right_distance?: string | null;
+  exposure_right_occupancy?: string | null;
+  exposure_behind_distance?: string | null;
+  exposure_behind_occupancy?: string | null;
+  exposure_front_distance?: string | null;
+  exposure_front_occupancy?: string | null;
+
+  // Other occupants
+  other_occupants?: OtherOccupant[];
 }
 
 export interface CustomCoverage {
@@ -264,6 +407,15 @@ export interface CommercialCoverage {
   additional_coverages?: AdditionalCoverages;
   property_data?: PropertyData;
   automobile_liability_data?: AutomobileLiabilityData;
+  location_data?: LocationData;
+  // Detailed coverage category blobs — field shapes match the commercial-coverage-v2
+  // module's section components (MultiPerilSection, BusinessInterruptionSection, etc.)
+  multi_peril_data?: Record<string, any>;
+  business_interruption_data?: Record<string, any>;
+  equipment_breakdown_data?: Record<string, any>;
+  crime_data?: Record<string, any>;
+  cyber_data?: Record<string, any>;
+  legal_data?: Record<string, any>;
   custom_coverages?: { coverages?: CustomCoverage[] };
 }
 
