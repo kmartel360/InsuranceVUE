@@ -228,15 +228,21 @@
                     >
                     <Select
                       v-model="field.source_field"
-                      :options="tableFieldsCache[field.source_table] ?? []"
+                      :options="fieldOptionsFor(field.source_table)"
                       option-label="label"
                       option-value="name"
+                      :option-group-label="fieldsHaveCategories(field.source_table) ? 'label' : undefined"
+                      :option-group-children="fieldsHaveCategories(field.source_table) ? 'items' : undefined"
                       placeholder="Select field..."
                       class="w-full"
                       size="small"
                       :disabled="!field.source_table"
                       editable
-                    />
+                    >
+                      <template v-if="fieldsHaveCategories(field.source_table)" #optiongroup="{ option }">
+                        <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">{{ option.label }}</span>
+                      </template>
+                    </Select>
                   </div>
                   <div class="col-span-12 sm:col-span-1 flex justify-end sm:justify-center pb-0.5">
                     <Button icon="pi pi-trash" severity="danger" text rounded size="small" @click="removeDatabaseField(idx)" />
@@ -498,6 +504,7 @@ import {
   type DocumentTemplate,
   type DatabaseFieldMapping,
   type CustomFieldDef,
+  type FieldInfo,
   type GeneratedDocument,
 } from "@/services/templateApi";
 import { policiesApi } from "@/services/policiesApi";
@@ -529,7 +536,32 @@ const groupedTables = computed(() => {
   }
   return [...groups.entries()].map(([label, items]) => ({ label, items }));
 });
-const tableFieldsCache = ref<Record<string, { name: string; label: string }[]>>({});
+const tableFieldsCache = ref<Record<string, FieldInfo[]>>({});
+
+// Returns true when a table's fields span more than one category (e.g.
+// commercial_coverage's "Property", "Liability", "Location & Premises", etc.) —
+// only then is the Source Field dropdown worth grouping.
+function fieldsHaveCategories(tableName: string): boolean {
+  const fields = tableFieldsCache.value[tableName] ?? [];
+  const categories = new Set(fields.map((f) => f.category || "General"));
+  return categories.size > 1;
+}
+
+// Source Field options for a given table — grouped by category (same optgroup
+// pattern as groupedTables) when the table has multiple categories, otherwise a
+// flat list exactly as before.
+function fieldOptionsFor(tableName: string): FieldInfo[] | { label: string; items: FieldInfo[] }[] {
+  const fields = tableFieldsCache.value[tableName] ?? [];
+  if (!fieldsHaveCategories(tableName)) return fields;
+  const groups = new Map<string, FieldInfo[]>();
+  for (const f of fields) {
+    const category = f.category || "General";
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category)!.push(f);
+  }
+  return [...groups.entries()].map(([label, items]) => ({ label, items }));
+}
+
 const ignoredVariables = ref<Set<string>>(new Set());
 const unmappedVariables = ref<string[]>([]);
 const databaseFields = ref<DatabaseFieldMapping[]>([]);

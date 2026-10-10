@@ -64,6 +64,36 @@ def _is_orm_field_visible(col_name: str) -> bool:
     return True
 
 
+# Human-readable group labels for the JSON-blob prefix each catalog field name
+# starts with (e.g. 'property_data.building_coverage' -> 'Property'). Drives the
+# grouped Source Field picker for tables with many fields (notably commercial_coverage).
+_CATALOG_FIELD_CATEGORY_LABELS: Dict[str, str] = {
+    'property_data': 'Property',
+    'location_data': 'Location & Premises',
+    'liability_data': 'Liability',
+    'additional_coverages': 'Liability — Additional Coverages',
+    'automobile_liability_data': 'Automobile Liability',
+    'multi_peril_data': 'Multi-Peril',
+    'business_interruption_data': 'Business Interruption',
+    'equipment_breakdown_data': 'Equipment Breakdown',
+    'crime_data': 'Crime',
+    'cyber_data': 'Cyber',
+    'legal_data': 'Legal',
+    'business_information_data': 'Business Information',
+    'operations_data': 'Operations',
+}
+
+
+def _catalog_field_category(field_name: str) -> str:
+    """Derive a group label for a catalog field from its dot-prefix, e.g.
+    'property_data.building_coverage' -> 'Property'. Fields with no dot (or an
+    unmapped prefix) fall back to a single 'General' group."""
+    prefix = field_name.split('.', 1)[0] if '.' in field_name else None
+    if prefix is None:
+        return 'General'
+    return _CATALOG_FIELD_CATEGORY_LABELS.get(prefix, prefix.replace('_', ' ').title())
+
+
 # Fields hidden from client-facing document templates (CRM pipeline data, internal
 # financials, optimistic-locking counters, etc). Not deleted from the model — just
 # excluded from the picker when scope='client'. A future internal-reports template
@@ -934,15 +964,27 @@ class FieldResolver:
 
         catalog = _load_catalog()
 
-        # JSON-backed tables — return curated fields from field_catalog.json
+        # JSON-backed tables — return curated fields from field_catalog.json,
+        # tagged with a 'category' derived from the dot-prefix for the grouped
+        # Source Field picker on the frontend (most useful for commercial_coverage,
+        # which has 150+ fields across ~13 coverage sections).
         if table_name == 'commercial_coverage':
-            return [{**f, 'nullable': True, 'is_json': True} for f in catalog.get('commercial_coverage', [])]
+            return [
+                {**f, 'nullable': True, 'is_json': True, 'category': _catalog_field_category(f['name'])}
+                for f in catalog.get('commercial_coverage', [])
+            ]
 
         if table_name == 'home_coverage':
-            return [{**f, 'nullable': True, 'is_json': True} for f in catalog.get('home_coverage', [])]
+            return [
+                {**f, 'nullable': True, 'is_json': True, 'category': _catalog_field_category(f['name'])}
+                for f in catalog.get('home_coverage', [])
+            ]
 
         if table_name.startswith('auto_vehicle_selected_') or table_name.startswith('auto_vehicle_'):
-            return [{**f, 'nullable': True, 'is_json': True} for f in catalog.get('auto_vehicle', [])]
+            return [
+                {**f, 'nullable': True, 'is_json': True, 'category': _catalog_field_category(f['name'])}
+                for f in catalog.get('auto_vehicle', [])
+            ]
 
         if table_name == 'commercial_application':
             # Field set is dynamic per ApplicationType (arbitrary wizard sections) —

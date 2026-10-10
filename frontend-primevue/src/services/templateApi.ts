@@ -33,6 +33,8 @@ export interface FieldInfo {
   name: string;
   label: string;
   type?: string;
+  /** Group label for fields with many sub-sections (e.g. commercial_coverage's "Property", "Liability", etc.) */
+  category?: string;
 }
 
 export interface TemplateUploadMetadata {
