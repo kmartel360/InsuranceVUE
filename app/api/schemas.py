@@ -802,6 +802,8 @@ class CommercialCoverageSchema(ma.SQLAlchemySchema):
     crime_data = fields.Raw()  # JSON field - crime coverage section
     cyber_data = fields.Raw()  # JSON field - cyber coverage section
     legal_data = fields.Raw()  # JSON field - legal expense coverage section
+    business_information_data = fields.Raw()  # JSON field - business profile
+    operations_data = fields.Raw()  # JSON field - operations & revenue details
     description_of_operations = ma.auto_field()
     insurance_company_id = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)

@@ -398,6 +398,68 @@ export interface CustomCoverage {
   checked?: boolean;
 }
 
+export interface PrincipalOwner {
+  name?: string;
+}
+
+/** Business profile details — matches the commercial application wizard's "Business Information" step */
+export interface BusinessInformationData {
+  website?: string | null;
+  website_reviewed?: "Yes" | "No" | null;
+  known_since_month?: number | null;
+  known_since_year?: number | null;
+  new_to_office?: string | null;
+  principal_owners?: PrincipalOwner[];
+  // Credit check consent
+  credit_check_consent_received?: boolean;
+  credit_consent_first_name?: string | null;
+  credit_consent_middle_name?: string | null;
+  credit_consent_last_name?: string | null;
+  credit_consent_dob_day?: string | null;
+  credit_consent_dob_month?: string | null;
+  credit_consent_dob_year?: string | null;
+  credit_consent_phone_number?: string | null;
+  credit_consent_current_address?: string | null;
+  credit_consent_previous_address?: string | null;
+}
+
+export interface RevenueLine {
+  operation?: string;
+  operation_revenue?: number | null;
+}
+
+/** Operations & revenue details — matches the commercial application wizard's "Operations & Revenue" step */
+export interface OperationsData {
+  operations_description?: string | null;
+  revenue_breakdown?: RevenueLine[];
+  other_business_operations?: "Yes" | "No" | null;
+  other_business_operations_details?: string | null;
+  professional_liability_exposure?: string | null;
+  has_professional_liability_exposure?: "Yes" | "No" | null;
+  professional_liability_elsewhere?: boolean;
+  professional_liability_quote_requested?: boolean;
+  professional_liability_declined?: boolean;
+  operations_of_insured?: string | null;
+  other_operations_under_insured_name?: "Yes" | "No" | null;
+  other_operations_description?: string | null;
+  subcontractors_hired?: "Yes" | "No" | null;
+  subcontracted_revenue_percentage?: number | null;
+  subcontractor_insurance_required?: "Yes" | "No" | null;
+  subcontractor_min_limit?: string | null;
+  subcontractor_work_type?: string | null;
+  years_experience?: number | null;
+  years_in_business?: number | null;
+  operated_under_different_name?: "Yes" | "No" | null;
+  previous_business_names?: string | null;
+  related_experience?: string | null;
+  employees_full_time?: number | null;
+  employees_part_time?: number | null;
+  wsib_coverage?: "Yes" | "No" | null;
+  wsib_not_covered_details?: string | null;
+  insured_is_tenant?: "Yes" | "No" | null;
+  lease_agreement_reviewed?: "Yes" | "No" | null;
+}
+
 export interface CommercialCoverage {
   id?: number;
   policy_id?: number;
@@ -416,6 +478,8 @@ export interface CommercialCoverage {
   crime_data?: Record<string, any>;
   cyber_data?: Record<string, any>;
   legal_data?: Record<string, any>;
+  business_information_data?: BusinessInformationData;
+  operations_data?: OperationsData;
   custom_coverages?: { coverages?: CustomCoverage[] };
 }
 

@@ -1262,6 +1262,8 @@ class CommercialCoverage(db.Model):
     crime_data = db.Column(db.JSON, nullable=True)  # crime coverage section
     cyber_data = db.Column(db.JSON, nullable=True)  # cyber coverage section
     legal_data = db.Column(db.JSON, nullable=True)  # legal expense coverage section
+    business_information_data = db.Column(db.JSON, nullable=True)  # business profile (website, principal owners, credit check consent)
+    operations_data = db.Column(db.JSON, nullable=True)  # operations & revenue details
 
     # Required fields
     description_of_operations = db.Column(db.String(512))

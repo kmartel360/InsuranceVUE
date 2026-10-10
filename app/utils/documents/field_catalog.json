@@ -346,7 +346,27 @@
 
     { "name": "legal_data.legal_legal_advice", "label": "Legal — Legal Advice", "type": "Boolean" },
     { "name": "legal_data.legal_legal_expense", "label": "Legal — Legal Expense", "type": "Boolean" },
-    { "name": "legal_data.legal_requirements", "label": "Legal — Requirements", "type": "String" }
+    { "name": "legal_data.legal_requirements", "label": "Legal — Requirements", "type": "String" },
+
+    { "name": "business_information_data.website", "label": "Business Info — Website", "type": "String" },
+    { "name": "business_information_data.website_reviewed", "label": "Business Info — Website Reviewed", "type": "String" },
+    { "name": "business_information_data.known_since_month", "label": "Business Info — Known Since (Month)", "type": "Numeric" },
+    { "name": "business_information_data.known_since_year", "label": "Business Info — Known Since (Year)", "type": "Numeric" },
+    { "name": "business_information_data.new_to_office", "label": "Business Info — New to Office", "type": "String" },
+    { "name": "business_information_data.principal_owners", "label": "Business Info — Principal Owners", "type": "Array" },
+    { "name": "business_information_data.credit_check_consent_received", "label": "Business Info — Credit Check Consent Received", "type": "Boolean" },
+
+    { "name": "operations_data.operations_description", "label": "Operations — Description", "type": "String" },
+    { "name": "operations_data.revenue_breakdown", "label": "Operations — Revenue Breakdown", "type": "Array" },
+    { "name": "operations_data.professional_liability_exposure", "label": "Operations — Professional Liability Exposure", "type": "String" },
+    { "name": "operations_data.has_professional_liability_exposure", "label": "Operations — Has Professional Liability Exposure", "type": "String" },
+    { "name": "operations_data.subcontractors_hired", "label": "Operations — Sub-Contractors Hired", "type": "String" },
+    { "name": "operations_data.years_experience", "label": "Operations — Principal Years Experience", "type": "Numeric" },
+    { "name": "operations_data.years_in_business", "label": "Operations — Years in Business", "type": "Numeric" },
+    { "name": "operations_data.employees_full_time", "label": "Operations — Full-Time Employees", "type": "Numeric" },
+    { "name": "operations_data.employees_part_time", "label": "Operations — Part-Time Employees", "type": "Numeric" },
+    { "name": "operations_data.wsib_coverage", "label": "Operations — WSIB Coverage", "type": "String" },
+    { "name": "operations_data.insured_is_tenant", "label": "Operations — Insured is Tenant", "type": "String" }
   ],
 
   "auto_vehicle": [

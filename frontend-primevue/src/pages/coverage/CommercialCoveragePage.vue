@@ -38,11 +38,19 @@
           </div>
           <div class="flex flex-col gap-2 sm:flex-row lg:shrink-0">
             <Button
+              :label="locked ? 'Unlock to Edit' : 'Lock'"
+              :icon="locked ? 'pi pi-lock' : 'pi pi-lock-open'"
+              severity="secondary"
+              outlined
+              class="h-11 w-full justify-center sm:w-auto"
+              @click="locked = !locked"
+            />
+            <Button
               label="Save Changes"
               icon="pi pi-save"
               class="h-11 w-full justify-center sm:w-auto"
               :loading="saving"
-              :disabled="!hasChanges"
+              :disabled="!hasChanges || locked"
               @click="save"
             />
           </div>
@@ -81,44 +89,88 @@
           </template>
         </Card>
 
+        <!-- Lock status banner -->
+        <div
+          v-if="locked"
+          class="flex items-center gap-2 rounded-lg border border-surface-200 bg-surface-50 px-4 py-2.5"
+        >
+          <i class="pi pi-lock text-surface-400" />
+          <p class="text-sm text-surface-500 m-0">
+            This coverage file is locked for viewing. Click "Unlock to Edit" to make changes.
+          </p>
+        </div>
+
         <!-- Form -->
         <div class="flex flex-col gap-6">
-          <!-- Description of Operations -->
-          <Card class="detail-card">
-            <template #title>
-              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                >Description of Operations</span
-              >
-            </template>
-            <template #content>
-              <p class="max-w-[70ch] text-sm text-surface-500 m-0 mb-4">
-                Capture the insured's core operations so the liability, property, and auto schedules
-                below stay anchored to the actual risk.
-              </p>
-              <Textarea
-                v-model="form.description_of_operations"
-                class="w-full"
-                rows="4"
-                placeholder="Describe the operations covered under this policy..."
-                autoResize
-              />
-            </template>
-          </Card>
+          <div :class="lockClasses" class="flex flex-col gap-6">
+            <!-- Description of Operations -->
+            <Card class="detail-card">
+              <template #title>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                  >Description of Operations</span
+                >
+              </template>
+              <template #content>
+                <p class="max-w-[70ch] text-sm text-surface-500 m-0 mb-4">
+                  Capture the insured's core operations so the liability, property, and auto schedules
+                  below stay anchored to the actual risk.
+                </p>
+                <Textarea
+                  v-model="form.description_of_operations"
+                  class="w-full"
+                  rows="4"
+                  placeholder="Describe the operations covered under this policy..."
+                  autoResize
+                />
+              </template>
+            </Card>
+          </div>
 
           <Tabs v-model:value="activeTab" class="coverage-tabs">
             <TabList>
-              <Tab value="property"><i class="pi pi-building mr-2" />Property</Tab>
+              <Tab value="business_info"><i class="pi pi-briefcase mr-2" />Business Information</Tab>
+              <Tab value="operations"><i class="pi pi-sitemap mr-2" />Operations</Tab>
               <Tab value="location"><i class="pi pi-map-marker mr-2" />Location &amp; Premises</Tab>
-              <Tab value="liability"><i class="pi pi-shield mr-2" />Liability</Tab>
+              <Tab value="property"><i class="pi pi-building mr-2" />Property</Tab>
+              <Tab value="specialty"><i class="pi pi-sliders-h mr-2" />Specialty Coverages</Tab>
               <Tab value="multi_peril"><i class="pi pi-th-large mr-2" />Multi-Peril</Tab>
-              <Tab value="business_interruption"><i class="pi pi-chart-line mr-2" />Business Interruption</Tab>
-              <Tab value="equipment_breakdown"><i class="pi pi-cog mr-2" />Equipment Breakdown</Tab>
-              <Tab value="crime"><i class="pi pi-lock mr-2" />Crime</Tab>
-              <Tab value="cyber"><i class="pi pi-desktop mr-2" />Cyber</Tab>
-              <Tab value="legal"><i class="pi pi-book mr-2" />Legal</Tab>
-              <Tab value="floaters"><i class="pi pi-box mr-2" />Floaters</Tab>
+              <Tab value="liability"><i class="pi pi-shield mr-2" />Liability</Tab>
             </TabList>
-            <TabPanels>
+            <TabPanels :class="lockClasses">
+              <TabPanel value="business_info" class="flex flex-col gap-6 pt-1 sm:pt-2">
+                <Card class="detail-card">
+                  <template #title>
+                    <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                      >Business Information</span
+                    >
+                  </template>
+                  <template #content>
+                    <p class="max-w-[70ch] text-sm text-surface-500 m-0 mb-4">
+                      Website, broker declaration, principal owners, and credit check consent for
+                      the insured business.
+                    </p>
+                    <BusinessInformationFields v-model="form.business_information_data" />
+                  </template>
+                </Card>
+              </TabPanel>
+
+              <TabPanel value="operations" class="flex flex-col gap-6 pt-1 sm:pt-2">
+                <Card class="detail-card">
+                  <template #title>
+                    <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                      >Operations &amp; Revenue</span
+                    >
+                  </template>
+                  <template #content>
+                    <p class="max-w-[70ch] text-sm text-surface-500 m-0 mb-4">
+                      Operations description, revenue breakdown, subcontracting, experience, and
+                      employee details.
+                    </p>
+                    <OperationsFields v-model="form.operations_data" />
+                  </template>
+                </Card>
+              </TabPanel>
+
               <TabPanel value="liability" class="flex flex-col gap-6 pt-1 sm:pt-2">
           <!-- Liability Coverage -->
           <Card class="detail-card">
@@ -1083,7 +1135,7 @@
                 Construction, protection, occupancy, and renovation details for the insured
                 premises.
               </p>
-              <LocationPremisesFields v-model="form.location_data" />
+              <LocationPremisesFields v-model="form.location_data" :account-address="accountAddress" />
             </template>
           </Card>
               </TabPanel>
@@ -1092,143 +1144,57 @@
                 <MultiPerilSection v-model="form.multi_peril_data" />
               </TabPanel>
 
-              <TabPanel value="business_interruption" class="flex flex-col gap-6 pt-1 sm:pt-2">
-                <BusinessInterruptionSection v-model="form.business_interruption_data" />
-              </TabPanel>
-
-              <TabPanel value="equipment_breakdown" class="flex flex-col gap-6 pt-1 sm:pt-2">
-                <EquipmentBreakdownSection v-model="form.equipment_breakdown_data" />
-              </TabPanel>
-
-              <TabPanel value="crime" class="flex flex-col gap-6 pt-1 sm:pt-2">
-                <CrimeSection v-model="form.crime_data" />
-              </TabPanel>
-
-              <TabPanel value="cyber" class="flex flex-col gap-6 pt-1 sm:pt-2">
-                <CyberSection v-model="form.cyber_data" />
-              </TabPanel>
-
-              <TabPanel value="legal" class="flex flex-col gap-6 pt-1 sm:pt-2">
-                <LegalSection v-model="form.legal_data" />
-              </TabPanel>
-
-              <TabPanel value="floaters" class="flex flex-col gap-6 pt-1 sm:pt-2">
-          <!-- Floaters & Scheduled Items -->
-          <Card class="detail-card">
-            <template #title>
-              <div
-                class="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                  >Floaters &amp; Scheduled Items</span
-                >
-                <Button
-                  label="Add Coverage"
-                  icon="pi pi-plus"
-                  size="small"
-                  text
-                  class="w-full justify-center sm:w-auto"
-                  @click="addCustomCoverage"
-                />
-              </div>
-            </template>
-            <template #content>
-              <p class="max-w-[70ch] text-sm text-surface-500 m-0 mb-4">
-                Schedule equipment, tools, installations, or any other miscellaneous/manuscript
-                coverage that doesn't fit the standard sections above.
-              </p>
-              <div class="mb-4 flex flex-wrap gap-2">
-                <Button
-                  label="+ Contractor's Equipment Floater"
-                  size="small"
-                  outlined
-                  @click="addFloaterPreset(&quot;Contractor's Equipment Floater (CEF)&quot;)"
-                />
-                <Button
-                  label="+ Tool Floater"
-                  size="small"
-                  outlined
-                  @click="addFloaterPreset('Tool Floater')"
-                />
-                <Button
-                  label="+ Installation Floater"
-                  size="small"
-                  outlined
-                  @click="addFloaterPreset('Installation Floater')"
-                />
-              </div>
-              <div
-                v-if="customCoverages.length === 0"
-                class="rounded-lg border border-dashed border-surface-300 bg-surface-50 px-4 py-6 text-center"
-              >
-                <p class="text-sm font-semibold text-surface-900 m-0">
-                  No floaters or scheduled items added
-                </p>
-                <p class="text-sm text-surface-500 m-0 mt-1">
-                  Use a quick-add preset above, or add a custom coverage for anything the standard
-                  sections don't capture.
-                </p>
-              </div>
-              <div v-else class="flex flex-col gap-3">
-                <div
-                  v-for="(cc, idx) in customCoverages"
-                  :key="idx"
-                  class="rounded-lg border border-surface-200 p-4"
-                >
-                  <div class="flex flex-col gap-4 sm:flex-row sm:items-start">
-                    <div class="flex items-center gap-2 sm:pt-1">
-                      <Checkbox v-model="cc.checked" :binary="true" :inputId="`cc_active_${idx}`" />
-                      <label
-                        :for="`cc_active_${idx}`"
-                        class="text-sm font-semibold text-surface-900 cursor-pointer sm:hidden"
-                        >Active</label
-                      >
-                    </div>
-                    <div class="grid flex-1 grid-cols-1 gap-3 md:grid-cols-3">
-                      <div class="flex flex-col gap-1">
-                        <label
-                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                          >Coverage Name</label
-                        >
-                        <InputText
-                          v-model="cc.name"
-                          placeholder="e.g. Cyber Liability"
-                          class="w-full"
-                        />
-                      </div>
-                      <div class="flex flex-col gap-1">
-                        <label
-                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                          >Limit</label
-                        >
-                        <InputText v-model="cc.limit" placeholder="e.g. $500,000" class="w-full" />
-                      </div>
-                      <div class="flex flex-col gap-1">
-                        <label
-                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                          >Deductible</label
-                        >
-                        <InputText
-                          v-model="cc.deductible"
-                          placeholder="e.g. $1,000"
-                          class="w-full"
-                        />
-                      </div>
-                    </div>
-                    <Button
-                      icon="pi pi-trash"
-                      text
-                      severity="danger"
-                      size="small"
-                      class="self-end sm:mt-1 sm:shrink-0"
-                      aria-label="Remove custom coverage"
-                      @click="removeCustomCoverage(idx)"
-                    />
-                  </div>
-                </div>
-              </div>
-            </template>
-          </Card>
+              <TabPanel value="specialty" class="flex flex-col gap-6 pt-1 sm:pt-2">
+                <Card class="detail-card">
+                  <template #title>
+                    <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                      >Equipment Breakdown</span
+                    >
+                  </template>
+                  <template #content>
+                    <EquipmentBreakdownSection v-model="form.equipment_breakdown_data" />
+                  </template>
+                </Card>
+                <Card class="detail-card">
+                  <template #title>
+                    <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                      >Business Interruption</span
+                    >
+                  </template>
+                  <template #content>
+                    <BusinessInterruptionSection v-model="form.business_interruption_data" />
+                  </template>
+                </Card>
+                <Card class="detail-card">
+                  <template #title>
+                    <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                      >Crime</span
+                    >
+                  </template>
+                  <template #content>
+                    <CrimeSection v-model="form.crime_data" />
+                  </template>
+                </Card>
+                <Card class="detail-card">
+                  <template #title>
+                    <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                      >Cyber</span
+                    >
+                  </template>
+                  <template #content>
+                    <CyberSection v-model="form.cyber_data" />
+                  </template>
+                </Card>
+                <Card class="detail-card">
+                  <template #title>
+                    <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                      >Legal</span
+                    >
+                  </template>
+                  <template #content>
+                    <LegalSection v-model="form.legal_data" />
+                  </template>
+                </Card>
               </TabPanel>
             </TabPanels>
           </Tabs>
@@ -1238,7 +1204,7 @@
 
     <!-- Unsaved changes notice -->
     <div
-      v-if="hasChanges && !loading"
+      v-if="hasChanges && !loading && !locked"
       class="sticky bottom-3 z-20 mx-auto w-full max-w-3xl px-1 sm:bottom-4 sm:px-0 lg:fixed lg:bottom-6 lg:right-6 lg:mx-0 lg:max-w-none lg:w-auto"
     >
       <div
@@ -1270,6 +1236,8 @@ import { ref, reactive, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import PageLoadState from "@/components/ui/PageLoadState.vue";
+import BusinessInformationFields from "./components/BusinessInformationFields.vue";
+import OperationsFields from "./components/OperationsFields.vue";
 import PropertyCoverageFields from "./components/PropertyCoverageFields.vue";
 import LocationPremisesFields from "./components/LocationPremisesFields.vue";
 import MultiPerilSection from "@/modules/commercial-coverage-v2/components/MultiPerilSection.vue";
@@ -1281,15 +1249,17 @@ import LegalSection from "@/modules/commercial-coverage-v2/components/LegalSecti
 import {
   commercialCoverageApi,
   type CommercialCoverage,
-  type CustomCoverage,
   type AdditionalCoverages,
   type LiabilityData,
   type PropertyData,
   type LocationData,
+  type BusinessInformationData,
+  type OperationsData,
   type ExcessLiability,
   type AutomobileLiabilityData,
 } from "@/services/coverageApi";
 import { api } from "@/services/api";
+import { accountsApi } from "@/services/accountsApi";
 
 interface PolicySummary {
   policy_number?: string | null;
@@ -1299,6 +1269,7 @@ interface PolicySummary {
   effective_date?: string | null;
   expiry_date?: string | null;
   end_date?: string | null;
+  client_customer_code?: string | null;
 }
 
 const route = useRoute();
@@ -1312,7 +1283,18 @@ const loading = ref(true);
 const saving = ref(false);
 const loadError = ref<string | null>(null);
 const policy = ref<PolicySummary | null>(null);
-const activeTab = ref("property");
+const accountAddress = ref<{
+  address1?: string | null;
+  city?: string | null;
+  province?: string | null;
+  postal_code?: string | null;
+} | null>(null);
+const activeTab = ref("business_info");
+const locked = ref(true);
+const lockClasses = computed(() => ({
+  "pointer-events-none opacity-60 select-none": locked.value,
+}));
+
 
 function emptyAdditionalCoverages(): AdditionalCoverages {
   return {
@@ -1371,6 +1353,8 @@ const form = reactive<{
   crime_data: Record<string, any>;
   cyber_data: Record<string, any>;
   legal_data: Record<string, any>;
+  business_information_data: BusinessInformationData;
+  operations_data: OperationsData;
 }>({
   description_of_operations: "",
   liability_data: {
@@ -1408,13 +1392,13 @@ const form = reactive<{
   crime_data: {},
   cyber_data: {},
   legal_data: {},
+  business_information_data: {},
+  operations_data: {},
 });
-
-const customCoverages = ref<CustomCoverage[]>([]);
 
 let savedSnapshot = "";
 const hasChanges = computed(() => {
-  const current = JSON.stringify({ form, customCoverages: customCoverages.value });
+  const current = JSON.stringify(form);
   return current !== savedSnapshot;
 });
 const policyInsurer = computed(
@@ -1445,7 +1429,7 @@ const policySubtitle = computed(() => {
 });
 
 function snapshot() {
-  savedSnapshot = JSON.stringify({ form, customCoverages: customCoverages.value });
+  savedSnapshot = JSON.stringify(form);
 }
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -1463,18 +1447,6 @@ function onOccurrenceChange() {
   if (form.additional_coverages.checkboxes.chk_occurrence) {
     form.additional_coverages.checkboxes.chk_claims_made = false;
   }
-}
-
-function addCustomCoverage() {
-  customCoverages.value.push({ name: "", limit: "", deductible: "", checked: true });
-}
-
-function addFloaterPreset(name: string) {
-  customCoverages.value.push({ name, limit: "", deductible: "", checked: true });
-}
-
-function removeCustomCoverage(idx: number) {
-  customCoverages.value.splice(idx, 1);
 }
 
 function applyServerData(data: CommercialCoverage) {
@@ -1499,6 +1471,8 @@ function applyServerData(data: CommercialCoverage) {
   form.crime_data = { ...data.crime_data };
   form.cyber_data = { ...data.cyber_data };
   form.legal_data = { ...data.legal_data };
+  form.business_information_data = { ...data.business_information_data };
+  form.operations_data = { ...data.operations_data };
   form.automobile_liability_data = {
     chk_described_automobiles: false,
     chk_all_owned_automobiles: false,
@@ -1511,9 +1485,6 @@ function applyServerData(data: CommercialCoverage) {
     bi_pd_limit: "",
     ...data.automobile_liability_data,
   };
-  customCoverages.value = data.custom_coverages?.coverages
-    ? JSON.parse(JSON.stringify(data.custom_coverages.coverages))
-    : [];
 }
 
 async function loadData() {
@@ -1526,6 +1497,8 @@ async function loadData() {
   } catch (err: unknown) {
     const status = (err as { response?: { status?: number } })?.response?.status;
     if (status === 404) {
+      // Brand new coverage file — start unlocked so the user can enter data immediately.
+      locked.value = false;
       snapshot();
     } else {
       loadError.value = getErrorMessage(err, "Failed to load coverage data.");
@@ -1552,10 +1525,12 @@ async function save() {
       crime_data: form.crime_data,
       cyber_data: form.cyber_data,
       legal_data: form.legal_data,
-      custom_coverages: { coverages: customCoverages.value },
+      business_information_data: form.business_information_data,
+      operations_data: form.operations_data,
     };
     await commercialCoverageApi.save(policyId.value, payload);
     snapshot();
+    locked.value = true;
     toast.add({
       severity: "success",
       summary: "Saved",
@@ -1592,7 +1567,21 @@ async function loadPolicy() {
       effective_date: data?.effective_date ?? null,
       expiry_date: data?.expiry_date ?? null,
       end_date: data?.end_date ?? null,
+      client_customer_code: data?.client_customer_code ?? null,
     };
+    if (data?.client_customer_code) {
+      try {
+        const account = await accountsApi.get(data.client_customer_code);
+        accountAddress.value = {
+          address1: account.address1 ?? null,
+          city: account.city ?? null,
+          province: account.province ?? null,
+          postal_code: account.postal_code ?? null,
+        };
+      } catch {
+        // Non-critical — address-copy convenience only
+      }
+    }
   } catch {
     // Non-critical — header info only
   }

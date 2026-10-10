@@ -2,9 +2,20 @@
   <div class="flex flex-col gap-6">
     <!-- Address & Broker Visit -->
     <div>
-      <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
-        Address
-      </p>
+      <div class="mb-2 flex items-center justify-between">
+        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+          Address
+        </p>
+        <Button
+          v-if="accountAddress"
+          label="Same as Account Address"
+          icon="pi pi-clone"
+          text
+          size="small"
+          severity="secondary"
+          @click="copyAccountAddress"
+        />
+      </div>
       <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
         <div class="flex flex-col gap-1 md:col-span-2">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Address</label>
@@ -595,6 +606,25 @@ import Button from "primevue/button";
 import type { LocationData } from "@/services/coverageApi";
 
 const model = defineModel<LocationData>({ required: true });
+
+const props = defineProps<{
+  accountAddress?: {
+    address1?: string | null;
+    city?: string | null;
+    province?: string | null;
+    postal_code?: string | null;
+  } | null;
+}>();
+
+function copyAccountAddress() {
+  if (!props.accountAddress) return;
+  model.value.location_address = props.accountAddress.address1 ?? model.value.location_address ?? null;
+  model.value.location_city = props.accountAddress.city ?? model.value.location_city ?? null;
+  model.value.location_province =
+    props.accountAddress.province ?? model.value.location_province ?? null;
+  model.value.location_postal_code =
+    props.accountAddress.postal_code ?? model.value.location_postal_code ?? null;
+}
 
 function dateProxy(key: "broker_visit_date" | "renovation_start_date" | "renovation_completion_date") {
   return computed<Date | null>({

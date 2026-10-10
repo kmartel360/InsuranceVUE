@@ -16,7 +16,8 @@ _JSON_COLUMNS = (
     'liability_data', 'property_data', 'additional_coverages',
     'custom_coverages', 'automobile_liability_data', 'location_data',
     'multi_peril_data', 'business_interruption_data', 'equipment_breakdown_data',
-    'crime_data', 'cyber_data', 'legal_data',
+    'crime_data', 'cyber_data', 'legal_data', 'business_information_data',
+    'operations_data',
 )
 
 _schema = CommercialCoverageSchema()
