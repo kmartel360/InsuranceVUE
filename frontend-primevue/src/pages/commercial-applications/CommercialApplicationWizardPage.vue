@@ -165,6 +165,7 @@
               :enabled-coverages="selectedApplicationType.available_coverages ?? null"
               :only-component-ids="step.components"
               :preloaded-components="fullConfigSteps[String(step.step_id)]?.components"
+              card-wrap
               @update:modelValue="formData = $event"
             />
           </StepPanel>

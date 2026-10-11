@@ -616,6 +616,7 @@ onMounted(loadData);
                   :modelValue="getStepFormData(step.id)"
                   :enabled-coverages="coverageSections.filter((c) => c.enabled).map((c) => c.code)"
                   :only-component-ids="step.children.filter((c) => c.included).map((c) => c.id)"
+                  card-wrap
                   @update:modelValue="setStepFormData(step.id, $event)"
                 />
               </StepPanel>

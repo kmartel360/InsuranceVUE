@@ -459,6 +459,7 @@ onMounted(loadData);
           v-model="previewData"
           :step-config="{ id: step.id, name: step.name, ...(step.description ? { description: step.description } : {}) }"
           :only-component-ids="step.children.map(c => c.id)"
+          card-wrap
         />
         <div v-else class="text-center py-10 text-surface-400 text-sm">No step data.</div>
       </div>
