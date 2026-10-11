@@ -40,6 +40,16 @@ def get_coverage(coverage_id):
     return jsonify({"success": True, "data": _serialize_coverage(c, include_locations=True)})
 
 
+@commercial_coverage_v2_bp.route("/by-policy/<int:policy_id>", methods=["GET"])
+def get_coverage_by_policy(policy_id):
+    c = models.CommercialPolicyCoverage.query.filter_by(policy_id=policy_id).order_by(
+        models.CommercialPolicyCoverage.id.desc()
+    ).first()
+    if not c:
+        return jsonify({"success": True, "data": None})
+    return jsonify({"success": True, "data": _serialize_coverage(c, include_locations=True)})
+
+
 @commercial_coverage_v2_bp.route("/", methods=["POST"])
 def create_coverage():
     data = request.get_json() or {}

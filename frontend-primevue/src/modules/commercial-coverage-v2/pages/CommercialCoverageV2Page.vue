@@ -6,7 +6,7 @@
           <div>
             <h2 class="text-2xl font-bold text-surface-900 m-0">Commercial Coverage (v2)</h2>
             <p class="text-sm text-surface-500 m-0 mt-0.5">
-              Standalone test build — not linked to any policy or nav item yet.
+              Schema-driven commercial coverage workspace.
             </p>
           </div>
           <div v-if="!isNew" class="flex items-center gap-2">
@@ -52,6 +52,11 @@
 
         <Tabs v-if="!isNew" v-model:value="activeTab" scrollable>
           <TabList>
+            <Tab value="business_information">Business Information</Tab>
+            <Tab value="operations">Operations &amp; Revenue</Tab>
+            <Tab value="insurance_history">Insurance History</Tab>
+            <Tab value="other_exposures">Other Exposures</Tab>
+            <Tab value="location_premises">Location &amp; Premises</Tab>
             <Tab value="property">Property</Tab>
             <Tab value="liability">Liability</Tab>
             <Tab value="auto">Automobile</Tab>
@@ -61,9 +66,39 @@
             <Tab value="crime">Crime</Tab>
             <Tab value="cyber">Cyber</Tab>
             <Tab value="legal">Legal</Tab>
+            <Tab value="additional_parties">Additional Parties</Tab>
+            <Tab value="declarations">Declarations</Tab>
             <Tab value="custom">Additional / Custom</Tab>
           </TabList>
           <TabPanels>
+            <TabPanel value="business_information">
+              <div class="pt-2">
+                <DynamicStep
+                  :step-config="{ id: 25 }"
+                  v-model="coverage.business_information_data"
+                />
+              </div>
+            </TabPanel>
+            <TabPanel value="operations">
+              <div class="pt-2">
+                <DynamicStep :step-config="{ id: 26 }" v-model="coverage.operations_data" />
+              </div>
+            </TabPanel>
+            <TabPanel value="insurance_history">
+              <div class="pt-2">
+                <DynamicStep :step-config="{ id: 27 }" v-model="coverage.insurance_history_data" />
+              </div>
+            </TabPanel>
+            <TabPanel value="other_exposures">
+              <div class="pt-2">
+                <DynamicStep :step-config="{ id: 28 }" v-model="coverage.other_exposures_data" />
+              </div>
+            </TabPanel>
+            <TabPanel value="location_premises">
+              <div class="pt-2">
+                <DynamicStep :step-config="{ id: 29 }" v-model="coverage.location_premises_data" />
+              </div>
+            </TabPanel>
             <TabPanel value="property">
               <div class="flex flex-col gap-4 pt-2">
                 <PropertyLocationCard
@@ -114,6 +149,16 @@
             <TabPanel value="legal">
               <div class="pt-2">
                 <LegalSection v-model="coverage.legal_data" />
+              </div>
+            </TabPanel>
+            <TabPanel value="additional_parties">
+              <div class="pt-2">
+                <DynamicStep :step-config="{ id: 30 }" v-model="coverage.additional_parties_data" />
+              </div>
+            </TabPanel>
+            <TabPanel value="declarations">
+              <div class="pt-2">
+                <DynamicStep :step-config="{ id: 31 }" v-model="coverage.declarations_data" />
               </div>
             </TabPanel>
             <TabPanel value="custom">
@@ -180,6 +225,7 @@ import Tab from "primevue/tab";
 import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
 import PageLoadState from "@/components/ui/PageLoadState.vue";
+import DynamicStep from "@/components/wizard/DynamicStep.vue";
 import BusinessProfileFields from "../components/BusinessProfileFields.vue";
 import PropertyLocationCard from "../components/PropertyLocationCard.vue";
 import LiabilityCoverageSection from "../components/LiabilityCoverageSection.vue";
@@ -203,12 +249,16 @@ const toast = useToast();
 
 const routeId = route.params.id as string | undefined;
 const isNew = ref(routeId === undefined || routeId === "new");
+const policyIdFromQuery = computed(() => {
+  const q = route.query.policyId;
+  return q ? Number(q) : null;
+});
 
-const loading = ref(!isNew.value);
+const loading = ref(!isNew.value || !!policyIdFromQuery.value);
 const saving = ref(false);
 const pulling = ref(false);
 const loadError = ref<string | null>(null);
-const activeTab = ref("property");
+const activeTab = ref("business_information");
 const showMappingResult = ref(false);
 const mappingResult = ref<ApplicationMappingResult | null>(null);
 
@@ -236,6 +286,13 @@ function emptyCoverage(): CommercialPolicyCoverageV2 {
     legal_data: {},
     additional_coverages: {},
     custom_coverages: {},
+    business_information_data: {},
+    operations_data: {},
+    insurance_history_data: {},
+    other_exposures_data: {},
+    location_premises_data: {},
+    additional_parties_data: {},
+    declarations_data: {},
     insurance_company_id: null,
     created_at: "",
     updated_at: "",
@@ -260,7 +317,24 @@ const businessProfile = computed({
 
 async function loadData() {
   if (isNew.value) {
-    loading.value = false;
+    if (policyIdFromQuery.value) {
+      loading.value = true;
+      loadError.value = null;
+      try {
+        const existing = await commercialCoverageV2Api.getCoverageByPolicy(policyIdFromQuery.value);
+        if (existing) {
+          router.replace({ name: "commercial-coverage-v2-detail", params: { id: existing.id } });
+          return;
+        }
+        coverage.policy_id = policyIdFromQuery.value;
+      } catch (e: any) {
+        loadError.value = e?.response?.data?.message ?? "Failed to look up existing coverage record";
+      } finally {
+        loading.value = false;
+      }
+    } else {
+      loading.value = false;
+    }
     return;
   }
   loading.value = true;
@@ -281,6 +355,7 @@ async function createNew() {
   try {
     const created = await commercialCoverageV2Api.createCoverage({
       status: "draft",
+      policy_id: coverage.policy_id ?? policyIdFromQuery.value,
       description_of_operations: coverage.description_of_operations,
       construction_type: coverage.construction_type,
       year_built: coverage.year_built,
@@ -326,6 +401,13 @@ async function save() {
       cyber_data: coverage.cyber_data,
       legal_data: coverage.legal_data,
       custom_coverages: coverage.custom_coverages,
+      business_information_data: coverage.business_information_data,
+      operations_data: coverage.operations_data,
+      insurance_history_data: coverage.insurance_history_data,
+      other_exposures_data: coverage.other_exposures_data,
+      location_premises_data: coverage.location_premises_data,
+      additional_parties_data: coverage.additional_parties_data,
+      declarations_data: coverage.declarations_data,
     });
     Object.assign(coverage, updated);
     toast.add({ severity: "success", summary: "Saved", detail: "Coverage record updated", life: 3000 });

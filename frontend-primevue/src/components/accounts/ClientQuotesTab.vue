@@ -35,6 +35,21 @@ function openCoverageTab(loc: { name: string; params: { policyId: number } }) {
   router.push({ ...loc, query: { returnTo } });
 }
 
+function isCommercialQuote(q: Policy): boolean {
+  const lobName = (q.line_of_business ?? "").toLowerCase();
+  return (
+    q.lob_coverage_type === "commercial" || lobName.includes("commercial") || lobName.includes("liability")
+  );
+}
+
+function onCoverageV2(q: Policy) {
+  tabStore.pendingNewTab = true;
+  router.push({
+    path: "/commercial-coverage-v2/new",
+    query: { policyId: q.id, returnTo: router.currentRoute.value.fullPath },
+  });
+}
+
 async function onCoverage(q: Policy) {
   // lob_coverage_type is authoritative; fall back to name-matching for LOBs without it set
   const lobName = (q.line_of_business ?? "").toLowerCase();
@@ -222,6 +237,15 @@ async function onDeleteQuote() {
               severity="secondary"
               v-tooltip.top="'Coverage'"
               @click.stop="onCoverage(q)"
+            />
+            <Button
+              v-if="isCommercialQuote(q)"
+              icon="pi pi-sparkles"
+              size="small"
+              text
+              severity="secondary"
+              v-tooltip.top="'Commercial Coverage (v2 Preview)'"
+              @click.stop="onCoverageV2(q)"
             />
             <Button
               icon="pi pi-pencil"

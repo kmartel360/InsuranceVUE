@@ -509,7 +509,12 @@ import {
 } from "@/services/templateApi";
 import { policiesApi } from "@/services/policiesApi";
 import { api } from "@/services/api";
-import { suggestFieldMatches, SUGGESTION_THRESHOLD, type MatchCandidate } from "../utils/fieldMatcher";
+import {
+  suggestFieldMatches,
+  suggestFieldMatchesRemote,
+  SUGGESTION_THRESHOLD,
+  type MatchCandidate,
+} from "../utils/fieldMatcher";
 
 const SYSTEM_FIELDS = new Set(["current_date", "today", "current_datetime", "current_year"]);
 
@@ -667,10 +672,20 @@ async function preloadAllTableFields() {
 async function suggestAllMappings() {
   suggesting.value = true;
   try {
-    await preloadAllTableFields();
+    let bestByVariable: Record<string, MatchCandidate[]>;
+    try {
+      bestByVariable = await suggestFieldMatchesRemote(unmappedVariables.value, 1);
+    } catch {
+      // Backend unavailable — fall back to the local bigram matcher
+      await preloadAllTableFields();
+      bestByVariable = {};
+      for (const variable of unmappedVariables.value) {
+        bestByVariable[variable] = suggestFieldMatches(variable, availableTables.value, tableFieldsCache.value, 1);
+      }
+    }
     let appliedCount = 0;
     for (const variable of unmappedVariables.value) {
-      const [best] = suggestFieldMatches(variable, availableTables.value, tableFieldsCache.value, 1);
+      const [best] = bestByVariable[variable] ?? [];
       if (best && best.score >= SUGGESTION_THRESHOLD) {
         databaseFields.value.push({ variable_name: variable, source_table: best.table, source_field: best.field });
         suggestedVariables.value = { ...suggestedVariables.value, [variable]: best.score };
@@ -698,8 +713,14 @@ async function openSuggestPopover(event: Event, variableName: string) {
   suggestPopover.value?.toggle(event);
   suggestingPopover.value = true;
   try {
-    await preloadAllTableFields();
-    popoverCandidates.value = suggestFieldMatches(variableName, availableTables.value, tableFieldsCache.value, 3);
+    try {
+      const remote = await suggestFieldMatchesRemote([variableName], 3);
+      popoverCandidates.value = remote[variableName] ?? [];
+    } catch {
+      // Backend unavailable — fall back to the local bigram matcher
+      await preloadAllTableFields();
+      popoverCandidates.value = suggestFieldMatches(variableName, availableTables.value, tableFieldsCache.value, 3);
+    }
   } finally {
     suggestingPopover.value = false;
   }

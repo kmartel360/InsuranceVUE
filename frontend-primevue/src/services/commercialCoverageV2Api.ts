@@ -78,6 +78,13 @@ export interface CommercialPolicyCoverageV2 {
   legal_data: Record<string, any>;
   additional_coverages: Record<string, any>;
   custom_coverages: Record<string, any>;
+  business_information_data: Record<string, any>;
+  operations_data: Record<string, any>;
+  insurance_history_data: Record<string, any>;
+  other_exposures_data: Record<string, any>;
+  location_premises_data: Record<string, any>;
+  additional_parties_data: Record<string, any>;
+  declarations_data: Record<string, any>;
   insurance_company_id: number | null;
   created_at: string;
   updated_at: string;
@@ -118,6 +125,13 @@ export interface CommercialCoverageSnapshotV2 {
 
 async function getCoverage(id: number): Promise<CommercialPolicyCoverageV2> {
   const { data } = await api.get(`/commercial-coverage-v2/${id}`);
+  return data.data;
+}
+
+async function getCoverageByPolicy(
+  policyId: number,
+): Promise<CommercialPolicyCoverageV2 | null> {
+  const { data } = await api.get(`/commercial-coverage-v2/by-policy/${policyId}`);
   return data.data;
 }
 
@@ -227,6 +241,7 @@ async function getChange(
 
 export const commercialCoverageV2Api = {
   getCoverage,
+  getCoverageByPolicy,
   createCoverage,
   updateCoverage,
   listLocations,

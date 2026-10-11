@@ -1,6 +1,8 @@
 import type { RouteRecordRaw } from "vue-router";
 
-// Standalone test routes — not wired into AppSidebar nav yet (see COMMERCIAL_COVERAGE_MODULE_PLAN.md).
+// v2 coverage routes. Reachable directly, and from the policy/quote row actions
+// menu via "Commercial Coverage (v2 Preview)" (passes ?policyId= to /new so the
+// page can find-or-create the coverage record for that policy).
 const routes: RouteRecordRaw[] = [
   {
     path: "commercial-coverage-v2/new",

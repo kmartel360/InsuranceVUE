@@ -17,10 +17,15 @@ from models import (
     CommercialCoverage, LineOfBusiness,
     AutoCoverage, HomePolicyDetail, AccountMember, AccountMemberLink,
     AutoPolicy, AutoVehicle, AutoDriver, CommercialApplication,
+    CommercialPolicyCoverage, CommercialPolicyCoverageLocation, FormComponent,
 )
+from app.services.commercial_coverage_v2.state_service import CATEGORY_FIELDS
 
 # Maximum number of vehicle slots exposed to templates
 _MAX_VEHICLES = 8
+
+# Maximum number of property location slots exposed to templates (v2 commercial coverage)
+_MAX_COMMERCIAL_LOCATIONS = 8
 
 # ── JSON field catalog (loaded once from field_catalog.json) ─────────────────
 _catalog_cache: Optional[Dict[str, List[Dict[str, str]]]] = None
@@ -64,6 +69,64 @@ def _is_orm_field_visible(col_name: str) -> bool:
     return True
 
 
+# ── Fuzzy field-name matching (suggest_mappings) ─────────────────────────────
+# Synonym map for insurance/CRM abbreviations that plain string similarity
+# won't catch. Kept in sync with the client-side SYNONYMS map in
+# frontend-primevue/src/modules/document-templates/utils/fieldMatcher.ts.
+_FIELD_SYNONYMS: Dict[str, frozenset] = {
+    'cert_holder': frozenset({'contact'}),
+    'certificate_holder': frozenset({'contact'}),
+    'holder': frozenset({'contact'}),
+    'insured': frozenset({'account_member', 'client'}),
+    'named_insured': frozenset({'account_member'}),
+    'eff_date': frozenset({'effective_date'}),
+    'effdate': frozenset({'effective_date'}),
+    'exp_date': frozenset({'expiration_date'}),
+    'expdate': frozenset({'expiration_date'}),
+    'expiry_date': frozenset({'expiration_date'}),
+    'expiry': frozenset({'expiration_date'}),
+    'policy_no': frozenset({'policy_number'}),
+    'policy_num': frozenset({'policy_number'}),
+    'dob': frozenset({'date_of_birth'}),
+    'birthdate': frozenset({'date_of_birth'}),
+    'phone_no': frozenset({'phone'}),
+    'tel': frozenset({'phone'}),
+    'postal': frozenset({'postal_code'}),
+    'zip': frozenset({'postal_code'}),
+    'prov': frozenset({'province'}),
+    'addr': frozenset({'address'}),
+    'insurer': frozenset({'insurance_company'}),
+    'carrier': frozenset({'insurance_company'}),
+    'lob': frozenset({'line_of_business'}),
+    'dba': frozenset({'company_name'}),
+    'rc': frozenset({'replacement_cost'}),
+    'acv': frozenset({'actual_cash_value'}),
+    'ded': frozenset({'deductible'}),
+    'recipient': frozenset({'account_member', 'client', 'contact'}),
+}
+
+
+def _tokenize_field_name(name: str) -> frozenset:
+    """Split a variable/field/label name into lowercase word tokens (handles
+    snake_case, camelCase, spaces and stray surrounding whitespace)."""
+    import re
+    spaced = re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', name or '')
+    return frozenset(t for t in re.split(r'[^a-zA-Z0-9]+', spaced.lower()) if t)
+
+
+def _expand_synonyms(tokens: frozenset) -> frozenset:
+    expanded = set(tokens)
+    for t in tokens:
+        expanded |= _FIELD_SYNONYMS.get(t, frozenset())
+    return frozenset(expanded)
+
+
+def _normalize_field_name(name: str) -> str:
+    """Normalize for direct similarity comparison — strips whitespace/case,
+    tolerant of the leading-space and casing quirks found in some templates."""
+    return '_'.join(sorted(_tokenize_field_name(name)))
+
+
 # Human-readable group labels for the JSON-blob prefix each catalog field name
 # starts with (e.g. 'property_data.building_coverage' -> 'Property'). Drives the
 # grouped Source Field picker for tables with many fields (notably commercial_coverage).
@@ -81,7 +144,131 @@ _CATALOG_FIELD_CATEGORY_LABELS: Dict[str, str] = {
     'legal_data': 'Legal',
     'business_information_data': 'Business Information',
     'operations_data': 'Operations',
+    'insurance_history_data': 'Insurance History',
+    'other_exposures_data': 'Other Exposures',
+    'location_premises_data': 'Location & Premises',
+    'additional_parties_data': 'Additional Parties',
+    'declarations_data': 'Declarations',
 }
+
+# ── v2 commercial coverage (CommercialPolicyCoverage) dynamic field catalog ──────────────
+# FormComponent IDs feeding the flat (non-repeater) fields of each JSON category — repeater
+# components (e.g. principal owners, revenue breakdown, claims history, mortgagees) are
+# intentionally excluded: their data is a list of row dicts, not addressable as a single
+# template value without loop-variable support (see auto vehicles/drivers for the pattern a
+# future iteration could extend to these).
+_CPC_CATEGORY_COMPONENT_IDS: Dict[str, List[int]] = {
+    'liability_data': [358],
+    'automobile_liability_data': [],  # hand-coded only, see _CPC_SUPPLEMENTARY_FIELDS
+    'multi_peril_data': [356],
+    'business_interruption_data': [339],
+    'equipment_breakdown_data': [340],
+    'crime_data': [341],
+    'cyber_data': [343],
+    'legal_data': [344],
+    'business_information_data': [303, 297, 308, 364, 345, 362],
+    'operations_data': [309, 353, 329, 328, 311, 312, 313, 363, 368],
+    'insurance_history_data': [314],
+    'other_exposures_data': [316, 352, 346, 347],
+    'location_premises_data': [330, 333, 331, 332, 334, 335],
+    'additional_parties_data': [],  # all 3 components (318/348/349) are repeaters
+    'declarations_data': [319],
+}
+
+# Fields hand-coded directly in the v2 Vue section components, with no FormComponent backing
+# (carrier-bundled confirmations, free-text requirement boxes, etc).
+_CPC_SUPPLEMENTARY_FIELDS: Dict[str, List[tuple]] = {
+    'liability_data': [
+        ('general_aggregate', 'General Aggregate'),
+        ('each_occurrence', 'Each Occurrence'),
+        ('products_and_completed_operations_aggregate', 'Products & Completed Operations Aggregate'),
+        ('medical_payments', 'Medical Payments'),
+        ('tenants_legal_liability', 'Tenants Legal Liability'),
+        ('personal_advertising_injury_included', 'Personal & Advertising Injury Included'),
+        ('personal_and_advertising_injury_liability', 'Personal & Advertising Injury Liability'),
+        ('pollution_liability_included', 'Pollution Liability Included'),
+        ('pollution_liability', 'Pollution Liability'),
+        ('non_owned_automobile_included', 'Non-Owned Automobile Included'),
+        ('non_owned_automobiles', 'Non-Owned Automobiles'),
+        ('hired_automobile_included', 'Hired Automobile Included'),
+        ('hired_automobiles', 'Hired Automobiles'),
+    ],
+    'automobile_liability_data': [
+        ('chk_described_automobiles', 'Described Automobiles'),
+        ('chk_all_owned_automobiles', 'All Owned Automobiles'),
+        ('chk_leased_automobiles', 'Leased Automobiles'),
+        ('insurance_company', 'Insurance Company'),
+        ('policy_number', 'Policy Number'),
+        ('effective_date', 'Effective Date'),
+        ('expiry_date', 'Expiry Date'),
+        ('bi_pd_deductible', 'Bodily Injury & Property Damage \u2014 Deductible'),
+        ('bi_pd_limit', 'Bodily Injury & Property Damage \u2014 Limit'),
+    ],
+    'cyber_data': [
+        ('cyber_quote_requested', 'Cyber Quote Requested'),
+        ('cyber_requirements', 'Specific Requirements or Details'),
+    ],
+    'legal_data': [
+        ('legal_advice', 'Legal Advice'),
+        ('legal_expense', 'Legal Expense'),
+        ('legal_requirements', 'Specific Requirements or Details'),
+    ],
+}
+
+_LAYOUT_ONLY_FIELD_TYPES = frozenset({'label', 'heading', 'divider', 'break'})
+
+
+def _commercial_policy_coverage_json_fields() -> List[Dict[str, Any]]:
+    """Dynamically build the catalog of CommercialPolicyCoverage JSON-blob fields by
+    introspecting the live FormComponent.field_schema rows that back each category — stays
+    in sync automatically as admins edit components in the Component Editor, no
+    hand-maintained field list to go stale (unlike the legacy commercial_coverage catalog).
+    """
+    fields: List[Dict[str, Any]] = []
+    seen = set()
+    for category, component_ids in _CPC_CATEGORY_COMPONENT_IDS.items():
+        category_label = _CATALOG_FIELD_CATEGORY_LABELS.get(category, category.replace('_', ' ').title())
+        for cid in component_ids:
+            component = FormComponent.query.get(cid)
+            if not component:
+                continue
+            schema = component.field_schema
+            if isinstance(schema, str):
+                schema = json.loads(schema)
+            raw_fields = schema.get('fields', []) if isinstance(schema, dict) else (schema or [])
+            for f in raw_fields:
+                key = f.get('name') or f.get('key')
+                if not key or f.get('type') in _LAYOUT_ONLY_FIELD_TYPES:
+                    continue
+                path = f'{category}.{key}'
+                if path in seen:
+                    continue
+                seen.add(path)
+                label = f.get('label') or key.replace('_', ' ').title()
+                fields.append({'name': path, 'label': f'{category_label} \u2014 {label}', 'type': 'String'})
+        for key, label in _CPC_SUPPLEMENTARY_FIELDS.get(category, []):
+            path = f'{category}.{key}'
+            if path in seen:
+                continue
+            seen.add(path)
+            fields.append({'name': path, 'label': f'{category_label} \u2014 {label}', 'type': 'String'})
+    return fields
+
+
+def _commercial_policy_coverage_fields() -> List[Dict[str, Any]]:
+    """Full field list for the 'commercial_policy_coverage' template table: plain
+    business-profile scalar columns + dynamically-introspected JSON category fields."""
+    mapper = class_mapper(CommercialPolicyCoverage)
+    scalar_fields = [
+        {'name': c.name, 'label': c.name.replace('_', ' ').title(), 'type': str(c.type), 'nullable': c.nullable, 'is_json': False}
+        for c in mapper.columns
+        if _is_orm_field_visible(c.name) and c.name not in CATEGORY_FIELDS
+    ]
+    json_fields = [
+        {**f, 'nullable': True, 'is_json': True, 'category': _catalog_field_category(f['name'])}
+        for f in _commercial_policy_coverage_json_fields()
+    ]
+    return scalar_fields + json_fields
 
 
 def _catalog_field_category(field_name: str) -> str:
@@ -304,6 +491,12 @@ class FieldResolver:
         **{f'auto_vehicle_{n}': AutoVehicle for n in range(1, _MAX_VEHICLES + 1)},
         # User-selected vehicle slots — index resolved at generation time
         **{f'auto_vehicle_selected_{n}': AutoVehicle for n in range(1, _MAX_VEHICLES + 1)},
+        # v2 commercial coverage (standalone module, see COMMERCIAL_COVERAGE_MODULE_PLAN.md) —
+        # separate bridge from the legacy 'commercial_coverage' above, which stays pointed at
+        # CommercialCoverage since a live template (and real policies) already depend on it.
+        'commercial_policy_coverage': CommercialPolicyCoverage,
+        # Property location slot pseudo-tables (commercial_coverage_location_1 … _8)
+        **{f'commercial_coverage_location_{n}': CommercialPolicyCoverageLocation for n in range(1, _MAX_COMMERCIAL_LOCATIONS + 1)},
     }
 
     # NOTE: JSON field lists live in field_catalog.json — edit that file to
@@ -475,7 +668,12 @@ class FieldResolver:
             if not policy_id:
                 raise ValueError("policy_id required to resolve commercial_coverage fields")
             query = model.query.filter_by(policy_id=policy_id).first()
-            
+
+        elif table_name == 'commercial_policy_coverage':
+            if not policy_id:
+                raise ValueError("policy_id required to resolve commercial_policy_coverage fields")
+            query = model.query.filter_by(policy_id=policy_id).first()
+
         elif table_name == 'policy_type':
             if not policy_id:
                 raise ValueError("policy_id required to resolve policy_type fields")
@@ -557,6 +755,16 @@ class FieldResolver:
             if field_path.startswith('flag_'):
                 return FieldResolver._compute_vehicle_flag(v, field_path)
             return FieldResolver._resolve_from_dict(v, field_path)
+
+        elif table_name.startswith('commercial_coverage_location_'):
+            if not policy_id:
+                raise ValueError("policy_id required to resolve commercial_coverage_location fields")
+            slot = int(table_name.rsplit('_', 1)[-1]) - 1   # 0-based index
+            coverage = CommercialPolicyCoverage.query.filter_by(policy_id=policy_id).first()
+            locations = coverage.locations if coverage else []
+            if slot >= len(locations):
+                return ""
+            return FieldResolver._get_nested_value(locations[slot], field_path)
 
         # If no object found, return empty string
         if not query:
@@ -920,6 +1128,23 @@ class FieldResolver:
                 'category': 'Commercial',
                 'requires': ['policy_id']
             },
+            {
+                'name': 'commercial_policy_coverage',
+                'label': 'Commercial Coverage (v2)',
+                'description': 'Standalone v2 commercial coverage record — business profile + 8 coverage categories + non-coverage tabs, schema-driven from live FormComponent definitions',
+                'category': 'Commercial',
+                'requires': ['policy_id']
+            },
+            *[
+                {
+                    'name': f'commercial_coverage_location_{n}',
+                    'label': f'Commercial Coverage Location #{n}',
+                    'description': f'Property location at position {n} on the linked v2 commercial coverage',
+                    'category': 'Commercial',
+                    'requires': ['policy_id']
+                }
+                for n in range(1, _MAX_COMMERCIAL_LOCATIONS + 1)
+            ],
             *[
                 {
                     'name': f'auto_vehicle_{n}',
@@ -973,6 +1198,9 @@ class FieldResolver:
                 {**f, 'nullable': True, 'is_json': True, 'category': _catalog_field_category(f['name'])}
                 for f in catalog.get('commercial_coverage', [])
             ]
+
+        if table_name == 'commercial_policy_coverage':
+            return _commercial_policy_coverage_fields()
 
         if table_name == 'home_coverage':
             return [
@@ -1068,6 +1296,12 @@ class FieldResolver:
                 return False, f"Field '{field_path}' not found for commercial_coverage"
             return True, None
 
+        if table_name == 'commercial_policy_coverage':
+            known = {f['name'] for f in _commercial_policy_coverage_fields()}
+            if field_path not in known:
+                return False, f"Field '{field_path}' not found for commercial_policy_coverage"
+            return True, None
+
         if table_name == 'home_coverage':
             known = {f['name'] for f in catalog.get('home_coverage', [])}
             if field_path not in known:
@@ -1099,3 +1333,77 @@ class FieldResolver:
             return False, f"Field '{first_part}' not found in table '{table_name}'"
 
         return True, None
+
+    @staticmethod
+    def suggest_mappings(variable_name: str, top_n: int = 5) -> List[Dict[str, Any]]:
+        """
+        Suggest candidate (table, field) mappings for an unmapped template
+        variable, using rapidfuzz string similarity plus an insurance/CRM
+        synonym map for terms plain similarity won't catch (e.g. "eff_date" ->
+        "effective_date"). Mirrors the client-side suggester in
+        frontend-primevue/src/modules/document-templates/utils/fieldMatcher.ts
+        but runs against the full field catalog (including scope='internal'
+        fields) so it can be reused outside that one admin page.
+
+        Returns candidates sorted best-first, each with a 0-1 'score'.
+        """
+        from rapidfuzz import fuzz
+
+        var_norm = _normalize_field_name(variable_name)
+        var_tokens = _expand_synonyms(_tokenize_field_name(variable_name))
+
+        candidates: List[Dict[str, Any]] = []
+        for table in FieldResolver.get_available_tables():
+            try:
+                fields = FieldResolver.get_table_fields(table['name'], scope='internal')
+            except ValueError:
+                continue
+            for field in fields:
+                field_norm = _normalize_field_name(field['name'])
+                label_norm = _normalize_field_name(field.get('label', ''))
+                field_tokens = _expand_synonyms(
+                    _tokenize_field_name(field['name']) | _tokenize_field_name(field.get('label', ''))
+                )
+
+                name_score = max(
+                    fuzz.ratio(var_norm, field_norm) / 100.0,
+                    fuzz.ratio(var_norm, label_norm) / 100.0,
+                )
+                token_score = (
+                    fuzz.token_sort_ratio(" ".join(var_tokens), " ".join(field_tokens)) / 100.0
+                    if var_tokens and field_tokens else 0.0
+                )
+                score = name_score * 0.6 + token_score * 0.4
+                if score > 0:
+                    candidates.append({
+                        'table': table['name'],
+                        'table_label': table['label'],
+                        'field': field['name'],
+                        'field_label': field.get('label', field['name']),
+                        'score': round(score, 4),
+                    })
+
+        candidates.sort(key=lambda c: c['score'], reverse=True)
+
+        # Collapse near-duplicate candidates from repeated slot tables
+        # (commercial_coverage_location_1..8, auto_vehicle_1..8,
+        # auto_vehicle_selected_1..8) down to the lowest-numbered slot, so the
+        # top-N isn't flooded with 8 copies of the same field.
+        import re
+        seen_slot_fields: set = set()
+        deduped: List[Dict[str, Any]] = []
+        for c in candidates:
+            slot_match = re.match(r'^(.*_)(\d+)$', c['table'])
+            if slot_match:
+                key = (slot_match.group(1), c['field'])
+                if key in seen_slot_fields:
+                    continue
+                seen_slot_fields.add(key)
+            deduped.append(c)
+
+        return deduped[:top_n]
+
+    @staticmethod
+    def suggest_mappings_bulk(variable_names: List[str], top_n: int = 5) -> Dict[str, List[Dict[str, Any]]]:
+        """Suggest mappings for many variables in one pass (same field metadata is reused)."""
+        return {name: FieldResolver.suggest_mappings(name, top_n=top_n) for name in variable_names}

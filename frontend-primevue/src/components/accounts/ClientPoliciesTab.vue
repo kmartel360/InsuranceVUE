@@ -154,6 +154,14 @@ function goToCommercialWizard(p: Policy) {
   router.push({ path: `/commercial-application/policy/${p.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
 }
 
+function onCoverageV2(p: Policy) {
+  tabStore.pendingNewTab = true;
+  router.push({
+    path: "/commercial-coverage-v2/new",
+    query: { policyId: p.id, returnTo: router.currentRoute.value.fullPath },
+  });
+}
+
 async function onCoverage(p: Policy) {
   // lob_coverage_type is authoritative; fall back to name-matching for LOBs without it set (Fleet, Garage, etc.)
   const lobName = (p.line_of_business ?? "").toLowerCase();
@@ -213,6 +221,17 @@ function openPolicyActions(p: Policy, event: MouseEvent) {
       icon: "pi pi-calculator",
       command: () => onShortRateCalc(p),
     },
+  ];
+
+  if (isCommercialPolicy(p)) {
+    items.push({
+      label: "Commercial Coverage (v2 Preview)",
+      icon: "pi pi-sparkles",
+      command: () => onCoverageV2(p),
+    });
+  }
+
+  items.push(
     { separator: true },
     {
       label: "Cancel Policy",
@@ -232,7 +251,7 @@ function openPolicyActions(p: Policy, event: MouseEvent) {
       disabled: !active,
       command: () => onLapsed(p),
     },
-  ];
+  );
 
   if (p.policy_status !== "active" && p.policy_status !== "renewed") {
     items.push({

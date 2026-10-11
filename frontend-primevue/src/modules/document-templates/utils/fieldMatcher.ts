@@ -2,6 +2,13 @@
 // for unmapped template variables. No external dependency — bigram (Dice
 // coefficient) + token-overlap scoring, plus a small insurance/CRM synonym map
 // for terms plain string similarity won't catch (e.g. "eff_date" -> "effective_date").
+//
+// suggestFieldMatches() below runs entirely client-side against the tables/fields
+// already loaded into the page. suggestFieldMatchesRemote() calls the backend's
+// FieldResolver.suggest_mappings (rapidfuzz-based, searches every table including
+// internal-scope fields) and is preferred — see TemplateFieldMappingPage.vue.
+
+import { api } from "@/services/api";
 
 export const SUGGESTION_THRESHOLD = 0.55;
 
@@ -117,4 +124,38 @@ export function suggestFieldMatches(
   }
   candidates.sort((a, b) => b.score - a.score);
   return candidates.slice(0, topN);
+}
+
+interface RemoteCandidate {
+  table: string;
+  table_label: string;
+  field: string;
+  field_label: string;
+  score: number;
+}
+
+function toMatchCandidate(c: RemoteCandidate): MatchCandidate {
+  return { table: c.table, tableLabel: c.table_label, field: c.field, fieldLabel: c.field_label, score: c.score };
+}
+
+/**
+ * Backend-powered suggestions (rapidfuzz) for one or more variables at once.
+ * Preferred over suggestFieldMatches() — searches every table/field server-side,
+ * including internal-scope fields the client never loads. Throws on network
+ * failure; callers should fall back to suggestFieldMatches().
+ */
+export async function suggestFieldMatchesRemote(
+  variableNames: string[],
+  topN = 5,
+): Promise<Record<string, MatchCandidate[]>> {
+  const { data } = await api.post("/template-fields/suggest", {
+    variables: variableNames,
+    top_n: topN,
+  });
+  const suggestions = (data as any).suggestions as Record<string, RemoteCandidate[]>;
+  const result: Record<string, MatchCandidate[]> = {};
+  for (const [variable, candidates] of Object.entries(suggestions ?? {})) {
+    result[variable] = candidates.map(toMatchCandidate);
+  }
+  return result;
 }

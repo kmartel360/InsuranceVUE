@@ -25,6 +25,10 @@ CATEGORY_FIELDS = (
     "liability_data", "automobile_liability_data", "multi_peril_data",
     "business_interruption_data", "equipment_breakdown_data", "crime_data",
     "cyber_data", "legal_data", "additional_coverages", "custom_coverages",
+    # Non-coverage tabs — each mirrors a wizard step (25-31), rendered via DynamicStep.vue.
+    "business_information_data", "operations_data", "insurance_history_data",
+    "other_exposures_data", "location_premises_data", "additional_parties_data",
+    "declarations_data",
 )
 
 LOCATION_FIELDS = (

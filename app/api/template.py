@@ -518,6 +518,39 @@ def get_table_fields(table_name):
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
+@document_template_bp.route('/template-fields/suggest', methods=['POST', 'OPTIONS'])
+def suggest_field_mappings():
+    """
+    Suggest candidate (table, field) mappings for one or more unmapped template
+    variables, using fuzzy string matching (see FieldResolver.suggest_mappings).
+
+    Body:
+        - variable: single variable name (for one-off suggestions), OR
+        - variables: array of variable names (for bulk "suggest all")
+        - top_n: optional, max candidates per variable (default 5)
+    """
+    if request.method == 'OPTIONS':
+        return '', 200
+
+    try:
+        data = request.get_json() or {}
+        top_n = int(data.get('top_n', 5))
+
+        if 'variables' in data:
+            variables = data.get('variables') or []
+            if not isinstance(variables, list):
+                return jsonify({'error': "'variables' must be an array"}), 400
+            return jsonify({'suggestions': FieldResolver.suggest_mappings_bulk(variables, top_n=top_n)}), 200
+
+        variable = data.get('variable')
+        if not variable:
+            return jsonify({'error': "'variable' or 'variables' is required"}), 400
+        return jsonify({'suggestions': FieldResolver.suggest_mappings(variable, top_n=top_n)}), 200
+    except Exception as e:
+        current_app.logger.error(f"Error suggesting field mappings: {e}")
+        return jsonify({'error': 'An unexpected error occurred'}), 500
+
+
 # ============================================================================
 # Document Generation Endpoint
 # ============================================================================
