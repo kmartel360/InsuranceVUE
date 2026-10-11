@@ -21,12 +21,58 @@
     </div>
 
     <!-- Sections -->
-    <div v-else class="flex flex-col gap-6">
+    <div v-else class="flex flex-col" :class="cardWrap ? 'gap-4' : 'gap-6'">
       <template v-for="(section, index) in sections" :key="section.id">
-        <div>
-          <!-- Divider between sections -->
-          <Divider v-if="index > 0" class="mb-5" />
+        <Divider v-if="!cardWrap && index > 0" class="mb-5" />
 
+        <Card v-if="cardWrap" class="detail-card">
+          <template v-if="section.name" #title>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">{{
+              section.name
+            }}</span>
+          </template>
+          <template #content>
+            <p v-if="section.description" class="text-sm text-surface-500 m-0 mb-3">
+              {{ section.description }}
+            </p>
+
+            <CoverageStep
+              v-if="section.section_type === 'hardcoded_coverage'"
+              :modelValue="modelValue"
+              :enabled-coverages="enabledCoverages ?? null"
+              @update:modelValue="$emit('update:modelValue', $event)"
+            />
+            <VueformSection
+              v-else-if="section.section_type === 'vueform'"
+              :field-schema="section.field_schema"
+              :modelValue="modelValue"
+              @update:modelValue="$emit('update:modelValue', $event)"
+            />
+            <DynamicForm
+              v-else-if="
+                ['form', 'form_group', 'textarea', 'checkbox_group'].includes(
+                  section.section_type ?? '',
+                )
+              "
+              :schema="section.field_schema"
+              :modelValue="modelValue"
+              @update:modelValue="$emit('update:modelValue', $event)"
+            />
+            <DynamicRepeater
+              v-else-if="['repeater', 'table'].includes(section.section_type ?? '')"
+              :schema="section.field_schema"
+              :modelValue="(modelValue as any)[section.code] ?? []"
+              @update:modelValue="
+                (val) => $emit('update:modelValue', { ...modelValue, [section.code]: val })
+              "
+            />
+            <Message v-else severity="info" :closable="false">
+              Unsupported section type: {{ section.section_type }}
+            </Message>
+          </template>
+        </Card>
+
+        <div v-else>
           <!-- Section heading -->
           <div v-if="section.name" class="mb-4">
             <h4 class="text-base font-semibold text-surface-800 m-0">{{ section.name }}</h4>
@@ -88,6 +134,7 @@ import { ref, watch, onMounted } from "vue";
 import ProgressSpinner from "primevue/progressspinner";
 import Divider from "primevue/divider";
 import Message from "primevue/message";
+import Card from "primevue/card";
 import { commercialWizardApi, type FormComponent } from "@/services/commercialWizardApi";
 import DynamicForm from "./DynamicForm.vue";
 import DynamicRepeater from "./DynamicRepeater.vue";
@@ -109,6 +156,10 @@ const props = defineProps<{
   /** Pre-fetched components for this step (from a batched full-config call) —
    * skips this component's own GET /components/<id>/components round-trip. */
   preloadedComponents?: FormComponent[];
+  /** Frame each section in a bordered Card (matching the detail-page look), instead
+   * of the plain full-width wizard-step rendering. Off by default so existing wizard
+   * builder/preview/runtime pages are unaffected. */
+  cardWrap?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -175,3 +226,10 @@ watch(() => props.stepConfig.id, loadSections);
 watch(() => props.preloadedComponents, loadSections);
 onMounted(loadSections);
 </script>
+
+<style scoped>
+.detail-card :deep(.p-card) {
+  border: 1px solid var(--p-surface-200);
+  box-shadow: none;
+}
+</style>

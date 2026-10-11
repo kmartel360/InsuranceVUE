@@ -76,27 +76,36 @@
                 <DynamicStep
                   :step-config="{ id: 25 }"
                   v-model="coverage.business_information_data"
+                  card-wrap
                 />
               </div>
             </TabPanel>
             <TabPanel value="operations">
               <div class="pt-2">
-                <DynamicStep :step-config="{ id: 26 }" v-model="coverage.operations_data" />
+                <DynamicStep :step-config="{ id: 26 }" v-model="coverage.operations_data" card-wrap />
               </div>
             </TabPanel>
             <TabPanel value="insurance_history">
               <div class="pt-2">
-                <DynamicStep :step-config="{ id: 27 }" v-model="coverage.insurance_history_data" />
+                <DynamicStep
+                  :step-config="{ id: 27 }"
+                  v-model="coverage.insurance_history_data"
+                  card-wrap
+                />
               </div>
             </TabPanel>
             <TabPanel value="other_exposures">
               <div class="pt-2">
-                <DynamicStep :step-config="{ id: 28 }" v-model="coverage.other_exposures_data" />
+                <DynamicStep :step-config="{ id: 28 }" v-model="coverage.other_exposures_data" card-wrap />
               </div>
             </TabPanel>
             <TabPanel value="location_premises">
               <div class="pt-2">
-                <DynamicStep :step-config="{ id: 29 }" v-model="coverage.location_premises_data" />
+                <DynamicStep
+                  :step-config="{ id: 29 }"
+                  v-model="coverage.location_premises_data"
+                  card-wrap
+                />
               </div>
             </TabPanel>
             <TabPanel value="property">
@@ -153,12 +162,16 @@
             </TabPanel>
             <TabPanel value="additional_parties">
               <div class="pt-2">
-                <DynamicStep :step-config="{ id: 30 }" v-model="coverage.additional_parties_data" />
+                <DynamicStep
+                  :step-config="{ id: 30 }"
+                  v-model="coverage.additional_parties_data"
+                  card-wrap
+                />
               </div>
             </TabPanel>
             <TabPanel value="declarations">
               <div class="pt-2">
-                <DynamicStep :step-config="{ id: 31 }" v-model="coverage.declarations_data" />
+                <DynamicStep :step-config="{ id: 31 }" v-model="coverage.declarations_data" card-wrap />
               </div>
             </TabPanel>
             <TabPanel value="custom">
