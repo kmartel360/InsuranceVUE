@@ -1316,6 +1316,16 @@ class CommercialPolicyCoverage(db.Model):
     additional_coverages = db.Column(db.JSON, nullable=True)
     custom_coverages = db.Column(db.JSON, nullable=True)
 
+    # Non-coverage tab JSON blobs — each mirrors a wizard step (25-31), rendered via
+    # DynamicStep.vue bound directly to that step's FormComponents.
+    business_information_data = db.Column(db.JSON, nullable=True)
+    operations_data = db.Column(db.JSON, nullable=True)
+    insurance_history_data = db.Column(db.JSON, nullable=True)
+    other_exposures_data = db.Column(db.JSON, nullable=True)
+    location_premises_data = db.Column(db.JSON, nullable=True)
+    additional_parties_data = db.Column(db.JSON, nullable=True)
+    declarations_data = db.Column(db.JSON, nullable=True)
+
     insurance_company_id = db.Column(db.Integer, db.ForeignKey("insurance_company.id"), nullable=True)
     insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
 
