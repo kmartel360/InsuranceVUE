@@ -114,6 +114,21 @@ const navCards: NavCard[] = [
 ];
 
 onMounted(loadStats);
+
+// Deprecated hardcoded Commercial Coverage V2 section components, kept on disk
+// (unused/unimported) purely as a field-layout reference for admins building the
+// equivalent dynamic steps/components in Step Builder / Application Builder.
+const legacyCoverageComponents = [
+  { name: "LiabilityCoverageSection.vue", label: "Liability" },
+  { name: "AutomobileLiabilitySection.vue", label: "Automobile Liability" },
+  { name: "MultiPerilSection.vue", label: "Multi-Peril" },
+  { name: "BusinessInterruptionSection.vue", label: "Business Interruption" },
+  { name: "EquipmentBreakdownSection.vue", label: "Equipment Breakdown" },
+  { name: "CrimeSection.vue", label: "Crime" },
+  { name: "CyberSection.vue", label: "Cyber" },
+  { name: "LegalSection.vue", label: "Legal" },
+  { name: "CustomCoveragesSection.vue", label: "Additional / Custom Coverages" },
+];
 </script>
 
 <template>
@@ -177,5 +192,39 @@ onMounted(loadStats);
         />
       </button>
     </div>
+
+    <!-- Legacy reference components -->
+    <Card class="detail-card">
+      <template #title>
+        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+          >Legacy Commercial Coverage Layouts</span
+        >
+        <span class="text-xs text-surface-400 font-normal ml-2"
+          >reference only &mdash; not used by any live page</span
+        >
+      </template>
+      <template #content>
+        <p class="text-sm text-surface-500 m-0 mb-3">
+          Commercial Coverage V2 now renders every tab dynamically from
+          Step Builder / Application Builder configuration. These original
+          hardcoded Vue components remain on disk (unimported) purely as a
+          field-layout reference when configuring the equivalent dynamic
+          sections for a Coverage Template.
+        </p>
+        <div class="flex flex-col divide-y divide-surface-200 rounded-lg border border-surface-200">
+          <div
+            v-for="c in legacyCoverageComponents"
+            :key="c.name"
+            class="flex items-center justify-between gap-3 px-3 py-2"
+          >
+            <span class="text-sm text-surface-700">{{ c.label }}</span>
+            <span class="text-xs text-surface-400"
+              >modules/commercial-coverage-v2/components/{{ c.name }}</span
+            >
+          </div>
+        </div>
+      </template>
+    </Card>
   </div>
 </template>
+

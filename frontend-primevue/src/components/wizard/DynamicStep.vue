@@ -165,10 +165,10 @@ const props = defineProps<{
   };
   enabledCoverages?: string[] | null;
   /** When provided, only render components whose IDs appear in this list (in the given order). */
-  onlyComponentIds?: number[];
+  onlyComponentIds?: number[] | undefined;
   /** Pre-fetched components for this step (from a batched full-config call) —
    * skips this component's own GET /components/<id>/components round-trip. */
-  preloadedComponents?: FormComponent[];
+  preloadedComponents?: FormComponent[] | undefined;
   /** Frame each section in a bordered Card (matching the detail-page look), instead
    * of the plain full-width wizard-step rendering. Off by default so existing wizard
    * builder/preview/runtime pages are unaffected. */
@@ -176,7 +176,7 @@ const props = defineProps<{
   /** Backing array for a 'property_locations' section_type — the only section type
    * that doesn't write into `modelValue`'s flat field-key object (locations are a
    * separate relational table). Harmless no-op for all other section types. */
-  locations?: Record<string, any>[];
+  locations?: Record<string, any>[] | undefined;
 }>();
 
 const emit = defineEmits<{

@@ -50,133 +50,32 @@
           </template>
         </Card>
 
-        <Tabs v-if="!isNew" v-model:value="activeTab" scrollable>
+        <div
+          v-if="!isNew && wizardSteps.length === 0"
+          class="text-center py-10 text-surface-400 text-sm border border-dashed border-surface-200 rounded-lg"
+        >
+          No coverage sections configured for this application type.
+        </div>
+
+        <Tabs v-else-if="!isNew" v-model:value="activeTab" scrollable>
           <TabList>
-            <Tab value="business_information">Business Information</Tab>
-            <Tab value="operations">Operations &amp; Revenue</Tab>
-            <Tab value="insurance_history">Insurance History</Tab>
-            <Tab value="other_exposures">Other Exposures</Tab>
-            <Tab value="location_premises">Location &amp; Premises</Tab>
-            <Tab value="property">Property</Tab>
-            <Tab value="liability">Liability</Tab>
-            <Tab value="auto">Automobile</Tab>
-            <Tab value="multi_peril">Multi-Peril</Tab>
-            <Tab value="business_interruption">Business Interruption</Tab>
-            <Tab value="equipment_breakdown">Equipment Breakdown</Tab>
-            <Tab value="crime">Crime</Tab>
-            <Tab value="cyber">Cyber</Tab>
-            <Tab value="legal">Legal</Tab>
-            <Tab value="additional_parties">Additional Parties</Tab>
-            <Tab value="declarations">Declarations</Tab>
-            <Tab value="custom">Additional / Custom</Tab>
+            <Tab v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
+              {{ step.name }}
+            </Tab>
           </TabList>
           <TabPanels>
-            <TabPanel value="business_information">
+            <TabPanel v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
               <div class="pt-2">
                 <DynamicStep
-                  :step-config="{ id: 25 }"
-                  v-model="coverage.business_information_data"
+                  :step-config="stepConfigs[idx]"
+                  :model-value="coverage.coverage_data"
+                  :only-component-ids="step.components?.length ? step.components : undefined"
+                  :preloaded-components="fullConfigSteps[String(step.step_id)]?.components"
+                  :locations="coverage.locations"
                   card-wrap
+                  @update:model-value="coverage.coverage_data = $event"
+                  @update:locations="onLocationsUpdate"
                 />
-              </div>
-            </TabPanel>
-            <TabPanel value="operations">
-              <div class="pt-2">
-                <DynamicStep :step-config="{ id: 26 }" v-model="coverage.operations_data" card-wrap />
-              </div>
-            </TabPanel>
-            <TabPanel value="insurance_history">
-              <div class="pt-2">
-                <DynamicStep
-                  :step-config="{ id: 27 }"
-                  v-model="coverage.insurance_history_data"
-                  card-wrap
-                />
-              </div>
-            </TabPanel>
-            <TabPanel value="other_exposures">
-              <div class="pt-2">
-                <DynamicStep :step-config="{ id: 28 }" v-model="coverage.other_exposures_data" card-wrap />
-              </div>
-            </TabPanel>
-            <TabPanel value="location_premises">
-              <div class="pt-2">
-                <DynamicStep
-                  :step-config="{ id: 29 }"
-                  v-model="coverage.location_premises_data"
-                  card-wrap
-                />
-              </div>
-            </TabPanel>
-            <TabPanel value="property">
-              <div class="flex flex-col gap-4 pt-2">
-                <PropertyLocationCard
-                  v-for="(loc, idx) in coverage.locations"
-                  :key="loc.id ?? `new-${idx}`"
-                  v-model="coverage.locations![idx]"
-                  :index="idx"
-                  @remove="removeLocation(idx)"
-                />
-                <Button label="Add Location" icon="pi pi-plus" outlined @click="addLocation" />
-              </div>
-            </TabPanel>
-            <TabPanel value="liability">
-              <div class="pt-2">
-                <LiabilityCoverageSection v-model="coverage.liability_data" />
-              </div>
-            </TabPanel>
-            <TabPanel value="auto">
-              <div class="pt-2">
-                <AutomobileLiabilitySection v-model="coverage.automobile_liability_data" />
-              </div>
-            </TabPanel>
-            <TabPanel value="multi_peril">
-              <div class="pt-2">
-                <MultiPerilSection v-model="coverage.multi_peril_data" />
-              </div>
-            </TabPanel>
-            <TabPanel value="business_interruption">
-              <div class="pt-2">
-                <BusinessInterruptionSection v-model="coverage.business_interruption_data" />
-              </div>
-            </TabPanel>
-            <TabPanel value="equipment_breakdown">
-              <div class="pt-2">
-                <EquipmentBreakdownSection v-model="coverage.equipment_breakdown_data" />
-              </div>
-            </TabPanel>
-            <TabPanel value="crime">
-              <div class="pt-2">
-                <CrimeSection v-model="coverage.crime_data" />
-              </div>
-            </TabPanel>
-            <TabPanel value="cyber">
-              <div class="pt-2">
-                <CyberSection v-model="coverage.cyber_data" />
-              </div>
-            </TabPanel>
-            <TabPanel value="legal">
-              <div class="pt-2">
-                <LegalSection v-model="coverage.legal_data" />
-              </div>
-            </TabPanel>
-            <TabPanel value="additional_parties">
-              <div class="pt-2">
-                <DynamicStep
-                  :step-config="{ id: 30 }"
-                  v-model="coverage.additional_parties_data"
-                  card-wrap
-                />
-              </div>
-            </TabPanel>
-            <TabPanel value="declarations">
-              <div class="pt-2">
-                <DynamicStep :step-config="{ id: 31 }" v-model="coverage.declarations_data" card-wrap />
-              </div>
-            </TabPanel>
-            <TabPanel value="custom">
-              <div class="pt-2">
-                <CustomCoveragesSection v-model="coverage.custom_coverages" />
               </div>
             </TabPanel>
           </TabPanels>
@@ -240,16 +139,11 @@ import TabPanel from "primevue/tabpanel";
 import PageLoadState from "@/components/ui/PageLoadState.vue";
 import DynamicStep from "@/components/wizard/DynamicStep.vue";
 import BusinessProfileFields from "../components/BusinessProfileFields.vue";
-import PropertyLocationCard from "../components/PropertyLocationCard.vue";
-import LiabilityCoverageSection from "../components/LiabilityCoverageSection.vue";
-import AutomobileLiabilitySection from "../components/AutomobileLiabilitySection.vue";
-import MultiPerilSection from "../components/MultiPerilSection.vue";
-import BusinessInterruptionSection from "../components/BusinessInterruptionSection.vue";
-import EquipmentBreakdownSection from "../components/EquipmentBreakdownSection.vue";
-import CrimeSection from "../components/CrimeSection.vue";
-import CyberSection from "../components/CyberSection.vue";
-import LegalSection from "../components/LegalSection.vue";
-import CustomCoveragesSection from "../components/CustomCoveragesSection.vue";
+import {
+  commercialWizardApi,
+  type SectionConfigStep,
+  type FullConfigStep,
+} from "@/services/commercialWizardApi";
 import {
   commercialCoverageV2Api,
   type CommercialPolicyCoverageV2,
@@ -271,9 +165,45 @@ const loading = ref(!isNew.value || !!policyIdFromQuery.value);
 const saving = ref(false);
 const pulling = ref(false);
 const loadError = ref<string | null>(null);
-const activeTab = ref("business_information");
+const activeTab = ref("0");
 const showMappingResult = ref(false);
 const mappingResult = ref<ApplicationMappingResult | null>(null);
+
+const wizardSteps = ref<SectionConfigStep[]>([]);
+/** Pre-fetched components per step id (string key) — avoids one GET per step. */
+const fullConfigSteps = ref<Record<string, FullConfigStep>>({});
+
+const stepConfigs = computed(() =>
+  wizardSteps.value.map((step) => ({
+    id: step.step_id,
+    name: step.name,
+    ...(step.description ? { description: step.description } : {}),
+  })),
+);
+
+async function loadWizardSteps(applicationTypeId: number | null) {
+  wizardSteps.value = [];
+  fullConfigSteps.value = {};
+  if (!applicationTypeId) return;
+  try {
+    const { data: appType } = await commercialWizardApi.getCoverageTemplate(applicationTypeId);
+    const standardSteps = appType.section_config?.steps ?? [];
+    const specialtySteps = (coverage.attached_specialty_steps ?? []).map((s) => ({
+      step_id: s.step_id,
+      name: s.name,
+      components: [] as number[],
+    }));
+    wizardSteps.value = [...standardSteps, ...specialtySteps];
+    try {
+      const { data: fullConfig } = await commercialWizardApi.getFullConfig(applicationTypeId);
+      fullConfigSteps.value = fullConfig.steps ?? {};
+    } catch {
+      fullConfigSteps.value = {}; // DynamicStep falls back to its own per-step fetch
+    }
+  } catch {
+    wizardSteps.value = [];
+  }
+}
 
 function emptyCoverage(): CommercialPolicyCoverageV2 {
   return {
@@ -289,23 +219,9 @@ function emptyCoverage(): CommercialPolicyCoverageV2 {
     number_of_employees: null,
     occupancy_type: null,
     sprinklered: false,
-    liability_data: {},
-    automobile_liability_data: {},
-    multi_peril_data: {},
-    business_interruption_data: {},
-    equipment_breakdown_data: {},
-    crime_data: {},
-    cyber_data: {},
-    legal_data: {},
-    additional_coverages: {},
-    custom_coverages: {},
-    business_information_data: {},
-    operations_data: {},
-    insurance_history_data: {},
-    other_exposures_data: {},
-    location_premises_data: {},
-    additional_parties_data: {},
-    declarations_data: {},
+    coverage_data: {},
+    application_type_id: null,
+    attached_specialty_steps: [],
     insurance_company_id: null,
     created_at: "",
     updated_at: "",
@@ -356,6 +272,7 @@ async function loadData() {
     const data = await commercialCoverageV2Api.getCoverage(Number(routeId));
     Object.assign(coverage, data);
     if (!coverage.locations) coverage.locations = [];
+    await loadWizardSteps(coverage.application_type_id);
   } catch (e: any) {
     loadError.value = e?.response?.data?.message ?? "Failed to load coverage record";
   } finally {
@@ -382,6 +299,7 @@ async function createNew() {
     isNew.value = false;
     router.replace({ name: "commercial-coverage-v2-detail", params: { id: created.id } });
     toast.add({ severity: "success", summary: "Created", detail: "Coverage record created", life: 3000 });
+    await loadWizardSteps(coverage.application_type_id);
   } catch (e: any) {
     toast.add({
       severity: "error",
@@ -405,22 +323,7 @@ async function save() {
       number_of_employees: coverage.number_of_employees,
       occupancy_type: coverage.occupancy_type,
       sprinklered: coverage.sprinklered,
-      liability_data: coverage.liability_data,
-      automobile_liability_data: coverage.automobile_liability_data,
-      multi_peril_data: coverage.multi_peril_data,
-      business_interruption_data: coverage.business_interruption_data,
-      equipment_breakdown_data: coverage.equipment_breakdown_data,
-      crime_data: coverage.crime_data,
-      cyber_data: coverage.cyber_data,
-      legal_data: coverage.legal_data,
-      custom_coverages: coverage.custom_coverages,
-      business_information_data: coverage.business_information_data,
-      operations_data: coverage.operations_data,
-      insurance_history_data: coverage.insurance_history_data,
-      other_exposures_data: coverage.other_exposures_data,
-      location_premises_data: coverage.location_premises_data,
-      additional_parties_data: coverage.additional_parties_data,
-      declarations_data: coverage.declarations_data,
+      coverage_data: coverage.coverage_data,
     });
     Object.assign(coverage, updated);
     toast.add({ severity: "success", summary: "Saved", detail: "Coverage record updated", life: 3000 });
@@ -434,6 +337,22 @@ async function save() {
   } finally {
     saving.value = false;
   }
+}
+
+/** Structural changes (add/remove) from PropertyLocationsSection are persisted
+ * immediately via dedicated REST endpoints; plain field edits just sync locally. */
+async function onLocationsUpdate(next: Record<string, any>[]) {
+  const prev = coverage.locations ?? [];
+  if (next.length > prev.length) {
+    await addLocation();
+    return;
+  }
+  if (next.length < prev.length) {
+    const removedIdx = prev.findIndex((loc) => !next.some((n) => n.id != null && n.id === loc.id));
+    await removeLocation(removedIdx === -1 ? prev.length - 1 : removedIdx);
+    return;
+  }
+  coverage.locations = next;
 }
 
 async function addLocation() {

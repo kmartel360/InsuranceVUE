@@ -19,25 +19,6 @@ function fmtVal(val: unknown): string {
   return String(val);
 }
 
-const CATEGORY_LABELS: Record<string, string> = {
-  liability_data: "Liability",
-  automobile_liability_data: "Automobile Liability",
-  multi_peril_data: "Multi-Peril",
-  business_interruption_data: "Business Interruption",
-  equipment_breakdown_data: "Equipment Breakdown",
-  crime_data: "Crime",
-  cyber_data: "Cyber",
-  legal_data: "Legal",
-  custom_coverages: "Additional / Custom Coverages",
-  business_information_data: "Business Information",
-  operations_data: "Operations",
-  insurance_history_data: "Insurance History",
-  other_exposures_data: "Other Exposures",
-  location_premises_data: "Location & Premises",
-  additional_parties_data: "Additional Parties",
-  declarations_data: "Declarations",
-};
-
 function diffFlat(
   section: string,
   before: Record<string, any> | undefined,
@@ -87,9 +68,7 @@ function diffLocations(before: any[] | undefined, after: any[] | undefined): Dif
 export function diffSnapshots(before: Record<string, any>, after: Record<string, any>): DiffEntry[] {
   const out: DiffEntry[] = [];
   out.push(...diffFlat("Business Profile", before.business_profile, after.business_profile));
-  for (const [key, label] of Object.entries(CATEGORY_LABELS)) {
-    out.push(...diffFlat(label, before[key], after[key]));
-  }
+  out.push(...diffFlat("Coverage", before.coverage_data, after.coverage_data));
   out.push(...diffLocations(before.locations, after.locations));
   return out;
 }

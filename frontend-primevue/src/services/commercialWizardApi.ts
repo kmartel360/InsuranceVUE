@@ -91,7 +91,8 @@ export interface FormComponent {
     | "form_group"
     | "textarea"
     | "checkbox_group"
-    | "vueform";
+    | "vueform"
+    | "property_locations";
   vue_component_name?: string;
   field_schema: {
     type?: string;
