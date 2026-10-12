@@ -66,6 +66,11 @@
                 (val) => $emit('update:modelValue', { ...modelValue, [section.code]: val })
               "
             />
+            <PropertyLocationsSection
+              v-else-if="section.section_type === 'property_locations'"
+              :modelValue="locations ?? []"
+              @update:modelValue="(val) => $emit('update:locations', val)"
+            />
             <Message v-else severity="info" :closable="false">
               Unsupported section type: {{ section.section_type }}
             </Message>
@@ -119,6 +124,13 @@
             "
           />
 
+          <!-- Property Locations (repeating PropertyLocationCard list) -->
+          <PropertyLocationsSection
+            v-else-if="section.section_type === 'property_locations'"
+            :modelValue="locations ?? []"
+            @update:modelValue="(val) => $emit('update:locations', val)"
+          />
+
           <!-- Unsupported fallback -->
           <Message v-else severity="info" :closable="false">
             Unsupported section type: {{ section.section_type }}
@@ -140,6 +152,7 @@ import DynamicForm from "./DynamicForm.vue";
 import DynamicRepeater from "./DynamicRepeater.vue";
 import CoverageStep from "./CoverageStep.vue";
 import VueformSection from "./VueformSection.vue";
+import PropertyLocationsSection from "./PropertyLocationsSection.vue";
 
 // ─── Props / emits ──────────────────────────────────────────────────────────
 
@@ -160,10 +173,15 @@ const props = defineProps<{
    * of the plain full-width wizard-step rendering. Off by default so existing wizard
    * builder/preview/runtime pages are unaffected. */
   cardWrap?: boolean;
+  /** Backing array for a 'property_locations' section_type — the only section type
+   * that doesn't write into `modelValue`'s flat field-key object (locations are a
+   * separate relational table). Harmless no-op for all other section types. */
+  locations?: Record<string, any>[];
 }>();
 
 const emit = defineEmits<{
   "update:modelValue": [value: Record<string, any>];
+  "update:locations": [value: Record<string, any>[]];
 }>();
 
 // ─── State ──────────────────────────────────────────────────────────────────

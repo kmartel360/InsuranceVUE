@@ -32,6 +32,11 @@
 
             <Tabs v-model:value="activeTab" scrollable>
               <TabList>
+                <Tab value="business_information">Business Information</Tab>
+                <Tab value="operations">Operations &amp; Revenue</Tab>
+                <Tab value="insurance_history">Insurance History</Tab>
+                <Tab value="other_exposures">Other Exposures</Tab>
+                <Tab value="location_premises">Location &amp; Premises</Tab>
                 <Tab value="property">Property</Tab>
                 <Tab value="liability">Liability</Tab>
                 <Tab value="auto">Automobile</Tab>
@@ -41,9 +46,36 @@
                 <Tab value="crime">Crime</Tab>
                 <Tab value="cyber">Cyber</Tab>
                 <Tab value="legal">Legal</Tab>
+                <Tab value="additional_parties">Additional Parties</Tab>
+                <Tab value="declarations">Declarations</Tab>
                 <Tab value="custom">Additional / Custom</Tab>
               </TabList>
               <TabPanels>
+                <TabPanel value="business_information">
+                  <div class="pt-2">
+                    <DynamicStep :step-config="{ id: 25 }" v-model="afterState.business_information_data" card-wrap />
+                  </div>
+                </TabPanel>
+                <TabPanel value="operations">
+                  <div class="pt-2">
+                    <DynamicStep :step-config="{ id: 26 }" v-model="afterState.operations_data" card-wrap />
+                  </div>
+                </TabPanel>
+                <TabPanel value="insurance_history">
+                  <div class="pt-2">
+                    <DynamicStep :step-config="{ id: 27 }" v-model="afterState.insurance_history_data" card-wrap />
+                  </div>
+                </TabPanel>
+                <TabPanel value="other_exposures">
+                  <div class="pt-2">
+                    <DynamicStep :step-config="{ id: 28 }" v-model="afterState.other_exposures_data" card-wrap />
+                  </div>
+                </TabPanel>
+                <TabPanel value="location_premises">
+                  <div class="pt-2">
+                    <DynamicStep :step-config="{ id: 29 }" v-model="afterState.location_premises_data" card-wrap />
+                  </div>
+                </TabPanel>
                 <TabPanel value="property">
                   <div class="flex flex-col gap-4 pt-2">
                     <PropertyLocationCard
@@ -94,6 +126,16 @@
                 <TabPanel value="legal">
                   <div class="pt-2">
                     <LegalSection v-model="afterState.legal_data" />
+                  </div>
+                </TabPanel>
+                <TabPanel value="additional_parties">
+                  <div class="pt-2">
+                    <DynamicStep :step-config="{ id: 30 }" v-model="afterState.additional_parties_data" card-wrap />
+                  </div>
+                </TabPanel>
+                <TabPanel value="declarations">
+                  <div class="pt-2">
+                    <DynamicStep :step-config="{ id: 31 }" v-model="afterState.declarations_data" card-wrap />
                   </div>
                 </TabPanel>
                 <TabPanel value="custom">
@@ -202,6 +244,7 @@ import Tab from "primevue/tab";
 import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
 import PageLoadState from "@/components/ui/PageLoadState.vue";
+import DynamicStep from "@/components/wizard/DynamicStep.vue";
 import BusinessProfileFields from "../components/BusinessProfileFields.vue";
 import PropertyLocationCard from "../components/PropertyLocationCard.vue";
 import LiabilityCoverageSection from "../components/LiabilityCoverageSection.vue";
@@ -229,7 +272,7 @@ const coverageId = Number(route.params.id);
 
 const loading = ref(true);
 const loadError = ref<string | null>(null);
-const activeTab = ref("property");
+const activeTab = ref("business_information");
 
 function emptySnapshot(): CommercialCoverageSnapshotV2 {
   return {
@@ -245,6 +288,13 @@ function emptySnapshot(): CommercialCoverageSnapshotV2 {
     legal_data: {},
     additional_coverages: {},
     custom_coverages: {},
+    business_information_data: {},
+    operations_data: {},
+    insurance_history_data: {},
+    other_exposures_data: {},
+    location_premises_data: {},
+    additional_parties_data: {},
+    declarations_data: {},
   };
 }
 

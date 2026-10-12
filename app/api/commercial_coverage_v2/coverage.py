@@ -2,7 +2,8 @@ from datetime import datetime
 from flask import request, jsonify
 from app.extensions import db
 from app.api.commercial_coverage_v2 import commercial_coverage_v2_bp
-from app.services.commercial_coverage_v2.state_service import CATEGORY_FIELDS, serialize_location
+from app.services.commercial_coverage_v2.state_service import serialize_location
+from app.services.commercial_coverage_v2.coverage_template_resolver import resolve_coverage_template
 import models
 
 BUSINESS_PROFILE_FIELDS = (
@@ -17,15 +18,16 @@ def _serialize_coverage(c, include_locations=False):
         "policy_id": c.policy_id,
         "client_customer_code": c.client_customer_code,
         "commercial_application_id": c.commercial_application_id,
+        "application_type_id": c.application_type_id,
         "status": c.status,
         "insurance_company_id": c.insurance_company_id,
+        "attached_specialty_steps": c.attached_specialty_steps or [],
         "created_at": c.created_at.isoformat() if c.created_at else None,
         "updated_at": c.updated_at.isoformat() if c.updated_at else None,
     }
     for f in BUSINESS_PROFILE_FIELDS:
         data[f] = getattr(c, f)
-    for f in CATEGORY_FIELDS:
-        data[f] = getattr(c, f) or {}
+    data["coverage_data"] = c.coverage_data or {}
     if include_locations:
         locs = models.CommercialPolicyCoverageLocation.query.filter_by(coverage_id=c.id).order_by(
             models.CommercialPolicyCoverageLocation.order_position
@@ -63,9 +65,17 @@ def create_coverage():
     for f in BUSINESS_PROFILE_FIELDS:
         if f in data:
             setattr(c, f, data[f])
-    for f in CATEGORY_FIELDS:
-        if f in data:
-            setattr(c, f, data[f])
+    if "coverage_data" in data:
+        c.coverage_data = data["coverage_data"]
+
+    # Resolve the standard-tab CoverageTemplate: explicit override wins, otherwise
+    # auto-resolve from the policy's LineOfBusiness (falls back to the global default).
+    if data.get("application_type_id"):
+        c.application_type_id = data["application_type_id"]
+    elif c.policy_id:
+        resolved = resolve_coverage_template(policy_id=c.policy_id)
+        c.application_type_id = resolved.id if resolved else None
+
     db.session.add(c)
     db.session.commit()
     return jsonify({"success": True, "data": _serialize_coverage(c)}), 201
@@ -76,7 +86,7 @@ def update_coverage(coverage_id):
     c = models.CommercialPolicyCoverage.query.get_or_404(coverage_id)
     data = request.get_json() or {}
     fields = ("policy_id", "client_customer_code", "commercial_application_id", "status",
-              "insurance_company_id") + BUSINESS_PROFILE_FIELDS + CATEGORY_FIELDS
+              "insurance_company_id", "application_type_id", "coverage_data") + BUSINESS_PROFILE_FIELDS
     for f in fields:
         if f in data:
             setattr(c, f, data[f])

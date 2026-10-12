@@ -68,23 +68,12 @@ export interface CommercialPolicyCoverageV2 {
   number_of_employees: number | null;
   occupancy_type: string | null;
   sprinklered: boolean | null;
-  liability_data: Record<string, any>;
-  automobile_liability_data: Record<string, any>;
-  multi_peril_data: Record<string, any>;
-  business_interruption_data: Record<string, any>;
-  equipment_breakdown_data: Record<string, any>;
-  crime_data: Record<string, any>;
-  cyber_data: Record<string, any>;
-  legal_data: Record<string, any>;
-  additional_coverages: Record<string, any>;
-  custom_coverages: Record<string, any>;
-  business_information_data: Record<string, any>;
-  operations_data: Record<string, any>;
-  insurance_history_data: Record<string, any>;
-  other_exposures_data: Record<string, any>;
-  location_premises_data: Record<string, any>;
-  additional_parties_data: Record<string, any>;
-  declarations_data: Record<string, any>;
+  // Flat admin-configurable field store — every FormComponent field across every
+  // TemplateSection (standard tab or attached specialty tab) writes here, keyed
+  // by its globally-unique field key. Mirrors CommercialApplication.form_data.
+  coverage_data: Record<string, any>;
+  application_type_id: number | null;
+  attached_specialty_steps: Array<{ step_id: number; name: string }>;
   insurance_company_id: number | null;
   created_at: string;
   updated_at: string;
@@ -109,16 +98,8 @@ export interface CommercialCoverageChangeLogV2 {
 export interface CommercialCoverageSnapshotV2 {
   business_profile: Record<string, any>;
   locations: CommercialCoverageLocationV2[];
-  liability_data: Record<string, any>;
-  automobile_liability_data: Record<string, any>;
-  multi_peril_data: Record<string, any>;
-  business_interruption_data: Record<string, any>;
-  equipment_breakdown_data: Record<string, any>;
-  crime_data: Record<string, any>;
-  cyber_data: Record<string, any>;
-  legal_data: Record<string, any>;
-  additional_coverages: Record<string, any>;
-  custom_coverages: Record<string, any>;
+  attached_specialty_steps: Array<{ step_id: number; name: string }>;
+  coverage_data: Record<string, any>;
 }
 
 // ─── Coverage CRUD ──────────────────────────────────────────────────────────

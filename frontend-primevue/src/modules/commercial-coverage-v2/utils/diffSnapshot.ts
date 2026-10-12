@@ -29,6 +29,13 @@ const CATEGORY_LABELS: Record<string, string> = {
   cyber_data: "Cyber",
   legal_data: "Legal",
   custom_coverages: "Additional / Custom Coverages",
+  business_information_data: "Business Information",
+  operations_data: "Operations",
+  insurance_history_data: "Insurance History",
+  other_exposures_data: "Other Exposures",
+  location_premises_data: "Location & Premises",
+  additional_parties_data: "Additional Parties",
+  declarations_data: "Declarations",
 };
 
 function diffFlat(

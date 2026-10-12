@@ -37,7 +37,7 @@ class SectionProcessor:
         Raises:
             ValueError: If section not found
         """
-        self.section = models.WizardStep.query.filter_by(
+        self.section = models.TemplateSection.query.filter_by(
             code=section_code, 
             is_active=True
         ).first()
@@ -56,9 +56,9 @@ class SectionProcessor:
         Returns:
             List of component dictionaries with full configuration
         """
-        component_links = models.StepComponents.query.filter_by(
+        component_links = models.TemplateSectionComponents.query.filter_by(
             wizard_step_id=self.section.id
-        ).order_by(models.StepComponents.order_position).all()
+        ).order_by(models.TemplateSectionComponents.order_position).all()
         
         components = []
         for link in component_links:
@@ -510,20 +510,20 @@ class ApplicationProcessor:
         Initialize application processor.
         
         Args:
-            application_type_id: ID of ApplicationType
+            application_type_id: ID of CoverageTemplate
         
         Raises:
             ValueError: If application type not found
         """
-        self.app_type = models.ApplicationType.query.get(application_type_id)
+        self.app_type = models.CoverageTemplate.query.get(application_type_id)
         if not self.app_type:
             raise ValueError(f"Application type with ID {application_type_id} not found")
 
-        # enabled_components holds FormComponent IDs (not WizardStep codes —
-        # see the doc comment on ApplicationType.enabled_components). Load the
+        # enabled_components holds FormComponent IDs (not TemplateSection codes —
+        # see the doc comment on CoverageTemplate.enabled_components). Load the
         # components directly rather than going through SectionProcessor,
         # since form_data is keyed by FormComponent.code at the top level,
-        # not by WizardStep.
+        # not by TemplateSection.
         self.enabled_component_ids = self.app_type.enabled_components or []
         self.components = {
             c.id: c for c in models.FormComponent.query.filter(
@@ -531,19 +531,19 @@ class ApplicationProcessor:
             ).all()
         } if self.enabled_component_ids else {}
 
-        # is_required comes from the step-component link (StepComponents.is_required)
+        # is_required comes from the step-component link (TemplateSectionComponents.is_required)
         # — a component is treated as required if it's required on ANY step it's
-        # linked to within this application type's wizard_config.
+        # linked to within this application type's section_config.
         step_ids = [
-            s.get('step_id') for s in (self.app_type.wizard_config or {}).get('steps', [])
+            s.get('step_id') for s in (self.app_type.section_config or {}).get('steps', [])
             if s.get('step_id')
         ]
         self.required_component_ids: set = set()
         if step_ids and self.components:
-            links = models.StepComponents.query.filter(
-                models.StepComponents.wizard_step_id.in_(step_ids),
-                models.StepComponents.form_component_id.in_(self.components.keys()),
-                models.StepComponents.is_required.is_(True),
+            links = models.TemplateSectionComponents.query.filter(
+                models.TemplateSectionComponents.wizard_step_id.in_(step_ids),
+                models.TemplateSectionComponents.form_component_id.in_(self.components.keys()),
+                models.TemplateSectionComponents.is_required.is_(True),
             ).all()
             self.required_component_ids = {link.form_component_id for link in links}
     

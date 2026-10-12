@@ -141,7 +141,7 @@ def create_commercial_application():
     
     Required fields:
     - client_customer_code: Client code
-    - application_type_id: Application type ID from commapp_application_types
+    - application_type_id: Coverage template ID from coverage_templates
     
     Optional fields:
     - form_data: Initial form data (default: {})
@@ -169,7 +169,7 @@ def create_commercial_application():
         return jsonify({'error': f'Client {data["client_customer_code"]} not found'}), 404
     
     # Get application type
-    app_type = models.ApplicationType.query.get(data['application_type_id'])
+    app_type = models.CoverageTemplate.query.get(data['application_type_id'])
     if not app_type:
         return jsonify({'error': f'Application type {data["application_type_id"]} not found'}), 404
 
@@ -253,15 +253,15 @@ def update_commercial_application(id):
     if 'application_type_id' in data:
         application.application_type_id = data['application_type_id']
         # Update legacy field too
-        app_type = models.ApplicationType.query.get(data['application_type_id'])
+        app_type = models.CoverageTemplate.query.get(data['application_type_id'])
         if app_type:
             application.application_type = app_type.code
     
-    # Update application_type if provided (legacy) — validate against actual ApplicationType codes
+    # Update application_type if provided (legacy) — validate against actual CoverageTemplate codes
     if 'application_type' in data and 'application_type_id' not in data:
-        app_type = models.ApplicationType.query.filter_by(code=data['application_type'], is_active=True).first()
+        app_type = models.CoverageTemplate.query.filter_by(code=data['application_type'], is_active=True).first()
         if not app_type:
-            return jsonify({'error': f'Invalid application_type: "{data["application_type"]}" does not match any active ApplicationType code'}), 400
+            return jsonify({'error': f'Invalid application_type: "{data["application_type"]}" does not match any active CoverageTemplate code'}), 400
         application.application_type = data['application_type']
     
     # Update status

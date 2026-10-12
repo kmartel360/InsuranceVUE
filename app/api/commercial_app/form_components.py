@@ -6,14 +6,14 @@ logger = logging.getLogger(__name__)
 from app.extensions import db
 from app.api.schemas import (
     FormComponentSchema,
-    WizardStepSchema,
-    StepComponentsSchema,
+    TemplateSectionSchema,
+    TemplateSectionComponentsSchema,
     CoverageTypeSchema,
-    ApplicationTypeSchema,
+    CoverageTemplateSchema,
     FormComponentListSchema,
-    WizardStepListSchema,
+    TemplateSectionListSchema,
     CoverageTypeListSchema,
-    ApplicationTypeListSchema,
+    CoverageTemplateListSchema,
 )
 import models
 from app.api.commercial_app import commercial_app_bp
@@ -136,11 +136,11 @@ def get_section_usage(id):
     component = models.FormComponent.query.get_or_404(id)
     
     # Find all sections using this component
-    section_links = models.StepComponents.query.filter_by(form_component_id=id).all()
+    section_links = models.TemplateSectionComponents.query.filter_by(form_component_id=id).all()
     sections = []
     
     for link in section_links:
-        section = models.WizardStep.query.get(link.wizard_step_id)
+        section = models.TemplateSection.query.get(link.wizard_step_id)
         if section:
             sections.append({
                 'section_id': section.id,

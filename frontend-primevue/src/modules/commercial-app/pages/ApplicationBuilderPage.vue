@@ -10,9 +10,9 @@ import StepPanel from "primevue/steppanel";
 import DynamicStep from "@/components/wizard/DynamicStep.vue";
 import {
   commercialWizardApi,
-  type ApplicationType,
-  type WizardStep,
-  type WizardComponent,
+  type CoverageTemplate,
+  type TemplateSectionUI,
+  type SectionComponentUI,
 } from "@/services/commercialWizardApi";
 
 const toast = useToast();
@@ -20,7 +20,7 @@ const toast = useToast();
 // ─── State ────────────────────────────────────────────────────────────────────
 
 const loading = ref(true);
-const applicationTypes = ref<ApplicationType[]>([]);
+const applicationTypes = ref<CoverageTemplate[]>([]);
 const categoryFilter = ref<string | null>(null);
 
 const allCategories = computed(() =>
@@ -32,12 +32,12 @@ const filteredApplicationTypes = computed(() =>
     ? applicationTypes.value.filter((a) => a.category === categoryFilter.value)
     : applicationTypes.value
 );
-const librarySteps = ref<WizardStep[]>([]); // all steps from DB — picker source
+const librarySteps = ref<TemplateSectionUI[]>([]); // all steps from DB — picker source
 
 // Wizard state
 const wizardMode = ref(false);
-const editingApplication = ref<ApplicationType | null>(null);
-const applicationSteps = ref<WizardStep[]>([]); // steps in THIS application, ordered
+const editingApplication = ref<CoverageTemplate | null>(null);
+const applicationSteps = ref<TemplateSectionUI[]>([]); // steps in THIS application, ordered
 const previewMode = ref(false);
 const previewCurrentStep = ref("0");
 const previewFormData = ref<Record<number, Record<string, any>>>({});
@@ -75,7 +75,7 @@ const availableToAddGrouped = computed(() => {
           (s.category ?? "").toLowerCase().includes(q),
       )
     : availableToAdd.value;
-  const groups: Record<string, WizardStep[]> = {};
+  const groups: Record<string, TemplateSectionUI[]> = {};
   for (const step of list) {
     const key = step.category?.trim() || "Uncategorized";
     if (!groups[key]) groups[key] = [];
@@ -102,9 +102,9 @@ const newApplicationDialog = ref(false);
 const deleteConfirmDialog = ref(false);
 const reorderDialog = ref(false);
 const addStepDialog = ref(false);
-const applicationToDelete = ref<ApplicationType | null>(null);
+const applicationToDelete = ref<CoverageTemplate | null>(null);
 const editDetailsDialog = ref(false);
-const editDetailsTarget = ref<ApplicationType | null>(null);
+const editDetailsTarget = ref<CoverageTemplate | null>(null);
 const editDetailsData = ref({ name: "", description: "", category: "" });
 const editDetailsSaving = ref(false);
 
@@ -140,7 +140,7 @@ const loadData = async () => {
   loading.value = true;
   try {
     const [appRes, stepsRes] = await Promise.all([
-      commercialWizardApi.getApplicationTypes({ is_active: true }),
+      commercialWizardApi.getCoverageTemplates({ is_active: true }),
       commercialWizardApi.getSections(),
     ]);
 
@@ -158,9 +158,9 @@ const loadData = async () => {
             ...step,
             included: true,
             children: (childRes.data.components ?? []).map((c) => ({ ...c, included: true })),
-          } satisfies WizardStep;
+          } satisfies TemplateSectionUI;
         } catch {
-          return { ...step, included: true, children: [] } satisfies WizardStep;
+          return { ...step, included: true, children: [] } satisfies TemplateSectionUI;
         }
       }),
     );
@@ -212,7 +212,7 @@ const createApplication = async () => {
     formData.append("enabled_components", JSON.stringify([]));
     formData.append("template_file", selectedFile.value);
 
-    const response = await commercialWizardApi.createApplicationType(formData);
+    const response = await commercialWizardApi.createCoverageTemplate(formData);
     newApplicationDialog.value = false;
     await loadData();
 
@@ -228,7 +228,7 @@ const createApplication = async () => {
 
 // ─── Edit details dialog ──────────────────────────────────────────────────────
 
-const openEditDetails = (app: ApplicationType) => {
+const openEditDetails = (app: CoverageTemplate) => {
   editDetailsTarget.value = app;
   editDetailsData.value = { name: app.name, description: app.description ?? "", category: app.category ?? "" };
   editDetailsDialog.value = true;
@@ -238,7 +238,7 @@ const saveEditDetails = async () => {
   if (!editDetailsTarget.value || !editDetailsData.value.name.trim()) return;
   editDetailsSaving.value = true;
   try {
-    await commercialWizardApi.updateApplicationType(editDetailsTarget.value.id, {
+    await commercialWizardApi.updateCoverageTemplate(editDetailsTarget.value.id, {
       name: editDetailsData.value.name.trim(),
       description: editDetailsData.value.description.trim() || undefined,
       category: editDetailsData.value.category.trim() || undefined,
@@ -255,7 +255,7 @@ const saveEditDetails = async () => {
 
 // ─── Edit / wizard ─────────────────────────────────────────────────────────────
 
-const editApplication = (app: ApplicationType) => {
+const editApplication = (app: CoverageTemplate) => {
   editingApplication.value = app;
 
   // Reset coverages
@@ -270,13 +270,13 @@ const editApplication = (app: ApplicationType) => {
     coverageSections.value.forEach((c) => { c.enabled = false; });
   }
 
-  // Build applicationSteps from wizard_config (preferred) or legacy enabled_components
-  const steps: WizardStep[] = [];
-  if (app.wizard_config?.steps?.length) {
-    for (const configStep of app.wizard_config.steps) {
+  // Build applicationSteps from section_config (preferred) or legacy enabled_components
+  const steps: TemplateSectionUI[] = [];
+  if (app.section_config?.steps?.length) {
+    for (const configStep of app.section_config.steps) {
       const lib = librarySteps.value.find((s) => s.id === configStep.step_id);
       if (!lib) continue;
-      const children: WizardComponent[] = [];
+      const children: SectionComponentUI[] = [];
       configStep.components.forEach((id) => {
         const c = lib.children.find((x) => x.id === id);
         if (c) children.push({ ...c, included: true });
@@ -318,7 +318,7 @@ const togglePreviewMode = () => {
 
 // ─── Step add / remove ────────────────────────────────────────────────────────
 
-const addStepToApp = (lib: WizardStep) => {
+const addStepToApp = (lib: TemplateSectionUI) => {
   applicationSteps.value.push({
     ...lib,
     included: true,
@@ -328,7 +328,7 @@ const addStepToApp = (lib: WizardStep) => {
   addStepDialog.value = false;
 };
 
-const removeStepFromApp = (step: WizardStep) => {
+const removeStepFromApp = (step: TemplateSectionUI) => {
   const idx = applicationSteps.value.findIndex((s) => s.id === step.id);
   if (idx === -1) return;
   applicationSteps.value.splice(idx, 1);
@@ -344,14 +344,14 @@ const selectAllCoverages = (value: boolean) => {
   coverageSections.value.forEach((c) => { c.enabled = value; });
 };
 
-const isCoverageScheduleStep = (step: WizardStep): boolean => {
+const isCoverageScheduleStep = (step: TemplateSectionUI): boolean => {
   if (step.code === "commercial_coverage_schedule" || step.name === "Schedule of Coverage") return true;
   return step.children.some((c) => c.code === "commercial_coverage_schedule" || c.name === "Schedule of Coverage");
 };
 
 // ─── Section toggle helpers ───────────────────────────────────────────────────
 
-const selectAllComponents = (step: WizardStep, value: boolean) => {
+const selectAllComponents = (step: TemplateSectionUI, value: boolean) => {
   step.children.forEach((c) => { c.included = value; });
 };
 
@@ -365,7 +365,7 @@ const saveConfiguration = async () => {
     step.children.forEach((comp) => { if (comp.included) enabledComponents.push(comp.id); });
   });
 
-  const wizardConfig = {
+  const sectionConfig = {
     steps: applicationSteps.value.map((s) => ({
       step_id: s.id,
       name: s.name,
@@ -374,9 +374,9 @@ const saveConfiguration = async () => {
   };
 
   try {
-    await commercialWizardApi.updateApplicationType(editingApplication.value.id, {
+    await commercialWizardApi.updateCoverageTemplate(editingApplication.value.id, {
       enabled_components: enabledComponents,
-      wizard_config: wizardConfig,
+      section_config: sectionConfig,
       available_coverages: getCoverageConfiguration(),
     });
     toast.add({ severity: "success", summary: "Saved", detail: "Configuration saved successfully.", life: 3000 });
@@ -390,7 +390,7 @@ const saveConfiguration = async () => {
 
 // ─── Generate placeholder reference ───────────────────────────────────────────
 
-const generatePlaceholderReference = async (app: ApplicationType) => {
+const generatePlaceholderReference = async (app: CoverageTemplate) => {
   try {
     const response = await commercialWizardApi.generatePlaceholderReference(app.id);
     const blob = new Blob([response.data], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
@@ -410,7 +410,7 @@ const generatePlaceholderReference = async (app: ApplicationType) => {
 
 // ─── Delete ────────────────────────────────────────────────────────────────────
 
-const deleteApplication = (app: ApplicationType) => {
+const deleteApplication = (app: CoverageTemplate) => {
   applicationToDelete.value = app;
   deleteConfirmDialog.value = true;
 };
@@ -418,7 +418,7 @@ const deleteApplication = (app: ApplicationType) => {
 const confirmDelete = async () => {
   if (!applicationToDelete.value) return;
   try {
-    await commercialWizardApi.deleteApplicationType(applicationToDelete.value.id);
+    await commercialWizardApi.deleteCoverageTemplate(applicationToDelete.value.id);
     deleteConfirmDialog.value = false;
     applicationToDelete.value = null;
     await loadData();
@@ -492,7 +492,7 @@ onMounted(loadData);
             </Column>
             <Column header="Steps" style="width: 110px">
               <template #body="{ data }">
-                <Tag :value="`${data.wizard_config?.steps?.length ?? 0} steps`" severity="secondary" />
+                <Tag :value="`${data.section_config?.steps?.length ?? 0} steps`" severity="secondary" />
               </template>
             </Column>
             <Column header="Actions" style="width: 120px">

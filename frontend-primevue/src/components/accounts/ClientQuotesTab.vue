@@ -93,14 +93,22 @@ async function onCoverage(q: Policy) {
     lobName.includes("commercial") ||
     lobName.includes("liability");
   if (isCommercial) {
-    // Legacy policies with existing flat CommercialCoverage data keep using the
-    // old page; everything else (including brand-new quotes) uses the wizard.
+    // Brand-new quotes with no coverage data yet still go to the intake wizard
+    // first. Everything else now goes to the v2 schema-driven coverage page
+    // (full conversion — old CommercialCoveragePage.vue is kept only as the
+    // "Legacy" button for side-by-side comparison while testing).
     if (!q.has_commercial_coverage || q.commercial_application_id) {
       tabStore.pendingNewTab = true;
       router.push({ path: `/commercial-application/policy/${q.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
       return;
     }
+    onCoverageV2(q);
+    return;
   }
+  openCoverageTab({ name: "commercial-coverage", params: { policyId: q.id } });
+}
+
+function onCoverageLegacy(q: Policy) {
   openCoverageTab({ name: "commercial-coverage", params: { policyId: q.id } });
 }
 
@@ -240,12 +248,12 @@ async function onDeleteQuote() {
             />
             <Button
               v-if="isCommercialQuote(q)"
-              icon="pi pi-sparkles"
+              icon="pi pi-history"
               size="small"
               text
               severity="secondary"
-              v-tooltip.top="'Commercial Coverage (v2 Preview)'"
-              @click.stop="onCoverageV2(q)"
+              v-tooltip.top="'Commercial Coverage (Legacy)'"
+              @click.stop="onCoverageLegacy(q)"
             />
             <Button
               icon="pi pi-pencil"

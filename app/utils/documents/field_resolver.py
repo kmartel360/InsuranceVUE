@@ -19,7 +19,20 @@ from models import (
     AutoPolicy, AutoVehicle, AutoDriver, CommercialApplication,
     CommercialPolicyCoverage, CommercialPolicyCoverageLocation, FormComponent,
 )
-from app.services.commercial_coverage_v2.state_service import CATEGORY_FIELDS
+
+# Legacy per-category column names — the model now stores all coverage fields
+# flat in `coverage_data`, but the field catalog (field_catalog.json) and this
+# module's grouping logic still use 'category.key' dotted paths for labeling/
+# organization purposes only; the category prefix is stripped before the
+# actual lookup into coverage_data (see _resolve_from_dict usage below).
+CATEGORY_FIELDS = (
+    "liability_data", "automobile_liability_data", "multi_peril_data",
+    "business_interruption_data", "equipment_breakdown_data", "crime_data",
+    "cyber_data", "legal_data", "additional_coverages", "custom_coverages",
+    "business_information_data", "operations_data", "insurance_history_data",
+    "other_exposures_data", "location_premises_data", "additional_parties_data",
+    "declarations_data",
+)
 
 # Maximum number of vehicle slots exposed to templates
 _MAX_VEHICLES = 8
@@ -442,12 +455,48 @@ def drivers_for_policy(policy_id: int) -> List[dict]:
     return [_driver_row_to_dict(d) for d in rows]
 
 
+# ── Commercial v2 repeater loop variables ─────────────────────────────────────
+# Maps a template loop variable name -> (CommercialPolicyCoverage JSON column,
+# repeater FormComponent.code) so each repeater's rows can be exposed as a raw
+# list for a docx `{%tr for %}` loop, mirroring vehicles/drivers above. Codes
+# are stable identifiers assigned in the Component Editor — safe to hardcode
+# (unlike the field schema, which is introspected live).
+CPC_REPEATER_SOURCES: Dict[str, tuple] = {
+    'principal_owners': ('business_information_data', 'commercial_principal_onwers_list'),
+    'revenue_breakdown': ('operations_data', 'commercial_revenue_breakdown_table'),
+    'other_insurance_policies': ('insurance_history_data', 'commercial_list_of_other_insurance_policies'),
+    'claims_history': ('insurance_history_data', 'commercial_claims_history'),
+    'other_occupants': ('location_premises_data', 'commercial_location_other_occupants'),
+    'mortgagees': ('additional_parties_data', 'commercial_mortgagees_list'),
+    'loss_payees': ('additional_parties_data', 'commercial_loss_payees'),
+    'additional_insureds': ('additional_parties_data', 'commercial_additional_insureds__liability_'),
+}
+
+
+def commercial_repeater_for_policy(policy_id: int, loop_name: str) -> List[dict]:
+    """Return one commercial v2 repeater's rows for use as a raw loop-variable
+    context list (e.g. `claims_history`), for use as a native Jinja2 row loop
+    (``{%tr for c in claims_history %}...{%tr endfor %}``) — any row count, no
+    fixed slot cap, same pattern as vehicles_for_policy_enriched()/drivers_for_policy().
+    """
+    source = CPC_REPEATER_SOURCES.get(loop_name)
+    if not source:
+        return []
+    category_column, component_code = source
+    coverage = CommercialPolicyCoverage.query.filter_by(policy_id=policy_id).first()
+    if not coverage:
+        return []
+    category_data = coverage.coverage_data or {}
+    rows = category_data.get(component_code) if isinstance(category_data, dict) else None
+    return rows if isinstance(rows, list) else []
+
+
 def commercial_application_fields_for_policy(policy_id: int) -> dict:
     """Return a flat dict bridging a policy's CommercialApplication into the
     general document-template system (field_resolver's 'commercial_application'
     table). Flattens form_data one level (section_code.field_name -> value) plus
     a few scalar fields, so templates can reference arbitrary wizard answers
-    without needing a per-ApplicationType field catalog.
+    without needing a per-CoverageTemplate field catalog.
     """
     app = CommercialApplication.query.filter_by(policy_id=policy_id).first()
     if not app:
@@ -673,6 +722,11 @@ class FieldResolver:
             if not policy_id:
                 raise ValueError("policy_id required to resolve commercial_policy_coverage fields")
             query = model.query.filter_by(policy_id=policy_id).first()
+            if query and '.' in field_path:
+                # 'category.key' catalog paths resolve against the flat coverage_data blob —
+                # the 'category' prefix is a labeling convenience only, not an actual column.
+                key = field_path.split('.', 1)[1]
+                return FieldResolver._resolve_from_dict(query.coverage_data or {}, key)
 
         elif table_name == 'policy_type':
             if not policy_id:
@@ -1215,7 +1269,7 @@ class FieldResolver:
             ]
 
         if table_name == 'commercial_application':
-            # Field set is dynamic per ApplicationType (arbitrary wizard sections) —
+            # Field set is dynamic per CoverageTemplate (arbitrary sections) —
             # only the fixed scalar fields are enumerable here. Any 'section_code.field_name'
             # path also resolves (see commercial_application_fields_for_policy()).
             return [
@@ -1311,7 +1365,7 @@ class FieldResolver:
         if table_name == 'commercial_application':
             known = {'status', 'application_type', 'application_type_name', 'submitted_at'}
             # 'section_code.field_name' paths are valid but not statically
-            # enumerable (field set is dynamic per ApplicationType).
+            # enumerable (field set is dynamic per CoverageTemplate).
             if field_path in known or '.' in field_path:
                 return True, None
             return False, f"Field '{field_path}' not found for commercial_application"

@@ -1,7 +1,7 @@
 """
 CommercialCoverageStateService — snapshot, diff, apply, and commit coverage changes.
 
-snapshot()   -> full current state dict (business profile + 8 coverage categories + locations)
+snapshot()   -> full current state dict (business profile + flat coverage_data + locations)
 diff()       -> structured list of human-readable changes between two snapshots
 apply_state()-> writes an after_state dict back to DB rows
 commit_change() -> atomic: capture before, apply after, diff, persist CommercialCoverageChangeLog
@@ -17,18 +17,6 @@ log = logging.getLogger(__name__)
 BUSINESS_PROFILE_FIELDS = (
     "description_of_operations", "construction_type", "year_built", "square_footage",
     "number_of_employees", "occupancy_type", "sprinklered", "status", "insurance_company_id",
-)
-
-# JSON blob columns on CommercialPolicyCoverage — field lists documented in
-# COMMERCIAL_COVERAGE_MODULE_PLAN.md, sourced from CoverageStep.vue's defaultData.
-CATEGORY_FIELDS = (
-    "liability_data", "automobile_liability_data", "multi_peril_data",
-    "business_interruption_data", "equipment_breakdown_data", "crime_data",
-    "cyber_data", "legal_data", "additional_coverages", "custom_coverages",
-    # Non-coverage tabs — each mirrors a wizard step (25-31), rendered via DynamicStep.vue.
-    "business_information_data", "operations_data", "insurance_history_data",
-    "other_exposures_data", "location_premises_data", "additional_parties_data",
-    "declarations_data",
 )
 
 LOCATION_FIELDS = (
@@ -100,9 +88,9 @@ class CommercialCoverageStateService:
         state = {
             "business_profile": {f: getattr(c, f) for f in BUSINESS_PROFILE_FIELDS},
             "locations": [serialize_location(l) for l in locations],
+            "attached_specialty_steps": c.attached_specialty_steps or [],
+            "coverage_data": c.coverage_data or {},
         }
-        for f in CATEGORY_FIELDS:
-            state[f] = getattr(c, f) or {}
         return state
 
     @staticmethod
@@ -117,14 +105,12 @@ class CommercialCoverageStateService:
             if b != a:
                 summary.append({"section": "Business Profile", "field": _humanize(key), "before": _fmt_val(b), "after": _fmt_val(a)})
 
-        for cat_key in CATEGORY_FIELDS:
-            cat_label = _category_label(cat_key)
-            b_cat = before.get(cat_key) or {}
-            a_cat = after.get(cat_key) or {}
-            for k in sorted(set(b_cat) | set(a_cat)):
-                b, a = b_cat.get(k), a_cat.get(k)
-                if b != a:
-                    summary.append({"section": cat_label, "field": _humanize(k), "before": _fmt_val(b), "after": _fmt_val(a)})
+        b_cov = before.get("coverage_data") or {}
+        a_cov = after.get("coverage_data") or {}
+        for k in sorted(set(b_cov) | set(a_cov)):
+            b, a = b_cov.get(k), a_cov.get(k)
+            if b != a:
+                summary.append({"section": "Coverage", "field": _humanize(k), "before": _fmt_val(b), "after": _fmt_val(a)})
 
         b_locs = {l["id"]: l for l in before.get("locations", []) if l.get("id")}
         seen = set()
@@ -143,6 +129,15 @@ class CommercialCoverageStateService:
         for lid, bl in b_locs.items():
             if lid not in seen:
                 label = bl.get("address_line1") or f"Location (id {lid})"
+                summary.append({"section": label, "field": "Status", "before": "On policy", "after": "Removed"})
+
+        b_steps = {s["step_id"]: s.get("name", f"Specialty Step {s['step_id']}") for s in before.get("attached_specialty_steps", [])}
+        a_steps = {s["step_id"]: s.get("name", f"Specialty Step {s['step_id']}") for s in after.get("attached_specialty_steps", [])}
+        for step_id in sorted(set(b_steps) | set(a_steps)):
+            label = a_steps.get(step_id) or b_steps.get(step_id)
+            if step_id in a_steps and step_id not in b_steps:
+                summary.append({"section": label, "field": "Status", "before": "\u2014", "after": "Added"})
+            elif step_id in b_steps and step_id not in a_steps:
                 summary.append({"section": label, "field": "Status", "before": "On policy", "after": "Removed"})
 
         return summary
@@ -174,9 +169,10 @@ class CommercialCoverageStateService:
             if f in profile:
                 setattr(c, f, profile[f])
 
-        for f in CATEGORY_FIELDS:
-            if f in after_state:
-                setattr(c, f, after_state[f])
+        if "coverage_data" in after_state:
+            c.coverage_data = after_state["coverage_data"]
+        if "attached_specialty_steps" in after_state:
+            c.attached_specialty_steps = after_state["attached_specialty_steps"]
         c.updated_at = datetime.utcnow()
 
         existing = {

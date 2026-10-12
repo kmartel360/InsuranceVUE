@@ -6,14 +6,14 @@ logger = logging.getLogger(__name__)
 from app.extensions import db
 from app.api.schemas import (
     FormComponentSchema,
-    WizardStepSchema,
-    StepComponentsSchema,
+    TemplateSectionSchema,
+    TemplateSectionComponentsSchema,
     CoverageTypeSchema,
-    ApplicationTypeSchema,
+    CoverageTemplateSchema,
     FormComponentListSchema,
-    WizardStepListSchema,
+    TemplateSectionListSchema,
     CoverageTypeListSchema,
-    ApplicationTypeListSchema,
+    CoverageTemplateListSchema,
 )
 import models
 from app.api.commercial_app import commercial_app_bp

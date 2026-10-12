@@ -4,7 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import { commercialApplicationsApi } from "@/services/commercialApplicationsApi";
-import { commercialWizardApi, type WizardConfigStep, type FormComponent } from "@/services/commercialWizardApi";
+import { commercialWizardApi, type SectionConfigStep, type FormComponent } from "@/services/commercialWizardApi";
 import { commappSignoffsApi, type CommAppSignOff } from "@/services/commappSignoffsApi";
 import { formatDate } from "@/utils/formatters";
 
@@ -28,7 +28,7 @@ interface Application {
 }
 
 const app = ref<Application | null>(null);
-const wizardSteps = ref<WizardConfigStep[]>([]);
+const wizardSteps = ref<SectionConfigStep[]>([]);
 // Map step_id → components loaded for that step
 const stepComponents = ref<Map<number, FormComponent[]>>(new Map());
 const allSignoffs = ref<CommAppSignOff[]>([]);
@@ -61,7 +61,7 @@ function displayValue(val: unknown): string {
 }
 
 // Build a flat list of { label, value } for a step's visible fields
-function stepFieldRows(step: WizardConfigStep): { label: string; value: string }[] {
+function stepFieldRows(step: SectionConfigStep): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = [];
   const components = step.components
     .map((id) => (stepComponents.value.get(step.step_id) ?? []).find((c) => c.id === id))
@@ -90,8 +90,8 @@ async function load() {
 
     if (!appData.application_type_id) return;
 
-    const { data: appType } = await commercialWizardApi.getApplicationType(appData.application_type_id);
-    wizardSteps.value = appType.wizard_config?.steps ?? [];
+    const { data: appType } = await commercialWizardApi.getCoverageTemplate(appData.application_type_id);
+    wizardSteps.value = appType.section_config?.steps ?? [];
 
     // Load components for each step in parallel
     await Promise.all(

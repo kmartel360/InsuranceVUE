@@ -133,21 +133,21 @@
       />
     </div>
 
-    <!-- Stepper -->
+    <!-- Section Tabs -->
     <div v-if="wizardSteps.length === 0" class="text-center py-10 text-surface-400 text-sm">
-      No steps configured for this application type.
+      No sections configured for this application type.
     </div>
 
     <template v-else>
-      <Stepper v-model:value="currentStep" class="w-full">
-        <StepList>
-          <Step v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
+      <Tabs v-model:value="currentStep" class="w-full">
+        <TabList>
+          <Tab v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
             <span class="text-sm">{{ step.name }}</span>
-          </Step>
-        </StepList>
+          </Tab>
+        </TabList>
 
-        <StepPanels>
-          <StepPanel
+        <TabPanels>
+          <TabPanel
             v-for="(step, idx) in wizardSteps"
             :key="step.step_id"
             :value="String(idx)"
@@ -168,9 +168,9 @@
               card-wrap
               @update:modelValue="formData = $event"
             />
-          </StepPanel>
-        </StepPanels>
-      </Stepper>
+          </TabPanel>
+        </TabPanels>
+      </Tabs>
 
       <!-- Footer nav -->
       <div class="flex items-center justify-between gap-3 pt-2 border-t border-surface-200">
@@ -248,11 +248,11 @@ import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import Button from "primevue/button";
 import Tag from "primevue/tag";
-import Stepper from "primevue/stepper";
-import StepList from "primevue/steplist";
-import Step from "primevue/step";
-import StepPanels from "primevue/steppanels";
-import StepPanel from "primevue/steppanel";
+import Tabs from "primevue/tabs";
+import TabList from "primevue/tablist";
+import Tab from "primevue/tab";
+import TabPanels from "primevue/tabpanels";
+import TabPanel from "primevue/tabpanel";
 import ProgressSpinner from "primevue/progressspinner";
 import Menu from "primevue/menu";
 import type { MenuItem } from "primevue/menuitem";
@@ -262,8 +262,8 @@ import { api } from "@/services/api";
 import { commercialApplicationsApi } from "@/services/commercialApplicationsApi";
 import {
   commercialWizardApi,
-  type ApplicationType,
-  type WizardConfigStep,
+  type CoverageTemplate,
+  type SectionConfigStep,
   type FullConfigStep,
 } from "@/services/commercialWizardApi";
 import { policiesApi, type Policy } from "@/services/policiesApi";
@@ -306,13 +306,13 @@ const saving = ref(false);
 const binding = ref(false);
 const reverting = ref(false);
 
-const applicationTypes = ref<ApplicationType[]>([]);
+const applicationTypes = ref<CoverageTemplate[]>([]);
 const selectedTypeId = ref<number | null>(null);
-const selectedApplicationType = ref<ApplicationType | null>(null);
+const selectedApplicationType = ref<CoverageTemplate | null>(null);
 // Synthetic step_id for the always-last sign-off step (never from DB)
 const SIGNOFF_STEP_ID = -1;
 
-const wizardSteps = ref<WizardConfigStep[]>([]);
+const wizardSteps = ref<SectionConfigStep[]>([]);
 /** Pre-fetched components per step id (string key) — avoids one GET per step. */
 const fullConfigSteps = ref<Record<string, FullConfigStep>>({});
 
@@ -397,7 +397,7 @@ function useBasicCoverageInstead() {
 
 async function loadApplicationTypes() {
   try {
-    const { data } = await commercialWizardApi.getApplicationTypes({ is_active: true });
+    const { data } = await commercialWizardApi.getCoverageTemplates({ is_active: true });
     applicationTypes.value = data.application_types ?? [];
   } catch {
     showError("Failed to load application types");
@@ -419,10 +419,10 @@ async function confirmTypeSelection() {
 async function loadWizardConfiguration(appTypeId: number) {
   configLoading.value = true;
   try {
-    const { data: appType } = await commercialWizardApi.getApplicationType(appTypeId);
+    const { data: appType } = await commercialWizardApi.getCoverageTemplate(appTypeId);
     selectedApplicationType.value = appType;
 
-    const steps = appType.wizard_config?.steps;
+    const steps = appType.section_config?.steps;
     if (!steps?.length) {
       showError("No wizard steps configured for this application type.");
       wizardSteps.value = [];

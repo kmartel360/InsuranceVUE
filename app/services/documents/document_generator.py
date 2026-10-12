@@ -10,7 +10,7 @@ import logging
 import os
 import uuid
 from pathlib import Path
-from models import db, Document, DocumentCategory, ApplicationType, FormComponent
+from models import db, Document, DocumentCategory, CoverageTemplate, FormComponent
 import json
 
 log = logging.getLogger(__name__)
@@ -68,7 +68,7 @@ class CommercialApplicationGenerator:
         Build template replacements dynamically from FormComponent fields in database.
         
         Args:
-            application_type_id: ID of the ApplicationType
+            application_type_id: ID of the CoverageTemplate
             form_data: Dictionary with form data (nested structure by section)
             
         Returns:
@@ -77,16 +77,16 @@ class CommercialApplicationGenerator:
         replacements = {}
         
         # Get the application type with wizard configuration
-        app_type = ApplicationType.query.get(application_type_id)
-        if not app_type or not app_type.wizard_config:
+        app_type = CoverageTemplate.query.get(application_type_id)
+        if not app_type or not app_type.section_config:
             import logging
-            logging.getLogger(__name__).warning("No wizard_config found for ApplicationType %s", application_type_id)
+            logging.getLogger(__name__).warning("No section_config found for CoverageTemplate %s", application_type_id)
             return replacements
         
         log.debug("[docgen] form_data keys: %s", list(form_data.keys()))
         
-        wizard_config = app_type.wizard_config
-        steps = wizard_config.get('steps', [])
+        section_config = app_type.section_config
+        steps = section_config.get('steps', [])
         
         # Collect all section IDs from all steps
         section_ids = []
@@ -418,13 +418,13 @@ class CommercialApplicationGenerator:
         form_data = application.form_data or {}
         
         # Get application type from database to access template info
-        app_type = ApplicationType.query.get(application.application_type_id)
+        app_type = CoverageTemplate.query.get(application.application_type_id)
         if not app_type:
-            raise ValueError(f"ApplicationType {application.application_type_id} not found")
+            raise ValueError(f"CoverageTemplate {application.application_type_id} not found")
         
         # Get the template from application type
         if not app_type.template:
-            raise ValueError(f"No template configured for ApplicationType '{app_type.name}'")
+            raise ValueError(f"No template configured for CoverageTemplate '{app_type.name}'")
         
         template = app_type.template
         readable_type = app_type.name

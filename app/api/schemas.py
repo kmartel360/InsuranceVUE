@@ -1199,7 +1199,7 @@ class FormComponentSchema(ma.SQLAlchemySchema):
     display_label = ma.auto_field(allow_none=True)
     category = ma.auto_field(allow_none=True)
     description = ma.auto_field()
-    section_type = ma.auto_field(validate=validate.OneOf(['form', 'form_group', 'table', 'repeater', 'conditional', 'checkbox_group', 'vueform']))
+    section_type = ma.auto_field(validate=validate.OneOf(['form', 'form_group', 'table', 'repeater', 'conditional', 'checkbox_group', 'vueform', 'hardcoded_coverage', 'property_locations']))
     vue_component_name = ma.auto_field()
     field_schema = fields.Raw(required=True)
     usage_count = ma.auto_field(dump_only=True)
@@ -1220,10 +1220,10 @@ class FormComponentSchema(ma.SQLAlchemySchema):
         }
 
 
-class StepComponentsSchema(ma.SQLAlchemySchema):
-    """Schema for step-component junction table (links wizard steps to form components)"""
+class TemplateSectionComponentsSchema(ma.SQLAlchemySchema):
+    """Schema for the section-component junction table (links template sections to form components)"""
     class Meta:
-        model = models.StepComponents
+        model = models.TemplateSectionComponents
         load_instance = True
     
     id = ma.auto_field(dump_only=True)
@@ -1235,13 +1235,13 @@ class StepComponentsSchema(ma.SQLAlchemySchema):
     
     # Nested relationships for richer API responses
     form_component = fields.Nested('FormComponentSchema', dump_only=True)
-    wizard_step = fields.Nested('WizardStepSchema', dump_only=True, exclude=('step_links', 'form_components'))
+    wizard_step = fields.Nested('TemplateSectionSchema', dump_only=True, exclude=('step_links', 'form_components'))
 
 
-class WizardStepSchema(ma.SQLAlchemySchema):
+class TemplateSectionSchema(ma.SQLAlchemySchema):
     """Schema for wizard steps (high-level steps composed of form components)"""
     class Meta:
-        model = models.WizardStep
+        model = models.TemplateSection
         load_instance = True
         unknown = EXCLUDE
     
@@ -1253,13 +1253,14 @@ class WizardStepSchema(ma.SQLAlchemySchema):
     depends_on_components = fields.Raw(allow_none=True)  # JSON array of step codes
     icon = ma.auto_field()
     order_priority = ma.auto_field()
+    is_specialty = ma.auto_field()
     is_active = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
     
     # Nested relationships - include form components with their details
     form_components = fields.Nested('FormComponentSchema', many=True, dump_only=True)
-    step_links = fields.Nested('StepComponentsSchema', many=True, dump_only=True, exclude=('wizard_step',))
+    step_links = fields.Nested('TemplateSectionComponentsSchema', many=True, dump_only=True, exclude=('wizard_step',))
     
     # Calculated fields
     component_count = fields.Method('get_component_count', dump_only=True)
@@ -1269,13 +1270,13 @@ class WizardStepSchema(ma.SQLAlchemySchema):
         """Return number of form components in this wizard step"""
         if hasattr(obj, 'form_components'):
             return len(obj.form_components)
-        return models.StepComponents.query.filter_by(wizard_step_id=obj.id).count()
+        return models.TemplateSectionComponents.query.filter_by(wizard_step_id=obj.id).count()
     
     def check_required_components(self, obj):
         """Check if step has any required form components"""
         if hasattr(obj, 'step_links'):
             return any(link.is_required for link in obj.step_links)
-        return models.StepComponents.query.filter_by(
+        return models.TemplateSectionComponents.query.filter_by(
             wizard_step_id=obj.id, 
             is_required=True
         ).first() is not None
@@ -1316,10 +1317,10 @@ class CoverageTypeSchema(ma.SQLAlchemySchema):
         }
 
 
-class ApplicationTypeSchema(ma.SQLAlchemySchema):
-    """Schema for commercial application type configurations"""
+class CoverageTemplateSchema(ma.SQLAlchemySchema):
+    """Schema for coverage template configurations (hand-built coverage pages per line of business)"""
     class Meta:
-        model = models.ApplicationType
+        model = models.CoverageTemplate
         load_instance = True
     
     id = ma.auto_field(dump_only=True)
@@ -1328,14 +1329,15 @@ class ApplicationTypeSchema(ma.SQLAlchemySchema):
     description = ma.auto_field()
     category = ma.auto_field()
     template_id = ma.auto_field()
-    enabled_components = fields.Raw(required=True)  # JSON array of WizardStep IDs
-    required_components = fields.Raw()  # JSON array of WizardStep IDs
-    optional_components = fields.Raw()  # JSON array of WizardStep IDs
+    enabled_components = fields.Raw(required=True)  # JSON array of FormComponent IDs
+    required_components = fields.Raw()  # JSON array of TemplateSection IDs
+    optional_components = fields.Raw()  # JSON array of TemplateSection IDs
     available_coverages = fields.Raw()  # JSON array of coverage codes
     default_coverages = fields.Raw()  # JSON array
-    step_order = fields.Raw()  # JSON array for wizard flow
-    wizard_config = fields.Raw()  # JSON object for UI configuration
+    step_order = fields.Raw()  # JSON array for section flow
+    section_config = fields.Raw()  # JSON object for UI configuration
     is_active = ma.auto_field()
+    is_default = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
     
@@ -1360,9 +1362,9 @@ class ApplicationTypeSchema(ma.SQLAlchemySchema):
         if not isinstance(enabled, (list, tuple)):
             return []
         
-        steps = models.WizardStep.query.filter(
-            models.WizardStep.id.in_(enabled),
-            models.WizardStep.is_active
+        steps = models.TemplateSection.query.filter(
+            models.TemplateSection.id.in_(enabled),
+            models.TemplateSection.is_active
         ).all()
         
         return [{
@@ -1424,9 +1426,9 @@ class FormComponentListSchema(Schema):
     limit = fields.Integer()
 
 
-class WizardStepListSchema(Schema):
-    """Response schema for list of wizard steps"""
-    steps = fields.List(fields.Nested(WizardStepSchema))
+class TemplateSectionListSchema(Schema):
+    """Response schema for list of template sections"""
+    steps = fields.List(fields.Nested(TemplateSectionSchema))
     total = fields.Integer()
     page = fields.Integer()
     limit = fields.Integer()
@@ -1440,9 +1442,9 @@ class CoverageTypeListSchema(Schema):
     limit = fields.Integer()
 
 
-class ApplicationTypeListSchema(Schema):
-    """Response schema for list of application types"""
-    application_types = fields.List(fields.Nested(ApplicationTypeSchema))
+class CoverageTemplateListSchema(Schema):
+    """Response schema for list of coverage templates"""
+    application_types = fields.List(fields.Nested(CoverageTemplateSchema))
     total = fields.Integer()
     page = fields.Integer()
     limit = fields.Integer()

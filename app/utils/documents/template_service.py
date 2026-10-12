@@ -400,9 +400,14 @@ class TemplateService:
         # driver count works via {%tr for v in vehicles %}...{%tr endfor %}, no slot
         # cap. Docx-only (PDF AcroForms have no loop concept).
         if policy_id and not is_pdf_form:
-            from app.utils.field_resolver import vehicles_for_policy_enriched, drivers_for_policy
+            from app.utils.field_resolver import (
+                vehicles_for_policy_enriched, drivers_for_policy,
+                CPC_REPEATER_SOURCES, commercial_repeater_for_policy,
+            )
             context['vehicles'] = vehicles_for_policy_enriched(policy_id)
             context['drivers'] = drivers_for_policy(policy_id)
+            for loop_name in CPC_REPEATER_SOURCES:
+                context[loop_name] = commercial_repeater_for_policy(policy_id, loop_name)
 
         # Add automatic system fields
         from datetime import datetime

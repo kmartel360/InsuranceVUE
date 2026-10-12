@@ -20,7 +20,7 @@ def _require_auth():
 # Import route modules to register their routes onto this blueprint
 from app.api.commercial_app import (  # noqa: E402, F401
     form_components,
-    wizard_steps,
+    sections,
     coverages,
-    application_types,
+    coverage_templates,
 )

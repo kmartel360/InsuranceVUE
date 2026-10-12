@@ -469,6 +469,7 @@ const sectionTypes = [
   { label: "Repeater", value: "repeater" },
   { label: "Table", value: "table" },
   { label: "Vueform", value: "vueform" },
+  { label: "Property Locations", value: "property_locations" },
 ];
 
 const fieldTypes = [

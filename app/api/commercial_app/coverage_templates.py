@@ -6,14 +6,14 @@ logger = logging.getLogger(__name__)
 from app.extensions import db
 from app.api.schemas import (
     FormComponentSchema,
-    WizardStepSchema,
-    StepComponentsSchema,
+    TemplateSectionSchema,
+    TemplateSectionComponentsSchema,
     CoverageTypeSchema,
-    ApplicationTypeSchema,
+    CoverageTemplateSchema,
     FormComponentListSchema,
-    WizardStepListSchema,
+    TemplateSectionListSchema,
     CoverageTypeListSchema,
-    ApplicationTypeListSchema,
+    CoverageTemplateListSchema,
 )
 import models
 from app.api.commercial_app import commercial_app_bp
@@ -25,23 +25,35 @@ from app.services.template_engine import TemplateEngine
 from app.services.section_processor import SectionProcessor, ApplicationProcessor
 
 
+def _enforce_single_default(app_type):
+    """Ensure at most one CoverageTemplate is is_default=True per category
+    (including the None/global-fallback category). Must be called after
+    app_type has been flushed/has an id."""
+    if not app_type.is_default:
+        return
+    models.CoverageTemplate.query.filter(
+        models.CoverageTemplate.id != app_type.id,
+        models.CoverageTemplate.category == app_type.category,
+    ).update({'is_default': False}, synchronize_session=False)
 
-@commercial_app_bp.route('/application-types', methods=['GET'])
+
+
+@commercial_app_bp.route('/coverage-templates', methods=['GET'])
 def list_application_types():
     """List all application types."""
     is_active = request.args.get('is_active')
     page = request.args.get('page', 1, type=int)
     limit = request.args.get('limit', 50, type=int)
     
-    query = models.ApplicationType.query
+    query = models.CoverageTemplate.query
     
     if is_active is not None:
         query = query.filter_by(is_active=is_active.lower() == 'true')
     
     total = query.count()
-    app_types = query.order_by(models.ApplicationType.name).offset((page - 1) * limit).limit(limit).all()
+    app_types = query.order_by(models.CoverageTemplate.name).offset((page - 1) * limit).limit(limit).all()
     
-    schema = ApplicationTypeListSchema()
+    schema = CoverageTemplateListSchema()
     return jsonify(schema.dump({
         'application_types': app_types,
         'total': total,
@@ -50,23 +62,23 @@ def list_application_types():
     }))
 
 
-@commercial_app_bp.route('/application-types/<int:id>', methods=['GET'])
+@commercial_app_bp.route('/coverage-templates/<int:id>', methods=['GET'])
 def get_application_type(id):
     """Get single application type by ID."""
-    app_type = models.ApplicationType.query.get_or_404(id)
-    schema = ApplicationTypeSchema()
+    app_type = models.CoverageTemplate.query.get_or_404(id)
+    schema = CoverageTemplateSchema()
     return jsonify(schema.dump(app_type))
 
 
-@commercial_app_bp.route('/application-types/code/<string:code>', methods=['GET'])
+@commercial_app_bp.route('/coverage-templates/code/<string:code>', methods=['GET'])
 def get_application_type_by_code(code):
     """Get application type by code."""
-    app_type = models.ApplicationType.query.filter_by(code=code, is_active=True).first_or_404()
-    schema = ApplicationTypeSchema()
+    app_type = models.CoverageTemplate.query.filter_by(code=code, is_active=True).first_or_404()
+    schema = CoverageTemplateSchema()
     return jsonify(schema.dump(app_type))
 
 
-@commercial_app_bp.route('/application-types/<int:id>/full-config', methods=['GET'])
+@commercial_app_bp.route('/coverage-templates/<int:id>/full-config', methods=['GET'])
 def get_application_type_full_config(id):
     """Return every wizard step's components in a single response.
 
@@ -74,22 +86,22 @@ def get_application_type_full_config(id):
     GET /components/<id>/components per step on every page load. Response is
     keyed by step id so the wizard can look up each step's components in O(1).
     """
-    app_type = models.ApplicationType.query.get_or_404(id)
-    wizard_config = app_type.wizard_config or {}
-    step_ids = [s.get('step_id') for s in wizard_config.get('steps', []) if s.get('step_id')]
+    app_type = models.CoverageTemplate.query.get_or_404(id)
+    section_config = app_type.section_config or {}
+    step_ids = [s.get('step_id') for s in section_config.get('steps', []) if s.get('step_id')]
 
     if not step_ids:
         return jsonify({'application_type_id': id, 'steps': {}})
 
-    steps = models.WizardStep.query.filter(models.WizardStep.id.in_(step_ids)).all()
+    steps = models.TemplateSection.query.filter(models.TemplateSection.id.in_(step_ids)).all()
     steps_by_id = {s.id: s for s in steps}
 
     # Single query for every link across all requested steps, instead of one
     # query per step.
     links = (
-        models.StepComponents.query
-        .filter(models.StepComponents.wizard_step_id.in_(step_ids))
-        .order_by(models.StepComponents.order_position)
+        models.TemplateSectionComponents.query
+        .filter(models.TemplateSectionComponents.wizard_step_id.in_(step_ids))
+        .order_by(models.TemplateSectionComponents.order_position)
         .all()
     )
     component_ids = {link.form_component_id for link in links}
@@ -128,7 +140,7 @@ def get_application_type_full_config(id):
     return jsonify({'application_type_id': id, 'steps': result})
 
 
-@commercial_app_bp.route('/application-types', methods=['POST'])
+@commercial_app_bp.route('/coverage-templates', methods=['POST'])
 def create_application_type():
     """Create new application type with optional template file upload."""
     from werkzeug.utils import secure_filename
@@ -157,19 +169,19 @@ def create_application_type():
             # Make code unique by appending _2, _3, etc. if it already exists
             unique_code = code
             suffix = 2
-            while models.ApplicationType.query.filter_by(code=unique_code).first():
+            while models.CoverageTemplate.query.filter_by(code=unique_code).first():
                 unique_code = f"{code}_{suffix}"
                 suffix += 1
             code = unique_code
 
             # Create application type
-            app_type = models.ApplicationType(
+            app_type = models.CoverageTemplate(
                 name=name,
                 code=code,
                 description=description,
                 category=category or None,
                 enabled_components=enabled_components,
-                wizard_config={"steps": []},
+                section_config={"steps": []},
                 is_active=True
             )
             
@@ -226,21 +238,25 @@ def create_application_type():
                 current_app.logger.info("No template_file in request.files")
             
             db.session.add(app_type)
+            db.session.flush()
+            _enforce_single_default(app_type)
             db.session.commit()
             
             current_app.logger.info(f"Application type created with ID: {app_type.id}, template_id: {app_type.template_id}")
             
-            schema = ApplicationTypeSchema()
+            schema = CoverageTemplateSchema()
             return jsonify(schema.dump(app_type)), 201
         else:
             # JSON request (no file upload)
-            schema = ApplicationTypeSchema()
+            schema = CoverageTemplateSchema()
             app_type = schema.load(request.get_json())
-            if not app_type.wizard_config:
-                app_type.wizard_config = {"steps": []}
+            if not app_type.section_config:
+                app_type.section_config = {"steps": []}
             if app_type.enabled_components is None:
                 app_type.enabled_components = []
             db.session.add(app_type)
+            db.session.flush()
+            _enforce_single_default(app_type)
             db.session.commit()
             return jsonify(schema.dump(app_type)), 201
     
@@ -254,14 +270,15 @@ def create_application_type():
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
-@commercial_app_bp.route('/application-types/<int:id>', methods=['PUT'])
+@commercial_app_bp.route('/coverage-templates/<int:id>', methods=['PUT'])
 def update_application_type(id):
     """Update application type."""
-    app_type = models.ApplicationType.query.get_or_404(id)
-    schema = ApplicationTypeSchema()
+    app_type = models.CoverageTemplate.query.get_or_404(id)
+    schema = CoverageTemplateSchema()
     
     try:
         schema.load(request.get_json(), instance=app_type, partial=True)
+        _enforce_single_default(app_type)
         db.session.commit()
         
         return jsonify(schema.dump(app_type))
@@ -270,17 +287,17 @@ def update_application_type(id):
         return jsonify({'errors': err.messages}), 400
 
 
-@commercial_app_bp.route('/application-types/<int:id>', methods=['DELETE'])
+@commercial_app_bp.route('/coverage-templates/<int:id>', methods=['DELETE'])
 def delete_application_type(id):
     """Soft delete application type."""
-    app_type = models.ApplicationType.query.get_or_404(id)
+    app_type = models.CoverageTemplate.query.get_or_404(id)
     app_type.is_active = False
     db.session.commit()
     
     return jsonify({'message': 'Application type deactivated successfully'})
 
 
-@commercial_app_bp.route('/application-types/<int:id>/placeholder-reference', methods=['GET'])
+@commercial_app_bp.route('/coverage-templates/<int:id>/placeholder-reference', methods=['GET'])
 def generate_placeholder_reference(id):
     """Generate a Word document showing all placeholders for an application type."""
     from docx import Document
@@ -288,7 +305,7 @@ def generate_placeholder_reference(id):
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from io import BytesIO
     
-    app_type = models.ApplicationType.query.get_or_404(id)
+    app_type = models.CoverageTemplate.query.get_or_404(id)
     
     # Create new Word document
     doc = Document()
@@ -315,8 +332,8 @@ def generate_placeholder_reference(id):
     doc.add_paragraph()  # Empty line
     
     # Collect all sections and fields
-    wizard_config = app_type.wizard_config or {}
-    steps = wizard_config.get('steps', [])
+    section_config = app_type.section_config or {}
+    steps = section_config.get('steps', [])
     
     if not steps:
         doc.add_paragraph('No sections configured for this application type.')
@@ -539,7 +556,7 @@ def validate_section_data(section_code):
         return jsonify({'error': str(e)}), 404
 
 
-@commercial_app_bp.route('/validate/application/<int:application_type_id>', methods=['POST'])
+@commercial_app_bp.route('/validate/coverage-template/<int:application_type_id>', methods=['POST'])
 def validate_application_data(application_type_id):
     """
     Validate complete application data.

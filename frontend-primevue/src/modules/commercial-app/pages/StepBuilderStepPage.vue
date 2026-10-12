@@ -95,6 +95,7 @@ const sectionTypes = [
   { label: "Table", value: "table" },
   { label: "Checkbox Group", value: "checkbox_group" },
   { label: "Repeater", value: "repeater" },
+  { label: "Property Locations", value: "property_locations" },
 ];
 
 const widthOptions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => ({ label: `${n}/12`, value: n }));

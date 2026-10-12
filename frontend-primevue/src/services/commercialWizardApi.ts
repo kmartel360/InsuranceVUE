@@ -146,18 +146,18 @@ export interface RawComponent {
   conditional_logic?: ConditionalLogic | null;
 }
 
-export interface WizardConfigStep {
+export interface SectionConfigStep {
   step_id: number;
   name: string;
   description?: string;
   components: number[];
 }
 
-export interface WizardConfig {
-  steps?: WizardConfigStep[];
+export interface SectionConfig {
+  steps?: SectionConfigStep[];
 }
 
-export interface ApplicationType {
+export interface CoverageTemplate {
   id: number;
   name: string;
   code: string;
@@ -166,24 +166,25 @@ export interface ApplicationType {
   is_active: boolean;
   enabled_components?: number[];
   available_coverages?: string[] | null;
-  wizard_config?: WizardConfig | null;
+  section_config?: SectionConfig | null;
 }
 
 // ─── UI-extended types (include/exclude flags added by the page) ───────────────
 
-export interface WizardComponent extends RawComponent {
+export interface SectionComponentUI extends RawComponent {
   included: boolean;
 }
 
-export interface WizardStep extends RawStep {
+/** A TemplateSection augmented with builder-UI state (include/exclude + child components). */
+export interface TemplateSectionUI extends RawStep {
   included: boolean;
-  children: WizardComponent[];
+  children: SectionComponentUI[];
 }
 
 // ─── Response envelopes ────────────────────────────────────────────────────────
 
-interface GetApplicationTypesResponse {
-  application_types: ApplicationType[];
+interface GetCoverageTemplatesResponse {
+  application_types: CoverageTemplate[];
 }
 
 interface GetSectionsResponse {
@@ -210,11 +211,11 @@ interface GetFullConfigResponse {
 
 // ─── Request payloads ──────────────────────────────────────────────────────────
 
-export interface UpdateApplicationTypePayload {
+export interface UpdateCoverageTemplatePayload {
   name?: string;
   description?: string | undefined;
   enabled_components?: number[];
-  wizard_config?: WizardConfig;
+  section_config?: SectionConfig;
   available_coverages?: string[];
   category?: string | undefined;
 }
@@ -222,23 +223,23 @@ export interface UpdateApplicationTypePayload {
 // ─── API ──────────────────────────────────────────────────────────────────────
 
 export const commercialWizardApi = {
-  getApplicationTypes(params: { is_active?: boolean } = {}) {
-    return api.get<GetApplicationTypesResponse>("/template-management/application-types", {
+  getCoverageTemplates(params: { is_active?: boolean } = {}) {
+    return api.get<GetCoverageTemplatesResponse>("/template-management/coverage-templates", {
       params,
     });
   },
 
-  getApplicationType(id: number) {
-    return api.get<ApplicationType>(`/template-management/application-types/${id}`);
+  getCoverageTemplate(id: number) {
+    return api.get<CoverageTemplate>(`/template-management/coverage-templates/${id}`);
   },
 
   getSections(params: { is_active?: boolean } = {}) {
-    return api.get<GetSectionsResponse>("/template-management/components", { params });
+    return api.get<GetSectionsResponse>("/template-management/coverage-sections", { params });
   },
 
   getSectionComponents(stepId: number) {
     return api.get<GetSectionComponentsResponse>(
-      `/template-management/components/${stepId}/components`,
+      `/template-management/coverage-sections/${stepId}/form-components`,
     );
   },
 
@@ -246,51 +247,51 @@ export const commercialWizardApi = {
    * getSectionComponents() once per step on every wizard page load. */
   getFullConfig(applicationTypeId: number) {
     return api.get<GetFullConfigResponse>(
-      `/template-management/application-types/${applicationTypeId}/full-config`,
+      `/template-management/coverage-templates/${applicationTypeId}/full-config`,
     );
   },
 
-  createApplicationType(formData: FormData) {
-    return api.post<ApplicationType>("/template-management/application-types", formData, {
+  createCoverageTemplate(formData: FormData) {
+    return api.post<CoverageTemplate>("/template-management/coverage-templates", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     });
   },
 
-  /** Validate complete form_data against every required section for this application type. */
+  /** Validate complete form_data against every required section for this coverage template. */
   validateApplication(applicationTypeId: number, formData: Record<string, any>) {
     return api
       .post<{ is_valid: boolean; errors_by_section: Record<string, string[]> }>(
-        `/template-management/validate/application/${applicationTypeId}`,
+        `/template-management/validate/coverage-template/${applicationTypeId}`,
         formData,
       )
       .then((r) => r.data);
   },
 
-  updateApplicationType(id: number, data: UpdateApplicationTypePayload) {
-    return api.put<ApplicationType>(`/template-management/application-types/${id}`, data);
+  updateCoverageTemplate(id: number, data: UpdateCoverageTemplatePayload) {
+    return api.put<CoverageTemplate>(`/template-management/coverage-templates/${id}`, data);
   },
 
-  deleteApplicationType(id: number) {
-    return api.delete(`/template-management/application-types/${id}`);
+  deleteCoverageTemplate(id: number) {
+    return api.delete(`/template-management/coverage-templates/${id}`);
   },
 
   generatePlaceholderReference(id: number) {
     return api.get<ArrayBuffer>(
-      `/template-management/application-types/${id}/placeholder-reference`,
+      `/template-management/coverage-templates/${id}/placeholder-reference`,
       { responseType: "arraybuffer" },
     );
   },
 
   updateSection(id: number, data: Partial<RawStep>) {
-    return api.put(`/template-management/components/${id}`, data);
+    return api.put(`/template-management/coverage-sections/${id}`, data);
   },
 
   createSection(data: Partial<RawStep>) {
-    return api.post<RawStep>("/template-management/components", data);
+    return api.post<RawStep>("/template-management/coverage-sections", data);
   },
 
   deleteSection(id: number) {
-    return api.delete(`/template-management/components/${id}`);
+    return api.delete(`/template-management/coverage-sections/${id}`);
   },
 
   // ─── Templates (commapp_document_templates) ───────────────────────────────
@@ -350,18 +351,18 @@ export const commercialWizardApi = {
 
   // ─── Step ↔ FormComponent linking ────────────────────────────────────────
 
-  /** Link a FormComponent (section) to a WizardStep. */
+  /** Link a FormComponent (section) to a TemplateSection. */
   linkComponent(
     stepId: number,
     sectionId: number,
     config: { order_position?: number; is_required?: boolean; conditional_logic?: ConditionalLogic | null } = {},
   ) {
-    return api.post(`/template-management/components/${stepId}/sections/${sectionId}`, config);
+    return api.post(`/template-management/coverage-sections/${stepId}/form-components/${sectionId}`, config);
   },
 
-  /** Unlink a FormComponent (section) from a WizardStep. */
+  /** Unlink a FormComponent (section) from a TemplateSection. */
   unlinkComponent(stepId: number, sectionId: number) {
-    return api.delete(`/template-management/components/${stepId}/sections/${sectionId}`);
+    return api.delete(`/template-management/coverage-sections/${stepId}/form-components/${sectionId}`);
   },
 
   /** Alias for updateSectionLibraryItem — used by StepBuilder. */

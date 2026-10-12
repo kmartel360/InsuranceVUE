@@ -1280,9 +1280,12 @@ class CommercialPolicyCoverage(db.Model):
     """Standalone v2 commercial coverage record (richer successor to CommercialCoverage).
 
     See COMMERCIAL_COVERAGE_MODULE_PLAN.md — not wired into any production flow yet.
-    Property lives entirely in CommercialPolicyCoverageLocation (multi-location support);
-    the other 7 coverage categories are JSON blobs whose field lists are documented in
-    the plan doc (sourced from CoverageStep.vue's defaultData).
+    Fully admin-configurable: every tab on the Commercial Coverage v2 page is a
+    TemplateSection the admin composes (via the same CoverageTemplate/FormComponent
+    builder used by the Commercial Application wizard) — there are no hardcoded
+    coverage categories. Property is the one structural exception: it lives in the
+    related CommercialPolicyCoverageLocation table (multi-location support) and is
+    rendered via the 'property_locations' section_type instead of a flat field schema.
     """
     __tablename__ = "commercial_policy_coverage"
 
@@ -1293,6 +1296,12 @@ class CommercialPolicyCoverage(db.Model):
     commercial_application_id = db.Column(db.Integer, db.ForeignKey("commercial_applications.id", ondelete="SET NULL"), nullable=True)
     status = db.Column(db.String(20), nullable=False, default="draft")  # draft | confirmed
 
+    # The CoverageTemplate whose section_config.steps defines this record's standard
+    # (non-specialty) tabs — resolved automatically from the policy's LineOfBusiness
+    # at creation time (see app.services.commercial_coverage_v2.coverage_template_resolver),
+    # but may be overridden manually.
+    application_type_id = db.Column(db.Integer, db.ForeignKey("coverage_templates.id", ondelete="SET NULL"), nullable=True)
+
     # Business profile
     description_of_operations = db.Column(db.String(512))
     construction_type = db.Column(db.String(100))
@@ -1302,35 +1311,28 @@ class CommercialPolicyCoverage(db.Model):
     occupancy_type = db.Column(db.String(100))
     sprinklered = db.Column(db.Boolean)
 
-    # Coverage category JSON blobs — field lists documented in COMMERCIAL_COVERAGE_MODULE_PLAN.md.
-    # liability_data includes explicit *_included flags (default True) for carrier-bundled items
-    # (personal/advertising injury, pollution, non-owned/hired auto) that applications never ask about.
-    liability_data = db.Column(db.JSON, nullable=True)
-    automobile_liability_data = db.Column(db.JSON, nullable=True)
-    multi_peril_data = db.Column(db.JSON, nullable=True)
-    business_interruption_data = db.Column(db.JSON, nullable=True)
-    equipment_breakdown_data = db.Column(db.JSON, nullable=True)
-    crime_data = db.Column(db.JSON, nullable=True)
-    cyber_data = db.Column(db.JSON, nullable=True)
-    legal_data = db.Column(db.JSON, nullable=True)
-    additional_coverages = db.Column(db.JSON, nullable=True)
-    custom_coverages = db.Column(db.JSON, nullable=True)
+    # Generic flat field-key store for every admin-defined coverage section/tab —
+    # mirrors CommercialApplication.form_data. Every TemplateSection the admin wires
+    # into this record's CoverageTemplate (application_type_id) — or attaches ad hoc
+    # as a "specialty" step — renders via DynamicStep.vue bound to this same object;
+    # field keys come from each FormComponent's field_schema and are assumed globally
+    # unique, same convention as the commercial application wizard. Nothing here is
+    # pre-built: the admin creates FormComponents/TemplateSections/CoverageTemplates
+    # via the template-management builder, and this column just stores whatever
+    # fields those sections end up defining.
+    coverage_data = db.Column(db.JSON, nullable=True)
 
-    # Non-coverage tab JSON blobs — each mirrors a wizard step (25-31), rendered via
-    # DynamicStep.vue bound directly to that step's FormComponents.
-    business_information_data = db.Column(db.JSON, nullable=True)
-    operations_data = db.Column(db.JSON, nullable=True)
-    insurance_history_data = db.Column(db.JSON, nullable=True)
-    other_exposures_data = db.Column(db.JSON, nullable=True)
-    location_premises_data = db.Column(db.JSON, nullable=True)
-    additional_parties_data = db.Column(db.JSON, nullable=True)
-    declarations_data = db.Column(db.JSON, nullable=True)
+    # Specialty tabs inserted on top of the standard application_type steps.
+    # attached_specialty_steps: [{"step_id": int, "name": str}, ...]  (order = insertion order)
+    # Field data for specialty steps lives in the same `coverage_data` blob as everything else.
+    attached_specialty_steps = db.Column(db.JSON, nullable=True)
 
     insurance_company_id = db.Column(db.Integer, db.ForeignKey("insurance_company.id"), nullable=True)
     insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
 
     policy = db.relationship("Policy", backref=db.backref("policy_coverage_v2", uselist=False))
     commercial_application = db.relationship("CommercialApplication", foreign_keys=[commercial_application_id])
+    application_type = db.relationship("CoverageTemplate", foreign_keys=[application_type_id])
 
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -2407,12 +2409,12 @@ class FormComponent(db.Model):
     # Serialization: Use FormComponentSchema from app.api.schemas
 
 
-class WizardStep(db.Model):
+class TemplateSection(db.Model):
     """
-    High-level wizard steps composed of form components.
-    Renamed from ApplicationComponent for clarity.
+    A section (tab) within a CoverageTemplate, composed of form components.
+    Previously named WizardStep/ApplicationComponent.
     """
-    __tablename__ = "commapp_wizard_steps"
+    __tablename__ = "template_sections"
     
     id = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(100), unique=True, nullable=False, index=True)
@@ -2431,7 +2433,12 @@ class WizardStep(db.Model):
     # UI
     icon = db.Column(db.String(50))
     order_priority = db.Column(db.Integer, default=100)
-    
+
+    # If True, this step is an optional "specialty" tab (e.g. Roofing, Automotive Shop)
+    # that is not part of any CoverageTemplate's default section_config — it is instead
+    # offered via the "Insert Specialty Step" picker on the Commercial Coverage v2 page.
+    is_specialty = db.Column(db.Boolean, default=False, nullable=False, index=True)
+
     # Status
     is_active = db.Column(db.Boolean, default=True, index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -2440,35 +2447,35 @@ class WizardStep(db.Model):
     # Relationships
     form_components = db.relationship(
         "FormComponent",
-        secondary="commapp_step_components",
+        secondary="template_section_components",
         backref="wizard_steps",
         overlaps="step_links,wizard_step,form_component,step_links"
     )
     
     # Direct access to the association objects (links)
     step_links = db.relationship(
-        "StepComponents",
+        "TemplateSectionComponents",
         backref=db.backref("wizard_step", overlaps="form_components,wizard_steps"),
         cascade="all, delete-orphan",
-        order_by="StepComponents.order_position",
+        order_by="TemplateSectionComponents.order_position",
         overlaps="form_components,wizard_steps"
     )
     
     def __repr__(self):
-        return f"<WizardStep {self.id} '{self.code}'>"
+        return f"<TemplateSection {self.id} '{self.code}'>"
     
-    # Serialization: Use WizardStepSchema from app.api.schemas
+    # Serialization: Use TemplateSectionSchema from app.api.schemas
 
 
-class StepComponents(db.Model):
+class TemplateSectionComponents(db.Model):
     """
-    Junction table linking wizard steps to their form component building blocks.
-    Renamed from ComponentSection for clarity.
+    Junction table linking template sections to their form component building blocks.
+    Previously named StepComponents/ComponentSection.
     """
-    __tablename__ = "commapp_step_components"
+    __tablename__ = "template_section_components"
     
     id = db.Column(db.Integer, primary_key=True)
-    wizard_step_id = db.Column(db.Integer, db.ForeignKey("commapp_wizard_steps.id", ondelete="CASCADE"), nullable=False, index=True)
+    wizard_step_id = db.Column(db.Integer, db.ForeignKey("template_sections.id", ondelete="CASCADE"), nullable=False, index=True)
     form_component_id = db.Column(db.Integer, db.ForeignKey("commapp_form_components.id"), nullable=False, index=True)
     
     # Configuration
@@ -2489,9 +2496,9 @@ class StepComponents(db.Model):
     )
     
     def __repr__(self):
-        return f"<StepComponents wizard_step={self.wizard_step_id} form_component={self.form_component_id}>"
+        return f"<TemplateSectionComponents wizard_step={self.wizard_step_id} form_component={self.form_component_id}>"
     
-    # Serialization: Use StepComponentsSchema from app.api.schemas
+    # Serialization: Use TemplateSectionComponentsSchema from app.api.schemas
 
 
 class CoverageType(db.Model):
@@ -2533,12 +2540,13 @@ class CoverageType(db.Model):
     # Serialization: Use CoverageTypeSchema from app.api.schemas
 
 
-class ApplicationType(db.Model):
+class CoverageTemplate(db.Model):
     """
-    Commercial application type configuration (defines wizard structure).
-    Phase 1 of Modular Document System.
+    A hand-built, admin-controlled coverage page template for a line of business.
+    Defines the set of TemplateSections (tabs) rendered on the Coverage page.
+    Previously named ApplicationType.
     """
-    __tablename__ = "commapp_application_types"
+    __tablename__ = "coverage_templates"
     
     id = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(100), unique=True, nullable=False, index=True)
@@ -2548,32 +2556,37 @@ class ApplicationType(db.Model):
     # Template reference
     template_id = db.Column(db.Integer, db.ForeignKey("commapp_document_templates.id"), nullable=True)
     
-    # Wizard step configuration
+# Section configuration
     enabled_components = db.Column(db.JSON, nullable=False)  # List of FormComponent IDs, enabled order
-    required_components = db.Column(db.JSON)  # WizardStep IDs that must be completed
-    optional_components = db.Column(db.JSON)  # WizardStep IDs that can be skipped
-    
+    required_components = db.Column(db.JSON)  # TemplateSection IDs that must be completed
+    optional_components = db.Column(db.JSON)  # TemplateSection IDs that can be skipped
+
     # Coverage configuration
     available_coverages = db.Column(db.JSON)  # List of coverage codes
     default_coverages = db.Column(db.JSON)  # Pre-selected coverages
     
     # UI configuration
-    step_order = db.Column(db.JSON)  # Custom step ordering
-    wizard_config = db.Column(db.JSON)  # Custom wizard settings
+    step_order = db.Column(db.JSON)  # Custom section ordering
+    section_config = db.Column(db.JSON)  # {"steps": [{"step_id": int, "name": str, "components": [int]}]} — per-section FormComponent selection
     category = db.Column(db.String(100), nullable=True, index=True)
-    
+
+    # If True, this is the default CoverageTemplate used for policies whose
+    # LineOfBusiness.name matches `category` (or the global fallback default
+    # when `category` is None). Enforced unique-per-category in the API layer.
+    is_default = db.Column(db.Boolean, default=False, nullable=False, index=True)
+
     # Status
     is_active = db.Column(db.Boolean, default=True, index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     # Relationships
-    template = db.relationship("CommAppDocumentTemplate", backref="application_types")
+    template = db.relationship("CommAppDocumentTemplate", backref="coverage_templates")
     
     def __repr__(self):
-        return f"<ApplicationType {self.id} '{self.code}'>"
+        return f"<CoverageTemplate {self.id} '{self.code}'>"
     
-    # Serialization: Use ApplicationTypeSchema from app.api.schemas
+    # Serialization: Use CoverageTemplateSchema from app.api.schemas
 
 
 class CommercialApplication(db.Model):
@@ -2604,7 +2617,7 @@ class CommercialApplication(db.Model):
     # Types: 'contractor_no_location', 'contractor_with_location', 'business_services'
     
     # NEW: Modular system references (Phase 1)
-    application_type_id = db.Column(db.Integer, db.ForeignKey("commapp_application_types.id"), nullable=True, index=True)
+    application_type_id = db.Column(db.Integer, db.ForeignKey("coverage_templates.id"), nullable=True, index=True)
     template_id = db.Column(db.Integer, db.ForeignKey("commapp_document_templates.id"), nullable=True)
     
     # NEW: Track which components/coverages user actually filled
@@ -2634,7 +2647,7 @@ class CommercialApplication(db.Model):
     client = db.relationship("Account", backref=sa_backref("commercial_applications", passive_deletes=True))
     policy = db.relationship("Policy", backref=db.backref("commercial_application", uselist=False, cascade="all, delete-orphan"))
     document = db.relationship("Document", foreign_keys=[generated_document_id])
-    app_type = db.relationship("ApplicationType", foreign_keys=[application_type_id], backref="applications")
+    app_type = db.relationship("CoverageTemplate", foreign_keys=[application_type_id], backref="applications")
     template = db.relationship("CommAppDocumentTemplate", foreign_keys=[template_id])
     
     def __repr__(self):

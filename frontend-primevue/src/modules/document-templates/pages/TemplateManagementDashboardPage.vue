@@ -15,7 +15,7 @@ const loadStats = async () => {
       commercialWizardApi.getTemplates({ per_page: 1 }),
       commercialWizardApi.getComponents({ per_page: 1 }),
       commercialWizardApi.getSections(),
-      commercialWizardApi.getApplicationTypes(),
+      commercialWizardApi.getCoverageTemplates(),
     ]);
     stats.value = {
       templates: (templatesRes.data as { pagination?: { total?: number } }).pagination?.total ?? 0,

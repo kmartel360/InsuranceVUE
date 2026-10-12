@@ -441,7 +441,7 @@
         @click="showLoopVariables = !showLoopVariables"
       >
         <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-          >Loop Variables (for repeating tables — vehicles, drivers)</span
+          >Loop Variables (for repeating tables — vehicles, drivers, commercial repeaters)</span
         >
         <i :class="showLoopVariables ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" class="text-surface-400" />
       </button>
@@ -452,32 +452,28 @@
           <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{%tr for v in vehicles %}</code> in the first
           row of a table, referencing <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{{ v.year_make_model }}</code>
           in cells, then <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{%tr endfor %}</code> in the last row.
-          Works for any number of vehicles/drivers — no fixed slot limit.
+          Works for any number of rows — no fixed slot limit.
         </p>
 
-        <div>
-          <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1.5">vehicles[] fields</p>
-          <div class="flex flex-wrap gap-1.5">
-            <span
-              v-for="f in LOOP_VARIABLE_FIELDS.vehicles"
-              :key="f"
-              class="text-xs font-mono bg-surface-100 text-surface-700 rounded px-2 py-0.5"
-              >v.{{ f }}</span
-            >
+        <template v-for="(group, gi) in LOOP_VARIABLE_GROUPS" :key="group.name">
+          <p
+            v-if="gi === 0 || group.section !== LOOP_VARIABLE_GROUPS[gi - 1].section"
+            class="text-xs font-bold text-surface-600 uppercase tracking-wider pt-2 mt-1 border-t border-surface-100 first:border-t-0 first:pt-0 first:mt-0"
+          >
+            {{ group.section }}
+          </p>
+          <div>
+            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1.5">{{ group.name }}[] fields</p>
+            <div class="flex flex-wrap gap-1.5">
+              <span
+                v-for="f in group.fields"
+                :key="f"
+                class="text-xs font-mono bg-surface-100 text-surface-700 rounded px-2 py-0.5"
+                >{{ group.loopVar }}.{{ f }}</span
+              >
+            </div>
           </div>
-        </div>
-
-        <div>
-          <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1.5">drivers[] fields</p>
-          <div class="flex flex-wrap gap-1.5">
-            <span
-              v-for="f in LOOP_VARIABLE_FIELDS.drivers"
-              :key="f"
-              class="text-xs font-mono bg-surface-100 text-surface-700 rounded px-2 py-0.5"
-              >d.{{ f }}</span
-            >
-          </div>
-        </div>
+        </template>
       </div>
     </div>
   </div>
@@ -792,37 +788,97 @@ async function handleSave() {
 const showTestGenerate = ref(false);
 const showLoopVariables = ref(false);
 
-const LOOP_VARIABLE_FIELDS = {
-  vehicles: [
-    "year_make_model",
-    "endorsements_summary",
-    "loss_or_damage",
-    "loss_damage_summary",
-    "collision_deductible_formatted",
-    "comp_deductible_formatted",
-  ],
-  drivers: [
-    "first_name",
-    "last_name",
-    "full_name",
-    "date_of_birth",
-    "gender",
-    "marital_status",
-    "licence_number",
-    "licence_province",
-    "licence_class",
-    "g1_date",
-    "g2_date",
-    "g_date",
-    "drivers_training",
-    "years_licensed",
-    "role",
-    "occupation",
-    "relationship",
-    "retired",
-    "current_carrier",
-  ],
-};
+// Mirrors app/utils/documents/field_resolver.py's build_context() loop-variable
+// injection (vehicles/drivers + CPC_REPEATER_SOURCES) — keep in sync if either changes.
+const LOOP_VARIABLE_GROUPS: { section: string; name: string; loopVar: string; fields: string[] }[] = [
+  {
+    section: "Auto",
+    name: "vehicles",
+    loopVar: "v",
+    fields: [
+      "year_make_model",
+      "endorsements_summary",
+      "loss_or_damage",
+      "loss_damage_summary",
+      "collision_deductible_formatted",
+      "comp_deductible_formatted",
+    ],
+  },
+  {
+    section: "Auto",
+    name: "drivers",
+    loopVar: "d",
+    fields: [
+      "first_name",
+      "last_name",
+      "full_name",
+      "date_of_birth",
+      "gender",
+      "marital_status",
+      "licence_number",
+      "licence_province",
+      "licence_class",
+      "g1_date",
+      "g2_date",
+      "g_date",
+      "drivers_training",
+      "years_licensed",
+      "role",
+      "occupation",
+      "relationship",
+      "retired",
+      "current_carrier",
+    ],
+  },
+  {
+    section: "Commercial Coverage (v2)",
+    name: "principal_owners",
+    loopVar: "p",
+    fields: ["principal_owner"],
+  },
+  {
+    section: "Commercial Coverage (v2)",
+    name: "revenue_breakdown",
+    loopVar: "r",
+    fields: ["operation", "operation_revenue"],
+  },
+  {
+    section: "Commercial Coverage (v2)",
+    name: "other_insurance_policies",
+    loopVar: "o",
+    fields: ["coverage_type", "other_insurer", "other_expiry_date", "marketing"],
+  },
+  {
+    section: "Commercial Coverage (v2)",
+    name: "claims_history",
+    loopVar: "c",
+    fields: ["claim_date", "claim_type", "claim_amount", "claim_description", "claim_status"],
+  },
+  {
+    section: "Commercial Coverage (v2)",
+    name: "other_occupants",
+    loopVar: "o",
+    fields: ["other_occupants"],
+  },
+  {
+    section: "Commercial Coverage (v2)",
+    name: "mortgagees",
+    loopVar: "m",
+    fields: ["mortgagee_name_address", "mortgagee_interest"],
+  },
+  {
+    section: "Commercial Coverage (v2)",
+    name: "loss_payees",
+    loopVar: "l",
+    fields: ["loss_payee_name_address", "loss_payee_interest"],
+  },
+  {
+    section: "Commercial Coverage (v2)",
+    name: "additional_insureds",
+    loopVar: "a",
+    fields: ["additional_insured_name_address", "additional_insured_with_respect_to"],
+  },
+];
 const testClientSearch = ref<{ label: string; value: string } | null>(null);
 const testClientSuggestions = ref<{ label: string; value: string }[]>([]);
 const loadingTestClients = ref(false);

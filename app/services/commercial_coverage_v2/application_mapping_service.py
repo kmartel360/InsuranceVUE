@@ -291,7 +291,9 @@ class CommercialApplicationMappingService:
         else:
             left_default.append({"section": "Business Profile", "field": "Number Of Employees"})
 
-        # ── Coverage category JSON blobs ──────────────────────────────────
+        # ── Coverage category fields (flat coverage_data blob) ─────────────
+        existing = dict(coverage.coverage_data or {})
+        any_changed = False
         for cat_key in (
             "liability_data", "automobile_liability_data", "multi_peril_data",
             "business_interruption_data", "equipment_breakdown_data", "crime_data",
@@ -299,19 +301,17 @@ class CommercialApplicationMappingService:
         ):
             field_map = _category_field_map(cat_key)
             cat_label = _category_label(cat_key)
-            existing = dict(getattr(coverage, cat_key) or {})
-            changed = False
             for app_key, cov_field in field_map.items():
                 raw = form_data.get(app_key)
                 if raw in (None, ""):
                     continue
                 existing[cov_field] = raw
                 mapped.append({"section": cat_label, "field": _humanize(cov_field), "value": raw})
-                changed = True
-            if changed:
-                setattr(coverage, cat_key, existing)
-                from sqlalchemy.orm.attributes import flag_modified
-                flag_modified(coverage, cat_key)
+                any_changed = True
+        if any_changed:
+            coverage.coverage_data = existing
+            from sqlalchemy.orm.attributes import flag_modified
+            flag_modified(coverage, "coverage_data")
 
         for label in LIABILITY_BUNDLED_ITEM_LABELS:
             left_default.append({
