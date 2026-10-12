@@ -9,7 +9,7 @@
               Schema-driven commercial coverage workspace.
             </p>
           </div>
-          <div v-if="!isNew" class="flex items-center gap-2">
+          <div class="flex items-center gap-2">
             <Button
               v-if="coverage.commercial_application_id"
               label="Pull from Application"
@@ -26,62 +26,98 @@
               outlined
               @click="router.push(`/commercial-coverage-v2/${coverage.id}/change`)"
             />
-            <Button label="Save" icon="pi pi-save" :loading="saving" @click="save" />
+            <Button
+              :label="locked ? 'Unlock to Edit' : 'Lock'"
+              :icon="locked ? 'pi pi-lock' : 'pi pi-lock-open'"
+              severity="secondary"
+              outlined
+              @click="locked = !locked"
+            />
+            <Button
+              label="Save"
+              icon="pi pi-save"
+              :loading="saving"
+              :disabled="!hasChanges || locked"
+              @click="save"
+            />
           </div>
         </div>
 
-        <Card class="detail-card">
-          <template #title
-            ><span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Business Profile</span
-            ></template
-          >
-          <template #content>
-            <BusinessProfileFields v-model="businessProfile" />
-
-            <div v-if="isNew" class="mt-4">
-              <Button
-                label="Create Coverage Record"
-                icon="pi pi-plus"
-                :loading="saving"
-                @click="createNew"
-              />
-            </div>
-          </template>
-        </Card>
-
+        <!-- Lock status banner -->
         <div
-          v-if="!isNew && wizardSteps.length === 0"
-          class="text-center py-10 text-surface-400 text-sm border border-dashed border-surface-200 rounded-lg"
+          v-if="locked"
+          class="flex items-center gap-2 rounded-lg border border-surface-200 bg-surface-50 px-4 py-2.5"
         >
-          No coverage sections configured for this application type.
+          <i class="pi pi-lock text-surface-400" />
+          <p class="text-sm text-surface-500 m-0">
+            This coverage record is locked for viewing. Click "Unlock to Edit" to make changes.
+          </p>
         </div>
 
-        <Tabs v-else-if="!isNew" v-model:value="activeTab" scrollable>
-          <TabList>
-            <Tab v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
-              {{ step.name }}
-            </Tab>
-          </TabList>
-          <TabPanels>
-            <TabPanel v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
-              <div class="pt-2">
-                <DynamicStep
-                  :step-config="stepConfigs[idx]"
-                  :model-value="coverage.coverage_data"
-                  :only-component-ids="step.components?.length ? step.components : undefined"
-                  :preloaded-components="fullConfigSteps[String(step.step_id)]?.components"
-                  :locations="coverage.locations"
-                  card-wrap
-                  @update:model-value="coverage.coverage_data = $event"
-                  @update:locations="onLocationsUpdate"
-                />
-              </div>
-            </TabPanel>
-          </TabPanels>
-        </Tabs>
+        <div :class="lockClasses" class="flex flex-col gap-5">
+          <Card class="detail-card">
+            <template #title
+              ><span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                >Business Profile</span
+              ></template
+            >
+            <template #content>
+              <BusinessProfileFields v-model="businessProfile" />
+            </template>
+          </Card>
+
+          <div
+            v-if="wizardSteps.length === 0"
+            class="text-center py-10 text-surface-400 text-sm border border-dashed border-surface-200 rounded-lg"
+          >
+            No coverage sections configured for this application type.
+          </div>
+
+          <Tabs v-else v-model:value="activeTab" scrollable>
+            <TabList>
+              <Tab v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
+                {{ step.name }}
+              </Tab>
+            </TabList>
+            <TabPanels>
+              <TabPanel v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
+                <div class="pt-2">
+                  <DynamicStep
+                    :step-config="stepConfigs[idx]"
+                    :model-value="coverage.coverage_data"
+                    :only-component-ids="step.components?.length ? step.components : undefined"
+                    :preloaded-components="fullConfigSteps[String(step.step_id)]?.components"
+                    :locations="coverage.locations"
+                    card-wrap
+                    @update:model-value="coverage.coverage_data = $event"
+                    @update:locations="onLocationsUpdate"
+                  />
+                </div>
+              </TabPanel>
+            </TabPanels>
+          </Tabs>
+        </div>
       </div>
     </PageLoadState>
+
+    <!-- Unsaved changes notice -->
+    <div
+      v-if="hasChanges && !loading && !locked"
+      class="sticky bottom-3 z-20 mx-auto w-full max-w-3xl px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:bottom-4 sm:px-0 lg:fixed lg:bottom-6 lg:right-6 lg:mx-0 lg:max-w-none lg:w-auto"
+    >
+      <div
+        class="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div class="flex items-start gap-3">
+          <i class="pi pi-exclamation-triangle mt-0.5 text-amber-500" />
+          <div>
+            <p class="text-sm font-semibold text-amber-900 m-0">Unsaved changes</p>
+            <p class="text-sm text-amber-700 m-0">Save before leaving this coverage record.</p>
+          </div>
+        </div>
+        <Button label="Save" size="small" class="w-full sm:w-auto" :loading="saving" @click="save" />
+      </div>
+    </div>
 
     <Dialog
       v-model:visible="showMappingResult"
@@ -155,19 +191,26 @@ const router = useRouter();
 const toast = useToast();
 
 const routeId = route.params.id as string | undefined;
-const isNew = ref(routeId === undefined || routeId === "new");
+const currentId = ref<number | null>(routeId && routeId !== "new" ? Number(routeId) : null);
 const policyIdFromQuery = computed(() => {
   const q = route.query.policyId;
   return q ? Number(q) : null;
 });
 
-const loading = ref(!isNew.value || !!policyIdFromQuery.value);
+const loading = ref(true);
 const saving = ref(false);
 const pulling = ref(false);
 const loadError = ref<string | null>(null);
 const activeTab = ref("0");
 const showMappingResult = ref(false);
 const mappingResult = ref<ApplicationMappingResult | null>(null);
+
+// Locked by default — same pattern as CommercialCoveragePage.vue. A brand new
+// record (auto-created below) starts unlocked so the user can enter data right away.
+const locked = ref(true);
+const lockClasses = computed(() => ({
+  "pointer-events-none opacity-60 select-none": locked.value,
+}));
 
 const wizardSteps = ref<SectionConfigStep[]>([]);
 /** Pre-fetched components per step id (string key) — avoids one GET per step. */
@@ -231,6 +274,25 @@ function emptyCoverage(): CommercialPolicyCoverageV2 {
 
 const coverage = reactive<CommercialPolicyCoverageV2>(emptyCoverage());
 
+let savedSnapshot = "";
+function snapshotFields() {
+  return {
+    description_of_operations: coverage.description_of_operations,
+    construction_type: coverage.construction_type,
+    year_built: coverage.year_built,
+    square_footage: coverage.square_footage,
+    number_of_employees: coverage.number_of_employees,
+    occupancy_type: coverage.occupancy_type,
+    sprinklered: coverage.sprinklered,
+    coverage_data: coverage.coverage_data,
+    locations: coverage.locations,
+  };
+}
+function snapshot() {
+  savedSnapshot = JSON.stringify(snapshotFields());
+}
+const hasChanges = computed(() => JSON.stringify(snapshotFields()) !== savedSnapshot);
+
 const businessProfile = computed({
   get: () => ({
     description_of_operations: coverage.description_of_operations,
@@ -244,71 +306,41 @@ const businessProfile = computed({
   set: (v: Record<string, any>) => Object.assign(coverage, v),
 });
 
+/** Find-or-create the coverage record for this policy, resolving straight to the
+ * policy's default CoverageTemplate (see resolve_coverage_template on the backend) —
+ * no manual template selection or "create record" step required. */
 async function loadData() {
-  if (isNew.value) {
-    if (policyIdFromQuery.value) {
-      loading.value = true;
-      loadError.value = null;
-      try {
-        const existing = await commercialCoverageV2Api.getCoverageByPolicy(policyIdFromQuery.value);
-        if (existing) {
-          router.replace({ name: "commercial-coverage-v2-detail", params: { id: existing.id } });
-          return;
-        }
-        coverage.policy_id = policyIdFromQuery.value;
-      } catch (e: any) {
-        loadError.value = e?.response?.data?.message ?? "Failed to look up existing coverage record";
-      } finally {
-        loading.value = false;
-      }
-    } else {
-      loading.value = false;
-    }
-    return;
-  }
   loading.value = true;
   loadError.value = null;
   try {
-    const data = await commercialCoverageV2Api.getCoverage(Number(routeId));
+    if (!currentId.value) {
+      if (!policyIdFromQuery.value) {
+        loadError.value = "No policy specified for this coverage record.";
+        return;
+      }
+      const existing = await commercialCoverageV2Api.getCoverageByPolicy(policyIdFromQuery.value);
+      if (existing) {
+        currentId.value = existing.id;
+      } else {
+        const created = await commercialCoverageV2Api.createCoverage({
+          status: "draft",
+          policy_id: policyIdFromQuery.value,
+        });
+        currentId.value = created.id;
+        // Brand new record — start unlocked so the user can enter data immediately.
+        locked.value = false;
+      }
+      router.replace({ name: "commercial-coverage-v2-detail", params: { id: currentId.value } });
+    }
+    const data = await commercialCoverageV2Api.getCoverage(currentId.value);
     Object.assign(coverage, data);
     if (!coverage.locations) coverage.locations = [];
     await loadWizardSteps(coverage.application_type_id);
+    snapshot();
   } catch (e: any) {
     loadError.value = e?.response?.data?.message ?? "Failed to load coverage record";
   } finally {
     loading.value = false;
-  }
-}
-
-async function createNew() {
-  saving.value = true;
-  try {
-    const created = await commercialCoverageV2Api.createCoverage({
-      status: "draft",
-      policy_id: coverage.policy_id ?? policyIdFromQuery.value,
-      description_of_operations: coverage.description_of_operations,
-      construction_type: coverage.construction_type,
-      year_built: coverage.year_built,
-      square_footage: coverage.square_footage,
-      number_of_employees: coverage.number_of_employees,
-      occupancy_type: coverage.occupancy_type,
-      sprinklered: coverage.sprinklered,
-    });
-    Object.assign(coverage, created);
-    coverage.locations = created.locations ?? [];
-    isNew.value = false;
-    router.replace({ name: "commercial-coverage-v2-detail", params: { id: created.id } });
-    toast.add({ severity: "success", summary: "Created", detail: "Coverage record created", life: 3000 });
-    await loadWizardSteps(coverage.application_type_id);
-  } catch (e: any) {
-    toast.add({
-      severity: "error",
-      summary: "Error",
-      detail: e?.response?.data?.message ?? "Failed to create coverage record",
-      life: 4000,
-    });
-  } finally {
-    saving.value = false;
   }
 }
 
@@ -326,6 +358,8 @@ async function save() {
       coverage_data: coverage.coverage_data,
     });
     Object.assign(coverage, updated);
+    snapshot();
+    locked.value = true;
     toast.add({ severity: "success", summary: "Saved", detail: "Coverage record updated", life: 3000 });
   } catch (e: any) {
     toast.add({
