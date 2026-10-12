@@ -35,7 +35,7 @@ const routes: RouteRecordRaw[] = [
     path: "admin/application-builder",
     name: "admin-application-builder",
     component: () => import("./pages/ApplicationBuilderPage.vue"),
-    meta: { title: "Application Builder", requiresAdmin: true },
+    meta: { title: "Coverage Template Builder", requiresAdmin: true },
   },
   {
     path: "admin/signoff-library",

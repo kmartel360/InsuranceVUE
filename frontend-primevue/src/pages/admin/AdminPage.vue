@@ -156,7 +156,7 @@ const sections: AdminSection[] = [
     links: [
       { label: "Component Library", to: "/admin/component-library", icon: "pi-objects-column" },
       { label: "Step Builder", to: "/admin/step-builder", icon: "pi-th-large" },
-      { label: "Application Builder", to: "/admin/application-builder", icon: "pi-sitemap" },
+      { label: "Coverage Template Builder", to: "/admin/application-builder", icon: "pi-sitemap" },
     ],
   },
   {

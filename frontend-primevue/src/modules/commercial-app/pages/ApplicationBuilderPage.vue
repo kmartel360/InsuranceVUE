@@ -166,7 +166,7 @@ const loadData = async () => {
     );
   } catch (err) {
     console.error("Failed to load application builder data", err);
-    toast.add({ severity: "error", summary: "Load failed", detail: "Could not load application types.", life: 4000 });
+    toast.add({ severity: "error", summary: "Load failed", detail: "Could not load coverage templates.", life: 4000 });
   } finally {
     loading.value = false;
   }
@@ -175,7 +175,7 @@ const loadData = async () => {
 // ─── New application dialog ────────────────────────────────────────────────────
 
 const openNewApplicationDialog = () => {
-  applicationData.value = { name: "", code: "", description: "", category: "" };
+  applicationData.value = { name: "", code: "", description: "", category: "Commercial" };
   selectedFile.value = null;
   newApplicationDialog.value = true;
 };
@@ -194,11 +194,7 @@ const onFileSelected = (evt: Event) => {
 
 const createApplication = async () => {
   if (!applicationData.value.name.trim()) {
-    toast.add({ severity: "warn", summary: "Required", detail: "Please enter a name for the application type.", life: 3000 });
-    return;
-  }
-  if (!selectedFile.value) {
-    toast.add({ severity: "warn", summary: "Required", detail: "Please upload a template (.docx or .pdf) — required for document generation.", life: 4000 });
+    toast.add({ severity: "warn", summary: "Required", detail: "Please enter a name for the coverage template.", life: 3000 });
     return;
   }
 
@@ -210,7 +206,7 @@ const createApplication = async () => {
     if (applicationData.value.description) formData.append("description", applicationData.value.description);
     if (applicationData.value.category) formData.append("category", applicationData.value.category);
     formData.append("enabled_components", JSON.stringify([]));
-    formData.append("template_file", selectedFile.value);
+    if (selectedFile.value) formData.append("template_file", selectedFile.value);
 
     const response = await commercialWizardApi.createCoverageTemplate(formData);
     newApplicationDialog.value = false;
@@ -245,9 +241,9 @@ const saveEditDetails = async () => {
     });
     editDetailsDialog.value = false;
     await loadData();
-    toast.add({ severity: "success", summary: "Saved", detail: "Application type updated.", life: 3000 });
+    toast.add({ severity: "success", summary: "Saved", detail: "Coverage template updated.", life: 3000 });
   } catch {
-    toast.add({ severity: "error", summary: "Save failed", detail: "Could not update application type.", life: 4000 });
+    toast.add({ severity: "error", summary: "Save failed", detail: "Could not update coverage template.", life: 4000 });
   } finally {
     editDetailsSaving.value = false;
   }
@@ -422,7 +418,7 @@ const confirmDelete = async () => {
     deleteConfirmDialog.value = false;
     applicationToDelete.value = null;
     await loadData();
-    toast.add({ severity: "success", summary: "Deleted", detail: "Application type deleted.", life: 3000 });
+    toast.add({ severity: "success", summary: "Deleted", detail: "Coverage template deleted.", life: 3000 });
   } catch (err) {
     const e = err as { response?: { data?: { message?: string } }; message?: string };
     toast.add({ severity: "error", summary: "Delete failed", detail: e.response?.data?.message ?? e.message ?? "Unknown error", life: 5000 });
@@ -439,12 +435,12 @@ onMounted(loadData);
     <template v-if="!wizardMode">
       <div class="flex items-start justify-between mb-6">
         <div>
-          <h2 class="text-xl font-semibold text-surface-900 m-0">Application Type Builder</h2>
+          <h2 class="text-xl font-semibold text-surface-900 m-0">Coverage Template Builder</h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
-            Configure wizard steps and components for each commercial application type
+            Configure wizard steps and components for each commercial coverage template
           </p>
         </div>
-        <Button label="New Application Type" icon="pi pi-plus" @click="openNewApplicationDialog" />
+        <Button label="New Coverage Template" icon="pi pi-plus" @click="openNewApplicationDialog" />
       </div>
 
       <Card>
@@ -538,7 +534,7 @@ onMounted(loadData);
             </Column>
             <template #empty>
               <div class="text-center py-10 text-surface-400 text-sm">
-                No application types found. Create one to get started.
+                No coverage templates found. Create one to get started.
               </div>
             </template>
           </DataTable>
@@ -595,7 +591,7 @@ onMounted(loadData);
       <!-- ── PREVIEW MODE ──────────────────────────────────────────────── -->
       <template v-if="previewMode">
         <div v-if="applicationSteps.length === 0" class="text-center py-12 text-surface-400 text-sm">
-          No steps added to this application type.
+          No steps added to this coverage template.
         </div>
         <template v-else>
           <Stepper v-model:value="previewCurrentStep" class="w-full">
@@ -674,7 +670,7 @@ onMounted(loadData);
                 <!-- Coverage Schedule special config -->
                 <div v-if="isCoverageScheduleStep(step)" class="mb-6">
                   <Message severity="info" :closable="false" class="mb-4">
-                    <strong>Coverage Schedule Configuration:</strong> Select which coverage sections should be available in this application type.
+                    <strong>Coverage Schedule Configuration:</strong> Select which coverage sections should be available in this coverage template.
                   </Message>
                   <div class="flex items-center justify-between mb-4">
                     <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Available Coverage Sections</p>
@@ -816,16 +812,16 @@ onMounted(loadData);
     </Dialog>
 
     <!-- ── New Application Dialog ──────────────────────────────────────────── -->
-    <Dialog v-model:visible="newApplicationDialog" header="New Application Type" :style="{ width: '560px' }" modal :closable="!formSaving">
+    <Dialog v-model:visible="newApplicationDialog" header="New Coverage Template" :style="{ width: '560px' }" modal :closable="!formSaving">
       <div class="flex flex-col gap-4 py-2">
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-            Application Name <span class="text-red-500">*</span>
+            Template Name <span class="text-red-500">*</span>
           </label>
           <InputText v-model="applicationData.name" class="w-full" placeholder="e.g. Commercial General Liability" @input="autoGenerateCode" />
         </div>
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Application Code</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Template Code</label>
           <InputText v-model="applicationData.code" class="w-full" readonly :pt="{ root: { class: 'bg-surface-50 cursor-not-allowed opacity-70' } }" />
           <p class="text-xs text-surface-400 mt-1">Auto-generated from name</p>
         </div>
@@ -841,11 +837,11 @@ onMounted(loadData);
             class="w-full"
             placeholder="e.g. Intact, RSA, Aviva"
           />
-          <p class="text-xs text-surface-400 mt-1">Optional — used to filter and group application types</p>
+          <p class="text-xs text-surface-400 mt-1">Used to filter and group coverage templates (e.g. Commercial, Auto, Home)</p>
         </div>
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-            Word Template (.docx / .pdf) <span class="text-red-500">*</span>
+            Word Template (.docx / .pdf)
           </label>
           <div class="flex items-center gap-3">
             <Button label="Choose File" icon="pi pi-upload" severity="secondary" @click="fileInputRef?.click()" />
@@ -854,7 +850,7 @@ onMounted(loadData);
             </span>
           </div>
           <input ref="fileInputRef" type="file" accept=".docx,.pdf" class="hidden" @change="onFileSelected" />
-          <p class="text-xs text-surface-400 mt-1">Required for document generation</p>
+          <p class="text-xs text-surface-400 mt-1">Optional — only needed if this template generates a Word/PDF document</p>
         </div>
       </div>
       <template #footer>
@@ -864,11 +860,11 @@ onMounted(loadData);
     </Dialog>
 
     <!-- ── Edit Details Dialog ────────────────────────────────────────────── -->
-    <Dialog v-model:visible="editDetailsDialog" header="Edit Application Type" :style="{ width: '500px' }" modal :closable="!editDetailsSaving">
+    <Dialog v-model:visible="editDetailsDialog" header="Edit Coverage Template" :style="{ width: '500px' }" modal :closable="!editDetailsSaving">
       <div class="flex flex-col gap-4 py-2">
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Name <span class="text-red-500">*</span></label>
-          <InputText v-model="editDetailsData.name" class="w-full" placeholder="Application type name" />
+          <InputText v-model="editDetailsData.name" class="w-full" placeholder="Coverage template name" />
         </div>
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Description</label>
@@ -895,7 +891,7 @@ onMounted(loadData);
       <div class="flex items-start gap-3 py-2">
         <i class="pi pi-exclamation-triangle text-2xl text-red-500 shrink-0 mt-0.5" />
         <p class="text-sm text-surface-700 m-0">
-          Are you sure you want to delete application type
+          Are you sure you want to delete coverage template
           <strong>&ldquo;{{ applicationToDelete?.name }}&rdquo;</strong>? This action cannot be undone.
         </p>
       </div>

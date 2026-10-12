@@ -61,7 +61,7 @@ const statCards: StatCard[] = [
     bg: "bg-amber-50",
   },
   {
-    label: "Application Types",
+    label: "Coverage Templates",
     value: "application_types",
     icon: "pi-grid",
     color: "text-sky-600",
@@ -88,8 +88,8 @@ const navCards: NavCard[] = [
     to: "/admin/step-builder",
   },
   {
-    title: "Application Builder",
-    subtitle: "Select steps & components for each application type",
+    title: "Coverage Template Builder",
+    subtitle: "Select steps & components for each coverage template",
     icon: "pi-sliders-h",
     bg: "bg-indigo-50 hover:bg-indigo-100",
     iconColor: "text-indigo-600",
