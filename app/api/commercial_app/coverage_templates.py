@@ -159,6 +159,7 @@ def create_application_type():
             code = request.form.get('code')
             description = request.form.get('description', '')
             category = request.form.get('category', '')
+            is_default = request.form.get('is_default', 'false').lower() == 'true'
             enabled_components = json.loads(request.form.get('enabled_components', '[]'))
             
             current_app.logger.info(f"Name: {name}, Code: {code}")
@@ -180,6 +181,7 @@ def create_application_type():
                 code=code,
                 description=description,
                 category=category or None,
+                is_default=is_default,
                 enabled_components=enabled_components,
                 section_config={"steps": []},
                 is_active=True

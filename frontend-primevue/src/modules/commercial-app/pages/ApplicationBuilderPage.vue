@@ -8,12 +8,15 @@ import Step from "primevue/step";
 import StepPanels from "primevue/steppanels";
 import StepPanel from "primevue/steppanel";
 import DynamicStep from "@/components/wizard/DynamicStep.vue";
+import Select from "primevue/select";
+import ToggleSwitch from "primevue/toggleswitch";
 import {
   commercialWizardApi,
   type CoverageTemplate,
   type TemplateSectionUI,
   type SectionComponentUI,
 } from "@/services/commercialWizardApi";
+import { lobApi, type LineOfBusiness } from "@/services/organizationsApi";
 
 const toast = useToast();
 
@@ -22,6 +25,8 @@ const toast = useToast();
 const loading = ref(true);
 const applicationTypes = ref<CoverageTemplate[]>([]);
 const categoryFilter = ref<string | null>(null);
+const linesOfBusiness = ref<LineOfBusiness[]>([]);
+const lobOptions = computed(() => linesOfBusiness.value.map((l) => l.name));
 
 const allCategories = computed(() =>
   [...new Set(applicationTypes.value.map((a) => a.category).filter(Boolean) as string[])].sort()
@@ -105,11 +110,11 @@ const addStepDialog = ref(false);
 const applicationToDelete = ref<CoverageTemplate | null>(null);
 const editDetailsDialog = ref(false);
 const editDetailsTarget = ref<CoverageTemplate | null>(null);
-const editDetailsData = ref({ name: "", description: "", category: "" });
+const editDetailsData = ref({ name: "", description: "", category: "", is_default: false });
 const editDetailsSaving = ref(false);
 
 // New application form
-const applicationData = ref({ name: "", code: "", description: "", category: "" });
+const applicationData = ref({ name: "", code: "", description: "", category: "Commercial", is_default: false });
 const selectedFile = ref<File | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const formSaving = ref(false);
@@ -139,12 +144,14 @@ const coverageSections = ref<CoverageSection[]>([
 const loadData = async () => {
   loading.value = true;
   try {
-    const [appRes, stepsRes] = await Promise.all([
+    const [appRes, stepsRes, lobRes] = await Promise.all([
       commercialWizardApi.getCoverageTemplates({ is_active: true }),
       commercialWizardApi.getSections(),
+      lobApi.list(),
     ]);
 
     applicationTypes.value = appRes.data.application_types ?? [];
+    linesOfBusiness.value = lobRes;
 
     const rawSteps = (stepsRes.data.steps ?? []).sort(
       (a, b) => a.order_priority - b.order_priority,
@@ -175,7 +182,7 @@ const loadData = async () => {
 // ─── New application dialog ────────────────────────────────────────────────────
 
 const openNewApplicationDialog = () => {
-  applicationData.value = { name: "", code: "", description: "", category: "Commercial" };
+  applicationData.value = { name: "", code: "", description: "", category: "Commercial", is_default: false };
   selectedFile.value = null;
   newApplicationDialog.value = true;
 };
@@ -205,6 +212,7 @@ const createApplication = async () => {
     formData.append("code", applicationData.value.code);
     if (applicationData.value.description) formData.append("description", applicationData.value.description);
     if (applicationData.value.category) formData.append("category", applicationData.value.category);
+    formData.append("is_default", String(applicationData.value.is_default));
     formData.append("enabled_components", JSON.stringify([]));
     if (selectedFile.value) formData.append("template_file", selectedFile.value);
 
@@ -226,7 +234,12 @@ const createApplication = async () => {
 
 const openEditDetails = (app: CoverageTemplate) => {
   editDetailsTarget.value = app;
-  editDetailsData.value = { name: app.name, description: app.description ?? "", category: app.category ?? "" };
+  editDetailsData.value = {
+    name: app.name,
+    description: app.description ?? "",
+    category: app.category ?? "",
+    is_default: app.is_default,
+  };
   editDetailsDialog.value = true;
 };
 
@@ -238,6 +251,7 @@ const saveEditDetails = async () => {
       name: editDetailsData.value.name.trim(),
       description: editDetailsData.value.description.trim() || undefined,
       category: editDetailsData.value.category.trim() || undefined,
+      is_default: editDetailsData.value.is_default,
     });
     editDetailsDialog.value = false;
     await loadData();
@@ -470,10 +484,13 @@ onMounted(loadData);
                 <span class="text-sm font-semibold text-surface-900">{{ data.name }}</span>
               </template>
             </Column>
-            <Column field="category" header="Category" style="width: 150px">
+            <Column field="category" header="Line of Business" style="width: 190px">
               <template #body="{ data }">
-                <Tag v-if="data.category" :value="data.category" severity="secondary" class="text-xs" />
-                <span v-else class="text-surface-300">—</span>
+                <div class="flex items-center gap-1.5">
+                  <Tag v-if="data.category" :value="data.category" severity="secondary" class="text-xs" />
+                  <span v-else class="text-surface-300">—</span>
+                  <Tag v-if="data.is_default" value="Default" severity="success" class="text-xs" />
+                </div>
               </template>
             </Column>
             <Column field="code" header="Code">
@@ -830,14 +847,25 @@ onMounted(loadData);
           <Textarea v-model="applicationData.description" class="w-full" rows="3" auto-resize />
         </div>
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Category</label>
-          <AutoComplete
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Line of Business</label>
+          <Select
             v-model="applicationData.category"
-            :suggestions="allCategories.filter((c) => c.toLowerCase().includes((applicationData.category ?? '').toLowerCase()))"
+            :options="lobOptions"
+            placeholder="Select a line of business"
             class="w-full"
-            placeholder="e.g. Intact, RSA, Aviva"
+            showClear
           />
-          <p class="text-xs text-surface-400 mt-1">Used to filter and group coverage templates (e.g. Commercial, Auto, Home)</p>
+          <p class="text-xs text-surface-400 mt-1">Which line of business this coverage template applies to</p>
+        </div>
+        <div class="flex items-center justify-between rounded-lg border border-surface-200 px-3 py-2.5">
+          <div>
+            <p class="text-sm text-surface-700 font-medium m-0">Set as default</p>
+            <p class="text-xs text-surface-400 m-0">
+              The default template is used automatically for this line of business. Only one template per line of
+              business can be default.
+            </p>
+          </div>
+          <ToggleSwitch v-model="applicationData.is_default" input-id="new-app-is-default" />
         </div>
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
@@ -871,13 +899,24 @@ onMounted(loadData);
           <Textarea v-model="editDetailsData.description" class="w-full" rows="3" auto-resize />
         </div>
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Category</label>
-          <AutoComplete
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Line of Business</label>
+          <Select
             v-model="editDetailsData.category"
-            :suggestions="allCategories.filter((c) => c.toLowerCase().includes((editDetailsData.category ?? '').toLowerCase()))"
+            :options="lobOptions"
+            placeholder="Select a line of business"
             class="w-full"
-            placeholder="e.g. Intact, RSA, Aviva"
+            showClear
           />
+        </div>
+        <div class="flex items-center justify-between rounded-lg border border-surface-200 px-3 py-2.5">
+          <div>
+            <p class="text-sm text-surface-700 font-medium m-0">Set as default</p>
+            <p class="text-xs text-surface-400 m-0">
+              The default template is used automatically for this line of business. Only one template per line of
+              business can be default.
+            </p>
+          </div>
+          <ToggleSwitch v-model="editDetailsData.is_default" input-id="edit-app-is-default" />
         </div>
       </div>
       <template #footer>

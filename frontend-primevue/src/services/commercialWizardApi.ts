@@ -165,6 +165,7 @@ export interface CoverageTemplate {
   description?: string;
   category?: string;
   is_active: boolean;
+  is_default: boolean;
   enabled_components?: number[];
   available_coverages?: string[] | null;
   section_config?: SectionConfig | null;
@@ -219,6 +220,7 @@ export interface UpdateCoverageTemplatePayload {
   section_config?: SectionConfig;
   available_coverages?: string[];
   category?: string | undefined;
+  is_default?: boolean;
 }
 
 // ─── API ──────────────────────────────────────────────────────────────────────
