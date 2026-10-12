@@ -97,6 +97,12 @@ def update_section_in_library(id):
     try:
         data = request.get_json()
         current_app.logger.info(f"[update_section_in_library] id={id} payload keys: {list(data.keys()) if data else None}")
+
+        new_code = (data.get('code') or '').strip() if data else None
+        if new_code and new_code != component.code:
+            if models.FormComponent.query.filter(models.FormComponent.code == new_code, models.FormComponent.id != id).first():
+                return jsonify({'errors': {'code': [f'Code "{new_code}" is already used by another component.']}}), 400
+
         schema.load(data, instance=component, partial=True)
         db.session.commit()
 

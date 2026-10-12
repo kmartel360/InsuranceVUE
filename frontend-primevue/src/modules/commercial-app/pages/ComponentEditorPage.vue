@@ -57,7 +57,11 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Code</label>
-              <InputText v-model="componentData.code" class="w-full" placeholder="auto-generated" :disabled="!isNew" />
+              <InputText v-model="componentData.code" class="w-full" placeholder="auto-generated" />
+              <p class="text-[10px] text-surface-400 mt-1 mb-0">
+                The real storage key used in Source Field mappings (e.g. "{{ componentData.code || 'code' }}.field_key") —
+                keep it short and meaningful, especially if this component was duplicated from another.
+              </p>
             </div>
             <div>
               <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Type</label>
