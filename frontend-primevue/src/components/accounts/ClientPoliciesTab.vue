@@ -203,9 +203,7 @@ async function onCoverage(p: Policy) {
   if (isCommercialPolicy(p)) {
     // Brand-new quotes with no coverage data yet still go to the intake wizard
     // first (which itself offers a "use basic coverage instead" escape hatch).
-    // Everything else now goes to the v2 schema-driven coverage page (full
-    // conversion — old CommercialCoveragePage.vue kept only as the "Legacy"
-    // kebab item below for side-by-side comparison while testing).
+    // Everything else now goes to the v2 schema-driven coverage page.
     if (!p.has_commercial_coverage || p.commercial_application_id) {
       goToCommercialWizard(p);
       return;
@@ -213,10 +211,7 @@ async function onCoverage(p: Policy) {
     onCoverageV2(p);
     return;
   }
-  openCoverageTab({ name: "commercial-coverage", params: { policyId: p.id } });
-}
-
-function onCoverageLegacy(p: Policy) {
+  // Fallback for LOBs that don't match auto/home/commercial keyword heuristics.
   openCoverageTab({ name: "commercial-coverage", params: { policyId: p.id } });
 }
 
@@ -230,14 +225,6 @@ function openPolicyActions(p: Policy, event: MouseEvent) {
       command: () => onShortRateCalc(p),
     },
   ];
-
-  if (isCommercialPolicy(p)) {
-    items.push({
-      label: "Commercial Coverage (Legacy)",
-      icon: "pi pi-history",
-      command: () => onCoverageLegacy(p),
-    });
-  }
 
   items.push(
     { separator: true },

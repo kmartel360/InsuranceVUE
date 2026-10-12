@@ -176,6 +176,7 @@ const adminSubItems: Array<{ label: string; to: string; icon: string }> = [
   { label: "System Settings", to: "/admin/system-settings", icon: "pi-sliders-h" },
   { label: "Sign-off Library", to: "/admin/signoff-library", icon: "pi-file-check" },
   { label: "Vueform Sandbox", to: "/admin/vueform-sandbox", icon: "pi-bolt" },
+  { label: "Commercial Coverage (v2 Preview)", to: "/commercial-coverage-v2/new", icon: "pi-building" },
 ];
 
 async function handleLogout() {

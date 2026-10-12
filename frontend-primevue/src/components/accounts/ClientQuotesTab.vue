@@ -35,13 +35,6 @@ function openCoverageTab(loc: { name: string; params: { policyId: number } }) {
   router.push({ ...loc, query: { returnTo } });
 }
 
-function isCommercialQuote(q: Policy): boolean {
-  const lobName = (q.line_of_business ?? "").toLowerCase();
-  return (
-    q.lob_coverage_type === "commercial" || lobName.includes("commercial") || lobName.includes("liability")
-  );
-}
-
 function onCoverageV2(q: Policy) {
   tabStore.pendingNewTab = true;
   router.push({
@@ -94,9 +87,7 @@ async function onCoverage(q: Policy) {
     lobName.includes("liability");
   if (isCommercial) {
     // Brand-new quotes with no coverage data yet still go to the intake wizard
-    // first. Everything else now goes to the v2 schema-driven coverage page
-    // (full conversion — old CommercialCoveragePage.vue is kept only as the
-    // "Legacy" button for side-by-side comparison while testing).
+    // first. Everything else now goes to the v2 schema-driven coverage page.
     if (!q.has_commercial_coverage || q.commercial_application_id) {
       tabStore.pendingNewTab = true;
       router.push({ path: `/commercial-application/policy/${q.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
@@ -105,10 +96,7 @@ async function onCoverage(q: Policy) {
     onCoverageV2(q);
     return;
   }
-  openCoverageTab({ name: "commercial-coverage", params: { policyId: q.id } });
-}
-
-function onCoverageLegacy(q: Policy) {
+  // Fallback for LOBs that don't match auto/home/commercial keyword heuristics.
   openCoverageTab({ name: "commercial-coverage", params: { policyId: q.id } });
 }
 
@@ -245,15 +233,6 @@ async function onDeleteQuote() {
               severity="secondary"
               v-tooltip.top="'Coverage'"
               @click.stop="onCoverage(q)"
-            />
-            <Button
-              v-if="isCommercialQuote(q)"
-              icon="pi pi-history"
-              size="small"
-              text
-              severity="secondary"
-              v-tooltip.top="'Commercial Coverage (Legacy)'"
-              @click.stop="onCoverageLegacy(q)"
             />
             <Button
               icon="pi pi-pencil"
