@@ -92,6 +92,10 @@ function tokenOverlapScore(a: Set<string>, b: Set<string>): number {
   return shared / Math.max(a.size, b.size);
 }
 
+function sortedTokenKey(s: string): string {
+  return tokenize(s).sort().join("_");
+}
+
 export function scoreVariableAgainstField(variableName: string, fieldName: string, fieldLabel: string): number {
   const varNorm = tokenize(variableName).join("_");
   const fieldNorm = tokenize(fieldName).join("_");
@@ -102,6 +106,12 @@ export function scoreVariableAgainstField(variableName: string, fieldName: strin
 
   const diceScore = Math.max(diceCoefficient(varNorm, fieldNorm), diceCoefficient(varNorm, labelNorm));
   const tokenScore = tokenOverlapScore(varTokens, fieldTokens);
+
+  // Dotted catalog paths are 'category.key' — a normalized exact match on the
+  // bare key (last segment) is a certain match, since FormComponent field keys
+  // are usually authored to already read like a docx merge-field name.
+  const bareKey = fieldName.includes(".") ? fieldName.slice(fieldName.lastIndexOf(".") + 1) : fieldName;
+  if (sortedTokenKey(variableName) === sortedTokenKey(bareKey)) return 1;
 
   return diceScore * 0.6 + tokenScore * 0.4;
 }

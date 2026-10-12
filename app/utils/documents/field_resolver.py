@@ -1413,7 +1413,12 @@ class FieldResolver:
             except ValueError:
                 continue
             for field in fields:
-                field_norm = _normalize_field_name(field['name'])
+                # Dotted catalog paths are 'category.key' — the bare key (last segment)
+                # is what a docx author would actually type, since FormComponent field
+                # keys (notably commercial v2's live-introspected catalog) are usually
+                # authored to already read like a merge-field name.
+                bare_key = field['name'].rsplit('.', 1)[-1]
+                field_norm = _normalize_field_name(bare_key)
                 label_norm = _normalize_field_name(field.get('label', ''))
                 field_tokens = _expand_synonyms(
                     _tokenize_field_name(field['name']) | _tokenize_field_name(field.get('label', ''))
@@ -1428,6 +1433,9 @@ class FieldResolver:
                     if var_tokens and field_tokens else 0.0
                 )
                 score = name_score * 0.6 + token_score * 0.4
+                # A normalized exact match on the bare key is a certain match, not a fuzzy one.
+                if field_norm == var_norm:
+                    score = 1.0
                 if score > 0:
                     candidates.append({
                         'table': table['name'],
