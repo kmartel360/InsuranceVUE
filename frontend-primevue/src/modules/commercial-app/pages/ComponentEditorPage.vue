@@ -167,14 +167,26 @@
                             contenteditable="true"
                             :ref="(el) => initLabelEl(el, field)"
                             class="w-full text-xs border border-surface-200 rounded px-2 py-1.5 min-h-7 focus:outline-none focus:border-primary bg-white cursor-text"
-                            @input="(e) => { field.label = (e.target as HTMLElement).innerHTML; autoFillFieldName(field); }"
+                            @input="(e) => { field.label = (e.target as HTMLElement).innerHTML; }"
+                            @blur="autoFillFieldName(field)"
                           />
                           <span v-if="!field.label" class="absolute top-1.5 left-2 text-xs text-surface-300 pointer-events-none select-none">Label</span>
                         </div>
                       </div>
                       <div>
                         <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Name (key)</p>
-                        <InputText v-model="field.name" class="w-full text-xs!" size="small" placeholder="field_name" @input="(e: Event) => { (field as any).key = (e.target as HTMLInputElement).value; }" />
+                        <span v-if="isLayoutOnly(field.type)" class="text-surface-300 text-xs flex items-center h-8 italic">— not stored —</span>
+                        <template v-else>
+                          <InputText
+                            v-model="field.name"
+                            class="w-full text-xs!"
+                            :class="{ 'p-invalid': field.name && duplicateFieldKeys.has(field.name) }"
+                            size="small"
+                            placeholder="field_name"
+                            @input="(e: Event) => { (field as any).key = (e.target as HTMLInputElement).value; }"
+                          />
+                          <p v-if="field.name && duplicateFieldKeys.has(field.name)" class="text-[10px] text-red-500 mt-0.5 mb-0">Duplicate key — will overwrite another field's data.</p>
+                        </template>
                       </div>
                       <div>
                         <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Type</p>
@@ -677,6 +689,22 @@ const wrapLabelTag = (field: FieldDef, command: "bold" | "italic") => {
 
 const removeField = (idx: number) => { componentData.value.field_schema.fields.splice(idx, 1); };
 
+// Types whose key is never used for storage — stays in sync with field_resolver.py's
+// _LAYOUT_ONLY_FIELD_TYPES and schemas.py's FormComponentSchema._LAYOUT_ONLY_FIELD_TYPES.
+const LAYOUT_ONLY_TYPES = ["label", "heading", "divider", "vdivider", "break"];
+const isLayoutOnly = (type?: string) => LAYOUT_ONLY_TYPES.includes(type ?? "");
+
+// Keys shared by more than one non-layout field — these silently overwrite each
+// other's saved value under the same coverage_data key.
+const duplicateFieldKeys = computed(() => {
+  const counts = new Map<string, number>();
+  for (const f of componentData.value.field_schema.fields as FieldDef[]) {
+    if (!f.name || isLayoutOnly(f.type)) continue;
+    counts.set(f.name, (counts.get(f.name) ?? 0) + 1);
+  }
+  return new Set([...counts.entries()].filter(([, c]) => c > 1).map(([k]) => k));
+});
+
 const autoFillFieldName = (field: FieldDef) => {
   if (!field.name) {
     const plain = (field.label ?? "").replace(/<[^>]*>/g, "");
@@ -730,6 +758,16 @@ const save = async () => {
     return;
   }
 
+  if (duplicateFieldKeys.value.size > 0) {
+    toast.add({
+      severity: "warn",
+      summary: "Duplicate field keys",
+      detail: `These keys are used by more than one field: ${[...duplicateFieldKeys.value].join(", ")}`,
+      life: 5000,
+    });
+    return;
+  }
+
   if (!componentData.value.code) {
     componentData.value.code = "commercial_" + componentData.value.name.toLowerCase().replace(/[^a-z0-9]/g, "_");
   }
@@ -741,8 +779,14 @@ const save = async () => {
     }
     delete clean.optionsStr;
     delete clean._uid;
-    // Always keep key in sync with name
-    if (clean.name) (clean as any).key = clean.name;
+    if (isLayoutOnly(clean.type)) {
+      // Layout-only fields are never resolvable — don't persist a stray key.
+      clean.name = "";
+      (clean as any).key = "";
+    } else if (clean.name) {
+      // Always keep key in sync with name
+      (clean as any).key = clean.name;
+    }
     if (clean.conditional && !clean.conditional.operator) clean.conditional.operator = "equals";
     return clean as FieldDef;
   });

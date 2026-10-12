@@ -1197,6 +1197,30 @@ class FormComponentSchema(ma.SQLAlchemySchema):
             'used_in_components': obj.used_in_components or []
         }
 
+    # Field types whose key is never used for storage — see field_resolver.py's
+    # _LAYOUT_ONLY_FIELD_TYPES, which must stay in sync with this set.
+    _LAYOUT_ONLY_FIELD_TYPES = {'label', 'heading', 'divider', 'vdivider', 'break'}
+
+    @validates_schema
+    def validate_unique_field_keys(self, data, **kwargs):
+        schema = data.get('field_schema')
+        raw_fields = schema.get('fields', []) if isinstance(schema, dict) else (schema or [])
+        seen = {}
+        dupes = set()
+        for f in raw_fields:
+            if not isinstance(f, dict) or f.get('type') in self._LAYOUT_ONLY_FIELD_TYPES:
+                continue
+            key = f.get('name') or f.get('key')
+            if not key:
+                continue
+            if key in seen:
+                dupes.add(key)
+            seen[key] = True
+        if dupes:
+            raise MarshmallowValidationError(
+                {'field_schema': [f'Duplicate field key(s) used by more than one field: {", ".join(sorted(dupes))}']}
+            )
+
 
 class TemplateSectionComponentsSchema(ma.SQLAlchemySchema):
     """Schema for the section-component junction table (links template sections to form components)"""
