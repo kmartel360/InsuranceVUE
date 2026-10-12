@@ -11,6 +11,14 @@
           </div>
           <div class="flex items-center gap-2">
             <Button
+              label="Add Specialty Step"
+              icon="pi pi-plus-circle"
+              severity="secondary"
+              outlined
+              :disabled="locked"
+              @click="openSpecialtyDialog"
+            />
+            <Button
               v-if="coverage.commercial_application_id"
               label="Pull from Application"
               icon="pi pi-file-import"
@@ -76,7 +84,15 @@
           <Tabs v-else v-model:value="activeTab" scrollable>
             <TabList>
               <Tab v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
-                {{ step.name }}
+                <span class="flex items-center gap-1.5">
+                  {{ step.name }}
+                  <i
+                    v-if="isSpecialtyStep(step) && !locked"
+                    class="pi pi-times-circle text-surface-400 hover:text-red-500"
+                    v-tooltip.top="'Remove specialty step'"
+                    @click.stop="removeSpecialtyStep(step)"
+                  />
+                </span>
               </Tab>
             </TabList>
             <TabPanels>
@@ -157,6 +173,30 @@
         <Button label="Done" @click="showMappingResult = false" />
       </template>
     </Dialog>
+
+    <!-- Add Specialty Step dialog -->
+    <Dialog v-model:visible="specialtyDialog" header="Add Specialty Step" :style="{ width: '480px' }" modal>
+      <div v-if="loadingSpecialtyCatalog" class="py-6 text-center text-surface-400 text-sm">Loading…</div>
+      <div v-else-if="specialtyCatalog.length === 0" class="py-6 text-center text-surface-400 text-sm">
+        No unattached specialty steps available.
+      </div>
+      <ul v-else class="divide-y divide-surface-200">
+        <li
+          v-for="item in specialtyCatalog"
+          :key="item.id"
+          class="py-2.5 flex items-center justify-between gap-3"
+        >
+          <div>
+            <p class="text-sm font-semibold text-surface-900 m-0">{{ item.name }}</p>
+            <p v-if="item.description" class="text-xs text-surface-500 m-0 mt-0.5">{{ item.description }}</p>
+          </div>
+          <Button label="Add" size="small" icon="pi pi-plus" :loading="attachingId === item.id" @click="addSpecialtyStep(item.id)" />
+        </li>
+      </ul>
+      <template #footer>
+        <Button label="Close" severity="secondary" @click="specialtyDialog = false" />
+      </template>
+    </Dialog>
   </div>
 </template>
 
@@ -184,6 +224,7 @@ import {
   commercialCoverageV2Api,
   type CommercialPolicyCoverageV2,
   type ApplicationMappingResult,
+  type SpecialtyStepCatalogItem,
 } from "@/services/commercialCoverageV2Api";
 
 const route = useRoute();
@@ -204,6 +245,10 @@ const loadError = ref<string | null>(null);
 const activeTab = ref("0");
 const showMappingResult = ref(false);
 const mappingResult = ref<ApplicationMappingResult | null>(null);
+const specialtyDialog = ref(false);
+const loadingSpecialtyCatalog = ref(false);
+const specialtyCatalog = ref<SpecialtyStepCatalogItem[]>([]);
+const attachingId = ref<number | null>(null);
 
 // Locked by default — same pattern as CommercialCoveragePage.vue. A brand new
 // record (auto-created below) starts unlocked so the user can enter data right away.
@@ -248,6 +293,49 @@ async function loadWizardSteps(applicationTypeId: number | null) {
   }
 }
 
+function isSpecialtyStep(step: SectionConfigStep): boolean {
+  return (coverage.attached_specialty_steps ?? []).some((s) => s.step_id === step.step_id);
+}
+
+async function openSpecialtyDialog() {
+  specialtyDialog.value = true;
+  loadingSpecialtyCatalog.value = true;
+  try {
+    specialtyCatalog.value = await commercialCoverageV2Api.getSpecialtyCatalog(coverage.id);
+  } catch {
+    specialtyCatalog.value = [];
+    toast.add({ severity: "error", summary: "Load failed", detail: "Could not load specialty steps.", life: 4000 });
+  } finally {
+    loadingSpecialtyCatalog.value = false;
+  }
+}
+
+async function addSpecialtyStep(stepId: number) {
+  attachingId.value = stepId;
+  try {
+    coverage.attached_specialty_steps = await commercialCoverageV2Api.attachSpecialtyStep(coverage.id, stepId);
+    specialtyCatalog.value = specialtyCatalog.value.filter((item) => item.id !== stepId);
+    await loadWizardSteps(coverage.application_type_id);
+    activeTab.value = String(wizardSteps.value.length - 1);
+    toast.add({ severity: "success", summary: "Added", detail: "Specialty step attached.", life: 3000 });
+  } catch {
+    toast.add({ severity: "error", summary: "Add failed", detail: "Could not attach specialty step.", life: 4000 });
+  } finally {
+    attachingId.value = null;
+  }
+}
+
+async function removeSpecialtyStep(step: SectionConfigStep) {
+  try {
+    coverage.attached_specialty_steps = await commercialCoverageV2Api.detachSpecialtyStep(coverage.id, step.step_id);
+    await loadWizardSteps(coverage.application_type_id);
+    activeTab.value = "0";
+    toast.add({ severity: "success", summary: "Removed", detail: "Specialty step detached.", life: 3000 });
+  } catch {
+    toast.add({ severity: "error", summary: "Remove failed", detail: "Could not detach specialty step.", life: 4000 });
+  }
+}
+
 function emptyCoverage(): CommercialPolicyCoverageV2 {
   return {
     id: 0,
@@ -266,6 +354,7 @@ function emptyCoverage(): CommercialPolicyCoverageV2 {
     application_type_id: null,
     attached_specialty_steps: [],
     insurance_company_id: null,
+    version: 1,
     created_at: "",
     updated_at: "",
     locations: [],
@@ -356,12 +445,22 @@ async function save() {
       occupancy_type: coverage.occupancy_type,
       sprinklered: coverage.sprinklered,
       coverage_data: coverage.coverage_data,
+      version: coverage.version,
     });
     Object.assign(coverage, updated);
     snapshot();
     locked.value = true;
     toast.add({ severity: "success", summary: "Saved", detail: "Coverage record updated", life: 3000 });
   } catch (e: any) {
+    if (e?.type === "VERSION_CONFLICT") {
+      toast.add({
+        severity: "warn",
+        summary: "Version conflict",
+        detail: "This record was updated elsewhere. Reload to see the latest changes before saving again.",
+        life: 6000,
+      });
+      return;
+    }
     toast.add({
       severity: "error",
       summary: "Error",

@@ -129,6 +129,10 @@ export interface RawStep {
   category?: string;
   order_priority: number;
   is_active?: boolean;
+  // Specialty steps are optional tabs an end user attaches per-policy on the
+  // Coverage page (see commercial_coverage_v2/specialty.py) instead of being
+  // part of every CoverageTemplate's standard section_config.
+  is_specialty?: boolean;
 }
 
 /** A section-level conditional: show the entire component only when this is satisfied. */

@@ -1337,6 +1337,17 @@ class CommercialPolicyCoverage(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
+    # Optimistic locking version
+    _version = db.Column(db.Integer, default=1, nullable=False)
+
+    @property
+    def version(self):
+        return self._version
+
+    @version.setter
+    def version(self, value):
+        self._version = value
+
     locations = db.relationship(
         "CommercialPolicyCoverageLocation",
         backref="coverage",

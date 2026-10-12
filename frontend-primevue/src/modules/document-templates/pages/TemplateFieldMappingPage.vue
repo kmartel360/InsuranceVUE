@@ -214,11 +214,15 @@
                       option-group-children="items"
                       placeholder="Select table..."
                       class="w-full"
+                      panel-class="max-w-[min(26rem,90vw)]"
                       size="small"
                       @change="onTableSelected(idx)"
                     >
                       <template #optiongroup="{ option }">
                         <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">{{ option.label }}</span>
+                      </template>
+                      <template #option="{ option }">
+                        <span class="block truncate" :title="option.label">{{ option.label }}</span>
                       </template>
                     </Select>
                   </div>
@@ -235,12 +239,16 @@
                       :option-group-children="fieldsHaveCategories(field.source_table) ? 'items' : undefined"
                       placeholder="Select field..."
                       class="w-full"
+                      panel-class="max-w-[min(26rem,90vw)]"
                       size="small"
                       :disabled="!field.source_table"
                       editable
                     >
                       <template v-if="fieldsHaveCategories(field.source_table)" #optiongroup="{ option }">
                         <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">{{ option.label }}</span>
+                      </template>
+                      <template #option="{ option }">
+                        <span class="block truncate" :title="option.label">{{ option.label }}</span>
                       </template>
                     </Select>
                   </div>

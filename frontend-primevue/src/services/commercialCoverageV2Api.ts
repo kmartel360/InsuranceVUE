@@ -75,6 +75,7 @@ export interface CommercialPolicyCoverageV2 {
   application_type_id: number | null;
   attached_specialty_steps: Array<{ step_id: number; name: string }>;
   insurance_company_id: number | null;
+  version: number;
   created_at: string;
   updated_at: string;
   locations?: CommercialCoverageLocationV2[];
@@ -100,6 +101,14 @@ export interface CommercialCoverageSnapshotV2 {
   locations: CommercialCoverageLocationV2[];
   attached_specialty_steps: Array<{ step_id: number; name: string }>;
   coverage_data: Record<string, any>;
+}
+
+export interface SpecialtyStepCatalogItem {
+  id: number;
+  code: string;
+  name: string;
+  description?: string | null;
+  icon?: string | null;
 }
 
 // ─── Coverage CRUD ──────────────────────────────────────────────────────────
@@ -220,6 +229,29 @@ async function getChange(
   return data.data;
 }
 
+// ─── Specialty steps ────────────────────────────────────────────────────────
+
+async function getSpecialtyCatalog(coverageId: number): Promise<SpecialtyStepCatalogItem[]> {
+  const { data } = await api.get(`/commercial-coverage-v2/${coverageId}/specialty-catalog`);
+  return data.data;
+}
+
+async function attachSpecialtyStep(
+  coverageId: number,
+  stepId: number,
+): Promise<Array<{ step_id: number; name: string }>> {
+  const { data } = await api.post(`/commercial-coverage-v2/${coverageId}/specialty/${stepId}`);
+  return data.data.attached_specialty_steps;
+}
+
+async function detachSpecialtyStep(
+  coverageId: number,
+  stepId: number,
+): Promise<Array<{ step_id: number; name: string }>> {
+  const { data } = await api.delete(`/commercial-coverage-v2/${coverageId}/specialty/${stepId}`);
+  return data.data.attached_specialty_steps;
+}
+
 export const commercialCoverageV2Api = {
   getCoverage,
   getCoverageByPolicy,
@@ -234,4 +266,7 @@ export const commercialCoverageV2Api = {
   commitChange,
   listChanges,
   getChange,
+  getSpecialtyCatalog,
+  attachSpecialtyStep,
+  detachSpecialtyStep,
 };

@@ -18,27 +18,17 @@ from models import (
     AutoCoverage, HomePolicyDetail, AccountMember, AccountMemberLink,
     AutoPolicy, AutoVehicle, AutoDriver, CommercialApplication,
     CommercialPolicyCoverage, CommercialPolicyCoverageLocation, FormComponent,
-)
-
-# Legacy per-category column names — the model now stores all coverage fields
-# flat in `coverage_data`, but the field catalog (field_catalog.json) and this
-# module's grouping logic still use 'category.key' dotted paths for labeling/
-# organization purposes only; the category prefix is stripped before the
-# actual lookup into coverage_data (see _resolve_from_dict usage below).
-CATEGORY_FIELDS = (
-    "liability_data", "automobile_liability_data", "multi_peril_data",
-    "business_interruption_data", "equipment_breakdown_data", "crime_data",
-    "cyber_data", "legal_data", "additional_coverages", "custom_coverages",
-    "business_information_data", "operations_data", "insurance_history_data",
-    "other_exposures_data", "location_premises_data", "additional_parties_data",
-    "declarations_data",
+    TemplateSection, TemplateSectionComponents,
 )
 
 # Maximum number of vehicle slots exposed to templates
 _MAX_VEHICLES = 8
 
-# Maximum number of property location slots exposed to templates (v2 commercial coverage)
-_MAX_COMMERCIAL_LOCATIONS = 8
+# Maximum number of property location slots exposed to templates (v2 commercial coverage) —
+# kept small since the uncapped `locations` loop variable (see commercial_locations_for_policy)
+# now handles the general case; these numbered slots remain for templates that need to
+# reference one specific location by position.
+_MAX_COMMERCIAL_LOCATIONS = 3
 
 # ── JSON field catalog (loaded once from field_catalog.json) ─────────────────
 _catalog_cache: Optional[Dict[str, List[Dict[str, str]]]] = None
@@ -68,7 +58,7 @@ _ORM_FIELD_BLOCKLIST: frozenset = frozenset({
     'session_token', 'reset_token', 'refresh_token',
     # Coverage raw JSON blobs (already expanded via catalog)
     'coverage_data', 'vehicles', 'coverages', 'endorsements', 'drivers',
-    'form_data',
+    'form_data', 'attached_specialty_steps',
 })
 
 
@@ -188,97 +178,102 @@ _CPC_CATEGORY_COMPONENT_IDS: Dict[str, List[int]] = {
     'declarations_data': [319],
 }
 
-# Fields hand-coded directly in the v2 Vue section components, with no FormComponent backing
-# (carrier-bundled confirmations, free-text requirement boxes, etc).
-_CPC_SUPPLEMENTARY_FIELDS: Dict[str, List[tuple]] = {
-    'liability_data': [
-        ('general_aggregate', 'General Aggregate'),
-        ('each_occurrence', 'Each Occurrence'),
-        ('products_and_completed_operations_aggregate', 'Products & Completed Operations Aggregate'),
-        ('medical_payments', 'Medical Payments'),
-        ('tenants_legal_liability', 'Tenants Legal Liability'),
-        ('personal_advertising_injury_included', 'Personal & Advertising Injury Included'),
-        ('personal_and_advertising_injury_liability', 'Personal & Advertising Injury Liability'),
-        ('pollution_liability_included', 'Pollution Liability Included'),
-        ('pollution_liability', 'Pollution Liability'),
-        ('non_owned_automobile_included', 'Non-Owned Automobile Included'),
-        ('non_owned_automobiles', 'Non-Owned Automobiles'),
-        ('hired_automobile_included', 'Hired Automobile Included'),
-        ('hired_automobiles', 'Hired Automobiles'),
-    ],
-    'automobile_liability_data': [
-        ('chk_described_automobiles', 'Described Automobiles'),
-        ('chk_all_owned_automobiles', 'All Owned Automobiles'),
-        ('chk_leased_automobiles', 'Leased Automobiles'),
-        ('insurance_company', 'Insurance Company'),
-        ('policy_number', 'Policy Number'),
-        ('effective_date', 'Effective Date'),
-        ('expiry_date', 'Expiry Date'),
-        ('bi_pd_deductible', 'Bodily Injury & Property Damage \u2014 Deductible'),
-        ('bi_pd_limit', 'Bodily Injury & Property Damage \u2014 Limit'),
-    ],
-    'cyber_data': [
-        ('cyber_quote_requested', 'Cyber Quote Requested'),
-        ('cyber_requirements', 'Specific Requirements or Details'),
-    ],
-    'legal_data': [
-        ('legal_advice', 'Legal Advice'),
-        ('legal_expense', 'Legal Expense'),
-        ('legal_requirements', 'Specific Requirements or Details'),
-    ],
-}
-
 _LAYOUT_ONLY_FIELD_TYPES = frozenset({'label', 'heading', 'divider', 'break'})
+
+# section_types whose field_schema describes repeated rows, not addressable as a
+# single template value — exposed instead as raw loop variables (see cpc_repeater_components).
+_CPC_REPEATER_SECTION_TYPES = frozenset({'repeater', 'table'})
+
+
+def _cpc_active_components() -> List[FormComponent]:
+    """All FormComponents currently wired into an active TemplateSection — the live
+    builder graph, walked fresh each call so the catalog never goes stale as admins
+    edit components/sections (unlike a hand-maintained component-id list).
+    """
+    # Select ids only (not full rows) — field_schema is a JSON column, and Postgres
+    # can't DISTINCT/compare JSON values directly.
+    ids = (
+        db.session.query(FormComponent.id)
+        .join(TemplateSectionComponents, TemplateSectionComponents.form_component_id == FormComponent.id)
+        .join(TemplateSection, TemplateSection.id == TemplateSectionComponents.wizard_step_id)
+        .filter(FormComponent.is_active.is_(True), TemplateSection.is_active.is_(True))
+        .distinct()
+        .all()
+    )
+    if not ids:
+        return []
+    return FormComponent.query.filter(FormComponent.id.in_([i[0] for i in ids])).all()
+
+
+def _cpc_component_group_label(component: FormComponent) -> str:
+    """Derive a catalog group label for a component from its first active linked
+    TemplateSection, falling back to the component's own category/name."""
+    section = next((s for s in (component.wizard_steps or []) if s.is_active), None)
+    if section:
+        return section.name
+    return component.category or component.name
+
+
+def _cpc_component_field_entries(component: FormComponent) -> List[Dict[str, Any]]:
+    """Flatten one FormComponent's field_schema into catalog entries namespaced by
+    the component's code — the code is the real storage key under coverage_data,
+    not just a cosmetic label prefix."""
+    schema = component.field_schema
+    if isinstance(schema, str):
+        schema = json.loads(schema)
+    raw_fields = schema.get('fields', []) if isinstance(schema, dict) else (schema or [])
+    category_label = _cpc_component_group_label(component)
+    entries = []
+    for f in raw_fields:
+        key = f.get('name') or f.get('key')
+        if not key or f.get('type') in _LAYOUT_ONLY_FIELD_TYPES:
+            continue
+        label = f.get('label') or key.replace('_', ' ').title()
+        entries.append({
+            'name': f'{component.code}.{key}',
+            'label': f'{category_label} \u2014 {label}',
+            'type': 'String',
+            'category': category_label,
+        })
+    return entries
 
 
 def _commercial_policy_coverage_json_fields() -> List[Dict[str, Any]]:
-    """Dynamically build the catalog of CommercialPolicyCoverage JSON-blob fields by
-    introspecting the live FormComponent.field_schema rows that back each category — stays
-    in sync automatically as admins edit components in the Component Editor, no
-    hand-maintained field list to go stale (unlike the legacy commercial_coverage catalog).
+    """Dynamically build the catalog of CommercialPolicyCoverage coverage_data fields by
+    walking the live FormComponent/TemplateSection builder graph — stays in sync
+    automatically as admins edit components/sections, no hand-maintained field list
+    to go stale.
     """
     fields: List[Dict[str, Any]] = []
     seen = set()
-    for category, component_ids in _CPC_CATEGORY_COMPONENT_IDS.items():
-        category_label = _CATALOG_FIELD_CATEGORY_LABELS.get(category, category.replace('_', ' ').title())
-        for cid in component_ids:
-            component = FormComponent.query.get(cid)
-            if not component:
+    for component in _cpc_active_components():
+        if component.section_type in _CPC_REPEATER_SECTION_TYPES:
+            continue
+        for entry in _cpc_component_field_entries(component):
+            if entry['name'] in seen:
                 continue
-            schema = component.field_schema
-            if isinstance(schema, str):
-                schema = json.loads(schema)
-            raw_fields = schema.get('fields', []) if isinstance(schema, dict) else (schema or [])
-            for f in raw_fields:
-                key = f.get('name') or f.get('key')
-                if not key or f.get('type') in _LAYOUT_ONLY_FIELD_TYPES:
-                    continue
-                path = f'{category}.{key}'
-                if path in seen:
-                    continue
-                seen.add(path)
-                label = f.get('label') or key.replace('_', ' ').title()
-                fields.append({'name': path, 'label': f'{category_label} \u2014 {label}', 'type': 'String'})
-        for key, label in _CPC_SUPPLEMENTARY_FIELDS.get(category, []):
-            path = f'{category}.{key}'
-            if path in seen:
-                continue
-            seen.add(path)
-            fields.append({'name': path, 'label': f'{category_label} \u2014 {label}', 'type': 'String'})
+            seen.add(entry['name'])
+            fields.append(entry)
     return fields
+
+
+def cpc_repeater_components() -> List[FormComponent]:
+    """Active FormComponents whose rows should be exposed as raw loop variables
+    (e.g. claims_history) instead of flat catalog fields."""
+    return [c for c in _cpc_active_components() if c.section_type in _CPC_REPEATER_SECTION_TYPES]
 
 
 def _commercial_policy_coverage_fields() -> List[Dict[str, Any]]:
     """Full field list for the 'commercial_policy_coverage' template table: plain
-    business-profile scalar columns + dynamically-introspected JSON category fields."""
+    business-profile scalar columns + dynamically-introspected coverage_data fields."""
     mapper = class_mapper(CommercialPolicyCoverage)
     scalar_fields = [
         {'name': c.name, 'label': c.name.replace('_', ' ').title(), 'type': str(c.type), 'nullable': c.nullable, 'is_json': False}
         for c in mapper.columns
-        if _is_orm_field_visible(c.name) and c.name not in CATEGORY_FIELDS
+        if _is_orm_field_visible(c.name)
     ]
     json_fields = [
-        {**f, 'nullable': True, 'is_json': True, 'category': _catalog_field_category(f['name'])}
+        {**f, 'nullable': True, 'is_json': True}
         for f in _commercial_policy_coverage_json_fields()
     ]
     return scalar_fields + json_fields
@@ -456,39 +451,36 @@ def drivers_for_policy(policy_id: int) -> List[dict]:
 
 
 # ── Commercial v2 repeater loop variables ─────────────────────────────────────
-# Maps a template loop variable name -> (CommercialPolicyCoverage JSON column,
-# repeater FormComponent.code) so each repeater's rows can be exposed as a raw
-# list for a docx `{%tr for %}` loop, mirroring vehicles/drivers above. Codes
-# are stable identifiers assigned in the Component Editor — safe to hardcode
-# (unlike the field schema, which is introspected live).
-CPC_REPEATER_SOURCES: Dict[str, tuple] = {
-    'principal_owners': ('business_information_data', 'commercial_principal_onwers_list'),
-    'revenue_breakdown': ('operations_data', 'commercial_revenue_breakdown_table'),
-    'other_insurance_policies': ('insurance_history_data', 'commercial_list_of_other_insurance_policies'),
-    'claims_history': ('insurance_history_data', 'commercial_claims_history'),
-    'other_occupants': ('location_premises_data', 'commercial_location_other_occupants'),
-    'mortgagees': ('additional_parties_data', 'commercial_mortgagees_list'),
-    'loss_payees': ('additional_parties_data', 'commercial_loss_payees'),
-    'additional_insureds': ('additional_parties_data', 'commercial_additional_insureds__liability_'),
-}
+# Each repeater FormComponent's rows are exposed as a raw loop variable keyed by
+# its component code, so docx templates can use a native Jinja2 row loop
+# (``{%tr for c in commercial_claims_history %}...{%tr endfor %}``) — any row
+# count, no fixed slot cap, same pattern as vehicles/drivers above.
 
 
-def commercial_repeater_for_policy(policy_id: int, loop_name: str) -> List[dict]:
-    """Return one commercial v2 repeater's rows for use as a raw loop-variable
-    context list (e.g. `claims_history`), for use as a native Jinja2 row loop
-    (``{%tr for c in claims_history %}...{%tr endfor %}``) — any row count, no
-    fixed slot cap, same pattern as vehicles_for_policy_enriched()/drivers_for_policy().
-    """
-    source = CPC_REPEATER_SOURCES.get(loop_name)
-    if not source:
-        return []
-    category_column, component_code = source
+def commercial_repeater_for_policy(policy_id: int, component_code: str) -> List[dict]:
+    """Return one commercial v2 repeater component's rows for a policy."""
     coverage = CommercialPolicyCoverage.query.filter_by(policy_id=policy_id).first()
     if not coverage:
         return []
-    category_data = coverage.coverage_data or {}
-    rows = category_data.get(component_code) if isinstance(category_data, dict) else None
+    rows = (coverage.coverage_data or {}).get(component_code)
     return rows if isinstance(rows, list) else []
+
+
+def commercial_locations_for_policy(policy_id: int) -> List[dict]:
+    """Return every CommercialPolicyCoverageLocation row for a policy as flat dicts,
+    for use as the uncapped `locations` loop variable (``{%tr for l in locations %}``) —
+    any location count, no fixed slot cap, mirroring vehicles_for_policy_enriched().
+    """
+    coverage = CommercialPolicyCoverage.query.filter_by(policy_id=policy_id).first()
+    if not coverage:
+        return []
+    mapper = class_mapper(CommercialPolicyCoverageLocation)
+    visible_columns = [c.name for c in mapper.columns if _is_orm_field_visible(c.name)]
+    locations = sorted(coverage.locations, key=lambda l: l.order_position)
+    return [
+        {col: FieldResolver._get_nested_value(loc, col) for col in visible_columns}
+        for loc in locations
+    ]
 
 
 def commercial_application_fields_for_policy(policy_id: int) -> dict:
@@ -723,10 +715,10 @@ class FieldResolver:
                 raise ValueError("policy_id required to resolve commercial_policy_coverage fields")
             query = model.query.filter_by(policy_id=policy_id).first()
             if query and '.' in field_path:
-                # 'category.key' catalog paths resolve against the flat coverage_data blob —
-                # the 'category' prefix is a labeling convenience only, not an actual column.
-                key = field_path.split('.', 1)[1]
-                return FieldResolver._resolve_from_dict(query.coverage_data or {}, key)
+                # 'component_code.key' catalog paths resolve against the flat coverage_data
+                # blob — the component code IS the real storage namespace, so the full path
+                # walks straight through with no prefix-stripping needed.
+                return FieldResolver._resolve_from_dict(query.coverage_data or {}, field_path)
 
         elif table_name == 'policy_type':
             if not policy_id:
@@ -1185,7 +1177,7 @@ class FieldResolver:
             {
                 'name': 'commercial_policy_coverage',
                 'label': 'Commercial Coverage (v2)',
-                'description': 'Standalone v2 commercial coverage record — business profile + 8 coverage categories + non-coverage tabs, schema-driven from live FormComponent definitions',
+                'description': 'Standalone v2 commercial coverage record — business profile + every admin-defined coverage tab, schema-driven live from the FormComponent/TemplateSection builder',
                 'category': 'Commercial',
                 'requires': ['policy_id']
             },
@@ -1436,6 +1428,11 @@ class FieldResolver:
                 # A normalized exact match on the bare key is a certain match, not a fuzzy one.
                 if field_norm == var_norm:
                     score = 1.0
+                # Legacy 'commercial_coverage' is slated for retirement in favour of the
+                # schema-driven v2 'commercial_policy_coverage' (see COMMERCIAL_COVERAGE_MODULE_PLAN.md);
+                # break near-ties in v2's favour so it isn't shadowed by stable-sort table order.
+                if table['name'] == 'commercial_coverage':
+                    score -= 1e-3
                 if score > 0:
                     candidates.append({
                         'table': table['name'],

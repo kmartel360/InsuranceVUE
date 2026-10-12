@@ -126,7 +126,12 @@ export function suggestFieldMatches(
   const candidates: MatchCandidate[] = [];
   for (const t of tables) {
     for (const f of fieldsByTable[t.name] ?? []) {
-      const score = scoreVariableAgainstField(variableName, f.name, f.label);
+      let score = scoreVariableAgainstField(variableName, f.name, f.label);
+      // Legacy 'commercial_coverage' is slated for retirement in favour of the
+      // schema-driven v2 'commercial_policy_coverage' — break near-ties in v2's
+      // favour so it isn't shadowed by stable-sort table order (mirrors the
+      // backend tie-break in FieldResolver.suggest_mappings()).
+      if (t.name === "commercial_coverage") score -= 1e-3;
       if (score > 0) {
         candidates.push({ table: t.name, tableLabel: t.label, field: f.name, fieldLabel: f.label, score });
       }

@@ -1199,7 +1199,7 @@ class FormComponentSchema(ma.SQLAlchemySchema):
     display_label = ma.auto_field(allow_none=True)
     category = ma.auto_field(allow_none=True)
     description = ma.auto_field()
-    section_type = ma.auto_field(validate=validate.OneOf(['form', 'form_group', 'table', 'repeater', 'conditional', 'checkbox_group', 'vueform', 'hardcoded_coverage', 'property_locations']))
+    section_type = ma.auto_field(validate=validate.OneOf(['form', 'form_group', 'table', 'repeater', 'conditional', 'checkbox_group', 'vueform', 'property_locations']))
     vue_component_name = ma.auto_field()
     field_schema = fields.Raw(required=True)
     usage_count = ma.auto_field(dump_only=True)

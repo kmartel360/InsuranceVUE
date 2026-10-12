@@ -5,6 +5,7 @@ import { useToast } from "primevue/usetoast";
 import AutoComplete from "primevue/autocomplete";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
+import ToggleSwitch from "primevue/toggleswitch";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
 import Tag from "primevue/tag";
@@ -109,7 +110,7 @@ const openStepDialog = (step?: HydratedStep) => {
     const { children: _c, ...rest } = step;
     stepData.value = rest;
   } else {
-    stepData.value = { name: "", description: "", category: "", code: "", order_priority: 0 };
+    stepData.value = { name: "", description: "", category: "", code: "", order_priority: 0, is_specialty: false };
   }
   stepDialog.value = true;
 };
@@ -297,6 +298,7 @@ onMounted(loadData);
                 :value="`${step.children.length} section${step.children.length !== 1 ? 's' : ''}`"
                 severity="secondary"
               />
+              <Tag v-if="step.is_specialty" value="Specialty" severity="info" />
               <i class="pi pi-arrow-right text-surface-300 text-xs ml-auto" />
             </div>
           </div>
@@ -335,6 +337,14 @@ onMounted(loadData);
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Description</label>
           <Textarea v-model="stepData.description" placeholder="Optional description" class="w-full" rows="3" auto-resize />
+        </div>
+
+        <div class="flex items-center justify-between gap-3 rounded-lg border border-surface-200 px-3 py-2.5">
+          <div>
+            <p class="text-sm text-surface-700 m-0">Specialty step</p>
+            <p class="text-xs text-surface-400 m-0 mt-0.5">Not part of any default template — attached per-policy from the Coverage page instead.</p>
+          </div>
+          <ToggleSwitch v-model="stepData.is_specialty" />
         </div>
 
         <div v-if="stepEditMode">

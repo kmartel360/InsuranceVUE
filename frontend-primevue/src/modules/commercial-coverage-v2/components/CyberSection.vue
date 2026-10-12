@@ -21,17 +21,6 @@
         <div v-else-if="schema" class="col-span-12">
           <DynamicForm :schema="schema" v-model="local" />
         </div>
-        <div class="col-span-12">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-            >Specific Requirements or Details</label
-          >
-          <Textarea
-            v-model="local.cyber_requirements"
-            rows="3"
-            class="w-full"
-            placeholder="Describe any specific cyber/privacy coverage needs…"
-          />
-        </div>
       </div>
     </template>
   </Card>
@@ -39,7 +28,6 @@
 
 <script setup lang="ts">
 import Card from "primevue/card";
-import Textarea from "primevue/textarea";
 import DynamicForm from "@/components/wizard/DynamicForm.vue";
 import { useCategorySync } from "../composables/useCategorySync";
 import { useFormComponentSchema } from "../composables/useFormComponentSchema";
@@ -51,7 +39,6 @@ const { schema, loading, error } = useFormComponentSchema(343);
 
 const DEFAULTS: Record<string, any> = {
   cyber_quote_requested: false,
-  cyber_requirements: "",
 };
 
 const local = useCategorySync(props, emit, DEFAULTS);

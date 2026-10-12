@@ -402,12 +402,14 @@ class TemplateService:
         if policy_id and not is_pdf_form:
             from app.utils.field_resolver import (
                 vehicles_for_policy_enriched, drivers_for_policy,
-                CPC_REPEATER_SOURCES, commercial_repeater_for_policy,
+                cpc_repeater_components, commercial_repeater_for_policy,
+                commercial_locations_for_policy,
             )
             context['vehicles'] = vehicles_for_policy_enriched(policy_id)
             context['drivers'] = drivers_for_policy(policy_id)
-            for loop_name in CPC_REPEATER_SOURCES:
-                context[loop_name] = commercial_repeater_for_policy(policy_id, loop_name)
+            context['locations'] = commercial_locations_for_policy(policy_id)
+            for component in cpc_repeater_components():
+                context[component.code] = commercial_repeater_for_policy(policy_id, component.code)
 
         # Add automatic system fields
         from datetime import datetime

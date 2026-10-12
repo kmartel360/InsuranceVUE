@@ -4,6 +4,7 @@ from app.extensions import db
 from app.api.commercial_coverage_v2 import commercial_coverage_v2_bp
 from app.services.commercial_coverage_v2.state_service import serialize_location
 from app.services.commercial_coverage_v2.coverage_template_resolver import resolve_coverage_template
+from app.utils.core.optimistic_locking import check_version, increment_version, with_version_check
 import models
 
 BUSINESS_PROFILE_FIELDS = (
@@ -22,6 +23,7 @@ def _serialize_coverage(c, include_locations=False):
         "status": c.status,
         "insurance_company_id": c.insurance_company_id,
         "attached_specialty_steps": c.attached_specialty_steps or [],
+        "version": c.version,
         "created_at": c.created_at.isoformat() if c.created_at else None,
         "updated_at": c.updated_at.isoformat() if c.updated_at else None,
     }
@@ -82,14 +84,18 @@ def create_coverage():
 
 
 @commercial_coverage_v2_bp.route("/<int:coverage_id>", methods=["PUT"])
+@with_version_check
 def update_coverage(coverage_id):
     c = models.CommercialPolicyCoverage.query.get_or_404(coverage_id)
     data = request.get_json() or {}
+    if "version" in data:
+        check_version(c, data["version"])
     fields = ("policy_id", "client_customer_code", "commercial_application_id", "status",
               "insurance_company_id", "application_type_id", "coverage_data") + BUSINESS_PROFILE_FIELDS
     for f in fields:
         if f in data:
             setattr(c, f, data[f])
+    increment_version(c)
     c.updated_at = datetime.utcnow()
     db.session.commit()
     return jsonify({"success": True, "data": _serialize_coverage(c, include_locations=True)})

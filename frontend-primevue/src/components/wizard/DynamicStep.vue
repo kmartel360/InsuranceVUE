@@ -36,17 +36,13 @@
               {{ section.description }}
             </p>
 
-            <CoverageStep
-              v-if="section.section_type === 'hardcoded_coverage'"
-              :modelValue="modelValue"
-              :enabled-coverages="enabledCoverages ?? null"
-              @update:modelValue="$emit('update:modelValue', $event)"
-            />
             <VueformSection
-              v-else-if="section.section_type === 'vueform'"
+              v-if="section.section_type === 'vueform'"
               :field-schema="section.field_schema"
-              :modelValue="modelValue"
-              @update:modelValue="$emit('update:modelValue', $event)"
+              :modelValue="(modelValue as any)[section.code] ?? {}"
+              @update:modelValue="
+                (val) => $emit('update:modelValue', { ...modelValue, [section.code]: val })
+              "
             />
             <DynamicForm
               v-else-if="
@@ -55,8 +51,10 @@
                 )
               "
               :schema="section.field_schema"
-              :modelValue="modelValue"
-              @update:modelValue="$emit('update:modelValue', $event)"
+              :modelValue="(modelValue as any)[section.code] ?? {}"
+              @update:modelValue="
+                (val) => $emit('update:modelValue', { ...modelValue, [section.code]: val })
+              "
             />
             <DynamicRepeater
               v-else-if="['repeater', 'table'].includes(section.section_type ?? '')"
@@ -86,20 +84,14 @@
             </p>
           </div>
 
-          <!-- Hardcoded Coverage Component -->
-          <CoverageStep
-            v-if="section.section_type === 'hardcoded_coverage'"
-            :modelValue="modelValue"
-            :enabled-coverages="enabledCoverages ?? null"
-            @update:modelValue="$emit('update:modelValue', $event)"
-          />
-
           <!-- Vueform Builder-designed form -->
           <VueformSection
-            v-else-if="section.section_type === 'vueform'"
+            v-if="section.section_type === 'vueform'"
             :field-schema="section.field_schema"
-            :modelValue="modelValue"
-            @update:modelValue="$emit('update:modelValue', $event)"
+            :modelValue="(modelValue as any)[section.code] ?? {}"
+            @update:modelValue="
+              (val) => $emit('update:modelValue', { ...modelValue, [section.code]: val })
+            "
           />
 
           <!-- Dynamic Form (form / form_group / textarea / checkbox_group) -->
@@ -110,8 +102,10 @@
               )
             "
             :schema="section.field_schema"
-            :modelValue="modelValue"
-            @update:modelValue="$emit('update:modelValue', $event)"
+            :modelValue="(modelValue as any)[section.code] ?? {}"
+            @update:modelValue="
+              (val) => $emit('update:modelValue', { ...modelValue, [section.code]: val })
+            "
           />
 
           <!-- Repeater / Table -->
@@ -150,7 +144,6 @@ import Card from "primevue/card";
 import { commercialWizardApi, type FormComponent } from "@/services/commercialWizardApi";
 import DynamicForm from "./DynamicForm.vue";
 import DynamicRepeater from "./DynamicRepeater.vue";
-import CoverageStep from "./CoverageStep.vue";
 import VueformSection from "./VueformSection.vue";
 import PropertyLocationsSection from "./PropertyLocationsSection.vue";
 
