@@ -235,6 +235,20 @@ def _cpc_component_group_label(component: FormComponent) -> str:
     return component.category or component.name
 
 
+def _plain_text_label(raw: Optional[str], key: str) -> str:
+    """Strip the component builder's rich-text label down to plain text — the
+    label is purely a display hint there (a contenteditable box with Bold/Italic
+    buttons that saves raw innerHTML, e.g. '<br>' or '<b>Total</b>'), never the
+    identifier. Falls back to a title-cased key when nothing readable remains,
+    since the key/name is what actually matters for resolution."""
+    import re
+    import html
+    text = re.sub(r'<[^>]*>', ' ', raw or '')
+    text = html.unescape(text)
+    text = re.sub(r'\s+', ' ', text).strip()
+    return text or key.replace('_', ' ').title()
+
+
 def _cpc_component_field_entries(component: FormComponent) -> List[Dict[str, Any]]:
     """Flatten one FormComponent's field_schema into catalog entries namespaced by
     the component's code — the code is the real storage key under coverage_data,
@@ -249,7 +263,7 @@ def _cpc_component_field_entries(component: FormComponent) -> List[Dict[str, Any
         key = f.get('name') or f.get('key')
         if not key or f.get('type') in _LAYOUT_ONLY_FIELD_TYPES:
             continue
-        label = f.get('label') or key.replace('_', ' ').title()
+        label = _plain_text_label(f.get('label'), key)
         entries.append({
             'name': f'{component.code}.{key}',
             'label': f'{category_label} \u2014 {label}',
