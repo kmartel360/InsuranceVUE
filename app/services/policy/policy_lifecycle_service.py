@@ -494,6 +494,81 @@ class PolicyLifecycleService:
                 insurance_company_id=old_commercial.insurance_company_id,
             ))
 
+        # Copy v2 commercial coverage (+ locations) to new term
+        old_coverage_v2 = models.CommercialPolicyCoverage.query.filter_by(policy_id=policy.id).first()
+        if old_coverage_v2:
+            new_coverage_v2 = models.CommercialPolicyCoverage(
+                policy_id=new_policy.id,
+                client_customer_code=old_coverage_v2.client_customer_code,
+                commercial_application_id=old_coverage_v2.commercial_application_id,
+                status=old_coverage_v2.status,
+                application_type_id=old_coverage_v2.application_type_id,
+                description_of_operations=old_coverage_v2.description_of_operations,
+                construction_type=old_coverage_v2.construction_type,
+                year_built=old_coverage_v2.year_built,
+                square_footage=old_coverage_v2.square_footage,
+                number_of_employees=old_coverage_v2.number_of_employees,
+                occupancy_type=old_coverage_v2.occupancy_type,
+                sprinklered=old_coverage_v2.sprinklered,
+                coverage_data=old_coverage_v2.coverage_data,
+                attached_specialty_steps=old_coverage_v2.attached_specialty_steps,
+                insurance_company_id=old_coverage_v2.insurance_company_id,
+            )
+            db.session.add(new_coverage_v2)
+            db.session.flush()  # materialise new_coverage_v2.id for the locations' FK
+
+            old_locations = models.CommercialPolicyCoverageLocation.query.filter_by(
+                coverage_id=old_coverage_v2.id
+            ).order_by(models.CommercialPolicyCoverageLocation.order_position).all()
+            for loc in old_locations:
+                db.session.add(models.CommercialPolicyCoverageLocation(
+                    coverage_id=new_coverage_v2.id,
+                    order_position=loc.order_position,
+                    address_line1=loc.address_line1,
+                    city=loc.city,
+                    province=loc.province,
+                    postal_code=loc.postal_code,
+                    broad_form_all_risk=loc.broad_form_all_risk,
+                    named_perils=loc.named_perils,
+                    actual_cash_value=loc.actual_cash_value,
+                    replacement_cost=loc.replacement_cost,
+                    delete_same_site_clause=loc.delete_same_site_clause,
+                    sewer_backup=loc.sewer_backup,
+                    flood=loc.flood,
+                    earthquake=loc.earthquake,
+                    blanket_coverage=loc.blanket_coverage,
+                    stated_amount_waiver=loc.stated_amount_waiver,
+                    bylaws=loc.bylaws,
+                    extension_endorsement=loc.extension_endorsement,
+                    building_coverage=loc.building_coverage,
+                    building_deductible=loc.building_deductible,
+                    building_coinsurance=loc.building_coinsurance,
+                    building_limit=loc.building_limit,
+                    contents_coverage=loc.contents_coverage,
+                    contents_deductible=loc.contents_deductible,
+                    equipment_limit=loc.equipment_limit,
+                    tenants_improvements_limit=loc.tenants_improvements_limit,
+                    stock_acv_limit=loc.stock_acv_limit,
+                    customers_goods_limit=loc.customers_goods_limit,
+                    contents_total=loc.contents_total,
+                    condo_coverage=loc.condo_coverage,
+                    condo_a_deductible=loc.condo_a_deductible,
+                    condo_a_limit=loc.condo_a_limit,
+                    condo_b_deductible=loc.condo_b_deductible,
+                    condo_b_limit=loc.condo_b_limit,
+                    condo_c_deductible=loc.condo_c_deductible,
+                    condo_c_limit=loc.condo_c_limit,
+                    edp_coverage=loc.edp_coverage,
+                    edp_deductible=loc.edp_deductible,
+                    edp_limit=loc.edp_limit,
+                    off_premises_laptops=loc.off_premises_laptops,
+                    number_of_laptops=loc.number_of_laptops,
+                    laptop_value=loc.laptop_value,
+                    sign_floater=loc.sign_floater,
+                    sign_floater_deductible=loc.sign_floater_deductible,
+                    sign_floater_limit=loc.sign_floater_limit,
+                ))
+
         # Copy auto coverage to new term
         old_auto = models.AutoCoverage.query.filter_by(policy_id=policy.id).first()
         if old_auto:
