@@ -178,7 +178,7 @@ _CPC_CATEGORY_COMPONENT_IDS: Dict[str, List[int]] = {
     'declarations_data': [319],
 }
 
-_LAYOUT_ONLY_FIELD_TYPES = frozenset({'label', 'heading', 'divider', 'break'})
+_LAYOUT_ONLY_FIELD_TYPES = frozenset({'label', 'heading', 'divider', 'vdivider', 'break'})
 
 # section_types whose field_schema describes repeated rows, not addressable as a
 # single template value — exposed instead as raw loop variables (see cpc_repeater_components).

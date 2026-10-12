@@ -43,6 +43,7 @@ export interface FormField {
     | "heading"
     | "break"
     | "divider"
+    | "vdivider"
     | "calculated";
   required?: boolean;
   /** Column span at the sm breakpoint (≥640 px). Mobile is always col-span-12. */
@@ -72,6 +73,22 @@ export interface FormField {
   suffix?: string;
   /** Arithmetic formula for calculated fields. Use {field_key} tokens, e.g. "{premium} + {fee}". */
   formula?: string;
+  /** Named panel key (see FormComponent.field_schema.groups) — consecutive fields sharing a `group` are wrapped in one colored-background panel. */
+  group?: string;
+  /** Line color for `divider`/`vdivider` (CSS color string). Omit to use the default neutral look. */
+  color?: string;
+  /** Line thickness in px for `divider`/`vdivider`. Defaults to 1. */
+  thickness?: number;
+  /** Line style for `divider`/`vdivider`. Defaults to "solid". */
+  lineStyle?: "solid" | "dashed" | "dotted";
+}
+
+/** A named colored-background panel style, referenced by FormField.group. */
+export interface FieldGroupStyle {
+  key: string;
+  label?: string;
+  background?: string;
+  borderColor?: string;
 }
 
 /** A reusable form component from the section library (commapp_form_components). */
@@ -102,6 +119,8 @@ export interface FormComponent {
     max_rows?: number;
     add_button_text?: string;
     columns?: FormField[];
+    /** Named colored-background panel styles, referenced by FormField.group. */
+    groups?: FieldGroupStyle[];
   };
   default_props?: Record<string, unknown>;
   icon?: string;

@@ -94,8 +94,35 @@
             <p v-if="vueformJsonError" class="text-xs text-red-500 m-0 mt-1">{{ vueformJsonError }}</p>
           </div>
 
+          <!-- Field Groups (colored-background panels) -->
+          <div v-if="componentData.section_type !== 'vueform'">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-semibold text-surface-700">Field Groups <span class="text-xs text-surface-400 font-normal ml-1">(colored panels)</span></span>
+              <Button label="Add Group" icon="pi pi-plus" size="small" severity="secondary" @click="addGroup" />
+            </div>
+            <div v-if="(componentData.field_schema.groups ?? []).length" class="border border-surface-200 rounded-lg divide-y divide-surface-100 mb-4">
+              <div
+                v-for="g in componentData.field_schema.groups"
+                :key="g.key"
+                class="flex items-center gap-2 px-3 py-2"
+              >
+                <InputText v-model="g.label" class="flex-1 text-xs!" size="small" placeholder="Group label" />
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] text-surface-400">Background</span>
+                  <input type="color" v-model="g.background" class="w-7 h-7 p-0 border border-surface-200 rounded cursor-pointer" />
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] text-surface-400">Border</span>
+                  <input type="color" v-model="g.borderColor" class="w-7 h-7 p-0 border border-surface-200 rounded cursor-pointer" />
+                </div>
+                <span class="text-[10px] text-surface-300 font-mono">{{ g.key }}</span>
+                <Button icon="pi pi-trash" severity="danger" text rounded size="small" @click="removeGroup(g.key)" />
+              </div>
+            </div>
+          </div>
+
           <!-- Fields table -->
-          <div v-else>
+          <div v-if="componentData.section_type !== 'vueform'">
             <div class="flex items-center justify-between mb-2">
               <span class="text-sm font-semibold text-surface-700">Fields</span>
               <Button label="Add Field" icon="pi pi-plus" size="small" severity="secondary" @click="addField" />
@@ -246,6 +273,35 @@
                         <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Offset (col-start)</p>
                         <Select v-model="field.offset" :options="offsetOptions" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
                       </div>
+                      <!-- Group (colored panel) -->
+                      <div>
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Group (panel)</p>
+                        <Select v-model="(field as any).group" :options="groupOptions" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
+                      </div>
+                    </div>
+                    <!-- Divider styling (divider / vdivider only) -->
+                    <div v-if="['divider', 'vdivider'].includes(field.type)" class="border-t border-blue-100 pt-2 mb-2">
+                      <div class="flex items-center gap-2 mb-1">
+                        <i class="pi pi-minus text-blue-500 text-xs" />
+                        <span class="text-xs font-semibold text-blue-700">Line Style</span>
+                      </div>
+                      <div class="grid grid-cols-3 gap-3">
+                        <div>
+                          <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Color</p>
+                          <div class="flex items-center gap-2">
+                            <input type="color" v-model="(field as any).color" class="w-7 h-7 p-0 border border-surface-200 rounded cursor-pointer" />
+                            <Button icon="pi pi-times" severity="secondary" text rounded size="small" v-tooltip.top="'Use default color'" @click="delete (field as any).color" />
+                          </div>
+                        </div>
+                        <div>
+                          <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Thickness (px)</p>
+                          <InputText v-model.number="(field as any).thickness" type="number" min="1" max="12" class="w-full text-xs!" size="small" placeholder="1" />
+                        </div>
+                        <div>
+                          <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Style</p>
+                          <Select v-model="(field as any).lineStyle" :options="dashStyleOptions" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
+                        </div>
+                      </div>
                     </div>
                     <!-- Formula (calculated fields only) -->
                     <div v-if="field.type === 'calculated'" class="border-t border-blue-100 pt-2 mb-2">
@@ -257,7 +313,7 @@
                       <p class="text-[10px] text-surface-400 mt-1 mb-0">Use <code>{field_key}</code> tokens. Supports + - * / and parentheses. Result is saved to this field's key.</p>
                       <div v-if="componentData.field_schema.fields?.length" class="flex flex-wrap gap-1 mt-1.5">
                         <span
-                          v-for="f in componentData.field_schema.fields.filter((f: FieldDef) => f.key && f.key !== field.key && !['label','heading','break','divider','calculated'].includes(f.type))"
+                          v-for="f in componentData.field_schema.fields.filter((f: FieldDef) => f.key && f.key !== field.key && !['label','heading','break','divider','vdivider','calculated'].includes(f.type))"
                           :key="f.key"
                           class="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded cursor-pointer hover:bg-blue-200"
                           @click="(field as any).formula = ((field as any).formula ?? '') + '{' + f.key + '}'"
@@ -382,6 +438,7 @@ import {
   commercialWizardApi,
   type LibraryComponent,
   type FieldDef,
+  type FieldGroupStyle,
 } from "@/services/commercialWizardApi";
 
 const router = useRouter();
@@ -400,13 +457,29 @@ const previewData = ref<Record<string, any>>({});
 const vueformSchemaJson = ref("");
 const vueformJsonError = ref("");
 
-const componentData = ref<LibraryComponent & { field_schema: { version?: string; type?: string; fields: (FieldDef & { optionsStr?: string })[] } }>({
+const componentData = ref<LibraryComponent & { field_schema: { version?: string; type?: string; fields: (FieldDef & { optionsStr?: string })[]; groups?: FieldGroupStyle[] } }>({
   name: "",
   code: "",
   description: "",
   section_type: "form",
-  field_schema: { version: "1.0", fields: [] },
+  field_schema: { version: "1.0", fields: [], groups: [] },
 } as any);
+
+// ─── Field groups (colored-background panels) ──────────────────────────────
+
+const groupOptions = computed(() => [
+  { label: "— None —", value: null },
+  ...(componentData.value.field_schema.groups ?? []).map((g) => ({ label: g.label || g.key, value: g.key })),
+]);
+
+const addGroup = () => {
+  if (!componentData.value.field_schema.groups) componentData.value.field_schema.groups = [];
+  componentData.value.field_schema.groups.push({ key: `group_${genUid()}`, label: "New Group", background: "#f0f9ff", borderColor: "#bae6fd" });
+};
+
+const removeGroup = (key: string) => {
+  componentData.value.field_schema.groups = (componentData.value.field_schema.groups ?? []).filter((g) => g.key !== key);
+};
 
 // ─── Preview schema ───────────────────────────────────────────────────────────
 
@@ -489,6 +562,13 @@ const fieldTypes = [
   { label: "Calculated", value: "calculated" },
   { label: "Line Break", value: "break" },
   { label: "Divider (—)", value: "divider" },
+  { label: "Vertical Divider (|)", value: "vdivider" },
+];
+
+const dashStyleOptions = [
+  { label: "Solid", value: "solid" },
+  { label: "Dashed", value: "dashed" },
+  { label: "Dotted", value: "dotted" },
 ];
 
 const widthOptions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => ({ label: `${n}/12`, value: n }));
