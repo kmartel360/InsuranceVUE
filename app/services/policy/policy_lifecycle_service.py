@@ -130,12 +130,6 @@ class PolicyLifecycleService:
                 auto_policy.policy_status = 'active'
                 db.session.flush()
 
-        # Same sync for the linked CommercialApplication (new commercial quote flow).
-        commercial_app = models.CommercialApplication.query.filter_by(policy_id=policy.id).first()
-        if commercial_app and commercial_app.status != 'bound':
-            commercial_app.status = 'bound'
-            db.session.flush()
-
         _uid = current_user.id if current_user else policy.writing_user_id
 
         # Find the pre-existing NBS event (created when quote was saved)
@@ -297,10 +291,6 @@ class PolicyLifecycleService:
             auto_policy = models.AutoPolicy.query.get(policy.auto_policy_id)
             if auto_policy and auto_policy.policy_status != 'quote':
                 auto_policy.policy_status = 'quote'
-
-        commercial_app = models.CommercialApplication.query.filter_by(policy_id=policy.id).first()
-        if commercial_app and commercial_app.status == 'bound':
-            commercial_app.status = 'draft'
 
         db.session.flush()
         return policy
@@ -479,28 +469,12 @@ class PolicyLifecycleService:
         db.session.add(new_policy)
         db.session.flush()  # materialise new_policy.id
 
-        # Copy commercial coverage to new term
-        old_commercial = models.CommercialCoverage.query.filter_by(
-            policy_id=policy.id
-        ).first()
-        if old_commercial:
-            db.session.add(models.CommercialCoverage(
-                policy_id=new_policy.id,
-                liability_data=old_commercial.liability_data,
-                property_data=old_commercial.property_data,
-                additional_coverages=old_commercial.additional_coverages,
-                custom_coverages=old_commercial.custom_coverages,
-                description_of_operations=old_commercial.description_of_operations,
-                insurance_company_id=old_commercial.insurance_company_id,
-            ))
-
         # Copy v2 commercial coverage (+ locations) to new term
         old_coverage_v2 = models.CommercialPolicyCoverage.query.filter_by(policy_id=policy.id).first()
         if old_coverage_v2:
             new_coverage_v2 = models.CommercialPolicyCoverage(
                 policy_id=new_policy.id,
                 client_customer_code=old_coverage_v2.client_customer_code,
-                commercial_application_id=old_coverage_v2.commercial_application_id,
                 status=old_coverage_v2.status,
                 application_type_id=old_coverage_v2.application_type_id,
                 description_of_operations=old_coverage_v2.description_of_operations,

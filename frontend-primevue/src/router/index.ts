@@ -305,37 +305,16 @@ const router = createRouter({
           meta: { title: "Vueform Sandbox", requiresAdmin: true },
         },
         {
-          path: "accounts/:clientCode/commercial-applications/:id",
-          name: "commercial-application-wizard",
-          component: () =>
-            import("@/pages/commercial-applications/CommercialApplicationWizardPage.vue"),
-          meta: { title: "Commercial Application", icon: "pi-briefcase" },
-        },
-        {
-          path: "commercial-application/policy/:policyId",
-          name: "commercial-application-by-policy",
-          component: () =>
-            import("@/pages/commercial-applications/CommercialApplicationWizardPage.vue"),
-          meta: { title: "Commercial Application", icon: "pi-briefcase" },
-        },
-        {
-          path: "accounts/:clientCode/commercial-applications/:id/summary",
-          name: "commercial-application-summary",
-          component: () =>
-            import("@/pages/commercial-applications/CommercialApplicationSummaryPage.vue"),
-          meta: { title: "Application Summary", icon: "pi-briefcase" },
+          path: "admin/commercial-coverage-gaps",
+          name: "admin-commercial-coverage-gaps",
+          component: () => import("@/pages/admin/CommercialCoverageGapsPage.vue"),
+          meta: { title: "Commercial Coverage Gaps", requiresAdmin: true },
         },
         {
           path: "policies/:policyId/auto-coverage",
           name: "auto-coverage",
           component: () => import("@/pages/coverage/AutoCoveragePage.vue"),
           meta: { title: "Auto Coverage", icon: "pi-car" },
-        },
-        {
-          path: "policies/:policyId/commercial-coverage",
-          name: "commercial-coverage",
-          component: () => import("@/pages/coverage/CommercialCoveragePage.vue"),
-          meta: { title: "Commercial Coverage", icon: "pi-building" },
         },
       ],
     },

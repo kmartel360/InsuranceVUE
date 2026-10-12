@@ -744,7 +744,7 @@ def change_customer_code(old_customer_code):
     
     This is a special operation that:
     1. Validates the new customer code doesn't already exist
-    2. Updates all foreign key references in related tables (Policy, Document, ClientDocument, PolicyEvent, ClientActivity, CommercialApplication)
+    2. Updates all foreign key references in related tables (Policy, Document, ClientDocument, PolicyEvent, ClientActivity)
     3. Updates the client's primary key
     4. Creates an audit log entry
     
@@ -768,8 +768,7 @@ def change_customer_code(old_customer_code):
             "documents": 10,
             "client_documents": 8,
             "policy_events": 2,
-            "activities": 15,
-            "commercial_applications": 1
+            "activities": 15
         }
     }
     """
@@ -801,8 +800,7 @@ def change_customer_code(old_customer_code):
             'documents': 0,
             'client_documents': 0,
             'policy_events': 0,
-            'activities': 0,
-            'commercial_applications': 0
+            'activities': 0
         }
         
         # Step 1: Create a new client with the new customer code FIRST
@@ -870,12 +868,6 @@ def change_customer_code(old_customer_code):
             activity.client_customer_code = new_customer_code
             affected_records['activities'] += 1
         
-        # Update CommercialApplication foreign keys
-        commercial_apps = models.CommercialApplication.query.filter_by(client_customer_code=old_customer_code).all()
-        for commercial_app in commercial_apps:
-            commercial_app.client_customer_code = new_customer_code
-            affected_records['commercial_applications'] += 1
-
         # Update AccountMember foreign keys (deprecated legacy column, kept for
         # data-safety during the Member/Account link transition — no longer
         # authoritative, but re-pointed here so it doesn't dangle).
@@ -894,7 +886,7 @@ def change_customer_code(old_customer_code):
         # Step 3: Flush all FK updates to DB, then delete the old client via raw SQL.
         # We must NOT use db.session.delete(client) here because SQLAlchemy's ORM
         # relationship management will try to SET NULL on all child FKs that are
-        # nullable=False (Policy, CommercialApplication, etc.), causing a constraint
+        # nullable=False (Policy, etc.), causing a constraint
         # violation. Instead: flush the updates, expunge the old client from the
         # identity map, then delete with a raw statement so the ORM never touches
         # the relationship collections.

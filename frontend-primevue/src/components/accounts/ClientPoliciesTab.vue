@@ -142,18 +142,6 @@ function openCoverageTab(loc: { name: string; params: { policyId: number } }) {
   router.push({ ...loc, query: { returnTo } });
 }
 
-function isCommercialPolicy(p: Policy): boolean {
-  const lobName = (p.line_of_business ?? "").toLowerCase();
-  return (
-    p.lob_coverage_type === "commercial" || lobName.includes("commercial") || lobName.includes("liability")
-  );
-}
-
-function goToCommercialWizard(p: Policy) {
-  tabStore.pendingNewTab = true;
-  router.push({ path: `/commercial-application/policy/${p.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
-}
-
 function onCoverageV2(p: Policy) {
   tabStore.pendingNewTab = true;
   router.push({
@@ -163,6 +151,12 @@ function onCoverageV2(p: Policy) {
 }
 
 async function onCoverage(p: Policy) {
+  // An explicit CoverageTemplate assigned to the LOB (Admin > Lines of Business)
+  // always wins — it overrides the auto/home/commercial keyword heuristics below.
+  if (p.coverage_template_id) {
+    onCoverageV2(p);
+    return;
+  }
   // lob_coverage_type is authoritative; fall back to name-matching for LOBs without it set (Fleet, Garage, etc.)
   const lobName = (p.line_of_business ?? "").toLowerCase();
   const isAuto =
@@ -200,19 +194,10 @@ async function onCoverage(p: Policy) {
     router.push({ path: `/home-policy/${p.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
     return;
   }
-  if (isCommercialPolicy(p)) {
-    // Brand-new quotes with no coverage data yet still go to the intake wizard
-    // first (which itself offers a "use basic coverage instead" escape hatch).
-    // Everything else now goes to the v2 schema-driven coverage page.
-    if (!p.has_commercial_coverage || p.commercial_application_id) {
-      goToCommercialWizard(p);
-      return;
-    }
-    onCoverageV2(p);
-    return;
-  }
-  // Fallback for LOBs that don't match auto/home/commercial keyword heuristics.
-  openCoverageTab({ name: "commercial-coverage", params: { policyId: p.id } });
+  // Everything else (commercial LOBs and any unmatched LOB) goes to the v2
+  // schema-driven coverage page — the legacy flat coverage page and intake
+  // wizard have been removed.
+  onCoverageV2(p);
 }
 
 function openPolicyActions(p: Policy, event: MouseEvent) {

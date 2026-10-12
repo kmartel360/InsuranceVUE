@@ -58,6 +58,11 @@
                 value="Commercial"
                 severity="warn"
               />
+              <Tag
+                v-else-if="data.coverage_template_id"
+                :value="`${data.coverage_template_name ?? 'Custom'} (admin built)`"
+                severity="secondary"
+              />
               <span v-else class="text-surface-300">—</span>
             </template>
           </Column>
@@ -179,13 +184,16 @@
             >Coverage Form</label
           >
           <Select
-            v-model="form.coverage_type"
+            v-model="coverageFormValue"
             :options="coverageOptions"
             option-label="label"
             option-value="value"
+            option-group-label="group"
+            option-group-children="items"
             placeholder="Select coverage form"
             show-clear
           />
+          <small class="text-surface-400">Admin-built templates route straight to the v2 coverage page.</small>
         </div>
 
         <div class="flex items-center gap-3">
@@ -230,6 +238,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { lobApi, type LineOfBusiness } from "@/services/organizationsApi";
+import { commercialWizardApi, type CoverageTemplate } from "@/services/commercialWizardApi";
 
 import Button from "primevue/button";
 import Card from "primevue/card";
@@ -248,6 +257,7 @@ import ToggleSwitch from "primevue/toggleswitch";
 const items = ref<LineOfBusiness[]>([]);
 const loading = ref(false);
 const search = ref("");
+const coverageTemplates = ref<CoverageTemplate[]>([]);
 
 const dialog = ref(false);
 const deleteDialog = ref(false);
@@ -265,6 +275,7 @@ const defaultForm = () => ({
   is_active: true,
   business_segment: null as "personal" | "commercial" | null,
   coverage_type: null as "auto" | "commercial" | null,
+  coverage_template_id: null as number | null,
 });
 
 const form = ref(defaultForm());
@@ -276,10 +287,41 @@ const segmentOptions = [
   { label: "Commercial Lines", value: "commercial" },
 ];
 
-const coverageOptions = [
-  { label: "Auto Coverage Form", value: "auto" },
-  { label: "Commercial Coverage Form", value: "commercial" },
-];
+// Combined "Coverage Form" options: the two hardcoded coded forms, plus every
+// active admin-built CoverageTemplate (prefixed so its value is unambiguous).
+const coverageOptions = computed(() => [
+  {
+    group: "Coded Forms",
+    items: [
+      { label: "Auto Coverage Form", value: "auto" },
+      { label: "Commercial Coverage Form", value: "commercial" },
+    ],
+  },
+  {
+    group: "Admin-Built Templates",
+    items: coverageTemplates.value.map((t) => ({
+      label: `${t.name} (admin built)`,
+      value: `template:${t.id}`,
+    })),
+  },
+]);
+
+// Bridges the combined select value to/from form.coverage_type + form.coverage_template_id
+const coverageFormValue = computed<string | null>({
+  get() {
+    if (form.value.coverage_template_id) return `template:${form.value.coverage_template_id}`;
+    return form.value.coverage_type;
+  },
+  set(val) {
+    if (val && val.startsWith("template:")) {
+      form.value.coverage_type = null;
+      form.value.coverage_template_id = Number(val.slice("template:".length));
+    } else {
+      form.value.coverage_type = val as "auto" | "commercial" | null;
+      form.value.coverage_template_id = null;
+    }
+  },
+});
 
 // ─── Computed ─────────────────────────────────────────────────────────────────
 
@@ -302,6 +344,15 @@ async function fetchItems() {
   }
 }
 
+async function fetchCoverageTemplates() {
+  try {
+    const res = await commercialWizardApi.getCoverageTemplates({ is_active: true });
+    coverageTemplates.value = res.data.application_types;
+  } catch {
+    // silent — Coverage Form select just won't offer admin-built templates
+  }
+}
+
 // ─── Dialog helpers ───────────────────────────────────────────────────────────
 
 function openNew() {
@@ -321,6 +372,7 @@ function openEdit(item: LineOfBusiness) {
     is_active: item.is_active,
     business_segment: item.business_segment,
     coverage_type: item.coverage_type,
+    coverage_template_id: item.coverage_template_id,
   };
   formError.value = "";
   nameError.value = "";
@@ -354,6 +406,7 @@ async function save() {
     ...(form.value.coverage_type
       ? { coverage_type: form.value.coverage_type }
       : { coverage_type: null }),
+    coverage_template_id: form.value.coverage_template_id,
   };
 
   saving.value = true;
@@ -392,5 +445,8 @@ async function confirmDelete() {
   }
 }
 
-onMounted(fetchItems);
+onMounted(() => {
+  fetchItems();
+  fetchCoverageTemplates();
+});
 </script>

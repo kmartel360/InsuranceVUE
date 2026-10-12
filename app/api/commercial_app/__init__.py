@@ -21,6 +21,5 @@ def _require_auth():
 from app.api.commercial_app import (  # noqa: E402, F401
     form_components,
     sections,
-    coverages,
     coverage_templates,
 )

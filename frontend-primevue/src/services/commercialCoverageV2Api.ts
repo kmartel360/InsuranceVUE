@@ -59,7 +59,6 @@ export interface CommercialPolicyCoverageV2 {
   id: number;
   policy_id: number | null;
   client_customer_code: string | null;
-  commercial_application_id: number | null;
   status: "draft" | "confirmed";
   description_of_operations: string | null;
   construction_type: string | null;
@@ -109,6 +108,27 @@ export interface SpecialtyStepCatalogItem {
   name: string;
   description?: string | null;
   icon?: string | null;
+}
+
+export interface MissingCoveragePolicyRow {
+  id: number;
+  policy_number: string | null;
+  client_customer_code: string | null;
+  client_name: string | null;
+  line_of_business: string | null;
+  insurance_company: string | null;
+  policy_status: string | null;
+  term_type: string | null;
+  start_date: string | null;
+  expiry_date: string | null;
+  premium: number | null;
+}
+
+export interface MissingCoveragePage {
+  policies: MissingCoveragePolicyRow[];
+  total: number;
+  page: number;
+  per_page: number;
 }
 
 // ─── Coverage CRUD ──────────────────────────────────────────────────────────
@@ -171,30 +191,6 @@ async function deleteLocation(coverageId: number, locationId: number): Promise<v
   await api.delete(`/commercial-coverage-v2/${coverageId}/locations/${locationId}`);
 }
 
-// ─── Application mapping ────────────────────────────────────────────────────
-
-export interface ApplicationMappingEntry {
-  section: string;
-  field: string;
-  value?: any;
-  note?: string;
-}
-
-export interface ApplicationMappingResult {
-  mapped: ApplicationMappingEntry[];
-  left_default: ApplicationMappingEntry[];
-}
-
-async function pullFromApplication(
-  coverageId: number,
-  applicationId: number,
-): Promise<ApplicationMappingResult> {
-  const { data } = await api.post(`/commercial-coverage-v2/${coverageId}/pull-from-application`, {
-    application_id: applicationId,
-  });
-  return data.data;
-}
-
 // ─── Change workflow ────────────────────────────────────────────────────────
 
 async function startChange(coverageId: number): Promise<CommercialCoverageSnapshotV2> {
@@ -252,6 +248,16 @@ async function detachSpecialtyStep(
   return data.data.attached_specialty_steps;
 }
 
+// ─── Admin audit ────────────────────────────────────────────────────────────
+
+async function getPoliciesMissingCoverage(params: {
+  page?: number;
+  per_page?: number;
+}): Promise<MissingCoveragePage> {
+  const { data } = await api.get("/commercial-coverage-v2/audit/missing-coverage", { params });
+  return data.data;
+}
+
 export const commercialCoverageV2Api = {
   getCoverage,
   getCoverageByPolicy,
@@ -261,7 +267,6 @@ export const commercialCoverageV2Api = {
   addLocation,
   updateLocation,
   deleteLocation,
-  pullFromApplication,
   startChange,
   commitChange,
   listChanges,
@@ -269,4 +274,5 @@ export const commercialCoverageV2Api = {
   getSpecialtyCatalog,
   attachSpecialtyStep,
   detachSpecialtyStep,
+  getPoliciesMissingCoverage,
 };

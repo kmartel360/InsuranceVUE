@@ -466,6 +466,7 @@ function buildPolicy(term: RenewalTerm): Policy {
     insurance_company: term.insurance_company ?? null,
     insurance_company_id: term.insurance_company_id ?? null,
     lob_coverage_type: null,
+    coverage_template_id: null,
     start_date: term.start_date ?? null,
     expiry_date: term.expiry_date,
     term_type: null,

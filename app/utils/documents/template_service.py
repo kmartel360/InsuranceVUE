@@ -275,7 +275,8 @@ class TemplateService:
                 show_certificate_holder=metadata.get('show_certificate_holder', False),
                 show_named_insured=metadata.get('show_named_insured', False),
                 template_type=template_type,
-                version=1
+                version=1,
+                coverage_template_id=metadata.get('coverage_template_id'),
             )
 
             db.session.add(template)

@@ -14,11 +14,11 @@ from sqlalchemy.orm import class_mapper
 from app.extensions import db
 from models import (
     Client, Policy, AdditionalInterest, InsuranceCompany,
-    CommercialCoverage, LineOfBusiness,
+    LineOfBusiness,
     AutoCoverage, HomePolicyDetail, AccountMember, AccountMemberLink,
-    AutoPolicy, AutoVehicle, AutoDriver, CommercialApplication,
+    AutoPolicy, AutoVehicle, AutoDriver,
     CommercialPolicyCoverage, CommercialPolicyCoverageLocation, FormComponent,
-    TemplateSection, TemplateSectionComponents,
+    TemplateSection, TemplateSectionComponents, CoverageTemplate,
 )
 
 # Maximum number of vehicle slots exposed to templates
@@ -185,10 +185,25 @@ _LAYOUT_ONLY_FIELD_TYPES = frozenset({'label', 'heading', 'divider', 'vdivider',
 _CPC_REPEATER_SECTION_TYPES = frozenset({'repeater', 'table'})
 
 
-def _cpc_active_components() -> List[FormComponent]:
+def _coverage_template_component_ids(coverage_template) -> set:
+    """Every FormComponent id assigned to a CoverageTemplate — the union of
+    enabled_components and whatever section_config.steps[].components lists
+    (same ids, just organized per-step; unioned in case either drifts)."""
+    ids = set(coverage_template.enabled_components or [])
+    for step in (coverage_template.section_config or {}).get('steps', []):
+        ids.update(step.get('components', []) or [])
+    return ids
+
+
+def _cpc_active_components(coverage_template_id: Optional[int] = None) -> List[FormComponent]:
     """All FormComponents currently wired into an active TemplateSection — the live
     builder graph, walked fresh each call so the catalog never goes stale as admins
     edit components/sections (unlike a hand-maintained component-id list).
+
+    When coverage_template_id is given, the result is further restricted to only
+    the components actually assigned to that CoverageTemplate — otherwise every
+    active component in the builder is returned (including ones nobody assigned
+    to any coverage template yet, e.g. a component built for testing).
     """
     # Select ids only (not full rows) — field_schema is a JSON column, and Postgres
     # can't DISTINCT/compare JSON values directly.
@@ -202,7 +217,13 @@ def _cpc_active_components() -> List[FormComponent]:
     )
     if not ids:
         return []
-    return FormComponent.query.filter(FormComponent.id.in_([i[0] for i in ids])).all()
+    component_ids = {i[0] for i in ids}
+    if coverage_template_id:
+        coverage_template = CoverageTemplate.query.get(coverage_template_id)
+        if not coverage_template:
+            return []
+        component_ids &= _coverage_template_component_ids(coverage_template)
+    return FormComponent.query.filter(FormComponent.id.in_(component_ids)).all()
 
 
 def _cpc_component_group_label(component: FormComponent) -> str:
@@ -238,15 +259,15 @@ def _cpc_component_field_entries(component: FormComponent) -> List[Dict[str, Any
     return entries
 
 
-def _commercial_policy_coverage_json_fields() -> List[Dict[str, Any]]:
+def _commercial_policy_coverage_json_fields(coverage_template_id: Optional[int] = None) -> List[Dict[str, Any]]:
     """Dynamically build the catalog of CommercialPolicyCoverage coverage_data fields by
     walking the live FormComponent/TemplateSection builder graph — stays in sync
     automatically as admins edit components/sections, no hand-maintained field list
-    to go stale.
+    to go stale. Scoped to coverage_template_id's assigned components when given.
     """
     fields: List[Dict[str, Any]] = []
     seen = set()
-    for component in _cpc_active_components():
+    for component in _cpc_active_components(coverage_template_id):
         if component.section_type in _CPC_REPEATER_SECTION_TYPES:
             continue
         for entry in _cpc_component_field_entries(component):
@@ -263,7 +284,7 @@ def cpc_repeater_components() -> List[FormComponent]:
     return [c for c in _cpc_active_components() if c.section_type in _CPC_REPEATER_SECTION_TYPES]
 
 
-def _commercial_policy_coverage_fields() -> List[Dict[str, Any]]:
+def _commercial_policy_coverage_fields(coverage_template_id: Optional[int] = None) -> List[Dict[str, Any]]:
     """Full field list for the 'commercial_policy_coverage' template table: plain
     business-profile scalar columns + dynamically-introspected coverage_data fields."""
     mapper = class_mapper(CommercialPolicyCoverage)
@@ -274,7 +295,7 @@ def _commercial_policy_coverage_fields() -> List[Dict[str, Any]]:
     ]
     json_fields = [
         {**f, 'nullable': True, 'is_json': True}
-        for f in _commercial_policy_coverage_json_fields()
+        for f in _commercial_policy_coverage_json_fields(coverage_template_id)
     ]
     return scalar_fields + json_fields
 
@@ -483,32 +504,6 @@ def commercial_locations_for_policy(policy_id: int) -> List[dict]:
     ]
 
 
-def commercial_application_fields_for_policy(policy_id: int) -> dict:
-    """Return a flat dict bridging a policy's CommercialApplication into the
-    general document-template system (field_resolver's 'commercial_application'
-    table). Flattens form_data one level (section_code.field_name -> value) plus
-    a few scalar fields, so templates can reference arbitrary wizard answers
-    without needing a per-CoverageTemplate field catalog.
-    """
-    app = CommercialApplication.query.filter_by(policy_id=policy_id).first()
-    if not app:
-        return {}
-
-    flat = {
-        'status': app.status,
-        'application_type': app.application_type,
-        'application_type_name': app.app_type.name if app.app_type else None,
-        'submitted_at': app.submitted_at.isoformat() if app.submitted_at else None,
-    }
-    for section_code, section_data in (app.form_data or {}).items():
-        if isinstance(section_data, dict):
-            for field_name, value in section_data.items():
-                flat[f'{section_code}.{field_name}'] = value
-        else:
-            flat[section_code] = section_data
-    return flat
-
-
 class FieldResolver:
     """Resolves database field values for template variables."""
     
@@ -520,21 +515,15 @@ class FieldResolver:
         'contact': AdditionalInterest,
         'named_insured_contact': AdditionalInterest,
         'insurance_company': InsuranceCompany,
-        'commercial_coverage': CommercialCoverage,
         'policy_type': LineOfBusiness,
         # Bridges directly to the relational Home module (HomeCoverage, the
         # legacy JSON-blob predecessor, has been removed).
         'home_coverage': HomePolicyDetail,
-        # Bridges to the commercial quote wizard's arbitrary form_data JSON —
-        # see commercial_application_fields_for_policy() for the flattening.
-        'commercial_application': CommercialApplication,
         # Vehicle slot pseudo-tables (auto_vehicle_1 … auto_vehicle_8)
         **{f'auto_vehicle_{n}': AutoVehicle for n in range(1, _MAX_VEHICLES + 1)},
         # User-selected vehicle slots — index resolved at generation time
         **{f'auto_vehicle_selected_{n}': AutoVehicle for n in range(1, _MAX_VEHICLES + 1)},
-        # v2 commercial coverage (standalone module, see COMMERCIAL_COVERAGE_MODULE_PLAN.md) —
-        # separate bridge from the legacy 'commercial_coverage' above, which stays pointed at
-        # CommercialCoverage since a live template (and real policies) already depend on it.
+        # v2 commercial coverage (standalone module, see COMMERCIAL_COVERAGE_MODULE_PLAN.md)
         'commercial_policy_coverage': CommercialPolicyCoverage,
         # Property location slot pseudo-tables (commercial_coverage_location_1 … _8)
         **{f'commercial_coverage_location_{n}': CommercialPolicyCoverageLocation for n in range(1, _MAX_COMMERCIAL_LOCATIONS + 1)},
@@ -705,11 +694,6 @@ class FieldResolver:
             if policy and policy.insurance_company_id:
                 query = model.query.get(policy.insurance_company_id)
                 
-        elif table_name == 'commercial_coverage':
-            if not policy_id:
-                raise ValueError("policy_id required to resolve commercial_coverage fields")
-            query = model.query.filter_by(policy_id=policy_id).first()
-
         elif table_name == 'commercial_policy_coverage':
             if not policy_id:
                 raise ValueError("policy_id required to resolve commercial_policy_coverage fields")
@@ -736,17 +720,6 @@ class FieldResolver:
             if field_path == 'endorsements_summary':
                 return FieldResolver._compute_home_endorsements_summary(hc)
             return FieldResolver._get_nested_value(hc, field_path)
-
-        elif table_name == 'commercial_application':
-            if not policy_id:
-                raise ValueError("policy_id required to resolve commercial_application fields")
-            # Flattened dict already uses 'section.field' as a single key (not a
-            # nested path) — direct lookup, not _resolve_from_dict's dot-walker.
-            flat = commercial_application_fields_for_policy(policy_id)
-            value = flat.get(field_path)
-            if isinstance(value, bool):
-                return 'Yes' if value else 'No'
-            return value if value is not None else ""
 
         elif table_name.startswith('auto_vehicle_selected_'):
             # Slot is the user's selection order (1-based), resolved via selected_vehicle_indices
@@ -1096,14 +1069,14 @@ class FieldResolver:
             return str(value)
     
     @staticmethod
-    def get_available_tables() -> List[Dict[str, str]]:
+    def get_available_tables(coverage_template_id: Optional[int] = None) -> List[Dict[str, str]]:
         """
         Get list of available tables for field mapping, grouped by category.
 
         Returns:
             List of dictionaries with table name, label, description, category
         """
-        return [
+        tables = [
             {
                 'name': 'client',
                 'label': 'Client',
@@ -1161,23 +1134,9 @@ class FieldResolver:
                 'requires': ['policy_id']
             },
             {
-                'name': 'commercial_coverage',
-                'label': 'Commercial Coverage',
-                'description': 'Commercial insurance coverage details',
-                'category': 'Commercial',
-                'requires': ['policy_id']
-            },
-            {
-                'name': 'commercial_application',
-                'label': 'Commercial Application',
-                'description': 'Commercial quote wizard answers (field paths are "section_code.field_name")',
-                'category': 'Commercial',
-                'requires': ['policy_id']
-            },
-            {
                 'name': 'commercial_policy_coverage',
                 'label': 'Commercial Coverage (v2)',
-                'description': 'Standalone v2 commercial coverage record — business profile + every admin-defined coverage tab, schema-driven live from the FormComponent/TemplateSection builder',
+                'description': 'Standalone v2 commercial coverage record — business profile + the coverage fields assigned to this template (or every admin-defined tab, if this document isn\'t scoped to one specific CoverageTemplate)',
                 'category': 'Commercial',
                 'requires': ['policy_id']
             },
@@ -1212,9 +1171,10 @@ class FieldResolver:
                 for n in range(1, _MAX_VEHICLES + 1)
             ],
         ]
+        return tables
     
     @staticmethod
-    def get_table_fields(table_name: str, scope: str = 'client') -> List[Dict[str, Any]]:
+    def get_table_fields(table_name: str, scope: str = 'client', coverage_template_id: Optional[int] = None) -> List[Dict[str, Any]]:
         """
         Get list of fields for a specific table.
         
@@ -1237,16 +1197,9 @@ class FieldResolver:
 
         # JSON-backed tables — return curated fields from field_catalog.json,
         # tagged with a 'category' derived from the dot-prefix for the grouped
-        # Source Field picker on the frontend (most useful for commercial_coverage,
-        # which has 150+ fields across ~13 coverage sections).
-        if table_name == 'commercial_coverage':
-            return [
-                {**f, 'nullable': True, 'is_json': True, 'category': _catalog_field_category(f['name'])}
-                for f in catalog.get('commercial_coverage', [])
-            ]
-
+        # Source Field picker on the frontend.
         if table_name == 'commercial_policy_coverage':
-            return _commercial_policy_coverage_fields()
+            return _commercial_policy_coverage_fields(coverage_template_id)
 
         if table_name == 'home_coverage':
             return [
@@ -1258,17 +1211,6 @@ class FieldResolver:
             return [
                 {**f, 'nullable': True, 'is_json': True, 'category': _catalog_field_category(f['name'])}
                 for f in catalog.get('auto_vehicle', [])
-            ]
-
-        if table_name == 'commercial_application':
-            # Field set is dynamic per CoverageTemplate (arbitrary sections) —
-            # only the fixed scalar fields are enumerable here. Any 'section_code.field_name'
-            # path also resolves (see commercial_application_fields_for_policy()).
-            return [
-                {'name': 'status', 'label': 'Status', 'type': 'String', 'nullable': True, 'is_json': True},
-                {'name': 'application_type', 'label': 'Application Type (code)', 'type': 'String', 'nullable': True, 'is_json': True},
-                {'name': 'application_type_name', 'label': 'Application Type (name)', 'type': 'String', 'nullable': True, 'is_json': True},
-                {'name': 'submitted_at', 'label': 'Submitted At', 'type': 'String', 'nullable': True, 'is_json': True},
             ]
 
         # ORM-backed tables — introspect columns, filter noise + (optionally) internal-only fields
@@ -1336,12 +1278,6 @@ class FieldResolver:
                 return False, f"Field '{field_path}' not found for '{table_name}'"
             return True, None
 
-        if table_name == 'commercial_coverage':
-            known = {f['name'] for f in catalog.get('commercial_coverage', [])}
-            if field_path not in known:
-                return False, f"Field '{field_path}' not found for commercial_coverage"
-            return True, None
-
         if table_name == 'commercial_policy_coverage':
             known = {f['name'] for f in _commercial_policy_coverage_fields()}
             if field_path not in known:
@@ -1353,14 +1289,6 @@ class FieldResolver:
             if field_path not in known:
                 return False, f"Field '{field_path}' not found for home_coverage"
             return True, None
-
-        if table_name == 'commercial_application':
-            known = {'status', 'application_type', 'application_type_name', 'submitted_at'}
-            # 'section_code.field_name' paths are valid but not statically
-            # enumerable (field set is dynamic per CoverageTemplate).
-            if field_path in known or '.' in field_path:
-                return True, None
-            return False, f"Field '{field_path}' not found for commercial_application"
 
         # ORM-backed tables: validate against visible columns + virtuals
         model = FieldResolver.TABLE_MODEL_MAP[table_name]
@@ -1428,11 +1356,6 @@ class FieldResolver:
                 # A normalized exact match on the bare key is a certain match, not a fuzzy one.
                 if field_norm == var_norm:
                     score = 1.0
-                # Legacy 'commercial_coverage' is slated for retirement in favour of the
-                # schema-driven v2 'commercial_policy_coverage' (see COMMERCIAL_COVERAGE_MODULE_PLAN.md);
-                # break near-ties in v2's favour so it isn't shadowed by stable-sort table order.
-                if table['name'] == 'commercial_coverage':
-                    score -= 1e-3
                 if score > 0:
                     candidates.append({
                         'table': table['name'],

@@ -8,11 +8,9 @@ from app.api.schemas import (
     FormComponentSchema,
     TemplateSectionSchema,
     TemplateSectionComponentsSchema,
-    CoverageTypeSchema,
     CoverageTemplateSchema,
     FormComponentListSchema,
     TemplateSectionListSchema,
-    CoverageTypeListSchema,
     CoverageTemplateListSchema,
 )
 import models

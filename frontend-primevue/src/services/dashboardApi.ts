@@ -85,16 +85,6 @@ export interface BookOfBusiness {
   activePolicyCount: number;
 }
 
-export interface CommercialApp {
-  id: number;
-  client_customer_code: string;
-  client_name?: string;
-  application_type: string;
-  status: string;
-  updated_at: string | null;
-  created_at: string | null;
-}
-
 export interface RenewalPipelineStatus {
   status: string;
   count: number;
@@ -289,13 +279,6 @@ export const dashboardApi = {
       };
     });
   },
-
-  getCommercialApps: (limit = 5): Promise<CommercialApp[]> =>
-    api
-      .get("/commercial-applications", {
-        params: { limit },
-      })
-      .then((r) => (r.data.data ?? r.data) as CommercialApp[]),
 
   getRenewalPipelineSummary: (): Promise<RenewalPipelineSummary> =>
     api

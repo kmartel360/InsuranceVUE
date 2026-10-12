@@ -10,6 +10,10 @@ export interface LineOfBusiness {
   is_active: boolean;
   business_segment: "personal" | "commercial" | null;
   coverage_type: "auto" | "commercial" | null;
+  // Explicit admin-built CoverageTemplate assigned to this LOB — takes priority
+  // over coverage_type/name-matching when resolving which coverage page/template to use.
+  coverage_template_id: number | null;
+  coverage_template_name?: string | null;
 }
 
 export interface Brokerage {

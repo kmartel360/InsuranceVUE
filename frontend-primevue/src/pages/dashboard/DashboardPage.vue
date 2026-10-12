@@ -255,7 +255,6 @@ import {
   type LobBreakdownItem,
   type TopCompanyItem,
   type YtdEarnings,
-  type CommercialApp,
   type RenewalPipelineSummary,
   type CommissionTrendPoint,
 } from "@/services/dashboardApi";
@@ -342,12 +341,6 @@ const allCardDefs: CardDef[] = [
     colSpan: "col-span-12 md:col-span-4",
   },
   {
-    id: "commercial-apps",
-    title: "Commercial Applications",
-    description: "Recent commercial insurance applications",
-    colSpan: "col-span-12 md:col-span-4",
-  },
-  {
     id: "quick-actions",
     title: "Quick Actions",
     description: "Common navigation shortcuts",
@@ -384,7 +377,6 @@ function loadLayoutV3(): LayoutV3 {
       { id: "overdue-activities", colSpan: 1 },
       { id: "open-activities", colSpan: 1 },
       { id: "recent-clients", colSpan: 1 },
-      { id: "commercial-apps", colSpan: 1 },
       { id: "renewal-pipeline", colSpan: 1 },
       { id: "top-companies", colSpan: 1 },
     ],
@@ -425,8 +417,8 @@ function loadLayoutV3(): LayoutV3 {
 }
 
 const _layout = loadLayoutV3();
-const topCards = ref<string[]>(_layout.top);
-const colCards = ref<ColCard[]>(_layout.col);
+const topCards = ref<string[]>(_layout.top.filter((id) => cardDefMap[id]));
+const colCards = ref<ColCard[]>(_layout.col.filter((c) => cardDefMap[c.id]));
 const numCols = ref<2 | 3>(_layout.numCols ?? 2);
 const editMode = ref(false);
 const showCardPicker = ref(false);
@@ -516,7 +508,6 @@ const TALL_CARDS = new Set([
   "recent-clients",
   "open-activities",
   "overdue-activities",
-  "commercial-apps",
 ]);
 function colItemClass(card: ColCard): string[] {
   const effectiveSpan = Math.min(card.colSpan, numCols.value);
@@ -599,20 +590,6 @@ function isOverdue(date: string | null | undefined): boolean {
   return followUp < today;
 }
 
-function appStatusSeverity(status: string): "success" | "warn" | "danger" | "info" | "secondary" {
-  switch (status) {
-    case "bound":
-      return "success";
-    case "submitted":
-      return "info";
-    case "completed":
-      return "warn";
-    case "draft":
-      return "secondary";
-    default:
-      return "secondary";
-  }
-}
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
 const cardStats = ref<CardStats | null>(null);
@@ -630,7 +607,6 @@ const bookOfBusiness = ref({
   totalActiveCommission: 0,
   activePolicyCount: 0,
 });
-const commercialApps = ref<CommercialApp[]>([]);
 const renewalPipeline = ref<RenewalPipelineSummary | null>(null);
 const commissionTrend = ref<CommissionTrendPoint[]>([]);
 
@@ -642,7 +618,6 @@ const openActivitiesError = ref<string | null>(null);
 const overdueActivitiesError = ref<string | null>(null);
 const policySummaryError = ref<string | null>(null);
 const ytdError = ref<string | null>(null);
-const commercialAppsError = ref<string | null>(null);
 const renewalPipelineError = ref<string | null>(null);
 
 const loadingUpcomingRenewals = ref(false);
@@ -651,7 +626,6 @@ const loadingOpenActivities = ref(false);
 const loadingOverdueActivities = ref(false);
 const loadingPolicySummary = ref(false);
 const loadingYtd = ref(false);
-const loadingCommercialApps = ref(false);
 const loadingRenewalPipeline = ref(false);
 const loadingCommissionTrend = ref(false);
 
@@ -884,7 +858,6 @@ provide(
     topCompanies,
     ytdEarnings,
     bookOfBusiness,
-    commercialApps,
     renewalPipeline,
     commissionTrend,
     cardStatsError,
@@ -895,7 +868,6 @@ provide(
     overdueActivitiesError,
     policySummaryError,
     ytdError,
-    commercialAppsError,
     renewalPipelineError,
     kpiCards,
     perfCards,
@@ -908,7 +880,6 @@ provide(
     loadingOverdueActivities,
     loadingPolicySummary,
     loadingYtd,
-    loadingCommercialApps,
     loadingRenewalPipeline,
     loadingCommissionTrend,
     showAddClientDialog,
@@ -923,7 +894,6 @@ provide(
     loadOverdueActivities,
     loadPolicySummary,
     loadYtdEarnings,
-    loadCommercialApps,
     loadRenewalPipeline,
     fmt,
     fmtDash,
@@ -932,7 +902,6 @@ provide(
     isOverdue,
     ytdDelta,
     ytdDeltaClass,
-    appStatusSeverity,
     renewalStatusSeverity,
     currentYear,
     renewalStatusLabel,
@@ -958,7 +927,6 @@ async function loadDashboard() {
     loadOverdueActivities(),
     loadPolicySummary(),
     loadYtdEarnings(),
-    loadCommercialApps(),
     loadRenewalPipeline(),
     loadCommissionTrend(),
   ]);
@@ -1020,18 +988,6 @@ async function loadYtdEarnings() {
     request: () => dashboardApi.getYtdEarnings(),
     onSuccess: (data) => {
       ytdEarnings.value = data;
-    },
-  });
-}
-
-async function loadCommercialApps() {
-  await loadWithState({
-    loading: loadingCommercialApps,
-    error: commercialAppsError,
-    message: "Unable to load commercial applications.",
-    request: () => dashboardApi.getCommercialApps(10),
-    onSuccess: (data) => {
-      commercialApps.value = data;
     },
   });
 }

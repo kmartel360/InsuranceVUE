@@ -421,6 +421,27 @@
             show-clear
           />
         </div>
+        <div class="mt-3">
+          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Coverage Template</label
+          >
+          <Select
+            v-model="editForm.coverage_template_id"
+            :options="coverageTemplateOptions"
+            option-label="label"
+            option-value="value"
+            placeholder="None (universal fields only)"
+            class="w-full"
+            size="small"
+            show-clear
+            :loading="loadingCoverageTemplates"
+          />
+          <p class="text-xs text-surface-400 mt-1 mb-0">
+            Scopes the field-mapping picker to this CoverageTemplate's assigned components only
+            (e.g. "Certificate of Liability" → "General Liability"), instead of every component in the
+            builder. Policy/Account/Client/Insurance Company fields remain available either way.
+          </p>
+        </div>
       </div>
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="showEditDialog = false" />
@@ -530,6 +551,7 @@ import ConfirmDialog from "primevue/confirmdialog";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import { templateApi, type DocumentTemplate } from "@/services/templateApi";
+import { commercialWizardApi, type CoverageTemplate } from "@/services/commercialWizardApi";
 import { api } from "@/services/api";
 import {
   getAllCategories,
@@ -592,7 +614,26 @@ const editForm = ref({
   show_named_insured: false,
   is_active: true,
   template_purpose: null as string | null,
+  coverage_template_id: null as number | null,
 });
+
+const coverageTemplates = ref<CoverageTemplate[]>([]);
+const loadingCoverageTemplates = ref(false);
+const coverageTemplateOptions = computed(() =>
+  coverageTemplates.value.map((t) => ({ label: t.name, value: t.id })),
+);
+
+async function fetchCoverageTemplates() {
+  loadingCoverageTemplates.value = true;
+  try {
+    const res = await commercialWizardApi.getCoverageTemplates({ is_active: true });
+    coverageTemplates.value = res.data.application_types;
+  } catch {
+    // non-fatal
+  } finally {
+    loadingCoverageTemplates.value = false;
+  }
+}
 
 const catForm = ref<DocumentCategoryForm>({
   name: "",
@@ -743,6 +784,7 @@ async function loadTemplates() {
 }
 
 onMounted(loadAll);
+onMounted(fetchCoverageTemplates);
 
 // ─── Template actions ─────────────────────────────────────────────────────────
 function openUploadWizard() {
@@ -776,6 +818,7 @@ function openEditTemplate(tpl: DocumentTemplate) {
     show_named_insured: tpl.show_named_insured,
     is_active: tpl.is_active,
     template_purpose: tpl.template_purpose ?? null,
+    coverage_template_id: tpl.coverage_template_id ?? null,
   };
   showEditDialog.value = true;
 }

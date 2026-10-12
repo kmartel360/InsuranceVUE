@@ -106,12 +106,6 @@ class HomeOfficeSettingsAdminView(SecureAdminMixin, ModelView):
     form_excluded_columns = ('user',)
 
 
-class CommercialCoverageAdminView(SecureAdminMixin, ModelView):
-    column_list = ('id', 'policy_id', 'description_of_operations', 'insurance_company_id')
-    column_searchable_list = ('description_of_operations',)
-    form_excluded_columns = ('policy', 'insurance_company_rel')
-
-
 class ClientDocumentAdminView(SecureAdminMixin, ModelView):
     column_list = ('id', 'client_customer_code', 'policy_id', 'filename', 'certificate_holder_name', 'created_at')
     column_searchable_list = ('filename', 'original_filename', 'certificate_holder_name', 'client_customer_code')
@@ -202,7 +196,6 @@ def init_admin(app, admin_ext, db):
     secure_admin.add_view(PolicyEventAdminView(app_models.PolicyEvent, db.session, category='Core'))
     # TodoItem removed — replaced by ClientActivity
     secure_admin.add_view(ClientDocumentAdminView(app_models.ClientDocument, db.session, category='Core'))
-    secure_admin.add_view(CommercialCoverageAdminView(app_models.CommercialCoverage, db.session, category='Core'))
 
     # Reference
     secure_admin.add_view(InsuranceCompanyAdminView(app_models.InsuranceCompany, db.session, category='Reference'))

@@ -208,6 +208,7 @@ class PolicySchema(ma.SQLAlchemySchema):
     has_commercial_coverage = fields.Method('get_has_commercial_coverage', dump_only=True)
     has_auto_coverage = fields.Method('get_has_auto_coverage', dump_only=True)
     lob_coverage_type = fields.Method('get_lob_coverage_type', dump_only=True)
+    coverage_template_id = fields.Method('get_coverage_template_id', dump_only=True)
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
 
@@ -219,7 +220,6 @@ class PolicySchema(ma.SQLAlchemySchema):
     billing_type = ma.auto_field()
 
     auto_policy_id = ma.auto_field(dump_only=True)
-    commercial_application_id = fields.Method('get_commercial_application_id', dump_only=True)
 
     # Optional nested events - only included when explicitly requested
     events = fields.Nested('PolicyEventSchema', many=True, dump_only=True)
@@ -280,11 +280,12 @@ class PolicySchema(ma.SQLAlchemySchema):
             return obj.line_of_business_rel.coverage_type
         return None
 
-    def get_commercial_application_id(self, obj):
-        """Id of the linked CommercialApplication (new module), or None if this
-        policy only has the legacy flat CommercialCoverage."""
-        app = getattr(obj, 'commercial_application', None)
-        return app.id if app else None
+    def get_coverage_template_id(self, obj):
+        """Explicit CoverageTemplate assigned to the policy's LOB, if any. Takes
+        priority over lob_coverage_type/name-matching in frontend routing."""
+        if obj.line_of_business_rel:
+            return obj.line_of_business_rel.coverage_template_id
+        return None
 
 
 class PolicyEventSchema(ma.SQLAlchemySchema):
@@ -346,6 +347,11 @@ class LineOfBusinessSchema(ma.SQLAlchemySchema):
     is_active = ma.auto_field()
     business_segment = ma.auto_field(required=False, allow_none=True)
     coverage_type = ma.auto_field(required=False, allow_none=True)
+    coverage_template_id = ma.auto_field(required=False, allow_none=True)
+    coverage_template_name = fields.Method('get_coverage_template_name', dump_only=True)
+
+    def get_coverage_template_name(self, obj):
+        return obj.coverage_template.name if obj.coverage_template else None
 
 
 # Backward-compat alias
@@ -778,34 +784,6 @@ class SystemSettingsSchema(ma.SQLAlchemySchema):
     category = ma.auto_field(required=True, validate=validate.Length(min=1, max=50))
     description = ma.auto_field()
     is_editable = ma.auto_field()
-    created_at = ma.auto_field(dump_only=True)
-    updated_at = ma.auto_field(dump_only=True)
-
-
-class CommercialCoverageSchema(ma.SQLAlchemySchema):
-    """Schema for CommercialCoverage model - commercial policy coverage details"""
-    class Meta:
-        model = models.CommercialCoverage
-        load_instance = True
-
-    id = ma.auto_field(dump_only=True)
-    policy_id = ma.auto_field(required=True)
-    liability_data = fields.Raw()  # JSON field - general_aggregate, each_occurrence, etc.
-    property_data = fields.Raw()  # JSON field - property coverage amounts
-    additional_coverages = fields.Raw()  # JSON field - checkboxes and deductibles
-    custom_coverages = fields.Raw()  # JSON field - user-defined coverages
-    automobile_liability_data = fields.Raw()  # JSON field - automobile liability section
-    location_data = fields.Raw()  # JSON field - location & premises details
-    multi_peril_data = fields.Raw()  # JSON field - multi-peril coverage section
-    business_interruption_data = fields.Raw()  # JSON field - business interruption coverage section
-    equipment_breakdown_data = fields.Raw()  # JSON field - equipment breakdown coverage section
-    crime_data = fields.Raw()  # JSON field - crime coverage section
-    cyber_data = fields.Raw()  # JSON field - cyber coverage section
-    legal_data = fields.Raw()  # JSON field - legal expense coverage section
-    business_information_data = fields.Raw()  # JSON field - business profile
-    operations_data = fields.Raw()  # JSON field - operations & revenue details
-    description_of_operations = ma.auto_field()
-    insurance_company_id = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
 
@@ -1282,41 +1260,6 @@ class TemplateSectionSchema(ma.SQLAlchemySchema):
         ).first() is not None
 
 
-class CoverageTypeSchema(ma.SQLAlchemySchema):
-    """Schema for coverage configurations"""
-    class Meta:
-        model = models.CoverageType
-        load_instance = True
-    
-    id = ma.auto_field(dump_only=True)
-    code = ma.auto_field(required=True, validate=validate.Length(min=1, max=100))
-    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
-    description = ma.auto_field()
-    category = ma.auto_field(validate=validate.OneOf(['property', 'liability', 'crime', 'cyber']))
-    section_ids = fields.Raw()  # JSON array of component IDs
-    section_order = fields.Raw()  # JSON array for ordering
-    placeholder_map = fields.Raw()  # JSON object
-    is_standalone = ma.auto_field()
-    requires_coverages = fields.Raw()  # JSON array of coverage codes
-    conflicts_with = fields.Raw()  # JSON array of coverage codes
-    icon = ma.auto_field()
-    order_priority = ma.auto_field()
-    is_active = ma.auto_field()
-    created_at = ma.auto_field(dump_only=True)
-    
-    # Calculated fields
-    dependency_info = fields.Method('get_dependency_info', dump_only=True)
-    
-    def get_dependency_info(self, obj):
-        """Return coverage dependency information"""
-        return {
-            'is_standalone': obj.is_standalone or False,
-            'requires': obj.requires_coverages or [],
-            'conflicts_with': obj.conflicts_with or [],
-            'can_be_standalone': obj.is_standalone or not (obj.requires_coverages or [])
-        }
-
-
 class CoverageTemplateSchema(ma.SQLAlchemySchema):
     """Schema for coverage template configurations (hand-built coverage pages per line of business)"""
     class Meta:
@@ -1346,7 +1289,6 @@ class CoverageTemplateSchema(ma.SQLAlchemySchema):
     
     # Calculated fields with wizard step details
     step_details = fields.Method('get_step_details', dump_only=True)
-    coverage_details = fields.Method('get_coverage_details', dump_only=True)
     wizard_summary = fields.Method('get_wizard_summary', dump_only=True)
     
     def get_step_details(self, obj):
@@ -1376,24 +1318,6 @@ class CoverageTemplateSchema(ma.SQLAlchemySchema):
             'is_optional': s.id in (obj.optional_components or []),
             'order_priority': s.order_priority
         } for s in steps]
-    
-    def get_coverage_details(self, obj):
-        """Return detailed information about available coverages"""
-        # Handle None, empty list, or empty array
-        coverages_list = obj.available_coverages
-        if coverages_list is None or (isinstance(coverages_list, (list, tuple)) and len(coverages_list) == 0):
-            return []
-        
-        coverages = models.CoverageType.query.filter(
-            models.CoverageType.code.in_(coverages_list)
-        ).all()
-        
-        return [{
-            'code': c.code,
-            'name': c.name,
-            'is_default': c.code in (obj.default_coverages or []),
-            'is_standalone': c.is_standalone or False
-        } for c in coverages]
     
     def get_wizard_summary(self, obj):
         """Return summary of wizard configuration"""
@@ -1429,14 +1353,6 @@ class FormComponentListSchema(Schema):
 class TemplateSectionListSchema(Schema):
     """Response schema for list of template sections"""
     steps = fields.List(fields.Nested(TemplateSectionSchema))
-    total = fields.Integer()
-    page = fields.Integer()
-    limit = fields.Integer()
-
-
-class CoverageTypeListSchema(Schema):
-    """Response schema for list of coverage types"""
-    coverages = fields.List(fields.Nested(CoverageTypeSchema))
     total = fields.Integer()
     page = fields.Integer()
     limit = fields.Integer()
@@ -2103,6 +2019,7 @@ class TemplateUpdateSchema(Schema):
     show_named_insured       = fields.Bool()
     policy_type              = fields.Str(allow_none=True)
     template_purpose         = fields.Str(allow_none=True)
+    coverage_template_id     = fields.Integer(allow_none=True)
 
 
 class FieldMappingsSchema(Schema):

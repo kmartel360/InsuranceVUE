@@ -18,7 +18,6 @@ def _serialize_coverage(c, include_locations=False):
         "id": c.id,
         "policy_id": c.policy_id,
         "client_customer_code": c.client_customer_code,
-        "commercial_application_id": c.commercial_application_id,
         "application_type_id": c.application_type_id,
         "status": c.status,
         "insurance_company_id": c.insurance_company_id,
@@ -60,7 +59,6 @@ def create_coverage():
     c = models.CommercialPolicyCoverage(
         policy_id=data.get("policy_id"),
         client_customer_code=data.get("client_customer_code"),
-        commercial_application_id=data.get("commercial_application_id"),
         status=data.get("status", "draft"),
         insurance_company_id=data.get("insurance_company_id"),
     )
@@ -90,7 +88,7 @@ def update_coverage(coverage_id):
     data = request.get_json() or {}
     if "version" in data:
         check_version(c, data["version"])
-    fields = ("policy_id", "client_customer_code", "commercial_application_id", "status",
+    fields = ("policy_id", "client_customer_code", "status",
               "insurance_company_id", "application_type_id", "coverage_data") + BUSINESS_PROFILE_FIELDS
     for f in fields:
         if f in data:

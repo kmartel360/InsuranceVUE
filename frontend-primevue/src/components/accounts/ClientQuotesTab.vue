@@ -44,6 +44,12 @@ function onCoverageV2(q: Policy) {
 }
 
 async function onCoverage(q: Policy) {
+  // An explicit CoverageTemplate assigned to the LOB (Admin > Lines of Business)
+  // always wins — it overrides the auto/home/commercial keyword heuristics below.
+  if (q.coverage_template_id) {
+    onCoverageV2(q);
+    return;
+  }
   // lob_coverage_type is authoritative; fall back to name-matching for LOBs without it set
   const lobName = (q.line_of_business ?? "").toLowerCase();
   const isAuto =
@@ -81,23 +87,10 @@ async function onCoverage(q: Policy) {
     router.push({ path: `/home-policy/${q.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
     return;
   }
-  const isCommercial =
-    q.lob_coverage_type === "commercial" ||
-    lobName.includes("commercial") ||
-    lobName.includes("liability");
-  if (isCommercial) {
-    // Brand-new quotes with no coverage data yet still go to the intake wizard
-    // first. Everything else now goes to the v2 schema-driven coverage page.
-    if (!q.has_commercial_coverage || q.commercial_application_id) {
-      tabStore.pendingNewTab = true;
-      router.push({ path: `/commercial-application/policy/${q.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
-      return;
-    }
-    onCoverageV2(q);
-    return;
-  }
-  // Fallback for LOBs that don't match auto/home/commercial keyword heuristics.
-  openCoverageTab({ name: "commercial-coverage", params: { policyId: q.id } });
+  // Everything else (commercial LOBs and any unmatched LOB) goes to the v2
+  // schema-driven coverage page — the legacy flat coverage page and intake
+  // wizard have been removed.
+  onCoverageV2(q);
 }
 
 function onEditQuote(q: Policy) {

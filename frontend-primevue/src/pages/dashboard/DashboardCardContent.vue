@@ -681,64 +681,6 @@
       </Card>
     </template>
 
-    <!-- ── Commercial Applications ───────────────────────────────────────────── -->
-    <template v-else-if="cardId === 'commercial-apps'">
-      <Card class="dashboard-card">
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >Commercial Apps</span
-          >
-        </template>
-        <template #content>
-          <PageLoadState
-            :loading="ctx.loadingCommercialApps"
-            :error="ctx.commercialAppsError"
-            :on-retry="ctx.loadCommercialApps"
-          >
-            <div
-              v-if="ctx.commercialApps.length === 0"
-              class="text-sm text-surface-500 py-4 text-center"
-            >
-              No applications
-            </div>
-            <div v-else class="space-y-2">
-              <div
-                v-for="app in ctx.commercialApps"
-                :key="app.id"
-                class="flex items-center justify-between gap-2 py-1.5 border-b border-surface-100 last:border-0"
-              >
-                <div class="min-w-0">
-                  <RouterLink
-                    :to="`/accounts/${app.client_customer_code}`"
-                    class="text-sm font-semibold text-primary hover:underline truncate block"
-                  >
-                    {{ app.client_name || app.client_customer_code }}
-                  </RouterLink>
-                  <p class="text-xs text-surface-500 m-0">{{ app.application_type }}</p>
-                </div>
-                <div class="text-right shrink-0">
-                  <Tag
-                    :value="app.status"
-                    :severity="ctx.appStatusSeverity(app.status)"
-                    class="text-xs"
-                  />
-                  <p v-if="app.updated_at" class="text-xs text-surface-400 m-0 mt-0.5">
-                    {{ ctx.formatDate(app.updated_at) }}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <RouterLink
-              to="/commercial-applications"
-              class="text-xs text-primary hover:underline mt-3 block"
-            >
-              View all applications →
-            </RouterLink>
-          </PageLoadState>
-        </template>
-      </Card>
-    </template>
-
     <!-- ── Quick Actions ─────────────────────────────────────────────────────── -->
     <template v-else-if="cardId === 'quick-actions'">
       <Card class="dashboard-card">
@@ -801,7 +743,6 @@ import type {
   LobBreakdownItem,
   TopCompanyItem,
   YtdEarnings,
-  CommercialApp,
   RenewalPipelineSummary,
   RenewalPipelineStatus,
   CommissionTrendPoint,
@@ -827,7 +768,6 @@ interface DashboardContext {
     totalActiveCommission: number;
     activePolicyCount: number;
   };
-  commercialApps: CommercialApp[];
   renewalPipeline: RenewalPipelineSummary | null;
   commissionTrend: CommissionTrendPoint[];
   cardStatsError: string | null;
@@ -838,7 +778,6 @@ interface DashboardContext {
   overdueActivitiesError: string | null;
   policySummaryError: string | null;
   ytdError: string | null;
-  commercialAppsError: string | null;
   renewalPipelineError: string | null;
   kpiCards: Array<{
     label: string;
@@ -865,7 +804,6 @@ interface DashboardContext {
   loadingOverdueActivities: boolean;
   loadingPolicySummary: boolean;
   loadingYtd: boolean;
-  loadingCommercialApps: boolean;
   loadingRenewalPipeline: boolean;
   loadingCommissionTrend: boolean;
   showAddClientDialog: boolean;
@@ -884,7 +822,6 @@ interface DashboardContext {
   loadOverdueActivities: () => Promise<void>;
   loadPolicySummary: () => Promise<void>;
   loadYtdEarnings: () => Promise<void>;
-  loadCommercialApps: () => Promise<void>;
   loadRenewalPipeline: () => Promise<void>;
   fmt: (value: number | null | undefined) => string;
   fmtDash: (value: number | null | undefined) => string;
@@ -893,7 +830,6 @@ interface DashboardContext {
   isOverdue: (value: string | null | undefined) => boolean;
   ytdDelta: (curr: number, prev: number) => string;
   ytdDeltaClass: (curr: number, prev: number) => string;
-  appStatusSeverity: (status: string) => "success" | "warn" | "danger" | "info" | "secondary";
   renewalStatusSeverity: (status: string) => "secondary" | "info" | "warn" | "success" | "danger";
   currentYear: number;
   renewalStatusLabel: Record<string, string>;

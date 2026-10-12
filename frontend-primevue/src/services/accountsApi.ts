@@ -206,6 +206,9 @@ export interface Policy {
   insurance_company: string | null;
   insurance_company_id: number | null;
   lob_coverage_type: string | null;
+  // Explicit CoverageTemplate assigned to this policy's LOB — if set, routing
+  // should go straight to the v2 commercial coverage page regardless of auto/home keyword matching.
+  coverage_template_id: number | null;
   start_date: string | null;
   expiry_date: string | null;
   is_renewal: boolean;
@@ -227,7 +230,6 @@ export interface Policy {
   updated_at: string | null;
   version: number;
   auto_policy_id?: number | null;
-  commercial_application_id?: number | null;
   has_commercial_coverage?: boolean;
 }
 

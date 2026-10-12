@@ -48,6 +48,8 @@ export interface TemplateUploadMetadata {
   show_named_insured?: boolean;
   /** Explicit hook for code that looks up "the" template for a system purpose (e.g. 'policy_change_letter') */
   template_purpose?: string | null;
+  /** Scopes the field-mapping picker to this CoverageTemplate's assigned components */
+  coverage_template_id?: number | null;
 }
 
 export interface TemplateUpdatePayload {
@@ -61,6 +63,7 @@ export interface TemplateUpdatePayload {
   show_named_insured?: boolean;
   is_active?: boolean;
   template_purpose?: string | null;
+  coverage_template_id?: number | null;
 }
 
 export interface DocumentTemplate {
@@ -83,6 +86,8 @@ export interface DocumentTemplate {
   template_type: "docx" | "pdf_form";
   /** Explicit hook for code that looks up "the" template for a system purpose (e.g. 'policy_change_letter') */
   template_purpose?: string | null;
+  /** CoverageTemplate this document is scoped to, if any — narrows the field-mapping picker */
+  coverage_template_id?: number | null;
   field_count?: number;
   generation_count?: number;
   last_generated_at?: string | null;
@@ -174,6 +179,7 @@ export const templateApi = {
     form.append("show_named_insured", String(metadata.show_named_insured ?? false));
     if (metadata.policy_type) form.append("policy_type", metadata.policy_type);
     if (metadata.template_purpose) form.append("template_purpose", metadata.template_purpose);
+    if (metadata.coverage_template_id) form.append("coverage_template_id", String(metadata.coverage_template_id));
     const res = await api.post("/document-templates/upload", form, {
       headers: { "Content-Type": "multipart/form-data" },
     });
@@ -206,18 +212,24 @@ export const templateApi = {
   },
 
   /**
-   * Get all available source tables for field mapping.
+   * Get all available source tables for field mapping. Pass the DocumentTemplate's
+   * id to scope the commercial sources to its assigned CoverageTemplate, if any.
    */
-  async getAvailableTables(): Promise<TableInfo[]> {
-    const res = await api.get("/template-fields/available-tables");
+  async getAvailableTables(documentTemplateId?: number): Promise<TableInfo[]> {
+    const res = await api.get("/template-fields/available-tables", {
+      params: documentTemplateId ? { document_template_id: documentTemplateId } : {},
+    });
     return (res.data as any).tables as TableInfo[];
   },
 
   /**
-   * Get fields for a specific source table.
+   * Get fields for a specific source table. Pass the DocumentTemplate's id to scope
+   * 'commercial_policy_coverage' fields to its assigned CoverageTemplate, if any.
    */
-  async getTableFields(tableName: string): Promise<FieldInfo[]> {
-    const res = await api.get(`/template-fields/table/${tableName}/fields`);
+  async getTableFields(tableName: string, documentTemplateId?: number): Promise<FieldInfo[]> {
+    const res = await api.get(`/template-fields/table/${tableName}/fields`, {
+      params: documentTemplateId ? { document_template_id: documentTemplateId } : {},
+    });
     return (res.data as any).fields as FieldInfo[];
   },
 

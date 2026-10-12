@@ -612,7 +612,7 @@ async function loadData(id: number) {
   loading.value = true;
   error.value = "";
   try {
-    const [tpl, tables] = await Promise.all([templateApi.get(id), templateApi.getAvailableTables()]);
+    const [tpl, tables] = await Promise.all([templateApi.get(id), templateApi.getAvailableTables(id)]);
     template.value = tpl;
     availableTables.value = tables;
 
@@ -634,7 +634,7 @@ async function loadData(id: number) {
 async function loadTableFields(tableName: string) {
   if (!tableName || tableFieldsCache.value[tableName]) return;
   try {
-    const fields = await templateApi.getTableFields(tableName);
+    const fields = await templateApi.getTableFields(tableName, templateId.value);
     tableFieldsCache.value = { ...tableFieldsCache.value, [tableName]: fields };
   } catch {
     // non-fatal

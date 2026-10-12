@@ -22,6 +22,10 @@ class LineOfBusiness(db.Model):
     business_segment = db.Column(db.String(20), nullable=True)  # 'personal' | 'commercial'
     # Which coverage form applies: 'auto', 'commercial', or NULL (none/generic)
     coverage_type = db.Column(db.String(20), nullable=True)  # 'auto' | 'commercial' | None
+    # Explicit admin-built CoverageTemplate override for this LOB. Takes priority over
+    # coverage_type/name-matching in resolve_coverage_template() and frontend routing.
+    coverage_template_id = db.Column(db.Integer, db.ForeignKey("coverage_templates.id", ondelete="SET NULL"), nullable=True)
+    coverage_template = db.relationship("CoverageTemplate", foreign_keys=[coverage_template_id])
 
     def __repr__(self):
         return f"<LineOfBusiness {self.name}>"
@@ -889,15 +893,6 @@ class Policy(db.Model):
         "PolicyEvent", backref="policy", foreign_keys="PolicyEvent.policy_id", cascade="all, delete-orphan"
     )
 
-    # One-to-one relationship for commercial coverages associated with this policy
-    commercial_coverage = db.relationship(
-        "CommercialCoverage",
-        uselist=False,
-        backref="policy",
-        foreign_keys="CommercialCoverage.policy_id",
-        cascade="all, delete-orphan",
-    )
-
     # One-to-one relationship for auto coverages associated with this policy
     auto_coverage = db.relationship(
         "AutoCoverage",
@@ -909,11 +904,11 @@ class Policy(db.Model):
 
     @property
     def has_commercial_coverage(self):
-        """Check if this policy has commercial coverage attached"""
+        """Check if this policy has a v2 CommercialPolicyCoverage record attached"""
         # Use scalar subquery for efficiency (avoids loading the entire relationship)
-        from sqlalchemy import exists, select
+        from sqlalchemy import exists
         return db.session.query(
-            exists().where(CommercialCoverage.policy_id == self.id)
+            exists().where(CommercialPolicyCoverage.policy_id == self.id)
         ).scalar() or False
 
     @property
@@ -1234,48 +1229,6 @@ class EarningsAdjustment(db.Model):
         return f"<EarningsAdjustment {self.payment_month} {self.amount}>"
 
 
-# Commercial coverage information tied to a specific Term (policy term)
-class CommercialCoverage(db.Model):
-    __tablename__ = "commercial_coverage"
-    id = db.Column(db.Integer, primary_key=True)
-    policy_id = db.Column(db.Integer, db.ForeignKey("policy.id"), nullable=False)
-
-    # Legacy alias for backwards compatibility
-    @property
-    def term_id(self):
-        return self.policy_id
-
-    @term_id.setter
-    def term_id(self, value):
-        self.policy_id = value
-
-    # JSON storage for structured coverage data (primary storage)
-    liability_data = db.Column(db.JSON, nullable=True)  # general_aggregate, each_occurrence, etc.
-    property_data = db.Column(db.JSON, nullable=True)   # building/contents/condo/EDP/sign floater coverage amounts
-    additional_coverages = db.Column(db.JSON, nullable=True)  # checkboxes and deductibles
-    custom_coverages = db.Column(db.JSON, nullable=True)  # user-defined custom coverages
-    automobile_liability_data = db.Column(db.JSON, nullable=True)  # automobile liability section
-    location_data = db.Column(db.JSON, nullable=True)  # location & premises details (construction, protection, occupancy, renovations)
-    multi_peril_data = db.Column(db.JSON, nullable=True)  # multi-peril coverage section
-    business_interruption_data = db.Column(db.JSON, nullable=True)  # business interruption coverage section
-    equipment_breakdown_data = db.Column(db.JSON, nullable=True)  # equipment breakdown coverage section
-    crime_data = db.Column(db.JSON, nullable=True)  # crime coverage section
-    cyber_data = db.Column(db.JSON, nullable=True)  # cyber coverage section
-    legal_data = db.Column(db.JSON, nullable=True)  # legal expense coverage section
-    business_information_data = db.Column(db.JSON, nullable=True)  # business profile (website, principal owners, credit check consent)
-    operations_data = db.Column(db.JSON, nullable=True)  # operations & revenue details
-
-    # Required fields
-    description_of_operations = db.Column(db.String(512))
-
-    # Foreign key to insurance company table (improved referential integrity)
-    insurance_company_id = db.Column(db.Integer, db.ForeignKey("insurance_company.id"), nullable=True)
-    insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
-
-    created_at = db.Column(db.Date, default=date.today)
-    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
-
-
 class CommercialPolicyCoverage(db.Model):
     """Standalone v2 commercial coverage record (richer successor to CommercialCoverage).
 
@@ -1293,7 +1246,6 @@ class CommercialPolicyCoverage(db.Model):
     # nullable stub until the Future/Integration phase, mirrors AutoPolicy.linked_policy_id
     policy_id = db.Column(db.Integer, db.ForeignKey("policy.id", ondelete="SET NULL"), nullable=True, unique=True, index=True)
     client_customer_code = db.Column(db.String(6), nullable=True)
-    commercial_application_id = db.Column(db.Integer, db.ForeignKey("commercial_applications.id", ondelete="SET NULL"), nullable=True)
     status = db.Column(db.String(20), nullable=False, default="draft")  # draft | confirmed
 
     # The CoverageTemplate whose section_config.steps defines this record's standard
@@ -1331,7 +1283,6 @@ class CommercialPolicyCoverage(db.Model):
     insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
 
     policy = db.relationship("Policy", backref=db.backref("policy_coverage_v2", uselist=False))
-    commercial_application = db.relationship("CommercialApplication", foreign_keys=[commercial_application_id])
     application_type = db.relationship("CoverageTemplate", foreign_keys=[application_type_id])
 
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
@@ -2076,6 +2027,14 @@ class DocumentTemplate(db.Model):
     # e.g. 'auto', 'home', 'commercial' (case-insensitive substring match against line_of_business)
     # NULL = no filter, show all policies
     policy_type = db.Column(db.String(50), nullable=True)
+
+    # Explicit assignment to a single CoverageTemplate — when set, the field-mapping
+    # picker scopes the v2 commercial coverage field list to only this template's
+    # assigned components (instead of every FormComponent in the builder), and hides
+    # the legacy commercial_coverage/commercial_application sources entirely.
+    # NULL = unscoped (plain client document, sees everything, back-compat default).
+    coverage_template_id = db.Column(db.Integer, db.ForeignKey("coverage_templates.id", ondelete="SET NULL"), nullable=True)
+    coverage_template = db.relationship("CoverageTemplate", foreign_keys=[coverage_template_id])
     
     # Metadata
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
@@ -2512,45 +2471,6 @@ class TemplateSectionComponents(db.Model):
     # Serialization: Use TemplateSectionComponentsSchema from app.api.schemas
 
 
-class CoverageType(db.Model):
-    """
-    Available coverage sections (composed of form components).
-    Phase 1 of Modular Document System.
-    """
-    __tablename__ = "commapp_coverage_types"
-    
-    id = db.Column(db.Integer, primary_key=True)
-    code = db.Column(db.String(100), unique=True, nullable=False, index=True)
-    name = db.Column(db.String(200), nullable=False)
-    description = db.Column(db.Text)
-    category = db.Column(db.String(100), index=True)  # 'property', 'liability', 'crime', 'cyber'
-    
-    # Section composition (sections linked via similar pattern)
-    section_ids = db.Column(db.JSON)  # List of section IDs
-    section_order = db.Column(db.JSON)  # Custom ordering
-    
-    # Template placeholder mapping
-    placeholder_map = db.Column(db.JSON)
-    
-    # Business rules
-    is_standalone = db.Column(db.Boolean, default=False)
-    requires_coverages = db.Column(db.JSON)  # List of coverage codes required first
-    conflicts_with = db.Column(db.JSON)  # List of coverage codes that conflict
-    
-    # UI
-    icon = db.Column(db.String(50))
-    order_priority = db.Column(db.Integer, default=100)
-    
-    # Status
-    is_active = db.Column(db.Boolean, default=True, index=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    
-    def __repr__(self):
-        return f"<CoverageType {self.id} '{self.code}'>"
-    
-    # Serialization: Use CoverageTypeSchema from app.api.schemas
-
-
 class CoverageTemplate(db.Model):
     """
     A hand-built, admin-controlled coverage page template for a line of business.
@@ -2598,99 +2518,6 @@ class CoverageTemplate(db.Model):
         return f"<CoverageTemplate {self.id} '{self.code}'>"
     
     # Serialization: Use CoverageTemplateSchema from app.api.schemas
-
-
-class CommercialApplication(db.Model):
-    """Commercial insurance application with wizard-based data entry."""
-    __tablename__ = "commercial_applications"
-    
-    id = db.Column(db.Integer, primary_key=True)
-    client_customer_code = db.Column(
-        db.String(6), 
-        db.ForeignKey("account.customer_code"), 
-        nullable=False,
-        index=True
-    )
-
-    # Link to the quote/policy this application IS (1:1) — every new application
-    # gets one immediately on creation, mirroring HomePolicyDetail.policy_id.
-    # Nullable only for pre-existing rows that predate this column.
-    policy_id = db.Column(
-        db.Integer,
-        db.ForeignKey("policy.id", ondelete="CASCADE"),
-        nullable=True,
-        unique=True,
-        index=True,
-    )
-    
-    # Application metadata (LEGACY - kept for backward compatibility)
-    application_type = db.Column(db.String(50), nullable=False, index=True)
-    # Types: 'contractor_no_location', 'contractor_with_location', 'business_services'
-    
-    # NEW: Modular system references (Phase 1)
-    application_type_id = db.Column(db.Integer, db.ForeignKey("coverage_templates.id"), nullable=True, index=True)
-    template_id = db.Column(db.Integer, db.ForeignKey("commapp_document_templates.id"), nullable=True)
-    
-    # NEW: Track which components/coverages user actually filled
-    enabled_components = db.Column(db.JSON)  # List of component codes user completed
-    enabled_coverages = db.Column(db.JSON)  # List of coverage codes user selected
-    
-    status = db.Column(db.String(20), default='draft', index=True)
-    # Status: 'draft', 'completed', 'submitted', 'bound'
-    
-    # All form data stored as JSON for flexibility (150-200 fields)
-    form_data = db.Column(db.JSON, nullable=False, default=dict)
-    
-    # Generated document reference
-    generated_document_id = db.Column(
-        db.Integer, 
-        db.ForeignKey("documents.id"), 
-        nullable=True
-    )
-    
-    # Audit fields
-    created_by = db.Column(db.String(100))
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    submitted_at = db.Column(db.DateTime, nullable=True)
-    
-    # Relationships
-    client = db.relationship("Account", backref=sa_backref("commercial_applications", passive_deletes=True))
-    policy = db.relationship("Policy", backref=db.backref("commercial_application", uselist=False, cascade="all, delete-orphan"))
-    document = db.relationship("Document", foreign_keys=[generated_document_id])
-    app_type = db.relationship("CoverageTemplate", foreign_keys=[application_type_id], backref="applications")
-    template = db.relationship("CommAppDocumentTemplate", foreign_keys=[template_id])
-    
-    def __repr__(self):
-        return f"<CommercialApplication {self.id} {self.client_customer_code} {self.application_type} {self.status}>"
-    
-    def to_dict(self, include_form_data=True, include_document=False):
-        """Serialize to dictionary."""
-        data = {
-            'id': self.id,
-            'client_customer_code': self.client_customer_code,
-            'client_name': self.client.name if self.client else None,
-            'policy_id': self.policy_id,
-            'application_type': self.application_type,
-            'application_type_id': self.application_type_id,
-            'template_id': self.template_id,
-            'enabled_components': self.enabled_components,
-            'enabled_coverages': self.enabled_coverages,
-            'status': self.status,
-            'generated_document_id': self.generated_document_id,
-            'created_by': self.created_by,
-            'created_at': self.created_at.isoformat() if self.created_at else None,
-            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
-            'submitted_at': self.submitted_at.isoformat() if self.submitted_at else None,
-        }
-        
-        if include_form_data:
-            data['form_data'] = self.form_data or {}
-        
-        if include_document and self.document:
-            data['document'] = self.document.to_dict(include_metadata=True)
-        
-        return data
 
 
 # =============================================================================

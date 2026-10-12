@@ -30,6 +30,14 @@ _template_update_schema = TemplateUpdateSchema()
 _field_mappings_schema  = FieldMappingsSchema()
 
 
+def _resolve_coverage_template_id(document_template_id):
+    """Look up the coverage_template_id assigned to a DocumentTemplate, if any."""
+    if not document_template_id:
+        return None
+    template = DocumentTemplate.query.get(document_template_id)
+    return template.coverage_template_id if template else None
+
+
 document_template_bp = Blueprint('document_template', __name__, url_prefix='/api')
 
 
@@ -137,6 +145,7 @@ def list_templates():
                 'show_named_insured': template.show_named_insured,
                 'template_type': getattr(template, 'template_type', 'docx'),
                 'template_purpose': template.template_purpose,
+                'coverage_template_id': template.coverage_template_id,
                 'version': template.version,
                 'field_count': field_count,
                 'extracted_variables': extracted_vars,
@@ -214,6 +223,7 @@ def upload_template():
             'show_certificate_holder': request.form.get('show_certificate_holder', 'false').lower() == 'true',
             'show_named_insured': request.form.get('show_named_insured', 'false').lower() == 'true',
             'template_purpose': request.form.get('template_purpose') or None,
+            'coverage_template_id': request.form.get('coverage_template_id', type=int) or None,
             'uploaded_by': g.current_user.email if hasattr(g, 'current_user') else None
         }
         
@@ -317,6 +327,7 @@ def get_template(template_id):
             'show_named_insured': template.show_named_insured,
             'template_type': getattr(template, 'template_type', 'docx'),
             'template_purpose': template.template_purpose,
+            'coverage_template_id': template.coverage_template_id,
             'version': template.version,
             'created_at': template.created_at.isoformat() if template.created_at else None,
             'updated_at': template.updated_at.isoformat() if template.updated_at else None,
@@ -372,6 +383,8 @@ def update_template(template_id):
             template.policy_type = data['policy_type'] or None
         if 'template_purpose' in data:
             template.template_purpose = data['template_purpose'] or None
+        if 'coverage_template_id' in data:
+            template.coverage_template_id = data['coverage_template_id'] or None
 
         template.version += 1
         db.session.commit()
@@ -386,6 +399,7 @@ def update_template(template_id):
                 'is_active': template.is_active,
                 'requires_policy': template.requires_policy,
                 'template_purpose': template.template_purpose,
+                'coverage_template_id': template.coverage_template_id,
                 'version': template.version,
             }
         }), 200
@@ -492,12 +506,17 @@ def update_field_mappings(template_id):
 
 @document_template_bp.route('/template-fields/available-tables', methods=['GET', 'OPTIONS'])
 def get_available_tables():
-    """Get list of available database tables for field mapping."""
+    """Get list of available database tables for field mapping.
+
+    Optional ?document_template_id=<id> scopes the commercial sources to that
+    template's assigned CoverageTemplate (see DocumentTemplate.coverage_template_id).
+    """
     if request.method == 'OPTIONS':
         return '', 200
     
     try:
-        tables = FieldResolver.get_available_tables()
+        coverage_template_id = _resolve_coverage_template_id(request.args.get('document_template_id', type=int))
+        tables = FieldResolver.get_available_tables(coverage_template_id=coverage_template_id)
         return jsonify({'tables': tables}), 200
     except Exception as e:
         return jsonify({'error': 'An unexpected error occurred'}), 500
@@ -505,12 +524,17 @@ def get_available_tables():
 
 @document_template_bp.route('/template-fields/table/<string:table_name>/fields', methods=['GET', 'OPTIONS'])
 def get_table_fields(table_name):
-    """Get list of fields for a specific table."""
+    """Get list of fields for a specific table.
+
+    Optional ?document_template_id=<id> scopes 'commercial_policy_coverage' fields
+    to that template's assigned CoverageTemplate's components.
+    """
     if request.method == 'OPTIONS':
         return '', 200
     
     try:
-        fields = FieldResolver.get_table_fields(table_name)
+        coverage_template_id = _resolve_coverage_template_id(request.args.get('document_template_id', type=int))
+        fields = FieldResolver.get_table_fields(table_name, coverage_template_id=coverage_template_id)
         return jsonify({'fields': fields}), 200
     except ValueError as e:
         return jsonify({'error': str(e)}), 404

@@ -19,15 +19,6 @@
               @click="openSpecialtyDialog"
             />
             <Button
-              v-if="coverage.commercial_application_id"
-              label="Pull from Application"
-              icon="pi pi-file-import"
-              severity="secondary"
-              outlined
-              :loading="pulling"
-              @click="pullFromApplication"
-            />
-            <Button
               label="Make a Change"
               icon="pi pi-history"
               severity="secondary"
@@ -135,45 +126,6 @@
       </div>
     </div>
 
-    <Dialog
-      v-model:visible="showMappingResult"
-      header="Pull from Application — Summary"
-      :style="{ width: '650px' }"
-      modal
-    >
-      <div class="space-y-4">
-        <div>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >Mapped ({{ mappingResult?.mapped.length ?? 0 }})</span
-          >
-          <ul class="mt-2 max-h-56 overflow-y-auto divide-y divide-surface-200">
-            <li
-              v-for="(entry, i) in mappingResult?.mapped ?? []"
-              :key="`mapped-${i}`"
-              class="py-1.5 flex items-center justify-between gap-3"
-            >
-              <span class="text-sm text-surface-700">{{ entry.section }} — {{ entry.field }}</span>
-              <span class="text-sm font-semibold text-surface-900">{{ entry.value }}</span>
-            </li>
-          </ul>
-        </div>
-        <div>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >Left as Default ({{ mappingResult?.left_default.length ?? 0 }})</span
-          >
-          <ul class="mt-2 max-h-56 overflow-y-auto divide-y divide-surface-200">
-            <li v-for="(entry, i) in mappingResult?.left_default ?? []" :key="`default-${i}`" class="py-1.5">
-              <div class="text-sm text-surface-700">{{ entry.section }} — {{ entry.field }}</div>
-              <div v-if="entry.note" class="text-xs text-surface-400">{{ entry.note }}</div>
-            </li>
-          </ul>
-        </div>
-      </div>
-      <template #footer>
-        <Button label="Done" @click="showMappingResult = false" />
-      </template>
-    </Dialog>
-
     <!-- Add Specialty Step dialog -->
     <Dialog v-model:visible="specialtyDialog" header="Add Specialty Step" :style="{ width: '480px' }" modal>
       <div v-if="loadingSpecialtyCatalog" class="py-6 text-center text-surface-400 text-sm">Loading…</div>
@@ -223,7 +175,6 @@ import {
 import {
   commercialCoverageV2Api,
   type CommercialPolicyCoverageV2,
-  type ApplicationMappingResult,
   type SpecialtyStepCatalogItem,
 } from "@/services/commercialCoverageV2Api";
 
@@ -240,11 +191,8 @@ const policyIdFromQuery = computed(() => {
 
 const loading = ref(true);
 const saving = ref(false);
-const pulling = ref(false);
 const loadError = ref<string | null>(null);
 const activeTab = ref("0");
-const showMappingResult = ref(false);
-const mappingResult = ref<ApplicationMappingResult | null>(null);
 const specialtyDialog = ref(false);
 const loadingSpecialtyCatalog = ref(false);
 const specialtyCatalog = ref<SpecialtyStepCatalogItem[]>([]);
@@ -341,7 +289,6 @@ function emptyCoverage(): CommercialPolicyCoverageV2 {
     id: 0,
     policy_id: null,
     client_customer_code: null,
-    commercial_application_id: null,
     status: "draft",
     description_of_operations: null,
     construction_type: null,
@@ -517,35 +464,6 @@ async function removeLocation(idx: number) {
       detail: e?.response?.data?.message ?? "Failed to remove location",
       life: 4000,
     });
-  }
-}
-
-async function pullFromApplication() {
-  if (!coverage.commercial_application_id) return;
-  pulling.value = true;
-  try {
-    const result = await commercialCoverageV2Api.pullFromApplication(
-      coverage.id,
-      coverage.commercial_application_id,
-    );
-    mappingResult.value = result;
-    showMappingResult.value = true;
-    await loadData();
-    toast.add({
-      severity: "success",
-      summary: "Applied",
-      detail: `${result.mapped.length} field(s) mapped from application`,
-      life: 3000,
-    });
-  } catch (e: any) {
-    toast.add({
-      severity: "error",
-      summary: "Error",
-      detail: e?.response?.data?.message ?? "Failed to pull from application",
-      life: 4000,
-    });
-  } finally {
-    pulling.value = false;
   }
 }
 
