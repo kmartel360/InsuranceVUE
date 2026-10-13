@@ -75,10 +75,14 @@ class TemplateService:
         """
         Extract AcroForm field names from a PDF using pdftk.
 
-        Returns a sorted list of unique field names.
+        Returns field names in document order — the order pdftk's AcroForm field
+        tree reports them in, which tracks the PDF's page/field order — not
+        alphabetical, so the field-mapping UI's "Document order" vs "A-Z" toggle
+        actually differs for PDF form templates (same contract as extract_variables()
+        for .docx templates).
         Returns an empty list if pdftk is unavailable or the PDF has no form fields.
         """
-        return sorted(TemplateService._get_pdf_field_info(pdf_path).keys())
+        return list(TemplateService._get_pdf_field_info(pdf_path).keys())
 
     @staticmethod
     def _get_pdf_field_info(pdf_path: str) -> Dict[str, Dict]:
