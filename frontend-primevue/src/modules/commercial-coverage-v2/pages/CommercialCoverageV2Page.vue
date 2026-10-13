@@ -265,8 +265,10 @@ const mainPolicy = ref<Policy | null>(null);
 // Locked by default — same pattern as CommercialCoveragePage.vue. A brand new
 // record (auto-created below) starts unlocked so the user can enter data right away.
 const locked = ref(true);
+// Blocks edits while locked, but keeps text at full contrast/readability —
+// the lock banner above already communicates the read-only state.
 const lockClasses = computed(() => ({
-  "pointer-events-none opacity-60 select-none": locked.value,
+  "pointer-events-none select-none": locked.value,
 }));
 
 const wizardSteps = ref<SectionConfigStep[]>([]);
