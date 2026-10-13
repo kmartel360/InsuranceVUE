@@ -1323,7 +1323,7 @@ class FieldResolver:
         return True, None
 
     @staticmethod
-    def suggest_mappings(variable_name: str, top_n: int = 5) -> List[Dict[str, Any]]:
+    def suggest_mappings(variable_name: str, top_n: int = 5, coverage_template_id: Optional[int] = None) -> List[Dict[str, Any]]:
         """
         Suggest candidate (table, field) mappings for an unmapped template
         variable, using rapidfuzz string similarity plus an insurance/CRM
@@ -1333,6 +1333,10 @@ class FieldResolver:
         but runs against the full field catalog (including scope='internal'
         fields) so it can be reused outside that one admin page.
 
+        Pass coverage_template_id to scope 'commercial_policy_coverage' candidates to
+        the document's assigned CoverageTemplate — otherwise every admin-defined
+        component (including unrelated test components) competes for ranking.
+
         Returns candidates sorted best-first, each with a 0-1 'score'.
         """
         from rapidfuzz import fuzz
@@ -1341,9 +1345,9 @@ class FieldResolver:
         var_tokens = _expand_synonyms(_tokenize_field_name(variable_name))
 
         candidates: List[Dict[str, Any]] = []
-        for table in FieldResolver.get_available_tables():
+        for table in FieldResolver.get_available_tables(coverage_template_id=coverage_template_id):
             try:
-                fields = FieldResolver.get_table_fields(table['name'], scope='internal')
+                fields = FieldResolver.get_table_fields(table['name'], scope='internal', coverage_template_id=coverage_template_id)
             except ValueError:
                 continue
             for field in fields:
@@ -1355,7 +1359,7 @@ class FieldResolver:
                 field_norm = _normalize_field_name(bare_key)
                 label_norm = _normalize_field_name(field.get('label', ''))
                 field_tokens = _expand_synonyms(
-                    _tokenize_field_name(field['name']) | _tokenize_field_name(field.get('label', ''))
+                    _tokenize_field_name(bare_key) | _tokenize_field_name(field.get('label', ''))
                 )
 
                 name_score = max(
@@ -1366,7 +1370,17 @@ class FieldResolver:
                     fuzz.token_sort_ratio(" ".join(var_tokens), " ".join(field_tokens)) / 100.0
                     if var_tokens and field_tokens else 0.0
                 )
-                score = name_score * 0.6 + token_score * 0.4
+                # Real token containment (e.g. "city" fully contained in "client_city")
+                # is a far stronger signal than incidental character overlap — plain
+                # char-ratio alone lets unrelated fields like "lienholder_city" outrank
+                # "city" for variable "client_city" just because "client" and
+                # "lienholder" happen to share the substring "lien".
+                shared_tokens = var_tokens & field_tokens
+                token_overlap = (
+                    len(shared_tokens) / min(len(var_tokens), len(field_tokens))
+                    if var_tokens and field_tokens else 0.0
+                )
+                score = name_score * 0.3 + token_score * 0.2 + token_overlap * 0.5
                 # A normalized exact match on the bare key is a certain match, not a fuzzy one.
                 if field_norm == var_norm:
                     score = 1.0
@@ -1400,6 +1414,6 @@ class FieldResolver:
         return deduped[:top_n]
 
     @staticmethod
-    def suggest_mappings_bulk(variable_names: List[str], top_n: int = 5) -> Dict[str, List[Dict[str, Any]]]:
+    def suggest_mappings_bulk(variable_names: List[str], top_n: int = 5, coverage_template_id: Optional[int] = None) -> Dict[str, List[Dict[str, Any]]]:
         """Suggest mappings for many variables in one pass (same field metadata is reused)."""
-        return {name: FieldResolver.suggest_mappings(name, top_n=top_n) for name in variable_names}
+        return {name: FieldResolver.suggest_mappings(name, top_n=top_n, coverage_template_id=coverage_template_id) for name in variable_names}

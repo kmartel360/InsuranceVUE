@@ -89,7 +89,10 @@ function tokenOverlapScore(a: Set<string>, b: Set<string>): number {
   if (a.size === 0 || b.size === 0) return 0;
   let shared = 0;
   for (const t of a) if (b.has(t)) shared++;
-  return shared / Math.max(a.size, b.size);
+  // Divide by the smaller set, not the larger — a short field like "city" fully
+  // contained in "client_city" is a strong signal and should score near 1, not
+  // get diluted just because the variable has more qualifying tokens.
+  return shared / Math.min(a.size, b.size);
 }
 
 function sortedTokenKey(s: string): string {
@@ -97,23 +100,29 @@ function sortedTokenKey(s: string): string {
 }
 
 export function scoreVariableAgainstField(variableName: string, fieldName: string, fieldLabel: string): number {
+  // Dotted catalog paths are 'category.key' — the bare key (last segment) is
+  // what a docx author would actually type; tokenizing the dotted prefix too
+  // would pollute matching with unrelated component-code words.
+  const bareKey = fieldName.includes(".") ? fieldName.slice(fieldName.lastIndexOf(".") + 1) : fieldName;
+
   const varNorm = tokenize(variableName).join("_");
-  const fieldNorm = tokenize(fieldName).join("_");
+  const fieldNorm = tokenize(bareKey).join("_");
   const labelNorm = tokenize(fieldLabel).join("_");
 
   const varTokens = expandTokens(tokenize(variableName));
-  const fieldTokens = expandTokens([...tokenize(fieldName), ...tokenize(fieldLabel)]);
+  const fieldTokens = expandTokens([...tokenize(bareKey), ...tokenize(fieldLabel)]);
 
   const diceScore = Math.max(diceCoefficient(varNorm, fieldNorm), diceCoefficient(varNorm, labelNorm));
   const tokenScore = tokenOverlapScore(varTokens, fieldTokens);
 
-  // Dotted catalog paths are 'category.key' — a normalized exact match on the
-  // bare key (last segment) is a certain match, since FormComponent field keys
-  // are usually authored to already read like a docx merge-field name.
-  const bareKey = fieldName.includes(".") ? fieldName.slice(fieldName.lastIndexOf(".") + 1) : fieldName;
+  // A normalized exact match on the bare key is a certain match, not a fuzzy one.
   if (sortedTokenKey(variableName) === sortedTokenKey(bareKey)) return 1;
 
-  return diceScore * 0.6 + tokenScore * 0.4;
+  // Real token containment (tokenScore) is a far stronger signal than raw
+  // character similarity (diceScore) — char-only matching lets unrelated
+  // fields like "lienholder_city" outrank "city" for variable "client_city"
+  // just because "client" and "lienholder" happen to share the substring "lien".
+  return diceScore * 0.35 + tokenScore * 0.65;
 }
 
 /** Top N candidate {table, field} matches for a single unmapped variable name, best first. */
@@ -156,16 +165,20 @@ function toMatchCandidate(c: RemoteCandidate): MatchCandidate {
 /**
  * Backend-powered suggestions (rapidfuzz) for one or more variables at once.
  * Preferred over suggestFieldMatches() — searches every table/field server-side,
- * including internal-scope fields the client never loads. Throws on network
- * failure; callers should fall back to suggestFieldMatches().
+ * including internal-scope fields the client never loads. Pass documentTemplateId
+ * to scope 'commercial_policy_coverage' candidates to that template's assigned
+ * CoverageTemplate. Throws on network failure; callers should fall back to
+ * suggestFieldMatches().
  */
 export async function suggestFieldMatchesRemote(
   variableNames: string[],
   topN = 5,
+  documentTemplateId?: number,
 ): Promise<Record<string, MatchCandidate[]>> {
   const { data } = await api.post("/template-fields/suggest", {
     variables: variableNames,
     top_n: topN,
+    ...(documentTemplateId ? { document_template_id: documentTemplateId } : {}),
   });
   const suggestions = (data as any).suggestions as Record<string, RemoteCandidate[]>;
   const result: Record<string, MatchCandidate[]> = {};

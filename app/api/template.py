@@ -552,6 +552,8 @@ def suggest_field_mappings():
         - variable: single variable name (for one-off suggestions), OR
         - variables: array of variable names (for bulk "suggest all")
         - top_n: optional, max candidates per variable (default 5)
+        - document_template_id: optional, scopes 'commercial_policy_coverage'
+          candidates to that template's assigned CoverageTemplate
     """
     if request.method == 'OPTIONS':
         return '', 200
@@ -559,17 +561,18 @@ def suggest_field_mappings():
     try:
         data = request.get_json() or {}
         top_n = int(data.get('top_n', 5))
+        coverage_template_id = _resolve_coverage_template_id(data.get('document_template_id'))
 
         if 'variables' in data:
             variables = data.get('variables') or []
             if not isinstance(variables, list):
                 return jsonify({'error': "'variables' must be an array"}), 400
-            return jsonify({'suggestions': FieldResolver.suggest_mappings_bulk(variables, top_n=top_n)}), 200
+            return jsonify({'suggestions': FieldResolver.suggest_mappings_bulk(variables, top_n=top_n, coverage_template_id=coverage_template_id)}), 200
 
         variable = data.get('variable')
         if not variable:
             return jsonify({'error': "'variable' or 'variables' is required"}), 400
-        return jsonify({'suggestions': FieldResolver.suggest_mappings(variable, top_n=top_n)}), 200
+        return jsonify({'suggestions': FieldResolver.suggest_mappings(variable, top_n=top_n, coverage_template_id=coverage_template_id)}), 200
     except Exception as e:
         current_app.logger.error(f"Error suggesting field mappings: {e}")
         return jsonify({'error': 'An unexpected error occurred'}), 500

@@ -102,7 +102,7 @@
     </div>
 
     <Popover ref="suggestPopover">
-      <div class="w-72">
+      <div class="w-[28rem] max-w-[90vw]">
         <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-2">
           Suggestions for "{{ suggestPopoverVariable }}"
         </p>
@@ -116,10 +116,10 @@
           <button
             v-for="c in popoverCandidates"
             :key="`${c.table}.${c.field}`"
-            class="w-full text-left px-2 py-1.5 rounded hover:bg-surface-100 flex items-center justify-between gap-2"
+            class="w-full text-left px-2 py-1.5 rounded hover:bg-surface-100 flex items-center justify-between gap-3"
             @click="acceptSuggestion(c)"
           >
-            <span class="text-sm text-surface-700 truncate">{{ c.tableLabel }} — {{ c.fieldLabel }}</span>
+            <span class="text-sm text-surface-700">{{ c.tableLabel }} — {{ c.fieldLabel }}</span>
             <span class="text-xs text-surface-400 shrink-0">{{ Math.round(c.score * 100) }}%</span>
           </button>
         </div>
@@ -678,7 +678,7 @@ async function suggestAllMappings() {
   try {
     let bestByVariable: Record<string, MatchCandidate[]>;
     try {
-      bestByVariable = await suggestFieldMatchesRemote(unmappedVariables.value, 1);
+      bestByVariable = await suggestFieldMatchesRemote(unmappedVariables.value, 1, templateId.value);
     } catch {
       // Backend unavailable — fall back to the local bigram matcher
       await preloadAllTableFields();
@@ -718,7 +718,7 @@ async function openSuggestPopover(event: Event, variableName: string) {
   suggestingPopover.value = true;
   try {
     try {
-      const remote = await suggestFieldMatchesRemote([variableName], 3);
+      const remote = await suggestFieldMatchesRemote([variableName], 3, templateId.value);
       popoverCandidates.value = remote[variableName] ?? [];
     } catch {
       // Backend unavailable — fall back to the local bigram matcher
