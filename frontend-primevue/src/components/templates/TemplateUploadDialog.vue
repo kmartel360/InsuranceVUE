@@ -180,6 +180,29 @@
             (e.g. the shared policy change letter used for all lines of business).
           </p>
         </div>
+
+        <!-- Coverage template scoping -->
+        <div>
+          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
+            Coverage Template
+          </label>
+          <Select
+            v-model="coverageTemplateId"
+            :options="coverageTemplateOptions"
+            option-label="label"
+            option-value="value"
+            placeholder="None (universal fields only)"
+            class="w-full"
+            size="small"
+            show-clear
+            :loading="loadingCoverageTemplates"
+          />
+          <p class="text-xs text-surface-400 mt-1 mb-0">
+            Scopes the field-mapping picker to this CoverageTemplate's assigned components only
+            (e.g. "Certificate of Liability" → "General Liability"), instead of every component in
+            the builder. Policy/Account/Client/Insurance Company fields remain available either way.
+          </p>
+        </div>
       </div>
     </div>
 
@@ -206,6 +229,7 @@ import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import Message from "primevue/message";
 import { templateApi, type DocumentTemplate } from "@/services/templateApi";
+import { commercialWizardApi, type CoverageTemplate } from "@/services/commercialWizardApi";
 import { getAllCategories } from "@/services/documentCategoriesApi";
 
 interface Props {
@@ -234,6 +258,25 @@ const showCertificateHolder = ref(false);
 const showNamedInsured = ref(false);
 const policyType = ref<string | null>(null);
 const templatePurpose = ref<string | null>(null);
+const coverageTemplateId = ref<number | null>(null);
+
+const coverageTemplates = ref<CoverageTemplate[]>([]);
+const loadingCoverageTemplates = ref(false);
+const coverageTemplateOptions = computed(() =>
+  coverageTemplates.value.map((t) => ({ label: t.name, value: t.id })),
+);
+
+async function fetchCoverageTemplates() {
+  loadingCoverageTemplates.value = true;
+  try {
+    const res = await commercialWizardApi.getCoverageTemplates({ is_active: true });
+    coverageTemplates.value = res.data.application_types;
+  } catch {
+    // non-fatal
+  } finally {
+    loadingCoverageTemplates.value = false;
+  }
+}
 
 const policyTypeOptions = [
   { label: "Auto / Vehicle", value: "auto" },
@@ -251,7 +294,10 @@ const error = ref("");
 const loadingCategories = ref(false);
 const categoryOptions = ref<{ value: string; title: string }[]>([]);
 
-onMounted(loadCategories);
+onMounted(() => {
+  loadCategories();
+  fetchCoverageTemplates();
+});
 
 async function loadCategories() {
   loadingCategories.value = true;
@@ -331,6 +377,7 @@ async function handleUpload() {
       show_named_insured: showNamedInsured.value,
       policy_type: policyType.value || null,
       template_purpose: templatePurpose.value || null,
+      coverage_template_id: coverageTemplateId.value || null,
       ...(description.value ? { description: description.value } : {}),
     };
     const template = await templateApi.upload(selectedFile.value, meta);
@@ -354,6 +401,7 @@ function resetForm() {
   showNamedInsured.value = false;
   policyType.value = null;
   templatePurpose.value = null;
+  coverageTemplateId.value = null;
   error.value = "";
 }
 </script>
