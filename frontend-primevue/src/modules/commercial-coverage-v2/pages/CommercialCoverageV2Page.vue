@@ -2,22 +2,38 @@
   <div class="space-y-4 p-3 sm:space-y-5 sm:p-4 md:p-5">
     <PageLoadState :loading="loading" :error="loadError" :on-retry="loadData">
       <div class="space-y-5 pb-10">
-        <!-- Fixed top section: header, lock banner, KPI strip, tab-layout toggle.
+        <!-- Fixed top section: compact KPI/actions row, lock banner, tab-layout toggle.
              Height is measured so the tab nav below can stick right beneath it. -->
-        <div ref="topSectionRef" class="sticky top-0 z-20 bg-surface-ground space-y-5 pb-4">
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <h2 class="text-2xl font-bold text-surface-900 m-0">Commercial Coverage (v2)</h2>
-              <p class="text-sm text-surface-500 m-0 mt-0.5">
-                Schema-driven commercial coverage workspace.
-              </p>
+        <div ref="topSectionRef" class="sticky top-0 z-20 bg-surface-ground space-y-2 pb-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <!-- Compact KPI strip -->
+            <div class="flex flex-wrap items-center divide-x divide-surface-200">
+              <div class="flex items-baseline gap-1.5 pr-4">
+                <span class="text-xs uppercase tracking-wide text-surface-400">Policy #</span>
+                <span class="text-sm font-semibold text-surface-900">{{ mainPolicy?.policy_number ?? '—' }}</span>
+              </div>
+              <div class="flex items-baseline gap-1.5 px-4">
+                <span class="text-xs uppercase tracking-wide text-surface-400">Insurer</span>
+                <span class="text-sm font-semibold text-surface-900">{{ mainPolicy?.insurance_company ?? '—' }}</span>
+              </div>
+              <div class="flex items-baseline gap-1.5 px-4">
+                <span class="text-xs uppercase tracking-wide text-surface-400">Start / Expiry</span>
+                <span class="text-sm font-semibold text-surface-900">{{ mainPolicy?.start_date ?? '—' }} – {{ mainPolicy?.expiry_date ?? '—' }}</span>
+              </div>
+              <div class="flex items-baseline gap-1.5 pl-4">
+                <span class="text-xs uppercase tracking-wide text-surface-400">Premium</span>
+                <span class="text-sm font-bold text-primary">{{ premiumDisplay }}</span>
+              </div>
             </div>
+
+            <!-- Actions -->
             <div class="flex items-center gap-2">
               <Button
                 icon="pi pi-file-export"
                 label="Generate Document"
                 severity="secondary"
                 outlined
+                size="small"
                 :disabled="!mainPolicy || !coverage.client_customer_code"
                 v-tooltip.top="!mainPolicy || !coverage.client_customer_code ? 'No linked policy record yet' : ''"
                 @click="showGenerateDialog = true"
@@ -27,6 +43,7 @@
                 icon="pi pi-plus-circle"
                 severity="secondary"
                 outlined
+                size="small"
                 :disabled="locked"
                 @click="openSpecialtyDialog"
               />
@@ -35,6 +52,7 @@
                 icon="pi pi-history"
                 severity="secondary"
                 outlined
+                size="small"
                 @click="router.push(`/commercial-coverage-v2/${coverage.id}/change`)"
               />
               <Button
@@ -42,11 +60,13 @@
                 :icon="locked ? 'pi pi-lock' : 'pi pi-lock-open'"
                 severity="secondary"
                 outlined
+                size="small"
                 @click="locked = !locked"
               />
               <Button
                 label="Save"
                 icon="pi pi-save"
+                size="small"
                 :loading="saving"
                 :disabled="!hasChanges || locked"
                 @click="save"
@@ -57,42 +77,12 @@
           <!-- Lock status banner -->
           <div
             v-if="locked"
-            class="flex items-center gap-2 rounded-lg border border-surface-200 bg-surface-50 px-4 py-2.5"
+            class="flex items-center gap-2 rounded-lg border border-surface-200 bg-surface-50 px-3 py-1.5"
           >
-            <i class="pi pi-lock text-surface-400" />
-            <p class="text-sm text-surface-500 m-0">
+            <i class="pi pi-lock text-surface-400 text-xs" />
+            <p class="text-xs text-surface-500 m-0">
               This coverage record is locked for viewing. Click "Unlock to Edit" to make changes.
             </p>
-          </div>
-
-          <!-- KPI strip: prefer linked Policy data when available -->
-          <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <Card>
-              <template #content>
-                <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Policy Number</p>
-                <p class="text-sm font-semibold text-surface-900 m-0 mt-1">{{ mainPolicy?.policy_number ?? '—' }}</p>
-              </template>
-            </Card>
-            <Card>
-              <template #content>
-                <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Insurance Company</p>
-                <p class="text-sm font-semibold text-surface-900 m-0 mt-1">{{ mainPolicy?.insurance_company ?? '—' }}</p>
-              </template>
-            </Card>
-            <Card>
-              <template #content>
-                <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Start / Expiry</p>
-                <p class="text-sm font-semibold text-surface-900 m-0 mt-1">
-                  {{ mainPolicy?.start_date ?? '—' }} – {{ mainPolicy?.expiry_date ?? '—' }}
-                </p>
-              </template>
-            </Card>
-            <Card>
-              <template #content>
-                <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Premium</p>
-                <p class="text-2xl font-bold text-primary m-0 mt-1">{{ premiumDisplay }}</p>
-              </template>
-            </Card>
           </div>
 
           <!-- A/B test: step tab layout -->
@@ -216,7 +206,6 @@
 import { reactive, ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
-import Card from "primevue/card";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
 import SelectButton from "primevue/selectbutton";
