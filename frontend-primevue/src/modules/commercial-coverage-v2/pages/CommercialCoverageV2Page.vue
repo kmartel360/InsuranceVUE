@@ -2,106 +2,101 @@
   <div class="space-y-4 p-3 sm:space-y-5 sm:p-4 md:p-5">
     <PageLoadState :loading="loading" :error="loadError" :on-retry="loadData">
       <div class="space-y-5 pb-10">
-        <div class="flex items-start justify-between gap-4">
-          <div>
-            <h2 class="text-2xl font-bold text-surface-900 m-0">Commercial Coverage (v2)</h2>
-            <p class="text-sm text-surface-500 m-0 mt-0.5">
-              Schema-driven commercial coverage workspace.
+        <!-- Fixed top section: header, lock banner, KPI strip, tab-layout toggle.
+             Height is measured so the tab nav below can stick right beneath it. -->
+        <div ref="topSectionRef" class="sticky top-0 z-20 bg-surface-ground space-y-5 pb-4">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-bold text-surface-900 m-0">Commercial Coverage (v2)</h2>
+              <p class="text-sm text-surface-500 m-0 mt-0.5">
+                Schema-driven commercial coverage workspace.
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <Button
+                icon="pi pi-file-export"
+                label="Generate Document"
+                severity="secondary"
+                outlined
+                :disabled="!mainPolicy || !coverage.client_customer_code"
+                v-tooltip.top="!mainPolicy || !coverage.client_customer_code ? 'No linked policy record yet' : ''"
+                @click="showGenerateDialog = true"
+              />
+              <Button
+                label="Add Specialty Step"
+                icon="pi pi-plus-circle"
+                severity="secondary"
+                outlined
+                :disabled="locked"
+                @click="openSpecialtyDialog"
+              />
+              <Button
+                label="Make a Change"
+                icon="pi pi-history"
+                severity="secondary"
+                outlined
+                @click="router.push(`/commercial-coverage-v2/${coverage.id}/change`)"
+              />
+              <Button
+                :label="locked ? 'Unlock to Edit' : 'Lock'"
+                :icon="locked ? 'pi pi-lock' : 'pi pi-lock-open'"
+                severity="secondary"
+                outlined
+                @click="locked = !locked"
+              />
+              <Button
+                label="Save"
+                icon="pi pi-save"
+                :loading="saving"
+                :disabled="!hasChanges || locked"
+                @click="save"
+              />
+            </div>
+          </div>
+
+          <!-- Lock status banner -->
+          <div
+            v-if="locked"
+            class="flex items-center gap-2 rounded-lg border border-surface-200 bg-surface-50 px-4 py-2.5"
+          >
+            <i class="pi pi-lock text-surface-400" />
+            <p class="text-sm text-surface-500 m-0">
+              This coverage record is locked for viewing. Click "Unlock to Edit" to make changes.
             </p>
           </div>
-          <div class="flex items-center gap-2">
-            <Button
-              icon="pi pi-file-export"
-              label="Generate Document"
-              severity="secondary"
-              outlined
-              :disabled="!mainPolicy || !coverage.client_customer_code"
-              v-tooltip.top="!mainPolicy || !coverage.client_customer_code ? 'No linked policy record yet' : ''"
-              @click="showGenerateDialog = true"
-            />
-            <Button
-              label="Add Specialty Step"
-              icon="pi pi-plus-circle"
-              severity="secondary"
-              outlined
-              :disabled="locked"
-              @click="openSpecialtyDialog"
-            />
-            <Button
-              label="Make a Change"
-              icon="pi pi-history"
-              severity="secondary"
-              outlined
-              @click="router.push(`/commercial-coverage-v2/${coverage.id}/change`)"
-            />
-            <Button
-              :label="locked ? 'Unlock to Edit' : 'Lock'"
-              :icon="locked ? 'pi pi-lock' : 'pi pi-lock-open'"
-              severity="secondary"
-              outlined
-              @click="locked = !locked"
-            />
-            <Button
-              label="Save"
-              icon="pi pi-save"
-              :loading="saving"
-              :disabled="!hasChanges || locked"
-              @click="save"
-            />
+
+          <!-- KPI strip: prefer linked Policy data when available -->
+          <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <Card>
+              <template #content>
+                <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Policy Number</p>
+                <p class="text-sm font-semibold text-surface-900 m-0 mt-1">{{ mainPolicy?.policy_number ?? '—' }}</p>
+              </template>
+            </Card>
+            <Card>
+              <template #content>
+                <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Insurance Company</p>
+                <p class="text-sm font-semibold text-surface-900 m-0 mt-1">{{ mainPolicy?.insurance_company ?? '—' }}</p>
+              </template>
+            </Card>
+            <Card>
+              <template #content>
+                <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Start / Expiry</p>
+                <p class="text-sm font-semibold text-surface-900 m-0 mt-1">
+                  {{ mainPolicy?.start_date ?? '—' }} – {{ mainPolicy?.expiry_date ?? '—' }}
+                </p>
+              </template>
+            </Card>
+            <Card>
+              <template #content>
+                <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Premium</p>
+                <p class="text-2xl font-bold text-primary m-0 mt-1">{{ premiumDisplay }}</p>
+              </template>
+            </Card>
           </div>
-        </div>
 
-        <!-- Lock status banner -->
-        <div
-          v-if="locked"
-          class="flex items-center gap-2 rounded-lg border border-surface-200 bg-surface-50 px-4 py-2.5"
-        >
-          <i class="pi pi-lock text-surface-400" />
-          <p class="text-sm text-surface-500 m-0">
-            This coverage record is locked for viewing. Click "Unlock to Edit" to make changes.
-          </p>
-        </div>
-
-        <!-- KPI strip: prefer linked Policy data when available -->
-        <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <Card>
-            <template #content>
-              <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Policy Number</p>
-              <p class="text-sm font-semibold text-surface-900 m-0 mt-1">{{ mainPolicy?.policy_number ?? '—' }}</p>
-            </template>
-          </Card>
-          <Card>
-            <template #content>
-              <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Insurance Company</p>
-              <p class="text-sm font-semibold text-surface-900 m-0 mt-1">{{ mainPolicy?.insurance_company ?? '—' }}</p>
-            </template>
-          </Card>
-          <Card>
-            <template #content>
-              <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Start / Expiry</p>
-              <p class="text-sm font-semibold text-surface-900 m-0 mt-1">
-                {{ mainPolicy?.start_date ?? '—' }} – {{ mainPolicy?.expiry_date ?? '—' }}
-              </p>
-            </template>
-          </Card>
-          <Card>
-            <template #content>
-              <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Premium</p>
-              <p class="text-2xl font-bold text-primary m-0 mt-1">{{ premiumDisplay }}</p>
-            </template>
-          </Card>
-        </div>
-
-        <div
-          v-if="wizardSteps.length === 0"
-          class="text-center py-10 text-surface-400 text-sm border border-dashed border-surface-200 rounded-lg"
-        >
-          No coverage sections configured for this application type.
-        </div>
-
-        <div v-else>
           <!-- A/B test: step tab layout -->
-          <div class="flex items-center justify-end gap-2 mb-2">
+          <div v-if="wizardSteps.length > 0" class="flex items-center justify-end gap-2">
             <span class="text-xs text-surface-400">Step tabs:</span>
             <SelectButton
               v-model="tabLayout"
@@ -115,7 +110,16 @@
               :allow-empty="false"
             />
           </div>
+        </div>
 
+        <div
+          v-if="wizardSteps.length === 0"
+          class="text-center py-10 text-surface-400 text-sm border border-dashed border-surface-200 rounded-lg"
+        >
+          No coverage sections configured for this application type.
+        </div>
+
+        <div v-else :style="{ '--coverage-sticky-offset': `${topSectionHeight}px` }">
           <Tabs
             v-model:value="activeTab"
             scrollable
@@ -209,7 +213,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, computed, onMounted, watch } from "vue";
+import { reactive, ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Card from "primevue/card";
@@ -277,6 +281,25 @@ const tabLayout = ref<"horizontal" | "vertical">(
   (localStorage.getItem(TAB_LAYOUT_STORAGE_KEY) as "horizontal" | "vertical" | null) ?? "horizontal",
 );
 watch(tabLayout, (val) => localStorage.setItem(TAB_LAYOUT_STORAGE_KEY, val));
+
+// Measures the fixed top section's height so the tab nav can stick directly
+// beneath it (only the step content below should scroll).
+const topSectionRef = ref<HTMLElement | null>(null);
+const topSectionHeight = ref(0);
+let topSectionObserver: ResizeObserver | null = null;
+
+onMounted(() => {
+  if (topSectionRef.value && typeof ResizeObserver !== "undefined") {
+    topSectionObserver = new ResizeObserver(([entry]) => {
+      topSectionHeight.value = entry?.contentRect.height ?? 0;
+    });
+    topSectionObserver.observe(topSectionRef.value);
+  }
+});
+
+onBeforeUnmount(() => {
+  topSectionObserver?.disconnect();
+});
 
 const stepConfigs = computed(() =>
   wizardSteps.value.map((step) => ({
@@ -552,16 +575,17 @@ onMounted(loadData);
 :deep(.coverage-tabs-vertical > .p-tablist) {
   flex: 0 0 220px;
   width: 220px;
-  /* Keep the step menu in place while the coverage detail panel scrolls. */
+  /* Keep the step menu in place while the coverage detail panel scrolls,
+     right below the fixed header/KPI section above it. */
   position: sticky;
-  top: 0;
+  top: var(--coverage-sticky-offset, 0px);
   align-self: flex-start;
 }
 
 :deep(.coverage-tabs-vertical > .p-tablist > .p-tablist-content) {
   overflow-x: visible;
   overflow-y: auto;
-  max-height: calc(100vh - 2.5rem);
+  max-height: calc(100vh - var(--coverage-sticky-offset, 0px) - 2rem);
 }
 
 :deep(.coverage-tabs-vertical > .p-tablist .p-tablist-tab-list) {
@@ -576,6 +600,15 @@ onMounted(loadData);
 :deep(.coverage-tabs-vertical .p-tablist-prev-button),
 :deep(.coverage-tabs-vertical .p-tablist-next-button) {
   display: none;
+}
+
+/* Horizontal layout: keep the top tab bar fixed in place too, right below
+   the fixed header/KPI section, so only the panel content scrolls. */
+:deep(.p-tabs:not(.coverage-tabs-vertical) > .p-tablist) {
+  position: sticky;
+  top: var(--coverage-sticky-offset, 0px);
+  z-index: 10;
+  background: var(--p-surface-ground);
 }
 
 :deep(.coverage-tabs-vertical .p-tab) {
