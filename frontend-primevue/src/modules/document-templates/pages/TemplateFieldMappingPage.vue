@@ -44,8 +44,8 @@
       v-if="unmappedVariables.length > 0"
       class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3"
     >
-      <div class="flex items-center justify-between mb-2">
-        <p class="text-xs font-semibold text-amber-700 uppercase tracking-wider m-0">
+      <div class="flex items-center justify-between mb-2 gap-3">
+        <p class="text-xs font-semibold text-amber-700 uppercase tracking-wider m-0 shrink-0">
           {{ unmappedVariables.length }} unmapped variable{{ unmappedVariables.length > 1 ? "s" : "" }}
           — you can save now and finish mapping later
         </p>
@@ -54,13 +54,39 @@
           icon="pi pi-sparkles"
           size="small"
           text
+          class="shrink-0"
           :loading="suggesting"
           @click="suggestAllMappings"
         />
       </div>
+      <div class="flex items-center gap-2 mb-2">
+        <IconField class="flex-1">
+          <InputIcon class="pi pi-filter" />
+          <InputText
+            v-model="unmappedFilter"
+            size="small"
+            placeholder="Filter unmapped variables..."
+            class="w-full"
+          />
+        </IconField>
+        <SelectButton
+          v-model="unmappedSortMode"
+          :options="[
+            { label: 'Document order', value: 'document' },
+            { label: 'A-Z', value: 'alphabetical' },
+          ]"
+          option-label="label"
+          option-value="value"
+          size="small"
+          :allow-empty="false"
+        />
+      </div>
+      <p v-if="unmappedFilter && filteredUnmappedVariables.length === 0" class="text-xs text-surface-400 mb-2">
+        No unmapped variables match "{{ unmappedFilter }}".
+      </p>
       <div class="flex flex-wrap gap-1.5">
         <span
-          v-for="v in unmappedVariables"
+          v-for="v in filteredUnmappedVariables"
           :key="v"
           class="inline-flex items-center gap-1 text-xs bg-white border border-amber-300 text-amber-800 rounded px-2 py-0.5"
         >
@@ -495,6 +521,9 @@ import { ref, computed, watch, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
+import IconField from "primevue/iconfield";
+import InputIcon from "primevue/inputicon";
+import SelectButton from "primevue/selectbutton";
 import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import Message from "primevue/message";
@@ -576,6 +605,14 @@ function fieldOptionsFor(tableName: string): FieldInfo[] | { label: string; item
 
 const ignoredVariables = ref<Set<string>>(new Set());
 const unmappedVariables = ref<string[]>([]);
+const unmappedFilter = ref("");
+// Backend already returns extracted_variables in document (first-appearance) order.
+const unmappedSortMode = ref<"document" | "alphabetical">("document");
+const filteredUnmappedVariables = computed(() => {
+  const q = unmappedFilter.value.trim().toLowerCase();
+  const list = q ? unmappedVariables.value.filter((v) => v.toLowerCase().includes(q)) : unmappedVariables.value;
+  return unmappedSortMode.value === "alphabetical" ? [...list].sort() : list;
+});
 const databaseFields = ref<DatabaseFieldMapping[]>([]);
 const customFields = ref<CustomFieldDef[]>([]);
 

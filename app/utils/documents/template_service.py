@@ -7,6 +7,7 @@ Provides methods for extracting variables, saving templates, and generating docu
 
 import logging
 import os
+import re
 import uuid
 import json
 from datetime import datetime
@@ -134,6 +135,45 @@ class TemplateService:
         return info
 
     @staticmethod
+    def _order_variables_by_document_position(doc: 'DocxTemplate', variables: set) -> List[str]:
+        """Order a set of Jinja2 variable names by where each first appears in the
+        template's merged XML ({{ }} / {% %} tags), falling back to the end of the
+        list (alphabetically among themselves) for any name the regex can't locate
+        (e.g. only reachable through a nested expression the scanner doesn't parse).
+
+        docxtpl's own get_xml() only works post-render, so the merged body +
+        header/footer XML is rebuilt here the same way
+        DocxTemplate.get_undeclared_template_variables() does it internally.
+        """
+        try:
+            from docx import Document as _Document
+            from docx.oxml import parse_xml as _parse_xml
+
+            temp_doc = _Document(doc.template_file)
+            xml = doc.xml_to_string(temp_doc._element.body)
+            xml = doc.patch_xml(xml)
+            for uri in (doc.HEADER_URI, doc.FOOTER_URI):
+                for _rel_key, val in temp_doc._part.rels.items():
+                    if val.reltype == uri and val.target_part.blob:
+                        _xml = doc.xml_to_string(_parse_xml(val.target_part.blob))
+                        xml += doc.patch_xml(_xml)
+        except Exception:
+            return sorted(variables)
+
+        token_re = re.compile(r'[a-zA-Z_][a-zA-Z0-9_]*')
+        positions: Dict[str, int] = {}
+        for tag_match in re.finditer(r'\{[{%].*?[%}]\}', xml, re.DOTALL):
+            tag_start = tag_match.start()
+            for tok_match in token_re.finditer(tag_match.group(0)):
+                name = tok_match.group(0)
+                if name in variables and name not in positions:
+                    positions[name] = tag_start + tok_match.start()
+
+        unresolved = sorted(v for v in variables if v not in positions)
+        ordered = sorted(positions, key=lambda v: positions[v])
+        return ordered + unresolved
+
+    @staticmethod
     def extract_variables(docx_path: str) -> List[str]:
         """
         Extract Jinja2 template variables from a .docx file.
@@ -142,7 +182,8 @@ class TemplateService:
             docx_path: Absolute path to the .docx template file
             
         Returns:
-            List of variable names found in the template
+            List of variable names in document order (first appearance) — the
+            field-mapping UI can re-sort alphabetically client-side if preferred.
             
         Raises:
             FileNotFoundError: If template file doesn't exist
@@ -153,9 +194,11 @@ class TemplateService:
         
         try:
             doc = DocxTemplate(docx_path)
-            # Get undeclared template variables (Jinja2 variables used in template)
+            # Get undeclared template variables (Jinja2 variables used in template).
+            # This is a set — Jinja2 gives no ordering — so re-order it to match the
+            # position each name first appears in the document instead of A-Z.
             variables = doc.get_undeclared_template_variables()
-            return sorted(list(variables))
+            return TemplateService._order_variables_by_document_position(doc, variables)
         except Exception as e:
             error_msg = str(e)
             # Provide more helpful error messages for common Jinja2 syntax errors

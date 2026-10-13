@@ -98,6 +98,9 @@ def _rename_in_template_mappings(old_code: str, new_code: str, rename_map: dict,
         models.DocumentTemplate.field_mappings.isnot(None)
     ).all()
 
+    component_table = f"commercial_coverage_component_{old_code}"
+    row_table_prefix = f"commercial_coverage_component_{old_code}_row_"
+
     updated = 0
     for template in templates:
         mappings = template.field_mappings or {}
@@ -105,9 +108,29 @@ def _rename_in_template_mappings(old_code: str, new_code: str, rename_map: dict,
         template_changed = False
 
         for entry in database_fields:
-            if entry.get("source_table") != "commercial_policy_coverage":
-                continue
+            source_table = entry.get("source_table") or ""
             source_field = entry.get("source_field") or ""
+
+            if source_table.startswith(row_table_prefix):
+                # Per-row pseudo-table (PDF forms) — field is a bare row key, not
+                # '<component_code>.<field_key>', since each row resolves as its
+                # own flat dict rather than a path into the whole coverage_data blob.
+                new_field_key = rename_map.get(source_field, source_field)
+                if new_field_key != source_field:
+                    entry["source_field"] = new_field_key
+                    template_changed = True
+                if code_changed:
+                    row_suffix = source_table[len(row_table_prefix):]
+                    entry["source_table"] = f"commercial_coverage_component_{new_code}_row_{row_suffix}"
+                    template_changed = True
+                continue
+
+            # Matches both the legacy combined 'commercial_policy_coverage' table and
+            # the per-component 'commercial_coverage_component_<code>' virtual table
+            # the Source Table picker now saves new mappings against — both store
+            # fields the same way, keyed by '<component_code>.<field_key>'.
+            if source_table != "commercial_policy_coverage" and source_table != component_table:
+                continue
             if "." not in source_field:
                 continue
             comp_code, _, field_key = source_field.partition(".")
@@ -119,6 +142,12 @@ def _rename_in_template_mappings(old_code: str, new_code: str, rename_map: dict,
             new_source_field = f"{new_source_code}.{new_field_key}"
             if new_source_field != source_field:
                 entry["source_field"] = new_source_field
+                template_changed = True
+            # The per-component table name embeds the component code directly
+            # (unlike the old per-step scheme), so a code rename must also
+            # rewrite source_table itself, not just source_field.
+            if code_changed and source_table == component_table:
+                entry["source_table"] = f"commercial_coverage_component_{new_code}"
                 template_changed = True
 
         if template_changed:

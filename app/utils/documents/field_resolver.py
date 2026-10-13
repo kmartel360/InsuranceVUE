@@ -6,6 +6,7 @@ Maps template variable names to database table fields with support for nested JS
 """
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from sqlalchemy import inspect
@@ -29,6 +30,12 @@ _MAX_VEHICLES = 8
 # now handles the general case; these numbered slots remain for templates that need to
 # reference one specific location by position.
 _MAX_COMMERCIAL_LOCATIONS = 3
+
+# Maximum number of repeater rows exposed as fixed-position pseudo-tables, for PDF
+# AcroForm templates which have no native loop concept (see _cpc_repeater_row_table_info
+# below) — docx templates should prefer the uncapped loop variable instead (see
+# cpc_repeater_components / the commercial_coverage_loopvar_<code> reference entries).
+_MAX_CPC_REPEATER_ROWS = 6
 
 # ── JSON field catalog (loaded once from field_catalog.json) ─────────────────
 _catalog_cache: Optional[Dict[str, List[Dict[str, str]]]] = None
@@ -246,24 +253,18 @@ def _cpc_component_group_label(component: FormComponent) -> str:
     return component.name
 
 
-def _plain_text_label(raw: Optional[str], key: str) -> str:
-    """Strip the component builder's rich-text label down to plain text — the
-    label is purely a display hint there (a contenteditable box with Bold/Italic
-    buttons that saves raw innerHTML, e.g. '<br>' or '<b>Total</b>'), never the
-    identifier. Falls back to a title-cased key when nothing readable remains,
-    since the key/name is what actually matters for resolution."""
-    import re
-    import html
-    text = re.sub(r'<[^>]*>', ' ', raw or '')
-    text = html.unescape(text)
-    text = re.sub(r'\s+', ' ', text).strip()
-    return text or key.replace('_', ' ').title()
-
-
-def _cpc_component_field_entries(component: FormComponent) -> List[Dict[str, Any]]:
+def _cpc_component_field_entries(component: FormComponent, bare_keys: bool = False) -> List[Dict[str, Any]]:
     """Flatten one FormComponent's field_schema into catalog entries namespaced by
     the component's code — the code is the real storage key under coverage_data,
-    not just a cosmetic label prefix."""
+    not just a cosmetic label prefix. The picker label is the raw field key
+    itself (not a human-written description) since that's what most directly
+    matches the placeholder text in the source PDF/Word document; checkbox/radio
+    fields get a type suffix since the key alone doesn't convey that.
+
+    bare_keys=True drops the 'component_code.' namespace prefix from 'name' —
+    used for the repeater row-slot and loop-variable reference tables, where
+    values are resolved from a single flat row dict (e.g. ``row['claim_date']``)
+    rather than walked as a dotted path through the whole coverage_data blob."""
     schema = component.field_schema
     if isinstance(schema, str):
         schema = json.loads(schema)
@@ -272,12 +273,13 @@ def _cpc_component_field_entries(component: FormComponent) -> List[Dict[str, Any
     entries = []
     for f in raw_fields:
         key = f.get('name') or f.get('key')
-        if not key or f.get('type') in _LAYOUT_ONLY_FIELD_TYPES:
+        field_type = f.get('type')
+        if not key or field_type in _LAYOUT_ONLY_FIELD_TYPES:
             continue
-        label = _plain_text_label(f.get('label'), key)
+        label = f'{key} ({field_type})' if field_type in ('checkbox', 'radio') else key
         entries.append({
-            'name': f'{component.code}.{key}',
-            'label': f'{category_label} \u2014 {label}',
+            'name': key if bare_keys else f'{component.code}.{key}',
+            'label': label,
             'type': 'String',
             'category': category_label,
         })
@@ -311,18 +313,162 @@ def cpc_repeater_components() -> List[FormComponent]:
 
 def _commercial_policy_coverage_fields(coverage_template_id: Optional[int] = None) -> List[Dict[str, Any]]:
     """Full field list for the 'commercial_policy_coverage' template table: plain
-    business-profile scalar columns + dynamically-introspected coverage_data fields."""
+    business-profile scalar columns + dynamically-introspected coverage_data fields.
+
+    Kept for validate_mapping()'s backward-compat check against mappings saved
+    before per-component tables existed — the Source Table picker itself no longer
+    offers this combined JSON field set (see _commercial_policy_coverage_scalar_fields
+    and _commercial_coverage_component_fields, which split it by component)."""
+    return _commercial_policy_coverage_scalar_fields() + [
+        {**f, 'nullable': True, 'is_json': True}
+        for f in _commercial_policy_coverage_json_fields(coverage_template_id)
+    ]
+
+
+def _commercial_policy_coverage_scalar_fields() -> List[Dict[str, Any]]:
+    """Just the plain ORM business-profile columns on CommercialPolicyCoverage —
+    what the 'commercial_policy_coverage' table offers in the Source Table picker
+    now that its coverage_data fields have been split out per-component (below)."""
     mapper = class_mapper(CommercialPolicyCoverage)
-    scalar_fields = [
+    return [
         {'name': c.name, 'label': c.name.replace('_', ' ').title(), 'type': str(c.type), 'nullable': c.nullable, 'is_json': False}
         for c in mapper.columns
         if _is_orm_field_visible(c.name)
     ]
-    json_fields = [
-        {**f, 'nullable': True, 'is_json': True}
-        for f in _commercial_policy_coverage_json_fields(coverage_template_id)
+
+
+# Table-name prefix for the per-component virtual Source Tables (below) — keeps
+# the single giant 'commercial_policy_coverage' JSON field list (hundreds of
+# fields once every coverage/application step is wired up) from having to be
+# searched as one flat bucket in the field-mapping picker. Component (not step)
+# is the unit here because coverage_data is keyed by component.code, and a
+# component can legitimately be wired into more than one step — grouping by
+# step would make the same field appear under multiple ambiguous tables.
+_CPC_COMPONENT_TABLE_PREFIX = 'commercial_coverage_component_'
+
+
+def _cpc_component_table_name(component: FormComponent) -> str:
+    return f'{_CPC_COMPONENT_TABLE_PREFIX}{component.code}'
+
+
+def _cpc_component_code_from_table_name(table_name: str) -> Optional[str]:
+    """None if table_name isn't one of the per-component virtual tables, else the
+    FormComponent.code it refers to (not validated against the DB — callers
+    that need field data just get an empty list back for a stale/unknown code).
+    Excludes the repeater row-slot tables below, which share the same prefix
+    but need their own (code, row_number) parsing."""
+    if not table_name.startswith(_CPC_COMPONENT_TABLE_PREFIX):
+        return None
+    if _CPC_REPEATER_ROW_RE.match(table_name):
+        return None
+    return table_name[len(_CPC_COMPONENT_TABLE_PREFIX):]
+
+
+# Per-row pseudo-tables for repeater components (commercial_coverage_component_<code>_row_<n>) —
+# lets a PDF AcroForm field map to one specific row/field by fixed position, since PDF forms
+# have no loop concept (see _MAX_CPC_REPEATER_ROWS above).
+_CPC_REPEATER_ROW_RE = re.compile(rf'^{re.escape(_CPC_COMPONENT_TABLE_PREFIX)}(.+)_row_(\d+)$')
+
+# Reference-only entry describing a repeater's docx loop variable (commercial_coverage_loopvar_<code>)
+# — browseable in the Source Table picker for discoverability, but never a valid mapping target
+# (see validate_mapping, which always rejects it with guidance to use the loop variable directly).
+_CPC_REPEATER_LOOPVAR_TABLE_PREFIX = 'commercial_coverage_loopvar_'
+
+
+def _cpc_repeater_row_table_info(table_name: str) -> Optional[tuple]:
+    """(component_code, 1-based row number) if table_name is one of the per-row
+    repeater pseudo-tables, else None."""
+    m = _CPC_REPEATER_ROW_RE.match(table_name)
+    if not m:
+        return None
+    return m.group(1), int(m.group(2))
+
+
+def _cpc_repeater_loopvar_table_name(component: FormComponent) -> str:
+    return f'{_CPC_REPEATER_LOOPVAR_TABLE_PREFIX}{component.code}'
+
+
+def _cpc_repeater_component_from_loopvar_table_name(table_name: str) -> Optional[str]:
+    """None if table_name isn't the loop-variable reference entry, else the
+    FormComponent.code it describes."""
+    if not table_name.startswith(_CPC_REPEATER_LOOPVAR_TABLE_PREFIX):
+        return None
+    return table_name[len(_CPC_REPEATER_LOOPVAR_TABLE_PREFIX):]
+
+
+def _cpc_repeater_component_catalog() -> List[Dict[str, Any]]:
+    """Active repeater/table-type FormComponents, one entry per component — the
+    source for both the per-row pseudo-tables (PDF forms) and the loop-variable
+    reference entries (docx) in the Source Table picker."""
+    entries = []
+    for component in cpc_repeater_components():
+        active_steps = [s for s in (component.wizard_steps or []) if s.is_active]
+        entries.append({'component': component, 'active_steps': active_steps})
+    return sorted(entries, key=lambda e: (e['component'].category or '', e['component'].name))
+
+
+def _commercial_coverage_repeater_row_fields(component_code: str) -> List[Dict[str, Any]]:
+    """Field list for one 'commercial_coverage_component_<code>_row_<n>' pseudo-table —
+    the row's flat fields, addressed by bare key since each row is resolved as its
+    own flat dict (not walked as a dotted path through the whole coverage_data blob)."""
+    entry = next(
+        (e for e in _cpc_repeater_component_catalog() if e['component'].code == component_code),
+        None,
+    )
+    if not entry:
+        return []
+    return [
+        {**field, 'nullable': True, 'is_json': True}
+        for field in _cpc_component_field_entries(entry['component'], bare_keys=True)
     ]
-    return scalar_fields + json_fields
+
+
+def _commercial_coverage_repeater_loopvar_fields(component_code: str) -> List[Dict[str, Any]]:
+    """Informational field list for a repeater's loop-variable reference entry —
+    one entry per row key, labeled as it would be written inside the Jinja loop
+    (e.g. 'row.claim_date'). Not a real mappable field: validate_mapping always
+    rejects this table name, since a loop variable isn't addressable as a single
+    scalar Source Field — it exists purely so admins can discover the loop
+    variable name and available row keys from the same picker UI."""
+    entry = next(
+        (e for e in _cpc_repeater_component_catalog() if e['component'].code == component_code),
+        None,
+    )
+    if not entry:
+        return []
+    return [
+        {**field, 'label': f"row.{field['label']}", 'nullable': True, 'is_json': True, 'is_reference': True}
+        for field in _cpc_component_field_entries(entry['component'], bare_keys=True)
+    ]
+
+
+def _cpc_component_catalog(coverage_template_id: Optional[int] = None) -> List[Dict[str, Any]]:
+    """Active, non-repeater FormComponents, one entry per component, for the
+    Source Table picker — each entry also carries the active steps the
+    component is wired into, purely for a discoverability hint in the picker's
+    description (identity/value is the component, never the step)."""
+    entries = []
+    for component in _cpc_active_components(coverage_template_id):
+        if component.section_type in _CPC_REPEATER_SECTION_TYPES:
+            continue
+        active_steps = [s for s in (component.wizard_steps or []) if s.is_active]
+        entries.append({'component': component, 'active_steps': active_steps})
+    return sorted(entries, key=lambda e: (e['component'].category or '', e['component'].name))
+
+
+def _commercial_coverage_component_fields(component_code: str, coverage_template_id: Optional[int] = None) -> List[Dict[str, Any]]:
+    """Field list for one 'commercial_coverage_component_<code>' virtual table —
+    just the flat fields of that one component."""
+    entry = next(
+        (e for e in _cpc_component_catalog(coverage_template_id) if e['component'].code == component_code),
+        None,
+    )
+    if not entry:
+        return []
+    return [
+        {**field, 'nullable': True, 'is_json': True}
+        for field in _cpc_component_field_entries(entry['component'])
+    ]
 
 
 def _catalog_field_category(field_name: str) -> str:
@@ -582,11 +728,19 @@ class FieldResolver:
         Raises:
             ValueError: If table/field invalid or required params missing
         """
+        # Per-component commercial-coverage pseudo-tables (commercial_coverage_component_<code>)
+        # aren't in TABLE_MODEL_MAP since their names are DB-driven, not a fixed set —
+        # they resolve exactly like 'commercial_policy_coverage' below.
+        cpc_component_code = _cpc_component_code_from_table_name(table_name)
+        cpc_repeater_row_info = _cpc_repeater_row_table_info(table_name)
+        is_cpc_table = table_name == 'commercial_policy_coverage' or cpc_component_code is not None
+
         # Validate table exists
-        if table_name not in FieldResolver.TABLE_MODEL_MAP:
+        if (table_name not in FieldResolver.TABLE_MODEL_MAP and not is_cpc_table
+                and cpc_repeater_row_info is None):
             raise ValueError(f"Unknown table: {table_name}")
         
-        model = FieldResolver.TABLE_MODEL_MAP[table_name]
+        model = FieldResolver.TABLE_MODEL_MAP.get(table_name) or (CommercialPolicyCoverage if is_cpc_table else None)
         
         # Build query based on table
         query = None
@@ -719,7 +873,7 @@ class FieldResolver:
             if policy and policy.insurance_company_id:
                 query = model.query.get(policy.insurance_company_id)
                 
-        elif table_name == 'commercial_policy_coverage':
+        elif is_cpc_table:
             if not policy_id:
                 raise ValueError("policy_id required to resolve commercial_policy_coverage fields")
             query = model.query.filter_by(policy_id=policy_id).first()
@@ -809,6 +963,18 @@ class FieldResolver:
             if slot >= len(locations):
                 return ""
             return FieldResolver._get_nested_value(locations[slot], field_path)
+
+        elif cpc_repeater_row_info is not None:
+            # Fixed-position row pseudo-table for a repeater component (PDF forms —
+            # no loop concept; see _MAX_CPC_REPEATER_ROWS).
+            if not policy_id:
+                raise ValueError("policy_id required to resolve commercial coverage repeater row fields")
+            component_code, row_number = cpc_repeater_row_info
+            rows = commercial_repeater_for_policy(policy_id, component_code)
+            slot = row_number - 1   # 0-based index
+            if slot >= len(rows):
+                return ""
+            return FieldResolver._resolve_from_dict(rows[slot], field_path)
 
         # If no object found, return empty string
         if not query:
@@ -1160,11 +1326,24 @@ class FieldResolver:
             },
             {
                 'name': 'commercial_policy_coverage',
-                'label': 'Commercial Coverage (v2)',
-                'description': 'Standalone v2 commercial coverage record — business profile + the coverage fields assigned to this template (or every admin-defined tab, if this document isn\'t scoped to one specific CoverageTemplate)',
+                'label': 'Commercial Coverage (v2) — Business Profile',
+                'description': 'Standalone v2 commercial coverage record — plain business-profile fields (construction type, square footage, etc). Coverage fields are listed per-step below.',
                 'category': 'Commercial',
                 'requires': ['policy_id']
             },
+            *[
+                {
+                    'name': _cpc_component_table_name(entry['component']),
+                    'label': entry['component'].name,
+                    'description': (
+                        f"Commercial Coverage (v2) — fields from the \"{entry['component'].name}\" component"
+                        + (f" (used in: {', '.join(s.name for s in entry['active_steps'])})" if entry['active_steps'] else '')
+                    ),
+                    'category': 'Commercial',
+                    'requires': ['policy_id']
+                }
+                for entry in _cpc_component_catalog(coverage_template_id)
+            ],
             *[
                 {
                     'name': f'commercial_coverage_location_{n}',
@@ -1174,6 +1353,37 @@ class FieldResolver:
                     'requires': ['policy_id']
                 }
                 for n in range(1, _MAX_COMMERCIAL_LOCATIONS + 1)
+            ],
+            *[
+                {
+                    'name': _cpc_repeater_loopvar_table_name(entry['component']),
+                    'label': f"{entry['component'].name} (Word loop variable — reference only)",
+                    'description': (
+                        f"Repeating section, not a mappable field. In a .docx template, loop over "
+                        f"`{entry['component'].code}` natively (e.g. "
+                        f"{{%tr for row in {entry['component'].code} %}}...{{%tr endfor %}}). "
+                        f"For PDF forms, map individual rows via the \"{entry['component'].name} — Row #N\" "
+                        f"tables below instead."
+                    ),
+                    'category': 'Commercial — Loop Variables (reference)',
+                    'requires': ['policy_id']
+                }
+                for entry in _cpc_repeater_component_catalog()
+            ],
+            *[
+                {
+                    'name': f"{_cpc_component_table_name(entry['component'])}_row_{n}",
+                    'label': f"{entry['component'].name} — Row #{n}",
+                    'description': (
+                        f"Row {n} of the repeating \"{entry['component'].name}\" section, for PDF form fields "
+                        f"that need one fixed row/field by position. Word templates should prefer the native "
+                        f"loop variable (see \"{entry['component'].name} (Word loop variable)\" above) instead."
+                    ),
+                    'category': 'Commercial',
+                    'requires': ['policy_id']
+                }
+                for entry in _cpc_repeater_component_catalog()
+                for n in range(1, _MAX_CPC_REPEATER_ROWS + 1)
             ],
             *[
                 {
@@ -1215,7 +1425,12 @@ class FieldResolver:
         Raises:
             ValueError: If table not found
         """
-        if table_name not in FieldResolver.TABLE_MODEL_MAP:
+        cpc_component_code = _cpc_component_code_from_table_name(table_name)
+        cpc_repeater_row_info = _cpc_repeater_row_table_info(table_name)
+        cpc_loopvar_component_code = _cpc_repeater_component_from_loopvar_table_name(table_name)
+        if (table_name not in FieldResolver.TABLE_MODEL_MAP and table_name != 'commercial_policy_coverage'
+                and cpc_component_code is None and cpc_repeater_row_info is None
+                and cpc_loopvar_component_code is None):
             raise ValueError(f"Unknown table: {table_name}")
 
         catalog = _load_catalog()
@@ -1224,7 +1439,17 @@ class FieldResolver:
         # tagged with a 'category' derived from the dot-prefix for the grouped
         # Source Field picker on the frontend.
         if table_name == 'commercial_policy_coverage':
-            return _commercial_policy_coverage_fields(coverage_template_id)
+            return _commercial_policy_coverage_scalar_fields()
+
+        if cpc_component_code is not None:
+            return _commercial_coverage_component_fields(cpc_component_code, coverage_template_id)
+
+        if cpc_repeater_row_info is not None:
+            component_code, _row_number = cpc_repeater_row_info
+            return _commercial_coverage_repeater_row_fields(component_code)
+
+        if cpc_loopvar_component_code is not None:
+            return _commercial_coverage_repeater_loopvar_fields(cpc_loopvar_component_code)
 
         if table_name == 'home_coverage':
             return [
@@ -1291,10 +1516,32 @@ class FieldResolver:
             Tuple of (is_valid, error_message)
         """
         # Check table exists
-        if table_name not in FieldResolver.TABLE_MODEL_MAP:
+        cpc_component_code = _cpc_component_code_from_table_name(table_name)
+        cpc_repeater_row_info = _cpc_repeater_row_table_info(table_name)
+        cpc_loopvar_component_code = _cpc_repeater_component_from_loopvar_table_name(table_name)
+        if (table_name not in FieldResolver.TABLE_MODEL_MAP and table_name != 'commercial_policy_coverage'
+                and cpc_component_code is None and cpc_repeater_row_info is None
+                and cpc_loopvar_component_code is None):
             return False, f"Unknown table: {table_name}"
 
         catalog = _load_catalog()
+
+        # Reference-only loop-variable entry — never a valid mapping target (see
+        # _commercial_coverage_repeater_loopvar_fields).
+        if cpc_loopvar_component_code is not None:
+            return False, (
+                f"'{table_name}' is a reference entry describing a Word (.docx) loop variable, not a "
+                f"mappable field. Use a native Jinja2 row loop over `{cpc_loopvar_component_code}` in the "
+                f"template instead (e.g. {{%tr for row in {cpc_loopvar_component_code} %}}...{{%tr endfor %}}), "
+                f"or map individual rows via the \"... — Row #N\" tables for PDF forms."
+            )
+
+        if cpc_repeater_row_info is not None:
+            component_code, _row_number = cpc_repeater_row_info
+            known = {f['name'] for f in _commercial_coverage_repeater_row_fields(component_code)}
+            if field_path not in known:
+                return False, f"Field '{field_path}' not found for {table_name}"
+            return True, None
 
         # JSON-backed tables: validate against the catalog
         if table_name.startswith('auto_vehicle_selected_') or table_name.startswith('auto_vehicle_'):
@@ -1304,9 +1551,17 @@ class FieldResolver:
             return True, None
 
         if table_name == 'commercial_policy_coverage':
+            # Validates against the full historical field set (scalar + every component's
+            # JSON fields) so mappings saved before per-component tables existed still pass.
             known = {f['name'] for f in _commercial_policy_coverage_fields()}
             if field_path not in known:
                 return False, f"Field '{field_path}' not found for commercial_policy_coverage"
+            return True, None
+
+        if cpc_component_code is not None:
+            known = {f['name'] for f in _commercial_coverage_component_fields(cpc_component_code)}
+            if field_path not in known:
+                return False, f"Field '{field_path}' not found for {table_name}"
             return True, None
 
         if table_name == 'home_coverage':
