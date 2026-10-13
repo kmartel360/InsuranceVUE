@@ -140,3 +140,12 @@ data_backup.json
 instance/data.db
 
 # (duplicates of entries above — kept for clarity, no action needed)
+frontend-primevue/.id AS section_id, ts.name AS section_name, ts.is_active AS section_active
+frontend-primevue/().all()
+frontend-primevue/= db.session.execute(db.text('''
+frontend-primevue/ql -h 192.168.0.19 -p 6332 -U insurance_user -d insurance_db -c /d template_sections
+frontend-primevue/ions import db
+frontend-primevue/ql -h 192.168.0.19 -p 6332 -U insurance_user -d insurance_db -c /d template_sections
+frontend-primevue/= FieldResolver.get_table_fields('commercial_coverage_step_fleet_test')
+frontend-primevue/ession.execute(db.text("SELECT * FROM template_sections WHERE id=32")).mappings().first()
+frontend-primevue/ql -h 192.168.0.19 -p 6332 -U insurance_user -d insurance_db -c /d template_sections
