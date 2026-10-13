@@ -706,7 +706,7 @@ const duplicateFieldKeys = computed(() => {
 });
 
 const autoFillFieldName = (field: FieldDef) => {
-  if (!field.name) {
+  if (!field.name && !isLayoutOnly(field.type)) {
     const plain = (field.label ?? "").replace(/<[^>]*>/g, "");
     const slug = plain.toLowerCase().replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
     field.name = slug;
@@ -744,10 +744,12 @@ const setDependentOptionsJson = (field: FieldDef, raw: string) => {
   try { f.dependent_options.map = JSON.parse(raw); } catch { /* ignore parse errors while typing */ }
 };
 
+// Layout-only fields (label/heading/divider/etc.) have no storage key — they
+// must never be offered as a condition's controlling field.
 const getFieldsBeforeIndex = (idx: number) =>
   componentData.value.field_schema.fields
     .slice(0, idx)
-    .filter((f) => f.key || f.name)
+    .filter((f) => (f.key || f.name) && !isLayoutOnly(f.type))
     .map((f) => { const id = f.key || f.name || ""; return { label: f.label || id, value: id }; });
 
 // ─── Save ─────────────────────────────────────────────────────────────────────

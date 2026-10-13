@@ -288,18 +288,25 @@ const removeCondition = (field: FieldDef) => {
   delete (field as FieldDef & { showConditions?: boolean }).showConditions;
 };
 
+// Types whose key is never used for storage — stays in sync with field_resolver.py's
+// _LAYOUT_ONLY_FIELD_TYPES and schemas.py's FormComponentSchema._LAYOUT_ONLY_FIELD_TYPES.
+const LAYOUT_ONLY_TYPES = ["label", "heading", "divider", "vdivider", "break"];
+const isLayoutOnly = (type?: string) => LAYOUT_ONLY_TYPES.includes(type ?? "");
+
 const autoFillFieldName = (field: FieldDef) => {
-  if (!field.name) {
+  if (!field.name && !isLayoutOnly(field.type)) {
     const slug = field.label.toLowerCase().replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
     field.name = slug;
     field.key = slug;
   }
 };
 
+// Layout-only fields (label/heading/divider/etc.) have no storage key — they
+// must never be offered as a condition's controlling field.
 const getFieldsBeforeIndex = (idx: number) =>
   componentData.value.field_schema.fields
     .slice(0, idx)
-    .filter((f) => f.key || f.name)
+    .filter((f) => (f.key || f.name) && !isLayoutOnly(f.type))
     .map((f) => { const id = f.key || f.name || ""; return { label: f.label || id, value: id }; });
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
