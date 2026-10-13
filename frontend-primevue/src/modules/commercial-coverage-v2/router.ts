@@ -22,6 +22,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import("./pages/CommercialCoverageV2ChangePage.vue"),
     meta: { title: "Commercial Coverage Change (v2)" },
   },
+  {
+    path: "admin/legacy-coverage-sections",
+    name: "admin-legacy-coverage-sections",
+    component: () => import("./pages/LegacyCoverageSectionsPreviewPage.vue"),
+    meta: { title: "Legacy Coverage Sections", requiresAdmin: true },
+  },
 ];
 
 export default routes;
