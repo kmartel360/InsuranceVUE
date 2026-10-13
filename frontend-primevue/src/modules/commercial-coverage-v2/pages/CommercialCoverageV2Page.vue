@@ -99,7 +99,28 @@
           No coverage sections configured for this application type.
         </div>
 
-        <Tabs v-else v-model:value="activeTab" scrollable>
+        <!-- A/B test: step tab layout -->
+        <div v-else class="flex items-center justify-end gap-2">
+          <span class="text-xs text-surface-400">Step tabs:</span>
+          <SelectButton
+            v-model="tabLayout"
+            :options="[
+              { label: 'Horizontal', value: 'horizontal' },
+              { label: 'Vertical', value: 'vertical' },
+            ]"
+            option-label="label"
+            option-value="value"
+            size="small"
+            :allow-empty="false"
+          />
+        </div>
+
+        <Tabs
+          v-else
+          v-model:value="activeTab"
+          scrollable
+          :class="{ 'coverage-tabs-vertical': tabLayout === 'vertical' }"
+        >
           <TabList>
             <Tab v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
               <span class="flex items-center gap-1.5">
@@ -187,12 +208,13 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, computed, onMounted } from "vue";
+import { reactive, ref, computed, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Card from "primevue/card";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
+import SelectButton from "primevue/selectbutton";
 import Tabs from "primevue/tabs";
 import TabList from "primevue/tablist";
 import Tab from "primevue/tab";
@@ -245,6 +267,15 @@ const lockClasses = computed(() => ({
 const wizardSteps = ref<SectionConfigStep[]>([]);
 /** Pre-fetched components per step id (string key) — avoids one GET per step. */
 const fullConfigSteps = ref<Record<string, FullConfigStep>>({});
+
+// A/B test: let the user try a left-side vertical step sidebar instead of the
+// default horizontal top tabs. Persisted locally so the choice sticks across
+// visits while they're trying it out (no backend/schema involved).
+const TAB_LAYOUT_STORAGE_KEY = "commercial-coverage-v2-tab-layout";
+const tabLayout = ref<"horizontal" | "vertical">(
+  (localStorage.getItem(TAB_LAYOUT_STORAGE_KEY) as "horizontal" | "vertical" | null) ?? "horizontal",
+);
+watch(tabLayout, (val) => localStorage.setItem(TAB_LAYOUT_STORAGE_KEY, val));
 
 const stepConfigs = computed(() =>
   wizardSteps.value.map((step) => ({
@@ -505,3 +536,52 @@ async function removeLocation(idx: number) {
 
 onMounted(loadData);
 </script>
+
+<style scoped>
+/* A/B test: vertical step sidebar instead of the default horizontal top tabs.
+   PrimeVue Tabs has no built-in vertical orientation, so this reflows its
+   internal elements (see node_modules/primevue/tablist/style for class names). */
+:deep(.coverage-tabs-vertical) {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 1.25rem;
+}
+
+:deep(.coverage-tabs-vertical > .p-tablist) {
+  flex: 0 0 220px;
+  width: 220px;
+}
+
+:deep(.coverage-tabs-vertical > .p-tablist > .p-tablist-content) {
+  overflow-x: visible;
+  overflow-y: auto;
+  max-height: 70vh;
+}
+
+:deep(.coverage-tabs-vertical > .p-tablist .p-tablist-tab-list) {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+:deep(.coverage-tabs-vertical .p-tablist-active-bar) {
+  display: none;
+}
+
+:deep(.coverage-tabs-vertical .p-tablist-prev-button),
+:deep(.coverage-tabs-vertical .p-tablist-next-button) {
+  display: none;
+}
+
+:deep(.coverage-tabs-vertical .p-tab) {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  border-radius: 6px;
+}
+
+:deep(.coverage-tabs-vertical > .p-tabpanels) {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+</style>
