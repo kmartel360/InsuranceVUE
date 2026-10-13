@@ -99,58 +99,59 @@
           No coverage sections configured for this application type.
         </div>
 
-        <!-- A/B test: step tab layout -->
-        <div v-else class="flex items-center justify-end gap-2">
-          <span class="text-xs text-surface-400">Step tabs:</span>
-          <SelectButton
-            v-model="tabLayout"
-            :options="[
-              { label: 'Horizontal', value: 'horizontal' },
-              { label: 'Vertical', value: 'vertical' },
-            ]"
-            option-label="label"
-            option-value="value"
-            size="small"
-            :allow-empty="false"
-          />
-        </div>
+        <div v-else>
+          <!-- A/B test: step tab layout -->
+          <div class="flex items-center justify-end gap-2 mb-2">
+            <span class="text-xs text-surface-400">Step tabs:</span>
+            <SelectButton
+              v-model="tabLayout"
+              :options="[
+                { label: 'Horizontal', value: 'horizontal' },
+                { label: 'Vertical', value: 'vertical' },
+              ]"
+              option-label="label"
+              option-value="value"
+              size="small"
+              :allow-empty="false"
+            />
+          </div>
 
-        <Tabs
-          v-else
-          v-model:value="activeTab"
-          scrollable
-          :class="{ 'coverage-tabs-vertical': tabLayout === 'vertical' }"
-        >
-          <TabList>
-            <Tab v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
-              <span class="flex items-center gap-1.5">
-                {{ step.name }}
-                <i
-                  v-if="isSpecialtyStep(step) && !locked"
-                  class="pi pi-times-circle text-surface-400 hover:text-red-500"
-                  v-tooltip.top="'Remove specialty step'"
-                  @click.stop="removeSpecialtyStep(step)"
-                />
-              </span>
-            </Tab>
-          </TabList>
-          <TabPanels :class="lockClasses">
-            <TabPanel v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
-              <div class="pt-2">
-                <DynamicStep
-                  :step-config="stepConfigs[idx]"
-                  :model-value="coverage.coverage_data"
-                  :only-component-ids="step.components?.length ? step.components : undefined"
-                  :preloaded-components="fullConfigSteps[String(step.step_id)]?.components"
-                  :locations="coverage.locations"
-                  card-wrap
-                  @update:model-value="coverage.coverage_data = $event"
-                  @update:locations="onLocationsUpdate"
-                />
-              </div>
-            </TabPanel>
-          </TabPanels>
-        </Tabs>
+          <Tabs
+            v-model:value="activeTab"
+            scrollable
+            :class="{ 'coverage-tabs-vertical': tabLayout === 'vertical' }"
+          >
+            <TabList>
+              <Tab v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
+                <span class="flex items-center gap-1.5">
+                  {{ step.name }}
+                  <i
+                    v-if="isSpecialtyStep(step) && !locked"
+                    class="pi pi-times-circle text-surface-400 hover:text-red-500"
+                    v-tooltip.top="'Remove specialty step'"
+                    @click.stop="removeSpecialtyStep(step)"
+                  />
+                </span>
+              </Tab>
+            </TabList>
+            <TabPanels :class="lockClasses">
+              <TabPanel v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
+                <div class="pt-2">
+                  <DynamicStep
+                    :step-config="stepConfigs[idx]"
+                    :model-value="coverage.coverage_data"
+                    :only-component-ids="step.components?.length ? step.components : undefined"
+                    :preloaded-components="fullConfigSteps[String(step.step_id)]?.components"
+                    :locations="coverage.locations"
+                    card-wrap
+                    @update:model-value="coverage.coverage_data = $event"
+                    @update:locations="onLocationsUpdate"
+                  />
+                </div>
+              </TabPanel>
+            </TabPanels>
+          </Tabs>
+        </div>
       </div>
     </PageLoadState>
 
