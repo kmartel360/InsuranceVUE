@@ -200,29 +200,34 @@ def _cpc_active_components(coverage_template_id: Optional[int] = None) -> List[F
     builder graph, walked fresh each call so the catalog never goes stale as admins
     edit components/sections (unlike a hand-maintained component-id list).
 
-    When coverage_template_id is given, the result is further restricted to only
-    the components actually assigned to that CoverageTemplate — otherwise every
-    active component in the builder is returned (including ones nobody assigned
-    to any coverage template yet, e.g. a component built for testing).
+    When coverage_template_id is given, STANDARD components are further restricted to
+    only what that CoverageTemplate actually wires up — but specialty components
+    (TemplateSection.is_specialty=True) are never restricted this way, since any
+    CommercialPolicyCoverage record can attach any active specialty step ad hoc,
+    regardless of its base CoverageTemplate (see commercial_coverage_v2/specialty.py).
+    A document template needs to be able to pull fields from a specialty tab even
+    though it isn't part of the template's standard section_config.
     """
     # Select ids only (not full rows) — field_schema is a JSON column, and Postgres
     # can't DISTINCT/compare JSON values directly.
-    ids = (
-        db.session.query(FormComponent.id)
+    rows = (
+        db.session.query(FormComponent.id, TemplateSection.is_specialty)
         .join(TemplateSectionComponents, TemplateSectionComponents.form_component_id == FormComponent.id)
         .join(TemplateSection, TemplateSection.id == TemplateSectionComponents.wizard_step_id)
         .filter(FormComponent.is_active.is_(True), TemplateSection.is_active.is_(True))
         .distinct()
         .all()
     )
-    if not ids:
+    if not rows:
         return []
-    component_ids = {i[0] for i in ids}
+    standard_ids = {r[0] for r in rows if not r[1]}
+    specialty_ids = {r[0] for r in rows if r[1]}
+    component_ids = standard_ids | specialty_ids
     if coverage_template_id:
         coverage_template = CoverageTemplate.query.get(coverage_template_id)
         if not coverage_template:
             return []
-        component_ids &= _coverage_template_component_ids(coverage_template)
+        component_ids = (standard_ids & _coverage_template_component_ids(coverage_template)) | specialty_ids
     return FormComponent.query.filter(FormComponent.id.in_(component_ids)).all()
 
 
