@@ -2,9 +2,9 @@
   <div class="space-y-4 p-3 sm:space-y-5 sm:p-4 md:p-5">
     <PageLoadState :loading="loading" :error="loadError" :on-retry="loadData">
       <div class="space-y-5 pb-10">
-        <!-- Fixed top section: compact KPI/actions row, lock banner, tab-layout toggle.
-             Height is measured so the tab nav below can stick right beneath it. -->
-        <div ref="topSectionRef" class="sticky top-0 z-20 bg-surface-ground space-y-2 pb-3">
+        <!-- Fixed top section: compact KPI/actions row. Height is measured so
+             the tab nav below can stick right beneath it. -->
+        <div ref="topSectionRef" class="sticky top-0 z-20 bg-surface-ground pb-2">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <!-- Compact KPI strip -->
             <div class="flex flex-wrap items-center divide-x divide-surface-200">
@@ -56,11 +56,11 @@
                 @click="router.push(`/commercial-coverage-v2/${coverage.id}/change`)"
               />
               <Button
-                :label="locked ? 'Unlock to Edit' : 'Lock'"
+                :label="locked ? 'Locked' : 'Unlocked'"
                 :icon="locked ? 'pi pi-lock' : 'pi pi-lock-open'"
-                severity="secondary"
-                outlined
+                :severity="locked ? 'danger' : 'success'"
                 size="small"
+                v-tooltip.top="locked ? 'Click to unlock and edit' : 'Click to lock'"
                 @click="locked = !locked"
               />
               <Button
@@ -72,33 +72,6 @@
                 @click="save"
               />
             </div>
-          </div>
-
-          <!-- Lock status banner -->
-          <div
-            v-if="locked"
-            class="flex items-center gap-2 rounded-lg border border-surface-200 bg-surface-50 px-3 py-1.5"
-          >
-            <i class="pi pi-lock text-surface-400 text-xs" />
-            <p class="text-xs text-surface-500 m-0">
-              This coverage record is locked for viewing. Click "Unlock to Edit" to make changes.
-            </p>
-          </div>
-
-          <!-- A/B test: step tab layout -->
-          <div v-if="wizardSteps.length > 0" class="flex items-center justify-end gap-2">
-            <span class="text-xs text-surface-400">Step tabs:</span>
-            <SelectButton
-              v-model="tabLayout"
-              :options="[
-                { label: 'Horizontal', value: 'horizontal' },
-                { label: 'Vertical', value: 'vertical' },
-              ]"
-              option-label="label"
-              option-value="value"
-              size="small"
-              :allow-empty="false"
-            />
           </div>
         </div>
 
@@ -203,12 +176,11 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
+import { reactive, ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
-import SelectButton from "primevue/selectbutton";
 import Tabs from "primevue/tabs";
 import TabList from "primevue/tablist";
 import Tab from "primevue/tab";
@@ -264,14 +236,9 @@ const wizardSteps = ref<SectionConfigStep[]>([]);
 /** Pre-fetched components per step id (string key) — avoids one GET per step. */
 const fullConfigSteps = ref<Record<string, FullConfigStep>>({});
 
-// A/B test: let the user try a left-side vertical step sidebar instead of the
-// default horizontal top tabs. Persisted locally so the choice sticks across
-// visits while they're trying it out (no backend/schema involved).
-const TAB_LAYOUT_STORAGE_KEY = "commercial-coverage-v2-tab-layout";
-const tabLayout = ref<"horizontal" | "vertical">(
-  (localStorage.getItem(TAB_LAYOUT_STORAGE_KEY) as "horizontal" | "vertical" | null) ?? "horizontal",
-);
-watch(tabLayout, (val) => localStorage.setItem(TAB_LAYOUT_STORAGE_KEY, val));
+// Step tab layout: vertical sidebar is the current chosen layout. Horizontal
+// styling/code stays in place (unused) in case the toggle is re-exposed later.
+const tabLayout = ref<"horizontal" | "vertical">("vertical");
 
 // Measures the fixed top section's height so the tab nav can stick directly
 // beneath it (only the step content below should scroll).
