@@ -552,12 +552,16 @@ onMounted(loadData);
 :deep(.coverage-tabs-vertical > .p-tablist) {
   flex: 0 0 220px;
   width: 220px;
+  /* Keep the step menu in place while the coverage detail panel scrolls. */
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
 }
 
 :deep(.coverage-tabs-vertical > .p-tablist > .p-tablist-content) {
   overflow-x: visible;
   overflow-y: auto;
-  max-height: 70vh;
+  max-height: calc(100vh - 2.5rem);
 }
 
 :deep(.coverage-tabs-vertical > .p-tablist .p-tablist-tab-list) {
@@ -579,6 +583,19 @@ onMounted(loadData);
   justify-content: flex-start;
   text-align: left;
   border-radius: 6px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+:deep(.coverage-tabs-vertical .p-tab:not(.p-tab-active):hover) {
+  background: var(--p-surface-100);
+}
+
+:deep(.coverage-tabs-vertical .p-tab.p-tab-active) {
+  background: var(--p-primary-50);
+  color: var(--p-primary-700);
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 0 var(--p-primary-color);
 }
 
 :deep(.coverage-tabs-vertical > .p-tabpanels) {
