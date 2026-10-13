@@ -232,12 +232,18 @@ def _cpc_active_components(coverage_template_id: Optional[int] = None) -> List[F
 
 
 def _cpc_component_group_label(component: FormComponent) -> str:
-    """Derive a catalog group label for a component from its first active linked
-    TemplateSection, falling back to the component's own category/name."""
+    """Derive a catalog group label for a component — prefers the component's own
+    `category` (e.g. 'Liability') since a component can be wired into multiple
+    TemplateSections, including leftover/test ones (e.g. 'Fleet Test'), and which
+    section comes back first from the relationship isn't a reliable description
+    of what the component actually is. Falls back to the first active linked
+    section's name, then the component's own name, when no category is set."""
+    if component.category:
+        return component.category
     section = next((s for s in (component.wizard_steps or []) if s.is_active), None)
     if section:
         return section.name
-    return component.category or component.name
+    return component.name
 
 
 def _plain_text_label(raw: Optional[str], key: str) -> str:
@@ -1363,8 +1369,13 @@ class FieldResolver:
                 bare_key = field['name'].rsplit('.', 1)[-1]
                 field_norm = _normalize_field_name(bare_key)
                 label_norm = _normalize_field_name(field.get('label', ''))
+                # Include the table's own label tokens (e.g. 'contact' table's label is
+                # "Certificate Holder") — a bare attribute name like "name"/"city" is
+                # ambiguous across many tables; it's which ENTITY the variable refers to
+                # (via these table-identity tokens) that actually disambiguates the match.
                 field_tokens = _expand_synonyms(
                     _tokenize_field_name(bare_key) | _tokenize_field_name(field.get('label', ''))
+                    | _tokenize_field_name(table.get('label', ''))
                 )
 
                 name_score = max(

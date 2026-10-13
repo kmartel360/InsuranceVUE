@@ -99,7 +99,12 @@ function sortedTokenKey(s: string): string {
   return tokenize(s).sort().join("_");
 }
 
-export function scoreVariableAgainstField(variableName: string, fieldName: string, fieldLabel: string): number {
+export function scoreVariableAgainstField(
+  variableName: string,
+  fieldName: string,
+  fieldLabel: string,
+  tableLabel = "",
+): number {
   // Dotted catalog paths are 'category.key' — the bare key (last segment) is
   // what a docx author would actually type; tokenizing the dotted prefix too
   // would pollute matching with unrelated component-code words.
@@ -110,7 +115,11 @@ export function scoreVariableAgainstField(variableName: string, fieldName: strin
   const labelNorm = tokenize(fieldLabel).join("_");
 
   const varTokens = expandTokens(tokenize(variableName));
-  const fieldTokens = expandTokens([...tokenize(bareKey), ...tokenize(fieldLabel)]);
+  // Include the table's own label tokens (e.g. the 'contact' table's label is
+  // "Certificate Holder") — a bare attribute name like "name"/"city" is ambiguous
+  // across many tables; it's which ENTITY the variable refers to (via these
+  // table-identity tokens) that actually disambiguates the match.
+  const fieldTokens = expandTokens([...tokenize(bareKey), ...tokenize(fieldLabel), ...tokenize(tableLabel)]);
 
   const diceScore = Math.max(diceCoefficient(varNorm, fieldNorm), diceCoefficient(varNorm, labelNorm));
   const tokenScore = tokenOverlapScore(varTokens, fieldTokens);
@@ -135,7 +144,7 @@ export function suggestFieldMatches(
   const candidates: MatchCandidate[] = [];
   for (const t of tables) {
     for (const f of fieldsByTable[t.name] ?? []) {
-      let score = scoreVariableAgainstField(variableName, f.name, f.label);
+      let score = scoreVariableAgainstField(variableName, f.name, f.label, t.label);
       // Legacy 'commercial_coverage' is slated for retirement in favour of the
       // schema-driven v2 'commercial_policy_coverage' — break near-ties in v2's
       // favour so it isn't shadowed by stable-sort table order (mirrors the
