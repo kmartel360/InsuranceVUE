@@ -11,6 +11,15 @@
           </div>
           <div class="flex items-center gap-2">
             <Button
+              icon="pi pi-file-export"
+              label="Generate Document"
+              severity="secondary"
+              outlined
+              :disabled="!mainPolicy || !coverage.client_customer_code"
+              v-tooltip.top="!mainPolicy || !coverage.client_customer_code ? 'No linked policy record yet' : ''"
+              @click="showGenerateDialog = true"
+            />
+            <Button
               label="Add Specialty Step"
               icon="pi pi-plus-circle"
               severity="secondary"
@@ -53,57 +62,74 @@
           </p>
         </div>
 
-        <div :class="lockClasses" class="flex flex-col gap-5">
-          <Card class="detail-card">
-            <template #title
-              ><span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                >Business Profile</span
-              ></template
-            >
+        <!-- KPI strip: prefer linked Policy data when available -->
+        <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+          <Card>
             <template #content>
-              <BusinessProfileFields v-model="businessProfile" />
+              <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Policy Number</p>
+              <p class="text-sm font-semibold text-surface-900 m-0 mt-1">{{ mainPolicy?.policy_number ?? '—' }}</p>
             </template>
           </Card>
-
-          <div
-            v-if="wizardSteps.length === 0"
-            class="text-center py-10 text-surface-400 text-sm border border-dashed border-surface-200 rounded-lg"
-          >
-            No coverage sections configured for this application type.
-          </div>
-
-          <Tabs v-else v-model:value="activeTab" scrollable>
-            <TabList>
-              <Tab v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
-                <span class="flex items-center gap-1.5">
-                  {{ step.name }}
-                  <i
-                    v-if="isSpecialtyStep(step) && !locked"
-                    class="pi pi-times-circle text-surface-400 hover:text-red-500"
-                    v-tooltip.top="'Remove specialty step'"
-                    @click.stop="removeSpecialtyStep(step)"
-                  />
-                </span>
-              </Tab>
-            </TabList>
-            <TabPanels>
-              <TabPanel v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
-                <div class="pt-2">
-                  <DynamicStep
-                    :step-config="stepConfigs[idx]"
-                    :model-value="coverage.coverage_data"
-                    :only-component-ids="step.components?.length ? step.components : undefined"
-                    :preloaded-components="fullConfigSteps[String(step.step_id)]?.components"
-                    :locations="coverage.locations"
-                    card-wrap
-                    @update:model-value="coverage.coverage_data = $event"
-                    @update:locations="onLocationsUpdate"
-                  />
-                </div>
-              </TabPanel>
-            </TabPanels>
-          </Tabs>
+          <Card>
+            <template #content>
+              <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Insurance Company</p>
+              <p class="text-sm font-semibold text-surface-900 m-0 mt-1">{{ mainPolicy?.insurance_company ?? '—' }}</p>
+            </template>
+          </Card>
+          <Card>
+            <template #content>
+              <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Start / Expiry</p>
+              <p class="text-sm font-semibold text-surface-900 m-0 mt-1">
+                {{ mainPolicy?.start_date ?? '—' }} – {{ mainPolicy?.expiry_date ?? '—' }}
+              </p>
+            </template>
+          </Card>
+          <Card>
+            <template #content>
+              <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Premium</p>
+              <p class="text-2xl font-bold text-primary m-0 mt-1">{{ premiumDisplay }}</p>
+            </template>
+          </Card>
         </div>
+
+        <div
+          v-if="wizardSteps.length === 0"
+          class="text-center py-10 text-surface-400 text-sm border border-dashed border-surface-200 rounded-lg"
+        >
+          No coverage sections configured for this application type.
+        </div>
+
+        <Tabs v-else v-model:value="activeTab" scrollable>
+          <TabList>
+            <Tab v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
+              <span class="flex items-center gap-1.5">
+                {{ step.name }}
+                <i
+                  v-if="isSpecialtyStep(step) && !locked"
+                  class="pi pi-times-circle text-surface-400 hover:text-red-500"
+                  v-tooltip.top="'Remove specialty step'"
+                  @click.stop="removeSpecialtyStep(step)"
+                />
+              </span>
+            </Tab>
+          </TabList>
+          <TabPanels :class="lockClasses">
+            <TabPanel v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
+              <div class="pt-2">
+                <DynamicStep
+                  :step-config="stepConfigs[idx]"
+                  :model-value="coverage.coverage_data"
+                  :only-component-ids="step.components?.length ? step.components : undefined"
+                  :preloaded-components="fullConfigSteps[String(step.step_id)]?.components"
+                  :locations="coverage.locations"
+                  card-wrap
+                  @update:model-value="coverage.coverage_data = $event"
+                  @update:locations="onLocationsUpdate"
+                />
+              </div>
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
       </div>
     </PageLoadState>
 
@@ -149,6 +175,14 @@
         <Button label="Close" severity="secondary" @click="specialtyDialog = false" />
       </template>
     </Dialog>
+
+    <GenerateDocumentDialog
+      v-if="mainPolicy && coverage.client_customer_code"
+      v-model="showGenerateDialog"
+      :client-code="coverage.client_customer_code"
+      :policies="[mainPolicy]"
+      :preselected-policy-id="mainPolicy.id"
+    />
   </div>
 </template>
 
@@ -166,7 +200,8 @@ import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
 import PageLoadState from "@/components/ui/PageLoadState.vue";
 import DynamicStep from "@/components/wizard/DynamicStep.vue";
-import BusinessProfileFields from "../components/BusinessProfileFields.vue";
+import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
+import { policiesApi, type Policy } from "@/services/policiesApi";
 import {
   commercialWizardApi,
   type SectionConfigStep,
@@ -197,6 +232,8 @@ const specialtyDialog = ref(false);
 const loadingSpecialtyCatalog = ref(false);
 const specialtyCatalog = ref<SpecialtyStepCatalogItem[]>([]);
 const attachingId = ref<number | null>(null);
+const showGenerateDialog = ref(false);
+const mainPolicy = ref<Policy | null>(null);
 
 // Locked by default — same pattern as CommercialCoveragePage.vue. A brand new
 // record (auto-created below) starts unlocked so the user can enter data right away.
@@ -329,18 +366,14 @@ function snapshot() {
 }
 const hasChanges = computed(() => JSON.stringify(snapshotFields()) !== savedSnapshot);
 
-const businessProfile = computed({
-  get: () => ({
-    description_of_operations: coverage.description_of_operations,
-    construction_type: coverage.construction_type,
-    year_built: coverage.year_built,
-    square_footage: coverage.square_footage,
-    number_of_employees: coverage.number_of_employees,
-    occupancy_type: coverage.occupancy_type,
-    sprinklered: coverage.sprinklered,
-  }),
-  set: (v: Record<string, any>) => Object.assign(coverage, v),
+const premiumDisplay = computed(() => {
+  const p = mainPolicy.value?.latest_premium ?? mainPolicy.value?.premium;
+  return p != null ? fmtCurrency(Number(p)) : "—";
 });
+
+function fmtCurrency(n: number) {
+  return new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 }).format(n);
+}
 
 /** Find-or-create the coverage record for this policy, resolving straight to the
  * policy's default CoverageTemplate (see resolve_coverage_template on the backend) —
@@ -371,6 +404,9 @@ async function loadData() {
     const data = await commercialCoverageV2Api.getCoverage(currentId.value);
     Object.assign(coverage, data);
     if (!coverage.locations) coverage.locations = [];
+    if (coverage.policy_id) {
+      try { mainPolicy.value = await policiesApi.get(coverage.policy_id); } catch { mainPolicy.value = null; }
+    }
     await loadWizardSteps(coverage.application_type_id);
     snapshot();
   } catch (e: any) {

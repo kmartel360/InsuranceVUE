@@ -778,7 +778,8 @@ const save = async () => {
       clean.options = clean.optionsStr.split(",").map((s) => s.trim()).filter(Boolean).map((v) => ({ label: v, value: v }));
     }
     delete clean.optionsStr;
-    delete clean._uid;
+    // _uid is kept (not stripped) so the backend can detect field-key renames
+    // across saves and cascade them into coverage_data / document templates.
     if (isLayoutOnly(clean.type)) {
       // Layout-only fields are never resolvable — don't persist a stray key.
       clean.name = "";

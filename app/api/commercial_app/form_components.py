@@ -88,9 +88,26 @@ def create_section_in_library():
         return jsonify({'error': str(e)}), 500
 
 
+def _fields_by_uid(field_schema):
+    """Map each field's stable _uid -> its current name/key, for diffing renames."""
+    fields = (field_schema or {}).get('fields') or []
+    result = {}
+    for f in fields:
+        uid = f.get('_uid')
+        key = f.get('name') or f.get('key')
+        if uid and key:
+            result[uid] = key
+    return result
+
+
 @commercial_app_bp.route('/section-library/<int:id>', methods=['PUT'])
 def update_section_in_library(id):
-    """Update component."""
+    """Update component.
+
+    Also cascades any component-code or field-key rename into every
+    CommercialPolicyCoverage.coverage_data record and DocumentTemplate field
+    mapping that referenced the old code/key — see field_rename_service.
+    """
     component = models.FormComponent.query.get_or_404(id)
     schema = FormComponentSchema()
 
@@ -103,15 +120,34 @@ def update_section_in_library(id):
             if models.FormComponent.query.filter(models.FormComponent.code == new_code, models.FormComponent.id != id).first():
                 return jsonify({'errors': {'code': [f'Code "{new_code}" is already used by another component.']}}), 400
 
+        old_code = component.code
+        old_fields_by_uid = _fields_by_uid(component.field_schema)
+
         schema.load(data, instance=component, partial=True)
+
+        new_fields_by_uid = _fields_by_uid(component.field_schema)
+        key_renames = [
+            (old_key, new_fields_by_uid[uid])
+            for uid, old_key in old_fields_by_uid.items()
+            if uid in new_fields_by_uid and new_fields_by_uid[uid] != old_key
+        ]
+
+        from app.services.commercial_app.field_rename_service import cascade_component_rename
+        rename_summary = cascade_component_rename(old_code, component.code, key_renames)
+
         db.session.commit()
 
-        return jsonify(schema.dump(component))
+        result = schema.dump(component)
+        if rename_summary['coverage_records_updated'] or rename_summary['template_mappings_updated']:
+            result['_rename_cascade'] = rename_summary
+        return jsonify(result)
 
     except ValidationError as err:
+        db.session.rollback()
         current_app.logger.error(f"[update_section_in_library] ValidationError id={id}: {err.messages}")
         return jsonify({'errors': err.messages}), 400
     except Exception as e:
+        db.session.rollback()
         current_app.logger.error(f"[update_section_in_library] Exception id={id}: {str(e)}", exc_info=True)
         return jsonify({'error': str(e)}), 500
 
