@@ -243,6 +243,9 @@
                       size="small"
                       :disabled="!field.source_table"
                       editable
+                      filter
+                      filter-placeholder="Search fields..."
+                      filter-by="label"
                     >
                       <template v-if="fieldsHaveCategories(field.source_table)" #optiongroup="{ option }">
                         <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">{{ option.label }}</span>
