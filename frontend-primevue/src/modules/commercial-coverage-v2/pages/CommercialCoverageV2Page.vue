@@ -1,10 +1,9 @@
 <template>
-  <div class="space-y-4 p-3 sm:space-y-5 sm:p-4 md:p-5">
+  <div class="h-full min-h-0 flex flex-col p-3 sm:p-4 md:p-5 gap-3">
     <PageLoadState :loading="loading" :error="loadError" :on-retry="loadData">
-      <div class="space-y-5 pb-10">
-        <!-- Fixed top section: compact KPI/actions row. Height is measured so
-             the tab nav below can stick right beneath it. -->
-        <div ref="topSectionRef" class="sticky top-0 z-20 bg-surface-ground pb-2">
+      <div class="flex-1 min-h-0 flex flex-col gap-3">
+        <!-- Fixed top section: compact KPI/actions row. Does not scroll. -->
+        <div class="flex-shrink-0">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <!-- Compact KPI strip -->
             <div class="flex flex-wrap items-center divide-x divide-surface-200">
@@ -77,12 +76,12 @@
 
         <div
           v-if="wizardSteps.length === 0"
-          class="text-center py-10 text-surface-400 text-sm border border-dashed border-surface-200 rounded-lg"
+          class="flex-1 min-h-0 flex items-center justify-center text-surface-400 text-sm border border-dashed border-surface-200 rounded-lg"
         >
           No coverage sections configured for this application type.
         </div>
 
-        <div v-else :style="{ '--coverage-sticky-offset': `${topSectionHeight}px` }">
+        <div v-else class="flex-1 min-h-0">
           <Tabs
             v-model:value="activeTab"
             scrollable
@@ -176,7 +175,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { reactive, ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
@@ -239,25 +238,6 @@ const fullConfigSteps = ref<Record<string, FullConfigStep>>({});
 // Step tab layout: vertical sidebar is the current chosen layout. Horizontal
 // styling/code stays in place (unused) in case the toggle is re-exposed later.
 const tabLayout = ref<"horizontal" | "vertical">("vertical");
-
-// Measures the fixed top section's height so the tab nav can stick directly
-// beneath it (only the step content below should scroll).
-const topSectionRef = ref<HTMLElement | null>(null);
-const topSectionHeight = ref(0);
-let topSectionObserver: ResizeObserver | null = null;
-
-onMounted(() => {
-  if (topSectionRef.value && typeof ResizeObserver !== "undefined") {
-    topSectionObserver = new ResizeObserver(([entry]) => {
-      topSectionHeight.value = entry?.contentRect.height ?? 0;
-    });
-    topSectionObserver.observe(topSectionRef.value);
-  }
-});
-
-onBeforeUnmount(() => {
-  topSectionObserver?.disconnect();
-});
 
 const stepConfigs = computed(() =>
   wizardSteps.value.map((step) => ({
@@ -520,30 +500,44 @@ onMounted(loadData);
 </script>
 
 <style scoped>
+/* The Tabs component fills its flex-1 parent; only .p-tabpanels scrolls, so
+   the tab nav (and the KPI/actions bar above it in the template) never moves. */
+:deep(.p-tabs) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+:deep(.p-tabs > .p-tablist) {
+  flex-shrink: 0;
+}
+
+:deep(.p-tabs > .p-tabpanels) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 /* A/B test: vertical step sidebar instead of the default horizontal top tabs.
    PrimeVue Tabs has no built-in vertical orientation, so this reflows its
    internal elements (see node_modules/primevue/tablist/style for class names). */
 :deep(.coverage-tabs-vertical) {
-  display: flex;
   flex-direction: row;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 1.25rem;
 }
 
 :deep(.coverage-tabs-vertical > .p-tablist) {
   flex: 0 0 220px;
   width: 220px;
-  /* Keep the step menu in place while the coverage detail panel scrolls,
-     right below the fixed header/KPI section above it. */
-  position: sticky;
-  top: var(--coverage-sticky-offset, 0px);
-  align-self: flex-start;
+  overflow-y: auto;
 }
 
 :deep(.coverage-tabs-vertical > .p-tablist > .p-tablist-content) {
   overflow-x: visible;
   overflow-y: auto;
-  max-height: calc(100vh - var(--coverage-sticky-offset, 0px) - 2rem);
+  height: 100%;
 }
 
 :deep(.coverage-tabs-vertical > .p-tablist .p-tablist-tab-list) {
@@ -558,15 +552,6 @@ onMounted(loadData);
 :deep(.coverage-tabs-vertical .p-tablist-prev-button),
 :deep(.coverage-tabs-vertical .p-tablist-next-button) {
   display: none;
-}
-
-/* Horizontal layout: keep the top tab bar fixed in place too, right below
-   the fixed header/KPI section, so only the panel content scrolls. */
-:deep(.p-tabs:not(.coverage-tabs-vertical) > .p-tablist) {
-  position: sticky;
-  top: var(--coverage-sticky-offset, 0px);
-  z-index: 10;
-  background: var(--p-surface-ground);
 }
 
 :deep(.coverage-tabs-vertical .p-tab) {
