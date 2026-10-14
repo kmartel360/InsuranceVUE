@@ -89,11 +89,11 @@
           >
             <TabList>
               <Tab v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
-                <span class="flex items-center gap-1.5">
-                  {{ step.name }}
+                <span class="flex items-center justify-between gap-1.5 w-full min-w-0">
+                  <span class="truncate">{{ step.name }}</span>
                   <i
                     v-if="isSpecialtyStep(step) && !locked"
-                    class="pi pi-times-circle text-surface-400 hover:text-red-500"
+                    class="pi pi-times-circle text-surface-400 hover:text-red-500 flex-shrink-0"
                     v-tooltip.top="'Remove specialty step'"
                     @click.stop="removeSpecialtyStep(step)"
                   />
@@ -309,8 +309,14 @@ async function removeSpecialtyStep(step: SectionConfigStep) {
     await loadWizardSteps(coverage.application_type_id);
     activeTab.value = "0";
     toast.add({ severity: "success", summary: "Removed", detail: "Specialty step detached.", life: 3000 });
-  } catch {
-    toast.add({ severity: "error", summary: "Remove failed", detail: "Could not detach specialty step.", life: 4000 });
+  } catch (err: unknown) {
+    const e = err as { response?: { data?: { message?: string } } };
+    toast.add({
+      severity: "error",
+      summary: "Remove failed",
+      detail: e.response?.data?.message ?? "Could not detach specialty step.",
+      life: 5000,
+    });
   }
 }
 
@@ -555,11 +561,13 @@ onMounted(loadData);
 }
 
 :deep(.coverage-tabs-vertical .p-tab) {
+  display: flex;
   width: 100%;
   justify-content: flex-start;
   text-align: left;
   border-radius: 6px;
   font-weight: 500;
+  overflow: hidden;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
