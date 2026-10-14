@@ -100,9 +100,9 @@
                 </span>
               </Tab>
             </TabList>
-            <TabPanels :class="lockClasses">
+            <TabPanels>
               <TabPanel v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
-                <div class="pt-2">
+                <div class="pt-2" :class="lockClasses">
                   <DynamicStep
                     :step-config="stepConfigs[idx]"
                     :model-value="coverage.coverage_data"
