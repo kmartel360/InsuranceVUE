@@ -157,6 +157,7 @@ const sections: AdminSection[] = [
       { label: "Component Library", to: "/admin/component-library", icon: "pi-objects-column" },
       { label: "Step Builder", to: "/admin/step-builder", icon: "pi-th-large" },
       { label: "Coverage Template Builder", to: "/admin/application-builder", icon: "pi-sitemap" },
+      { label: "GridStack Sandbox", to: "/admin/gridstack-sandbox", icon: "pi-table" },
     ],
   },
   {
