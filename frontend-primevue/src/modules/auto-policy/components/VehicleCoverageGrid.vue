@@ -145,8 +145,8 @@
           :input-id="`end-${vehicleIdx}-${row.coverage_code}`"
           :model-value="!row.is_waived"
           :binary="true"
-          :disabled="!!row.meta.autoRequiredWhen"
-          v-tooltip="row.meta.autoRequiredWhen ? 'Required for ' + row.meta.autoRequiredWhen + ' vehicles' : ''"
+          :disabled="row.meta.autoRequiredWhen === vehicle.ownership"
+          v-tooltip="row.meta.autoRequiredWhen === vehicle.ownership ? 'Required for ' + row.meta.autoRequiredWhen + ' vehicles' : ''"
           @update:model-value="updateRow(row.coverage_code, 'is_waived', !($event as boolean))"
         />
         <label :for="`end-${vehicleIdx}-${row.coverage_code}`" class="text-sm text-surface-700 cursor-pointer flex-1">
@@ -222,20 +222,22 @@ type RowData = AutoVehicleCoverage & { meta: typeof COVERAGE_META[number] };
 
 const rows = computed<RowData[]>(() =>
   COVERAGE_META.map((meta) => {
+    const isAutoRequired = !!meta.autoRequiredWhen && meta.autoRequiredWhen === props.vehicle.ownership;
     const existing = props.modelValue.find((c) => c.coverage_code === meta.code);
     if (existing) {
       const deductible = meta.code === "dcpd" && existing.deductible == null ? 0 : existing.deductible;
       const limit_amount = meta.code === "tpl" && existing.limit_amount == null ? 1_000_000 : existing.limit_amount;
       // Mandatory coverages can never legally be waived — guard against stale/legacy
-      // data that left is_waived=true with no limit/deductible set.
-      const is_waived = meta.mandatory ? false : existing.is_waived;
+      // data that left is_waived=true with no limit/deductible set. Ownership-required
+      // endorsements (OPCF 5A leased, OPCF 23A financed) are likewise forced active.
+      const is_waived = meta.mandatory || isAutoRequired ? false : existing.is_waived;
       return { ...existing, deductible, limit_amount, is_waived, meta };
     }
     return {
       coverage_code: meta.code,
       limit_amount: meta.code === "tpl" ? 1_000_000 : null,
       deductible: meta.code === "dcpd" ? 0 : null,
-      is_waived: !meta.mandatory,
+      is_waived: !meta.mandatory && !isAutoRequired,
       endorsements: [],
       notes: null,
       meta,

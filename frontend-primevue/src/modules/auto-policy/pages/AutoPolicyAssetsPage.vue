@@ -77,6 +77,7 @@
         <!-- Policy Information tab -->
         <TabPanel value="policy-information" class="pt-4">
           <PolicyInformationPanel
+            ref="policyInfoPanelRef"
             :policy="mainPolicy"
             :account="account"
             :members="members"
@@ -194,6 +195,7 @@ const members = ref<AccountMember[]>([]);
 const loading = ref(true);
 const saving = ref(false);
 const activeTab = ref("policy-information");
+const policyInfoPanelRef = ref<InstanceType<typeof PolicyInformationPanel> | null>(null);
 
 const vehicles = ref<AutoVehicle[]>([]);
 const drivers = ref<AutoDriver[]>([]);
@@ -260,11 +262,13 @@ async function importFromPdf(file: File) {
 async function save() {
   saving.value = true;
   try {
+    // Named insureds / policy info live on a separate save button — persist them too
+    await policyInfoPanelRef.value?.save();
     const updated = await autoApi.updateAssets(policyId, vehicles.value, drivers.value);
     policy.value = updated;
     vehicles.value = updated.vehicles?.map((v) => ({
       ...v,
-      coverages: normalizeCoverages(v.coverages),
+      coverages: normalizeCoverages(v.coverages, v.ownership),
     })) ?? [];
     drivers.value = updated.drivers ?? [];
     toast.add({ severity: "success", summary: "Assets saved", life: 3000 });
@@ -283,7 +287,7 @@ onMounted(async () => {
     policy.value = p;
     vehicles.value = p.vehicles?.map((v) => ({
       ...v,
-      coverages: normalizeCoverages(v.coverages),
+      coverages: normalizeCoverages(v.coverages, v.ownership),
     })) ?? [];
     drivers.value = p.drivers ?? [];
   } catch {

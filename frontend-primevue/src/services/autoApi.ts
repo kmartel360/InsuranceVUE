@@ -263,7 +263,7 @@ export const COVERAGE_META: CoverageMeta[] = [
   { code: "opcf27",                label: "OPCF 27 – Non-Owned Auto Liability",       hasLimit: true,  hasDeductible: false, mandatory: false, limitOptions: [50_000, 75_000, 100_000], endorsement: true },
   { code: "opcf_44",               label: "OPCF 44 – Family Protection",              hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
   { code: "opcf_5a",               label: "OPCF 5A – Permission to Rent or Lease",    hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true, autoRequiredWhen: "leased" },
-  { code: "opcf_23a",              label: "OPCF 23A – Lienholder Protection",         hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
+  { code: "opcf_23a",              label: "OPCF 23A – Lienholder Protection",         hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true, autoRequiredWhen: "financed" },
   { code: "opcf_43",               label: "OPCF 43 – Waiver of Depreciation",         hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true, monthsOptions: [24, 36, 48, 60] },
   { code: "opcf_28a",              label: "OPCF 28A – Excluded Driver",               hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
   { code: "conviction_protection", label: "Conviction Protection",                    hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
@@ -285,17 +285,22 @@ export function defaultCoverages(): AutoVehicleCoverage[] {
 
 /** Backfill required-but-unset coverage fields (e.g. legacy/imported data with
  * no DCPD deductible chosen yet, or a mandatory coverage incorrectly left waived
- * with no limit/deductible) so they always have a sane, editable default. */
-export function normalizeCoverages(coverages: AutoVehicleCoverage[] | undefined | null): AutoVehicleCoverage[] {
-  if (!coverages?.length) return defaultCoverages();
+ * with no limit/deductible) so they always have a sane, editable default. Pass the
+ * vehicle's ownership so ownership-driven endorsements (OPCF 5A for leased, OPCF 23A
+ * for financed) get forced active too — covers legacy/migrated vehicles that predate
+ * this rule and never had the endorsement flag set. */
+export function normalizeCoverages(coverages: AutoVehicleCoverage[] | undefined | null, ownership?: string | null): AutoVehicleCoverage[] {
   const metaByCode = new Map(COVERAGE_META.map((m) => [m.code, m]));
-  return coverages.map((c) => {
-    const isMandatory = metaByCode.get(c.coverage_code)?.mandatory ?? false;
+  const base = coverages?.length ? coverages : defaultCoverages();
+  return base.map((c) => {
+    const meta = metaByCode.get(c.coverage_code);
+    const isAutoRequired = !!meta?.autoRequiredWhen && meta.autoRequiredWhen === ownership;
     return {
       ...c,
       // Mandatory coverages (TPL, DCPD, Accident Benefits, Uninsured) can never
-      // legally be declined — force them active regardless of stale/legacy data.
-      is_waived: isMandatory ? false : c.is_waived,
+      // legally be declined, and ownership-required endorsements can't be declined
+      // either — force both active regardless of stale/legacy data.
+      is_waived: meta?.mandatory || isAutoRequired ? false : c.is_waived,
       limit_amount: c.coverage_code === "tpl" && c.limit_amount == null ? 1_000_000 : c.limit_amount,
       deductible: c.coverage_code === "dcpd" && c.deductible == null ? 0 : c.deductible,
     };

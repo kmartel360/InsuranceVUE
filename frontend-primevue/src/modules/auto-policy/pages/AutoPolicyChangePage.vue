@@ -55,6 +55,7 @@
         <!-- Policy Information -->
         <TabPanel value="policy-information" class="pt-4">
           <PolicyInformationPanel
+            ref="policyInfoPanelRef"
             :policy="mainPolicy"
             :account="account"
             :members="members"
@@ -307,6 +308,7 @@ const members = ref<AccountMember[]>([]);
 const loading = ref(true);
 const committing = ref(false);
 const activeTab = ref("vehicles");
+const policyInfoPanelRef = ref<InstanceType<typeof PolicyInformationPanel> | null>(null);
 
 const effectiveDate = ref<Date | null>(null);
 const notes = ref("");
@@ -364,6 +366,8 @@ async function _doStructuralCommit(): Promise<number | false> {
     toast.add({ severity: "warn", summary: "Effective date is required", life: 3000 });
     return false;
   }
+  // Named insureds / policy info live on a separate save button — persist them too
+  await policyInfoPanelRef.value?.save();
   const payload = {
     after_state: { vehicles: vehicles.value, drivers: drivers.value },
     effective_date: toIso(effectiveDate.value),
@@ -448,7 +452,7 @@ onMounted(async () => {
     policy.value = p;
     vehicles.value = snapshot.vehicles.map((v) => ({
       ...v,
-      coverages: normalizeCoverages(v.coverages),
+      coverages: normalizeCoverages(v.coverages, v.ownership),
     }));
     drivers.value = snapshot.drivers;
 

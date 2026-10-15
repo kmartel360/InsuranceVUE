@@ -112,7 +112,7 @@ watch(
         normal_radius: old.normal_radius ?? null,
         max_radius: old.max_radius ?? null,
         gvw: old.gvw ?? null,
-        coverages: normalizeCoverages(JSON.parse(JSON.stringify(old.coverages))), // deep clone
+        coverages: normalizeCoverages(JSON.parse(JSON.stringify(old.coverages)), base.ownership), // deep clone
       };
       activeTab.value = "details";
     }
