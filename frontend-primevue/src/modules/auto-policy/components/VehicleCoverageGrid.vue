@@ -1,15 +1,19 @@
 <template>
-  <div>
-    <div class="flex items-center justify-between mb-3">
-      <h3 class="text-sm font-semibold text-surface-900 m-0">
-        <i class="pi pi-car text-sm mr-1 text-surface-500" />
+  <div class="border border-surface-200 rounded-lg overflow-hidden">
+    <div class="flex items-center justify-between px-3 py-2.5 bg-surface-50 cursor-pointer select-none" @click="collapsed = !collapsed">
+      <h3 class="text-sm font-semibold text-surface-900 m-0 flex items-center gap-2">
+        <i :class="collapsed ? 'pi pi-chevron-right' : 'pi pi-chevron-down'" class="text-xs text-surface-400" />
+        <i class="pi pi-car text-sm text-surface-500" />
         {{ vehicleLabel }}
+        <span v-if="collapsed" class="text-xs text-surface-400 font-normal">{{ activeCoverageSummary }}</span>
       </h3>
-      <label :for="`pdf-import-${vehicleIdx}`" class="cursor-pointer">
+      <label :for="`pdf-import-${vehicleIdx}`" class="cursor-pointer" @click.stop>
         <Button label="Import from Applied PDF" icon="pi pi-upload" size="small" severity="secondary" text as="span" />
         <input :id="`pdf-import-${vehicleIdx}`" type="file" accept=".pdf" class="hidden" @change="onImportFile" />
       </label>
     </div>
+
+    <div v-show="!collapsed" class="p-3">
 
     <!-- Applied quote bar -->
     <div
@@ -175,11 +179,13 @@
         />
       </div>
     </div>
+
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { ref, computed } from "vue";
 import Button from "primevue/button";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
@@ -206,6 +212,15 @@ const vehicleLabel = computed(() =>
     ? `${props.vehicle.year} ${props.vehicle.make} ${props.vehicle.model ?? ""}`.trim()
     : `Vehicle ${props.vehicleIdx + 1}`,
 );
+
+// Collapse vehicles that already have an identity by default — keep brand-new,
+// still-blank entries expanded so the agent can fill coverages in right away.
+const collapsed = ref(!!(props.vehicle.year && props.vehicle.make && props.vehicle.model));
+const activeCoverageSummary = computed(() => {
+  const activeMain = mainRows.value.filter((r) => !r.is_waived).length;
+  const activeEndorsements = endorsementRows.value.filter((r) => !r.is_waived).length;
+  return `${activeMain} coverage${activeMain === 1 ? "" : "s"}, ${activeEndorsements} endorsement${activeEndorsements === 1 ? "" : "s"}`;
+});
 
 type RowData = AutoVehicleCoverage & { meta: typeof COVERAGE_META[number] };
 

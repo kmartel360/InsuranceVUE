@@ -1,20 +1,22 @@
 <template>
   <Card>
     <template #title>
-      <div class="flex items-center justify-between">
-        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+      <div class="flex items-center justify-between cursor-pointer select-none" @click="collapsed = !collapsed">
+        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider flex items-center gap-2">
+          <i :class="collapsed ? 'pi pi-chevron-right' : 'pi pi-chevron-down'" class="text-xs text-surface-400" />
           Vehicle {{ index + 1 }}
-          <span v-if="props.modelValue.year && props.modelValue.make && props.modelValue.model" class="text-xs text-surface-400 font-normal ml-2">
+          <span v-if="props.modelValue.year && props.modelValue.make && props.modelValue.model" class="text-xs text-surface-400 font-normal">
             {{ props.modelValue.year }} {{ props.modelValue.make }} {{ props.modelValue.model }}
           </span>
         </span>
-        <div class="flex items-center gap-1">
+        <div class="flex items-center gap-1" @click.stop>
           <Button icon="pi pi-arrow-right-arrow-left" text rounded severity="secondary" size="small" v-tooltip="'Substitute vehicle'" @click="emit('substitute')" />
           <Button v-if="props.showRemove !== false" icon="pi pi-trash" text rounded severity="danger" size="small" v-tooltip="'Remove vehicle'" @click="emit('remove')" />
         </div>
       </div>
     </template>
     <template #content>
+      <div v-show="!collapsed">
 
       <!-- Identity -->
       <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
@@ -152,6 +154,7 @@
         </div>
       </div>
 
+      </div>
     </template>
   </Card>
 </template>
@@ -179,6 +182,9 @@ const emit = defineEmits<{
 
 const uid = Math.random().toString(36).slice(2, 8);
 const showLienholder = ref(!!props.modelValue.lienholder_name);
+// Collapse vehicles that already have an identity by default — keep brand-new,
+// still-blank entries expanded so the agent can fill them in right away.
+const collapsed = ref(!!(props.modelValue.year && props.modelValue.make && props.modelValue.model));
 
 interface LienholderOption { id: number; name: string; address1?: string | null; address2?: string | null; city?: string | null; province?: string | null; postal_code?: string | null }
 const lienholderSuggestions = ref<LienholderOption[]>([]);

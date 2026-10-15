@@ -1,23 +1,25 @@
 <template>
   <Card>
     <template #title>
-      <div class="flex items-center justify-between">
-        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+      <div class="flex items-center justify-between cursor-pointer select-none" @click="collapsed = !collapsed">
+        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider flex items-center gap-2">
+          <i :class="collapsed ? 'pi pi-chevron-right' : 'pi pi-chevron-down'" class="text-xs text-surface-400" />
           Driver {{ index + 1 }}
-          <span v-if="driver.first_name" class="text-xs text-surface-400 font-normal ml-2">
+          <span v-if="driver.first_name" class="text-xs text-surface-400 font-normal">
             {{ driver.first_name }} {{ driver.last_name }}
           </span>
-          <span v-if="driver.linked_member_id" class="text-xs font-medium text-emerald-700 ml-2 rounded-full bg-emerald-50 px-2 py-0.5">
+          <span v-if="driver.linked_member_id" class="text-xs font-medium text-emerald-700 rounded-full bg-emerald-50 px-2 py-0.5">
             <i class="pi pi-link mr-1" />linked
           </span>
         </span>
-        <div class="flex items-center gap-1">
+        <div class="flex items-center gap-1" @click.stop>
           <Button icon="pi pi-search" text rounded size="small" v-tooltip="'Link existing driver'" @click="showMemberFinder = true" />
           <Button icon="pi pi-trash" text rounded severity="danger" size="small" v-tooltip="'Remove driver'" @click="emit('remove')" />
         </div>
       </div>
     </template>
     <template #content>
+      <div v-show="!collapsed">
 
       <!-- Identity -->
       <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
@@ -209,6 +211,7 @@
         <p v-else class="text-xs text-surface-400 m-0">None</p>
       </div>
 
+      </div>
     </template>
   </Card>
 
@@ -245,6 +248,9 @@ const uid = Math.random().toString(36).slice(2, 8);
 const driver = props.modelValue;
 const toast = useToast();
 const showMemberFinder = ref(false);
+// Collapse drivers that already have a name by default — keep brand-new,
+// still-blank entries expanded so the agent can fill them in right away.
+const collapsed = ref(!!(driver.first_name && driver.last_name));
 
 const GENDERS = ["Male", "Female", "Non-binary", "Prefer not to say"];
 const MARITAL_STATUSES = ["Single", "Married", "Common-law", "Divorced", "Widowed", "Separated"];
