@@ -59,13 +59,6 @@ class AutoChangeDocumentService:
             return
 
         template_rec = AutoChangeDocumentService._find_template()
-        if not template_rec:
-            raise ValueError(
-                "No active document template is configured with "
-                f"Template Purpose = '{TEMPLATE_PURPOSE}'. Upload one in "
-                "Admin \u2192 Document Templates (use the starter template for the "
-                "required layout) and set its Template Purpose accordingly."
-            )
 
         # Resolve insurer name: AutoPolicy field → InsuranceCompany → linked Policy's insurer
         insurer_name = policy.insurer_name or ""
@@ -126,17 +119,10 @@ class AutoChangeDocumentService:
 
     @staticmethod
     def _find_template():
-        """Return the active DocumentTemplate registered for policy change letters."""
-        import models
-        return (
-            models.DocumentTemplate.query
-            .filter(
-                models.DocumentTemplate.is_active == True,  # noqa: E712
-                models.DocumentTemplate.template_purpose == TEMPLATE_PURPOSE,
-            )
-            .order_by(models.DocumentTemplate.id.desc())
-            .first()
-        )
+        """Return the active DocumentTemplate for policy change letters, auto-creating
+        a plain system default the first time an admin hasn't uploaded one yet."""
+        from app.services.documents.default_change_letter_template import ensure_default_policy_change_template
+        return ensure_default_policy_change_template()
 
     # ── Shared changes-body builder (used by both paths) ─────────────────────
 
