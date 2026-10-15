@@ -32,9 +32,12 @@
       </div>
     </div>
 
-    <!-- Tabs: Vehicles / Drivers / Coverages -->
+    <!-- Tabs: Policy Information / Vehicles / Drivers / Coverages -->
     <Tabs v-model:value="activeTab">
       <TabList>
+        <Tab value="policy-information">
+          <i class="pi pi-file mr-2" />Policy Information
+        </Tab>
         <Tab value="vehicles">
           <i class="pi pi-car mr-2" />Vehicles
           <span class="ml-1 text-xs text-surface-400">({{ vehicles.length }})</span>
@@ -49,6 +52,17 @@
       </TabList>
 
       <TabPanels>
+        <!-- Policy Information -->
+        <TabPanel value="policy-information" class="pt-4">
+          <PolicyInformationPanel
+            :policy="mainPolicy"
+            :account="account"
+            :members="members"
+            :line-of-business-id="mainPolicy?.line_of_business_id ?? null"
+            @saved="mainPolicy = $event"
+          />
+        </TabPanel>
+
         <!-- Vehicles -->
         <TabPanel value="vehicles" class="pt-4">
           <div class="space-y-4">
@@ -263,6 +277,7 @@ import VehicleCard from "../components/VehicleCard.vue";
 import DriverCard from "../components/DriverCard.vue";
 import VehicleCoverageGrid from "../components/VehicleCoverageGrid.vue";
 import SubstituteVehicleDialog from "../components/SubstituteVehicleDialog.vue";
+import PolicyInformationPanel from "@/components/policies/PolicyInformationPanel.vue";
 import {
   autoApi,
   newVehicle,
@@ -272,7 +287,9 @@ import {
   type AutoVehicle,
   type AutoDriver,
 } from "@/services/autoApi";
-import { policiesApi } from "@/services/policiesApi";
+import { policiesApi, type Policy } from "@/services/policiesApi";
+import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
+import { membersApi } from "@/services/membersApi";
 
 const route = useRoute();
 const router = useRouter();
@@ -284,6 +301,9 @@ const policyId = Number(route.params.id);
 const editLogId = route.query.editLogId ? Number(route.query.editLogId) : null;
 
 const policy = ref<AutoPolicy | null>(null);
+const mainPolicy = ref<Policy | null>(null);
+const account = ref<Account | null>(null);
+const members = ref<AccountMember[]>([]);
 const loading = ref(true);
 const committing = ref(false);
 const activeTab = ref("vehicles");
@@ -431,6 +451,14 @@ onMounted(async () => {
       coverages: normalizeCoverages(v.coverages),
     }));
     drivers.value = snapshot.drivers;
+
+    if (p.linked_policy_id) {
+      try { mainPolicy.value = await policiesApi.get(p.linked_policy_id); } catch { /* non-fatal */ }
+    }
+    if (p.client_customer_code) {
+      try { account.value = await accountsApi.get(p.client_customer_code); } catch { /* non-fatal */ }
+      try { members.value = await membersApi.listForAccount(p.client_customer_code); } catch { /* non-fatal */ }
+    }
 
     if (editLogId) {
       const existing = await autoApi.getChange(policyId, editLogId);

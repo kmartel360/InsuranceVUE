@@ -219,6 +219,20 @@ class PolicySchema(ma.SQLAlchemySchema):
     commission_agreement_id = ma.auto_field()
     billing_type = ma.auto_field()
 
+    # Mailing / risk address (Policy Information tab)
+    mailing_same_as_account = ma.auto_field()
+    mailing_address1 = ma.auto_field()
+    mailing_address2 = ma.auto_field()
+    mailing_city = ma.auto_field()
+    mailing_province = ma.auto_field()
+    mailing_postal_code = ma.auto_field()
+    risk_same_as_mailing = ma.auto_field()
+    risk_address1 = ma.auto_field()
+    risk_address2 = ma.auto_field()
+    risk_city = ma.auto_field()
+    risk_province = ma.auto_field()
+    risk_postal_code = ma.auto_field()
+
     auto_policy_id = ma.auto_field(dump_only=True)
 
     # Optional nested events - only included when explicitly requested

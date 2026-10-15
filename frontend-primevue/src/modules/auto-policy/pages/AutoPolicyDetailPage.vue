@@ -98,63 +98,161 @@
       </Card>
     </div>
 
-    <!-- Named Insureds -->
-    <Card class="mb-4">
-      <template #title>
-        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Named Insureds</span>
-      </template>
-      <template #content>
-        <div v-if="!mainPolicy || mainPolicy.policy_insureds?.length === 0" class="text-sm text-surface-400 py-2">None recorded.</div>
-        <div v-else class="flex flex-wrap gap-3">
-          <div
-            v-for="pi in mainPolicy.policy_insureds"
-            :key="pi.id"
-            class="flex items-center gap-2"
-          >
-            <span class="text-sm font-semibold text-surface-900">{{ pi.member ? `${pi.member.first_name ?? ''} ${pi.member.last_name ?? ''}`.trim() || pi.member.company_name : '—' }}</span>
-            <Tag :value="pi.role.replace(/_/g, ' ')" severity="secondary" class="text-xs" />
-          </div>
-        </div>
-      </template>
-    </Card>
-
-    <!-- Vehicles -->
-    <Card class="mb-4">
-      <template #title>
-        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+    <!-- Policy Information | Drivers | Vehicles | Coverages -->
+    <Tabs v-model:value="activeTab" class="mb-4">
+      <TabList>
+        <Tab value="policy-information">Policy Information</Tab>
+        <Tab value="drivers">
+          Drivers
+          <span class="ml-1 text-xs text-surface-400">({{ policy.drivers?.length ?? 0 }})</span>
+        </Tab>
+        <Tab value="vehicles">
           Vehicles
-          <span class="text-xs text-surface-400 font-normal ml-2">{{ policy.vehicles?.length ?? 0 }}</span>
-        </span>
-      </template>
-      <template #content>
-        <DataTable
-          :value="policy.vehicles ?? []"
-          size="small"
-          class="text-xs"
-          v-model:expanded-rows="expandedVehicles"
-          data-key="vehicle_uuid"
-        >
-          <template #empty><span class="text-surface-400">No vehicles on record. Use Make a Change to add vehicles.</span></template>
-          <Column expander style="width: 40px" />
-          <Column header="Vehicle">
-            <template #body="{ data }">
-              <span class="font-semibold text-surface-900">{{ data.year }} {{ data.make }} {{ data.model }}</span>
-            </template>
-          </Column>
-          <Column header="VIN">
-            <template #body="{ data }"><span class="text-surface-700">{{ data.vin ?? '—' }}</span></template>
-          </Column>
-          <Column header="Use">
-            <template #body="{ data }"><span class="text-surface-500 capitalize">{{ data.use_code ?? '—' }}</span></template>
-          </Column>
-          <Column header="Ownership">
-            <template #body="{ data }"><span class="text-surface-500 capitalize">{{ data.ownership ?? '—' }}</span></template>
-          </Column>
+          <span class="ml-1 text-xs text-surface-400">({{ policy.vehicles?.length ?? 0 }})</span>
+        </Tab>
+        <Tab value="coverages">Coverages</Tab>
+      </TabList>
 
-          <template #expansion="{ data }">
-            <div class="px-4 py-4 bg-surface-50 sm:px-6 sm:py-5">
-              <div class="grid gap-6 xl:grid-cols-2">
-                <!-- LEFT: Vehicle Details + Commercial Details + Lienholder -->
+      <TabPanels>
+        <!-- Policy Information -->
+        <TabPanel value="policy-information" class="pt-4">
+          <PolicyInformationPanel
+            :policy="mainPolicy"
+            :account="account"
+            :members="members"
+            :line-of-business-id="mainPolicy?.line_of_business_id ?? null"
+            @saved="mainPolicy = $event"
+          />
+        </TabPanel>
+
+        <!-- Drivers -->
+        <TabPanel value="drivers" class="pt-4">
+          <DataTable
+            :value="policy.drivers ?? []"
+            size="small"
+            class="text-xs"
+            v-model:expanded-rows="expandedDrivers"
+            data-key="id"
+          >
+            <template #empty><span class="text-surface-400">No drivers on record. Use Make a Change to add drivers.</span></template>
+            <Column expander style="width: 40px" />
+            <Column header="Name">
+              <template #body="{ data }">
+                <span class="font-semibold text-surface-900">{{ data.first_name }} {{ data.last_name }}</span>
+              </template>
+            </Column>
+            <Column header="DOB">
+              <template #body="{ data }"><span class="text-surface-700">{{ data.date_of_birth ?? '—' }}</span></template>
+            </Column>
+            <Column header="Licence">
+              <template #body="{ data }">
+                <span class="text-surface-700">{{ [data.licence_class, data.licence_province].filter(Boolean).join(' · ') || '—' }}</span>
+              </template>
+            </Column>
+            <Column header="Licence #">
+              <template #body="{ data }"><span class="text-surface-700">{{ data.licence_number ?? '—' }}</span></template>
+            </Column>
+            <Column header="Role">
+              <template #body="{ data }">
+                <Tag
+                  :severity="data.role === 'principal' ? 'info' : data.role === 'excluded' ? 'danger' : 'secondary'"
+                  :value="data.role ?? '—'"
+                />
+              </template>
+            </Column>
+            <template #expansion="{ data }">
+              <div class="px-4 py-3 bg-surface-50 space-y-4">
+                <!-- Identity & background -->
+                <div>
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Identity</p>
+                  <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-4">
+                    <div v-if="data.gender"><span class="text-surface-400">Gender</span><br><span class="text-surface-700 capitalize">{{ data.gender }}</span></div>
+                    <div v-if="data.marital_status"><span class="text-surface-400">Marital Status</span><br><span class="text-surface-700 capitalize">{{ data.marital_status }}</span></div>
+                    <div v-if="data.relationship"><span class="text-surface-400">Relationship</span><br><span class="text-surface-700">{{ data.relationship }}</span></div>
+                    <div v-if="data.occupation"><span class="text-surface-400">Occupation</span><br><span class="text-surface-700">{{ data.occupation }}</span></div>
+                    <div v-if="data.retired"><span class="text-surface-400">Status</span><br><Tag value="Retired" severity="secondary" /></div>
+                  </div>
+                </div>
+                <!-- Licence history -->
+                <div>
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Licence</p>
+                  <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-4">
+                    <div v-if="data.g1_date"><span class="text-surface-400">G1 Date</span><br><span class="text-surface-700">{{ data.g1_date }}</span></div>
+                    <div v-if="data.g2_date"><span class="text-surface-400">G2 Date</span><br><span class="text-surface-700">{{ data.g2_date }}</span></div>
+                    <div v-if="data.g_date"><span class="text-surface-400">G Date</span><br><span class="text-surface-700">{{ data.g_date }}</span></div>
+                    <div v-if="data.years_licensed"><span class="text-surface-400">Years Licensed</span><br><span class="text-surface-700">{{ data.years_licensed }}</span></div>
+                    <div v-if="data.drivers_training"><span class="text-surface-400">Training</span><br><Tag value="Completed" severity="success" /></div>
+                  </div>
+                </div>
+                <!-- Insurance history -->
+                <div v-if="data.current_carrier || data.continuously_insured_since || data.current_company_since">
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Insurance History</p>
+                  <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-3">
+                    <div v-if="data.current_carrier"><span class="text-surface-400">Current Carrier</span><br><span class="text-surface-700">{{ data.current_carrier }}</span></div>
+                    <div v-if="data.continuously_insured_since"><span class="text-surface-400">Insured Since</span><br><span class="text-surface-700">{{ data.continuously_insured_since }}</span></div>
+                    <div v-if="data.current_company_since"><span class="text-surface-400">With Current Co. Since</span><br><span class="text-surface-700">{{ data.current_company_since }}</span></div>
+                  </div>
+                </div>
+                <!-- Convictions -->
+                <div v-if="data.convictions?.length">
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Convictions</p>
+                  <DataTable :value="data.convictions" size="small" class="text-xs">
+                    <Column header="Date"><template #body="{ data: r }"><span class="text-surface-700">{{ r.date ?? '—' }}</span></template></Column>
+                    <Column header="Type"><template #body="{ data: r }"><span class="text-surface-700">{{ r.conviction_type ?? '—' }}</span></template></Column>
+                    <Column header="Severity"><template #body="{ data: r }"><span class="text-surface-500">{{ r.severity ?? '—' }}</span></template></Column>
+                  </DataTable>
+                </div>
+                <!-- Claims -->
+                <div v-if="data.claims?.length">
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Claims</p>
+                  <DataTable :value="data.claims" size="small" class="text-xs">
+                    <Column header="Date"><template #body="{ data: r }"><span class="text-surface-700">{{ r.date ?? '—' }}</span></template></Column>
+                    <Column header="At Fault"><template #body="{ data: r }"><Tag :value="r.at_fault ? 'Yes' : 'No'" :severity="r.at_fault ? 'danger' : 'secondary'" /></template></Column>
+                    <Column header="Description"><template #body="{ data: r }"><span class="text-surface-500">{{ r.description ?? '—' }}</span></template></Column>
+                  </DataTable>
+                </div>
+                <!-- Lapses -->
+                <div v-if="data.lapses?.length">
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Coverage Lapses</p>
+                  <DataTable :value="data.lapses" size="small" class="text-xs">
+                    <Column header="Date"><template #body="{ data: r }"><span class="text-surface-700">{{ r.date ?? '—' }}</span></template></Column>
+                    <Column header="Duration (months)"><template #body="{ data: r }"><span class="text-surface-700">{{ r.duration_months ?? '—' }}</span></template></Column>
+                    <Column header="Reinstated"><template #body="{ data: r }"><span class="text-surface-500">{{ r.reinstate_date ?? '—' }}</span></template></Column>
+                  </DataTable>
+                </div>
+              </div>
+            </template>
+          </DataTable>
+        </TabPanel>
+
+        <!-- Vehicles -->
+        <TabPanel value="vehicles" class="pt-4">
+          <DataTable
+            :value="policy.vehicles ?? []"
+            size="small"
+            class="text-xs"
+            v-model:expanded-rows="expandedVehicles"
+            data-key="vehicle_uuid"
+          >
+            <template #empty><span class="text-surface-400">No vehicles on record. Use Make a Change to add vehicles.</span></template>
+            <Column expander style="width: 40px" />
+            <Column header="Vehicle">
+              <template #body="{ data }">
+                <span class="font-semibold text-surface-900">{{ data.year }} {{ data.make }} {{ data.model }}</span>
+              </template>
+            </Column>
+            <Column header="VIN">
+              <template #body="{ data }"><span class="text-surface-700">{{ data.vin ?? '—' }}</span></template>
+            </Column>
+            <Column header="Use">
+              <template #body="{ data }"><span class="text-surface-500 capitalize">{{ data.use_code ?? '—' }}</span></template>
+            </Column>
+            <Column header="Ownership">
+              <template #body="{ data }"><span class="text-surface-500 capitalize">{{ data.ownership ?? '—' }}</span></template>
+            </Column>
+
+            <template #expansion="{ data }">
+              <div class="px-4 py-4 bg-surface-50 sm:px-6 sm:py-5">
                 <div class="flex flex-col gap-5">
                   <div>
                     <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">Vehicle Details</p>
@@ -244,55 +342,69 @@
                     </div>
                   </div>
                 </div>
+              </div>
+            </template>
+          </DataTable>
+        </TabPanel>
 
-                <!-- RIGHT: Coverages + Endorsements + Accident Benefits -->
-                <div class="flex flex-col gap-5">
-                  <div>
-                    <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">Coverages</p>
-                    <div class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden">
-                      <div class="flex items-center justify-between px-4 py-2 bg-white">
-                        <span class="text-surface-700">Third-Party Liability</span>
-                        <span v-if="coverageFor(data, 'tpl')?.limit_amount" class="font-semibold text-surface-900">{{ fmtCurrency(coverageFor(data, 'tpl')!.limit_amount!) }} limit</span>
-                        <span v-else class="text-surface-300 italic">Not set</span>
-                      </div>
-                      <div class="flex items-center justify-between px-4 py-2 bg-white">
-                        <span class="text-surface-700">DCPD</span>
-                        <span v-if="!isIncluded(data, 'dcpd')" class="text-red-500 font-semibold italic">Declined</span>
-                        <span v-else-if="coverageFor(data, 'dcpd')?.deductible != null" class="font-semibold text-surface-900">{{ fmtCurrency(coverageFor(data, 'dcpd')!.deductible!) }} deductible</span>
-                        <span v-else class="text-surface-300 italic">Not set</span>
-                      </div>
-                      <div v-if="isIncluded(data, 'all_perils') || isIncluded(data, 'collision')" class="flex items-center justify-between px-4 py-2 bg-white">
-                        <span class="text-surface-700">{{ isIncluded(data, 'all_perils') ? 'All Perils' : 'Collision' }}</span>
-                        <span class="font-semibold text-surface-900">{{ fmtCurrency((coverageFor(data, 'all_perils') ?? coverageFor(data, 'collision'))?.deductible ?? 0) }} deductible</span>
+        <!-- Coverages -->
+        <TabPanel value="coverages" class="pt-4">
+          <div v-if="!policy.vehicles?.length" class="text-center py-10 text-surface-400 text-sm">
+            No vehicles on this policy.
+          </div>
+          <div v-else class="flex flex-col gap-6">
+            <div v-for="v in policy.vehicles" :key="v.vehicle_uuid" class="rounded-lg border border-surface-200 overflow-hidden">
+              <div class="px-4 py-2 bg-surface-100 text-sm font-semibold text-surface-900">
+                {{ v.year }} {{ v.make }} {{ v.model }} <span class="text-surface-400 font-normal">· {{ v.vin ?? '—' }}</span>
+              </div>
+              <div class="p-4 grid gap-6 xl:grid-cols-2">
+                <div>
+                  <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">Coverages</p>
+                  <div class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden">
+                    <div class="flex items-center justify-between px-4 py-2 bg-white">
+                      <span class="text-surface-700">Third-Party Liability</span>
+                      <span v-if="coverageFor(v, 'tpl')?.limit_amount" class="font-semibold text-surface-900">{{ fmtCurrency(coverageFor(v, 'tpl')!.limit_amount!) }} limit</span>
+                      <span v-else class="text-surface-300 italic">Not set</span>
+                    </div>
+                    <div class="flex items-center justify-between px-4 py-2 bg-white">
+                      <span class="text-surface-700">DCPD</span>
+                      <span v-if="!isIncluded(v, 'dcpd')" class="text-red-500 font-semibold italic">Declined</span>
+                      <span v-else-if="coverageFor(v, 'dcpd')?.deductible != null" class="font-semibold text-surface-900">{{ fmtCurrency(coverageFor(v, 'dcpd')!.deductible!) }} deductible</span>
+                      <span v-else class="text-surface-300 italic">Not set</span>
+                    </div>
+                    <div v-if="isIncluded(v, 'all_perils') || isIncluded(v, 'collision')" class="flex items-center justify-between px-4 py-2 bg-white">
+                      <span class="text-surface-700">{{ isIncluded(v, 'all_perils') ? 'All Perils' : 'Collision' }}</span>
+                      <span class="font-semibold text-surface-900">{{ fmtCurrency((coverageFor(v, 'all_perils') ?? coverageFor(v, 'collision'))?.deductible ?? 0) }} deductible</span>
+                    </div>
+                    <div v-else class="flex items-center justify-between px-4 py-2 bg-white">
+                      <span class="text-surface-700">Collision</span>
+                      <span class="text-red-500 font-semibold italic">Declined</span>
+                    </div>
+                    <div v-if="isIncluded(v, 'all_perils')" class="flex items-center justify-between px-4 py-2 bg-white">
+                      <span class="text-surface-700">Comprehensive</span>
+                      <span class="text-emerald-600 font-semibold">Included with All Perils</span>
+                    </div>
+                    <template v-else>
+                      <div v-if="isIncluded(v, 'comprehensive') || isIncluded(v, 'specified_perils')" class="flex items-center justify-between px-4 py-2 bg-white">
+                        <span class="text-surface-700">{{ isIncluded(v, 'comprehensive') ? 'Comprehensive' : 'Specified Perils' }}</span>
+                        <span class="font-semibold text-surface-900">{{ fmtCurrency((coverageFor(v, 'comprehensive') ?? coverageFor(v, 'specified_perils'))?.deductible ?? 0) }} deductible</span>
                       </div>
                       <div v-else class="flex items-center justify-between px-4 py-2 bg-white">
-                        <span class="text-surface-700">Collision</span>
+                        <span class="text-surface-700">Comprehensive / Specified</span>
                         <span class="text-red-500 font-semibold italic">Declined</span>
                       </div>
-                      <div v-if="isIncluded(data, 'all_perils')" class="flex items-center justify-between px-4 py-2 bg-white">
-                        <span class="text-surface-700">Comprehensive</span>
-                        <span class="text-emerald-600 font-semibold">Included with All Perils</span>
-                      </div>
-                      <template v-else>
-                        <div v-if="isIncluded(data, 'comprehensive') || isIncluded(data, 'specified_perils')" class="flex items-center justify-between px-4 py-2 bg-white">
-                          <span class="text-surface-700">{{ isIncluded(data, 'comprehensive') ? 'Comprehensive' : 'Specified Perils' }}</span>
-                          <span class="font-semibold text-surface-900">{{ fmtCurrency((coverageFor(data, 'comprehensive') ?? coverageFor(data, 'specified_perils'))?.deductible ?? 0) }} deductible</span>
-                        </div>
-                        <div v-else class="flex items-center justify-between px-4 py-2 bg-white">
-                          <span class="text-surface-700">Comprehensive / Specified</span>
-                          <span class="text-red-500 font-semibold italic">Declined</span>
-                        </div>
-                      </template>
-                    </div>
+                    </template>
                   </div>
+                </div>
 
+                <div class="flex flex-col gap-5">
                   <div>
                     <p class="font-semibold text-surface-400 uppercase tracking-wider mb-2">Endorsements</p>
                     <div class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden">
                       <div v-for="code in ENDORSEMENT_CODES" :key="code" class="flex items-center justify-between px-4 py-2 bg-white">
                         <span class="text-surface-700">{{ COVERAGE_LABELS[code] ?? code }}</span>
-                        <span v-if="isIncluded(data, code)" class="text-emerald-600 font-semibold">
-                          Included<template v-if="code === 'loss_of_use' && coverageFor(data, code)?.limit_amount"> · {{ fmtCurrency(coverageFor(data, code)!.limit_amount!) }}</template><template v-if="code === 'opcf_43' && coverageFor(data, code)?.limit_amount"> · {{ coverageFor(data, code)!.limit_amount }} months</template>
+                        <span v-if="isIncluded(v, code)" class="text-emerald-600 font-semibold">
+                          Included<template v-if="code === 'loss_of_use' && coverageFor(v, code)?.limit_amount"> · {{ fmtCurrency(coverageFor(v, code)!.limit_amount!) }}</template><template v-if="code === 'opcf_43' && coverageFor(v, code)?.limit_amount"> · {{ coverageFor(v, code)!.limit_amount }} months</template>
                         </span>
                         <span v-else class="text-surface-300 italic">Not included</span>
                       </div>
@@ -304,8 +416,8 @@
                       Accident Benefits
                       <span class="text-surface-400 font-normal normal-case tracking-normal ml-1">(Standard Medical/Rehab &amp; Attendant Care always applies)</span>
                     </p>
-                    <div v-if="accidentBenefitLines(coverageFor(data, 'accident_benefits') ?? { coverage_code: 'accident_benefits', limit_amount: null, deductible: null, is_waived: false, endorsements: [] }).length" class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden">
-                      <div v-for="line in accidentBenefitLines(coverageFor(data, 'accident_benefits')!)" :key="line" class="px-4 py-2 bg-white text-surface-700">
+                    <div v-if="accidentBenefitLines(coverageFor(v, 'accident_benefits') ?? { coverage_code: 'accident_benefits', limit_amount: null, deductible: null, is_waived: false, endorsements: [] }).length" class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden">
+                      <div v-for="line in accidentBenefitLines(coverageFor(v, 'accident_benefits')!)" :key="line" class="px-4 py-2 bg-white text-surface-700">
                         {{ line }}
                       </div>
                     </div>
@@ -316,118 +428,10 @@
                 </div>
               </div>
             </div>
-          </template>
-        </DataTable>
-      </template>
-    </Card>
-
-    <!-- Drivers -->
-    <Card class="mb-4">
-      <template #title>
-        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
-          Drivers
-          <span class="text-xs text-surface-400 font-normal ml-2">{{ policy.drivers?.length ?? 0 }}</span>
-        </span>
-      </template>
-      <template #content>
-        <DataTable
-          :value="policy.drivers ?? []"
-          size="small"
-          class="text-xs"
-          v-model:expanded-rows="expandedDrivers"
-          data-key="id"
-        >
-          <template #empty><span class="text-surface-400">No drivers on record. Use Make a Change to add drivers.</span></template>
-          <Column expander style="width: 40px" />
-          <Column header="Name">
-            <template #body="{ data }">
-              <span class="font-semibold text-surface-900">{{ data.first_name }} {{ data.last_name }}</span>
-            </template>
-          </Column>
-          <Column header="DOB">
-            <template #body="{ data }"><span class="text-surface-700">{{ data.date_of_birth ?? '—' }}</span></template>
-          </Column>
-          <Column header="Licence">
-            <template #body="{ data }">
-              <span class="text-surface-700">{{ [data.licence_class, data.licence_province].filter(Boolean).join(' · ') || '—' }}</span>
-            </template>
-          </Column>
-          <Column header="Licence #">
-            <template #body="{ data }"><span class="text-surface-700">{{ data.licence_number ?? '—' }}</span></template>
-          </Column>
-          <Column header="Role">
-            <template #body="{ data }">
-              <Tag
-                :severity="data.role === 'principal' ? 'info' : data.role === 'excluded' ? 'danger' : 'secondary'"
-                :value="data.role ?? '—'"
-              />
-            </template>
-          </Column>
-          <template #expansion="{ data }">
-            <div class="px-4 py-3 bg-surface-50 space-y-4">
-              <!-- Identity & background -->
-              <div>
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Identity</p>
-                <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-4">
-                  <div v-if="data.gender"><span class="text-surface-400">Gender</span><br><span class="text-surface-700 capitalize">{{ data.gender }}</span></div>
-                  <div v-if="data.marital_status"><span class="text-surface-400">Marital Status</span><br><span class="text-surface-700 capitalize">{{ data.marital_status }}</span></div>
-                  <div v-if="data.relationship"><span class="text-surface-400">Relationship</span><br><span class="text-surface-700">{{ data.relationship }}</span></div>
-                  <div v-if="data.occupation"><span class="text-surface-400">Occupation</span><br><span class="text-surface-700">{{ data.occupation }}</span></div>
-                  <div v-if="data.retired"><span class="text-surface-400">Status</span><br><Tag value="Retired" severity="secondary" /></div>
-                </div>
-              </div>
-              <!-- Licence history -->
-              <div>
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Licence</p>
-                <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-4">
-                  <div v-if="data.g1_date"><span class="text-surface-400">G1 Date</span><br><span class="text-surface-700">{{ data.g1_date }}</span></div>
-                  <div v-if="data.g2_date"><span class="text-surface-400">G2 Date</span><br><span class="text-surface-700">{{ data.g2_date }}</span></div>
-                  <div v-if="data.g_date"><span class="text-surface-400">G Date</span><br><span class="text-surface-700">{{ data.g_date }}</span></div>
-                  <div v-if="data.years_licensed"><span class="text-surface-400">Years Licensed</span><br><span class="text-surface-700">{{ data.years_licensed }}</span></div>
-                  <div v-if="data.drivers_training"><span class="text-surface-400">Training</span><br><Tag value="Completed" severity="success" /></div>
-                </div>
-              </div>
-              <!-- Insurance history -->
-              <div v-if="data.current_carrier || data.continuously_insured_since || data.current_company_since">
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Insurance History</p>
-                <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-3">
-                  <div v-if="data.current_carrier"><span class="text-surface-400">Current Carrier</span><br><span class="text-surface-700">{{ data.current_carrier }}</span></div>
-                  <div v-if="data.continuously_insured_since"><span class="text-surface-400">Insured Since</span><br><span class="text-surface-700">{{ data.continuously_insured_since }}</span></div>
-                  <div v-if="data.current_company_since"><span class="text-surface-400">With Current Co. Since</span><br><span class="text-surface-700">{{ data.current_company_since }}</span></div>
-                </div>
-              </div>
-              <!-- Convictions -->
-              <div v-if="data.convictions?.length">
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Convictions</p>
-                <DataTable :value="data.convictions" size="small" class="text-xs">
-                  <Column header="Date"><template #body="{ data: r }"><span class="text-surface-700">{{ r.date ?? '—' }}</span></template></Column>
-                  <Column header="Type"><template #body="{ data: r }"><span class="text-surface-700">{{ r.conviction_type ?? '—' }}</span></template></Column>
-                  <Column header="Severity"><template #body="{ data: r }"><span class="text-surface-500">{{ r.severity ?? '—' }}</span></template></Column>
-                </DataTable>
-              </div>
-              <!-- Claims -->
-              <div v-if="data.claims?.length">
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Claims</p>
-                <DataTable :value="data.claims" size="small" class="text-xs">
-                  <Column header="Date"><template #body="{ data: r }"><span class="text-surface-700">{{ r.date ?? '—' }}</span></template></Column>
-                  <Column header="At Fault"><template #body="{ data: r }"><Tag :value="r.at_fault ? 'Yes' : 'No'" :severity="r.at_fault ? 'danger' : 'secondary'" /></template></Column>
-                  <Column header="Description"><template #body="{ data: r }"><span class="text-surface-500">{{ r.description ?? '—' }}</span></template></Column>
-                </DataTable>
-              </div>
-              <!-- Lapses -->
-              <div v-if="data.lapses?.length">
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Coverage Lapses</p>
-                <DataTable :value="data.lapses" size="small" class="text-xs">
-                  <Column header="Date"><template #body="{ data: r }"><span class="text-surface-700">{{ r.date ?? '—' }}</span></template></Column>
-                  <Column header="Duration (months)"><template #body="{ data: r }"><span class="text-surface-700">{{ r.duration_months ?? '—' }}</span></template></Column>
-                  <Column header="Reinstated"><template #body="{ data: r }"><span class="text-surface-500">{{ r.reinstate_date ?? '—' }}</span></template></Column>
-                </DataTable>
-              </div>
-            </div>
-          </template>
-        </DataTable>
-      </template>
-    </Card>
+          </div>
+        </TabPanel>
+      </TabPanels>
+    </Tabs>
 
     <!-- Transaction History (from main policy) -->
     <Card>
@@ -736,11 +740,19 @@ import DatePicker from "primevue/datepicker";
 import Select from "primevue/select";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
+import Tabs from "primevue/tabs";
+import TabList from "primevue/tablist";
+import Tab from "primevue/tab";
+import TabPanels from "primevue/tabpanels";
+import TabPanel from "primevue/tabpanel";
 import { autoApi, COVERAGE_META, defaultAccidentBenefits, formatAccidentBenefits, type AutoPolicy, type AutoVehicle, type AutoVehicleCoverage, type AutoChangeLog, type BindQuotePayload } from "@/services/autoApi";
 import { policiesApi, type PolicyEvent, type Policy } from "@/services/policiesApi";
 import { insuranceCompaniesApi } from "@/services/insuranceCompaniesApi";
+import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
+import { membersApi } from "@/services/membersApi";
 import { api } from "@/services/api";
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
+import PolicyInformationPanel from "@/components/policies/PolicyInformationPanel.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -751,6 +763,8 @@ const policyId = Number(route.params.id);
 
 const policy = ref<AutoPolicy | null>(null);
 const mainPolicy = ref<Policy | null>(null);
+const account = ref<Account | null>(null);
+const members = ref<AccountMember[]>([]);
 const loading = ref(true);
 const eventsLoading = ref(true);
 const events = ref<PolicyEvent[]>([]);
@@ -758,6 +772,7 @@ const changeLogs = ref<AutoChangeLog[]>([]);
 const expandedVehicles = ref<Record<string, boolean>>({});
 const expandedDrivers = ref<Record<string, boolean>>({});
 const showGenerateDialog = ref(false);
+const activeTab = ref("policy-information");
 
 // ── Bind-draft dialog state ────────────────────────────────────────────────
 const showBindDialog = ref(false);
@@ -1095,6 +1110,11 @@ async function loadPolicyData() {
     }
   } else {
     eventsLoading.value = false;
+  }
+
+  if (policy.value?.client_customer_code) {
+    try { account.value = await accountsApi.get(policy.value.client_customer_code); } catch { /* non-fatal */ }
+    try { members.value = await membersApi.listForAccount(policy.value.client_customer_code); } catch { /* non-fatal */ }
   }
 
   try {

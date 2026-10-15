@@ -107,11 +107,14 @@ export const policiesApi = {
       .then((r) => r.data.data);
   },
 
-  /** Replace the named insured list on a policy. */
-  setInsureds(policyId: number, insureds: { member_id: number; role: string }[]): Promise<PolicyInsured[]> {
+  /** Replace the named insured list on a policy (full replace). */
+  setInsureds(policyId: number, memberIds: number[]): Promise<{ count: number; failed: { member_id: number; error: string }[] }> {
     return api
-      .put<{ success: boolean; data: PolicyInsured[] }>(`/policies/${policyId}/insureds`, { insureds })
-      .then((r) => r.data.data);
+      .put<{ success: boolean; count: number; failed: { member_id: number; error: string }[] }>(
+        `/policies/${policyId}/insureds`,
+        { member_ids: memberIds },
+      )
+      .then((r) => ({ count: r.data.count, failed: r.data.failed }));
   },
 
   // ─── Policy Events ──────────────────────────────────────────────────────────

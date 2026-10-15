@@ -33,11 +33,23 @@
     <!-- Tabs -->
     <Tabs v-model:value="activeTab">
       <TabList>
+        <Tab value="policy-information"><i class="pi pi-file mr-2" />Policy Information</Tab>
         <Tab value="property"><i class="pi pi-home mr-2" />Property</Tab>
         <Tab value="coverage"><i class="pi pi-shield mr-2" />Coverage</Tab>
       </TabList>
 
       <TabPanels>
+        <!-- Policy Information -->
+        <TabPanel value="policy-information" class="pt-4">
+          <PolicyInformationPanel
+            :policy="mainPolicy"
+            :account="account"
+            :members="members"
+            :line-of-business-id="mainPolicy?.line_of_business_id ?? null"
+            @saved="mainPolicy = $event"
+          />
+        </TabPanel>
+
         <!-- Property tab -->
         <TabPanel value="property" class="pt-4">
           <div class="grid grid-cols-2 gap-4 md:grid-cols-3">
@@ -406,7 +418,10 @@ import {
   type HomePolicyDetail,
   type HomePolicyEndorsement,
 } from "@/services/homeApi";
-import { policiesApi } from "@/services/policiesApi";
+import { policiesApi, type Policy } from "@/services/policiesApi";
+import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
+import { membersApi } from "@/services/membersApi";
+import PolicyInformationPanel from "@/components/policies/PolicyInformationPanel.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -415,9 +430,12 @@ const toast = useToast();
 const policyId = Number(route.params.id);
 
 const record = ref<HomePolicyRecord | null>(null);
+const mainPolicy = ref<Policy | null>(null);
+const account = ref<Account | null>(null);
+const members = ref<AccountMember[]>([]);
 const loading = ref(true);
 const saving = ref(false);
-const activeTab = ref("property");
+const activeTab = ref("policy-information");
 
 const effectiveDate = ref<Date | null>(null);
 const notes = ref("");
@@ -630,6 +648,11 @@ onMounted(async () => {
     if (record.value.detail) {
       form.value = { ...record.value.detail };
       mortgageeQuery.value = record.value.detail.mortgagee_name ?? "";
+    }
+    try { mainPolicy.value = await policiesApi.get(policyId); } catch { /* non-fatal */ }
+    if (record.value.policy.client_customer_code) {
+      try { account.value = await accountsApi.get(record.value.policy.client_customer_code); } catch { /* non-fatal */ }
+      try { members.value = await membersApi.listForAccount(record.value.policy.client_customer_code); } catch { /* non-fatal */ }
     }
   } catch (err: unknown) {
     console.error("[HomePolicyChangePage] load failed", err);

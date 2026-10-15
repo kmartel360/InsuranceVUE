@@ -850,6 +850,25 @@ class Policy(db.Model):
     # Optimistic locking version
     _version = db.Column(db.Integer, default=1, nullable=False)
 
+    # Mailing address — when mailing_same_as_account is True the address fields below
+    # are left null and the UI resolves the address from the owning Account instead,
+    # so it never goes stale if the account's address changes later.
+    mailing_same_as_account = db.Column(db.Boolean, nullable=False, default=True, server_default='true')
+    mailing_address1 = db.Column(db.String(256), nullable=True)
+    mailing_address2 = db.Column(db.String(256), nullable=True)
+    mailing_city = db.Column(db.String(128), nullable=True)
+    mailing_province = db.Column(db.String(64), nullable=True)
+    mailing_postal_code = db.Column(db.String(32), nullable=True)
+
+    # Risk address (e.g. principal garaging address for Auto). Same null-when-"same as"
+    # convention as mailing address, cascading off the mailing address above.
+    risk_same_as_mailing = db.Column(db.Boolean, nullable=False, default=True, server_default='true')
+    risk_address1 = db.Column(db.String(256), nullable=True)
+    risk_address2 = db.Column(db.String(256), nullable=True)
+    risk_city = db.Column(db.String(128), nullable=True)
+    risk_province = db.Column(db.String(64), nullable=True)
+    risk_postal_code = db.Column(db.String(32), nullable=True)
+
     @property
     def version(self):
         return self._version

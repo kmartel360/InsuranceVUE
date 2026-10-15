@@ -223,6 +223,18 @@ export interface Policy {
   commission_rate: string | null;
   actual_commission: string | null;
   commission_agreement_id: number | null;
+  mailing_same_as_account?: boolean;
+  mailing_address1?: string | null;
+  mailing_address2?: string | null;
+  mailing_city?: string | null;
+  mailing_province?: string | null;
+  mailing_postal_code?: string | null;
+  risk_same_as_mailing?: boolean;
+  risk_address1?: string | null;
+  risk_address2?: string | null;
+  risk_city?: string | null;
+  risk_province?: string | null;
+  risk_postal_code?: string | null;
   events?: PolicyEvent[];
   policy_insureds?: PolicyInsured[];
   named_insureds_display?: string;

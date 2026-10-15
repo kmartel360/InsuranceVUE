@@ -490,9 +490,14 @@ def update_policy(id):
     if errors:
         return jsonify(errors), 400
 
-    # Once a policy is issued, lock commission agreement / company / LOB to preserve ledger integrity
+    # Once a policy is issued, lock commission agreement / company / LOB / dates / premium
+    # to preserve ledger integrity. Named insureds, addresses, policy number, and billing
+    # type remain editable after issue.
     if existing_policy.issued_at is not None:
-        locked_fields = {'commission_agreement_id', 'insurance_company_id', 'line_of_business_id'}
+        locked_fields = {
+            'commission_agreement_id', 'insurance_company_id', 'line_of_business_id',
+            'start_date', 'expiry_date', 'premium',
+        }
         changed_locked = locked_fields.intersection(data.keys())
         if changed_locked:
             return jsonify({

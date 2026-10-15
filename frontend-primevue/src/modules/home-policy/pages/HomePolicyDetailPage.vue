@@ -95,150 +95,155 @@
       </Card>
     </div>
 
-    <!-- Coverage summary + risk location -->
-    <div class="grid grid-cols-1 gap-4 mb-4 md:grid-cols-2">
-      <!-- Coverage amounts -->
-      <Card>
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Coverage</span>
-        </template>
-        <template #content>
-          <div v-if="!detail" class="text-sm text-surface-400 py-2">
-            No coverage data yet.
-            <Button
-              label="Add Coverage"
-              size="small"
-              text
-              class="ml-2"
-              @click="router.push(`/home-policy/${policyId}/change`)"
-            />
-          </div>
-          <div v-else class="space-y-2">
-            <div v-if="detail.dwelling_limit != null" class="flex justify-between text-sm">
-              <span class="text-surface-500">Dwelling</span>
-              <span class="font-semibold text-surface-900">{{ fmtCurrency(detail.dwelling_limit) }}</span>
-            </div>
-            <div v-if="detail.improvements_limit != null" class="flex justify-between text-sm">
-              <span class="text-surface-500">Improvements &amp; Betterments</span>
-              <span class="font-semibold text-surface-900">{{ fmtCurrency(detail.improvements_limit) }}</span>
-            </div>
-            <div v-if="detail.contents_limit != null" class="flex justify-between text-sm">
-              <span class="text-surface-500">Contents</span>
-              <span class="font-semibold text-surface-900">{{ fmtCurrency(detail.contents_limit) }}</span>
-            </div>
-            <div v-if="detail.liability_limit != null" class="flex justify-between text-sm">
-              <span class="text-surface-500">Liability</span>
-              <span class="font-semibold text-surface-900">{{ fmtCurrency(detail.liability_limit) }}</span>
-            </div>
-            <div v-if="detail.additional_living != null" class="flex justify-between text-sm">
-              <span class="text-surface-500">Additional Living Expense</span>
-              <span class="font-semibold text-surface-900">{{ fmtCurrency(detail.additional_living) }}</span>
-            </div>
-            <div v-if="detail.all_peril_deductible != null" class="flex justify-between text-sm border-t border-surface-100 pt-2 mt-2">
-              <span class="text-surface-500">All-Peril Deductible</span>
-              <span class="text-surface-700">{{ fmtCurrency(detail.all_peril_deductible) }}</span>
-            </div>
-            <div class="flex justify-between text-sm">
-              <span class="text-surface-500">Contents Coverage</span>
-              <span class="text-surface-700">{{ detail.all_risk_contents ? 'All Risk' : 'Named Perils' }}</span>
-            </div>
-          </div>
-        </template>
-      </Card>
+    <!-- Policy Information | Property | Coverage -->
+    <Tabs v-model:value="activeTab" class="mb-4">
+      <TabList>
+        <Tab value="policy-information">Policy Information</Tab>
+        <Tab value="property">Property</Tab>
+        <Tab value="coverage">Coverage</Tab>
+      </TabList>
 
-      <!-- Risk location -->
-      <Card>
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Risk Location</span>
-        </template>
-        <template #content>
-          <div v-if="!detail?.risk_address && !detail?.year_built" class="text-sm text-surface-400 py-2">
-            No property details yet.
-          </div>
-          <div v-else class="space-y-2 text-sm">
-            <div v-if="detail?.risk_address" class="text-surface-900 font-semibold">
-              {{ detail.risk_address }}<span v-if="detail.risk_city">, {{ detail.risk_city }}</span>
-              <span v-if="detail.risk_province"> {{ detail.risk_province }}</span>
-              <span v-if="detail.risk_postal_code">  {{ detail.risk_postal_code }}</span>
-            </div>
-            <div class="grid grid-cols-2 gap-x-4 gap-y-1 mt-2">
-              <template v-if="detail?.year_built">
-                <span class="text-surface-500">Year Built</span>
-                <span class="text-surface-700">{{ detail.year_built }}</span>
-              </template>
-              <template v-if="detail?.construction_type">
-                <span class="text-surface-500">Construction</span>
-                <span class="text-surface-700 capitalize">{{ detail.construction_type }}</span>
-              </template>
-              <template v-if="detail?.roof_type">
-                <span class="text-surface-500">Roof</span>
-                <span class="text-surface-700">{{ detail.roof_type.replace(/_/g, ' ') }}</span>
-              </template>
-              <template v-if="detail?.roof_year">
-                <span class="text-surface-500">Roof Updated</span>
-                <span class="text-surface-700">{{ detail.roof_year }}</span>
-              </template>
-              <template v-if="detail?.square_footage">
-                <span class="text-surface-500">Square Footage</span>
-                <span class="text-surface-700">{{ detail.square_footage.toLocaleString() }} sq ft</span>
-              </template>
-            </div>
-          </div>
-        </template>
-      </Card>
-    </div>
+      <TabPanels>
+        <!-- Policy Information -->
+        <TabPanel value="policy-information" class="pt-4">
+          <PolicyInformationPanel
+            :policy="mainPolicy"
+            :account="account"
+            :members="members"
+            :line-of-business-id="mainPolicy?.line_of_business_id ?? null"
+            @saved="mainPolicy = $event"
+          />
+        </TabPanel>
 
-    <!-- Named Insureds + Mortgagee -->
-    <div class="grid grid-cols-1 gap-4 mb-4 md:grid-cols-2">
-      <Card>
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Named Insureds</span>
-        </template>
-        <template #content>
-          <div v-if="record.policy.policy_insureds.length === 0" class="text-sm text-surface-400 py-2">None recorded.</div>
-          <div v-else class="space-y-1">
-            <div
-              v-for="pi in record.policy.policy_insureds"
-              :key="pi.id"
-              class="flex items-center justify-between"
-            >
-              <span class="text-sm font-semibold text-surface-900">{{ pi.name }}</span>
-              <Tag :value="pi.role.replace(/_/g, ' ')" severity="secondary" class="text-xs" />
-            </div>
-          </div>
-        </template>
-      </Card>
+        <!-- Property -->
+        <TabPanel value="property" class="pt-4">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <!-- Risk location -->
+            <Card>
+              <template #title>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Risk Location</span>
+              </template>
+              <template #content>
+                <div v-if="!detail?.risk_address && !detail?.year_built" class="text-sm text-surface-400 py-2">
+                  No property details yet.
+                </div>
+                <div v-else class="space-y-2 text-sm">
+                  <div v-if="detail?.risk_address" class="text-surface-900 font-semibold">
+                    {{ detail.risk_address }}<span v-if="detail.risk_city">, {{ detail.risk_city }}</span>
+                    <span v-if="detail.risk_province"> {{ detail.risk_province }}</span>
+                    <span v-if="detail.risk_postal_code">  {{ detail.risk_postal_code }}</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-x-4 gap-y-1 mt-2">
+                    <template v-if="detail?.year_built">
+                      <span class="text-surface-500">Year Built</span>
+                      <span class="text-surface-700">{{ detail.year_built }}</span>
+                    </template>
+                    <template v-if="detail?.construction_type">
+                      <span class="text-surface-500">Construction</span>
+                      <span class="text-surface-700 capitalize">{{ detail.construction_type }}</span>
+                    </template>
+                    <template v-if="detail?.roof_type">
+                      <span class="text-surface-500">Roof</span>
+                      <span class="text-surface-700">{{ detail.roof_type.replace(/_/g, ' ') }}</span>
+                    </template>
+                    <template v-if="detail?.roof_year">
+                      <span class="text-surface-500">Roof Updated</span>
+                      <span class="text-surface-700">{{ detail.roof_year }}</span>
+                    </template>
+                    <template v-if="detail?.square_footage">
+                      <span class="text-surface-500">Square Footage</span>
+                      <span class="text-surface-700">{{ detail.square_footage.toLocaleString() }} sq ft</span>
+                    </template>
+                  </div>
+                </div>
+              </template>
+            </Card>
 
-      <Card v-if="detail?.mortgagee_name">
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Mortgagee / Loss Payee</span>
-        </template>
-        <template #content>
-          <p class="text-sm font-semibold text-surface-900 m-0">{{ detail.mortgagee_name }}</p>
-          <p v-if="detail.mortgagee_address" class="text-sm text-surface-500 m-0 mt-0.5">{{ detail.mortgagee_address }}</p>
-        </template>
-      </Card>
-    </div>
-
-    <!-- Endorsements -->
-    <Card v-if="detail?.endorsements?.length" class="mb-4">
-      <template #title>
-        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Endorsements</span>
-      </template>
-      <template #content>
-        <div class="flex flex-wrap gap-2">
-          <div
-            v-for="e in detail.endorsements"
-            :key="e.code"
-            class="flex flex-col items-start rounded-lg border border-surface-200 px-3 py-2 text-xs"
-          >
-            <span class="font-semibold text-surface-900">{{ e.label }}</span>
-            <span v-if="e.limit != null" class="text-surface-500">Limit: {{ fmtCurrency(e.limit) }}</span>
-            <span v-if="e.deductible != null" class="text-surface-500">Ded: {{ fmtCurrency(e.deductible) }}</span>
+            <!-- Mortgagee -->
+            <Card v-if="detail?.mortgagee_name">
+              <template #title>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Mortgagee / Loss Payee</span>
+              </template>
+              <template #content>
+                <p class="text-sm font-semibold text-surface-900 m-0">{{ detail.mortgagee_name }}</p>
+                <p v-if="detail.mortgagee_address" class="text-sm text-surface-500 m-0 mt-0.5">{{ detail.mortgagee_address }}</p>
+              </template>
+            </Card>
           </div>
-        </div>
-      </template>
-    </Card>
+        </TabPanel>
+
+        <!-- Coverage -->
+        <TabPanel value="coverage" class="pt-4">
+          <Card class="mb-4">
+            <template #title>
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Coverage</span>
+            </template>
+            <template #content>
+              <div v-if="!detail" class="text-sm text-surface-400 py-2">
+                No coverage data yet.
+                <Button
+                  label="Add Coverage"
+                  size="small"
+                  text
+                  class="ml-2"
+                  @click="router.push(`/home-policy/${policyId}/change`)"
+                />
+              </div>
+              <div v-else class="space-y-2">
+                <div v-if="detail.dwelling_limit != null" class="flex justify-between text-sm">
+                  <span class="text-surface-500">Dwelling</span>
+                  <span class="font-semibold text-surface-900">{{ fmtCurrency(detail.dwelling_limit) }}</span>
+                </div>
+                <div v-if="detail.improvements_limit != null" class="flex justify-between text-sm">
+                  <span class="text-surface-500">Improvements &amp; Betterments</span>
+                  <span class="font-semibold text-surface-900">{{ fmtCurrency(detail.improvements_limit) }}</span>
+                </div>
+                <div v-if="detail.contents_limit != null" class="flex justify-between text-sm">
+                  <span class="text-surface-500">Contents</span>
+                  <span class="font-semibold text-surface-900">{{ fmtCurrency(detail.contents_limit) }}</span>
+                </div>
+                <div v-if="detail.liability_limit != null" class="flex justify-between text-sm">
+                  <span class="text-surface-500">Liability</span>
+                  <span class="font-semibold text-surface-900">{{ fmtCurrency(detail.liability_limit) }}</span>
+                </div>
+                <div v-if="detail.additional_living != null" class="flex justify-between text-sm">
+                  <span class="text-surface-500">Additional Living Expense</span>
+                  <span class="font-semibold text-surface-900">{{ fmtCurrency(detail.additional_living) }}</span>
+                </div>
+                <div v-if="detail.all_peril_deductible != null" class="flex justify-between text-sm border-t border-surface-100 pt-2 mt-2">
+                  <span class="text-surface-500">All-Peril Deductible</span>
+                  <span class="text-surface-700">{{ fmtCurrency(detail.all_peril_deductible) }}</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                  <span class="text-surface-500">Contents Coverage</span>
+                  <span class="text-surface-700">{{ detail.all_risk_contents ? 'All Risk' : 'Named Perils' }}</span>
+                </div>
+              </div>
+            </template>
+          </Card>
+
+          <!-- Endorsements -->
+          <Card v-if="detail?.endorsements?.length">
+            <template #title>
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Endorsements</span>
+            </template>
+            <template #content>
+              <div class="flex flex-wrap gap-2">
+                <div
+                  v-for="e in detail.endorsements"
+                  :key="e.code"
+                  class="flex flex-col items-start rounded-lg border border-surface-200 px-3 py-2 text-xs"
+                >
+                  <span class="font-semibold text-surface-900">{{ e.label }}</span>
+                  <span v-if="e.limit != null" class="text-surface-500">Limit: {{ fmtCurrency(e.limit) }}</span>
+                  <span v-if="e.deductible != null" class="text-surface-500">Ded: {{ fmtCurrency(e.deductible) }}</span>
+                </div>
+              </div>
+            </template>
+          </Card>
+        </TabPanel>
+      </TabPanels>
+    </Tabs>
 
     <!-- Transaction history -->
     <Card>
@@ -413,11 +418,19 @@ import InputText from "primevue/inputtext";
 import ProgressSpinner from "primevue/progressspinner";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
+import Tabs from "primevue/tabs";
+import TabList from "primevue/tablist";
+import Tab from "primevue/tab";
+import TabPanels from "primevue/tabpanels";
+import TabPanel from "primevue/tabpanel";
 import { homeApi, POLICY_TYPES, type HomePolicyRecord, type HomePolicyDetail, type BindQuotePayload, type HomePolicyChangeLog } from "@/services/homeApi";
 import { policiesApi, type PolicyEvent, type Policy } from "@/services/policiesApi";
 import { insuranceCompaniesApi } from "@/services/insuranceCompaniesApi";
+import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
+import { membersApi } from "@/services/membersApi";
 import { api } from "@/services/api";
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
+import PolicyInformationPanel from "@/components/policies/PolicyInformationPanel.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -432,6 +445,9 @@ const eventsLoading = ref(true);
 const events = ref<PolicyEvent[]>([]);
 const showGenerateDialog = ref(false);
 const mainPolicy = ref<Policy | null>(null);
+const account = ref<Account | null>(null);
+const members = ref<AccountMember[]>([]);
+const activeTab = ref("policy-information");
 const changeLogs = ref<HomePolicyChangeLog[]>([]);
 const changeLogsLoading = ref(true);
 const undoingLog = ref<number | null>(null);
@@ -608,6 +624,10 @@ onMounted(async () => {
       if (record.value.policy.expiry_date)
         issueExpiry.value = new Date(record.value.policy.expiry_date + "T00:00:00");
       try { mainPolicy.value = await policiesApi.get(policyId); } catch { /* non-fatal */ }
+      if (record.value.policy.client_customer_code) {
+        try { account.value = await accountsApi.get(record.value.policy.client_customer_code); } catch { /* non-fatal */ }
+        try { members.value = await membersApi.listForAccount(record.value.policy.client_customer_code); } catch { /* non-fatal */ }
+      }
     }
   } catch (err: unknown) {
     console.error("[HomePolicyDetailPage] load failed", err);

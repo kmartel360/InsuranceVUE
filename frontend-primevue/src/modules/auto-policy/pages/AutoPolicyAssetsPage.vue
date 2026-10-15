@@ -61,18 +61,30 @@
     <!-- Tabs -->
     <Tabs v-model:value="activeTab">
       <TabList>
-        <Tab value="vehicles">
-          Vehicles
-          <span class="ml-1 text-xs text-surface-400">({{ vehicles.length }})</span>
-        </Tab>
+        <Tab value="policy-information">Policy Information</Tab>
         <Tab value="drivers">
           Drivers
           <span class="ml-1 text-xs text-surface-400">({{ drivers.length }})</span>
+        </Tab>
+        <Tab value="vehicles">
+          Vehicles
+          <span class="ml-1 text-xs text-surface-400">({{ vehicles.length }})</span>
         </Tab>
         <Tab value="coverages">Coverages</Tab>
       </TabList>
 
       <TabPanels>
+        <!-- Policy Information tab -->
+        <TabPanel value="policy-information" class="pt-4">
+          <PolicyInformationPanel
+            :policy="mainPolicy"
+            :account="account"
+            :members="members"
+            :line-of-business-id="mainPolicy?.line_of_business_id ?? null"
+            @saved="mainPolicy = $event"
+          />
+        </TabPanel>
+
         <!-- Vehicles tab -->
         <TabPanel value="vehicles" class="pt-4">
           <div class="space-y-4">
@@ -156,6 +168,7 @@ import TabPanel from "primevue/tabpanel";
 import VehicleCard from "../components/VehicleCard.vue";
 import DriverCard from "../components/DriverCard.vue";
 import VehicleCoverageGrid from "../components/VehicleCoverageGrid.vue";
+import PolicyInformationPanel from "@/components/policies/PolicyInformationPanel.vue";
 import {
   autoApi,
   newVehicle,
@@ -165,7 +178,9 @@ import {
   type AutoVehicle,
   type AutoDriver,
 } from "@/services/autoApi";
-import { accountsApi } from "@/services/accountsApi";
+import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
+import { policiesApi, type Policy } from "@/services/policiesApi";
+import { membersApi } from "@/services/membersApi";
 
 const route = useRoute();
 const router = useRouter();
@@ -173,9 +188,12 @@ const toast = useToast();
 
 const policyId = Number(route.params.id);
 const policy = ref<AutoPolicy | null>(null);
+const mainPolicy = ref<Policy | null>(null);
+const account = ref<Account | null>(null);
+const members = ref<AccountMember[]>([]);
 const loading = ref(true);
 const saving = ref(false);
-const activeTab = ref("vehicles");
+const activeTab = ref("policy-information");
 
 const vehicles = ref<AutoVehicle[]>([]);
 const drivers = ref<AutoDriver[]>([]);
@@ -272,6 +290,14 @@ onMounted(async () => {
     toast.add({ severity: "error", summary: "Policy not found", life: 3000 });
   } finally {
     loading.value = false;
+  }
+
+  if (policy.value?.linked_policy_id) {
+    try { mainPolicy.value = await policiesApi.get(policy.value.linked_policy_id); } catch { /* non-fatal */ }
+  }
+  if (policy.value?.client_customer_code) {
+    try { account.value = await accountsApi.get(policy.value.client_customer_code); } catch { /* non-fatal */ }
+    try { members.value = await membersApi.listForAccount(policy.value.client_customer_code); } catch { /* non-fatal */ }
   }
 });
 </script>
