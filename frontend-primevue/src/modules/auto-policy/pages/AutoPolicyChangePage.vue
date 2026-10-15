@@ -203,61 +203,41 @@
         <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
       </div>
 
-      <!-- Defer toggle -->
-      <div class="flex items-center gap-2 py-3 border-y border-surface-200">
-        <Checkbox v-model="deferFinancials" binary input-id="defer-financials" />
-        <label for="defer-financials" class="text-sm text-surface-700 cursor-pointer select-none">
-          Premium pending — bind now, confirm amount later
-        </label>
-      </div>
-
-      <p v-if="deferFinancials" class="text-sm text-surface-500 m-0">
-        The change will be bound and recorded. Premium amount can be confirmed when the insurer statement arrives.
-      </p>
-
-      <template v-if="!deferFinancials">
-        <div class="flex gap-4">
-          <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Transaction Type</label>
-            <Select
-              v-model="bindTxnType"
-              :options="TXN_TYPES"
-              option-label="label"
-              option-value="value"
-              class="w-full"
-            />
-          </div>
-          <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Statement Month</label>
-            <DatePicker v-model="bindStatementMonth" view="month" date-format="yy-mm" placeholder="YYYY-MM" class="w-full" />
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">New Total Premium *</label>
+      <div class="flex gap-4">
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">New Total Premium</label>
           <InputNumber
             v-model="bindPremium"
             mode="currency"
             currency="CAD"
             locale="en-CA"
             :min-fraction-digits="2"
+            placeholder="Leave blank if not yet known"
             class="w-full"
           />
         </div>
-
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
-          <InputText v-model="bindNotes" placeholder="e.g. added vehicle, Pembridge conf. #8821" class="w-full" />
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Statement Month *</label>
+          <DatePicker v-model="bindStatementMonth" view="month" date-format="yy-mm" placeholder="YYYY-MM" class="w-full" />
         </div>
-      </template>
+      </div>
+
+      <p v-if="bindPremium == null" class="text-sm text-surface-500 m-0">
+        Premium pending — the change will be bound now; confirm the amount later by editing the transaction once the insurer statement arrives.
+      </p>
+
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
+        <InputText v-model="bindNotes" placeholder="e.g. added vehicle, Pembridge conf. #8821" class="w-full" />
+      </div>
     </div>
     <template #footer>
       <Button label="Cancel" severity="secondary" outlined @click="showBindDialog = false" />
       <Button
-        :label="deferFinancials ? 'Bind — Premium Pending' : 'Bind'"
+        label="Bind"
         icon="pi pi-check"
         :loading="committing"
-        :disabled="!effectiveDate || (!deferFinancials && policy?.linked_policy_id != null && bindPremium == null)"
+        :disabled="!effectiveDate"
         @click="commitWithBind"
       />
     </template>
@@ -269,10 +249,8 @@ import { ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
-import Checkbox from "primevue/checkbox";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
-import Select from "primevue/select";
 import DatePicker from "primevue/datepicker";
 import Dialog from "primevue/dialog";
 import ProgressSpinner from "primevue/progressspinner";
@@ -320,18 +298,10 @@ const drivers = ref<AutoDriver[]>([]);
 // Bind dialog state
 const showDraftDialog = ref(false);
 const showBindDialog = ref(false);
-const deferFinancials = ref(false);
-const bindTxnType = ref("PCH");
 const bindPremium = ref<number | null>(null);
 const bindStatementMonth = ref<Date | null>(null);
 
 const bindNotes = ref("");
-
-const TXN_TYPES = [
-  { label: "Policy Change (PCH)", value: "PCH" },
-  { label: "Endorsement (END)", value: "END" },
-  { label: "Reinstatement (REI)", value: "REI" },
-];
 
 function toIso(d: Date): string {
   return d.toISOString().slice(0, 10);
@@ -359,7 +329,6 @@ function addDriver() { drivers.value.push(newDriver()); }
 function removeDriver(i: number) { drivers.value.splice(i, 1); }
 
 function resetBind() {
-  deferFinancials.value = false;
   bindPremium.value = null;
   bindNotes.value = "";
   bindStatementMonth.value = null;
@@ -416,24 +385,26 @@ async function commitWithBind() {
     if (logId === false) return;
 
     const linkedId = policy.value?.linked_policy_id;
-    if (!deferFinancials.value && linkedId) {
-        const statementMonth = bindStatementMonth.value
-          ? toIso(bindStatementMonth.value).slice(0, 7)
-          : toIso(effectiveDate.value!).slice(0, 7);
-        const result = await policiesApi.action(linkedId, {
-          action: "policy_change",
-          effective_date: toIso(effectiveDate.value!),
-          premium: bindPremium.value,
-          statement_month: statementMonth,
+    if (linkedId) {
+      const statementMonth = bindStatementMonth.value
+        ? toIso(bindStatementMonth.value).slice(0, 7)
+        : toIso(effectiveDate.value!).slice(0, 7);
+      const result = await policiesApi.action(linkedId, {
+        action: "policy_change",
+        start_date: toIso(effectiveDate.value!),
+        premium: bindPremium.value,
+        statement_month: statementMonth,
         notes: bindNotes.value || notes.value || undefined,
       });
       // link so deleting the event also reverts structural changes
       if (result.event?.id) {
         await autoApi.patchChangeFinancials(policyId, logId, { linked_policy_event_id: result.event.id });
       }
-      toast.add({ severity: "success", summary: "Changes bound", life: 3000 });
-    } else if (deferFinancials.value) {
-      toast.add({ severity: "info", summary: "Change bound — premium pending confirmation", life: 4000 });
+      toast.add({
+        severity: "success",
+        summary: bindPremium.value == null ? "Change bound — premium pending" : "Changes bound",
+        life: 3000,
+      });
     } else {
       toast.add({ severity: "success", summary: "Changes saved", life: 3000 });
     }

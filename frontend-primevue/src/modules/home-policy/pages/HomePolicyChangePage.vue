@@ -330,62 +330,46 @@
           <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
         </div>
         <div class="flex flex-col gap-1 flex-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Transaction Type</label>
-          <Select v-model="bindTxnType" :options="TXN_TYPES" option-label="label" option-value="value" class="w-full" />
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Statement Month *</label>
+          <DatePicker v-model="bindStatementMonth" view="month" date-format="yy-mm" placeholder="YYYY-MM" class="w-full" />
         </div>
       </div>
 
-      <!-- Defer toggle -->
-      <div class="flex items-center gap-2 py-3 border-y border-surface-200">
-        <Checkbox v-model="deferFinancials" binary input-id="defer-financials" />
-        <label for="defer-financials" class="text-sm text-surface-700 cursor-pointer select-none">
-          Premium pending — bind now, confirm amount later
-        </label>
+      <div class="flex gap-4">
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">New Total Premium</label>
+          <InputNumber v-model="bindPremium" mode="currency" currency="CAD" locale="en-CA" :min-fraction-digits="2" placeholder="Leave blank if not yet known" class="w-full" />
+        </div>
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Commission Rate (override)</label>
+          <InputNumber
+            v-model="bindCommissionRate"
+            :min-fraction-digits="4"
+            :max-fraction-digits="4"
+            :min="0"
+            :max="1"
+            placeholder="default"
+            class="w-full"
+          />
+        </div>
       </div>
 
-      <p v-if="deferFinancials" class="text-sm text-surface-500 m-0">
-        The change will be bound and recorded. Premium amount can be confirmed when the insurer statement arrives.
+      <p v-if="bindPremium == null" class="text-sm text-surface-500 m-0">
+        Premium pending — the change will be bound now; confirm the amount later by editing the transaction once the insurer statement arrives.
       </p>
 
-      <template v-if="!deferFinancials">
-        <div class="flex gap-4">
-          <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">New Total Premium *</label>
-            <InputNumber v-model="bindPremium" mode="currency" currency="CAD" locale="en-CA" :min-fraction-digits="2" class="w-full" />
-          </div>
-          <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Statement Month</label>
-            <DatePicker v-model="bindStatementMonth" view="month" date-format="yy-mm" placeholder="YYYY-MM" class="w-full" />
-          </div>
-        </div>
-
-        <div class="flex gap-4">
-          <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Commission Rate (override)</label>
-            <InputNumber
-              v-model="bindCommissionRate"
-              :min-fraction-digits="4"
-              :max-fraction-digits="4"
-              :min="0"
-              :max="1"
-              placeholder="default"
-              class="w-full"
-            />
-          </div>
-          <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
-            <InputText v-model="bindNotes" placeholder="e.g. updated dwelling limit" class="w-full" />
-          </div>
-        </div>
-      </template>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
+        <InputText v-model="bindNotes" placeholder="e.g. updated dwelling limit" class="w-full" />
+      </div>
     </div>
     <template #footer>
       <Button label="Cancel" severity="secondary" outlined @click="showBindDialog = false" />
       <Button
-        :label="deferFinancials ? 'Bind — Premium Pending' : 'Bind'"
+        label="Bind"
         icon="pi pi-check"
         :loading="saving"
-        :disabled="!effectiveDate || (!deferFinancials && bindPremium == null)"
+        :disabled="!effectiveDate"
         @click="commitWithBind"
       />
     </template>
@@ -448,19 +432,11 @@ const form = ref<Partial<HomePolicyDetail>>({
 // Bind dialog state
 const showDraftDialog = ref(false);
 const showBindDialog = ref(false);
-const deferFinancials = ref(false);
-const bindTxnType = ref("PCH");
 const bindPremium = ref<number | null>(null);
 const bindStatementMonth = ref<Date | null>(null);
 const bindCommissionRate = ref<number | null>(null);
 const bindNotes = ref("");
 const lastChangeLogId = ref<number | null>(null);
-
-const TXN_TYPES = [
-  { label: "Policy Change (PCH)", value: "PCH" },
-  { label: "Endorsement (END)", value: "END" },
-  { label: "Reinstatement (REI)", value: "REI" },
-];
 
 const LIABILITY_OPTIONS = [
   { label: "$1,000,000", value: 1_000_000 },
@@ -564,7 +540,6 @@ function toIso(d: Date): string {
 }
 
 function resetBind() {
-  deferFinancials.value = false;
   bindPremium.value = null;
   bindNotes.value = "";
   bindCommissionRate.value = null;
@@ -614,27 +589,27 @@ async function commitWithBind() {
   saving.value = true;
   try {
     if (!await _doSave()) return;
-    if (!deferFinancials.value) {
-      const statementMonth = bindStatementMonth.value
-        ? toIso(bindStatementMonth.value).slice(0, 7)
-        : toIso(effectiveDate.value).slice(0, 7);
-      const { event } = await policiesApi.action(policyId, {
-        action: "policy_change",
-        effective_date: toIso(effectiveDate.value),
-        premium: bindPremium.value,
-        statement_month: statementMonth,
-        commission_rate: bindCommissionRate.value ?? undefined,
-        notes: bindNotes.value || notes.value || undefined,
+    const statementMonth = bindStatementMonth.value
+      ? toIso(bindStatementMonth.value).slice(0, 7)
+      : toIso(effectiveDate.value).slice(0, 7);
+    const { event } = await policiesApi.action(policyId, {
+      action: "policy_change",
+      start_date: toIso(effectiveDate.value),
+      premium: bindPremium.value,
+      statement_month: statementMonth,
+      commission_rate: bindCommissionRate.value ?? undefined,
+      notes: bindNotes.value || notes.value || undefined,
+    });
+    if (lastChangeLogId.value && event) {
+      await homeApi.patchChangeFinancials(policyId, lastChangeLogId.value, {
+        linked_policy_event_id: event.id,
       });
-      if (lastChangeLogId.value && event) {
-        await homeApi.patchChangeFinancials(policyId, lastChangeLogId.value, {
-          linked_policy_event_id: event.id,
-        });
-      }
-      toast.add({ severity: "success", summary: "Changes bound", life: 3000 });
-    } else {
-      toast.add({ severity: "info", summary: "Change bound — premium pending confirmation", life: 4000 });
     }
+    toast.add({
+      severity: "success",
+      summary: bindPremium.value == null ? "Change bound — premium pending" : "Changes bound",
+      life: 3000,
+    });
     showBindDialog.value = false;
     router.push(`/home-policy/${policyId}`);
   } catch (err: unknown) {

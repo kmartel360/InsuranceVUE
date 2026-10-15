@@ -101,6 +101,8 @@ class AutoChangeDocumentService:
             AutoChangeDocumentService._build_changes_content(subdoc, log_record, policy)
             return {**scalar_context, "changes_body": subdoc}
 
+        old_document_id = log_record.change_document_id
+
         document = TemplateService.generate_document(
             template_id=template_rec.id,
             client_code=policy.client_customer_code,
@@ -114,6 +116,15 @@ class AutoChangeDocumentService:
         db.session.commit()
         log.info("Change letter generated for AutoChangeLog id=%s \u2192 Document id=%s",
                  change_log_id, document.id)
+
+        # Regenerating replaces the letter in place — remove the previous one
+        # so repeated clicks don't pile up identical duplicate Documents.
+        if old_document_id and old_document_id != document.id:
+            from app.utils.documents.document_service import DocumentService
+            try:
+                DocumentService.delete_document(old_document_id)
+            except ValueError:
+                pass  # already deleted/missing — nothing to clean up
 
     # ── Template lookup ───────────────────────────────────────────────────────
 

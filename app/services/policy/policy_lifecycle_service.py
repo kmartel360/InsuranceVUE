@@ -350,8 +350,12 @@ class PolicyLifecycleService:
             raise PolicyLifecycleError('statement_month is required for policy change')
         if action in ('cancel', 'reinstate') and not start_date:
             raise PolicyLifecycleError(f'start_date is required for {action}')
-        if action in ('renewal', 'policy_change') and data.get('premium') is None:
-            raise PolicyLifecycleError(f'premium is required for {action}')
+        # Premium can be null for policy_change (e.g. a minor endorsement awaiting
+        # insurer confirmation, or address changes that may carry no premium impact
+        # at all) — statement_month is still required so it slots into month-end
+        # reconciliation, where a null premium can be checked against the statement.
+        if action == 'renewal' and data.get('premium') is None:
+            raise PolicyLifecycleError('premium is required for renewal')
 
         # Default start_date for non_renew / lapse
         if action in ('non_renew', 'lapse') and not start_date:
@@ -388,8 +392,10 @@ class PolicyLifecycleService:
 
         # All non-renewal actions: attach event to the existing policy
         event = handler.create_event(policy, event_data)
-        # NRW and LAP carry no premium — skip ledger entries (no financial movement)
-        if transaction_type not in {'NRW', 'LAP'}:
+        # NRW/LAP carry no premium. A policy_change with premium still unknown also
+        # skips ledger entries for now — update_policy_event() writes them once the
+        # real premium is confirmed via the edit-transaction flow.
+        if transaction_type not in {'NRW', 'LAP'} and event.premium is not None:
             ledger_service.write_transaction_entries(policy, event)
         return policy, event
 

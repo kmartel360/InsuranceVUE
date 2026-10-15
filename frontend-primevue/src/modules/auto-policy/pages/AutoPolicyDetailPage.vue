@@ -447,7 +447,7 @@
           <Column field="premium" header="Premium" style="width: 130px">
             <template #body="{ data }">
               <span v-if="data.premium != null" class="text-sm font-semibold text-surface-900">{{ fmtCurrency(data.premium) }}</span>
-              <span v-else class="text-surface-300">—</span>
+              <Tag v-else value="Premium pending" severity="warn" class="text-xs" />
             </template>
           </Column>
           <Column field="actual_commission" header="Commission" style="width: 130px">
@@ -584,36 +584,25 @@
     @hide="resetBindDraft"
   >
     <div class="space-y-4 pt-1">
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date *</label>
+        <DatePicker v-model="draftBindEffective" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+      </div>
+
       <div class="flex gap-4">
         <div class="flex flex-col gap-1 flex-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date *</label>
-          <DatePicker v-model="draftBindEffective" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">New Total Premium</label>
+          <InputNumber v-model="draftBindPremium" mode="currency" currency="CAD" locale="en-CA" :min-fraction-digits="2" placeholder="Leave blank if not yet known" class="w-full" />
         </div>
         <div class="flex flex-col gap-1 flex-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Transaction Type</label>
-          <Select v-model="draftBindTxnType" :options="TXN_TYPES" option-label="label" option-value="value" class="w-full" />
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Statement Month *</label>
+          <DatePicker v-model="draftBindMonth" view="month" date-format="yy-mm" placeholder="YYYY-MM" class="w-full" />
         </div>
       </div>
 
-      <div class="flex items-center gap-2 py-3 border-y border-surface-200">
-        <Checkbox v-model="draftBindDefer" binary input-id="draft-defer" />
-        <label for="draft-defer" class="text-sm text-surface-700 cursor-pointer select-none">
-          Premium pending — bind now, confirm amount later
-        </label>
-      </div>
-
-      <template v-if="!draftBindDefer">
-        <div class="flex gap-4">
-          <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">New Total Premium *</label>
-            <InputNumber v-model="draftBindPremium" mode="currency" currency="CAD" locale="en-CA" :min-fraction-digits="2" class="w-full" />
-          </div>
-          <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Statement Month</label>
-            <DatePicker v-model="draftBindMonth" view="month" date-format="yy-mm" placeholder="YYYY-MM" class="w-full" />
-          </div>
-        </div>
-      </template>
+      <p v-if="draftBindPremium == null" class="text-sm text-surface-500 m-0">
+        Premium pending — the change will be bound now; confirm the amount later by editing the transaction once the insurer statement arrives.
+      </p>
 
       <div class="flex flex-col gap-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
@@ -623,10 +612,10 @@
     <template #footer>
       <Button label="Cancel" severity="secondary" outlined @click="showBindDialog = false" />
       <Button
-        :label="draftBindDefer ? 'Bind — Premium Pending' : 'Bind'"
+        label="Bind"
         icon="pi pi-check"
         :loading="binding"
-        :disabled="!draftBindEffective || (!draftBindDefer && draftBindPremium == null)"
+        :disabled="!draftBindEffective"
         @click="bindDraft"
       />
     </template>
@@ -747,7 +736,6 @@ import DatePicker from "primevue/datepicker";
 import Select from "primevue/select";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
-import Checkbox from "primevue/checkbox";
 import { autoApi, COVERAGE_META, defaultAccidentBenefits, formatAccidentBenefits, type AutoPolicy, type AutoVehicle, type AutoVehicleCoverage, type AutoChangeLog, type BindQuotePayload } from "@/services/autoApi";
 import { policiesApi, type PolicyEvent, type Policy } from "@/services/policiesApi";
 import { insuranceCompaniesApi } from "@/services/insuranceCompaniesApi";
@@ -776,8 +764,6 @@ const showBindDialog = ref(false);
 const binding = ref(false);
 const bindingLog = ref<AutoChangeLog | null>(null);
 const draftBindEffective = ref<Date | null>(null);
-const draftBindTxnType = ref("PCH");
-const draftBindDefer = ref(false);
 const draftBindPremium = ref<number | null>(null);
 const draftBindMonth = ref<Date | null>(null);
 const draftBindNotes = ref("");
@@ -802,16 +788,8 @@ interface LookupItem { id: number; name: string }
 const issueInsurers = ref<LookupItem[]>([]);
 const issueLobs = ref<LookupItem[]>([]);
 
-const TXN_TYPES = [
-  { label: "Policy Change (PCH)", value: "PCH" },
-  { label: "Endorsement (END)", value: "END" },
-  { label: "Reinstatement (REI)", value: "REI" },
-];
-
 const pendingChanges = computed(() =>
-  changeLogs.value.filter(
-    (l) => l.linked_policy_event_id == null && l.premium_type !== "deferred",
-  ),
+  changeLogs.value.filter((l) => l.linked_policy_event_id == null),
 );
 
 // Only the single most recent change log (by id, across ALL logs — bound or not) can be
@@ -884,7 +862,6 @@ function openBindDraft(log: AutoChangeLog) {
   bindingLog.value = log;
   draftBindEffective.value = log.effective_date ? new Date(log.effective_date + "T00:00:00") : null;
   draftBindNotes.value = log.notes ?? "";
-  draftBindDefer.value = false;
   draftBindPremium.value = null;
   draftBindMonth.value = null;
   showBindDialog.value = true;
@@ -896,25 +873,20 @@ function resetBindDraft() {
   draftBindPremium.value = null;
   draftBindMonth.value = null;
   draftBindNotes.value = "";
-  draftBindDefer.value = false;
 }
 
-async function bindDraft() {  if (!draftBindEffective.value || !bindingLog.value) return;
+async function bindDraft() {
+  if (!draftBindEffective.value || !bindingLog.value) return;
   const linkedId = mainPolicy.value?.id ?? policy.value?.linked_policy_id;
   binding.value = true;
   try {
-    if (draftBindDefer.value) {
-      // Mark as deferred so it leaves the pending list without a financial event
-      await autoApi.patchChangeFinancials(policy.value!.id, bindingLog.value.id, {
-        premium_type: "deferred",
-      });
-    } else if (linkedId) {
+    if (linkedId) {
       const statementMonth = draftBindMonth.value
         ? toIso(draftBindMonth.value).slice(0, 7)
         : toIso(draftBindEffective.value).slice(0, 7);
       const result = await policiesApi.action(linkedId, {
-        action: draftBindTxnType.value.toLowerCase(),
-        effective_date: toIso(draftBindEffective.value),
+        action: "policy_change",
+        start_date: toIso(draftBindEffective.value),
         transaction_date: toIso(draftBindEffective.value),
         premium: draftBindPremium.value,
         statement_month: statementMonth,
@@ -927,7 +899,11 @@ async function bindDraft() {  if (!draftBindEffective.value || !bindingLog.value
       }
     }
     showBindDialog.value = false;
-    toast.add({ severity: "success", summary: "Change bound", life: 3000 });
+    toast.add({
+      severity: "success",
+      summary: draftBindPremium.value == null ? "Change bound — premium pending" : "Change bound",
+      life: 3000,
+    });
     // refresh lists
     changeLogs.value = await autoApi.listChanges(policy.value!.id);
     if (linkedId) events.value = await policiesApi.listEvents({ policy_id: linkedId, per_page: 50 });

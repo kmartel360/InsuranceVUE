@@ -258,7 +258,7 @@
           <Column field="premium" header="Premium" style="width: 130px">
             <template #body="{ data }">
               <span v-if="data.premium != null" class="text-sm font-semibold text-surface-900">{{ fmtCurrency(data.premium) }}</span>
-              <span v-else class="text-surface-300">—</span>
+              <Tag v-else value="Premium pending" severity="warn" class="text-xs" />
             </template>
           </Column>
           <Column field="actual_commission" header="Commission" style="width: 130px">
