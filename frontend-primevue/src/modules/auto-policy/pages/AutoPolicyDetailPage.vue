@@ -110,7 +110,7 @@
           Vehicles
           <span class="ml-1 text-xs text-surface-400">({{ policy.vehicles?.length ?? 0 }})</span>
         </Tab>
-        <Tab value="coverages">Coverages</Tab>
+        <Tab v-if="!locked" value="coverages">Coverages</Tab>
       </TabList>
 
       <TabPanels>
@@ -252,7 +252,174 @@
             </Column>
 
             <template #expansion="{ data }">
-              <div class="px-4 py-4 bg-surface-50 sm:px-6 sm:py-5">
+              <!-- Locked (issued) policies: legacy combined Vehicle + Coverage layout -->
+              <div v-if="locked" class="px-4 py-4 bg-surface-50 sm:px-6 sm:py-5">
+                <div class="grid gap-6 xl:grid-cols-2">
+                  <!-- LEFT: Vehicle Details + Commercial Details + Lienholder -->
+                  <div class="flex flex-col gap-5">
+                    <div>
+                      <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">Vehicle Details</p>
+                      <div class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden">
+                        <div class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Year / Make / Model</span>
+                          <span class="font-semibold text-surface-900">{{ data.year }} {{ data.make }} {{ data.model }}</span>
+                        </div>
+                        <div class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">VIN</span>
+                          <span class="font-semibold text-surface-900">{{ data.vin ?? '—' }}</span>
+                        </div>
+                        <div class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Vehicle Use</span>
+                          <span class="text-surface-700 capitalize">{{ data.use_code ?? '—' }}</span>
+                        </div>
+                        <div class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Annual KM</span>
+                          <span class="text-surface-700">{{ data.annual_km != null ? data.annual_km.toLocaleString() + ' km' : '—' }}</span>
+                        </div>
+                        <div class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Ownership</span>
+                          <span class="text-surface-700 capitalize">{{ data.ownership ?? '—' }}</span>
+                        </div>
+                        <div class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Purchase Date</span>
+                          <span class="text-surface-700">{{ data.purchase_date ?? '—' }}</span>
+                        </div>
+                        <div class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Purchased As</span>
+                          <span class="text-surface-700 capitalize">{{ data.purchase_condition ?? '—' }}</span>
+                        </div>
+                        <div class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Purchase Price</span>
+                          <span class="text-surface-700">{{ data.purchase_price != null ? fmtCurrency(data.purchase_price) : '—' }}</span>
+                        </div>
+                        <div class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">KM at Purchase</span>
+                          <span class="text-surface-700">{{ data.km_at_purchase != null ? data.km_at_purchase.toLocaleString() + ' km' : '—' }}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div v-if="data.is_commercial">
+                      <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">Commercial Details</p>
+                      <div class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden">
+                        <div v-if="data.use_class" class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Use Class</span>
+                          <span class="font-semibold text-surface-900">Class {{ data.use_class }}</span>
+                        </div>
+                        <div v-if="data.pleasure_pct != null" class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Pleasure Use</span>
+                          <span class="text-surface-700">{{ data.pleasure_pct }}%</span>
+                        </div>
+                        <div v-if="data.business_pct != null" class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Business Use</span>
+                          <span class="text-surface-700">{{ data.business_pct }}%</span>
+                        </div>
+                        <div v-if="data.normal_radius" class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Normal Radius</span>
+                          <span class="text-surface-700">{{ data.normal_radius }} km</span>
+                        </div>
+                        <div v-if="data.max_radius" class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Max Radius</span>
+                          <span class="text-surface-700">{{ data.max_radius }} km</span>
+                        </div>
+                        <div v-if="data.gvw" class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">GVW</span>
+                          <span class="text-surface-700">{{ data.gvw.toLocaleString() }} kg</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">
+                        {{ data.ownership === 'leased' ? 'Lessor' : 'Additional Interest / Lienholder' }}
+                      </p>
+                      <div v-if="data.lienholder_name" class="rounded-lg border border-surface-200 bg-white px-4 py-3 flex flex-col gap-0.5">
+                        <p class="font-semibold text-surface-900 m-0">{{ data.lienholder_name }}</p>
+                        <p v-if="data.lienholder_address" class="text-surface-700 m-0">{{ data.lienholder_address }}</p>
+                        <p v-if="data.lienholder_city || data.lienholder_province || data.lienholder_postal" class="text-surface-700 m-0">
+                          {{ [data.lienholder_city, data.lienholder_province, data.lienholder_postal].filter(Boolean).join(', ') }}
+                        </p>
+                      </div>
+                      <div v-else class="rounded-lg border border-dashed border-surface-200 px-4 py-3">
+                        <span class="text-surface-300 italic">None</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- RIGHT: Coverages + Endorsements + Accident Benefits -->
+                  <div class="flex flex-col gap-5">
+                    <div>
+                      <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">Coverages</p>
+                      <div class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden">
+                        <div class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Third-Party Liability</span>
+                          <span v-if="coverageFor(data, 'tpl')?.limit_amount" class="font-semibold text-surface-900">{{ fmtCurrency(coverageFor(data, 'tpl')!.limit_amount!) }} limit</span>
+                          <span v-else class="text-surface-300 italic">Not set</span>
+                        </div>
+                        <div class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">DCPD</span>
+                          <span v-if="!isIncluded(data, 'dcpd')" class="text-red-500 font-semibold italic">Declined</span>
+                          <span v-else-if="coverageFor(data, 'dcpd')?.deductible != null" class="font-semibold text-surface-900">{{ fmtCurrency(coverageFor(data, 'dcpd')!.deductible!) }} deductible</span>
+                          <span v-else class="text-surface-300 italic">Not set</span>
+                        </div>
+                        <div v-if="isIncluded(data, 'all_perils') || isIncluded(data, 'collision')" class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">{{ isIncluded(data, 'all_perils') ? 'All Perils' : 'Collision' }}</span>
+                          <span class="font-semibold text-surface-900">{{ fmtCurrency((coverageFor(data, 'all_perils') ?? coverageFor(data, 'collision'))?.deductible ?? 0) }} deductible</span>
+                        </div>
+                        <div v-else class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Collision</span>
+                          <span class="text-red-500 font-semibold italic">Declined</span>
+                        </div>
+                        <div v-if="isIncluded(data, 'all_perils')" class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Comprehensive</span>
+                          <span class="text-emerald-600 font-semibold">Included with All Perils</span>
+                        </div>
+                        <template v-else>
+                          <div v-if="isIncluded(data, 'comprehensive') || isIncluded(data, 'specified_perils')" class="flex items-center justify-between px-4 py-2 bg-white">
+                            <span class="text-surface-700">{{ isIncluded(data, 'comprehensive') ? 'Comprehensive' : 'Specified Perils' }}</span>
+                            <span class="font-semibold text-surface-900">{{ fmtCurrency((coverageFor(data, 'comprehensive') ?? coverageFor(data, 'specified_perils'))?.deductible ?? 0) }} deductible</span>
+                          </div>
+                          <div v-else class="flex items-center justify-between px-4 py-2 bg-white">
+                            <span class="text-surface-700">Comprehensive / Specified</span>
+                            <span class="text-red-500 font-semibold italic">Declined</span>
+                          </div>
+                        </template>
+                      </div>
+                    </div>
+
+                    <div>
+                      <p class="font-semibold text-surface-400 uppercase tracking-wider mb-2">Endorsements</p>
+                      <div class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden">
+                        <div v-for="code in ENDORSEMENT_CODES" :key="code" class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">{{ COVERAGE_LABELS[code] ?? code }}</span>
+                          <span v-if="isIncluded(data, code)" class="text-emerald-600 font-semibold">
+                            Included<template v-if="code === 'loss_of_use' && coverageFor(data, code)?.limit_amount"> · {{ fmtCurrency(coverageFor(data, code)!.limit_amount!) }}</template><template v-if="code === 'opcf_43' && coverageFor(data, code)?.limit_amount"> · {{ coverageFor(data, code)!.limit_amount }} months</template>
+                          </span>
+                          <span v-else class="text-surface-300 italic">Not included</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">
+                        Accident Benefits
+                        <span class="text-surface-400 font-normal normal-case tracking-normal ml-1">(Standard Medical/Rehab &amp; Attendant Care always applies)</span>
+                      </p>
+                      <div v-if="accidentBenefitLines(coverageFor(data, 'accident_benefits') ?? { coverage_code: 'accident_benefits', limit_amount: null, deductible: null, is_waived: false, endorsements: [] }).length" class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden">
+                        <div v-for="line in accidentBenefitLines(coverageFor(data, 'accident_benefits')!)" :key="line" class="px-4 py-2 bg-white text-surface-700">
+                          {{ line }}
+                        </div>
+                      </div>
+                      <div v-else class="rounded-lg border border-dashed border-surface-200 px-4 py-3">
+                        <span class="text-surface-300 italic">No optional accident benefits selected</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Quotes (not yet issued): vehicle-only view — see the Coverages tab for coverage details -->
+              <div v-else class="px-4 py-4 bg-surface-50 sm:px-6 sm:py-5">
                 <div class="flex flex-col gap-5">
                   <div>
                     <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">Vehicle Details</p>
@@ -347,8 +514,8 @@
           </DataTable>
         </TabPanel>
 
-        <!-- Coverages -->
-        <TabPanel value="coverages" class="pt-4">
+        <!-- Coverages (quotes only — issued policies show coverages merged into the Vehicles tab) -->
+        <TabPanel v-if="!locked" value="coverages" class="pt-4">
           <div v-if="!policy.vehicles?.length" class="text-center py-10 text-surface-400 text-sm">
             No vehicles on this policy.
           </div>
@@ -833,6 +1000,9 @@ const premiumDisplay = computed(() => {
   const p = mainPolicy.value?.latest_premium ?? mainPolicy.value?.premium ?? policy.value?.premium;
   return p != null ? fmtCurrency(Number(p)) : '—';
 });
+
+// Issued policies lock Policy Information fields and merge Coverages into the Vehicles tab.
+const locked = computed(() => !!mainPolicy.value?.issued_at);
 
 function statusSeverity(s: string) {
   if (s === "active") return "success";

@@ -8,7 +8,7 @@
   <div v-else class="flex flex-col gap-5 max-w-3xl">
     <div v-if="locked" class="rounded-lg border border-surface-200 bg-surface-50 px-4 py-2.5 text-xs text-surface-500 flex items-center gap-2">
       <i class="pi pi-lock" />
-      Insurance Company, Start/Expiry Date and Premium are locked — this policy has already been issued.
+      Policy Number, Billing Type, Insurance Company, Start/Expiry Date and Premium are locked — this policy has already been issued.
     </div>
 
     <!-- Named Insureds -->
@@ -52,7 +52,12 @@
     <div class="grid grid-cols-2 gap-4">
       <div class="flex flex-col gap-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Policy Number</label>
-        <InputText v-model="form.policy_number" class="w-full" />
+        <InputText
+          v-model="form.policy_number"
+          class="w-full"
+          :disabled="locked"
+          v-tooltip.top="locked ? 'Locked after issue' : ''"
+        />
       </div>
       <div class="flex flex-col gap-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
@@ -64,6 +69,8 @@
           option-label="label"
           option-value="value"
           class="w-full"
+          :disabled="locked"
+          v-tooltip.top="locked ? 'Locked after issue' : ''"
         />
       </div>
     </div>
@@ -354,8 +361,6 @@ async function save() {
   saving.value = true;
   try {
     const payload: Record<string, unknown> = {
-      policy_number: form.value.policy_number,
-      billing_type: form.value.billing_type,
       mailing_same_as_account: form.value.mailing_same_as_account,
       mailing_address1: form.value.mailing_same_as_account ? null : form.value.mailing_address1,
       mailing_address2: form.value.mailing_same_as_account ? null : form.value.mailing_address2,
@@ -371,6 +376,8 @@ async function save() {
       version: props.policy.version,
     };
     if (!locked.value) {
+      payload.policy_number = form.value.policy_number;
+      payload.billing_type = form.value.billing_type;
       payload.insurance_company_id = form.value.insurance_company_id;
       payload.start_date = form.value.start_date;
       payload.expiry_date = form.value.expiry_date;
