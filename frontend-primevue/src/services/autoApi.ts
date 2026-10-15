@@ -445,6 +445,28 @@ async function listChanges(policyId: number): Promise<AutoChangeLog[]> {
   return data.data;
 }
 
+async function getChange(policyId: number, logId: number): Promise<AutoChangeLog> {
+  const { data } = await api.get(`/auto-policy/${policyId}/changes/${logId}`);
+  return data.data;
+}
+
+/** Replace an unbound draft's structural change in place — used by "Continue Editing"
+ * so re-saving an existing draft doesn't create a duplicate change log entry. */
+async function updateChange(
+  policyId: number,
+  logId: number,
+  payload: {
+    after_state: { vehicles: AutoVehicle[]; drivers: AutoDriver[] };
+    effective_date: string;
+    notes?: string;
+    requested_by?: string;
+    generate_document?: boolean;
+  },
+): Promise<AutoChangeLog> {
+  const { data } = await api.put(`/auto-policy/${policyId}/changes/${logId}`, payload);
+  return data.data;
+}
+
 async function recordTransaction(
   policyId: number,
   payload: {
@@ -598,6 +620,8 @@ export const autoApi = {
   startChange,
   commitChange,
   listChanges,
+  getChange,
+  updateChange,
   recordTransaction,
   patchChangeFinancials,
   deleteChange,

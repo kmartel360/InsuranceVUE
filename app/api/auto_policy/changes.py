@@ -94,6 +94,40 @@ def delete_change(policy_id, log_id):
     return jsonify({"success": True})
 
 
+@auto_policy_bp.route("/<int:policy_id>/changes/<int:log_id>", methods=["PUT"])
+def update_change(policy_id, log_id):
+    """Replace an unbound draft's structural change in place (undo + recommit) so
+    continuing to edit a saved draft doesn't leave a duplicate AutoChangeLog behind."""
+    log = models.AutoChangeLog.query.filter_by(id=log_id, auto_policy_id=policy_id).first_or_404()
+    if log.linked_policy_event_id is not None:
+        return jsonify({"success": False, "error": "Cannot edit a bound change log. Discard and start a new change instead."}), 409
+    # Reversing a non-latest log would corrupt whatever a newer log did on top of it.
+    if not AutoPolicyStateService.is_latest_change_log(log_id):
+        return jsonify({"success": False, "error": "Only the most recent change can be edited — undo newer changes first."}), 409
+
+    data = request.get_json() or {}
+    after_state = data.get("after_state")
+    if not after_state:
+        return jsonify({"success": False, "error": "after_state is required"}), 400
+    effective_date_str = data.get("effective_date")
+    if not effective_date_str:
+        return jsonify({"success": False, "error": "effective_date is required"}), 400
+
+    notes = data.get("notes", log.notes)
+    requested_by = data.get("requested_by", log.requested_by)
+
+    AutoPolicyStateService.undo_change_log(log_id)
+    new_log = AutoPolicyStateService.commit_change(
+        policy_id=policy_id,
+        after_state=after_state,
+        effective_date=date.fromisoformat(effective_date_str),
+        notes=notes,
+        requested_by=requested_by,
+        generate_document=data.get("generate_document", True),
+    )
+    return jsonify({"success": True, "data": _serialize_log(new_log)})
+
+
 @auto_policy_bp.route("/<int:policy_id>/changes/<int:log_id>/financials", methods=["PATCH"])
 def patch_change_financials(policy_id, log_id):
     """Update financial or linkage fields on an existing change log entry."""

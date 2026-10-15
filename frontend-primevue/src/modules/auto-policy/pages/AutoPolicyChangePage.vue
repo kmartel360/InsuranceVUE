@@ -22,7 +22,9 @@
           @click="router.push(`/auto-policies/${policy.id}`)"
         />
         <div>
-          <h2 class="text-2xl font-bold text-surface-900 m-0">Make a Change</h2>
+          <h2 class="text-2xl font-bold text-surface-900 m-0">
+            {{ editLogId ? "Edit Draft Change" : "Make a Change" }}
+          </h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
             {{ policy.policy_number }} — {{ policy.insured_name }}
           </p>
@@ -299,6 +301,9 @@ const router = useRouter();
 const toast = useToast();
 
 const policyId = Number(route.params.id);
+// Present when resuming an existing unbound draft ("Continue Editing") so saving
+// replaces that draft in place instead of creating a second AutoChangeLog entry.
+const editLogId = route.query.editLogId ? Number(route.query.editLogId) : null;
 
 const policy = ref<AutoPolicy | null>(null);
 const loading = ref(true);
@@ -370,13 +375,15 @@ async function _doStructuralCommit(): Promise<number | false> {
     toast.add({ severity: "warn", summary: "Effective date is required", life: 3000 });
     return false;
   }
-  const payload: Parameters<typeof autoApi.commitChange>[1] = {
+  const payload = {
     after_state: { vehicles: vehicles.value, drivers: drivers.value },
     effective_date: toIso(effectiveDate.value),
     generate_document: true,
+    ...(notes.value ? { notes: notes.value } : {}),
   };
-  if (notes.value) payload.notes = notes.value;
-  const changeLog = await autoApi.commitChange(policyId, payload);
+  const changeLog = editLogId
+    ? await autoApi.updateChange(policyId, editLogId, payload)
+    : await autoApi.commitChange(policyId, payload);
   return changeLog.id;
 }
 
@@ -453,6 +460,12 @@ onMounted(async () => {
       coverages: normalizeCoverages(v.coverages),
     }));
     drivers.value = snapshot.drivers;
+
+    if (editLogId) {
+      const existing = await autoApi.getChange(policyId, editLogId);
+      effectiveDate.value = existing.effective_date ? new Date(existing.effective_date + "T00:00:00") : null;
+      notes.value = existing.notes ?? "";
+    }
   } catch {
     toast.add({ severity: "error", summary: "Failed to load policy", life: 3000 });
   } finally {

@@ -471,12 +471,11 @@
                   @click="openDocument(boundChangeLogByEventId.get(data.id)!.change_document_id!)"
                 />
                 <Button
-                  v-else
                   icon="pi pi-refresh"
                   severity="secondary"
                   text rounded size="small"
                   :loading="regeneratingLetter === boundChangeLogByEventId.get(data.id)!.id"
-                  v-tooltip.top="'Generate change letter'"
+                  v-tooltip.top="boundChangeLogByEventId.get(data.id)!.change_document_id ? 'Regenerate change letter' : 'Generate change letter'"
                   @click="regenerateLetter(boundChangeLogByEventId.get(data.id)!)"
                 />
               </div>
@@ -529,7 +528,7 @@
                   severity="secondary"
                   size="small"
                   outlined
-                  @click="router.push(`/auto-policies/${policy!.id}/change`)"
+                  @click="router.push(`/auto-policies/${policy!.id}/change?editLogId=${data.id}`)"
                 />
                 <Button
                   label="Bind"
@@ -548,14 +547,13 @@
                   @click="openDocument(data.change_document_id)"
                 />
                 <Button
-                  v-else
                   icon="pi pi-refresh"
                   severity="secondary"
                   text
                   rounded
                   size="small"
                   :loading="regeneratingLetter === data.id"
-                  v-tooltip.top="'Generate change letter'"
+                  v-tooltip.top="data.change_document_id ? 'Regenerate change letter' : 'Generate change letter'"
                   @click="regenerateLetter(data)"
                 />
                 <Button
