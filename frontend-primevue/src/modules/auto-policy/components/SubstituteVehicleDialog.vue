@@ -76,7 +76,7 @@ import TabPanel from "primevue/tabpanel";
 import Button from "primevue/button";
 import VehicleCard from "./VehicleCard.vue";
 import VehicleCoverageGrid from "./VehicleCoverageGrid.vue";
-import { newVehicle, type AutoVehicle } from "@/services/autoApi";
+import { newVehicle, normalizeCoverages, type AutoVehicle } from "@/services/autoApi";
 
 const props = defineProps<{ modelValue: boolean; oldVehicle: AutoVehicle | null }>();
 const emit = defineEmits<{
@@ -112,7 +112,7 @@ watch(
         normal_radius: old.normal_radius ?? null,
         max_radius: old.max_radius ?? null,
         gvw: old.gvw ?? null,
-        coverages: JSON.parse(JSON.stringify(old.coverages)), // deep clone
+        coverages: normalizeCoverages(JSON.parse(JSON.stringify(old.coverages))), // deep clone
       };
       activeTab.value = "details";
     }

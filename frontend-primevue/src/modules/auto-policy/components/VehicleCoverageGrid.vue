@@ -68,12 +68,12 @@
           :class="[
             'grid grid-cols-[200px_1fr_1fr_80px] gap-0 px-3 py-2 items-start border-b border-surface-100 last:border-b-0',
             row.is_waived ? 'opacity-50' : '',
-            isDisabledByAllPerils(row.coverage_code) ? 'opacity-30 pointer-events-none' : '',
           ]"
         >
           <div class="flex flex-col justify-center min-h-[32px]">
             <span :class="['text-sm', row.is_waived ? 'text-surface-400 line-through' : 'text-surface-700']">{{ row.meta.label }}</span>
             <span v-if="row.meta.mandatory" class="text-xs text-surface-400">Mandatory</span>
+            <span v-else-if="isDisabledByAllPerils(row.coverage_code)" class="text-xs text-surface-400">Included in All Perils</span>
           </div>
 
           <!-- Limit -->
@@ -84,7 +84,6 @@
               :options="row.meta.limitOptions.map(v => ({ label: fmtLimit(v), value: v }))"
               option-label="label"
               option-value="value"
-              :disabled="row.is_waived"
               input-class="text-right text-sm w-36"
               @update:model-value="updateRow(row.coverage_code, 'limit_amount', $event)"
             />
@@ -93,7 +92,6 @@
               :model-value="row.limit_amount"
               mode="currency" currency="CAD" locale="en-CA" :min="0"
               input-class="text-right w-32 text-sm"
-              :disabled="row.is_waived"
               @update:model-value="updateRow(row.coverage_code, 'limit_amount', $event)"
             />
             <span v-else class="text-surface-300 text-sm self-center">—</span>
@@ -107,7 +105,6 @@
               :options="row.meta.deductibleOptions.map(v => ({ label: v === 0 ? '$0' : '$' + v.toLocaleString(), value: v }))"
               option-label="label"
               option-value="value"
-              :disabled="row.is_waived"
               input-class="text-right text-sm w-28"
               @update:model-value="updateRow(row.coverage_code, 'deductible', $event)"
             />
@@ -116,7 +113,6 @@
               :model-value="row.deductible"
               mode="currency" currency="CAD" locale="en-CA" :min="0"
               input-class="text-right w-28 text-sm"
-              :disabled="row.is_waived"
               @update:model-value="updateRow(row.coverage_code, 'deductible', $event)"
             />
             <span v-else class="text-surface-300 text-sm self-center">—</span>
@@ -128,8 +124,8 @@
               :input-id="`active-${vehicleIdx}-${idx}`"
               :model-value="!row.is_waived"
               :binary="true"
-              :disabled="row.meta.mandatory || isDisabledByAllPerils(row.coverage_code)"
-              v-tooltip="row.meta.mandatory ? 'Mandatory' : isDisabledByAllPerils(row.coverage_code) ? 'Included in All Perils' : ''"
+              :disabled="row.meta.mandatory"
+              v-tooltip="row.meta.mandatory ? 'Mandatory' : ''"
               @update:model-value="onToggleCoverage(row.coverage_code, !($event as boolean))"
             />
           </div>
@@ -229,11 +225,15 @@ const rows = computed<RowData[]>(() =>
     const existing = props.modelValue.find((c) => c.coverage_code === meta.code);
     if (existing) {
       const deductible = meta.code === "dcpd" && existing.deductible == null ? 0 : existing.deductible;
-      return { ...existing, deductible, meta };
+      const limit_amount = meta.code === "tpl" && existing.limit_amount == null ? 1_000_000 : existing.limit_amount;
+      // Mandatory coverages can never legally be waived — guard against stale/legacy
+      // data that left is_waived=true with no limit/deductible set.
+      const is_waived = meta.mandatory ? false : existing.is_waived;
+      return { ...existing, deductible, limit_amount, is_waived, meta };
     }
     return {
       coverage_code: meta.code,
-      limit_amount: null,
+      limit_amount: meta.code === "tpl" ? 1_000_000 : null,
       deductible: meta.code === "dcpd" ? 0 : null,
       is_waived: !meta.mandatory,
       endorsements: [],
@@ -299,9 +299,16 @@ function onToggleCoverage(code: string, waivedValue: boolean) {
     });
   }
 
+  if (["collision", "comprehensive", "specified_perils"].includes(code) && !waivedValue) {
+    // activating collision/comprehensive/specified while All Perils is on → waive All Perils
+    // so the user can elect just one of these instead (e.g. comprehensive-only coverage).
+    updated = updated.map((r) => (r.coverage_code === "all_perils" ? { ...r, is_waived: true } : r));
+  }
+
   updated = updated.map((r) => r.coverage_code === code ? { ...r, is_waived: waivedValue } : r);
   emit("update:modelValue", updated.map(({ meta: _meta, ...c }) => c));
 }
+
 
 async function onImportFile(event: Event) {
   const input = event.target as HTMLInputElement;

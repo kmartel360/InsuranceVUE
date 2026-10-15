@@ -284,12 +284,22 @@ export function defaultCoverages(): AutoVehicleCoverage[] {
 }
 
 /** Backfill required-but-unset coverage fields (e.g. legacy/imported data with
- * no DCPD deductible chosen yet) so they always have a sane default. */
+ * no DCPD deductible chosen yet, or a mandatory coverage incorrectly left waived
+ * with no limit/deductible) so they always have a sane, editable default. */
 export function normalizeCoverages(coverages: AutoVehicleCoverage[] | undefined | null): AutoVehicleCoverage[] {
   if (!coverages?.length) return defaultCoverages();
-  return coverages.map((c) =>
-    c.coverage_code === "dcpd" && c.deductible == null ? { ...c, deductible: 0 } : c,
-  );
+  const metaByCode = new Map(COVERAGE_META.map((m) => [m.code, m]));
+  return coverages.map((c) => {
+    const isMandatory = metaByCode.get(c.coverage_code)?.mandatory ?? false;
+    return {
+      ...c,
+      // Mandatory coverages (TPL, DCPD, Accident Benefits, Uninsured) can never
+      // legally be declined — force them active regardless of stale/legacy data.
+      is_waived: isMandatory ? false : c.is_waived,
+      limit_amount: c.coverage_code === "tpl" && c.limit_amount == null ? 1_000_000 : c.limit_amount,
+      deductible: c.coverage_code === "dcpd" && c.deductible == null ? 0 : c.deductible,
+    };
+  });
 }
 
 export function newVehicle(): AutoVehicle {

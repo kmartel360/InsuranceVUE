@@ -151,6 +151,27 @@ class AutoChangeDocumentService:
             r.font.size = Pt(size)
             return r
 
+        def detail_line(pairs, size=10, left_indent=0.3, space_after=1, prefix="    "):
+            """One paragraph of 'Label: value' pairs (label bold), space-separated."""
+            pairs = [(label, value) for label, value in pairs if value not in (None, "")]
+            if not pairs:
+                return None
+            p = doc.add_paragraph()
+            p.paragraph_format.space_before = Pt(0)
+            p.paragraph_format.space_after = Pt(space_after)
+            p.paragraph_format.keep_together = False
+            p.paragraph_format.keep_with_next = False
+            if left_indent:
+                p.paragraph_format.left_indent = Inches(left_indent)
+            if prefix:
+                add_run(p, prefix, size=size)
+            for i, (label, value) in enumerate(pairs):
+                if i > 0:
+                    add_run(p, "    ", size=size)
+                add_run(p, f"{label}: ", bold=True, size=size)
+                add_run(p, str(value), size=size)
+            return p
+
         def divider():
             p = doc.add_paragraph("\u2500" * 72)
             p.paragraph_format.space_before = Pt(4)
@@ -213,26 +234,34 @@ class AutoChangeDocumentService:
                 p = normal(space_before=4, space_after=2, left_indent=0.3)
                 add_run(p, label, bold=True)
                 p.paragraph_format.keep_with_next = True
-                details = []
-                if v.get("plate"): details.append(f"Plate: {v['plate']}")
-                if details:
-                    normal("    " + "    ".join(details), size=10, space_after=1, left_indent=0.3)
-                meta = []
-                if v.get("use_code"):    meta.append(f"Use: {v['use_code'].capitalize()}")
-                if v.get("ownership"):   meta.append(f"Ownership: {v['ownership'].capitalize()}")
-                if v.get("annual_km"):   meta.append(f"Annual KM: {v['annual_km']:,}")
-                if v.get("km_one_way"):  meta.append(f"KM One-Way: {v['km_one_way']}")
-                if v.get("purchase_price"): meta.append(f"Purchase Price: ${v['purchase_price']:,.0f}")
-                if meta:
-                    normal("    " + "    ".join(meta), size=10, space_after=1, left_indent=0.3)
+                detail_line([
+                    ("VIN", v.get("vin")),
+                    ("Plate", v.get("plate")),
+                ])
+                detail_line([
+                    ("Use", v["use_code"].capitalize() if v.get("use_code") else None),
+                    ("Ownership", v["ownership"].capitalize() if v.get("ownership") else None),
+                    ("Annual KM", f"{v['annual_km']:,}" if v.get("annual_km") else None),
+                    ("KM One-Way", v.get("km_one_way")),
+                    ("Purchase Price", f"${v['purchase_price']:,.0f}" if v.get("purchase_price") else None),
+                ])
+                if v.get("is_commercial"):
+                    detail_line([
+                        ("Use Class", f"Class {v['use_class']}" if v.get("use_class") else None),
+                        ("Pleasure Use", f"{v['pleasure_pct']}%" if v.get("pleasure_pct") is not None else None),
+                        ("Business Use", f"{v['business_pct']}%" if v.get("business_pct") is not None else None),
+                        ("Normal Radius", f"{v['normal_radius']} km" if v.get("normal_radius") else None),
+                        ("Max Radius", f"{v['max_radius']} km" if v.get("max_radius") else None),
+                        ("GVW", f"{v['gvw']:,} kg" if v.get("gvw") else None),
+                    ])
                 if v.get("lienholder_name"):
                     lh = v["lienholder_name"]
                     if v.get("lienholder_address"): lh += f", {v['lienholder_address']}"
                     if v.get("lienholder_postal"):  lh += f"  {v['lienholder_postal']}"
-                    normal(f"    Lienholder: {lh}", size=10, space_after=1, left_indent=0.3)
+                    detail_line([("Lienholder", lh)])
                 if v.get("coverages"):
                     normal("    Coverages:", size=10, space_after=2, left_indent=0.3)
-                    AutoChangeDocumentService._print_vehicle_coverages(doc, v, normal)
+                    AutoChangeDocumentService._print_vehicle_coverages(doc, v)
                 normal(space_after=4)
 
         # ── Vehicles removed ──────────────────────────────────────────────────
@@ -245,11 +274,10 @@ class AutoChangeDocumentService:
                 p = normal(space_before=4, space_after=1, left_indent=0.3)
                 add_run(p, label, bold=True)
                 p.paragraph_format.keep_with_next = True
-                info = []
-                if v.get("vin"):   info.append(f"VIN: {v['vin']}")
-                if v.get("plate"): info.append(f"Plate: {v['plate']}")
-                if info:
-                    normal("    " + "    ".join(info), size=10, space_after=1, left_indent=0.3)
+                detail_line([
+                    ("VIN", v.get("vin")),
+                    ("Plate", v.get("plate")),
+                ])
             normal(space_after=4)
 
 
@@ -267,16 +295,14 @@ class AutoChangeDocumentService:
                 p = normal(space_before=4, space_after=2, left_indent=0.3)
                 add_run(p, f"Vehicle: {veh_label}", bold=True)
                 for item in filtered_veh.get(veh_label, []):
-                    normal(f"    {item['field']}:  {item['before']}  \u2192  {item['after']}",
-                           size=10, space_after=1, left_indent=0.3)
+                    detail_line([(item["field"], f"{item['before']}  \u2192  {item['after']}")])
                 for item in filtered_cov.get(veh_label, []):
                     sep = next(
                         (s for s in [" \u2014 ", " \u2013 ", " - "] if s in item["section"]),
                         " - "
                     )
                     cov_part = item["section"].split(sep, 1)[1] if sep in item["section"] else item["section"]
-                    normal(f"    {cov_part} \u2014 {item['field']}:  {item['before']}  \u2192  {item['after']}",
-                           size=10, space_after=1, left_indent=0.3)
+                    detail_line([(f"{cov_part} \u2014 {item['field']}", f"{item['before']}  \u2192  {item['after']}")])
             normal(space_after=4)
 
         # ── Driver changes ────────────────────────────────────────────────────
@@ -290,13 +316,8 @@ class AutoChangeDocumentService:
             for d in added_drivers:
                 p = normal(space_before=4, space_after=1, left_indent=0.3)
                 add_run(p, f"ADDED: {d['first_name']} {d['last_name']}", bold=True)
-                meta = []
-                if d.get("date_of_birth"):  meta.append(f"DOB: {d['date_of_birth']}")
-                if d.get("licence_number"): meta.append(f"Licence: {d['licence_number']} ({d.get('licence_class', '?')})")
-                if meta:
-                    normal("    " + "    ".join(meta), size=10, space_after=1, left_indent=0.3)
-                if d.get("role"):
-                    normal(f"    Role: {d['role'].capitalize()}", size=10, space_after=1, left_indent=0.3)
+                p.paragraph_format.keep_with_next = True
+                AutoChangeDocumentService._print_driver_details(detail_line, d)
             for d in removed_drivers:
                 p = normal(space_before=4, space_after=1, left_indent=0.3)
                 add_run(p, f"REMOVED: {d['first_name']} {d['last_name']}", bold=True)
@@ -304,11 +325,62 @@ class AutoChangeDocumentService:
                 p = normal(space_before=4, space_after=1, left_indent=0.3)
                 add_run(p, f"CHANGED: {name}", bold=True)
                 for item in items:
-                    normal(f"    {item['field']}:  {item['before']}  \u2192  {item['after']}",
-                           size=10, space_after=1, left_indent=0.3)
+                    detail_line([(item["field"], f"{item['before']}  \u2192  {item['after']}")])
             normal(space_after=4)
 
         divider()
+
+    @staticmethod
+    def _print_driver_details(detail_line, d: dict) -> None:
+        """Emit every captured field for a newly-added driver, grouped like the
+        on-screen driver card (identity, licence, insurance history, background)."""
+        detail_line([
+            ("DOB", d.get("date_of_birth")),
+            ("Gender", d.get("gender")),
+            ("Marital Status", d.get("marital_status")),
+            ("Relationship", d.get("relationship")),
+        ])
+        detail_line([
+            ("Occupation", d.get("occupation")),
+            ("Retired", "Yes" if d.get("retired") else None),
+        ])
+        detail_line([
+            ("Licence #", d.get("licence_number")),
+            ("Province", d.get("licence_province")),
+            ("Class", d.get("licence_class")),
+            ("Role", d["role"].capitalize() if d.get("role") else None),
+        ])
+        detail_line([
+            ("G1 Date", d.get("g1_date")),
+            ("G2 Date", d.get("g2_date")),
+            ("G Date", d.get("g_date")),
+            ("Years Licensed", d.get("years_licensed")),
+            ("Driver Training", "Yes" if d.get("drivers_training") else None),
+        ])
+        detail_line([
+            ("Current Carrier", d.get("current_carrier")),
+            ("Continuously Insured Since", d.get("continuously_insured_since")),
+            ("With Current Co. Since", d.get("current_company_since")),
+        ])
+        for c in d.get("convictions") or []:
+            detail_line([
+                ("Conviction", c.get("conviction_type")),
+                ("Date", c.get("date")),
+                ("Severity", c.get("severity")),
+            ])
+        for c in d.get("claims") or []:
+            detail_line([
+                ("Claim", c.get("description")),
+                ("Date", c.get("date")),
+                ("At Fault", "Yes" if c.get("at_fault") else "No"),
+            ])
+        for l in d.get("lapses") or []:
+            detail_line([
+                ("Lapse", l.get("description")),
+                ("Date", l.get("date")),
+                ("Duration", f"{l['duration_months']} months" if l.get("duration_months") else None),
+                ("Reinstated", l.get("reinstate_date")),
+            ])
 
     # ── Starter template builder ──────────────────────────────────────────────
 
@@ -445,17 +517,32 @@ class AutoChangeDocumentService:
     # ── Shared utilities ──────────────────────────────────────────────────────
 
     @staticmethod
-    def _print_vehicle_coverages(doc, v: dict, normal_fn) -> None:
+    def _print_vehicle_coverages(doc, v: dict) -> None:
         """Emit a complete structured coverage block, showing 'Declined' for anything not selected."""
         import json
+        from docx.shared import Pt, Inches
 
         cov_map = {c["coverage_code"]: c for c in v.get("coverages", []) if not c.get("is_waived")}
 
+        def _bold_line(label, detail, size, left_indent, prefix=""):
+            p = doc.add_paragraph()
+            p.paragraph_format.space_after = Pt(1)
+            p.paragraph_format.left_indent = Inches(left_indent)
+            if prefix:
+                r = p.add_run(prefix)
+                r.font.size = Pt(size)
+            r = p.add_run(f"{label}: ")
+            r.bold = True
+            r.font.size = Pt(size)
+            r = p.add_run(str(detail))
+            r.font.size = Pt(size)
+            return p
+
         def line(label, detail):
-            normal_fn(f"        {label}: {detail}", size=10, space_after=1, left_indent=0.5)
+            _bold_line(label, detail, size=10, left_indent=0.5, prefix="        ")
 
         def ab_line(label, detail):
-            normal_fn(f"            {label}: {detail}", size=9.5, space_after=1, left_indent=0.7)
+            _bold_line(label, detail, size=9.5, left_indent=0.7, prefix="            ")
 
         def ded(c):
             return f"${c['deductible']:,.0f} deductible" if c.get("deductible") else "Included"
