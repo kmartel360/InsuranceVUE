@@ -15,6 +15,7 @@ import ShortRateCalculatorDialog from "@/components/insurance/ShortRateCalculato
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 import { formatDate, formatCurrency } from "@/utils/formatters";
 import { policiesApi } from "@/services/policiesApi";
+import { autoApi } from "@/services/autoApi";
 
 const props = defineProps<{
   policies: Policy[];
@@ -136,12 +137,6 @@ function policyEvents(p: Policy): PolicyEvent[] {
   return sortEvents(p.events ?? []);
 }
 
-function openCoverageTab(loc: { name: string; params: { policyId: number } }) {
-  tabStore.pendingNewTab = true;
-  const returnTo = router.currentRoute.value.fullPath;
-  router.push({ ...loc, query: { returnTo } });
-}
-
 function onCoverageV2(p: Policy) {
   tabStore.pendingNewTab = true;
   router.push({
@@ -179,7 +174,21 @@ async function onCoverage(p: Policy) {
       router.push({ path: `/auto-policies/${autoId}`, query: { returnTo: router.currentRoute.value.fullPath } });
       return;
     }
-    openCoverageTab({ name: "auto-coverage", params: { policyId: p.id } });
+    // No AutoPolicy linked yet — this is a legacy policy still on the old flat
+    // coverage page. Convert it on-demand (imports any existing vehicle data
+    // from the legacy AutoCoverage JSON) and land on the new module from now on.
+    try {
+      const autoPolicy = await autoApi.convertLegacy(p.id);
+      tabStore.pendingNewTab = true;
+      router.push({ path: `/auto-policies/${autoPolicy.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
+    } catch (err: any) {
+      toast.add({
+        severity: "error",
+        summary: "Could not open coverage",
+        detail: err?.response?.data?.message ?? "Failed to set up the Auto Policy module for this policy.",
+        life: 5000,
+      });
+    }
     return;
   }
   const isHome =

@@ -62,6 +62,23 @@ def list_policies():
     return jsonify({"success": True, "data": [_serialize_policy(p) for p in items], "total": total, "page": page})
 
 
+@auto_policy_bp.route("/convert-legacy/<int:policy_id>", methods=["POST"])
+def convert_legacy_policy(policy_id):
+    """One-time, on-demand conversion of a legacy AutoCoverage-backed Policy into
+    this module (Phase 6 of AUTO_POLICY_MODULE_PLAN.md). Idempotent."""
+    from app.services.auto_policy.legacy_migration_service import convert_legacy_policy as do_convert
+    try:
+        auto_policy = do_convert(policy_id)
+        db.session.commit()
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify({"success": False, "error": str(exc)}), 404
+    except Exception as exc:
+        db.session.rollback()
+        return jsonify({"success": False, "error": "Conversion failed", "message": str(exc)}), 500
+    return jsonify({"success": True, "data": _serialize_policy(auto_policy, include_vehicles=True, include_drivers=True)})
+
+
 @auto_policy_bp.route("/", methods=["POST"])
 def create_policy():
     data = request.get_json() or {}

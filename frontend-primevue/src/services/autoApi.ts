@@ -375,6 +375,12 @@ async function getByPolicy(policyId: number): Promise<AutoPolicy | null> {
   return data.data ?? null;
 }
 
+/** One-time, on-demand conversion of a legacy AutoCoverage-backed Policy into this module — idempotent. */
+async function convertLegacy(policyId: number): Promise<AutoPolicy> {
+  const { data } = await api.post(`/auto-policy/convert-legacy/${policyId}`);
+  return data.data;
+}
+
 async function updatePolicy(id: number, payload: Partial<AutoPolicyPayload>): Promise<AutoPolicy> {
   const { data } = await api.put(`/auto-policy/${id}`, payload);
   return data.data;
@@ -574,6 +580,7 @@ export const autoApi = {
   createPolicy,
   getPolicy,
   getByPolicy,
+  convertLegacy,
   updatePolicy,
   addVehicle,
   replaceCoverages,
