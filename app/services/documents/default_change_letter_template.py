@@ -70,7 +70,7 @@ def _create_default_template():
         name=DEFAULT_TEMPLATE_NAME,
         description="Plain system default used until a custom policy change "
                      "letter template is uploaded and activated.",
-        category="Policy Change",
+        category="POLICY CHANGE",
         template_filename=stored_filename,
         template_path=file_path,
         file_size=os.path.getsize(file_path),

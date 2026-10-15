@@ -730,11 +730,13 @@ class TemplateService:
                     DocumentService.set_file_permissions(Path(output_path))
             
             # Find document category based on template's category name
+            # (case-insensitive — template.category is free-text and may not
+            # match the DocumentCategory.name casing exactly)
             doc_category = None
             if template.category:
-                doc_category = DocumentCategory.query.filter_by(
-                    name=template.category,
-                    is_active=True
+                doc_category = DocumentCategory.query.filter(
+                    DocumentCategory.name.ilike(template.category),
+                    DocumentCategory.is_active == True,  # noqa: E712
                 ).first()
             
             # Fallback to CERTIFICATE category or any client_document category
