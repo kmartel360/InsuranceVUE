@@ -160,7 +160,7 @@ import {
   autoApi,
   newVehicle,
   newDriver,
-  defaultCoverages,
+  normalizeCoverages,
   type AutoPolicy,
   type AutoVehicle,
   type AutoDriver,
@@ -246,7 +246,7 @@ async function save() {
     policy.value = updated;
     vehicles.value = updated.vehicles?.map((v) => ({
       ...v,
-      coverages: v.coverages?.length ? v.coverages : defaultCoverages(),
+      coverages: normalizeCoverages(v.coverages),
     })) ?? [];
     drivers.value = updated.drivers ?? [];
     toast.add({ severity: "success", summary: "Assets saved", life: 3000 });
@@ -265,7 +265,7 @@ onMounted(async () => {
     policy.value = p;
     vehicles.value = p.vehicles?.map((v) => ({
       ...v,
-      coverages: v.coverages?.length ? v.coverages : defaultCoverages(),
+      coverages: normalizeCoverages(v.coverages),
     })) ?? [];
     drivers.value = p.drivers ?? [];
   } catch {

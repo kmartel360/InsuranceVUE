@@ -92,15 +92,27 @@ const visible = computed({
 const activeTab = ref("details");
 const draft = ref<AutoVehicle>(newVehicle());
 
-// When dialog opens, seed coverages from the old vehicle (fresh UUID = new vehicle identity)
+// When dialog opens, seed coverages + usage/commercial details from the old
+// vehicle (fresh UUID = new vehicle identity; year/make/model/VIN/plate stay blank)
 watch(
   () => props.modelValue,
   (open) => {
     if (open && props.oldVehicle) {
       const base = newVehicle();
+      const old = props.oldVehicle;
       draft.value = {
         ...base,
-        coverages: JSON.parse(JSON.stringify(props.oldVehicle.coverages)), // deep clone
+        use_code: old.use_code ?? null,
+        annual_km: old.annual_km ?? null,
+        km_one_way: old.km_one_way ?? null,
+        is_commercial: old.is_commercial ?? false,
+        use_class: old.use_class ?? null,
+        pleasure_pct: old.pleasure_pct ?? null,
+        business_pct: old.business_pct ?? null,
+        normal_radius: old.normal_radius ?? null,
+        max_radius: old.max_radius ?? null,
+        gvw: old.gvw ?? null,
+        coverages: JSON.parse(JSON.stringify(old.coverages)), // deep clone
       };
       activeTab.value = "details";
     }

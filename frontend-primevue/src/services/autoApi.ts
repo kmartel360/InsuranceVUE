@@ -283,6 +283,15 @@ export function defaultCoverages(): AutoVehicleCoverage[] {
   }));
 }
 
+/** Backfill required-but-unset coverage fields (e.g. legacy/imported data with
+ * no DCPD deductible chosen yet) so they always have a sane default. */
+export function normalizeCoverages(coverages: AutoVehicleCoverage[] | undefined | null): AutoVehicleCoverage[] {
+  if (!coverages?.length) return defaultCoverages();
+  return coverages.map((c) =>
+    c.coverage_code === "dcpd" && c.deductible == null ? { ...c, deductible: 0 } : c,
+  );
+}
+
 export function newVehicle(): AutoVehicle {
   return {
     vehicle_uuid: crypto.randomUUID(),

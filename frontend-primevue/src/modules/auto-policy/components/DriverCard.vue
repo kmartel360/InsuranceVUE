@@ -224,7 +224,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, computed } from "vue";
 import Card from "primevue/card";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
@@ -245,12 +245,12 @@ const emit = defineEmits<{
 }>();
 
 const uid = Math.random().toString(36).slice(2, 8);
-const driver = props.modelValue;
+const driver = computed(() => props.modelValue);
 const toast = useToast();
 const showMemberFinder = ref(false);
 // Collapse drivers that already have a name by default — keep brand-new,
 // still-blank entries expanded so the agent can fill them in right away.
-const collapsed = ref(!!(driver.first_name && driver.last_name));
+const collapsed = ref(!!(props.modelValue.first_name && props.modelValue.last_name));
 
 const GENDERS = ["Male", "Female", "Non-binary", "Prefer not to say"];
 const MARITAL_STATUSES = ["Single", "Married", "Common-law", "Divorced", "Widowed", "Separated"];

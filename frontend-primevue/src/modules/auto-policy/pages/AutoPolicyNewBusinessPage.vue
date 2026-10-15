@@ -335,7 +335,7 @@ import {
   autoApi,
   newVehicle,
   newDriver,
-  defaultCoverages,
+  normalizeCoverages,
   type AutoPolicyPayload,
   type AutoVehicle,
   type AutoDriver,
@@ -515,14 +515,14 @@ async function onImportPolicy(evt: Event) {
         liability_star: v.liability_star ?? null,
         collision_star: v.collision_star ?? null,
         quoted_premium: v.vehicle_premium ?? null,
-        coverages: v.coverages.length ? v.coverages.map((c) => ({
+        coverages: normalizeCoverages(v.coverages.length ? v.coverages.map((c) => ({
           coverage_code: c.coverage_code,
           limit_amount: c.limit_amount ?? null,
           deductible: c.deductible ?? null,
           is_waived: c.is_waived,
           endorsements: (c.endorsements ?? []) as OpcfEndorsement[],
           notes: c.notes ?? null,
-        })) : defaultCoverages(),
+        })) : undefined),
       }));
       if (result.vehicles[0].vehicle_premium != null && policy.value.premium == null)
         policy.value.premium = result.vehicles[0].vehicle_premium;

@@ -287,7 +287,7 @@ import {
   autoApi,
   newVehicle,
   newDriver,
-  defaultCoverages,
+  normalizeCoverages,
   type AutoPolicy,
   type AutoVehicle,
   type AutoDriver,
@@ -450,7 +450,7 @@ onMounted(async () => {
     policy.value = p;
     vehicles.value = snapshot.vehicles.map((v) => ({
       ...v,
-      coverages: v.coverages?.length ? v.coverages : defaultCoverages(),
+      coverages: normalizeCoverages(v.coverages),
     }));
     drivers.value = snapshot.drivers;
   } catch {

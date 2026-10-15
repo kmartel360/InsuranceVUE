@@ -227,11 +227,22 @@ type RowData = AutoVehicleCoverage & { meta: typeof COVERAGE_META[number] };
 const rows = computed<RowData[]>(() =>
   COVERAGE_META.map((meta) => {
     const existing = props.modelValue.find((c) => c.coverage_code === meta.code);
-    return existing
-      ? { ...existing, meta }
-      : { coverage_code: meta.code, limit_amount: null, deductible: null, is_waived: !meta.mandatory, endorsements: [], notes: null, meta };
+    if (existing) {
+      const deductible = meta.code === "dcpd" && existing.deductible == null ? 0 : existing.deductible;
+      return { ...existing, deductible, meta };
+    }
+    return {
+      coverage_code: meta.code,
+      limit_amount: null,
+      deductible: meta.code === "dcpd" ? 0 : null,
+      is_waived: !meta.mandatory,
+      endorsements: [],
+      notes: null,
+      meta,
+    };
   }),
 );
+
 
 const mainRows = computed(() => rows.value.filter((r) => !r.meta.endorsement));
 const endorsementRows = computed(() => rows.value.filter((r) => r.meta.endorsement));

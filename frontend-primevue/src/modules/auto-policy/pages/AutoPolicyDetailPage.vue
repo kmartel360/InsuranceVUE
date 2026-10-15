@@ -734,7 +734,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onActivated } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
@@ -1079,6 +1079,17 @@ onMounted(async () => {
     issueLobs.value = lobRes.data.data ?? lobRes.data;
   } catch { /* non-fatal */ }
 
+  await loadPolicyData();
+});
+
+// The main layout's <router-view> wraps pages in <keep-alive>, so navigating back
+// here from the Change/Assets pages reactivates the cached instance instead of
+// remounting it — refetch so bound/saved changes made elsewhere are reflected.
+onActivated(() => {
+  loadPolicyData();
+});
+
+async function loadPolicyData() {
   try {
     policy.value = await autoApi.getPolicy(policyId);
   } catch {
@@ -1115,5 +1126,5 @@ onMounted(async () => {
   try {
     changeLogs.value = await autoApi.listChanges(policyId);
   } catch { /* non-fatal */ }
-});
+}
 </script>
