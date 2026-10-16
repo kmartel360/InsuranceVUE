@@ -1,6 +1,6 @@
 """Convert a legacy AutoCoverage (JSON blob) policy into the new Auto Policy module.
 
-Implements the "Phase 6 — Coverage Setup Flow" from AUTO_POLICY_MODULE_PLAN.md:
+Implements the "Phase 6 — Coverage Setup Flow" from design_docs/auto_policy/AUTO_POLICY_MODULE_PLAN.md:
 legacy policies are converted on-demand (no bulk migration) the first time a
 broker opens coverage for a policy whose `Policy.auto_policy_id` is still null.
 

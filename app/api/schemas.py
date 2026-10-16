@@ -21,10 +21,12 @@ class AccountMemberSchema(ma.SQLAlchemySchema):
     """Global Member identity fields (shared across every account/policy this
     member is linked to). Role/relationship/primary-status are now scoped
     per-account on AccountMemberLink — see AccountMemberLinkSchema below.
-    The legacy customer_code/member_type/relationship/is_primary/is_driver_only
-    columns still exist on the model for data-safety during the transition,
-    but are dump_only here since they no longer reflect authoritative state
-    for members linked to more than one account.
+    The legacy customer_code/member_type/relationship/is_primary columns
+    still exist on the model for data-safety during the transition, but are
+    dump_only here since they no longer reflect authoritative state for
+    members linked to more than one account. is_driver_only's stored column
+    was dropped — it's now a computed property, see is_driver_only() in
+    account_members.py.
     """
     class Meta:
         model = models.AccountMember
@@ -42,7 +44,10 @@ class AccountMemberSchema(ma.SQLAlchemySchema):
     emails        = fields.Raw(load_default=list)
     addresses     = fields.Raw(load_default=list)
     is_primary    = ma.auto_field(dump_only=True)    # deprecated — see AccountMemberLink.is_primary
-    is_driver_only = ma.auto_field(dump_only=True)   # deprecated — obsolete under the link model
+    # Obsolete stored column dropped — real "driver only" status is now a
+    # computed property (see is_driver_only() in account_members.py), only
+    # exposed on /members/audit rows. Always False here for backward-compat.
+    is_driver_only = fields.Constant(False, dump_only=True)
     notes         = ma.auto_field()
     google_contact_id = ma.auto_field(dump_only=True)
     created_at    = ma.auto_field(dump_only=True)
@@ -2199,6 +2204,7 @@ class AutoDriverCreateSchema(Schema):
         unknown = EXCLUDE
     first_name = fields.Str(required=True, validate=validate.Length(min=1))
     last_name  = fields.Str(required=True, validate=validate.Length(min=1))
+    member_id  = fields.Int(required=True)
 
 
 class AutoVehicleCreateSchema(Schema):

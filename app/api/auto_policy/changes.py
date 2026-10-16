@@ -46,14 +46,18 @@ def commit_change(policy_id):
     except ValidationError as err:
         return jsonify({"success": False, "error": "Validation failed", "details": err.messages}), 422
 
-    log = AutoPolicyStateService.commit_change(
-        policy_id=policy_id,
-        after_state=data["after_state"],
-        effective_date=data["effective_date"],
-        notes=data["notes"],
-        requested_by=data["requested_by"],
-        generate_document=data["generate_document"],
-    )
+    try:
+        log = AutoPolicyStateService.commit_change(
+            policy_id=policy_id,
+            after_state=data["after_state"],
+            effective_date=data["effective_date"],
+            notes=data["notes"],
+            requested_by=data["requested_by"],
+            generate_document=data["generate_document"],
+        )
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify({"success": False, "error": str(exc)}), 400
     if data["premium_change"] is not None:
         log.premium_change = data["premium_change"]
         log.premium_type = data["premium_type"]
@@ -114,14 +118,18 @@ def update_change(policy_id, log_id):
     requested_by = data["requested_by"] if data["requested_by"] is not None else log.requested_by
 
     AutoPolicyStateService.undo_change_log(log_id)
-    new_log = AutoPolicyStateService.commit_change(
-        policy_id=policy_id,
-        after_state=data["after_state"],
-        effective_date=data["effective_date"],
-        notes=notes,
-        requested_by=requested_by,
-        generate_document=data["generate_document"],
-    )
+    try:
+        new_log = AutoPolicyStateService.commit_change(
+            policy_id=policy_id,
+            after_state=data["after_state"],
+            effective_date=data["effective_date"],
+            notes=notes,
+            requested_by=requested_by,
+            generate_document=data["generate_document"],
+        )
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify({"success": False, "error": str(exc)}), 400
     return jsonify({"success": True, "data": _serialize_log(new_log)})
 
 

@@ -460,11 +460,11 @@ import { formatDate } from "@/utils/formatters";
 import MemberProfileEditDialog from "@/components/members/MemberProfileEditDialog.vue";
 import GoogleContactSyncDialog from "@/components/contacts/GoogleContactSyncDialog.vue";
 import {
-  clientsApi,
+  membersApi,
   type AccountMember,
   type MemberDetail,
   type MemberPolicyRole,
-} from "@/services/clientsApi";
+} from "@/services/membersApi";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
 
@@ -519,11 +519,39 @@ async function deleteMember() {
   if (!member.value) return;
   deleting.value = true;
   try {
-    await clientsApi.deleteMemberGlobal(member.value.id);
+    await membersApi.delete(member.value.id);
     toast.add({ severity: "success", summary: "Member deleted", life: 3000 });
     router.push("/members");
-  } catch {
-    toast.add({ severity: "error", summary: "Failed to delete member", life: 4000 });
+  } catch (err: unknown) {
+    const resp = (
+      err as {
+        response?: {
+          status?: number;
+          data?: {
+            message?: string;
+            account_link_count?: number;
+            policy_insured_count?: number;
+            driver_count?: number;
+          };
+        };
+      }
+    )?.response;
+    if (resp?.status === 400 && resp.data?.message) {
+      const d = resp.data;
+      const reasons = [
+        d.account_link_count ? `${d.account_link_count} account link(s)` : null,
+        d.policy_insured_count ? `${d.policy_insured_count} policy insured record(s)` : null,
+        d.driver_count ? `${d.driver_count} driver record(s)` : null,
+      ].filter(Boolean);
+      toast.add({
+        severity: "error",
+        summary: "Cannot delete member",
+        detail: reasons.length ? `${d.message} (${reasons.join(", ")})` : d.message,
+        life: 7000,
+      });
+    } else {
+      toast.add({ severity: "error", summary: "Failed to delete member", life: 4000 });
+    }
   } finally {
     deleting.value = false;
   }
@@ -701,7 +729,7 @@ async function load() {
   loading.value = true;
   loadError.value = null;
   try {
-    member.value = await clientsApi.getMemberDetail(memberId.value);
+    member.value = await membersApi.get(memberId.value);
   } catch {
     loadError.value = "Could not load member profile.";
   } finally {

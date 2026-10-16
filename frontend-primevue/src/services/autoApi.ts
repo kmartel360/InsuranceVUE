@@ -59,6 +59,7 @@ export interface AutoVehicle {
 
 export interface AutoDriver {
   id?: number;
+  auto_policy_id?: number;
   first_name: string;
   last_name: string;
   date_of_birth?: string | null;
@@ -75,8 +76,9 @@ export interface AutoDriver {
   role?: string | null;
   principal_vehicle_id?: number | null;
   added_date?: string | null;
-  /** Link to AccountMember.id — enables pulling this person's driving history forward onto other policies. */
-  linked_member_id?: number | null;
+  /** Link to AccountMember.id — every driver must resolve to a Member (via MemberFinderDialog)
+   * before it can be saved. Optional only in-memory while the row is still being created. */
+  member_id?: number | null;
   // background
   occupation?: string | null;
   relationship?: string | null;
@@ -590,12 +592,29 @@ async function addDriver(policyId: number, payload: Omit<AutoDriver, "id">): Pro
   return data.data;
 }
 
-/** Most recent AutoDriver record linked to this member across all policies (or null). */
+/** Most recent AutoDriver record linked to this member across all policies (or null).
+ * If the member's existing driver rows disagree on identity fields, `data` is null
+ * and `candidates` lists every row so the caller can prompt the user to pick one. */
 async function getLatestDriverForMember(
   memberId: number,
   excludeId?: number,
-): Promise<AutoDriver | null> {
+): Promise<{ data: AutoDriver | null; candidates?: AutoDriver[] }> {
   const { data } = await api.get(`/auto-policy/members/${memberId}/latest-driver`, {
+    params: excludeId ? { exclude_id: excludeId } : undefined,
+  });
+  return { data: data.data, candidates: data.candidates };
+}
+
+export interface DriverDriftEntry {
+  auto_policy_id: number;
+  driver_id: number;
+  updated_at: string | null;
+  diffs: Record<string, { this: unknown; other: unknown }>;
+}
+
+/** Other active AutoDriver rows for this member whose identity fields differ from `excludeId`'s current values. */
+async function getDriverDriftForMember(memberId: number, excludeId?: number): Promise<DriverDriftEntry[]> {
+  const { data } = await api.get(`/auto-policy/members/${memberId}/driver-drift`, {
     params: excludeId ? { exclude_id: excludeId } : undefined,
   });
   return data.data;
@@ -808,6 +827,7 @@ export const autoApi = {
   replaceCoverages,
   addDriver,
   getLatestDriverForMember,
+  getDriverDriftForMember,
   startChange,
   commitChange,
   listChanges,

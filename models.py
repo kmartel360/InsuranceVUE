@@ -718,12 +718,6 @@ class AccountMember(db.Model):
     emails        = db.Column(db.JSON,         default=list)     # [{"type":"personal","email":"..."}]
     addresses     = db.Column(db.JSON,         default=list)     # [{"type":"mailing","is_primary":true,"address1":"","address2":null,"city":"","province":"","postal_code":""}]
     is_primary    = db.Column(db.Boolean,      default=False, nullable=False)
-    # True for members that exist purely to back an AutoDriver link (e.g. an
-    # employee/occasional driver picked up from a quote PDF import) — everyone
-    # linked to a policy needs an AccountMember row, but not everyone should
-    # clutter the client's Contacts list. Hidden from ClientMembersCard by
-    # default; promote via the Edit Member dialog to surface as a real contact.
-    is_driver_only = db.Column(db.Boolean,     default=False, nullable=False, server_default='false')
     notes         = db.Column(db.Text,         nullable=True)
     # Optional link to a synced Google contact
     google_contact_id = db.Column(
@@ -737,6 +731,10 @@ class AccountMember(db.Model):
     google_contact_rel = db.relationship('GoogleContact', foreign_keys=[google_contact_id])
     policy_insureds    = db.relationship('PolicyInsured', back_populates='member', cascade='all, delete-orphan')
     account_links      = db.relationship('AccountMemberLink', back_populates='member', cascade='all, delete-orphan')
+    # No cascade/delete-orphan — AutoDriver.member_id is ondelete='RESTRICT',
+    # a member can never be hard-deleted while any driver row (active or
+    # historical) still points at them. See delete_member_global().
+    policy_drivers     = db.relationship('AutoDriver', back_populates='member')
 
     def __repr__(self):
         label = self.company_name or f"{self.first_name or ''} {self.last_name or ''}".strip()
@@ -4103,13 +4101,19 @@ class AutoDriver(db.Model):
     continuously_insured_since = db.Column(db.Date)
     current_company_since = db.Column(db.Date)
     current_carrier       = db.Column(db.String(255))
-    # nullable stub for future integration
-    linked_member_id      = db.Column(db.Integer, db.ForeignKey('account_members.id', ondelete='SET NULL'), nullable=True)
+    # Identity resolution only — this driver row keeps its own independently
+    # versioned identity fields (see design_docs/members/MEMBER_DRIVER_UNIFICATION_PLAN.md).
+    # RESTRICT (not CASCADE/SET NULL): a member can never be hard-deleted
+    # while any driver row (active or historical) still points at them —
+    # enforced primarily by the application-layer guard in
+    # delete_member_global(), this FK is defense-in-depth.
+    member_id             = db.Column(db.Integer, db.ForeignKey('account_members.id', ondelete='RESTRICT'), nullable=False, index=True)
     created_at            = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at            = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     policy            = db.relationship('AutoPolicy', back_populates='drivers')
     principal_vehicle = db.relationship('AutoVehicle', foreign_keys=[principal_vehicle_id])
+    member            = db.relationship('AccountMember', back_populates='policy_drivers')
 
 
 class AutoChangeLog(db.Model):

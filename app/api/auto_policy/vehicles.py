@@ -58,7 +58,7 @@ def _serialize_vehicle(v):
         "liability_star": v.liability_star,
         "collision_star": v.collision_star,
         "quoted_premium": float(v.quoted_premium) if v.quoted_premium is not None else None,
-        # superseded rows are history, not current state — see AUTO_POLICY_VERSIONING_PLAN.md
+        # superseded rows are history, not current state — see design_docs/auto_policy/AUTO_POLICY_VERSIONING_PLAN.md
         "coverages": [_serialize_coverage(c) for c in v.coverages if c.superseded_in_change_log_id is None],
     }
 

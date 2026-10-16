@@ -1,7 +1,7 @@
 # Home Policy Change Log — Implementation Plan
 
 Goal: bring `HomePolicyDetail` changes up to the same standard as the Auto module
-(`AUTO_POLICY_VERSIONING_PLAN.md`) — every structural change tracked with a before/after
+(`../auto_policy/AUTO_POLICY_VERSIONING_PLAN.md`) — every structural change tracked with a before/after
 diff, and the ability to undo the most recent one.
 
 ## Why this isn't a direct port

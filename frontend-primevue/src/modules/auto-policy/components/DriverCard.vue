@@ -17,7 +17,7 @@
             {{ driver.first_name }} {{ driver.last_name }}
           </span>
           <span
-            v-if="driver.linked_member_id"
+            v-if="driver.member_id"
             class="text-xs font-medium text-emerald-700 rounded-full bg-emerald-50 px-2 py-0.5"
           >
             <i class="pi pi-link mr-1" />linked
@@ -518,12 +518,42 @@
     :allow-create="false"
     @select="onMemberSelected"
   />
+
+  <Dialog
+    v-model:visible="showCandidateChooser"
+    header="Multiple driving histories found"
+    modal
+    :style="{ width: '640px' }"
+  >
+    <p class="text-sm text-surface-500 mb-3">
+      This person has driver records on file that don't agree with each other. Pick the one to
+      pull history from — or close this to link with no pre-fill.
+    </p>
+    <div class="flex flex-col gap-2">
+      <div
+        v-for="c in pendingCandidates"
+        :key="c.id"
+        class="border border-surface-200 rounded-md p-3 cursor-pointer hover:bg-surface-50"
+        @click="chooseCandidate(c)"
+      >
+        <div class="text-sm font-semibold text-surface-900">
+          Policy #{{ c.auto_policy_id ?? '—' }} — updated
+          {{ c.added_date ?? 'unknown date' }}
+        </div>
+        <div class="text-xs text-surface-500">
+          Licence: {{ c.licence_number ?? '—' }} ({{ c.licence_province ?? '—' }}) · DOB:
+          {{ c.date_of_birth ?? '—' }}
+        </div>
+      </div>
+    </div>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import Card from "primevue/card";
 import Button from "primevue/button";
+import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
@@ -577,27 +607,25 @@ async function onMemberSelected(member: MemberSearchResult) {
 
   const updated: AutoDriver = {
     ...props.modelValue,
-    linked_member_id: member.id,
+    member_id: member.id,
     first_name: member.first_name || props.modelValue.first_name,
     last_name: member.last_name || props.modelValue.last_name,
     date_of_birth: member.dob ?? props.modelValue.date_of_birth ?? null,
   };
 
   try {
-    const latest = await autoApi.getLatestDriverForMember(member.id, props.modelValue.id);
+    const { data: latest, candidates } = await autoApi.getLatestDriverForMember(
+      member.id,
+      props.modelValue.id,
+    );
+    if (candidates && candidates.length) {
+      pendingCandidates.value = candidates;
+      driverPendingUpdate.value = updated;
+      showCandidateChooser.value = true;
+      return;
+    }
     if (latest) {
-      const {
-        id,
-        auto_policy_id,
-        added_date,
-        removed_date,
-        first_name,
-        last_name,
-        date_of_birth,
-        linked_member_id,
-        ...history
-      } = latest as any;
-      Object.assign(updated, history);
+      applyHistory(updated, latest);
       toast.add({
         severity: "success",
         summary: "Driver linked",
@@ -622,6 +650,35 @@ async function onMemberSelected(member: MemberSearchResult) {
   }
 
   emit("update:modelValue", updated);
+}
+
+function applyHistory(target: AutoDriver, source: AutoDriver) {
+  const {
+    id,
+    auto_policy_id,
+    added_date,
+    removed_date,
+    first_name,
+    last_name,
+    date_of_birth,
+    member_id,
+    ...history
+  } = source as any;
+  Object.assign(target, history);
+}
+
+const showCandidateChooser = ref(false);
+const pendingCandidates = ref<AutoDriver[]>([]);
+const driverPendingUpdate = ref<AutoDriver | null>(null);
+
+function chooseCandidate(candidate: AutoDriver) {
+  if (driverPendingUpdate.value) {
+    applyHistory(driverPendingUpdate.value, candidate);
+    emit("update:modelValue", driverPendingUpdate.value);
+  }
+  showCandidateChooser.value = false;
+  pendingCandidates.value = [];
+  driverPendingUpdate.value = null;
 }
 
 function addConviction() {

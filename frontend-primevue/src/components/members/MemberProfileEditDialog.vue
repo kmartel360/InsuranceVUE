@@ -214,7 +214,8 @@ import DatePicker from "primevue/datepicker";
 import Select from "primevue/select";
 import Tag from "primevue/tag";
 import Button from "primevue/button";
-import { clientsApi, type AccountMember, type AddressEntry } from "@/services/clientsApi";
+import { membersApi, type AccountMember } from "@/services/membersApi";
+import type { AddressEntry } from "@/services/accountsApi";
 
 const props = defineProps<{
   visible: boolean;
@@ -329,7 +330,7 @@ async function save() {
       addresses: formAddresses.value.filter((address) => address.address1.trim()),
       notes: form.value.notes.trim() || null,
     };
-    const updated = await clientsApi.updateMemberGlobal(props.member.id, payload);
+    const updated = await membersApi.update(props.member.id, payload);
     toast.add({ severity: "success", summary: "Member updated", life: 2500 });
     emit("saved", updated);
     visibleModel.value = false;

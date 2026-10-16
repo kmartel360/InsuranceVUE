@@ -137,7 +137,7 @@
             outlined
             size="small"
             class="mt-4"
-            @click="addDriver"
+            @click="openAddDriverFinder"
           />
         </TabPanel>
 
@@ -161,6 +161,13 @@
       </TabPanels>
     </Tabs>
   </div>
+
+  <MemberFinderDialog
+    v-model="showAddDriverFinder"
+    title="Add driver"
+    :allow-create="false"
+    @select="onAddDriverMemberSelected"
+  />
 </template>
 
 <script setup lang="ts">
@@ -178,6 +185,8 @@ import VehicleCard from "../components/VehicleCard.vue";
 import DriverCard from "../components/DriverCard.vue";
 import VehicleCoverageGrid from "../components/VehicleCoverageGrid.vue";
 import PolicyInformationPanel from "@/components/policies/PolicyInformationPanel.vue";
+import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
+import { useAddDriverViaMemberFinder } from "../composables/useAddDriverViaMemberFinder";
 import {
   autoApi,
   newVehicle,
@@ -214,9 +223,11 @@ function addVehicle() {
 function removeVehicle(i: number) {
   vehicles.value.splice(i, 1);
 }
-function addDriver() {
-  drivers.value.push(newDriver());
-}
+const {
+  showFinder: showAddDriverFinder,
+  openFinder: openAddDriverFinder,
+  onMemberSelected: onAddDriverMemberSelected,
+} = useAddDriverViaMemberFinder((d) => drivers.value.push(d));
 function removeDriver(i: number) {
   drivers.value.splice(i, 1);
 }

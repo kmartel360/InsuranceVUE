@@ -22,10 +22,10 @@ re-linked later (e.g. a son who moves back in, or an employee who returns).
 Routes (registered under api_bp):
   GET    /members/search                     — global member search (cross-account)
   GET    /members/audit                      — admin audit: flexible link-status + missing-field filters (combinable)
-  GET    /clients/<code>/members             — list members linked (active) to this account
-  POST   /clients/<code>/members             — link an existing member (member_id) or create+link a new one
-  PUT    /clients/<code>/members/<id>        — update member profile fields and/or this account's link fields
-  DELETE /clients/<code>/members/<id>        — soft-delete the link (remove from this account's contacts)
+  GET    /accounts/<code>/members            — list members linked (active) to this account
+  POST   /accounts/<code>/members            — link an existing member (member_id) or create+link a new one
+  PUT    /accounts/<code>/members/<id>       — update member profile fields and/or this account's link fields
+  DELETE /accounts/<code>/members/<id>       — soft-delete the link (remove from this account's contacts)
   GET    /members/<id>                       — global member profile (standalone Members page)
   PUT    /members/<id>                       — update global Member profile fields only (no account context)
   GET    /members/<survivor_id>/merge-preview/<duplicate_id> — diff two members before merging
@@ -77,6 +77,15 @@ def _active_links_with_members(customer_code: str):
         .order_by(models.AccountMemberLink.is_primary.desc(), models.AccountMemberLink.created_at)
         .all()
     )
+
+
+def _is_driver_only(m: models.AccountMember) -> bool:
+    """True if this member exists purely to back an AutoDriver link (e.g. an
+    employee/occasional driver picked up from a quote PDF import) — has at
+    least one driver record but no currently-active account link. Computed,
+    not stored (the old is_driver_only column was dropped — see
+    design_docs/members/MEMBER_DRIVER_UNIFICATION_PLAN.md)."""
+    return bool(m.policy_drivers) and not any(l.end_date is None for l in m.account_links)
 
 
 def _serialize_member(member: models.AccountMember, link: models.AccountMemberLink) -> dict:
@@ -393,7 +402,7 @@ def audit_members():
     )
     driver_role_exists = (
         db.session.query(models.AutoDriver.id)
-        .filter(models.AutoDriver.linked_member_id == models.AccountMember.id)
+        .filter(models.AutoDriver.member_id == models.AccountMember.id)
         .exists()
     )
 
@@ -460,9 +469,6 @@ def audit_members():
             for f in ('google_address1', 'google_city', 'google_province', 'google_postal_code')
         ))
 
-    def is_driver_only(m):
-        return bool(m.policy_drivers) and not any(l.end_date is None for l in m.account_links)
-
     if needs_python_filter:
         def matches(m):
             if missing_phone and has_phone(m):
@@ -497,7 +503,7 @@ def audit_members():
             'has_email': has_email(m),
             'has_address': has_address(m),
             'has_dob': m.dob is not None,
-            'is_driver_only': is_driver_only(m),
+            'is_driver_only': _is_driver_only(m),
         })
 
     return jsonify({
@@ -671,8 +677,6 @@ def merge_preview(survivor_id: int, duplicate_id: int):
         'overlapping_account_codes': overlapping,
         'duplicate_policy_insured_count': len(duplicate.policy_insureds),
         'duplicate_policy_driver_count': len(duplicate.policy_drivers),
-        'duplicate_has_auto_profile': duplicate.auto_profile is not None,
-        'survivor_has_auto_profile': survivor.auto_profile is not None,
         'duplicate_has_google_contact': duplicate.google_contact_id is not None,
         'survivor_has_google_contact': survivor.google_contact_id is not None,
     }})
@@ -689,8 +693,6 @@ def merge_member(survivor_id: int):
         end-dated first (history preserved, no active-link collision)
       - policy insured/driver roles: repointed to the survivor; dropped if
         the survivor already holds the same role on that policy
-      - auto profile: survivor's is kept if both exist; otherwise the
-        duplicate's is moved over
       - Google Contact link: survivor's is kept if both exist; otherwise the
         duplicate's is moved over
       - the duplicate AccountMember row is hard-deleted once empty
@@ -710,12 +712,6 @@ def merge_member(survivor_id: int):
 
     survivor  = models.AccountMember.query.get_or_404(survivor_id)
     duplicate = models.AccountMember.query.get_or_404(duplicate_id)
-
-    if duplicate.auto_profile is not None and survivor.auto_profile is not None:
-        return jsonify({
-            'success': False, 'error': 'Cannot merge',
-            'message': 'Both members have driving profiles. Manually copy any data from the duplicate to the survivor before merging.',
-        }), 400
 
     overrides = {
         k: v for k, v in (body.get('overrides') or {}).items() if k in _MERGE_SCALAR_FIELDS
@@ -753,10 +749,10 @@ def merge_member(survivor_id: int):
         else:
             pi.member = survivor
 
-    # Auto drivers — reassign linked_member_id to the survivor (AutoDriver has
-    # no unique constraint on linked_member_id, so no conflict handling needed).
-    models.AutoDriver.query.filter_by(linked_member_id=duplicate.id).update(
-        {'linked_member_id': survivor.id}
+    # Auto drivers — reassign member_id to the survivor (AutoDriver has no
+    # unique constraint on member_id, so no conflict handling needed).
+    models.AutoDriver.query.filter_by(member_id=duplicate.id).update(
+        {'member_id': survivor.id}
     )
 
     # Google Contact link — survivor's wins if both exist.
@@ -789,13 +785,37 @@ def merge_member(survivor_id: int):
 @member_bp.route('/members/<int:member_id>', methods=['DELETE'])
 def delete_member_global(member_id: int):
     """Permanently delete a global Member record — removes every account
-    link, policy insured/driver role, and auto profile (all cascade via
-    ondelete='CASCADE'/delete-orphan), and clears the `matched_member_id`
-    on any linked Google Contact (ondelete='SET NULL'). This is destructive
-    and irreversible; the frontend must confirm with the user before
-    calling it (unlike DELETE /clients/<code>/members/<id>, which only
-    soft-deletes the per-account link)."""
+    link and policy insured role (cascade via ondelete='CASCADE'/
+    delete-orphan), and clears the `matched_member_id` on any linked Google
+    Contact (ondelete='SET NULL'). This is destructive and irreversible; the
+    frontend must confirm with the user before calling it (unlike
+    DELETE /clients/<code>/members/<id>, which only soft-deletes the
+    per-account link).
+
+    Blocked (400) if the member has ANY account link, policy-insured role,
+    or driver record — active or historical/ended. (Not 409 — that status is
+    reserved app-wide for optimistic-locking version conflicts, see the
+    frontend Axios interceptor.) AutoChangeLog's before_state/after_state
+    JSON snapshots survive independently of the live AutoDriver row, but the
+    row itself carries the created_in_change_log_id/removed_in_change_log_id
+    provenance stamps that undo_change_log() depends on — so there is no
+    safe case for hard-deleting a member who was ever a real driver,
+    insured, or account contact. See
+    design_docs/members/MEMBER_DRIVER_UNIFICATION_PLAN.md."""
     member = models.AccountMember.query.get_or_404(member_id)
+
+    account_link_count = len(member.account_links)
+    policy_insured_count = len(member.policy_insureds)
+    driver_count = len(member.policy_drivers)
+    if account_link_count or policy_insured_count or driver_count:
+        return jsonify({
+            'success': False,
+            'error': 'Cannot delete',
+            'message': 'This member has account, policy, or driver history and cannot be permanently deleted.',
+            'account_link_count': account_link_count,
+            'policy_insured_count': policy_insured_count,
+            'driver_count': driver_count,
+        }), 400
 
     affected_codes = {l.customer_code for l in member.account_links if l.end_date is None}
 

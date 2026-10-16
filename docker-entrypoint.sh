@@ -43,7 +43,7 @@ chmod -R 777 /app/instance /app/docs /app/flask_session $HOME 2>/dev/null || tru
 
 echo "Running database migrations..."
 if [ "${SKIP_MIGRATIONS}" != "true" ]; then
-    python run_migrations.py || {
+    python scripts/run_migrations.py || {
         echo "Migrations failed, but continuing..."
     }
 else

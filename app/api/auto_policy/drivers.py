@@ -4,6 +4,7 @@ from marshmallow import ValidationError
 from app.extensions import db
 from app.api.auto_policy import auto_policy_bp
 from app.api.schemas import AutoDriverCreateSchema
+from app.services.auto_policy.state_service import DRIVER_FIELD_LABELS
 import models
 
 _create_schema = AutoDriverCreateSchema()
@@ -30,7 +31,7 @@ def _serialize_driver(d):
         "principal_vehicle_id": d.principal_vehicle_id,
         "added_date": d.added_date.isoformat() if d.added_date else None,
         "removed_date": d.removed_date.isoformat() if d.removed_date else None,
-        "linked_member_id": d.linked_member_id,
+        "member_id": d.member_id,
         "occupation": d.occupation,
         "relationship": d.relationship,
         "retired": d.retired,
@@ -46,7 +47,7 @@ def _serialize_driver(d):
 def _apply_driver_data(d, data):
     for f in ("first_name", "last_name", "gender", "marital_status", "licence_number",
               "licence_province", "licence_class", "drivers_training", "years_licensed",
-              "role", "principal_vehicle_id", "linked_member_id",
+              "role", "principal_vehicle_id", "member_id",
               "occupation", "relationship", "retired", "current_carrier",
               "convictions", "claims", "lapses"):
         if f in data:
@@ -70,15 +71,65 @@ def latest_driver_for_member(member_id):
     models.AccountMember.query.get_or_404(member_id)
     exclude_id = request.args.get("exclude_id", type=int)
 
-    q = models.AutoDriver.query.filter_by(linked_member_id=member_id)
+    q = models.AutoDriver.query.filter_by(member_id=member_id)
     if exclude_id:
         q = q.filter(models.AutoDriver.id != exclude_id)
 
-    driver = q.order_by(models.AutoDriver.added_date.desc(), models.AutoDriver.id.desc()).first()
-    if not driver:
+    candidates = q.order_by(models.AutoDriver.updated_at.desc(), models.AutoDriver.id.desc()).all()
+    if not candidates:
         return jsonify({"success": True, "data": None})
 
-    return jsonify({"success": True, "data": _serialize_driver(driver)})
+    top = candidates[0]
+    disagreeing = [
+        c for c in candidates[1:]
+        if any((getattr(c, f) or None) != (getattr(top, f) or None) for f in DRIVER_FIELD_LABELS)
+    ]
+    if not disagreeing:
+        return jsonify({"success": True, "data": _serialize_driver(top)})
+
+    # Multiple candidates disagree on identity fields — let the user pick.
+    return jsonify({
+        "success": True,
+        "data": None,
+        "candidates": [_serialize_driver(c) for c in candidates],
+    })
+
+
+@auto_policy_bp.route("/members/<int:member_id>/driver-drift", methods=["GET"])
+def driver_drift_for_member(member_id):
+    """Return other active AutoDriver rows for this member whose identity fields
+    (DRIVER_FIELD_LABELS) differ from `exclude_id`'s current values, so the UI can
+    surface a "this doesn't match what we have on file elsewhere" banner."""
+    models.AccountMember.query.get_or_404(member_id)
+    exclude_id = request.args.get("exclude_id", type=int)
+
+    q = models.AutoDriver.query.filter_by(member_id=member_id, removed_date=None)
+    rows = q.all()
+    if exclude_id:
+        current = next((r for r in rows if r.id == exclude_id), None)
+        others = [r for r in rows if r.id != exclude_id]
+    else:
+        current = rows[0] if rows else None
+        others = rows[1:]
+
+    if not current or not others:
+        return jsonify({"success": True, "data": []})
+
+    drift = []
+    for other in others:
+        diffs = {
+            f: {"this": getattr(current, f), "other": getattr(other, f)}
+            for f in DRIVER_FIELD_LABELS
+            if (getattr(current, f) or None) != (getattr(other, f) or None)
+        }
+        if diffs:
+            drift.append({
+                "auto_policy_id": other.auto_policy_id,
+                "driver_id": other.id,
+                "updated_at": other.updated_at.isoformat() if other.updated_at else None,
+                "diffs": diffs,
+            })
+    return jsonify({"success": True, "data": drift})
 
 
 @auto_policy_bp.route("/<int:policy_id>/drivers", methods=["GET"])
@@ -104,6 +155,7 @@ def add_driver(policy_id):
         auto_policy_id=policy_id,
         first_name=data["first_name"].strip(),
         last_name=data["last_name"].strip(),
+        member_id=data["member_id"],
         added_date=date.fromisoformat(data["added_date"]) if data.get("added_date") else date.today(),
     )
     _apply_driver_data(d, data)

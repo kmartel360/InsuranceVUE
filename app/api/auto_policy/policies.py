@@ -69,7 +69,7 @@ def list_policies():
 @auto_policy_bp.route("/convert-legacy/<int:policy_id>", methods=["POST"])
 def convert_legacy_policy(policy_id):
     """One-time, on-demand conversion of a legacy AutoCoverage-backed Policy into
-    this module (Phase 6 of AUTO_POLICY_MODULE_PLAN.md). Idempotent."""
+    this module (Phase 6 of design_docs/auto_policy/AUTO_POLICY_MODULE_PLAN.md). Idempotent."""
     from app.services.auto_policy.legacy_migration_service import convert_legacy_policy as do_convert
     try:
         auto_policy = do_convert(policy_id)
@@ -126,6 +126,9 @@ def update_assets(policy_id):
     try:
         AutoPolicyStateService.apply_state(policy_id, after_state, date.today())
         db.session.commit()
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify({"success": False, "error": str(exc)}), 400
     except Exception as exc:
         db.session.rollback()
         return jsonify({"success": False, "error": str(exc)}), 500

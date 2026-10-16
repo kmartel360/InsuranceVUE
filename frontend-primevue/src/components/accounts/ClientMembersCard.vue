@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from "vue";
 import { useConfirm } from "primevue/useconfirm";
 import { useToast } from "primevue/usetoast";
-import { clientsApi, type AccountMember } from "@/services/clientsApi";
+import { membersApi, type AccountMember } from "@/services/membersApi";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import { formatDate } from "@/utils/formatters";
 
@@ -33,7 +33,7 @@ const sortedMembers = computed(() => [
 async function loadMembers() {
   membersLoading.value = true;
   try {
-    accountMembers.value = await clientsApi.listMembers(props.customerCode);
+    accountMembers.value = await membersApi.listForAccount(props.customerCode);
   } catch {
     accountMembers.value = [];
   } finally {
@@ -61,7 +61,7 @@ function confirmRemoveMember(m: AccountMember) {
 
 async function removeMember(m: AccountMember) {
   try {
-    await clientsApi.deleteMember(props.customerCode, m.id);
+    await membersApi.unlinkFromAccount(props.customerCode, m.id);
     await loadMembers();
     emit("client-changed");
     toast.add({ severity: "success", summary: "Removed from account", life: 3000 });

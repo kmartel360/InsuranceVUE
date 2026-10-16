@@ -172,7 +172,7 @@ import RadioButton from "primevue/radiobutton";
 import Message from "primevue/message";
 import ProgressSpinner from "primevue/progressspinner";
 import { useToast } from "primevue/usetoast";
-import { clientsApi, type MergeCandidate, type MergePreview } from "@/services/clientsApi";
+import { membersApi, type MergeCandidate, type MergePreview } from "@/services/membersApi";
 
 const props = defineProps<{
   visible: boolean;
@@ -231,7 +231,7 @@ async function loadPreview() {
   loadingPreview.value = true;
   preview.value = null;
   try {
-    const data = await clientsApi.mergePreview(survivorId.value, duplicateId());
+    const data = await membersApi.mergePreview(survivorId.value, duplicateId());
     preview.value = data;
     overrides.value = {};
     for (const diff of data.field_diffs) {
@@ -251,7 +251,7 @@ watch(survivorId, () => {
 async function confirmMerge() {
   merging.value = true;
   try {
-    await clientsApi.mergeMembers(survivorId.value, duplicateId(), overrides.value);
+    await membersApi.merge(survivorId.value, duplicateId(), overrides.value);
     toast.add({ severity: "success", summary: "Members merged", life: 3000 });
     emit("merged", survivorId.value);
     visibleModel.value = false;

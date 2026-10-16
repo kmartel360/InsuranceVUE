@@ -47,7 +47,7 @@ Joins a member to an account with extra context:
 | `GET` | `/members/audit` | Audit list (missing data, duplicates, no account) |
 | `GET` | `/members/<id>` | Full member detail (all linked accounts + policy roles) |
 | `PUT` | `/members/<id>` | Update member profile globally |
-| `DELETE` | `/members/<id>` | Delete member (fails if linked to active accounts) |
+| `DELETE` | `/members/<id>` | Permanently deletes the member and cascades (removes all account links, policy-insured roles, driver links are nulled). Does **not** block on active links — the frontend shows a confirmation dialog listing the impact instead. |
 | `GET` | `/members/<id>/merge-preview/<dup_id>` | Preview field diffs before merge |
 | `POST` | `/members/<id>/merge` | Merge duplicate → survivor |
 | `GET` | `/member-relationship-types` | Dropdown options for relationship field |

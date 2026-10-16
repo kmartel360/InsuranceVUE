@@ -57,7 +57,7 @@ import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import Tag from "primevue/tag";
 import Button from "primevue/button";
-import { clientsApi, type AccountMember, type MemberRelationshipType } from "@/services/clientsApi";
+import { membersApi, type AccountMember, type MemberRelationshipType } from "@/services/membersApi";
 
 const props = defineProps<{
   visible: boolean;
@@ -124,7 +124,7 @@ async function save() {
   if (!props.member) return;
   saving.value = true;
   try {
-    const result = await clientsApi.updateMember(props.customerCode, props.member.id, {
+    const result = await membersApi.updateOnAccount(props.customerCode, props.member.id, {
       member_type: form.value.member_type,
       relationship: form.value.member_type === "entity" ? null : form.value.relationship || null,
       is_primary: form.value.member_type === "entity" ? false : form.value.is_primary,

@@ -86,7 +86,7 @@ import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
 import Button from "primevue/button";
 import Tag from "primevue/tag";
-import { clientsApi, type MemberSearchResult } from "@/services/clientsApi";
+import { membersApi, type MemberSearchResult } from "@/services/membersApi";
 
 const props = withDefaults(
   defineProps<{
@@ -147,7 +147,7 @@ async function runSearch() {
   searchDone.value = false;
   try {
     const excluded = new Set(props.excludeMemberIds ?? []);
-    const raw = await clientsApi.searchMembers({
+    const raw = await membersApi.search({
       q: query.value.trim(),
       ...(props.typeFilter ? { type: props.typeFilter } : {}),
       limit: 20,

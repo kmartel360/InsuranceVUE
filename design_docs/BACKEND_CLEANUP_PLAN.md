@@ -12,8 +12,8 @@ Scope: `app/api/`, `app/services/`, `app/__init__.py`, `app/api/__init__.py`
 
 ## Phase 1 — Auth helper consolidation
 
-**Risk:** Low | **Effort:** ~1h | **Status:** ✅ Done verbatim in 5 files.  
-`app.auth.get_current_user` already exists centrally and is unused by these files.
+**Risk:** Low | **Effort:** ~1h | **Status:** ✅ Done (verified 2026-10-16 against actual code — `get_current_user_id()`/`require_auth()` exist in `app/api/utils.py` and all 5 files import from there).  
+Original problem: `app.auth.get_current_user` already existed centrally but was unused by these files, which each had their own local copy.
 
 **Files affected:**
 
@@ -26,16 +26,17 @@ Scope: `app/api/`, `app/services/`, `app/__init__.py`, `app/api/__init__.py`
 
 **Tasks:**
 
-- [ ] Add `get_current_user_id()` to `app/api/utils.py` (delegate to `app.auth.get_current_user`)
-- [ ] Add `require_auth()` to `app/api/utils.py`
-- [ ] Remove local copies from each of the 5 files and import from `app/api/utils`
-- [ ] `py_compile` all 6 changed files
+- [x] Add `get_current_user_id()` to `app/api/utils.py` (delegate to `app.auth.get_current_user`)
+- [x] Add `require_auth()` to `app/api/utils.py`
+- [x] Remove local copies from each of the 5 files and import from `app/api/utils`
+- [x] `py_compile` all 6 changed files
 
 ---
 
 ## Phase 2 — JSON error handlers on api_bp
 
-**Risk:** Low | **Effort:** 15 min | **Status:** ✅ Done is called on every sub-blueprint (`commissions_bp`, `organizations_bp`, etc.) but **never** on `api_bp` itself. Unhandled exceptions on the 40+ core routes (client, policy, analytics, etc.) return Flask's default HTML 500 page instead of JSON.
+**Risk:** Low | **Effort:** 15 min | **Status:** ✅ Done (verified 2026-10-16 — `app/api/__init__.py` imports `register_error_handlers` and calls it on `api_bp`).  
+Original problem: `register_error_handlers` was called on every sub-blueprint (`commissions_bp`, `organizations_bp`, etc.) but never on `api_bp` itself, so unhandled exceptions on the 40+ core routes (client, policy, analytics, etc.) returned Flask's default HTML 500 page instead of JSON.
 
 **Files affected:**
 
@@ -43,18 +44,19 @@ Scope: `app/api/`, `app/services/`, `app/__init__.py`, `app/api/__init__.py`
 
 **Tasks:**
 
-- [ ] Import `register_error_handlers` from `app/api/utils` in `app/api/__init__.py`
-- [ ] Call `register_error_handlers(api_bp)` immediately after `api_bp = Blueprint(...)`
-- [ ] `py_compile` `app/api/__init__.py`
+- [x] Import `register_error_handlers` from `app/api/utils` in `app/api/__init__.py`
+- [x] Call `register_error_handlers(api_bp)` immediately after `api_bp = Blueprint(...)`
+- [x] `py_compile` `app/api/__init__.py`
 
 ---
 
 ## Phase 3 — `user_management.py` cleanup
 
-**Risk:** Low | **Effort:** ~2h | **Status:** ✅ Done independently and never unified with the rest of the API:
+**Risk:** Low | **Effort:** ~2h | **Status:** ✅ Done (verified 2026-10-16 — now imports `get_current_user` from `app.auth`, `require_admin` from `app.api.utils`, and serialises via `UserSchema`; no local copies remain).  
+Original problem: this file had grown independently and was never unified with the rest of the API:
 
-- Defines its own `get_current_user()` and `require_admin()` — not using `app.auth`
-- `user_to_dict()` manually builds a ~30-key dict, bypassing `UserSchema` — will silently drift as the model grows
+- Defined its own `get_current_user()` and `require_admin()` — not using `app.auth`
+- `user_to_dict()` manually built a ~30-key dict, bypassing `UserSchema` — would silently drift as the model grows
 - Blueprint registered directly on `app` (not nested under `api_bp`) with hardcoded `url_prefix='/api/users'`
 
 **Files affected:**
@@ -66,13 +68,13 @@ Scope: `app/api/`, `app/services/`, `app/__init__.py`, `app/api/__init__.py`
 
 **Tasks:**
 
-- [ ] Add `require_admin()` to `app/api/utils.py`
-- [ ] Remove local `get_current_user()`, `require_admin()`, `user_to_dict()` from `user_management.py`
-- [ ] Replace all `user_to_dict(user)` calls with `UserSchema().dump(user)`
-- [ ] Import `require_admin` from `app/api/utils`; import `get_current_user` from `app.auth`
-- [ ] Change `url_prefix` in `user_management.py` blueprint from `'/api/users'` → `'/users'`
-- [ ] Move registration from `app/__init__.py` into `app/api/__init__.py` (register on `api_bp`)
-- [ ] `py_compile` all changed files
+- [x] Add `require_admin()` to `app/api/utils.py`
+- [x] Remove local `get_current_user()`, `require_admin()`, `user_to_dict()` from `user_management.py`
+- [x] Replace all `user_to_dict(user)` calls with `UserSchema().dump(user)`
+- [x] Import `require_admin` from `app/api/utils`; import `get_current_user` from `app.auth`
+- [x] Change `url_prefix` in `user_management.py` blueprint from `'/api/users'` → `'/users'`
+- [x] Move registration from `app/__init__.py` into `app/api/__init__.py` (register on `api_bp`)
+- [x] `py_compile` all changed files
 
 ---
 
@@ -115,7 +117,7 @@ app/api/
 
 ## Phase 5 — Rename `template.py` → `document_template.py`
 
-**Risk:** Low | **Effort:** 15 min | **Status:** ✅ Done (client document template system) and `template_management.py` (Phase 2 commercial document wizard) have names that give no hint which is which.
+**Risk:** Low | **Effort:** 15 min | **Status:** 🟡 Partially done — the blueprint variable was renamed and `app/__init__.py` was updated, but the file itself is still `app/api/template.py` (never renamed to `document_template.py`). `template.py` (client document template system) and `template_management.py` (Phase 2 commercial document wizard) still have names that give no hint which is which at the filesystem level, even though the blueprint identifier is now clear.
 
 **Files affected:**
 
@@ -124,10 +126,10 @@ app/api/
 
 **Tasks:**
 
-- [ ] Rename file: `template.py` → `document_template.py`
-- [ ] Rename blueprint var: `template_bp` → `document_template_bp`
-- [ ] Update `app/__init__.py`: change import and `register_blueprint` call
-- [ ] `py_compile` `app/api/document_template.py` + `app/__init__.py`
+- [ ] Rename file: `template.py` → `document_template.py` (verified 2026-10-16: NOT done, file still named `template.py`)
+- [x] Rename blueprint var: `template_bp` → `document_template_bp` (verified 2026-10-16: done — `document_template_bp = Blueprint('document_template', ...)` in `app/api/template.py`)
+- [x] Update `app/__init__.py`: change import and `register_blueprint` call (verified 2026-10-16: done)
+- [ ] `py_compile` `app/api/document_template.py` + `app/__init__.py` (N/A until file is actually renamed)
 
 ---
 
@@ -195,25 +197,25 @@ app/api/
 
 ## Phase 7 — Fix circular import in `policy_lifecycle_service.py`
 
-**Risk:** Low | **Effort:** 15 min | **Status:** ✅ Done is placed inside the `_renew()` method body to avoid a circular import. This is functional but non-idiomatic — schema changes won't be picked up at import time and the intent isn't obvious.
+**Risk:** Low | **Effort:** 15 min | **Status:** ✅ Done (verified 2026-10-16 — `from app.api.schemas import PolicySchema` is now a top-level import in `app/services/policy/policy_lifecycle_service.py`, not inside `_renew()`).  
+Original problem: the import was placed inside the `_renew()` method body to avoid a circular import. This was functional but non-idiomatic — schema changes wouldn't be picked up at import time and the intent wasn't obvious.
 
 **Files affected:**
 
-- `app/services/policy_lifecycle_service.py`
+- `app/services/policy/policy_lifecycle_service.py`
 
 **Tasks:**
 
-- [ ] Move `from app.api.schemas import PolicySchema` to the top of the file
-- [ ] If circular import recurs, add `from __future__ import annotations` and use `TYPE_CHECKING` guard
-- [ ] `py_compile` `policy_lifecycle_service.py`
+- [x] Move `from app.api.schemas import PolicySchema` to the top of the file
+- [x] If circular import recurs, add `from __future__ import annotations` and use `TYPE_CHECKING` guard (not needed — moved cleanly)
+- [x] `py_compile` `policy_lifecycle_service.py`
 
 ---
 
 ## Phase 8 — Fix blueprint registration (renewals, user_management)
 
-**Risk:** Medium | **Effort:** ~1h | **Status:** ✅ Done  
-`renewals_bp` has `url_prefix='/api/renewals'` (hardcodes `/api`) and is registered directly on `app` instead of nested under `api_bp`. It is also imported redundantly in the bulk `from . import ..., renewals, ...` line in `app/api/__init__.py`.  
-`user_management.py` has the same issue (handled in Phase 3 — this phase just validates the result is consistent).
+**Risk:** Medium | **Effort:** ~1h | **Status:** ✅ Done (verified 2026-10-16 — `renewals_bp` now has `url_prefix='/renewals'` and is registered via `api_bp.register_blueprint(renewals_bp)`; `user_management_bp` likewise registered on `api_bp`, not on `app` directly).  
+Original problem: `renewals_bp` had `url_prefix='/api/renewals'` (hardcoded `/api`) and was registered directly on `app` instead of nested under `api_bp`. `user_management.py` had the same issue (handled together with Phase 3).
 
 **Files affected:**
 
@@ -223,12 +225,12 @@ app/api/
 
 **Tasks:**
 
-- [ ] Change `renewals_bp` `url_prefix` from `'/api/renewals'` → `'/renewals'`
-- [ ] Remove `renewals_bp` registration from `app/__init__.py`
-- [ ] Register `renewals_bp` under `api_bp` in `app/api/__init__.py`
-- [ ] Remove `renewals` from the bulk `from . import ...` line in `app/api/__init__.py`
-- [ ] Verify no frontend URL strings need updating (grep `frontend-primevue/src` for `/api/renewals`)
-- [ ] `py_compile` all changed files
+- [x] Change `renewals_bp` `url_prefix` from `'/api/renewals'` → `'/renewals'`
+- [x] Remove `renewals_bp` registration from `app/__init__.py`
+- [x] Register `renewals_bp` under `api_bp` in `app/api/__init__.py`
+- [x] Remove `renewals` from the bulk `from . import ...` line in `app/api/__init__.py`
+- [x] Verify no frontend URL strings need updating (grep `frontend-primevue/src` for `/api/renewals`)
+- [x] `py_compile` all changed files
 
 ---
 
@@ -249,14 +251,16 @@ This is deliberately deferred until all phases above are complete to keep the di
 
 ## Checklist summary
 
-| Phase | Description                           | Risk   | Status     |
-| ----- | ------------------------------------- | ------ | ---------- |
-| 1     | Auth helper consolidation             | Low    | ☐          |
-| 2     | JSON error handlers on api_bp         | Low    | ☐          |
-| 3     | user_management.py cleanup            | Low    | ☐          |
-| 4     | commissions.py split + schemas        | Medium | ☐          |
-| 5     | Rename template.py                    | Low    | ☐          |
-| 6     | Remove ClientContact / Contact legacy | Medium | ☐          |
-| 7     | Fix circular import                   | Low    | ☐          |
-| 8     | Blueprint registration normalisation  | Medium | ☐          |
-| 2b    | Response shape normalisation          | High   | ☐ Deferred |
+**Reconciled against actual code 2026-10-16** (see Phase 0 of `CODE_AUDIT_PLAN.md` / finding #2 in `CODE_AUDIT_FINDINGS.md`) — this table previously showed all phases as not-started, contradicting the per-phase prose above. Verified directly against the codebase; table below is now accurate.
+
+| Phase | Description                           | Risk   | Status             |
+| ----- | ------------------------------------- | ------ | ------------------- |
+| 1     | Auth helper consolidation             | Low    | ☑ Done              |
+| 2     | JSON error handlers on api_bp         | Low    | ☑ Done              |
+| 3     | user_management.py cleanup            | Low    | ☑ Done              |
+| 4     | commissions.py split + schemas        | Medium | ☐ Not started       |
+| 5     | Rename template.py                    | Low    | 🟡 Partially done   |
+| 6     | Remove ClientContact / Contact legacy | Medium | ☐ Not started       |
+| 7     | Fix circular import                   | Low    | ☑ Done              |
+| 8     | Blueprint registration normalisation  | Medium | ☑ Done              |
+| 2b    | Response shape normalisation          | High   | ☐ Deferred          |

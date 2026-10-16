@@ -248,5 +248,5 @@ Doc Wizard existing at all.
    consolidation is stable?
 
 Once these are answered, I'll turn this into a staged implementation plan (same
-format as `AUTO_POLICY_VERSIONING_PLAN.md` / `HOME_POLICY_CHANGE_LOG_PLAN.md`) and
+format as `../auto_policy/AUTO_POLICY_VERSIONING_PLAN.md` / `../home_policy/HOME_POLICY_CHANGE_LOG_PLAN.md`) and
 we execute it stage by stage.

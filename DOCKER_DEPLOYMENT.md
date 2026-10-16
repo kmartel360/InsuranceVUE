@@ -137,7 +137,7 @@ docker compose up -d              # old volume still has all the original data
 This procedure was validated in the dev sandbox before being written here: a full PG16 dump
 (dev's current native Postgres) restored cleanly into a disposable `postgres:18-alpine` container
 with zero errors — 76/76 tables and an identical `alembic_version` before and after. See
-`SECURITY_HARDENING_PLAN.md` item #8 for details.
+`design_docs/security/SECURITY_HARDENING_PLAN.md` item #8 for details.
 
 ## Unraid Specific Notes
 

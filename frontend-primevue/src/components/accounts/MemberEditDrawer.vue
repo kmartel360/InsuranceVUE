@@ -95,7 +95,7 @@ import DatePicker from "primevue/datepicker";
 import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import Button from "primevue/button";
-import { clientsApi, type AccountMember, type MemberRelationshipType } from "@/services/clientsApi";
+import { membersApi, type AccountMember, type MemberRelationshipType } from "@/services/membersApi";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -197,7 +197,7 @@ async function save() {
       dob: form.value.dob ? form.value.dob.toISOString().slice(0, 10) : null,
       is_primary: form.value.is_primary,
     };
-    const result = await clientsApi.createMember(props.customerCode, payload);
+    const result = await membersApi.linkToAccount(props.customerCode, payload);
     visible.value = false;
     toast.add({ severity: "success", summary: "Created", detail: "Member added", life: 2500 });
     emit("saved", result);

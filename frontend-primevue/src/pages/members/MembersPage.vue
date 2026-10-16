@@ -222,7 +222,7 @@ import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import MergeMemberDialog from "@/components/members/MergeMemberDialog.vue";
 import MemberProfileEditDialog from "@/components/members/MemberProfileEditDialog.vue";
-import { clientsApi, type AccountMember, type MemberSearchResult } from "@/services/clientsApi";
+import { membersApi, type AccountMember, type MemberSearchResult } from "@/services/membersApi";
 
 const router = useRouter();
 const toast = useToast();
@@ -264,7 +264,7 @@ async function doSearch() {
   loading.value = true;
   selected.value = [];
   try {
-    results.value = await clientsApi.searchMembers({
+    results.value = await membersApi.search({
       q,
       ...(typeFilter.value ? { type: typeFilter.value } : {}),
       limit: 50,
@@ -313,7 +313,7 @@ function confirmDeleteMember(m: MemberSearchResult) {
 
 async function deleteMember(m: MemberSearchResult) {
   try {
-    await clientsApi.deleteMemberGlobal(m.id);
+    await membersApi.delete(m.id);
     results.value = results.value.filter((r) => r.id !== m.id);
     selected.value = selected.value.filter((r) => r.id !== m.id);
     toast.add({ severity: "success", summary: "Member deleted", life: 3000 });

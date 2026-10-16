@@ -117,6 +117,7 @@ class AutoPolicyStateService:
     def _serialize_driver_snapshot(d) -> dict:
         return {
             "id": d.id,
+            "member_id": d.member_id,
             "first_name": d.first_name, "last_name": d.last_name,
             "date_of_birth": d.date_of_birth.isoformat() if d.date_of_birth else None,
             "gender": d.gender, "marital_status": d.marital_status,
@@ -354,9 +355,16 @@ class AutoPolicyStateService:
                 d = existing_drivers[did]
                 seen_driver_ids.add(did)
             else:
+                if not dd.get("member_id"):
+                    raise ValueError(
+                        f"Driver \"{dd.get('first_name')} {dd.get('last_name')}\" has no "
+                        "member_id — every driver must be resolved to an AccountMember "
+                        "before being added (see MemberFinderDialog)."
+                    )
                 d = models.AutoDriver(
                     auto_policy_id=policy_id,
                     first_name=dd["first_name"], last_name=dd["last_name"],
+                    member_id=dd["member_id"],
                     added_date=effective_date,
                     created_in_change_log_id=change_log_id,
                 )
@@ -366,7 +374,7 @@ class AutoPolicyStateService:
 
             for f in ("first_name", "last_name", "gender", "marital_status", "licence_number",
                       "licence_province", "licence_class", "drivers_training", "years_licensed",
-                      "role", "principal_vehicle_id", "linked_member_id",
+                      "role", "principal_vehicle_id", "member_id",
                       "occupation", "relationship", "retired", "current_carrier",
                       "convictions", "claims", "lapses"):
                 if f in dd:

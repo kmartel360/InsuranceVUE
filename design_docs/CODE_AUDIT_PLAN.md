@@ -8,7 +8,7 @@ Features have been added incrementally for a while now. This is a structured pas
 to find **correctness bugs, bad/inconsistent logic, and code smells** across the
 whole app — not a feature-cleanup or rename exercise (that's already tracked in
 `BACKEND_CLEANUP_PLAN.md`) and not a security pass (already tracked in
-`SECURITY_HARDENING_PLAN.md`). Those two plans still have open items — don't
+`security/SECURITY_HARDENING_PLAN.md`). Those two plans still have open items — don't
 redo that analysis, just fold their open items into the relevant phase below
 when we get there.
 
@@ -56,9 +56,15 @@ the fix is deferred — see the pattern already used for findings #3, #6, #7).
    `.vue` page actually renders. This is where the OPCF and named-insureds
    bugs this session came from — logic silently diverging between two places
    that look like they do the same thing but don't.
-5. **Log findings** in `CODE_AUDIT_FINDINGS.md` (new file, running table) with
-   severity, file:line, and a one-line description. Don't fix everything
-   inline — triage first.
+5. **Log findings.** A deep single-module dive (e.g. "audit the Members
+   module") gets its **own dedicated file**: `design_docs/<module>/<MODULE>_MODULE_AUDIT.md`
+   (see `members/MEMBERS_MODULE_AUDIT.md` for the template/shape — fixed-now items,
+   open findings needing sign-off, current limitations, old/dead code,
+   forward-looking improvements, status table). `CODE_AUDIT_FINDINGS.md`
+   remains reserved for cross-cutting findings that don't belong to a single
+   module (Phase 0's repo-wide scans, infra/doc findings, etc.) — add a single
+   pointer row there linking to the new module file instead of duplicating
+   entries. Don't fix everything inline — triage first.
 6. **Fix immediately** only: Low-risk, obviously-correct, single-file fixes
    (typos, dead code removal, adding a missing error handler, silent
    except→logged). Everything Medium/High risk gets logged and batched into a
@@ -77,20 +83,33 @@ the fix is deferred — see the pattern already used for findings #3, #6, #7).
 Cheap, high-signal pass across the *entire* repo before any deep dive, to build
 the initial findings backlog instead of discovering the same smells file-by-file.
 
-- [ ] Grep `app/` for `except:` and bare `except Exception:` with no logging
-- [ ] Grep `app/` for `print(` (should be `logger.*`)
-- [ ] Grep `app/` + `frontend-primevue/src` for `TODO|FIXME|HACK|XXX`
-- [ ] Grep `app/api/*.py` for routes with manual validation (`if not data.get`)
+- [x] Grep `app/` for `except:` and bare `except Exception:` with no logging
+      (see finding #9 — 6 genuinely bare `except:`; 72 `except Exception:` sites
+      left for per-module triage in later phases)
+- [x] Grep `app/` for `print(` (should be `logger.*`) — clean; all 77 raw
+      matches were `register_blueprint(` substring false-positives or
+      `>>> print(...)` docstring examples, no real debug prints left in `app/`
+- [x] Grep `app/` + `frontend-primevue/src` for `TODO|FIXME|HACK|XXX` (see
+      findings #10, #11 — two auth TODOs in `app/api/utils.py`, one in
+      `app/api/document.py`; frontend has none, the 1 match was a phone-mask
+      placeholder string `(XXX)XXX-XXXX`, not a real TODO)
+- [x] Grep `app/api/*.py` for routes with manual validation (`if not data.get`)
       vs. schema-based — rough count per file to prioritize Phase 1/2 risk
-- [ ] Grep `frontend-primevue/src` for `: any` / `as any` (type-safety erosion)
-- [ ] Grep `frontend-primevue/src/services` for direct `api.get/post` calls
+      (only 2 hits repo-wide: `schemas.py:2279`, `utils.py:118` — manual
+      validation is not a significant problem area, schema-based validation
+      is already the dominant pattern)
+- [x] Grep `frontend-primevue/src` for `: any` / `as any` (type-safety erosion)
+      (see finding #12 — 232 occurrences / 51 files, deferred to Phase 9)
+- [x] Grep `frontend-primevue/src/services` for direct `api.get/post` calls
       made outside the designated service module files (violates the
-      "always go through the domain service module" convention)
-- [ ] Confirm `BACKEND_CLEANUP_PLAN.md`'s per-phase "✅ Done" markers actually
+      "always go through the domain service module" convention) (see finding
+      #13 — ~24 component/page files bypass the convention, deferred to Phase 9)
+- [x] Confirm `BACKEND_CLEANUP_PLAN.md`'s per-phase "✅ Done" markers actually
       match the checklist table at the bottom (right now they **contradict
       each other** — phase prose says Done, summary table shows all ☐. Needs
       a 10-minute reconciliation pass before anything else, so we know what's
-      really finished).
+      really finished). **Done 2026-10-16** — see finding #2 (resolved) and
+      finding #8 (new, Phase 5 partial-completion gap found during reconciliation).
 
 ### Phase 1 — Auth & Identity
 **Risk:** High if wrong, but read-mostly audit | **Files:** `app/auth.py`,
@@ -206,9 +225,9 @@ per finding, triaged by severity, linked back to the phase that found it.
 
 | Phase | Area | Status |
 |---|---|---|
-| 0 | Repo-wide smell scan | ☐ Not started |
+| 0 | Repo-wide smell scan | ☑ Done (2026-10-16) |
 | 1 | Auth & Identity | ☐ |
-| 2 | Accounts & Members | ☐ |
+| 2 | Accounts & Members | 🟡 Members done (2026-10-17, see `members/MEMBERS_MODULE_AUDIT.md`) — Accounts portion still open |
 | 3 | Policy Lifecycle | ☐ |
 | 4 | Commissions | ☐ |
 | 5a–d | LOB modules (auto/home/comm-coverage/comm-app) | ☐ |

@@ -1,6 +1,6 @@
 """Add created_in/removed_in/superseded_in change-log provenance columns to
 auto_vehicle, auto_driver, auto_vehicle_coverage (Stage 2 of
-AUTO_POLICY_VERSIONING_PLAN.md). NULL means "existed before this feature, or
+design_docs/auto_policy/AUTO_POLICY_VERSIONING_PLAN.md). NULL means "existed before this feature, or
 still current" — no backfill needed.
 
 Revision ID: auto_change_provenance_001
