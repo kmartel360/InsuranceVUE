@@ -11,9 +11,9 @@
           <div
             class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 mb-3"
           >
-            <strong>Digital Privacy Act (Bill S-4) &amp; PIPEDA:</strong> Mandatory reporting of data
-            breaches since Nov 1/18. Coverage for loss, theft, unauthorized access, or accidental
-            release of personal information.
+            <strong>Digital Privacy Act (Bill S-4) &amp; PIPEDA:</strong> Mandatory reporting of
+            data breaches since Nov 1/18. Coverage for loss, theft, unauthorized access, or
+            accidental release of personal information.
           </div>
         </div>
         <div v-if="loading" class="col-span-12 text-sm text-surface-400">Loading fields…</div>

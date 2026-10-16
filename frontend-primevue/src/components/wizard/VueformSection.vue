@@ -1,10 +1,5 @@
 <template>
-  <Vueform
-    :schema="vfSchema"
-    :model-value="sectionData"
-    sync
-    @update:model-value="handleUpdate"
-  />
+  <Vueform :schema="vfSchema" :model-value="sectionData" sync @update:model-value="handleUpdate" />
 </template>
 
 <script setup lang="ts">

@@ -177,7 +177,11 @@ const adminSubItems: Array<{ label: string; to: string; icon: string }> = [
   { label: "Sign-off Library", to: "/admin/signoff-library", icon: "pi-file-check" },
   { label: "Vueform Sandbox", to: "/admin/vueform-sandbox", icon: "pi-bolt" },
   { label: "Legacy Coverage Sections", to: "/admin/legacy-coverage-sections", icon: "pi-building" },
-  { label: "Commercial Coverage Gaps", to: "/admin/commercial-coverage-gaps", icon: "pi-exclamation-circle" },
+  {
+    label: "Commercial Coverage Gaps",
+    to: "/admin/commercial-coverage-gaps",
+    icon: "pi-exclamation-circle",
+  },
 ];
 
 async function handleLogout() {

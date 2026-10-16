@@ -52,7 +52,10 @@
         </Column>
         <Column header="Status" style="width: 110px">
           <template #body="{ data }: { data: MissingCoveragePolicyRow }">
-            <Tag :severity="statusSeverity(data.policy_status)" :value="data.policy_status ?? '—'" />
+            <Tag
+              :severity="statusSeverity(data.policy_status)"
+              :value="data.policy_status ?? '—'"
+            />
           </template>
         </Column>
         <Column header="Term" style="width: 90px">

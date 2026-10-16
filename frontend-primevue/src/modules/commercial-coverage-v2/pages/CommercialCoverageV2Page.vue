@@ -9,15 +9,21 @@
             <div class="flex flex-wrap items-center divide-x divide-surface-200">
               <div class="flex items-baseline gap-1.5 pr-4">
                 <span class="text-xs uppercase tracking-wide text-surface-400">Policy #</span>
-                <span class="text-sm font-semibold text-surface-900">{{ mainPolicy?.policy_number ?? '—' }}</span>
+                <span class="text-sm font-semibold text-surface-900">{{
+                  mainPolicy?.policy_number ?? "—"
+                }}</span>
               </div>
               <div class="flex items-baseline gap-1.5 px-4">
                 <span class="text-xs uppercase tracking-wide text-surface-400">Insurer</span>
-                <span class="text-sm font-semibold text-surface-900">{{ mainPolicy?.insurance_company ?? '—' }}</span>
+                <span class="text-sm font-semibold text-surface-900">{{
+                  mainPolicy?.insurance_company ?? "—"
+                }}</span>
               </div>
               <div class="flex items-baseline gap-1.5 px-4">
                 <span class="text-xs uppercase tracking-wide text-surface-400">Start / Expiry</span>
-                <span class="text-sm font-semibold text-surface-900">{{ mainPolicy?.start_date ?? '—' }} – {{ mainPolicy?.expiry_date ?? '—' }}</span>
+                <span class="text-sm font-semibold text-surface-900"
+                  >{{ mainPolicy?.start_date ?? "—" }} – {{ mainPolicy?.expiry_date ?? "—" }}</span
+                >
               </div>
               <div class="flex items-baseline gap-1.5 pl-4">
                 <span class="text-xs uppercase tracking-wide text-surface-400">Premium</span>
@@ -34,7 +40,9 @@
                 outlined
                 size="small"
                 :disabled="!mainPolicy || !coverage.client_customer_code"
-                v-tooltip.top="!mainPolicy || !coverage.client_customer_code ? 'No linked policy record yet' : ''"
+                v-tooltip.top="
+                  !mainPolicy || !coverage.client_customer_code ? 'No linked policy record yet' : ''
+                "
                 @click="showGenerateDialog = true"
               />
               <Button
@@ -136,14 +144,30 @@
             <p class="text-sm text-amber-700 m-0">Save before leaving this coverage record.</p>
           </div>
         </div>
-        <Button label="Save" size="small" class="w-full sm:w-auto" :loading="saving" @click="save" />
+        <Button
+          label="Save"
+          size="small"
+          class="w-full sm:w-auto"
+          :loading="saving"
+          @click="save"
+        />
       </div>
     </div>
 
     <!-- Add Specialty Step dialog -->
-    <Dialog v-model:visible="specialtyDialog" header="Add Specialty Step" :style="{ width: '480px' }" modal>
-      <div v-if="loadingSpecialtyCatalog" class="py-6 text-center text-surface-400 text-sm">Loading…</div>
-      <div v-else-if="specialtyCatalog.length === 0" class="py-6 text-center text-surface-400 text-sm">
+    <Dialog
+      v-model:visible="specialtyDialog"
+      header="Add Specialty Step"
+      :style="{ width: '480px' }"
+      modal
+    >
+      <div v-if="loadingSpecialtyCatalog" class="py-6 text-center text-surface-400 text-sm">
+        Loading…
+      </div>
+      <div
+        v-else-if="specialtyCatalog.length === 0"
+        class="py-6 text-center text-surface-400 text-sm"
+      >
         No unattached specialty steps available.
       </div>
       <ul v-else class="divide-y divide-surface-200">
@@ -154,9 +178,17 @@
         >
           <div>
             <p class="text-sm font-semibold text-surface-900 m-0">{{ item.name }}</p>
-            <p v-if="item.description" class="text-xs text-surface-500 m-0 mt-0.5">{{ item.description }}</p>
+            <p v-if="item.description" class="text-xs text-surface-500 m-0 mt-0.5">
+              {{ item.description }}
+            </p>
           </div>
-          <Button label="Add" size="small" icon="pi pi-plus" :loading="attachingId === item.id" @click="addSpecialtyStep(item.id)" />
+          <Button
+            label="Add"
+            size="small"
+            icon="pi pi-plus"
+            :loading="attachingId === item.id"
+            @click="addSpecialtyStep(item.id)"
+          />
         </li>
       </ul>
       <template #footer>
@@ -282,7 +314,12 @@ async function openSpecialtyDialog() {
     specialtyCatalog.value = await commercialCoverageV2Api.getSpecialtyCatalog(coverage.id);
   } catch {
     specialtyCatalog.value = [];
-    toast.add({ severity: "error", summary: "Load failed", detail: "Could not load specialty steps.", life: 4000 });
+    toast.add({
+      severity: "error",
+      summary: "Load failed",
+      detail: "Could not load specialty steps.",
+      life: 4000,
+    });
   } finally {
     loadingSpecialtyCatalog.value = false;
   }
@@ -291,13 +328,26 @@ async function openSpecialtyDialog() {
 async function addSpecialtyStep(stepId: number) {
   attachingId.value = stepId;
   try {
-    coverage.attached_specialty_steps = await commercialCoverageV2Api.attachSpecialtyStep(coverage.id, stepId);
+    coverage.attached_specialty_steps = await commercialCoverageV2Api.attachSpecialtyStep(
+      coverage.id,
+      stepId,
+    );
     specialtyCatalog.value = specialtyCatalog.value.filter((item) => item.id !== stepId);
     await loadWizardSteps(coverage.application_type_id);
     activeTab.value = String(wizardSteps.value.length - 1);
-    toast.add({ severity: "success", summary: "Added", detail: "Specialty step attached.", life: 3000 });
+    toast.add({
+      severity: "success",
+      summary: "Added",
+      detail: "Specialty step attached.",
+      life: 3000,
+    });
   } catch {
-    toast.add({ severity: "error", summary: "Add failed", detail: "Could not attach specialty step.", life: 4000 });
+    toast.add({
+      severity: "error",
+      summary: "Add failed",
+      detail: "Could not attach specialty step.",
+      life: 4000,
+    });
   } finally {
     attachingId.value = null;
   }
@@ -305,10 +355,18 @@ async function addSpecialtyStep(stepId: number) {
 
 async function removeSpecialtyStep(step: SectionConfigStep) {
   try {
-    coverage.attached_specialty_steps = await commercialCoverageV2Api.detachSpecialtyStep(coverage.id, step.step_id);
+    coverage.attached_specialty_steps = await commercialCoverageV2Api.detachSpecialtyStep(
+      coverage.id,
+      step.step_id,
+    );
     await loadWizardSteps(coverage.application_type_id);
     activeTab.value = "0";
-    toast.add({ severity: "success", summary: "Removed", detail: "Specialty step detached.", life: 3000 });
+    toast.add({
+      severity: "success",
+      summary: "Removed",
+      detail: "Specialty step detached.",
+      life: 3000,
+    });
   } catch (err: unknown) {
     const e = err as { response?: { data?: { message?: string } } };
     toast.add({
@@ -371,7 +429,11 @@ const premiumDisplay = computed(() => {
 });
 
 function fmtCurrency(n: number) {
-  return new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 }).format(n);
+  return new Intl.NumberFormat("en-CA", {
+    style: "currency",
+    currency: "CAD",
+    maximumFractionDigits: 0,
+  }).format(n);
 }
 
 /** Find-or-create the coverage record for this policy, resolving straight to the
@@ -404,7 +466,11 @@ async function loadData() {
     Object.assign(coverage, data);
     if (!coverage.locations) coverage.locations = [];
     if (coverage.policy_id) {
-      try { mainPolicy.value = await policiesApi.get(coverage.policy_id); } catch { mainPolicy.value = null; }
+      try {
+        mainPolicy.value = await policiesApi.get(coverage.policy_id);
+      } catch {
+        mainPolicy.value = null;
+      }
     }
     await loadWizardSteps(coverage.application_type_id);
     snapshot();
@@ -432,13 +498,19 @@ async function save() {
     Object.assign(coverage, updated);
     snapshot();
     locked.value = true;
-    toast.add({ severity: "success", summary: "Saved", detail: "Coverage record updated", life: 3000 });
+    toast.add({
+      severity: "success",
+      summary: "Saved",
+      detail: "Coverage record updated",
+      life: 3000,
+    });
   } catch (e: any) {
     if (e?.type === "VERSION_CONFLICT") {
       toast.add({
         severity: "warn",
         summary: "Version conflict",
-        detail: "This record was updated elsewhere. Reload to see the latest changes before saving again.",
+        detail:
+          "This record was updated elsewhere. Reload to see the latest changes before saving again.",
         life: 6000,
       });
       return;
@@ -568,7 +640,9 @@ onMounted(loadData);
   border-radius: 6px;
   font-weight: 500;
   overflow: hidden;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 :deep(.coverage-tabs-vertical .p-tab:not(.p-tab-active):hover) {

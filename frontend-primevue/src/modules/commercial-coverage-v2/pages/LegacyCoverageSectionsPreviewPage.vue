@@ -3,16 +3,20 @@
     <div>
       <h2 class="text-2xl font-bold text-surface-900 m-0">Legacy Coverage Sections (Reference)</h2>
       <p class="text-sm text-surface-500 m-0 mt-0.5">
-        Original hardcoded coverage layouts, kept for visual reference only. Not wired to any
-        policy or record — nothing here is saved.
+        Original hardcoded coverage layouts, kept for visual reference only. Not wired to any policy
+        or record — nothing here is saved.
       </p>
     </div>
 
-    <div class="flex items-center gap-2 rounded-lg border border-surface-200 bg-surface-50 px-4 py-2.5">
+    <div
+      class="flex items-center gap-2 rounded-lg border border-surface-200 bg-surface-50 px-4 py-2.5"
+    >
       <i class="pi pi-info-circle text-surface-400" />
       <p class="text-sm text-surface-500 m-0">
         Live coverage editing now happens on the schema-driven
-        <RouterLink class="text-primary hover:underline" :to="{ name: 'commercial-coverage-v2-new' }"
+        <RouterLink
+          class="text-primary hover:underline"
+          :to="{ name: 'commercial-coverage-v2-new' }"
           >Commercial Coverage (v2)</RouterLink
         >
         page. This page only renders the original hardcoded section components for comparison.

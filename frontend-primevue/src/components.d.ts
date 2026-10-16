@@ -71,6 +71,7 @@ declare module 'vue' {
     Password: typeof import('primevue/password')['default']
     PhoneEmailEditor: typeof import('./components/ui/PhoneEmailEditor.vue')['default']
     PolicyActionDialog: typeof import('./components/policies/PolicyActionDialog.vue')['default']
+    PolicyInformationPanel: typeof import('./components/policies/PolicyInformationPanel.vue')['default']
     ProgressSpinner: typeof import('primevue/progressspinner')['default']
     PropertyLocationsSection: typeof import('./components/wizard/PropertyLocationsSection.vue')['default']
     ProspectEmailDialog: typeof import('./components/prospects/ProspectEmailDialog.vue')['default']

@@ -16,7 +16,9 @@ const filtered = computed(() => {
   if (selectedCategory.value) list = list.filter((s) => s.category === selectedCategory.value);
   if (searchQuery.value.trim()) {
     const q = searchQuery.value.toLowerCase();
-    list = list.filter((s) => s.name.toLowerCase().includes(q) || s.description?.toLowerCase().includes(q));
+    list = list.filter(
+      (s) => s.name.toLowerCase().includes(q) || s.description?.toLowerCase().includes(q),
+    );
   }
   return list;
 });
@@ -81,7 +83,10 @@ onMounted(load);
       />
       <Select
         v-model="selectedCategory"
-        :options="[{ label: 'All Categories', value: null }, ...categories.map((c) => ({ label: c, value: c }))]"
+        :options="[
+          { label: 'All Categories', value: null },
+          ...categories.map((c) => ({ label: c, value: c })),
+        ]"
         option-label="label"
         option-value="value"
         placeholder="All Categories"
@@ -116,8 +121,11 @@ onMounted(load);
             class="text-sm font-semibold cursor-pointer"
             :class="selectedSet.has(s.id) ? 'text-primary' : 'text-surface-900'"
             @click="toggle(s.id)"
-          >{{ s.name }}</span>
-          <p v-if="s.description" class="text-xs text-surface-500 m-0 mt-0.5">{{ s.description }}</p>
+            >{{ s.name }}</span
+          >
+          <p v-if="s.description" class="text-xs text-surface-500 m-0 mt-0.5">
+            {{ s.description }}
+          </p>
         </template>
       </Column>
       <Column header="Category" style="width: 200px">

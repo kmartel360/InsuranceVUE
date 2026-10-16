@@ -13,12 +13,21 @@
     <!-- Header -->
     <div class="flex items-start justify-between mb-6">
       <div class="flex items-center gap-3">
-        <Button icon="pi pi-arrow-left" text rounded severity="secondary" size="small" @click="router.back()" />
+        <Button
+          icon="pi pi-arrow-left"
+          text
+          rounded
+          severity="secondary"
+          size="small"
+          @click="router.back()"
+        />
         <div>
           <h2 class="text-2xl font-bold text-surface-900 m-0">
-            {{ !record.policy.issued_at ? 'Edit Quote' : 'Edit Coverage' }}
+            {{ !record.policy.issued_at ? "Edit Quote" : "Edit Coverage" }}
           </h2>
-          <p class="text-sm text-surface-500 m-0 mt-0.5">{{ record.policy.policy_number }} · Direct save, no change log</p>
+          <p class="text-sm text-surface-500 m-0 mt-0.5">
+            {{ record.policy.policy_number }} · Direct save, no change log
+          </p>
         </div>
       </div>
       <div class="flex items-center gap-2">
@@ -67,48 +76,116 @@
         <TabPanel value="property" class="pt-4">
           <div class="grid grid-cols-2 gap-4 md:grid-cols-3">
             <div class="flex flex-col gap-1 md:col-span-3">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Policy Type</label>
-              <Select v-model="form.policy_type" :options="POLICY_TYPES" option-label="label" option-value="value" placeholder="Select…" class="w-full md:w-48" />
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Policy Type</label
+              >
+              <Select
+                v-model="form.policy_type"
+                :options="POLICY_TYPES"
+                option-label="label"
+                option-value="value"
+                placeholder="Select…"
+                class="w-full md:w-48"
+              />
             </div>
             <div class="flex flex-col gap-1 md:col-span-2">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Risk Address</label>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Risk Address</label
+              >
               <InputText v-model="form.risk_address" placeholder="123 Main St" class="w-full" />
             </div>
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">City</label>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >City</label
+              >
               <InputText v-model="form.risk_city" placeholder="City" class="w-full" />
             </div>
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Province</label>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Province</label
+              >
               <InputText v-model="form.risk_province" placeholder="ON" class="w-full" />
             </div>
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Postal Code</label>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Postal Code</label
+              >
               <InputText v-model="form.risk_postal_code" placeholder="A1A 1A1" class="w-full" />
             </div>
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Year Built</label>
-              <InputNumber v-model="form.year_built" :use-grouping="false" placeholder="e.g. 1985" class="w-full" />
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Year Built</label
+              >
+              <InputNumber
+                v-model="form.year_built"
+                :use-grouping="false"
+                placeholder="e.g. 1985"
+                class="w-full"
+              />
             </div>
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Construction</label>
-              <Select v-model="form.construction_type" :options="CONSTRUCTION_TYPES" option-label="label" option-value="value" placeholder="Select…" show-clear class="w-full" />
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Construction</label
+              >
+              <Select
+                v-model="form.construction_type"
+                :options="CONSTRUCTION_TYPES"
+                option-label="label"
+                option-value="value"
+                placeholder="Select…"
+                show-clear
+                class="w-full"
+              />
             </div>
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Roof Type</label>
-              <Select v-model="form.roof_type" :options="ROOF_TYPES" option-label="label" option-value="value" placeholder="Select…" show-clear class="w-full" />
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Roof Type</label
+              >
+              <Select
+                v-model="form.roof_type"
+                :options="ROOF_TYPES"
+                option-label="label"
+                option-value="value"
+                placeholder="Select…"
+                show-clear
+                class="w-full"
+              />
             </div>
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Roof Updated</label>
-              <InputNumber v-model="form.roof_year" :use-grouping="false" placeholder="e.g. 2018" class="w-full" />
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Roof Updated</label
+              >
+              <InputNumber
+                v-model="form.roof_year"
+                :use-grouping="false"
+                placeholder="e.g. 2018"
+                class="w-full"
+              />
             </div>
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Square Footage</label>
-              <InputNumber v-model="form.square_footage" :use-grouping="false" placeholder="sq ft" class="w-full" />
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Square Footage</label
+              >
+              <InputNumber
+                v-model="form.square_footage"
+                :use-grouping="false"
+                placeholder="sq ft"
+                class="w-full"
+              />
             </div>
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Occupancy</label>
-              <Select v-model="form.occupancy_type" :options="OCCUPANCY_TYPES" option-label="label" option-value="value" placeholder="Select…" show-clear class="w-full" />
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Occupancy</label
+              >
+              <Select
+                v-model="form.occupancy_type"
+                :options="OCCUPANCY_TYPES"
+                option-label="label"
+                option-value="value"
+                placeholder="Select…"
+                show-clear
+                class="w-full"
+              />
             </div>
           </div>
         </TabPanel>
@@ -116,90 +193,187 @@
         <!-- Coverage tab -->
         <TabPanel value="coverage" class="pt-4">
           <!-- No type selected -->
-          <div v-if="!form.policy_type" class="flex flex-col items-center justify-center py-16 text-surface-400 gap-2">
+          <div
+            v-if="!form.policy_type"
+            class="flex flex-col items-center justify-center py-16 text-surface-400 gap-2"
+          >
             <i class="pi pi-info-circle text-2xl" />
             <span class="text-sm">Select a policy type on the Property tab first.</span>
           </div>
 
           <template v-else>
             <!-- Coverage table header -->
-            <div class="grid gap-x-4 pb-2 border-b border-surface-100" style="grid-template-columns: 1fr 190px 210px">
-              <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Coverage</span>
-              <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Deductible</span>
-              <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Limit</span>
+            <div
+              class="grid gap-x-4 pb-2 border-b border-surface-100"
+              style="grid-template-columns: 1fr 190px 210px"
+            >
+              <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Coverage</span
+              >
+              <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Deductible</span
+              >
+              <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Limit</span
+              >
             </div>
 
             <!-- Coverage rows -->
-            <div class="grid items-start gap-x-4 gap-y-3 mt-3" style="grid-template-columns: 1fr 190px 210px">
-
+            <div
+              class="grid items-start gap-x-4 gap-y-3 mt-3"
+              style="grid-template-columns: 1fr 190px 210px"
+            >
               <!-- Condo-specific rows -->
               <template v-if="form.policy_type === 'condo'">
-                <div class="flex items-center min-h-[38px]"><span class="text-sm font-semibold text-surface-900">Improvements &amp; Betterments</span></div>
+                <div class="flex items-center min-h-[38px]">
+                  <span class="text-sm font-semibold text-surface-900"
+                    >Improvements &amp; Betterments</span
+                  >
+                </div>
                 <span class="text-sm text-surface-300 self-center">—</span>
-                <InputNumber v-model="form.improvements_limit" mode="currency" currency="CAD" locale="en-CA" :min-fraction-digits="0" class="w-full" />
+                <InputNumber
+                  v-model="form.improvements_limit"
+                  mode="currency"
+                  currency="CAD"
+                  locale="en-CA"
+                  :min-fraction-digits="0"
+                  class="w-full"
+                />
 
-                <div class="flex items-center min-h-[38px]"><span class="text-sm font-semibold text-surface-900">Loss Assessment</span></div>
+                <div class="flex items-center min-h-[38px]">
+                  <span class="text-sm font-semibold text-surface-900">Loss Assessment</span>
+                </div>
                 <span class="text-sm text-surface-300 self-center">—</span>
-                <InputNumber v-model="form.loss_assessment" mode="currency" currency="CAD" locale="en-CA" :min-fraction-digits="0" class="w-full" />
+                <InputNumber
+                  v-model="form.loss_assessment"
+                  mode="currency"
+                  currency="CAD"
+                  locale="en-CA"
+                  :min-fraction-digits="0"
+                  class="w-full"
+                />
               </template>
 
               <!-- Homeowner: Building Limit (holds the all-peril deductible) -->
               <template v-if="form.policy_type === 'homeowner'">
-                <div class="flex items-center min-h-[38px]"><span class="text-sm font-semibold text-surface-900">Building Limit</span></div>
-                <Select v-model="form.all_peril_deductible" :options="DEDUCTIBLE_OPTIONS" option-label="label" option-value="value" placeholder="Select…" class="w-full" show-clear />
-                <InputNumber v-model="form.dwelling_limit" mode="currency" currency="CAD" locale="en-CA" :min-fraction-digits="0" class="w-full" @update:model-value="onBuildingLimitChange" />
+                <div class="flex items-center min-h-[38px]">
+                  <span class="text-sm font-semibold text-surface-900">Building Limit</span>
+                </div>
+                <Select
+                  v-model="form.all_peril_deductible"
+                  :options="DEDUCTIBLE_OPTIONS"
+                  option-label="label"
+                  option-value="value"
+                  placeholder="Select…"
+                  class="w-full"
+                  show-clear
+                />
+                <InputNumber
+                  v-model="form.dwelling_limit"
+                  mode="currency"
+                  currency="CAD"
+                  locale="en-CA"
+                  :min-fraction-digits="0"
+                  class="w-full"
+                  @update:model-value="onBuildingLimitChange"
+                />
               </template>
 
               <!-- Contents -->
               <div class="flex flex-col justify-center min-h-[38px]">
                 <span class="text-sm font-semibold text-surface-900">Contents</span>
-                <span v-if="form.policy_type === 'homeowner'" class="text-xs text-primary">auto: 60% of building</span>
-                <span v-else-if="form.policy_type === 'condo'" class="text-xs text-primary">auto: 60% of contents</span>
+                <span v-if="form.policy_type === 'homeowner'" class="text-xs text-primary"
+                  >auto: 60% of building</span
+                >
+                <span v-else-if="form.policy_type === 'condo'" class="text-xs text-primary"
+                  >auto: 60% of contents</span
+                >
               </div>
               <!-- condo/tenant: deductible here; homeowner: dash (building row holds it) -->
               <Select
                 v-if="form.policy_type !== 'homeowner'"
                 v-model="form.all_peril_deductible"
-                :options="DEDUCTIBLE_OPTIONS" option-label="label" option-value="value"
-                placeholder="Select…" class="w-full" show-clear
+                :options="DEDUCTIBLE_OPTIONS"
+                option-label="label"
+                option-value="value"
+                placeholder="Select…"
+                class="w-full"
+                show-clear
               />
               <span v-else class="text-sm text-surface-300 self-center">—</span>
-              <InputNumber v-model="form.contents_limit" mode="currency" currency="CAD" locale="en-CA" :min-fraction-digits="0" class="w-full" @update:model-value="handleContentsChange" />
+              <InputNumber
+                v-model="form.contents_limit"
+                mode="currency"
+                currency="CAD"
+                locale="en-CA"
+                :min-fraction-digits="0"
+                class="w-full"
+                @update:model-value="handleContentsChange"
+              />
 
               <!-- Additional Living Expenses -->
               <div class="flex flex-col justify-center min-h-[38px]">
-                <span class="text-sm font-semibold text-surface-900">Additional Living Expenses</span>
-                <span class="text-xs text-primary">auto: 60% of {{ form.policy_type === 'homeowner' ? 'building' : 'contents' }}</span>
+                <span class="text-sm font-semibold text-surface-900"
+                  >Additional Living Expenses</span
+                >
+                <span class="text-xs text-primary"
+                  >auto: 60% of
+                  {{ form.policy_type === "homeowner" ? "building" : "contents" }}</span
+                >
               </div>
               <span class="text-sm text-surface-300 self-center">—</span>
-              <InputNumber v-model="form.additional_living" mode="currency" currency="CAD" locale="en-CA" :min-fraction-digits="0" class="w-full" />
+              <InputNumber
+                v-model="form.additional_living"
+                mode="currency"
+                currency="CAD"
+                locale="en-CA"
+                :min-fraction-digits="0"
+                class="w-full"
+              />
 
               <!-- Liability -->
-              <div class="flex items-center min-h-[38px]"><span class="text-sm font-semibold text-surface-900">Liability</span></div>
+              <div class="flex items-center min-h-[38px]">
+                <span class="text-sm font-semibold text-surface-900">Liability</span>
+              </div>
               <span class="text-sm text-surface-300 self-center">—</span>
-              <Select v-model="form.liability_limit" :options="LIABILITY_OPTIONS" option-label="label" option-value="value" placeholder="Select…" class="w-full" />
-
+              <Select
+                v-model="form.liability_limit"
+                :options="LIABILITY_OPTIONS"
+                option-label="label"
+                option-value="value"
+                placeholder="Select…"
+                class="w-full"
+              />
             </div>
 
             <!-- Checkboxes -->
             <div class="flex items-center gap-6 mt-4 pt-3 border-t border-surface-100">
               <div class="flex items-center gap-2">
                 <Checkbox v-model="form.all_risk_contents" :binary="true" input-id="arc" />
-                <label for="arc" class="text-sm text-surface-700 cursor-pointer">All Risk Contents</label>
+                <label for="arc" class="text-sm text-surface-700 cursor-pointer"
+                  >All Risk Contents</label
+                >
               </div>
               <div v-if="form.policy_type === 'condo'" class="flex items-center gap-2">
                 <Checkbox v-model="form.unit_owners_protection" :binary="true" input-id="uop" />
-                <label for="uop" class="text-sm text-surface-700 cursor-pointer">Unit Owner's Protection</label>
+                <label for="uop" class="text-sm text-surface-700 cursor-pointer"
+                  >Unit Owner's Protection</label
+                >
               </div>
             </div>
 
             <!-- Mortgagee / Loss Payee (homeowner and condo only) -->
             <template v-if="form.policy_type !== 'tenant'">
               <div class="border-t border-surface-100 pt-4 mt-4">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider block mb-3">Mortgagee / Loss Payee</label>
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider block mb-3"
+                  >Mortgagee / Loss Payee</label
+                >
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Name</label>
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                      >Name</label
+                    >
                     <AutoComplete
                       v-model="mortgageeQuery"
                       :suggestions="mortgageeSuggestions"
@@ -212,8 +386,14 @@
                     />
                   </div>
                   <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Address</label>
-                    <InputText v-model="form.mortgagee_address" placeholder="Mailing address" class="w-full" />
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                      >Address</label
+                    >
+                    <InputText
+                      v-model="form.mortgagee_address"
+                      placeholder="Mailing address"
+                      class="w-full"
+                    />
                   </div>
                 </div>
               </div>
@@ -221,30 +401,58 @@
 
             <!-- Endorsements -->
             <div class="border-t border-surface-100 pt-4 mt-4">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider block mb-3">Endorsements</label>
-              <div class="grid gap-x-4 pb-2 border-b border-surface-100" style="grid-template-columns: 1fr 190px 210px">
-                <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Endorsement</span>
-                <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Deductible</span>
-                <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Limit</span>
+              <label
+                class="text-xs font-semibold text-surface-500 uppercase tracking-wider block mb-3"
+                >Endorsements</label
+              >
+              <div
+                class="grid gap-x-4 pb-2 border-b border-surface-100"
+                style="grid-template-columns: 1fr 190px 210px"
+              >
+                <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Endorsement</span
+                >
+                <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Deductible</span
+                >
+                <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Limit</span
+                >
               </div>
-              <div class="grid items-center gap-x-4 gap-y-2 mt-2" style="grid-template-columns: 1fr 190px 210px">
+              <div
+                class="grid items-center gap-x-4 gap-y-2 mt-2"
+                style="grid-template-columns: 1fr 190px 210px"
+              >
                 <template v-for="preset in endorsementsForType" :key="preset.code">
                   <div class="flex items-center gap-2 min-h-[38px]">
                     <Checkbox
                       :binary="true"
                       :model-value="isEndorsementActive(preset.code)"
                       :input-id="`end_${preset.code}`"
-                      @update:model-value="toggleEndorsement(preset.code, preset.label, $event as boolean)"
+                      @update:model-value="
+                        toggleEndorsement(preset.code, preset.label, $event as boolean)
+                      "
                     />
-                    <label :for="`end_${preset.code}`" class="text-sm text-surface-700 cursor-pointer">{{ preset.label }}</label>
+                    <label
+                      :for="`end_${preset.code}`"
+                      class="text-sm text-surface-700 cursor-pointer"
+                      >{{ preset.label }}</label
+                    >
                   </div>
                   <div>
                     <Select
-                      v-if="isEndorsementActive(preset.code) && !preset.noLimitDeductible && !preset.limitOptions"
+                      v-if="
+                        isEndorsementActive(preset.code) &&
+                        !preset.noLimitDeductible &&
+                        !preset.limitOptions
+                      "
                       :model-value="getEndorsement(preset.code)?.deductible ?? null"
                       :options="DEDUCTIBLE_OPTIONS"
-                      option-label="label" option-value="value"
-                      placeholder="Select…" class="w-full" show-clear
+                      option-label="label"
+                      option-value="value"
+                      placeholder="Select…"
+                      class="w-full"
+                      show-clear
                       @update:model-value="updateEndorsement(preset.code, 'deductible', $event)"
                     />
                     <span v-else class="text-sm text-surface-300">—</span>
@@ -254,16 +462,24 @@
                       <Select
                         v-if="preset.limitOptions"
                         :model-value="getEndorsement(preset.code)?.limit ?? null"
-                        :options="preset.limitOptions.map((v) => ({ label: formatCurrency(v), value: v }))"
-                        option-label="label" option-value="value"
-                        placeholder="Select…" class="w-full"
+                        :options="
+                          preset.limitOptions.map((v) => ({ label: formatCurrency(v), value: v }))
+                        "
+                        option-label="label"
+                        option-value="value"
+                        placeholder="Select…"
+                        class="w-full"
                         @update:model-value="updateEndorsement(preset.code, 'limit', $event)"
                       />
                       <InputNumber
                         v-else
                         :model-value="getEndorsement(preset.code)?.limit ?? null"
-                        mode="currency" currency="CAD" locale="en-CA" :min-fraction-digits="0"
-                        placeholder="—" class="w-full"
+                        mode="currency"
+                        currency="CAD"
+                        locale="en-CA"
+                        :min-fraction-digits="0"
+                        placeholder="—"
+                        class="w-full"
                         @update:model-value="updateEndorsement(preset.code, 'limit', $event)"
                       />
                     </template>
@@ -360,29 +576,36 @@ function onContentsLimitChange(val: number | null) {
 }
 
 function handleContentsChange(val: number | null) {
-  if (form.value.policy_type !== 'homeowner') {
+  if (form.value.policy_type !== "homeowner") {
     onContentsLimitChange(val);
   }
 }
 
 function formatCurrency(v: number): string {
   return new Intl.NumberFormat("en-CA", {
-    style: "currency", currency: "CAD",
-    minimumFractionDigits: 0, maximumFractionDigits: 0,
+    style: "currency",
+    currency: "CAD",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   }).format(v);
 }
 
 const mortgageeQuery = ref("");
-const mortgageeSuggestions = ref<{ id: number; name: string; address: string; postal_code?: string | null }[]>([]);
+const mortgageeSuggestions = ref<
+  { id: number; name: string; address: string; postal_code?: string | null }[]
+>([]);
 
 async function searchMortgagee(event: { query: string }) {
-  if (!event.query.trim()) { mortgageeSuggestions.value = []; return; }
+  if (!event.query.trim()) {
+    mortgageeSuggestions.value = [];
+    return;
+  }
   try {
     const { api } = await import("@/services/api");
-    const r = await api.get<{ success: boolean; data: { id: number; name: string; address: string; postal_code?: string | null }[] }>(
-      "/additional-interests",
-      { params: { search: event.query.trim() } }
-    );
+    const r = await api.get<{
+      success: boolean;
+      data: { id: number; name: string; address: string; postal_code?: string | null }[];
+    }>("/additional-interests", { params: { search: event.query.trim() } });
     mortgageeSuggestions.value = r.data.data ?? [];
   } catch {
     mortgageeSuggestions.value = [];
@@ -416,7 +639,7 @@ function toggleEndorsement(code: string, label: string, active: boolean) {
 
 function updateEndorsement(code: string, field: "limit" | "deductible", value: number | null) {
   const list = (form.value.endorsements ?? []).map((e) =>
-    e.code === code ? { ...e, [field]: value } : e
+    e.code === code ? { ...e, [field]: value } : e,
   );
   form.value = { ...form.value, endorsements: list };
 }
@@ -464,7 +687,8 @@ async function importFromPdf(file: File) {
       life: 4000,
     });
   } catch (err: unknown) {
-    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data;
+    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response
+      ?.data;
     toast.add({
       severity: "error",
       summary: "Import failed",
@@ -497,10 +721,22 @@ onMounted(async () => {
       form.value = { ...record.value.detail };
       mortgageeQuery.value = record.value.detail.mortgagee_name ?? "";
     }
-    try { mainPolicy.value = await policiesApi.get(policyId); } catch { /* non-fatal */ }
+    try {
+      mainPolicy.value = await policiesApi.get(policyId);
+    } catch {
+      /* non-fatal */
+    }
     if (record.value.policy.client_customer_code) {
-      try { account.value = await accountsApi.get(record.value.policy.client_customer_code); } catch { /* non-fatal */ }
-      try { members.value = await membersApi.listForAccount(record.value.policy.client_customer_code); } catch { /* non-fatal */ }
+      try {
+        account.value = await accountsApi.get(record.value.policy.client_customer_code);
+      } catch {
+        /* non-fatal */
+      }
+      try {
+        members.value = await membersApi.listForAccount(record.value.policy.client_customer_code);
+      } catch {
+        /* non-fatal */
+      }
     }
   } catch (err: unknown) {
     console.error("[HomePolicyCoverageEditPage] load failed", err);

@@ -193,7 +193,9 @@
             placeholder="Select coverage form"
             show-clear
           />
-          <small class="text-surface-400">Admin-built templates route straight to the v2 coverage page.</small>
+          <small class="text-surface-400"
+            >Admin-built templates route straight to the v2 coverage page.</small
+          >
         </div>
 
         <div class="flex items-center gap-3">

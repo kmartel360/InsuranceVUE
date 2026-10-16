@@ -82,7 +82,9 @@ const loadData = async () => {
   loading.value = true;
   try {
     const stepsRes = await commercialWizardApi.getSections();
-    const rawSteps = (stepsRes.data.steps ?? []).sort((a, b) => a.order_priority - b.order_priority);
+    const rawSteps = (stepsRes.data.steps ?? []).sort(
+      (a, b) => a.order_priority - b.order_priority,
+    );
     const hydrated: HydratedStep[] = await Promise.all(
       rawSteps.map(async (step) => {
         try {
@@ -95,7 +97,12 @@ const loadData = async () => {
     );
     steps.value = hydrated;
   } catch {
-    toast.add({ severity: "error", summary: "Load failed", detail: "Could not load components.", life: 4000 });
+    toast.add({
+      severity: "error",
+      summary: "Load failed",
+      detail: "Could not load components.",
+      life: 4000,
+    });
   } finally {
     loading.value = false;
   }
@@ -110,7 +117,14 @@ const openStepDialog = (step?: HydratedStep) => {
     const { children: _c, ...rest } = step;
     stepData.value = rest;
   } else {
-    stepData.value = { name: "", description: "", category: "", code: "", order_priority: 0, is_specialty: false };
+    stepData.value = {
+      name: "",
+      description: "",
+      category: "",
+      code: "",
+      order_priority: 0,
+      is_specialty: false,
+    };
   }
   stepDialog.value = true;
 };
@@ -145,10 +159,13 @@ const saveStep = async () => {
     stepDialog.value = false;
     await loadData();
   } catch (err: unknown) {
-    const e = err as { response?: { data?: { errors?: unknown; message?: string } }; message?: string };
+    const e = err as {
+      response?: { data?: { errors?: unknown; message?: string } };
+      message?: string;
+    };
     const detail = e.response?.data?.errors
       ? JSON.stringify(e.response.data.errors)
-      : e.response?.data?.message ?? e.message ?? "Unknown error";
+      : (e.response?.data?.message ?? e.message ?? "Unknown error");
     console.error("[saveStep] 400 payload sent:", JSON.stringify(payload, null, 2));
     console.error("[saveStep] Server errors:", e.response?.data);
     toast.add({ severity: "error", summary: "Save failed", detail, life: 8000 });
@@ -207,7 +224,12 @@ const doDuplicate = async () => {
     await loadData();
   } catch (err: unknown) {
     const e = err as { response?: { data?: { message?: string } }; message?: string };
-    toast.add({ severity: "error", summary: "Duplicate failed", detail: e.response?.data?.message ?? e.message ?? "Unknown error", life: 6000 });
+    toast.add({
+      severity: "error",
+      summary: "Duplicate failed",
+      detail: e.response?.data?.message ?? e.message ?? "Unknown error",
+      life: 6000,
+    });
   } finally {
     duplicating.value = false;
   }
@@ -246,8 +268,15 @@ onMounted(loadData);
 
     <!-- ── Search ──────────────────────────────────────────────────────────── -->
     <div class="relative shrink-0 max-w-sm">
-      <i class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-surface-400 text-xs z-10" />
-      <InputText v-model="gridSearch" placeholder="Search steps..." class="w-full pl-8!" size="small" />
+      <i
+        class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-surface-400 text-xs z-10"
+      />
+      <InputText
+        v-model="gridSearch"
+        placeholder="Search steps..."
+        class="w-full pl-8!"
+        size="small"
+      />
     </div>
 
     <!-- ── Loading ─────────────────────────────────────────────────────────── -->
@@ -263,7 +292,13 @@ onMounted(loadData);
       <i class="pi pi-layout text-5xl mb-4 opacity-40" />
       <p class="text-sm m-0 font-semibold">No steps created yet</p>
       <p class="text-xs m-0 mt-1">Create a step to get started</p>
-      <Button label="New Step" icon="pi pi-plus" size="small" class="mt-4" @click="openStepDialog()" />
+      <Button
+        label="New Step"
+        icon="pi pi-plus"
+        size="small"
+        class="mt-4"
+        @click="openStepDialog()"
+      />
     </div>
 
     <!-- ── Step list grouped by category ───────────────────────────────────── -->
@@ -273,8 +308,12 @@ onMounted(loadData);
         <p class="text-xs m-0">No steps match your search</p>
       </div>
 
-      <template v-for="([group, groupSteps]) in groupedSteps" :key="group">
-        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mt-4 mb-2 first:mt-0">{{ group }}</p>
+      <template v-for="[group, groupSteps] in groupedSteps" :key="group">
+        <p
+          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mt-4 mb-2 first:mt-0"
+        >
+          {{ group }}
+        </p>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-2">
           <div
             v-for="step in groupSteps"
@@ -285,12 +324,38 @@ onMounted(loadData);
             <div class="flex items-start justify-between gap-2">
               <div class="flex-1 min-w-0">
                 <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ step.name }}</p>
-                <p v-if="step.description" class="text-xs text-surface-500 m-0 mt-0.5 line-clamp-2">{{ step.description }}</p>
+                <p v-if="step.description" class="text-xs text-surface-500 m-0 mt-0.5 line-clamp-2">
+                  {{ step.description }}
+                </p>
               </div>
               <div class="flex items-center gap-0.5 shrink-0" @click.stop>
-                <Button icon="pi pi-copy" severity="secondary" text rounded size="small" v-tooltip.top="'Duplicate step'" @click="openDuplicateDialog(step)" />
-                <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit step'" @click="openStepDialog(step)" />
-                <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Delete step'" @click="confirmDeleteStep(step)" />
+                <Button
+                  icon="pi pi-copy"
+                  severity="secondary"
+                  text
+                  rounded
+                  size="small"
+                  v-tooltip.top="'Duplicate step'"
+                  @click="openDuplicateDialog(step)"
+                />
+                <Button
+                  icon="pi pi-pencil"
+                  severity="secondary"
+                  text
+                  rounded
+                  size="small"
+                  v-tooltip.top="'Edit step'"
+                  @click="openStepDialog(step)"
+                />
+                <Button
+                  icon="pi pi-trash"
+                  severity="danger"
+                  text
+                  rounded
+                  size="small"
+                  v-tooltip.top="'Delete step'"
+                  @click="confirmDeleteStep(step)"
+                />
               </div>
             </div>
             <div class="flex items-center gap-2">
@@ -319,14 +384,27 @@ onMounted(loadData);
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
             Name <span class="text-red-500">*</span>
           </label>
-          <InputText v-model="stepData.name" placeholder="e.g. Business Information" class="w-full" @input="autoGenerateStepCode" />
+          <InputText
+            v-model="stepData.name"
+            placeholder="e.g. Business Information"
+            class="w-full"
+            @input="autoGenerateStepCode"
+          />
         </div>
 
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Category</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Category</label
+          >
           <AutoComplete
             v-model="stepData.category"
-            :suggestions="allCategories.filter(c => !stepData.category || c.toLowerCase().includes((stepData.category as string).toLowerCase()))"
+            :suggestions="
+              allCategories.filter(
+                (c) =>
+                  !stepData.category ||
+                  c.toLowerCase().includes((stepData.category as string).toLowerCase()),
+              )
+            "
             placeholder="e.g. Customer Information, Coverage, Location"
             class="w-full"
             :pt="{ root: { class: 'w-full' }, input: { class: 'w-full' } }"
@@ -335,23 +413,39 @@ onMounted(loadData);
         </div>
 
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Description</label>
-          <Textarea v-model="stepData.description" placeholder="Optional description" class="w-full" rows="3" auto-resize />
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Description</label
+          >
+          <Textarea
+            v-model="stepData.description"
+            placeholder="Optional description"
+            class="w-full"
+            rows="3"
+            auto-resize
+          />
         </div>
 
-        <div class="flex items-center justify-between gap-3 rounded-lg border border-surface-200 px-3 py-2.5">
+        <div
+          class="flex items-center justify-between gap-3 rounded-lg border border-surface-200 px-3 py-2.5"
+        >
           <div>
             <p class="text-sm text-surface-700 m-0">Specialty step</p>
-            <p class="text-xs text-surface-400 m-0 mt-0.5">Not part of any default template — attached per-policy from the Coverage page instead.</p>
+            <p class="text-xs text-surface-400 m-0 mt-0.5">
+              Not part of any default template — attached per-policy from the Coverage page instead.
+            </p>
           </div>
           <ToggleSwitch v-model="stepData.is_specialty" />
         </div>
 
         <div v-if="stepEditMode">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Code (read-only)</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Code (read-only)</label
+          >
           <InputText :model-value="stepData.code" class="w-full bg-surface-50" readonly />
         </div>
-        <Message v-else severity="info" :closable="false" class="text-xs">Code will be auto-generated from name.</Message>
+        <Message v-else severity="info" :closable="false" class="text-xs"
+          >Code will be auto-generated from name.</Message
+        >
       </div>
 
       <template #footer>
@@ -370,23 +464,37 @@ onMounted(loadData);
     >
       <div class="space-y-4 pt-2">
         <Message severity="info" :closable="false" class="text-xs">
-          The component layout from <strong>{{ stepToDuplicate?.name }}</strong>
-          ({{ stepToDuplicate?.children.length }} component{{ stepToDuplicate?.children.length !== 1 ? 's' : '' }})
-          will be copied. Confirm or update the details for the new step.
+          The component layout from <strong>{{ stepToDuplicate?.name }}</strong> ({{
+            stepToDuplicate?.children.length
+          }}
+          component{{ stepToDuplicate?.children.length !== 1 ? "s" : "" }}) will be copied. Confirm
+          or update the details for the new step.
         </Message>
 
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
             Name <span class="text-red-500">*</span>
           </label>
-          <InputText v-model="duplicateData.name" class="w-full" @input="autoGenerateDuplicateCode" />
+          <InputText
+            v-model="duplicateData.name"
+            class="w-full"
+            @input="autoGenerateDuplicateCode"
+          />
         </div>
 
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Category</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Category</label
+          >
           <AutoComplete
             v-model="duplicateData.category"
-            :suggestions="allCategories.filter(c => !duplicateData.category || c.toLowerCase().includes((duplicateData.category as string).toLowerCase()))"
+            :suggestions="
+              allCategories.filter(
+                (c) =>
+                  !duplicateData.category ||
+                  c.toLowerCase().includes((duplicateData.category as string).toLowerCase()),
+              )
+            "
             placeholder="e.g. Customer Information, Coverage, Location"
             class="w-full"
             :pt="{ root: { class: 'w-full' }, input: { class: 'w-full' } }"
@@ -394,28 +502,53 @@ onMounted(loadData);
         </div>
 
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Description</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Description</label
+          >
           <Textarea v-model="duplicateData.description" class="w-full" rows="3" auto-resize />
         </div>
 
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Code</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Code</label
+          >
           <InputText v-model="duplicateData.code" class="w-full" placeholder="auto" />
-          <p class="text-xs text-surface-400 mt-1">Auto-generated from name — edit only if needed. Must be unique.</p>
+          <p class="text-xs text-surface-400 mt-1">
+            Auto-generated from name — edit only if needed. Must be unique.
+          </p>
         </div>
       </div>
 
       <template #footer>
-        <Button label="Cancel" severity="secondary" text @click="duplicateDialog = false" :disabled="duplicating" />
-        <Button label="Create Copy" icon="pi pi-copy" :loading="duplicating" :disabled="!duplicateData.name?.trim()" @click="doDuplicate" />
+        <Button
+          label="Cancel"
+          severity="secondary"
+          text
+          @click="duplicateDialog = false"
+          :disabled="duplicating"
+        />
+        <Button
+          label="Create Copy"
+          icon="pi pi-copy"
+          :loading="duplicating"
+          :disabled="!duplicateData.name?.trim()"
+          @click="doDuplicate"
+        />
       </template>
     </Dialog>
 
     <!-- ── Delete Confirm ──────────────────────────────────────────────────── -->
-    <Dialog v-model:visible="deleteStepDialog" header="Delete Step" :style="{ width: '400px' }" modal :draggable="false">
+    <Dialog
+      v-model:visible="deleteStepDialog"
+      header="Delete Step"
+      :style="{ width: '400px' }"
+      modal
+      :draggable="false"
+    >
       <p class="text-sm text-surface-700 m-0">
-        Are you sure you want to delete <strong>{{ stepToDelete?.name }}</strong>?
-        All section assignments will be removed but the sections themselves will remain in the library.
+        Are you sure you want to delete <strong>{{ stepToDelete?.name }}</strong
+        >? All section assignments will be removed but the sections themselves will remain in the
+        library.
       </p>
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="deleteStepDialog = false" />

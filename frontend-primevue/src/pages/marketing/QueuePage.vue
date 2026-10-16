@@ -20,9 +20,7 @@
     <Card>
       <template #content>
         <DataTable :value="rows" size="small" :loading="loading" data-key="id">
-          <template #empty
-            ><span class="text-sm text-surface-500">Nothing here.</span></template
-          >
+          <template #empty><span class="text-sm text-surface-500">Nothing here.</span></template>
           <Column field="client_name" header="Client">
             <template #body="{ data }">
               <span class="text-sm font-semibold text-surface-900">{{
@@ -50,7 +48,10 @@
           </Column>
           <Column field="status" header="Status" style="width: 100px">
             <template #body="{ data }">
-              <Tag :severity="data.status === 'sent' ? 'success' : 'secondary'" :value="data.status" />
+              <Tag
+                :severity="data.status === 'sent' ? 'success' : 'secondary'"
+                :value="data.status"
+              />
             </template>
           </Column>
           <Column field="sent_at" header="Sent At" style="width: 140px">
@@ -114,7 +115,12 @@
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
             >Body</label
           >
-          <Textarea :model-value="viewSend.body ?? ''" rows="12" class="w-full font-mono" readonly />
+          <Textarea
+            :model-value="viewSend.body ?? ''"
+            rows="12"
+            class="w-full font-mono"
+            readonly
+          />
         </div>
       </div>
       <template #footer>

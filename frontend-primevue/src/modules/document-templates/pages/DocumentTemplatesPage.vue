@@ -412,7 +412,9 @@
           >
           <Select
             v-model="editForm.template_purpose"
-            :options="[{ label: 'Policy Change Letter (shared, all LOBs)', value: 'policy_change_letter' }]"
+            :options="[
+              { label: 'Policy Change Letter (shared, all LOBs)', value: 'policy_change_letter' },
+            ]"
             option-label="label"
             option-value="value"
             placeholder="None (plain client document)"
@@ -438,8 +440,8 @@
           />
           <p class="text-xs text-surface-400 mt-1 mb-0">
             Scopes the field-mapping picker to this CoverageTemplate's assigned components only
-            (e.g. "Certificate of Liability" → "General Liability"), instead of every component in the
-            builder. Policy/Account/Client/Insurance Company fields remain available either way.
+            (e.g. "Certificate of Liability" → "General Liability"), instead of every component in
+            the builder. Policy/Account/Client/Insurance Company fields remain available either way.
           </p>
         </div>
       </div>

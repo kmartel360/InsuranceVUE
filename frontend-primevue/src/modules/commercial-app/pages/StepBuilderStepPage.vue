@@ -98,7 +98,10 @@ const sectionTypes = [
   { label: "Property Locations", value: "property_locations" },
 ];
 
-const widthOptions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => ({ label: `${n}/12`, value: n }));
+const widthOptions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => ({
+  label: `${n}/12`,
+  value: n,
+}));
 
 const operatorOptions = [
   { label: "Equals", value: "equals" },
@@ -136,13 +139,19 @@ const loadData = async () => {
     const raw = (stepsRes.data.steps ?? []).find((s) => s.id === stepId.value);
     if (!raw) {
       toast.add({ severity: "error", summary: "Not found", detail: "Step not found.", life: 3000 });
-      router.push({ name: "admin-step-builder" });      return;
+      router.push({ name: "admin-step-builder" });
+      return;
     }
     const childRes = await commercialWizardApi.getSectionComponents(raw.id);
     step.value = { ...raw, children: childRes.data.components ?? [] };
     libraryComponents.value = libRes.data.components ?? [];
   } catch {
-    toast.add({ severity: "error", summary: "Load failed", detail: "Could not load step.", life: 4000 });
+    toast.add({
+      severity: "error",
+      summary: "Load failed",
+      detail: "Could not load step.",
+      life: 4000,
+    });
   } finally {
     loading.value = false;
   }
@@ -183,9 +192,19 @@ const linkComponent = async (comp: LibraryComponent) => {
       is_required: false,
     });
     await loadData();
-    toast.add({ severity: "success", summary: "Added", detail: `"${comp.name}" added.`, life: 2500 });
+    toast.add({
+      severity: "success",
+      summary: "Added",
+      detail: `"${comp.name}" added.`,
+      life: 2500,
+    });
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Could not add component.", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Could not add component.",
+      life: 3000,
+    });
   }
 };
 
@@ -194,9 +213,19 @@ const unlinkComponent = async (comp: RawComponent) => {
   try {
     await commercialWizardApi.unlinkComponent(step.value.id, comp.id);
     await loadData();
-    toast.add({ severity: "success", summary: "Removed", detail: `"${comp.name}" removed.`, life: 2500 });
+    toast.add({
+      severity: "success",
+      summary: "Removed",
+      detail: `"${comp.name}" removed.`,
+      life: 2500,
+    });
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Could not remove component.", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Could not remove component.",
+      life: 3000,
+    });
   }
 };
 
@@ -218,18 +247,31 @@ const toggleSectionConditional = (comp: RawComponent) => {
 };
 
 const getSectionConditional = (comp: RawComponent) => {
-  if (!comp.conditional_logic) comp.conditional_logic = { field: "", operator: "equals", value: "" };
+  if (!comp.conditional_logic)
+    comp.conditional_logic = { field: "", operator: "equals", value: "" };
   return comp.conditional_logic!;
 };
 
 const saveSectionConditional = async (comp: RawComponent) => {
   if (!step.value) return;
   try {
-    await commercialWizardApi.linkComponent(step.value.id, comp.id, { conditional_logic: comp.conditional_logic ?? null });
+    await commercialWizardApi.linkComponent(step.value.id, comp.id, {
+      conditional_logic: comp.conditional_logic ?? null,
+    });
     (comp as any)._showConditional = false;
-    toast.add({ severity: "success", summary: "Saved", detail: "Section condition saved.", life: 2500 });
+    toast.add({
+      severity: "success",
+      summary: "Saved",
+      detail: "Section condition saved.",
+      life: 2500,
+    });
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Could not save condition.", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Could not save condition.",
+      life: 3000,
+    });
   }
 };
 
@@ -239,9 +281,19 @@ const removeSectionConditional = async (comp: RawComponent) => {
     await commercialWizardApi.linkComponent(step.value.id, comp.id, { conditional_logic: null });
     comp.conditional_logic = null;
     (comp as any)._showConditional = false;
-    toast.add({ severity: "success", summary: "Removed", detail: "Section condition removed.", life: 2500 });
+    toast.add({
+      severity: "success",
+      summary: "Removed",
+      detail: "Section condition removed.",
+      life: 2500,
+    });
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Could not remove condition.", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Could not remove condition.",
+      life: 3000,
+    });
   }
 };
 
@@ -341,7 +393,12 @@ const saveComponent = async () => {
   try {
     if (componentData.value.id) {
       await commercialWizardApi.updateComponent(componentData.value.id, payload);
-      toast.add({ severity: "success", summary: "Saved", detail: "Component updated.", life: 2500 });
+      toast.add({
+        severity: "success",
+        summary: "Saved",
+        detail: "Component updated.",
+        life: 2500,
+      });
     } else {
       const res = await commercialWizardApi.createComponent(payload);
       // auto-link newly created section to this step
@@ -351,12 +408,20 @@ const saveComponent = async () => {
           is_required: false,
         });
       }
-      toast.add({ severity: "success", summary: "Created", detail: "Component created and added.", life: 2500 });
+      toast.add({
+        severity: "success",
+        summary: "Created",
+        detail: "Component created and added.",
+        life: 2500,
+      });
     }
     componentDialog.value = false;
     await loadData();
   } catch (err: unknown) {
-    const e = err as { response?: { data?: { errors?: unknown; message?: string } }; message?: string };
+    const e = err as {
+      response?: { data?: { errors?: unknown; message?: string } };
+      message?: string;
+    };
     toast.add({
       severity: "error",
       summary: "Save failed",
@@ -369,10 +434,19 @@ const saveComponent = async () => {
 // ─── Field management ─────────────────────────────────────────────────────────
 
 const addField = () => {
-  componentData.value.field_schema.fields.push({ key: "", name: "", label: "", type: "text", required: false, md: 12 } as FieldDef);
+  componentData.value.field_schema.fields.push({
+    key: "",
+    name: "",
+    label: "",
+    type: "text",
+    required: false,
+    md: 12,
+  } as FieldDef);
 };
 
-const removeField = (idx: number) => { componentData.value.field_schema.fields.splice(idx, 1); };
+const removeField = (idx: number) => {
+  componentData.value.field_schema.fields.splice(idx, 1);
+};
 const moveFieldUp = (idx: number) => {
   if (idx === 0) return;
   const arr = componentData.value.field_schema.fields;
@@ -401,7 +475,11 @@ const isLayoutOnly = (type?: string) => LAYOUT_ONLY_TYPES.includes(type ?? "");
 
 const autoFillFieldName = (field: FieldDef) => {
   if (!field.name && !isLayoutOnly(field.type)) {
-    const slug = field.label.toLowerCase().replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
+    const slug = field.label
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "_")
+      .replace(/_+/g, "_")
+      .replace(/^_|_$/g, "");
     field.name = slug;
     field.key = slug;
   }
@@ -413,7 +491,10 @@ const getFieldsBeforeIndex = (idx: number) =>
   componentData.value.field_schema.fields
     .slice(0, idx)
     .filter((f) => (f.key || f.name) && !isLayoutOnly(f.type))
-    .map((f) => { const id = f.key || f.name || ""; return { label: f.label || id, value: id }; });
+    .map((f) => {
+      const id = f.key || f.name || "";
+      return { label: f.label || id, value: id };
+    });
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 
@@ -425,12 +506,20 @@ onMounted(loadData);
     <!-- ── Page header ──────────────────────────────────────────────────────── -->
     <div class="flex items-start justify-between gap-4 shrink-0">
       <div class="flex items-center gap-3">
-        <Button icon="pi pi-arrow-left" severity="secondary" text rounded @click="router.push({ name: 'admin-step-builder' })" />
+        <Button
+          icon="pi pi-arrow-left"
+          severity="secondary"
+          text
+          rounded
+          @click="router.push({ name: 'admin-step-builder' })"
+        />
         <div>
           <h2 class="text-2xl font-bold text-surface-900 m-0">
-            {{ loading ? '…' : (step?.name ?? 'Step') }}
+            {{ loading ? "…" : (step?.name ?? "Step") }}
           </h2>
-          <p v-if="step?.description" class="text-sm text-surface-500 m-0 mt-0.5">{{ step.description }}</p>
+          <p v-if="step?.description" class="text-sm text-surface-500 m-0 mt-0.5">
+            {{ step.description }}
+          </p>
           <p v-else-if="!loading" class="text-sm text-surface-400 m-0 mt-0.5">No description</p>
         </div>
       </div>
@@ -443,8 +532,24 @@ onMounted(loadData);
           :disabled="loading"
           @click="previewMode = !previewMode"
         />
-        <Button label="Edit Step" icon="pi pi-pencil" severity="secondary" outlined size="small" :disabled="loading" @click="openStepEditDialog" />
-        <Button label="Delete" icon="pi pi-trash" severity="danger" outlined size="small" :disabled="loading" @click="deleteStepDialog = true" />
+        <Button
+          label="Edit Step"
+          icon="pi pi-pencil"
+          severity="secondary"
+          outlined
+          size="small"
+          :disabled="loading"
+          @click="openStepEditDialog"
+        />
+        <Button
+          label="Delete"
+          icon="pi pi-trash"
+          severity="danger"
+          outlined
+          size="small"
+          :disabled="loading"
+          @click="deleteStepDialog = true"
+        />
       </div>
     </div>
 
@@ -460,13 +565,19 @@ onMounted(loadData);
       <div>
         <div class="mb-3 flex items-center gap-2">
           <Tag severity="warn" value="Preview" />
-          <span class="text-xs text-surface-500">This is a live render of the step using real form components.</span>
+          <span class="text-xs text-surface-500"
+            >This is a live render of the step using real form components.</span
+          >
         </div>
         <DynamicStep
           v-if="step"
           v-model="previewData"
-          :step-config="{ id: step.id, name: step.name, ...(step.description ? { description: step.description } : {}) }"
-          :only-component-ids="step.children.map(c => c.id)"
+          :step-config="{
+            id: step.id,
+            name: step.name,
+            ...(step.description ? { description: step.description } : {}),
+          }"
+          :only-component-ids="step.children.map((c) => c.id)"
           card-wrap
         />
         <div v-else class="text-center py-10 text-surface-400 text-sm">No step data.</div>
@@ -479,18 +590,32 @@ onMounted(loadData);
       <div class="flex items-center justify-between shrink-0">
         <p class="text-sm text-surface-500 m-0">
           <span class="font-semibold text-surface-900">{{ step?.children.length ?? 0 }}</span>
-          component{{ (step?.children.length ?? 0) !== 1 ? 's' : '' }} in this step
+          component{{ (step?.children.length ?? 0) !== 1 ? "s" : "" }} in this step
         </p>
         <div class="flex items-center gap-2">
-          <Button label="Add Existing Component" icon="pi pi-book" severity="secondary" outlined size="small" @click="drawerOpen = true" />
-          <Button label="Create New Component" icon="pi pi-plus" size="small" @click="openComponentDialog()" />
+          <Button
+            label="Add Existing Component"
+            icon="pi pi-book"
+            severity="secondary"
+            outlined
+            size="small"
+            @click="drawerOpen = true"
+          />
+          <Button
+            label="Create New Component"
+            icon="pi pi-plus"
+            size="small"
+            @click="openComponentDialog()"
+          />
         </div>
       </div>
 
       <!-- Components list -->
       <div
         class="flex-1 overflow-y-auto rounded-xl border-2 border-dashed transition-colors p-3"
-        :class="isDragOver ? 'border-primary-400 bg-primary-50' : 'border-surface-200 bg-surface-50'"
+        :class="
+          isDragOver ? 'border-primary-400 bg-primary-50' : 'border-surface-200 bg-surface-50'
+        "
         @dragover="onDragOver"
         @dragleave="onDragLeave"
         @drop="onDrop"
@@ -504,7 +629,12 @@ onMounted(loadData);
           <p class="text-sm font-semibold m-0">No components yet</p>
           <p class="text-xs m-0 mt-1">
             Drag from the library, or
-            <button class="text-primary underline border-none bg-transparent cursor-pointer p-0" @click="drawerOpen = true">open the library</button>
+            <button
+              class="text-primary underline border-none bg-transparent cursor-pointer p-0"
+              @click="drawerOpen = true"
+            >
+              open the library
+            </button>
           </p>
         </div>
 
@@ -522,7 +652,9 @@ onMounted(loadData);
             class="bg-white border border-surface-200 rounded-lg shadow-sm overflow-hidden"
           >
             <div class="flex items-center gap-3 px-3 py-2.5">
-              <i class="section-drag-handle pi pi-bars text-surface-300 text-sm shrink-0 cursor-grab" />
+              <i
+                class="section-drag-handle pi pi-bars text-surface-300 text-sm shrink-0 cursor-grab"
+              />
               <i class="pi pi-file-edit text-surface-400 text-sm shrink-0" />
               <div class="flex-1 min-w-0">
                 <p class="text-sm font-semibold text-surface-900 m-0">{{ comp.name }}</p>
@@ -531,23 +663,51 @@ onMounted(loadData);
                   <template v-if="(comp as any).field_schema?.fields?.length">
                     &middot; {{ (comp as any).field_schema.fields.length }} field(s)
                   </template>
-                  <Tag v-if="comp.conditional_logic" value="Conditional" severity="warn" class="ml-1 text-[10px]" />
+                  <Tag
+                    v-if="comp.conditional_logic"
+                    value="Conditional"
+                    severity="warn"
+                    class="ml-1 text-[10px]"
+                  />
                 </p>
               </div>
               <div class="flex items-center gap-1 shrink-0">
                 <Button
                   icon="pi pi-eye"
                   :severity="comp.conditional_logic ? 'warn' : 'secondary'"
-                  text rounded size="small"
-                  v-tooltip.top="comp.conditional_logic ? 'Edit section condition' : 'Add section condition'"
+                  text
+                  rounded
+                  size="small"
+                  v-tooltip.top="
+                    comp.conditional_logic ? 'Edit section condition' : 'Add section condition'
+                  "
                   @click="toggleSectionConditional(comp)"
                 />
-                <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit component definition'" @click="openComponentDialog(comp as LibraryComponent)" />
-                <Button icon="pi pi-times" severity="danger" text rounded size="small" v-tooltip.top="'Remove from step'" @click="unlinkComponent(comp)" />
+                <Button
+                  icon="pi pi-pencil"
+                  severity="secondary"
+                  text
+                  rounded
+                  size="small"
+                  v-tooltip.top="'Edit component definition'"
+                  @click="openComponentDialog(comp as LibraryComponent)"
+                />
+                <Button
+                  icon="pi pi-times"
+                  severity="danger"
+                  text
+                  rounded
+                  size="small"
+                  v-tooltip.top="'Remove from step'"
+                  @click="unlinkComponent(comp)"
+                />
               </div>
             </div>
             <!-- Section conditional row -->
-            <div v-if="(comp as any)._showConditional" class="bg-amber-50 border-t border-amber-100 px-4 py-2">
+            <div
+              v-if="(comp as any)._showConditional"
+              class="bg-amber-50 border-t border-amber-100 px-4 py-2"
+            >
               <div class="flex items-center gap-2 flex-wrap">
                 <i class="pi pi-eye-slash text-amber-500 text-xs" />
                 <span class="text-xs font-semibold text-amber-700">Show section only when:</span>
@@ -575,8 +735,21 @@ onMounted(loadData);
                   size="small"
                   style="width: 120px"
                 />
-                <Button label="Save" icon="pi pi-check" size="small" @click="saveSectionConditional(comp)" />
-                <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Remove condition'" @click="removeSectionConditional(comp)" />
+                <Button
+                  label="Save"
+                  icon="pi pi-check"
+                  size="small"
+                  @click="saveSectionConditional(comp)"
+                />
+                <Button
+                  icon="pi pi-trash"
+                  severity="danger"
+                  text
+                  rounded
+                  size="small"
+                  v-tooltip.top="'Remove condition'"
+                  @click="removeSectionConditional(comp)"
+                />
               </div>
             </div>
           </div>
@@ -585,11 +758,23 @@ onMounted(loadData);
     </template>
 
     <!-- ── Section Library Drawer ─────────────────────────────────────────── -->
-    <Drawer v-model:visible="drawerOpen" position="right" :style="{ width: '360px' }" header="Component Library">
+    <Drawer
+      v-model:visible="drawerOpen"
+      position="right"
+      :style="{ width: '360px' }"
+      header="Component Library"
+    >
       <div class="flex flex-col gap-3 h-full">
         <div class="relative shrink-0">
-          <i class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-surface-400 text-xs z-10" />
-          <InputText v-model="searchQuery" placeholder="Search components..." class="w-full pl-8!" size="small" />
+          <i
+            class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-surface-400 text-xs z-10"
+          />
+          <InputText
+            v-model="searchQuery"
+            placeholder="Search components..."
+            class="w-full pl-8!"
+            size="small"
+          />
         </div>
 
         <div class="flex-1 overflow-y-auto space-y-2">
@@ -607,8 +792,24 @@ onMounted(loadData);
               <p class="text-xs text-surface-400 m-0 mt-0.5">{{ comp.section_type ?? "form" }}</p>
             </div>
             <div class="flex items-center gap-1 shrink-0">
-              <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit definition'" @click.stop="openComponentDialog(comp)" />
-              <Button icon="pi pi-plus-circle" severity="primary" text rounded size="small" v-tooltip.top="'Add to step'" @click.stop="linkComponent(comp)" />
+              <Button
+                icon="pi pi-pencil"
+                severity="secondary"
+                text
+                rounded
+                size="small"
+                v-tooltip.top="'Edit definition'"
+                @click.stop="openComponentDialog(comp)"
+              />
+              <Button
+                icon="pi pi-plus-circle"
+                severity="primary"
+                text
+                rounded
+                size="small"
+                v-tooltip.top="'Add to step'"
+                @click.stop="linkComponent(comp)"
+              />
             </div>
           </div>
 
@@ -618,27 +819,52 @@ onMounted(loadData);
           </div>
         </div>
 
-        <Button label="Create New Component" icon="pi pi-plus" class="w-full shrink-0" severity="secondary" outlined @click="openComponentDialog()" />
+        <Button
+          label="Create New Component"
+          icon="pi pi-plus"
+          class="w-full shrink-0"
+          severity="secondary"
+          outlined
+          @click="openComponentDialog()"
+        />
       </div>
     </Drawer>
 
     <!-- ── Edit Step Dialog ──────────────────────────────────────────────── -->
-    <Dialog v-model:visible="stepDialog" header="Edit Step" :style="{ width: '460px' }" modal :draggable="false">
+    <Dialog
+      v-model:visible="stepDialog"
+      header="Edit Step"
+      :style="{ width: '460px' }"
+      modal
+      :draggable="false"
+    >
       <div class="space-y-4 pt-2">
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Name <span class="text-red-500">*</span></label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Name <span class="text-red-500">*</span></label
+          >
           <InputText v-model="stepData.name" class="w-full" />
         </div>
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Category</label>
-          <InputText v-model="stepData.category" class="w-full" placeholder="e.g. Customer Information" />
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Category</label
+          >
+          <InputText
+            v-model="stepData.category"
+            class="w-full"
+            placeholder="e.g. Customer Information"
+          />
         </div>
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Description</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Description</label
+          >
           <Textarea v-model="stepData.description" class="w-full" rows="3" auto-resize />
         </div>
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Code (read-only)</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Code (read-only)</label
+          >
           <InputText :model-value="stepData.code" class="w-full bg-surface-50" readonly />
         </div>
       </div>
@@ -649,10 +875,17 @@ onMounted(loadData);
     </Dialog>
 
     <!-- ── Delete Confirm ────────────────────────────────────────────────── -->
-    <Dialog v-model:visible="deleteStepDialog" header="Delete Step" :style="{ width: '400px' }" modal :draggable="false">
+    <Dialog
+      v-model:visible="deleteStepDialog"
+      header="Delete Step"
+      :style="{ width: '400px' }"
+      modal
+      :draggable="false"
+    >
       <p class="text-sm text-surface-700 m-0">
-        Are you sure you want to delete <strong>{{ step?.name }}</strong>?
-        This will remove all component assignments from this step, but will not delete the components themselves.
+        Are you sure you want to delete <strong>{{ step?.name }}</strong
+        >? This will remove all component assignments from this step, but will not delete the
+        components themselves.
       </p>
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="deleteStepDialog = false" />
@@ -671,89 +904,260 @@ onMounted(loadData);
       <div class="space-y-4 pt-2">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Name <span class="text-red-500">*</span></label>
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+              >Name <span class="text-red-500">*</span></label
+            >
             <InputText v-model="componentData.name" class="w-full" placeholder="Component name" />
           </div>
           <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Code</label>
-            <InputText v-model="componentData.code" class="w-full" placeholder="auto-generated" :disabled="!!componentData.id" />
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+              >Code</label
+            >
+            <InputText
+              v-model="componentData.code"
+              class="w-full"
+              placeholder="auto-generated"
+              :disabled="!!componentData.id"
+            />
           </div>
           <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Type</label>
-            <Select v-model="componentData.section_type" :options="sectionTypes" option-label="label" option-value="value" class="w-full" />
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+              >Type</label
+            >
+            <Select
+              v-model="componentData.section_type"
+              :options="sectionTypes"
+              option-label="label"
+              option-value="value"
+              class="w-full"
+            />
           </div>
         </div>
 
         <div>
           <div class="flex items-center justify-between mb-2">
             <span class="text-sm font-semibold text-surface-700">Fields</span>
-            <Button label="Add Field" icon="pi pi-plus" size="small" severity="secondary" @click="addField" />
+            <Button
+              label="Add Field"
+              icon="pi pi-plus"
+              size="small"
+              severity="secondary"
+              @click="addField"
+            />
           </div>
 
           <div class="border rounded-lg overflow-hidden">
             <table class="w-full text-xs">
               <thead class="bg-surface-50 border-b border-surface-200">
                 <tr>
-                  <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[20%]">Label</th>
-                  <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[15%]">Name (key)</th>
-                  <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[13%]">Type</th>
-                  <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[14%]">Options (CSV)</th>
-                  <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[9%]">Width</th>
-                  <th class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[7%]">Req.</th>
-                  <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[14%]">Visibility</th>
-                  <th class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[8%]">Sort</th>
-                  <th class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[7%]"></th>
+                  <th
+                    class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[20%]"
+                  >
+                    Label
+                  </th>
+                  <th
+                    class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[15%]"
+                  >
+                    Name (key)
+                  </th>
+                  <th
+                    class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[13%]"
+                  >
+                    Type
+                  </th>
+                  <th
+                    class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[14%]"
+                  >
+                    Options (CSV)
+                  </th>
+                  <th
+                    class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[9%]"
+                  >
+                    Width
+                  </th>
+                  <th
+                    class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[7%]"
+                  >
+                    Req.
+                  </th>
+                  <th
+                    class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[14%]"
+                  >
+                    Visibility
+                  </th>
+                  <th
+                    class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[8%]"
+                  >
+                    Sort
+                  </th>
+                  <th
+                    class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[7%]"
+                  ></th>
                 </tr>
               </thead>
               <tbody>
                 <template v-for="(field, idx) in componentData.field_schema.fields" :key="idx">
                   <tr class="border-b border-surface-100 hover:bg-surface-50">
                     <td class="px-1 py-1">
-                      <InputText v-model="field.label" class="w-full text-xs!" size="small" placeholder="Label" @update:model-value="autoFillFieldName(field)" />
+                      <InputText
+                        v-model="field.label"
+                        class="w-full text-xs!"
+                        size="small"
+                        placeholder="Label"
+                        @update:model-value="autoFillFieldName(field)"
+                      />
                     </td>
                     <td class="px-1 py-1">
-                      <InputText v-model="field.name" class="w-full text-xs!" size="small" placeholder="field_name" />
+                      <InputText
+                        v-model="field.name"
+                        class="w-full text-xs!"
+                        size="small"
+                        placeholder="field_name"
+                      />
                     </td>
                     <td class="px-1 py-1">
-                      <Select v-model="field.type" :options="fieldTypes" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
+                      <Select
+                        v-model="field.type"
+                        :options="fieldTypes"
+                        option-label="label"
+                        option-value="value"
+                        class="w-full text-xs!"
+                        size="small"
+                      />
                     </td>
                     <td class="px-1 py-1">
-                      <InputText v-if="['select', 'radio'].includes(field.type)" v-model="(field as FieldDef & { optionsStr?: string }).optionsStr" class="w-full text-xs!" size="small" placeholder="Yes, No" />
+                      <InputText
+                        v-if="['select', 'radio'].includes(field.type)"
+                        v-model="(field as FieldDef & { optionsStr?: string }).optionsStr"
+                        class="w-full text-xs!"
+                        size="small"
+                        placeholder="Yes, No"
+                      />
                       <span v-else class="text-surface-300 text-xs px-1">—</span>
                     </td>
                     <td class="px-1 py-1">
-                      <Select v-model="field.md" :options="widthOptions" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
+                      <Select
+                        v-model="field.md"
+                        :options="widthOptions"
+                        option-label="label"
+                        option-value="value"
+                        class="w-full text-xs!"
+                        size="small"
+                      />
                     </td>
                     <td class="px-1 py-1 text-center">
                       <Checkbox v-model="field.required" :binary="true" />
                     </td>
                     <td class="px-1 py-1">
-                      <Tag v-if="field.conditional" value="Cond." severity="warn" class="cursor-pointer text-[10px]" @click="(field as FieldDef & { showConditions?: boolean }).showConditions = !(field as FieldDef & { showConditions?: boolean }).showConditions" />
-                      <Button v-else label="Add rule" severity="secondary" text size="small" @click="addCondition(field)" />
+                      <Tag
+                        v-if="field.conditional"
+                        value="Cond."
+                        severity="warn"
+                        class="cursor-pointer text-[10px]"
+                        @click="
+                          (field as FieldDef & { showConditions?: boolean }).showConditions = !(
+                            field as FieldDef & { showConditions?: boolean }
+                          ).showConditions
+                        "
+                      />
+                      <Button
+                        v-else
+                        label="Add rule"
+                        severity="secondary"
+                        text
+                        size="small"
+                        @click="addCondition(field)"
+                      />
                     </td>
                     <td class="px-1 py-1 text-center whitespace-nowrap">
-                      <Button icon="pi pi-chevron-up" severity="secondary" text rounded size="small" :disabled="idx === 0" @click="moveFieldUp(idx)" />
-                      <Button icon="pi pi-chevron-down" severity="secondary" text rounded size="small" :disabled="idx === componentData.field_schema.fields.length - 1" @click="moveFieldDown(idx)" />
+                      <Button
+                        icon="pi pi-chevron-up"
+                        severity="secondary"
+                        text
+                        rounded
+                        size="small"
+                        :disabled="idx === 0"
+                        @click="moveFieldUp(idx)"
+                      />
+                      <Button
+                        icon="pi pi-chevron-down"
+                        severity="secondary"
+                        text
+                        rounded
+                        size="small"
+                        :disabled="idx === componentData.field_schema.fields.length - 1"
+                        @click="moveFieldDown(idx)"
+                      />
                     </td>
                     <td class="px-1 py-1 text-center">
-                      <Button icon="pi pi-trash" severity="danger" text rounded size="small" @click="removeField(idx)" />
+                      <Button
+                        icon="pi pi-trash"
+                        severity="danger"
+                        text
+                        rounded
+                        size="small"
+                        @click="removeField(idx)"
+                      />
                     </td>
                   </tr>
-                  <tr v-if="field.conditional && (field as FieldDef & { showConditions?: boolean }).showConditions" class="bg-amber-50 border-b border-amber-100">
+                  <tr
+                    v-if="
+                      field.conditional &&
+                      (field as FieldDef & { showConditions?: boolean }).showConditions
+                    "
+                    class="bg-amber-50 border-b border-amber-100"
+                  >
                     <td colspan="9" class="px-3 py-2">
                       <div class="flex items-center gap-2 flex-wrap">
                         <i class="pi pi-eye-slash text-amber-500 text-xs" />
                         <span class="text-xs font-semibold text-amber-700">Show only when:</span>
-                        <Select v-model="field.conditional.field" :options="getFieldsBeforeIndex(idx)" option-label="label" option-value="value" placeholder="Field…" class="text-xs!" size="small" style="width: 160px" />
-                        <Select v-model="field.conditional.operator" :options="operatorOptions" option-label="label" option-value="value" class="text-xs!" size="small" style="width: 130px" />
-                        <InputText v-if="!['truthy', 'falsy'].includes(field.conditional.operator ?? '')" v-model="field.conditional.value" placeholder="e.g. Yes" class="text-xs!" size="small" style="width: 120px" />
-                        <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Remove condition'" @click="removeCondition(field)" />
+                        <Select
+                          v-model="field.conditional.field"
+                          :options="getFieldsBeforeIndex(idx)"
+                          option-label="label"
+                          option-value="value"
+                          placeholder="Field…"
+                          class="text-xs!"
+                          size="small"
+                          style="width: 160px"
+                        />
+                        <Select
+                          v-model="field.conditional.operator"
+                          :options="operatorOptions"
+                          option-label="label"
+                          option-value="value"
+                          class="text-xs!"
+                          size="small"
+                          style="width: 130px"
+                        />
+                        <InputText
+                          v-if="!['truthy', 'falsy'].includes(field.conditional.operator ?? '')"
+                          v-model="field.conditional.value"
+                          placeholder="e.g. Yes"
+                          class="text-xs!"
+                          size="small"
+                          style="width: 120px"
+                        />
+                        <Button
+                          icon="pi pi-trash"
+                          severity="danger"
+                          text
+                          rounded
+                          size="small"
+                          v-tooltip.top="'Remove condition'"
+                          @click="removeCondition(field)"
+                        />
                       </div>
                     </td>
                   </tr>
                 </template>
                 <tr v-if="componentData.field_schema.fields.length === 0">
-                  <td colspan="9" class="text-center text-surface-400 py-6 text-xs">No fields. Click "Add Field" to start.</td>
+                  <td colspan="9" class="text-center text-surface-400 py-6 text-xs">
+                    No fields. Click "Add Field" to start.
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -763,7 +1167,12 @@ onMounted(loadData);
 
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="componentDialog = false" />
-        <Button :label="componentData.id ? 'Save Changes' : 'Create Component'" icon="pi pi-check" severity="success" @click="saveComponent" />
+        <Button
+          :label="componentData.id ? 'Save Changes' : 'Create Component'"
+          icon="pi pi-check"
+          severity="success"
+          @click="saveComponent"
+        />
       </template>
     </Dialog>
   </div>

@@ -44,7 +44,9 @@
         <Card class="!shadow-sm">
           <template #content>
             <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Commission at Risk</p>
-            <p class="text-2xl font-bold text-primary m-0 mt-1">{{ fmtShort(totalAtRiskCommission) }}</p>
+            <p class="text-2xl font-bold text-primary m-0 mt-1">
+              {{ fmtShort(totalAtRiskCommission) }}
+            </p>
           </template>
         </Card>
         <Card class="!shadow-sm">
@@ -530,7 +532,7 @@ function formatCurrency(amount?: number): string {
 
 function fmtShort(amount: number | string | null | undefined): string {
   const n = Number(amount);
-  if (!isFinite(n)) return '—';
+  if (!isFinite(n)) return "—";
   if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `$${(n / 1_000).toFixed(0)}K`;
   return `$${n.toFixed(0)}`;

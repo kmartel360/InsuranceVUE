@@ -138,8 +138,8 @@
             <strong>policy_status</strong> eq active. <strong>customer_type</strong> eq
             personal/commercial. <strong>is_prospect</strong> eq true/false.
             <strong>lifecycle_status</strong> eq new/contacted/quoted/won/lost/client.
-            <strong>source</strong> eq referral/cold_call/web/walk_in/other. Marketing
-            opt-outs (do-not-solicit) are always excluded automatically.
+            <strong>source</strong> eq referral/cold_call/web/walk_in/other. Marketing opt-outs
+            (do-not-solicit) are always excluded automatically.
           </div>
         </div>
       </div>

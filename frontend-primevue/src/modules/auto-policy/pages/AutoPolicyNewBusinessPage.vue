@@ -30,32 +30,55 @@
         <!-- ── Step 1: Policy Details ───────────────────────────────────── -->
         <StepPanel value="0" class="p-0 pt-6">
           <!-- PDF import banner -->
-          <div class="flex items-center gap-3 mb-4 p-3 rounded-lg bg-surface-50 border border-surface-200">
+          <div
+            class="flex items-center gap-3 mb-4 p-3 rounded-lg bg-surface-50 border border-surface-200"
+          >
             <i class="pi pi-file-pdf text-primary text-lg" />
             <div class="flex-1">
               <p class="text-sm font-semibold text-surface-900 m-0">Import from Applied PDF</p>
-              <p class="text-xs text-surface-500 m-0">Pre-fills vehicles, drivers, coverages, insured name, and effective date</p>
+              <p class="text-xs text-surface-500 m-0">
+                Pre-fills vehicles, drivers, coverages, insured name, and effective date
+              </p>
             </div>
             <label class="cursor-pointer">
-              <Button label="Choose PDF" icon="pi pi-upload" size="small" severity="secondary" outlined as="span" />
-              <input type="file" accept=".pdf" class="hidden" :disabled="importing" @change="onImportPolicy" />
+              <Button
+                label="Choose PDF"
+                icon="pi pi-upload"
+                size="small"
+                severity="secondary"
+                outlined
+                as="span"
+              />
+              <input
+                type="file"
+                accept=".pdf"
+                class="hidden"
+                :disabled="importing"
+                @change="onImportPolicy"
+              />
             </label>
-            <ProgressSpinner v-if="importing" style="width:24px;height:24px" stroke-width="4" />
+            <ProgressSpinner v-if="importing" style="width: 24px; height: 24px" stroke-width="4" />
           </div>
 
           <Card>
             <template #content>
               <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Policy Number *</label>
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Policy Number *</label
+                  >
                   <InputText v-model="policy.policy_number" placeholder="OAP-2024-001234" fluid />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Insured Name *</label>
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Insured Name *</label
+                  >
                   <InputText v-model="policy.insured_name" placeholder="Jane Smith" fluid />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Insurer *</label>
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Insurer *</label
+                  >
                   <AutoComplete
                     v-model="selectedInsurer"
                     :suggestions="filteredInsurers"
@@ -67,12 +90,17 @@
                     @item-select="onInsurerSelect"
                     @clear="onInsurerClear"
                   />
-                  <p v-if="insurerCommissionRate != null" class="text-xs text-emerald-600 m-0 mt-0.5">
+                  <p
+                    v-if="insurerCommissionRate != null"
+                    class="text-xs text-emerald-600 m-0 mt-0.5"
+                  >
                     Commission rate: {{ (insurerCommissionRate * 100).toFixed(1) }}%
                   </p>
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Annual Premium</label>
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Annual Premium</label
+                  >
                   <InputNumber
                     v-model="policy.premium"
                     mode="currency"
@@ -83,7 +111,9 @@
                   />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date *</label>
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Effective Date *</label
+                  >
                   <DatePicker
                     :model-value="policy.start_date ? new Date(policy.start_date) : null"
                     date-format="yy-mm-dd"
@@ -93,7 +123,9 @@
                   />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Expiry Date</label>
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Expiry Date</label
+                  >
                   <DatePicker
                     :model-value="policy.expiry_date ? new Date(policy.expiry_date) : null"
                     date-format="yy-mm-dd"
@@ -103,15 +135,21 @@
                   />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Broker</label>
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Broker</label
+                  >
                   <InputText :model-value="policy.broker_name ?? ''" disabled fluid />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Branch</label>
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Branch</label
+                  >
                   <InputText :model-value="policy.broker_branch ?? ''" disabled fluid />
                 </div>
                 <div class="flex flex-col gap-1 md:col-span-2">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Notes</label
+                  >
                   <Textarea v-model="policy.notes" rows="3" fluid />
                 </div>
               </div>
@@ -188,16 +226,42 @@
             <!-- Policy summary -->
             <Card>
               <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Policy Details</span>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                  >Policy Details</span
+                >
               </template>
               <template #content>
                 <div class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-3">
-                  <div><span class="text-surface-500">Number:</span> <span class="font-semibold text-surface-900 ml-1">{{ policy.policy_number || '—' }}</span></div>
-                  <div><span class="text-surface-500">Insured:</span> <span class="font-semibold text-surface-900 ml-1">{{ policy.insured_name || '—' }}</span></div>
-                  <div><span class="text-surface-500">Insurer:</span> <span class="text-surface-700 ml-1">{{ policy.insurer_name || '—' }}</span></div>
-                  <div><span class="text-surface-500">Effective:</span> <span class="text-surface-700 ml-1">{{ policy.start_date || '—' }}</span></div>
-                  <div><span class="text-surface-500">Expiry:</span> <span class="text-surface-700 ml-1">{{ policy.expiry_date || '—' }}</span></div>
-                  <div><span class="text-surface-500">Premium:</span> <span class="font-semibold text-primary ml-1">{{ policy.premium != null ? fmtCurrency(policy.premium) : '—' }}</span></div>
+                  <div>
+                    <span class="text-surface-500">Number:</span>
+                    <span class="font-semibold text-surface-900 ml-1">{{
+                      policy.policy_number || "—"
+                    }}</span>
+                  </div>
+                  <div>
+                    <span class="text-surface-500">Insured:</span>
+                    <span class="font-semibold text-surface-900 ml-1">{{
+                      policy.insured_name || "—"
+                    }}</span>
+                  </div>
+                  <div>
+                    <span class="text-surface-500">Insurer:</span>
+                    <span class="text-surface-700 ml-1">{{ policy.insurer_name || "—" }}</span>
+                  </div>
+                  <div>
+                    <span class="text-surface-500">Effective:</span>
+                    <span class="text-surface-700 ml-1">{{ policy.start_date || "—" }}</span>
+                  </div>
+                  <div>
+                    <span class="text-surface-500">Expiry:</span>
+                    <span class="text-surface-700 ml-1">{{ policy.expiry_date || "—" }}</span>
+                  </div>
+                  <div>
+                    <span class="text-surface-500">Premium:</span>
+                    <span class="font-semibold text-primary ml-1">{{
+                      policy.premium != null ? fmtCurrency(policy.premium) : "—"
+                    }}</span>
+                  </div>
                 </div>
               </template>
             </Card>
@@ -207,18 +271,29 @@
               <template #title>
                 <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
                   Vehicles
-                  <span class="text-xs text-surface-400 font-normal ml-2">{{ vehicles.length }}</span>
+                  <span class="text-xs text-surface-400 font-normal ml-2">{{
+                    vehicles.length
+                  }}</span>
                 </span>
               </template>
               <template #content>
                 <div v-if="vehicles.length === 0" class="text-surface-400 text-sm">None added.</div>
                 <div v-else class="space-y-3">
-                  <div v-for="(v, i) in vehicles" :key="i" class="border border-surface-200 rounded-lg p-3">
-                    <p class="text-sm font-semibold text-surface-900 m-0">{{ v.year }} {{ v.make }} {{ v.model }} <span v-if="v.trim" class="font-normal text-surface-500">{{ v.trim }}</span></p>
-                    <p class="text-xs text-surface-500 m-0 mt-0.5">{{ [v.plate, v.vin].filter(Boolean).join(' · ') || 'No plate/VIN' }}</p>
+                  <div
+                    v-for="(v, i) in vehicles"
+                    :key="i"
+                    class="border border-surface-200 rounded-lg p-3"
+                  >
+                    <p class="text-sm font-semibold text-surface-900 m-0">
+                      {{ v.year }} {{ v.make }} {{ v.model }}
+                      <span v-if="v.trim" class="font-normal text-surface-500">{{ v.trim }}</span>
+                    </p>
+                    <p class="text-xs text-surface-500 m-0 mt-0.5">
+                      {{ [v.plate, v.vin].filter(Boolean).join(" · ") || "No plate/VIN" }}
+                    </p>
                     <div class="flex flex-wrap gap-1 mt-2">
                       <Tag
-                        v-for="c in v.coverages.filter(c => !c.is_waived)"
+                        v-for="c in v.coverages.filter((c) => !c.is_waived)"
                         :key="c.coverage_code"
                         :value="SHORT_LABELS[c.coverage_code] ?? c.coverage_code"
                         severity="secondary"
@@ -235,17 +310,27 @@
               <template #title>
                 <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
                   Drivers
-                  <span class="text-xs text-surface-400 font-normal ml-2">{{ drivers.length }}</span>
+                  <span class="text-xs text-surface-400 font-normal ml-2">{{
+                    drivers.length
+                  }}</span>
                 </span>
               </template>
               <template #content>
                 <div v-if="drivers.length === 0" class="text-surface-400 text-sm">None added.</div>
                 <div v-else class="grid gap-2 md:grid-cols-2">
-                  <div v-for="(d, i) in drivers" :key="i" class="flex items-start gap-2 border border-surface-200 rounded-lg p-3">
+                  <div
+                    v-for="(d, i) in drivers"
+                    :key="i"
+                    class="flex items-start gap-2 border border-surface-200 rounded-lg p-3"
+                  >
                     <i class="pi pi-user text-surface-400 mt-0.5" />
                     <div>
-                      <p class="text-sm font-semibold text-surface-900 m-0">{{ d.first_name }} {{ d.last_name }}</p>
-                      <p class="text-xs text-surface-500 m-0">{{ d.role ?? 'driver' }} · Licence {{ d.licence_class ?? '?' }}</p>
+                      <p class="text-sm font-semibold text-surface-900 m-0">
+                        {{ d.first_name }} {{ d.last_name }}
+                      </p>
+                      <p class="text-xs text-surface-500 m-0">
+                        {{ d.role ?? "driver" }} · Licence {{ d.licence_class ?? "?" }}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -377,11 +462,16 @@ async function onInsurerSelect(event: { value: InsuranceCompany }) {
   policy.value.insurance_company_id = company.id;
   insurerCommissionRate.value = null;
   try {
-    const agreements = await commissionsApi.getAgreements({ insurance_company_id: company.id, is_active: true });
+    const agreements = await commissionsApi.getAgreements({
+      insurance_company_id: company.id,
+      is_active: true,
+    });
     if (agreements?.length) {
       insurerCommissionRate.value = agreements[0].commission_rate ?? null;
     }
-  } catch { /* non-fatal */ }
+  } catch {
+    /* non-fatal */
+  }
 }
 
 function onInsurerClear() {
@@ -390,7 +480,14 @@ function onInsurerClear() {
   insurerCommissionRate.value = null;
 }
 
-const policy = ref<AutoPolicyPayload & { notes?: string | null; broker_name?: string | null; broker_branch?: string | null; insurance_company_id?: number | null }>({
+const policy = ref<
+  AutoPolicyPayload & {
+    notes?: string | null;
+    broker_name?: string | null;
+    broker_branch?: string | null;
+    insurance_company_id?: number | null;
+  }
+>({
   policy_number: "",
   insured_name: (route.query.insured_name as string) ?? "",
   insurer_name: null,
@@ -410,9 +507,16 @@ const stepIndex = computed(() => STEPS.indexOf(currentStep.value));
 const isLastStep = computed(() => currentStep.value === "4");
 
 const SHORT_LABELS: Record<string, string> = {
-  tpl: "TPL", accident_benefits: "AB", dcpd: "DCPD", uninsured: "Unins.",
-  collision: "Coll.", comprehensive: "Comp.", all_perils: "All Perils",
-  specified_perils: "Spec. Perils", loss_of_use: "LOU", opcf27: "OPCF27",
+  tpl: "TPL",
+  accident_benefits: "AB",
+  dcpd: "DCPD",
+  uninsured: "Unins.",
+  collision: "Coll.",
+  comprehensive: "Comp.",
+  all_perils: "All Perils",
+  specified_perils: "Spec. Perils",
+  loss_of_use: "LOU",
+  opcf27: "OPCF27",
 };
 
 // ─── Validation ───────────────────────────────────────────────────────────────
@@ -442,7 +546,11 @@ function toIso(d: Date): string {
 }
 
 function fmtCurrency(n: number) {
-  return new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 }).format(n);
+  return new Intl.NumberFormat("en-CA", {
+    style: "currency",
+    currency: "CAD",
+    maximumFractionDigits: 0,
+  }).format(n);
 }
 
 function addVehicle() {
@@ -489,8 +597,9 @@ async function onImportPolicy(evt: Event) {
     // Match carrier to insurance company list
     if (result.carrier) {
       const match = allInsurers.value.find(
-        (c) => c.name.toLowerCase().includes(result.carrier!.toLowerCase()) ||
-               result.carrier!.toLowerCase().includes(c.name.toLowerCase())
+        (c) =>
+          c.name.toLowerCase().includes(result.carrier!.toLowerCase()) ||
+          result.carrier!.toLowerCase().includes(c.name.toLowerCase()),
       );
       if (match) {
         selectedInsurer.value = match;
@@ -505,24 +614,28 @@ async function onImportPolicy(evt: Event) {
       vehicles.value = result.vehicles.map((v) => ({
         ...newVehicle(),
         year: v.year ?? 0,
-        make: v.make ?? '',
-        model: v.model ?? '',
+        make: v.make ?? "",
+        model: v.model ?? "",
         trim: v.trim ?? null,
         vin: v.vin ?? null,
-        use_code: (v.use_code as AutoVehicle['use_code']) ?? 'pleasure',
+        use_code: (v.use_code as AutoVehicle["use_code"]) ?? "pleasure",
         annual_km: v.annual_km ?? null,
         class_rating: v.class_rating ?? null,
         liability_star: v.liability_star ?? null,
         collision_star: v.collision_star ?? null,
         quoted_premium: v.vehicle_premium ?? null,
-        coverages: normalizeCoverages(v.coverages.length ? v.coverages.map((c) => ({
-          coverage_code: c.coverage_code,
-          limit_amount: c.limit_amount ?? null,
-          deductible: c.deductible ?? null,
-          is_waived: c.is_waived,
-          endorsements: (c.endorsements ?? []) as OpcfEndorsement[],
-          notes: c.notes ?? null,
-        })) : undefined),
+        coverages: normalizeCoverages(
+          v.coverages.length
+            ? v.coverages.map((c) => ({
+                coverage_code: c.coverage_code,
+                limit_amount: c.limit_amount ?? null,
+                deductible: c.deductible ?? null,
+                is_waived: c.is_waived,
+                endorsements: (c.endorsements ?? []) as OpcfEndorsement[],
+                notes: c.notes ?? null,
+              }))
+            : undefined,
+        ),
       }));
       if (result.vehicles[0].vehicle_premium != null && policy.value.premium == null)
         policy.value.premium = result.vehicles[0].vehicle_premium;
@@ -537,17 +650,22 @@ async function onImportPolicy(evt: Event) {
         gender: d.gender ?? null,
         marital_status: d.marital_status ?? null,
         licence_number: d.licence_number ?? null,
-        licence_province: d.licence_province ?? 'ON',
+        licence_province: d.licence_province ?? "ON",
         licence_class: d.licence_class ?? null,
         g_date: d.g_date ?? null,
         g2_date: d.g2_date ?? null,
         g1_date: d.g1_date ?? null,
-        role: (d.role as AutoDriver['role']) ?? 'occasional',
+        role: (d.role as AutoDriver["role"]) ?? "occasional",
       }));
     }
 
-    toast.add({ severity: "success", summary: "PDF imported", detail: `${result.vehicles.length} vehicle(s), ${result.drivers.length} driver(s)`, life: 4000 });
-    (evt.target as HTMLInputElement).value = '';
+    toast.add({
+      severity: "success",
+      summary: "PDF imported",
+      detail: `${result.vehicles.length} vehicle(s), ${result.drivers.length} driver(s)`,
+      life: 4000,
+    });
+    (evt.target as HTMLInputElement).value = "";
   } catch {
     toast.add({ severity: "error", summary: "Failed to parse PDF", life: 4000 });
   } finally {
@@ -563,14 +681,20 @@ async function saveAsQuote() {
   saving.value = true;
   try {
     const created = await autoApi.createFull(
-      { ...policy.value, client_customer_code: linkedCustomerCode ?? null, policy_status: "quote" } as AutoPolicyPayload,
+      {
+        ...policy.value,
+        client_customer_code: linkedCustomerCode ?? null,
+        policy_status: "quote",
+      } as AutoPolicyPayload,
       vehicles.value,
       drivers.value,
     );
     toast.add({ severity: "success", summary: "Quote saved", life: 3000 });
     router.push(`/auto-policies/${created.id}`);
   } catch (err: unknown) {
-    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to save quote.";
+    const msg =
+      (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
+      "Failed to save quote.";
     toast.add({ severity: "error", summary: msg, life: 5000 });
   } finally {
     saving.value = false;
@@ -579,7 +703,11 @@ async function saveAsQuote() {
 
 async function submit() {
   if (validationErrors.value.length) {
-    toast.add({ severity: "warn", summary: "Please fix the errors before submitting.", life: 4000 });
+    toast.add({
+      severity: "warn",
+      summary: "Please fix the errors before submitting.",
+      life: 4000,
+    });
     return;
   }
   saving.value = true;
@@ -596,7 +724,9 @@ async function submit() {
       router.push(`/auto-policies/${created.id}`);
     }
   } catch (err: unknown) {
-    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to create policy.";
+    const msg =
+      (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
+      "Failed to create policy.";
     toast.add({ severity: "error", summary: msg, life: 5000 });
   } finally {
     saving.value = false;
@@ -607,7 +737,9 @@ onMounted(async () => {
   // Load insurer list
   try {
     allInsurers.value = await insuranceCompaniesApi.list();
-  } catch { /* non-fatal */ }
+  } catch {
+    /* non-fatal */
+  }
 
   // Pre-fill broker name and branch from current user
   try {
@@ -616,8 +748,10 @@ onMounted(async () => {
     const pi = user.personal_info;
     if (pi?.full_name) policy.value.broker_name = pi.full_name;
     else if (pi?.first_name || pi?.last_name)
-      policy.value.broker_name = [pi.first_name, pi.last_name].filter(Boolean).join(' ');
+      policy.value.broker_name = [pi.first_name, pi.last_name].filter(Boolean).join(" ");
     if (user.branch_name) policy.value.broker_branch = user.branch_name;
-  } catch { /* non-fatal */ }
+  } catch {
+    /* non-fatal */
+  }
 });
 </script>

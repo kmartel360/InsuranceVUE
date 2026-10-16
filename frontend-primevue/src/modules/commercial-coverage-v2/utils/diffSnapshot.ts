@@ -65,7 +65,10 @@ function diffLocations(before: any[] | undefined, after: any[] | undefined): Dif
 }
 
 /** Client-side preview diff between two coverage snapshots (mirrors the backend's authoritative diff). */
-export function diffSnapshots(before: Record<string, any>, after: Record<string, any>): DiffEntry[] {
+export function diffSnapshots(
+  before: Record<string, any>,
+  after: Record<string, any>,
+): DiffEntry[] {
   const out: DiffEntry[] = [];
   out.push(...diffFlat("Business Profile", before.business_profile, after.business_profile));
   out.push(...diffFlat("Coverage", before.coverage_data, after.coverage_data));

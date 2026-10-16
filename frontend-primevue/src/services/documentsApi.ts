@@ -48,7 +48,10 @@ export interface MergeRequest {
 
 export const documentsApi = {
   /** List all documents for an account (optionally filtered by category/policy). */
-  list(customerCode: string, params: { category_id?: number; policy_id?: number } = {}): Promise<ClientDocument[]> {
+  list(
+    customerCode: string,
+    params: { category_id?: number; policy_id?: number } = {},
+  ): Promise<ClientDocument[]> {
     return api
       .get<{ data: ClientDocument[] }>(`/accounts/${customerCode}/documents`, { params })
       .then((r) => r.data.data ?? (r.data as unknown as ClientDocument[]));
@@ -81,11 +84,14 @@ export const documentsApi = {
   },
 
   /** Update document metadata (category, notes, policy). */
-  update(documentId: number, payload: {
-    document_category_id?: number | null;
-    notes?: string | null;
-    policy_id?: number | null;
-  }): Promise<ClientDocument> {
+  update(
+    documentId: number,
+    payload: {
+      document_category_id?: number | null;
+      notes?: string | null;
+      policy_id?: number | null;
+    },
+  ): Promise<ClientDocument> {
     return api
       .put<{ document: ClientDocument }>(`/documents/${documentId}`, payload)
       .then((r) => r.data.document ?? (r.data as unknown as ClientDocument));
@@ -94,7 +100,9 @@ export const documentsApi = {
   /** Reassign a document to a different policy (or general folder if null). */
   reassign(documentId: number, policyId: number | null): Promise<ClientDocument> {
     return api
-      .post<{ document: ClientDocument }>(`/documents/${documentId}/reassign`, { policy_id: policyId })
+      .post<{ document: ClientDocument }>(`/documents/${documentId}/reassign`, {
+        policy_id: policyId,
+      })
       .then((r) => r.data.document ?? (r.data as unknown as ClientDocument));
   },
 

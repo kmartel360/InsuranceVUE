@@ -61,7 +61,10 @@
               binary
               @update:modelValue="toggleOption(opt.value, $event)"
             />
-            <label :for="`field-${fieldKey}-${opt.value}`" class="text-sm text-surface-700 cursor-pointer">
+            <label
+              :for="`field-${fieldKey}-${opt.value}`"
+              class="text-sm text-surface-700 cursor-pointer"
+            >
               {{ opt.label }}
             </label>
           </div>
@@ -97,7 +100,10 @@
             :disabled="(field as any).readonly"
             @update:modelValue="emit('update:value', $event)"
           />
-          <label :for="`field-${fieldKey}-${opt.value}`" class="text-sm text-surface-700 cursor-pointer">
+          <label
+            :for="`field-${fieldKey}-${opt.value}`"
+            class="text-sm text-surface-700 cursor-pointer"
+          >
             {{ opt.label }}
           </label>
         </div>
@@ -109,7 +115,10 @@
   <!-- Select / Dropdown -->
   <template v-else-if="field.type === 'select'">
     <div class="flex flex-col gap-1">
-      <label :for="`field-${fieldKey}`" class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
+      <label
+        :for="`field-${fieldKey}`"
+        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+      >
         <span v-html="field.label" /><span v-if="required" class="text-red-500 ml-0.5">*</span>
       </label>
       <Select
@@ -130,7 +139,10 @@
   <!-- Textarea -->
   <template v-else-if="field.type === 'textarea'">
     <div class="flex flex-col gap-1">
-      <label :for="`field-${fieldKey}`" class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
+      <label
+        :for="`field-${fieldKey}`"
+        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+      >
         <span v-html="field.label" /><span v-if="required" class="text-red-500 ml-0.5">*</span>
       </label>
       <Textarea
@@ -149,7 +161,10 @@
   <!-- Date -->
   <template v-else-if="field.type === 'date'">
     <div class="flex flex-col gap-1">
-      <label :for="`field-${fieldKey}`" class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
+      <label
+        :for="`field-${fieldKey}`"
+        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+      >
         <span v-html="field.label" /><span v-if="required" class="text-red-500 ml-0.5">*</span>
       </label>
       <DatePicker
@@ -169,7 +184,10 @@
   <!-- Number / Currency -->
   <template v-else-if="field.type === 'number' || field.type === 'currency'">
     <div class="flex flex-col gap-1">
-      <label :for="`field-${fieldKey}`" class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
+      <label
+        :for="`field-${fieldKey}`"
+        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+      >
         <span v-html="field.label" /><span v-if="required" class="text-red-500 ml-0.5">*</span>
       </label>
       <InputNumber
@@ -196,7 +214,9 @@
       <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
         <span v-html="field.label" />
       </label>
-      <div class="flex items-center h-9 px-3 bg-surface-100 border border-surface-200 rounded-md text-sm font-semibold text-primary">
+      <div
+        class="flex items-center h-9 px-3 bg-surface-100 border border-surface-200 rounded-md text-sm font-semibold text-primary"
+      >
         {{ calcDisplay }}
       </div>
       <p v-if="hint" class="text-xs text-surface-500 mt-0.5 m-0">{{ hint }}</p>
@@ -212,8 +232,15 @@
   <template v-else-if="field.type === 'divider'">
     <div class="flex items-center gap-3 py-1">
       <hr class="flex-1 m-0" :class="dividerDefaultClass" :style="dividerStyle" />
-      <span v-if="field.label" class="text-xs text-surface-400 shrink-0 select-none">{{ field.label }}</span>
-      <hr v-if="field.label" class="flex-1 m-0" :class="dividerDefaultClass" :style="dividerStyle" />
+      <span v-if="field.label" class="text-xs text-surface-400 shrink-0 select-none">{{
+        field.label
+      }}</span>
+      <hr
+        v-if="field.label"
+        class="flex-1 m-0"
+        :class="dividerDefaultClass"
+        :style="dividerStyle"
+      />
     </div>
   </template>
 
@@ -227,7 +254,10 @@
   <!-- Text / Email / Tel / Password — default catch-all -->
   <template v-else>
     <div class="flex flex-col gap-1">
-      <label :for="`field-${fieldKey}`" class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
+      <label
+        :for="`field-${fieldKey}`"
+        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+      >
         <span v-html="field.label" /><span v-if="required" class="text-red-500 ml-0.5">*</span>
       </label>
       <!-- Masked input (phone / postal) -->
@@ -238,7 +268,9 @@
             :id="`field-${fieldKey}`"
             :modelValue="value"
             :mask="(field as any).mask === 'phone' ? '(999) 999-9999' : 'a9a 9a9'"
-            :placeholder="field.placeholder ?? ((field as any).mask === 'phone' ? '(999) 999-9999' : 'A9A 9A9')"
+            :placeholder="
+              field.placeholder ?? ((field as any).mask === 'phone' ? '(999) 999-9999' : 'A9A 9A9')
+            "
             :disabled="(field as any).readonly"
             class="w-full"
             @update:modelValue="emit('update:value', $event)"
@@ -250,7 +282,9 @@
           :id="`field-${fieldKey}`"
           :modelValue="value"
           :mask="(field as any).mask === 'phone' ? '(999) 999-9999' : 'a9a 9a9'"
-          :placeholder="field.placeholder ?? ((field as any).mask === 'phone' ? '(999) 999-9999' : 'A9A 9A9')"
+          :placeholder="
+            field.placeholder ?? ((field as any).mask === 'phone' ? '(999) 999-9999' : 'A9A 9A9')
+          "
           :disabled="(field as any).readonly"
           class="w-full"
           @update:modelValue="emit('update:value', $event)"

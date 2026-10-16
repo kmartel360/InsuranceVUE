@@ -29,7 +29,9 @@ export function useFormComponentSchema(id: number): {
   loading: Ref<boolean>;
   error: Ref<string | null>;
 } {
-  const schema = ref<FormComponent["field_schema"] | null>(null) as Ref<FormComponent["field_schema"] | null>;
+  const schema = ref<FormComponent["field_schema"] | null>(null) as Ref<
+    FormComponent["field_schema"] | null
+  >;
   const loading = ref(true);
   const error = ref<string | null>(null);
 

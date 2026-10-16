@@ -13,7 +13,12 @@ import { useTabStore } from "@/stores/tabs";
 import { formatDate, formatCurrency } from "@/utils/formatters";
 import { autoApi } from "@/services/autoApi";
 
-const props = defineProps<{ quotes: Policy[]; customerCode: string; client?: Client; accountMembers?: AccountMember[] }>();
+const props = defineProps<{
+  quotes: Policy[];
+  customerCode: string;
+  client?: Client;
+  accountMembers?: AccountMember[];
+}>();
 const emit = defineEmits<{ reload: [switchTo?: string] }>();
 const toast = useToast();
 const router = useRouter();
@@ -60,11 +65,16 @@ async function onCoverage(q: Policy) {
       try {
         const fresh = await policiesApi.get(q.id);
         autoId = fresh.auto_policy_id ?? null;
-      } catch { /* fall through */ }
+      } catch {
+        /* fall through */
+      }
     }
     if (autoId) {
       tabStore.pendingNewTab = true;
-      router.push({ path: `/auto-policies/${autoId}`, query: { returnTo: router.currentRoute.value.fullPath } });
+      router.push({
+        path: `/auto-policies/${autoId}`,
+        query: { returnTo: router.currentRoute.value.fullPath },
+      });
       return;
     }
     // No AutoPolicy linked yet — convert the legacy policy on-demand (imports any
@@ -72,12 +82,17 @@ async function onCoverage(q: Policy) {
     try {
       const autoPolicy = await autoApi.convertLegacy(q.id);
       tabStore.pendingNewTab = true;
-      router.push({ path: `/auto-policies/${autoPolicy.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
+      router.push({
+        path: `/auto-policies/${autoPolicy.id}`,
+        query: { returnTo: router.currentRoute.value.fullPath },
+      });
     } catch (err: any) {
       toast.add({
         severity: "error",
         summary: "Could not open coverage",
-        detail: err?.response?.data?.message ?? "Failed to set up the Auto Policy module for this policy.",
+        detail:
+          err?.response?.data?.message ??
+          "Failed to set up the Auto Policy module for this policy.",
         life: 5000,
       });
     }
@@ -92,7 +107,10 @@ async function onCoverage(q: Policy) {
     lobName.includes("property");
   if (isHome) {
     tabStore.pendingNewTab = true;
-    router.push({ path: `/home-policy/${q.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
+    router.push({
+      path: `/home-policy/${q.id}`,
+      query: { returnTo: router.currentRoute.value.fullPath },
+    });
     return;
   }
   // Everything else (commercial LOBs and any unmatched LOB) goes to the v2

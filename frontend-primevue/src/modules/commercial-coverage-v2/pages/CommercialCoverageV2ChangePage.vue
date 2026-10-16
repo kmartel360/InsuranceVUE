@@ -30,7 +30,10 @@
               </template>
             </Card>
 
-            <div v-if="wizardSteps.length === 0" class="text-center py-10 text-surface-400 text-sm border border-dashed border-surface-200 rounded-lg">
+            <div
+              v-if="wizardSteps.length === 0"
+              class="text-center py-10 text-surface-400 text-sm border border-dashed border-surface-200 rounded-lg"
+            >
               No coverage sections configured for this application type.
             </div>
 
@@ -41,7 +44,11 @@
                 </Tab>
               </TabList>
               <TabPanels>
-                <TabPanel v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
+                <TabPanel
+                  v-for="(step, idx) in wizardSteps"
+                  :key="step.step_id"
+                  :value="String(idx)"
+                >
                   <div class="pt-2">
                     <DynamicStep
                       :step-config="stepConfigs[idx]"
@@ -69,7 +76,12 @@
     </PageLoadState>
 
     <!-- Commit dialog -->
-    <Dialog v-model:visible="showCommitDialog" header="Commit Change" :style="{ width: '480px' }" modal>
+    <Dialog
+      v-model:visible="showCommitDialog"
+      header="Commit Change"
+      :style="{ width: '480px' }"
+      modal
+    >
       <div class="space-y-4 pt-1">
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
@@ -83,7 +95,9 @@
           />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Notes</label
+          >
           <Textarea v-model="notes" rows="2" class="w-full" placeholder="Describe the change…" />
         </div>
         <div class="flex items-center gap-2">

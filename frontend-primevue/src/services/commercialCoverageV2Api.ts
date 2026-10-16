@@ -138,9 +138,7 @@ async function getCoverage(id: number): Promise<CommercialPolicyCoverageV2> {
   return data.data;
 }
 
-async function getCoverageByPolicy(
-  policyId: number,
-): Promise<CommercialPolicyCoverageV2 | null> {
+async function getCoverageByPolicy(policyId: number): Promise<CommercialPolicyCoverageV2 | null> {
   const { data } = await api.get(`/commercial-coverage-v2/by-policy/${policyId}`);
   return data.data;
 }

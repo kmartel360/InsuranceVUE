@@ -92,7 +92,12 @@ function deleteDocument(d: ClientDocument) {
     accept: async () => {
       try {
         await documentsApi.delete(d.id);
-        toast.add({ severity: "success", summary: "Deleted", detail: "Document deleted", life: 3000 });
+        toast.add({
+          severity: "success",
+          summary: "Deleted",
+          detail: "Document deleted",
+          life: 3000,
+        });
         await load();
       } catch {
         toast.add({ severity: "error", summary: "Error", detail: "Delete failed", life: 3000 });

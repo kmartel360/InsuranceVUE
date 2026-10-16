@@ -7,14 +7,27 @@
   <div v-else-if="!template" class="text-center py-20 text-surface-400">
     <i class="pi pi-exclamation-circle text-4xl mb-3 block" />
     <p class="text-sm m-0">Template not found.</p>
-    <Button label="Back to Templates" size="small" severity="secondary" class="mt-4" @click="goBack" />
+    <Button
+      label="Back to Templates"
+      size="small"
+      severity="secondary"
+      class="mt-4"
+      @click="goBack"
+    />
   </div>
 
   <div v-else class="space-y-5">
     <!-- Page header -->
     <div class="flex items-start justify-between gap-4 flex-wrap">
       <div class="flex items-center gap-3 min-w-0">
-        <Button icon="pi pi-arrow-left" text rounded severity="secondary" size="small" @click="goBack" />
+        <Button
+          icon="pi pi-arrow-left"
+          text
+          rounded
+          severity="secondary"
+          size="small"
+          @click="goBack"
+        />
         <div class="min-w-0">
           <h2 class="text-2xl font-bold text-surface-900 m-0 truncate">{{ template.name }}</h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
@@ -26,7 +39,13 @@
         </div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <Button label="Back to Templates" severity="secondary" outlined size="small" @click="goBack" />
+        <Button
+          label="Back to Templates"
+          severity="secondary"
+          outlined
+          size="small"
+          @click="goBack"
+        />
         <Button
           label="Save Mappings"
           icon="pi pi-check"
@@ -37,7 +56,9 @@
       </div>
     </div>
 
-    <Message v-if="error" severity="error" :closable="true" @close="error = ''">{{ error }}</Message>
+    <Message v-if="error" severity="error" :closable="true" @close="error = ''">{{
+      error
+    }}</Message>
 
     <!-- Unmapped variables — informational only, no longer blocks saving -->
     <div
@@ -46,7 +67,9 @@
     >
       <div class="flex items-center justify-between mb-2 gap-3">
         <p class="text-xs font-semibold text-amber-700 uppercase tracking-wider m-0 shrink-0">
-          {{ unmappedVariables.length }} unmapped variable{{ unmappedVariables.length > 1 ? "s" : "" }}
+          {{ unmappedVariables.length }} unmapped variable{{
+            unmappedVariables.length > 1 ? "s" : ""
+          }}
           — you can save now and finish mapping later
         </p>
         <Button
@@ -81,7 +104,10 @@
           :allow-empty="false"
         />
       </div>
-      <p v-if="unmappedFilter && filteredUnmappedVariables.length === 0" class="text-xs text-surface-400 mb-2">
+      <p
+        v-if="unmappedFilter && filteredUnmappedVariables.length === 0"
+        class="text-xs text-surface-400 mb-2"
+      >
         No unmapped variables match "{{ unmappedFilter }}".
       </p>
       <div class="flex flex-wrap gap-1.5">
@@ -122,7 +148,10 @@
         </span>
       </div>
     </div>
-    <div v-else-if="ignoredVariables.size > 0" class="text-xs text-surface-400 flex items-center gap-1.5">
+    <div
+      v-else-if="ignoredVariables.size > 0"
+      class="text-xs text-surface-400 flex items-center gap-1.5"
+    >
       <i class="pi pi-check-circle text-emerald-500" />
       All variables mapped or ignored ({{ ignoredVariables.size }} ignored this session).
     </div>
@@ -151,7 +180,6 @@
         </div>
       </div>
     </Popover>
-
 
     <!-- Tabs -->
     <Tabs v-model:value="activeTab">
@@ -183,7 +211,10 @@
               />
             </div>
 
-            <div v-if="databaseFields.length === 0" class="text-center py-10 text-surface-400 text-sm">
+            <div
+              v-if="databaseFields.length === 0"
+              class="text-center py-10 text-surface-400 text-sm"
+            >
               <i class="pi pi-database text-3xl mb-3 block opacity-40" />
               No database field mappings. Click "Add Field" to get started.
             </div>
@@ -205,7 +236,8 @@
                 >
                   <span class="text-[10px] font-semibold text-amber-700 uppercase tracking-wider">
                     <i class="pi pi-sparkles mr-1" />Suggested match ·
-                    {{ Math.round(suggestedVariables[field.variable_name] * 100) }}% confidence — review before saving
+                    {{ Math.round(suggestedVariables[field.variable_name] * 100) }}% confidence —
+                    review before saving
                   </span>
                   <Button
                     label="Confirm"
@@ -217,7 +249,8 @@
                 </div>
                 <div class="grid grid-cols-12 gap-2 items-end">
                   <div class="col-span-12 sm:col-span-4">
-                    <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
+                    <label
+                      class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
                       >Variable Name</label
                     >
                     <InputText
@@ -228,7 +261,8 @@
                     />
                   </div>
                   <div class="col-span-12 sm:col-span-3">
-                    <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
+                    <label
+                      class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
                       >Source Table</label
                     >
                     <Select
@@ -245,7 +279,10 @@
                       @change="onTableSelected(idx)"
                     >
                       <template #optiongroup="{ option }">
-                        <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">{{ option.label }}</span>
+                        <span
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                          >{{ option.label }}</span
+                        >
                       </template>
                       <template #option="{ option }">
                         <span class="block truncate" :title="option.label">{{ option.label }}</span>
@@ -253,7 +290,8 @@
                     </Select>
                   </div>
                   <div class="col-span-12 sm:col-span-4">
-                    <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
+                    <label
+                      class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
                       >Source Field</label
                     >
                     <Select
@@ -261,8 +299,12 @@
                       :options="fieldOptionsFor(field.source_table)"
                       option-label="label"
                       option-value="name"
-                      :option-group-label="fieldsHaveCategories(field.source_table) ? 'label' : undefined"
-                      :option-group-children="fieldsHaveCategories(field.source_table) ? 'items' : undefined"
+                      :option-group-label="
+                        fieldsHaveCategories(field.source_table) ? 'label' : undefined
+                      "
+                      :option-group-children="
+                        fieldsHaveCategories(field.source_table) ? 'items' : undefined
+                      "
                       placeholder="Select field..."
                       class="w-full"
                       panel-class="max-w-[min(26rem,90vw)]"
@@ -273,8 +315,14 @@
                       filter-placeholder="Search fields..."
                       filter-by="label"
                     >
-                      <template v-if="fieldsHaveCategories(field.source_table)" #optiongroup="{ option }">
-                        <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">{{ option.label }}</span>
+                      <template
+                        v-if="fieldsHaveCategories(field.source_table)"
+                        #optiongroup="{ option }"
+                      >
+                        <span
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                          >{{ option.label }}</span
+                        >
                       </template>
                       <template #option="{ option }">
                         <span class="block truncate" :title="option.label">{{ option.label }}</span>
@@ -282,7 +330,14 @@
                     </Select>
                   </div>
                   <div class="col-span-12 sm:col-span-1 flex justify-end sm:justify-center pb-0.5">
-                    <Button icon="pi pi-trash" severity="danger" text rounded size="small" @click="removeDatabaseField(idx)" />
+                    <Button
+                      icon="pi pi-trash"
+                      severity="danger"
+                      text
+                      rounded
+                      size="small"
+                      @click="removeDatabaseField(idx)"
+                    />
                   </div>
                 </div>
               </div>
@@ -306,7 +361,10 @@
               />
             </div>
 
-            <div v-if="customFields.length === 0" class="text-center py-10 text-surface-400 text-sm">
+            <div
+              v-if="customFields.length === 0"
+              class="text-center py-10 text-surface-400 text-sm"
+            >
               <i class="pi pi-pencil text-3xl mb-3 block opacity-40" />
               No custom fields. Click "Add Field" to create one.
             </div>
@@ -319,19 +377,32 @@
               >
                 <div class="grid grid-cols-12 gap-2 items-end">
                   <div class="col-span-12 sm:col-span-3">
-                    <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
+                    <label
+                      class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
                       >Variable Name</label
                     >
-                    <InputText v-model="field.name" placeholder="e.g., broker_name" class="w-full" size="small" />
+                    <InputText
+                      v-model="field.name"
+                      placeholder="e.g., broker_name"
+                      class="w-full"
+                      size="small"
+                    />
                   </div>
                   <div class="col-span-12 sm:col-span-3">
-                    <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
+                    <label
+                      class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
                       >Display Label</label
                     >
-                    <InputText v-model="field.label" placeholder="e.g., Broker Name" class="w-full" size="small" />
+                    <InputText
+                      v-model="field.label"
+                      placeholder="e.g., Broker Name"
+                      class="w-full"
+                      size="small"
+                    />
                   </div>
                   <div class="col-span-12 sm:col-span-2">
-                    <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
+                    <label
+                      class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
                       >Type</label
                     >
                     <Select
@@ -344,12 +415,19 @@
                     />
                   </div>
                   <div class="col-span-12 sm:col-span-3">
-                    <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
+                    <label
+                      class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
                       >Default Value</label
                     >
                     <div v-if="field.field_type === 'checkbox'" class="flex items-center gap-2 h-8">
-                      <Checkbox v-model="field.default_value" :binary="true" :inputId="`fm-cf-default-${idx}`" />
-                      <label :for="`fm-cf-default-${idx}`" class="text-sm text-surface-700">Default checked</label>
+                      <Checkbox
+                        v-model="field.default_value"
+                        :binary="true"
+                        :inputId="`fm-cf-default-${idx}`"
+                      />
+                      <label :for="`fm-cf-default-${idx}`" class="text-sm text-surface-700"
+                        >Default checked</label
+                      >
                     </div>
                     <Select
                       v-else-if="field.field_type === 'radio'"
@@ -370,22 +448,58 @@
                     />
                   </div>
                   <div class="col-span-12 sm:col-span-1 flex justify-end sm:justify-center pb-0.5">
-                    <Button icon="pi pi-trash" severity="danger" text rounded size="small" @click="removeCustomField(idx)" />
+                    <Button
+                      icon="pi pi-trash"
+                      severity="danger"
+                      text
+                      rounded
+                      size="small"
+                      @click="removeCustomField(idx)"
+                    />
                   </div>
                 </div>
 
-                <div v-if="field.field_type === 'radio'" class="mt-2.5 pt-2.5 border-t border-surface-200">
+                <div
+                  v-if="field.field_type === 'radio'"
+                  class="mt-2.5 pt-2.5 border-t border-surface-200"
+                >
                   <div class="flex items-center justify-between mb-2">
-                    <span class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider">Radio Options</span>
-                    <Button label="Add Option" icon="pi pi-plus" size="small" severity="secondary" text @click="addRadioOption(idx)" />
+                    <span
+                      class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider"
+                      >Radio Options</span
+                    >
+                    <Button
+                      label="Add Option"
+                      icon="pi pi-plus"
+                      size="small"
+                      severity="secondary"
+                      text
+                      @click="addRadioOption(idx)"
+                    />
                   </div>
                   <div v-if="!field.options?.length" class="text-xs text-surface-400 italic">
                     No options yet — click "Add Option"
                   </div>
                   <div class="flex flex-wrap gap-2">
-                    <div v-for="(_opt, oi) in field.options" :key="oi" class="flex items-center gap-1">
-                      <InputText v-model="field.options![oi]" :placeholder="`Option ${oi + 1}`" size="small" class="w-28" />
-                      <Button icon="pi pi-times" severity="danger" text rounded size="small" @click="removeRadioOption(idx, oi)" />
+                    <div
+                      v-for="(_opt, oi) in field.options"
+                      :key="oi"
+                      class="flex items-center gap-1"
+                    >
+                      <InputText
+                        v-model="field.options![oi]"
+                        :placeholder="`Option ${oi + 1}`"
+                        size="small"
+                        class="w-28"
+                      />
+                      <Button
+                        icon="pi pi-times"
+                        severity="danger"
+                        text
+                        rounded
+                        size="small"
+                        @click="removeRadioOption(idx, oi)"
+                      />
                     </div>
                   </div>
                 </div>
@@ -403,19 +517,31 @@
         class="w-full flex items-center justify-between px-4 py-2.5 bg-surface-50 hover:bg-surface-100 transition-colors"
         @click="showTestGenerate = !showTestGenerate"
       >
-        <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Test Generate (validate mappings before saving)</span>
-        <i :class="showTestGenerate ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" class="text-surface-400" />
+        <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Test Generate (validate mappings before saving)</span
+        >
+        <i
+          :class="showTestGenerate ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
+          class="text-surface-400"
+        />
       </button>
       <div v-if="showTestGenerate" class="p-4 space-y-3">
-        <Message v-if="testError" severity="error" :closable="true" @close="testError = ''">{{ testError }}</Message>
+        <Message v-if="testError" severity="error" :closable="true" @close="testError = ''">{{
+          testError
+        }}</Message>
         <Message v-if="testResult" severity="success" :closable="true" @close="testResult = null">
           Test document generated.
-          <a href="#" class="font-semibold underline" @click.prevent="downloadTestResult">Download {{ testResult.filename }}</a>
+          <a href="#" class="font-semibold underline" @click.prevent="downloadTestResult"
+            >Download {{ testResult.filename }}</a
+          >
         </Message>
 
         <div class="flex gap-3">
           <div class="flex-1">
-            <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Test Client</label>
+            <label
+              class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+              >Test Client</label
+            >
             <AutoComplete
               v-model="testClientSearch"
               :suggestions="testClientSuggestions"
@@ -429,7 +555,10 @@
             />
           </div>
           <div v-if="template?.requires_policy" class="flex-1">
-            <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Test Policy</label>
+            <label
+              class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+              >Test Policy</label
+            >
             <Select
               v-model="testPolicyId"
               :options="testPolicyOptions"
@@ -448,13 +577,19 @@
           <p class="text-xs text-surface-400 m-0">Custom field values for this test:</p>
           <div class="grid grid-cols-2 gap-3">
             <div v-for="f in customFields.filter((f) => f.name)" :key="f.name">
-              <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1">{{
-                f.label || f.name
-              }}</label>
+              <label
+                class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
+                >{{ f.label || f.name }}</label
+              >
               <div v-if="f.field_type === 'checkbox'" class="flex items-center h-8">
                 <Checkbox v-model="testCustomValues[f.name]" :binary="true" />
               </div>
-              <InputText v-else v-model="testCustomValues[f.name] as string" class="w-full" size="small" />
+              <InputText
+                v-else
+                v-model="testCustomValues[f.name] as string"
+                class="w-full"
+                size="small"
+              />
             </div>
           </div>
         </template>
@@ -480,16 +615,22 @@
         <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
           >Loop Variables (for repeating tables — vehicles, drivers, commercial repeaters)</span
         >
-        <i :class="showLoopVariables ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" class="text-surface-400" />
+        <i
+          :class="showLoopVariables ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
+          class="text-surface-400"
+        />
       </button>
       <div v-if="showLoopVariables" class="p-4 space-y-4">
         <p v-pre class="text-sm text-surface-500 m-0">
-          These aren't scalar field mappings above — they're raw lists available in every policy-linked docx
-          template. Type the loop directly into the Word table using docxtpl's row-repeating syntax, e.g.
-          <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{%tr for v in vehicles %}</code> in the first
-          row of a table, referencing <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{{ v.year_make_model }}</code>
-          in cells, then <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{%tr endfor %}</code> in the last row.
-          Works for any number of rows — no fixed slot limit.
+          These aren't scalar field mappings above — they're raw lists available in every
+          policy-linked docx template. Type the loop directly into the Word table using docxtpl's
+          row-repeating syntax, e.g.
+          <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{%tr for v in vehicles %}</code>
+          in the first row of a table, referencing
+          <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{{ v.year_make_model }}</code> in
+          cells, then
+          <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{%tr endfor %}</code> in the last
+          row. Works for any number of rows — no fixed slot limit.
         </p>
 
         <template v-for="(group, gi) in LOOP_VARIABLE_GROUPS" :key="group.name">
@@ -500,7 +641,9 @@
             {{ group.section }}
           </p>
           <div>
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1.5">{{ group.name }}[] fields</p>
+            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1.5">
+              {{ group.name }}[] fields
+            </p>
             <div class="flex flex-wrap gap-1.5">
               <span
                 v-for="f in group.fields"
@@ -610,7 +753,9 @@ const unmappedFilter = ref("");
 const unmappedSortMode = ref<"document" | "alphabetical">("document");
 const filteredUnmappedVariables = computed(() => {
   const q = unmappedFilter.value.trim().toLowerCase();
-  const list = q ? unmappedVariables.value.filter((v) => v.toLowerCase().includes(q)) : unmappedVariables.value;
+  const list = q
+    ? unmappedVariables.value.filter((v) => v.toLowerCase().includes(q))
+    : unmappedVariables.value;
   return unmappedSortMode.value === "alphabetical" ? [...list].sort() : list;
 });
 const databaseFields = ref<DatabaseFieldMapping[]>([]);
@@ -652,7 +797,10 @@ async function loadData(id: number) {
   loading.value = true;
   error.value = "";
   try {
-    const [tpl, tables] = await Promise.all([templateApi.get(id), templateApi.getAvailableTables(id)]);
+    const [tpl, tables] = await Promise.all([
+      templateApi.get(id),
+      templateApi.getAvailableTables(id),
+    ]);
     template.value = tpl;
     availableTables.value = tables;
 
@@ -660,7 +808,9 @@ async function loadData(id: number) {
     databaseFields.value = fm?.database_fields?.map((f) => ({ ...f })) ?? [];
     customFields.value = fm?.custom_fields?.map((f) => ({ label: "", options: [], ...f })) ?? [];
 
-    const uniqueTables = [...new Set(databaseFields.value.map((f) => f.source_table).filter(Boolean))];
+    const uniqueTables = [
+      ...new Set(databaseFields.value.map((f) => f.source_table).filter(Boolean)),
+    ];
     await Promise.all(uniqueTables.map(loadTableFields));
 
     recomputeUnmapped();
@@ -718,20 +868,33 @@ async function suggestAllMappings() {
   try {
     let bestByVariable: Record<string, MatchCandidate[]>;
     try {
-      bestByVariable = await suggestFieldMatchesRemote(unmappedVariables.value, 1, templateId.value);
+      bestByVariable = await suggestFieldMatchesRemote(
+        unmappedVariables.value,
+        1,
+        templateId.value,
+      );
     } catch {
       // Backend unavailable — fall back to the local bigram matcher
       await preloadAllTableFields();
       bestByVariable = {};
       for (const variable of unmappedVariables.value) {
-        bestByVariable[variable] = suggestFieldMatches(variable, availableTables.value, tableFieldsCache.value, 1);
+        bestByVariable[variable] = suggestFieldMatches(
+          variable,
+          availableTables.value,
+          tableFieldsCache.value,
+          1,
+        );
       }
     }
     let appliedCount = 0;
     for (const variable of unmappedVariables.value) {
       const [best] = bestByVariable[variable] ?? [];
       if (best && best.score >= SUGGESTION_THRESHOLD) {
-        databaseFields.value.push({ variable_name: variable, source_table: best.table, source_field: best.field });
+        databaseFields.value.push({
+          variable_name: variable,
+          source_table: best.table,
+          source_field: best.field,
+        });
         suggestedVariables.value = { ...suggestedVariables.value, [variable]: best.score };
         appliedCount++;
       }
@@ -763,7 +926,12 @@ async function openSuggestPopover(event: Event, variableName: string) {
     } catch {
       // Backend unavailable — fall back to the local bigram matcher
       await preloadAllTableFields();
-      popoverCandidates.value = suggestFieldMatches(variableName, availableTables.value, tableFieldsCache.value, 3);
+      popoverCandidates.value = suggestFieldMatches(
+        variableName,
+        availableTables.value,
+        tableFieldsCache.value,
+        3,
+      );
     }
   } finally {
     suggestingPopover.value = false;
@@ -772,7 +940,11 @@ async function openSuggestPopover(event: Event, variableName: string) {
 
 function acceptSuggestion(candidate: MatchCandidate) {
   const variableName = suggestPopoverVariable.value;
-  databaseFields.value.push({ variable_name: variableName, source_table: candidate.table, source_field: candidate.field });
+  databaseFields.value.push({
+    variable_name: variableName,
+    source_table: candidate.table,
+    source_field: candidate.field,
+  });
   suggestedVariables.value = { ...suggestedVariables.value, [variableName]: candidate.score };
   activeTab.value = "database";
   recomputeUnmapped();
@@ -824,7 +996,12 @@ async function handleSave() {
       custom_fields: customFields.value,
     });
     template.value = updated;
-    toast.add({ severity: "success", summary: "Saved", detail: "Field mappings saved", life: 3000 });
+    toast.add({
+      severity: "success",
+      summary: "Saved",
+      detail: "Field mappings saved",
+      life: 3000,
+    });
   } catch (e: any) {
     error.value = e?.response?.data?.message ?? e?.message ?? "Failed to save mappings";
   } finally {
@@ -838,95 +1015,96 @@ const showLoopVariables = ref(false);
 
 // Mirrors app/utils/documents/field_resolver.py's build_context() loop-variable
 // injection (vehicles/drivers + CPC_REPEATER_SOURCES) — keep in sync if either changes.
-const LOOP_VARIABLE_GROUPS: { section: string; name: string; loopVar: string; fields: string[] }[] = [
-  {
-    section: "Auto",
-    name: "vehicles",
-    loopVar: "v",
-    fields: [
-      "year_make_model",
-      "endorsements_summary",
-      "loss_or_damage",
-      "loss_damage_summary",
-      "collision_deductible_formatted",
-      "comp_deductible_formatted",
-    ],
-  },
-  {
-    section: "Auto",
-    name: "drivers",
-    loopVar: "d",
-    fields: [
-      "first_name",
-      "last_name",
-      "full_name",
-      "date_of_birth",
-      "gender",
-      "marital_status",
-      "licence_number",
-      "licence_province",
-      "licence_class",
-      "g1_date",
-      "g2_date",
-      "g_date",
-      "drivers_training",
-      "years_licensed",
-      "role",
-      "occupation",
-      "relationship",
-      "retired",
-      "current_carrier",
-    ],
-  },
-  {
-    section: "Commercial Coverage (v2)",
-    name: "principal_owners",
-    loopVar: "p",
-    fields: ["principal_owner"],
-  },
-  {
-    section: "Commercial Coverage (v2)",
-    name: "revenue_breakdown",
-    loopVar: "r",
-    fields: ["operation", "operation_revenue"],
-  },
-  {
-    section: "Commercial Coverage (v2)",
-    name: "other_insurance_policies",
-    loopVar: "o",
-    fields: ["coverage_type", "other_insurer", "other_expiry_date", "marketing"],
-  },
-  {
-    section: "Commercial Coverage (v2)",
-    name: "claims_history",
-    loopVar: "c",
-    fields: ["claim_date", "claim_type", "claim_amount", "claim_description", "claim_status"],
-  },
-  {
-    section: "Commercial Coverage (v2)",
-    name: "other_occupants",
-    loopVar: "o",
-    fields: ["other_occupants"],
-  },
-  {
-    section: "Commercial Coverage (v2)",
-    name: "mortgagees",
-    loopVar: "m",
-    fields: ["mortgagee_name_address", "mortgagee_interest"],
-  },
-  {
-    section: "Commercial Coverage (v2)",
-    name: "loss_payees",
-    loopVar: "l",
-    fields: ["loss_payee_name_address", "loss_payee_interest"],
-  },
-  {
-    section: "Commercial Coverage (v2)",
-    name: "additional_insureds",
-    loopVar: "a",
-    fields: ["additional_insured_name_address", "additional_insured_with_respect_to"],
-  },
-];
+const LOOP_VARIABLE_GROUPS: { section: string; name: string; loopVar: string; fields: string[] }[] =
+  [
+    {
+      section: "Auto",
+      name: "vehicles",
+      loopVar: "v",
+      fields: [
+        "year_make_model",
+        "endorsements_summary",
+        "loss_or_damage",
+        "loss_damage_summary",
+        "collision_deductible_formatted",
+        "comp_deductible_formatted",
+      ],
+    },
+    {
+      section: "Auto",
+      name: "drivers",
+      loopVar: "d",
+      fields: [
+        "first_name",
+        "last_name",
+        "full_name",
+        "date_of_birth",
+        "gender",
+        "marital_status",
+        "licence_number",
+        "licence_province",
+        "licence_class",
+        "g1_date",
+        "g2_date",
+        "g_date",
+        "drivers_training",
+        "years_licensed",
+        "role",
+        "occupation",
+        "relationship",
+        "retired",
+        "current_carrier",
+      ],
+    },
+    {
+      section: "Commercial Coverage (v2)",
+      name: "principal_owners",
+      loopVar: "p",
+      fields: ["principal_owner"],
+    },
+    {
+      section: "Commercial Coverage (v2)",
+      name: "revenue_breakdown",
+      loopVar: "r",
+      fields: ["operation", "operation_revenue"],
+    },
+    {
+      section: "Commercial Coverage (v2)",
+      name: "other_insurance_policies",
+      loopVar: "o",
+      fields: ["coverage_type", "other_insurer", "other_expiry_date", "marketing"],
+    },
+    {
+      section: "Commercial Coverage (v2)",
+      name: "claims_history",
+      loopVar: "c",
+      fields: ["claim_date", "claim_type", "claim_amount", "claim_description", "claim_status"],
+    },
+    {
+      section: "Commercial Coverage (v2)",
+      name: "other_occupants",
+      loopVar: "o",
+      fields: ["other_occupants"],
+    },
+    {
+      section: "Commercial Coverage (v2)",
+      name: "mortgagees",
+      loopVar: "m",
+      fields: ["mortgagee_name_address", "mortgagee_interest"],
+    },
+    {
+      section: "Commercial Coverage (v2)",
+      name: "loss_payees",
+      loopVar: "l",
+      fields: ["loss_payee_name_address", "loss_payee_interest"],
+    },
+    {
+      section: "Commercial Coverage (v2)",
+      name: "additional_insureds",
+      loopVar: "a",
+      fields: ["additional_insured_name_address", "additional_insured_with_respect_to"],
+    },
+  ];
 const testClientSearch = ref<{ label: string; value: string } | null>(null);
 const testClientSuggestions = ref<{ label: string; value: string }[]>([]);
 const loadingTestClients = ref(false);
@@ -946,9 +1124,12 @@ async function searchTestClients(event: { query: string }) {
   }
   loadingTestClients.value = true;
   try {
-    const { data } = await api.get<{ clients: { customer_code: string; name: string }[] }>("/search", {
-      params: { q: event.query },
-    });
+    const { data } = await api.get<{ clients: { customer_code: string; name: string }[] }>(
+      "/search",
+      {
+        params: { q: event.query },
+      },
+    );
     testClientSuggestions.value = (data.clients ?? []).map((c) => ({
       label: `${c.customer_code} — ${c.name}`,
       value: c.customer_code,

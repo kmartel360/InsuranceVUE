@@ -69,7 +69,17 @@ export interface AccountMember {
 }
 
 export type AccountMemberProfilePayload = Partial<
-  Pick<AccountMember, "company_name" | "first_name" | "last_name" | "dob" | "phones" | "emails" | "addresses" | "notes">
+  Pick<
+    AccountMember,
+    | "company_name"
+    | "first_name"
+    | "last_name"
+    | "dob"
+    | "phones"
+    | "emails"
+    | "addresses"
+    | "notes"
+  >
 >;
 
 export type AccountMemberLinkPayload = {
@@ -444,10 +454,10 @@ export const accountsApi = {
     },
   ) {
     return api
-      .post<{ success: boolean; data: { policy: Policy; quote_type: "auto" | "home"; premium: number | null } }>(
-        `/accounts/${customerCode}/quotes/import`,
-        payload,
-      )
+      .post<{
+        success: boolean;
+        data: { policy: Policy; quote_type: "auto" | "home"; premium: number | null };
+      }>(`/accounts/${customerCode}/quotes/import`, payload)
       .then((r) => r.data.data);
   },
 

@@ -10,19 +10,32 @@
       <div class="flex items-center gap-2">
         <i class="pi pi-exclamation-circle text-red-500 text-lg" />
         <span class="text-base font-semibold text-surface-900">Request Failed</span>
-        <Tag v-if="errorState.status" :value="String(errorState.status)" severity="danger" class="ml-1" />
+        <Tag
+          v-if="errorState.status"
+          :value="String(errorState.status)"
+          severity="danger"
+          class="ml-1"
+        />
       </div>
     </template>
 
     <div class="space-y-3 pt-1">
       <div v-if="errorState.url">
         <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-1">URL</p>
-        <p class="text-sm font-mono text-surface-700 m-0 break-all bg-surface-50 rounded px-2 py-1.5 border border-surface-200">{{ errorState.url }}</p>
+        <p
+          class="text-sm font-mono text-surface-700 m-0 break-all bg-surface-50 rounded px-2 py-1.5 border border-surface-200"
+        >
+          {{ errorState.url }}
+        </p>
       </div>
 
       <div>
-        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-1">Error Detail</p>
-        <pre class="text-xs text-red-700 bg-red-50 border border-red-100 rounded p-3 m-0 overflow-auto max-h-48 whitespace-pre-wrap break-all">{{ formattedDetail }}</pre>
+        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-1">
+          Error Detail
+        </p>
+        <pre
+          class="text-xs text-red-700 bg-red-50 border border-red-100 rounded p-3 m-0 overflow-auto max-h-48 whitespace-pre-wrap break-all"
+          >{{ formattedDetail }}</pre>
       </div>
     </div>
 
@@ -36,7 +49,12 @@
           text
           @click="copyError"
         />
-        <Button label="Dismiss" icon="pi pi-times" size="small" @click="errorState.visible = false" />
+        <Button
+          label="Dismiss"
+          icon="pi pi-times"
+          size="small"
+          @click="errorState.visible = false"
+        />
       </div>
     </template>
   </Dialog>

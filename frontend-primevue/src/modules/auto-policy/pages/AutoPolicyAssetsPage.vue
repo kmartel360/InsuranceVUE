@@ -12,15 +12,28 @@
     <div class="flex items-start justify-between mb-6">
       <div>
         <div class="flex items-center gap-3">
-          <Button icon="pi pi-arrow-left" text rounded severity="secondary" size="small" @click="router.back()" />
+          <Button
+            icon="pi pi-arrow-left"
+            text
+            rounded
+            severity="secondary"
+            size="small"
+            @click="router.back()"
+          />
           <div>
             <h2 class="text-2xl font-bold text-surface-900 m-0">Edit Assets</h2>
-            <p class="text-sm text-surface-500 m-0 mt-0.5">{{ policy.policy_number }} · {{ policy.insured_name }}</p>
+            <p class="text-sm text-surface-500 m-0 mt-0.5">
+              {{ policy.policy_number }} · {{ policy.insured_name }}
+            </p>
           </div>
         </div>
         <p class="text-sm text-surface-400 m-0 mt-2 ml-11">
           Changes here update the policy's vehicles and drivers directly —
-          {{ policy.policy_status === 'quote' ? 'no change log is created (issue the policy when ready).' : 'no change log or transaction is created.' }}
+          {{
+            policy.policy_status === "quote"
+              ? "no change log is created (issue the policy when ready)."
+              : "no change log or transaction is created."
+          }}
         </p>
       </div>
       <div class="flex items-center gap-2">
@@ -49,12 +62,7 @@
           size="small"
           @click="router.push(`/auto-policies/${policyId}`)"
         />
-        <Button
-          label="Save"
-          icon="pi pi-check"
-          :loading="saving"
-          @click="save"
-        />
+        <Button label="Save" icon="pi pi-check" :loading="saving" @click="save" />
       </div>
     </div>
 
@@ -200,10 +208,18 @@ const policyInfoPanelRef = ref<InstanceType<typeof PolicyInformationPanel> | nul
 const vehicles = ref<AutoVehicle[]>([]);
 const drivers = ref<AutoDriver[]>([]);
 
-function addVehicle() { vehicles.value.push(newVehicle()); }
-function removeVehicle(i: number) { vehicles.value.splice(i, 1); }
-function addDriver() { drivers.value.push(newDriver()); }
-function removeDriver(i: number) { drivers.value.splice(i, 1); }
+function addVehicle() {
+  vehicles.value.push(newVehicle());
+}
+function removeVehicle(i: number) {
+  vehicles.value.splice(i, 1);
+}
+function addDriver() {
+  drivers.value.push(newDriver());
+}
+function removeDriver(i: number) {
+  drivers.value.splice(i, 1);
+}
 
 const importing = ref(false);
 const importFileInput = ref<HTMLInputElement | null>(null);
@@ -247,7 +263,8 @@ async function importFromPdf(file: File) {
       life: 5000,
     });
   } catch (err: unknown) {
-    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data;
+    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response
+      ?.data;
     toast.add({
       severity: "error",
       summary: "Import failed",
@@ -266,15 +283,18 @@ async function save() {
     await policyInfoPanelRef.value?.save();
     const updated = await autoApi.updateAssets(policyId, vehicles.value, drivers.value);
     policy.value = updated;
-    vehicles.value = updated.vehicles?.map((v) => ({
-      ...v,
-      coverages: normalizeCoverages(v.coverages, v.ownership),
-    })) ?? [];
+    vehicles.value =
+      updated.vehicles?.map((v) => ({
+        ...v,
+        coverages: normalizeCoverages(v.coverages, v.ownership),
+      })) ?? [];
     drivers.value = updated.drivers ?? [];
     toast.add({ severity: "success", summary: "Assets saved", life: 3000 });
     router.push(`/auto-policies/${policyId}`);
   } catch (err: unknown) {
-    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to save.";
+    const msg =
+      (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
+      "Failed to save.";
     toast.add({ severity: "error", summary: msg, life: 5000 });
   } finally {
     saving.value = false;
@@ -285,10 +305,11 @@ onMounted(async () => {
   try {
     const p = await autoApi.getPolicy(policyId);
     policy.value = p;
-    vehicles.value = p.vehicles?.map((v) => ({
-      ...v,
-      coverages: normalizeCoverages(v.coverages, v.ownership),
-    })) ?? [];
+    vehicles.value =
+      p.vehicles?.map((v) => ({
+        ...v,
+        coverages: normalizeCoverages(v.coverages, v.ownership),
+      })) ?? [];
     drivers.value = p.drivers ?? [];
   } catch {
     toast.add({ severity: "error", summary: "Policy not found", life: 3000 });
@@ -297,11 +318,23 @@ onMounted(async () => {
   }
 
   if (policy.value?.linked_policy_id) {
-    try { mainPolicy.value = await policiesApi.get(policy.value.linked_policy_id); } catch { /* non-fatal */ }
+    try {
+      mainPolicy.value = await policiesApi.get(policy.value.linked_policy_id);
+    } catch {
+      /* non-fatal */
+    }
   }
   if (policy.value?.client_customer_code) {
-    try { account.value = await accountsApi.get(policy.value.client_customer_code); } catch { /* non-fatal */ }
-    try { members.value = await membersApi.listForAccount(policy.value.client_customer_code); } catch { /* non-fatal */ }
+    try {
+      account.value = await accountsApi.get(policy.value.client_customer_code);
+    } catch {
+      /* non-fatal */
+    }
+    try {
+      members.value = await membersApi.listForAccount(policy.value.client_customer_code);
+    } catch {
+      /* non-fatal */
+    }
   }
 });
 </script>

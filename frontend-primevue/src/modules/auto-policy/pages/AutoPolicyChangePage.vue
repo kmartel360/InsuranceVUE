@@ -35,9 +35,7 @@
     <!-- Tabs: Policy Information / Vehicles / Drivers / Coverages -->
     <Tabs v-model:value="activeTab">
       <TabList>
-        <Tab value="policy-information">
-          <i class="pi pi-file mr-2" />Policy Information
-        </Tab>
+        <Tab value="policy-information"> <i class="pi pi-file mr-2" />Policy Information </Tab>
         <Tab value="vehicles">
           <i class="pi pi-car mr-2" />Vehicles
           <span class="ml-1 text-xs text-surface-400">({{ vehicles.length }})</span>
@@ -46,9 +44,7 @@
           <i class="pi pi-user mr-2" />Drivers
           <span class="ml-1 text-xs text-surface-400">({{ drivers.length }})</span>
         </Tab>
-        <Tab value="coverages">
-          <i class="pi pi-shield mr-2" />Coverages
-        </Tab>
+        <Tab value="coverages"> <i class="pi pi-shield mr-2" />Coverages </Tab>
       </TabList>
 
       <TabPanels>
@@ -179,11 +175,20 @@
   >
     <div class="space-y-4 pt-1">
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date *</label>
-        <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Effective Date *</label
+        >
+        <DatePicker
+          v-model="effectiveDate"
+          date-format="yy-mm-dd"
+          placeholder="YYYY-MM-DD"
+          class="w-full"
+        />
       </div>
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Change Notes</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Change Notes</label
+        >
         <InputText v-model="notes" placeholder="Describe the change…" class="w-full" />
       </div>
     </div>
@@ -210,17 +215,27 @@
     <div class="space-y-4 pt-1">
       <p v-if="!policy?.linked_policy_id" class="text-sm text-orange-600 m-0">
         <i class="pi pi-exclamation-triangle mr-1" />
-        No linked policy found. Structural changes will be saved but no financial transaction will be recorded.
+        No linked policy found. Structural changes will be saved but no financial transaction will
+        be recorded.
       </p>
 
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date *</label>
-        <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Effective Date *</label
+        >
+        <DatePicker
+          v-model="effectiveDate"
+          date-format="yy-mm-dd"
+          placeholder="YYYY-MM-DD"
+          class="w-full"
+        />
       </div>
 
       <div class="flex gap-4">
         <div class="flex flex-col gap-1 flex-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">New Total Premium</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >New Total Premium</label
+          >
           <InputNumber
             v-model="bindPremium"
             mode="currency"
@@ -232,18 +247,31 @@
           />
         </div>
         <div class="flex flex-col gap-1 flex-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Statement Month *</label>
-          <DatePicker v-model="bindStatementMonth" view="month" date-format="yy-mm" placeholder="YYYY-MM" class="w-full" />
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Statement Month *</label
+          >
+          <DatePicker
+            v-model="bindStatementMonth"
+            view="month"
+            date-format="yy-mm"
+            placeholder="YYYY-MM"
+            class="w-full"
+          />
         </div>
       </div>
 
       <p v-if="bindPremium == null" class="text-sm text-surface-500 m-0">
-        Premium pending — the change will be bound now; confirm the amount later by editing the transaction once the insurer statement arrives.
+        Premium pending — the change will be bound now; confirm the amount later by editing the
+        transaction once the insurer statement arrives.
       </p>
 
       <div class="flex flex-col gap-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
-        <InputText v-model="bindNotes" placeholder="e.g. added vehicle, Pembridge conf. #8821" class="w-full" />
+        <InputText
+          v-model="bindNotes"
+          placeholder="e.g. added vehicle, Pembridge conf. #8821"
+          class="w-full"
+        />
       </div>
     </div>
     <template #footer>
@@ -313,7 +341,6 @@ const policyInfoPanelRef = ref<InstanceType<typeof PolicyInformationPanel> | nul
 const effectiveDate = ref<Date | null>(null);
 const notes = ref("");
 
-
 const vehicles = ref<AutoVehicle[]>([]);
 const drivers = ref<AutoDriver[]>([]);
 
@@ -329,8 +356,12 @@ function toIso(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-function addVehicle() { vehicles.value.push(newVehicle()); }
-function removeVehicle(i: number) { vehicles.value.splice(i, 1); }
+function addVehicle() {
+  vehicles.value.push(newVehicle());
+}
+function removeVehicle(i: number) {
+  vehicles.value.splice(i, 1);
+}
 
 const showSubstituteDialog = ref(false);
 const substituteTarget = ref<AutoVehicle | null>(null);
@@ -347,8 +378,12 @@ function applySubstitution(newV: AutoVehicle) {
   if (idx !== -1) vehicles.value.splice(idx, 1, newV);
   substituteTarget.value = null;
 }
-function addDriver() { drivers.value.push(newDriver()); }
-function removeDriver(i: number) { drivers.value.splice(i, 1); }
+function addDriver() {
+  drivers.value.push(newDriver());
+}
+function removeDriver(i: number) {
+  drivers.value.splice(i, 1);
+}
 
 function resetBind() {
   bindPremium.value = null;
@@ -390,7 +425,9 @@ async function commitStructural() {
     toast.add({ severity: "success", summary: "Changes saved", life: 3000 });
     router.push(`/auto-policies/${policyId}`);
   } catch (err: unknown) {
-    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to save changes.";
+    const msg =
+      (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
+      "Failed to save changes.";
     toast.add({ severity: "error", summary: msg, life: 5000 });
   } finally {
     committing.value = false;
@@ -422,7 +459,9 @@ async function commitWithBind() {
       });
       // link so deleting the event also reverts structural changes
       if (result.event?.id) {
-        await autoApi.patchChangeFinancials(policyId, logId, { linked_policy_event_id: result.event.id });
+        await autoApi.patchChangeFinancials(policyId, logId, {
+          linked_policy_event_id: result.event.id,
+        });
       }
       toast.add({
         severity: "success",
@@ -436,7 +475,9 @@ async function commitWithBind() {
     showBindDialog.value = false;
     router.push(`/auto-policies/${policyId}`);
   } catch (err: unknown) {
-    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to bind changes.";
+    const msg =
+      (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
+      "Failed to bind changes.";
     toast.add({ severity: "error", summary: msg, life: 5000 });
   } finally {
     committing.value = false;
@@ -457,16 +498,30 @@ onMounted(async () => {
     drivers.value = snapshot.drivers;
 
     if (p.linked_policy_id) {
-      try { mainPolicy.value = await policiesApi.get(p.linked_policy_id); } catch { /* non-fatal */ }
+      try {
+        mainPolicy.value = await policiesApi.get(p.linked_policy_id);
+      } catch {
+        /* non-fatal */
+      }
     }
     if (p.client_customer_code) {
-      try { account.value = await accountsApi.get(p.client_customer_code); } catch { /* non-fatal */ }
-      try { members.value = await membersApi.listForAccount(p.client_customer_code); } catch { /* non-fatal */ }
+      try {
+        account.value = await accountsApi.get(p.client_customer_code);
+      } catch {
+        /* non-fatal */
+      }
+      try {
+        members.value = await membersApi.listForAccount(p.client_customer_code);
+      } catch {
+        /* non-fatal */
+      }
     }
 
     if (editLogId) {
       const existing = await autoApi.getChange(policyId, editLogId);
-      effectiveDate.value = existing.effective_date ? new Date(existing.effective_date + "T00:00:00") : null;
+      effectiveDate.value = existing.effective_date
+        ? new Date(existing.effective_date + "T00:00:00")
+        : null;
       notes.value = existing.notes ?? "";
     }
   } catch {

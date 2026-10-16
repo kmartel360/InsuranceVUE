@@ -129,9 +129,25 @@ export const analyticsApi = {
   async setTransactionReconciled(
     eventId: number,
     reconciled: boolean,
-  ): Promise<{ id: number; reconciled: boolean; reconciled_at: string | null; reconciled_by: string | null }> {
-    const res = await api.patch(`/analytics/earnings/transactions/${eventId}/reconcile`, { reconciled });
-    return (res.data as { data: { id: number; reconciled: boolean; reconciled_at: string | null; reconciled_by: string | null } }).data;
+  ): Promise<{
+    id: number;
+    reconciled: boolean;
+    reconciled_at: string | null;
+    reconciled_by: string | null;
+  }> {
+    const res = await api.patch(`/analytics/earnings/transactions/${eventId}/reconcile`, {
+      reconciled,
+    });
+    return (
+      res.data as {
+        data: {
+          id: number;
+          reconciled: boolean;
+          reconciled_at: string | null;
+          reconciled_by: string | null;
+        };
+      }
+    ).data;
   },
 
   // ── Earnings Adjustments ────────────────────────────────────────────────

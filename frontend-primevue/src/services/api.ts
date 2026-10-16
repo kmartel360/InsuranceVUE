@@ -121,11 +121,17 @@ api.interceptors.response.use(
       const status = error.response?.status;
       if (status !== 401) {
         const data = error.response?.data as Record<string, unknown> | undefined;
-        const detail: string =
-          data?.errors
-            ? JSON.stringify(data.errors)
-            : (data?.message as string) ?? (data?.error as string) ?? error.message ?? "Unknown error";
-        console.error(`[API ${status ?? "network"} error]`, url, error.response?.data ?? error.message);
+        const detail: string = data?.errors
+          ? JSON.stringify(data.errors)
+          : ((data?.message as string) ??
+            (data?.error as string) ??
+            error.message ??
+            "Unknown error");
+        console.error(
+          `[API ${status ?? "network"} error]`,
+          url,
+          error.response?.data ?? error.message,
+        );
         showApiError(status, url, detail, error.response?.data);
       }
       return Promise.reject(error);

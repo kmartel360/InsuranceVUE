@@ -1,10 +1,6 @@
 <template>
   <div class="space-y-3">
-    <div
-      v-for="opcf in availableOpcfs"
-      :key="opcf.code"
-      class="flex flex-col gap-1.5"
-    >
+    <div v-for="opcf in availableOpcfs" :key="opcf.code" class="flex flex-col gap-1.5">
       <div class="flex items-center gap-2">
         <Checkbox
           :input-id="`opcf-${opcf.code}-${uid}`"
@@ -51,11 +47,27 @@ const emit = defineEmits<{
 const uid = Math.random().toString(36).slice(2, 8);
 
 const ALL_OPCFS: Array<{ code: string; label: string; applicableTo: string[] }> = [
-  { code: "OPCF43", label: "Waiver of Depreciation",              applicableTo: ["collision", "comprehensive", "all_perils"] },
-  { code: "OPCF39", label: "Waiver of Lienholder's Rights",       applicableTo: ["collision", "comprehensive", "all_perils"] },
-  { code: "OPCF44", label: "Family Protection",                   applicableTo: ["tpl"] },
-  { code: "OPCF20", label: "Coverage for Rental / Loss of Use",   applicableTo: ["collision", "comprehensive", "all_perils"] },
-  { code: "OPCF5c", label: "Excluded Driver",                     applicableTo: ["tpl", "collision", "comprehensive", "accident_benefits", "dcpd", "uninsured"] },
+  {
+    code: "OPCF43",
+    label: "Waiver of Depreciation",
+    applicableTo: ["collision", "comprehensive", "all_perils"],
+  },
+  {
+    code: "OPCF39",
+    label: "Waiver of Lienholder's Rights",
+    applicableTo: ["collision", "comprehensive", "all_perils"],
+  },
+  { code: "OPCF44", label: "Family Protection", applicableTo: ["tpl"] },
+  {
+    code: "OPCF20",
+    label: "Coverage for Rental / Loss of Use",
+    applicableTo: ["collision", "comprehensive", "all_perils"],
+  },
+  {
+    code: "OPCF5c",
+    label: "Excluded Driver",
+    applicableTo: ["tpl", "collision", "comprehensive", "accident_benefits", "dcpd", "uninsured"],
+  },
 ];
 
 const availableOpcfs = computed(() =>
@@ -74,7 +86,10 @@ function toggle(opcf: { code: string; label: string }, selected: boolean) {
   if (selected) {
     emit("update:modelValue", [...props.modelValue, { code: opcf.code, label: opcf.label }]);
   } else {
-    emit("update:modelValue", props.modelValue.filter((e) => e.code !== opcf.code));
+    emit(
+      "update:modelValue",
+      props.modelValue.filter((e) => e.code !== opcf.code),
+    );
   }
 }
 

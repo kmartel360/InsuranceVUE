@@ -176,8 +176,8 @@
             show-clear
           />
           <p class="text-xs text-surface-400 mt-1 mb-0">
-            Only set this if a backend process looks up this exact template by purpose
-            (e.g. the shared policy change letter used for all lines of business).
+            Only set this if a backend process looks up this exact template by purpose (e.g. the
+            shared policy change letter used for all lines of business).
           </p>
         </div>
 

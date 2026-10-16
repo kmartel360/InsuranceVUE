@@ -94,7 +94,7 @@ export interface StructurePreviewResult {
 export interface CommissionAllocation {
   id: number;
   transaction_id: number;
-  recipient_type: 'brokerage' | 'branch' | 'agent';
+  recipient_type: "brokerage" | "branch" | "agent";
   recipient_id: number | null;
   percentage: number;
   amount: number;
@@ -116,7 +116,7 @@ export interface TransactionCalculation {
   gross_commission: number | null;
   actual_commission: number | null;
   status: string;
-  allocations: Record<'brokerage' | 'branch' | 'agent', CommissionAllocation>;
+  allocations: Record<"brokerage" | "branch" | "agent", CommissionAllocation>;
   brokerage_amount: number | null;
   branch_amount: number | null;
   agent_amount: number | null;
@@ -230,7 +230,10 @@ export const commissionsApi = {
   async previewStructure(
     premium: number,
     commission_rate: number,
-    structure: Pick<CommissionStructure, "brokerage_percentage" | "branch_percentage" | "user_percentage">,
+    structure: Pick<
+      CommissionStructure,
+      "brokerage_percentage" | "branch_percentage" | "user_percentage"
+    >,
   ): Promise<StructurePreviewResult> {
     const res = await api.post("/commissions/structures/preview", {
       premium,

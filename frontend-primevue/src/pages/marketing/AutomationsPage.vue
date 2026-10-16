@@ -5,8 +5,8 @@
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">Automations</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Trigger-based rules that queue emails automatically every day — renewal
-          reminders, win-back, birthdays, and prospect follow-up
+          Trigger-based rules that queue emails automatically every day — renewal reminders,
+          win-back, birthdays, and prospect follow-up
         </p>
       </div>
       <div class="flex gap-2">
@@ -162,7 +162,8 @@
         <!-- Config: prospect_x_date (prospect follow-up) -->
         <div v-if="form.trigger_type === 'prospect_x_date'" class="flex flex-col gap-4">
           <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
               >Days Before X-Date</label
             >
             <InputText v-model="form.config_days" class="w-full" type="number" placeholder="30" />
@@ -171,7 +172,8 @@
             </p>
           </div>
           <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
               >Line of Business <span class="text-surface-400 font-normal">(optional)</span></label
             >
             <Select

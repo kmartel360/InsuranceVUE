@@ -68,7 +68,10 @@ export interface FormField {
   /** Field is only required when this condition is met. */
   required_if?: { field: string; operator?: string; value: string };
   /** Dynamic options — options change based on another field's value. */
-  dependent_options?: { control_field: string; map: Record<string, Array<{ label: string; value: string }>> };
+  dependent_options?: {
+    control_field: string;
+    map: Record<string, Array<{ label: string; value: string }>>;
+  };
   prefix?: string;
   suffix?: string;
   /** Arithmetic formula for calculated fields. Use {field_key} tokens, e.g. "{premium} + {fee}". */
@@ -381,14 +384,23 @@ export const commercialWizardApi = {
   linkComponent(
     stepId: number,
     sectionId: number,
-    config: { order_position?: number; is_required?: boolean; conditional_logic?: ConditionalLogic | null } = {},
+    config: {
+      order_position?: number;
+      is_required?: boolean;
+      conditional_logic?: ConditionalLogic | null;
+    } = {},
   ) {
-    return api.post(`/template-management/coverage-sections/${stepId}/form-components/${sectionId}`, config);
+    return api.post(
+      `/template-management/coverage-sections/${stepId}/form-components/${sectionId}`,
+      config,
+    );
   },
 
   /** Unlink a FormComponent (section) from a TemplateSection. */
   unlinkComponent(stepId: number, sectionId: number) {
-    return api.delete(`/template-management/coverage-sections/${stepId}/form-components/${sectionId}`);
+    return api.delete(
+      `/template-management/coverage-sections/${stepId}/form-components/${sectionId}`,
+    );
   },
 
   /** Alias for updateSectionLibraryItem — used by StepBuilder. */

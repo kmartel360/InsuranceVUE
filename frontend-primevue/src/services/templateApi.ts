@@ -179,7 +179,8 @@ export const templateApi = {
     form.append("show_named_insured", String(metadata.show_named_insured ?? false));
     if (metadata.policy_type) form.append("policy_type", metadata.policy_type);
     if (metadata.template_purpose) form.append("template_purpose", metadata.template_purpose);
-    if (metadata.coverage_template_id) form.append("coverage_template_id", String(metadata.coverage_template_id));
+    if (metadata.coverage_template_id)
+      form.append("coverage_template_id", String(metadata.coverage_template_id));
     const res = await api.post("/document-templates/upload", form, {
       headers: { "Content-Type": "multipart/form-data" },
     });

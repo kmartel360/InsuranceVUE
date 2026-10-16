@@ -590,7 +590,6 @@ function isOverdue(date: string | null | undefined): boolean {
   return followUp < today;
 }
 
-
 // ─── Data ─────────────────────────────────────────────────────────────────────
 const cardStats = ref<CardStats | null>(null);
 const monthStats = ref<MonthStats | null>(null);

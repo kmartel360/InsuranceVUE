@@ -108,7 +108,9 @@ export function scoreVariableAgainstField(
   // Dotted catalog paths are 'category.key' — the bare key (last segment) is
   // what a docx author would actually type; tokenizing the dotted prefix too
   // would pollute matching with unrelated component-code words.
-  const bareKey = fieldName.includes(".") ? fieldName.slice(fieldName.lastIndexOf(".") + 1) : fieldName;
+  const bareKey = fieldName.includes(".")
+    ? fieldName.slice(fieldName.lastIndexOf(".") + 1)
+    : fieldName;
 
   const varNorm = tokenize(variableName).join("_");
   const fieldNorm = tokenize(bareKey).join("_");
@@ -119,9 +121,16 @@ export function scoreVariableAgainstField(
   // "Certificate Holder") — a bare attribute name like "name"/"city" is ambiguous
   // across many tables; it's which ENTITY the variable refers to (via these
   // table-identity tokens) that actually disambiguates the match.
-  const fieldTokens = expandTokens([...tokenize(bareKey), ...tokenize(fieldLabel), ...tokenize(tableLabel)]);
+  const fieldTokens = expandTokens([
+    ...tokenize(bareKey),
+    ...tokenize(fieldLabel),
+    ...tokenize(tableLabel),
+  ]);
 
-  const diceScore = Math.max(diceCoefficient(varNorm, fieldNorm), diceCoefficient(varNorm, labelNorm));
+  const diceScore = Math.max(
+    diceCoefficient(varNorm, fieldNorm),
+    diceCoefficient(varNorm, labelNorm),
+  );
   const tokenScore = tokenOverlapScore(varTokens, fieldTokens);
 
   // A normalized exact match on the bare key is a certain match, not a fuzzy one.
@@ -151,7 +160,13 @@ export function suggestFieldMatches(
       // backend tie-break in FieldResolver.suggest_mappings()).
       if (t.name === "commercial_coverage") score -= 1e-3;
       if (score > 0) {
-        candidates.push({ table: t.name, tableLabel: t.label, field: f.name, fieldLabel: f.label, score });
+        candidates.push({
+          table: t.name,
+          tableLabel: t.label,
+          field: f.name,
+          fieldLabel: f.label,
+          score,
+        });
       }
     }
   }
@@ -168,7 +183,13 @@ interface RemoteCandidate {
 }
 
 function toMatchCandidate(c: RemoteCandidate): MatchCandidate {
-  return { table: c.table, tableLabel: c.table_label, field: c.field, fieldLabel: c.field_label, score: c.score };
+  return {
+    table: c.table,
+    tableLabel: c.table_label,
+    field: c.field,
+    fieldLabel: c.field_label,
+    score: c.score,
+  };
 }
 
 /**

@@ -16,7 +16,12 @@
       <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
         >Year Built</label
       >
-      <InputNumber v-model="local.year_built" class="w-full" inputClass="w-full" :useGrouping="false" />
+      <InputNumber
+        v-model="local.year_built"
+        class="w-full"
+        inputClass="w-full"
+        :useGrouping="false"
+      />
     </div>
     <div class="col-span-12 sm:col-span-4">
       <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"

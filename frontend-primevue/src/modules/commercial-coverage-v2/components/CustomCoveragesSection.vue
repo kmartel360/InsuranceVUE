@@ -25,7 +25,7 @@
           label="+ Contractor's Equipment Floater"
           size="small"
           outlined
-          @click="addPreset(&quot;Contractor's Equipment Floater (CEF)&quot;)"
+          @click="addPreset('Contractor\'s Equipment Floater (CEF)')"
         />
         <Button label="+ Tool Floater" size="small" outlined @click="addPreset('Tool Floater')" />
         <Button
@@ -114,7 +114,10 @@ const coverages = computed<CustomCoverageItem[]>({
 });
 
 function addItem() {
-  coverages.value = [...coverages.value, { checked: true, name: "", limit: null, deductible: null }];
+  coverages.value = [
+    ...coverages.value,
+    { checked: true, name: "", limit: null, deductible: null },
+  ];
 }
 
 function addPreset(name: string) {

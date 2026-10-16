@@ -1,11 +1,19 @@
 <template>
-  <Dialog v-model:visible="visible" header="Substitute Vehicle" :style="{ width: '940px' }" modal @hide="reset">
+  <Dialog
+    v-model:visible="visible"
+    header="Substitute Vehicle"
+    :style="{ width: '940px' }"
+    modal
+    @hide="reset"
+  >
     <!-- Info banner showing what's being replaced -->
-    <div class="flex items-center gap-2 mb-4 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg">
+    <div
+      class="flex items-center gap-2 mb-4 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg"
+    >
       <i class="pi pi-arrow-right-arrow-left text-amber-600 text-sm" />
       <span class="text-sm text-amber-700">
-        Replacing <strong>{{ outLabel }}</strong> — enter the new vehicle details below.
-        Coverages are pre-filled from the old vehicle; adjust on the Coverages tab as needed.
+        Replacing <strong>{{ outLabel }}</strong> — enter the new vehicle details below. Coverages
+        are pre-filled from the old vehicle; adjust on the Coverages tab as needed.
       </span>
     </div>
 
@@ -51,7 +59,12 @@
             @click="activeTab = 'coverages'"
           />
           <template v-else>
-            <Button label="Back" severity="secondary" icon="pi pi-arrow-left" @click="activeTab = 'details'" />
+            <Button
+              label="Back"
+              severity="secondary"
+              icon="pi pi-arrow-left"
+              @click="activeTab = 'details'"
+            />
             <Button
               label="Confirm Substitution"
               icon="pi pi-check"
@@ -125,9 +138,7 @@ const outLabel = computed(() => {
   return [v.year, v.make, v.model, v.trim].filter(Boolean).join(" ");
 });
 
-const canProceed = computed(
-  () => !!draft.value.year && !!draft.value.make && !!draft.value.model,
-);
+const canProceed = computed(() => !!draft.value.year && !!draft.value.make && !!draft.value.model);
 
 function confirm() {
   emit("substitute", { ...draft.value });

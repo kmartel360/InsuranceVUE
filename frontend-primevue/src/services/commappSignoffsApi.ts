@@ -25,7 +25,12 @@ export const commappSignoffsApi = {
     return api.get(`/commapp-signoffs/${id}`).then((r) => r.data.data);
   },
 
-  upload(file: File, name: string, category: string, description?: string): Promise<CommAppSignOff> {
+  upload(
+    file: File,
+    name: string,
+    category: string,
+    description?: string,
+  ): Promise<CommAppSignOff> {
     const fd = new FormData();
     fd.append("file", file);
     fd.append("name", name);
@@ -34,7 +39,12 @@ export const commappSignoffsApi = {
     return api.post("/commapp-signoffs/", fd).then((r) => r.data.data);
   },
 
-  update(id: number, payload: Partial<Pick<CommAppSignOff, "name" | "description" | "category" | "is_active" | "order_priority">>): Promise<CommAppSignOff> {
+  update(
+    id: number,
+    payload: Partial<
+      Pick<CommAppSignOff, "name" | "description" | "category" | "is_active" | "order_priority">
+    >,
+  ): Promise<CommAppSignOff> {
     return api.put(`/commapp-signoffs/${id}`, payload).then((r) => r.data.data);
   },
 

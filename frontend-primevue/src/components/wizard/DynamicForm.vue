@@ -2,7 +2,11 @@
   <div class="grid grid-cols-12 gap-4">
     <template
       v-for="(block, blockIdx) in renderBlocks"
-      :key="block.group ? `g-${block.group}-${blockIdx}` : (fieldKey(block.fields[0]) || `${block.fields[0].type}-${blockIdx}`)"
+      :key="
+        block.group
+          ? `g-${block.group}-${blockIdx}`
+          : fieldKey(block.fields[0]) || `${block.fields[0].type}-${blockIdx}`
+      "
     >
       <!-- Grouped block: colored background panel wrapping its fields -->
       <div
@@ -36,7 +40,10 @@
       <!-- Ungrouped single field -->
       <div
         v-else
-        :class="[fieldColClass(block.fields[0]), block.fields[0].type === 'label' ? 'flex items-end' : '']"
+        :class="[
+          fieldColClass(block.fields[0]),
+          block.fields[0].type === 'label' ? 'flex items-end' : '',
+        ]"
       >
         <DynamicFormField
           :field="block.fields[0]"
@@ -44,7 +51,9 @@
           :options="getFieldOptions(block.fields[0])"
           :required="isFieldRequired(block.fields[0])"
           :hint="fieldHint(block.fields[0])"
-          :calc-display="block.fields[0].type === 'calculated' ? formatCalc(block.fields[0]) : undefined"
+          :calc-display="
+            block.fields[0].type === 'calculated' ? formatCalc(block.fields[0]) : undefined
+          "
           @update:value="setFieldValue(block.fields[0], $event)"
         />
       </div>
@@ -95,10 +104,62 @@ function fieldHint(field: FormField): string | undefined {
 // ─── Grid column + offset classes ───────────────────────────────────────────
 // All class names must be static strings — Tailwind v4 cannot detect interpolated names.
 
-const SM:   Record<number, string> = { 1:"sm:col-span-1",2:"sm:col-span-2",3:"sm:col-span-3",4:"sm:col-span-4",5:"sm:col-span-5",6:"sm:col-span-6",7:"sm:col-span-7",8:"sm:col-span-8",9:"sm:col-span-9",10:"sm:col-span-10",11:"sm:col-span-11",12:"sm:col-span-12" };
-const MD:   Record<number, string> = { 1:"md:col-span-1",2:"md:col-span-2",3:"md:col-span-3",4:"md:col-span-4",5:"md:col-span-5",6:"md:col-span-6",7:"md:col-span-7",8:"md:col-span-8",9:"md:col-span-9",10:"md:col-span-10",11:"md:col-span-11",12:"md:col-span-12" };
-const LG:   Record<number, string> = { 1:"lg:col-span-1",2:"lg:col-span-2",3:"lg:col-span-3",4:"lg:col-span-4",5:"lg:col-span-5",6:"lg:col-span-6",7:"lg:col-span-7",8:"lg:col-span-8",9:"lg:col-span-9",10:"lg:col-span-10",11:"lg:col-span-11",12:"lg:col-span-12" };
-const OFFSET: Record<number, string> = { 1:"col-start-1",2:"col-start-2",3:"col-start-3",4:"col-start-4",5:"col-start-5",6:"col-start-6",7:"col-start-7",8:"col-start-8",9:"col-start-9",10:"col-start-10",11:"col-start-11",12:"col-start-12" };
+const SM: Record<number, string> = {
+  1: "sm:col-span-1",
+  2: "sm:col-span-2",
+  3: "sm:col-span-3",
+  4: "sm:col-span-4",
+  5: "sm:col-span-5",
+  6: "sm:col-span-6",
+  7: "sm:col-span-7",
+  8: "sm:col-span-8",
+  9: "sm:col-span-9",
+  10: "sm:col-span-10",
+  11: "sm:col-span-11",
+  12: "sm:col-span-12",
+};
+const MD: Record<number, string> = {
+  1: "md:col-span-1",
+  2: "md:col-span-2",
+  3: "md:col-span-3",
+  4: "md:col-span-4",
+  5: "md:col-span-5",
+  6: "md:col-span-6",
+  7: "md:col-span-7",
+  8: "md:col-span-8",
+  9: "md:col-span-9",
+  10: "md:col-span-10",
+  11: "md:col-span-11",
+  12: "md:col-span-12",
+};
+const LG: Record<number, string> = {
+  1: "lg:col-span-1",
+  2: "lg:col-span-2",
+  3: "lg:col-span-3",
+  4: "lg:col-span-4",
+  5: "lg:col-span-5",
+  6: "lg:col-span-6",
+  7: "lg:col-span-7",
+  8: "lg:col-span-8",
+  9: "lg:col-span-9",
+  10: "lg:col-span-10",
+  11: "lg:col-span-11",
+  12: "lg:col-span-12",
+};
+const OFFSET: Record<number, string> = {
+  1: "col-start-1",
+  2: "col-start-2",
+  3: "col-start-3",
+  4: "col-start-4",
+  5: "col-start-5",
+  6: "col-start-6",
+  7: "col-start-7",
+  8: "col-start-8",
+  9: "col-start-9",
+  10: "col-start-10",
+  11: "col-start-11",
+  12: "col-start-12",
+};
 
 function fieldColClass(field: FormField): string {
   if (field.type === "break") return "[grid-column:1/-1] h-0 min-h-0 overflow-hidden p-0";

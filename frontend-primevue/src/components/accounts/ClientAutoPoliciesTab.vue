@@ -1,13 +1,10 @@
 <template>
   <div>
     <div class="flex items-center justify-between mb-4">
-      <p class="text-sm text-surface-500 m-0">Standalone OAP-1 auto policies linked to this account.</p>
-      <Button
-        icon="pi pi-plus"
-        label="New Auto Policy"
-        size="small"
-        @click="goNew"
-      />
+      <p class="text-sm text-surface-500 m-0">
+        Standalone OAP-1 auto policies linked to this account.
+      </p>
+      <Button icon="pi pi-plus" label="New Auto Policy" size="small" @click="goNew" />
     </div>
 
     <div v-if="loading" class="py-10 text-center text-surface-400 text-sm">Loading…</div>
@@ -15,7 +12,14 @@
     <div v-else-if="policies.length === 0" class="py-10 text-center text-surface-400">
       <i class="pi pi-car text-4xl mb-3 block opacity-30" />
       <p class="text-sm m-0">No auto policies yet.</p>
-      <Button label="Bind First Policy" size="small" severity="secondary" outlined class="mt-3" @click="goNew" />
+      <Button
+        label="Bind First Policy"
+        size="small"
+        severity="secondary"
+        outlined
+        class="mt-3"
+        @click="goNew"
+      />
     </div>
 
     <DataTable v-else :value="policies" size="small" striped-rows>
@@ -26,7 +30,7 @@
       </Column>
       <Column field="insurer_name" header="Insurer">
         <template #body="{ data }">
-          <span class="text-sm text-surface-700">{{ data.insurer_name ?? '—' }}</span>
+          <span class="text-sm text-surface-700">{{ data.insurer_name ?? "—" }}</span>
         </template>
       </Column>
       <Column field="start_date" header="Effective" style="width: 120px">
@@ -36,7 +40,7 @@
       </Column>
       <Column field="expiry_date" header="Expiry" style="width: 120px">
         <template #body="{ data }">
-          <span class="text-sm text-surface-700">{{ data.expiry_date ?? '—' }}</span>
+          <span class="text-sm text-surface-700">{{ data.expiry_date ?? "—" }}</span>
         </template>
       </Column>
       <Column field="premium" header="Premium" style="width: 130px">
@@ -132,7 +136,9 @@ function statusSeverity(s: string) {
 
 function fmtCurrency(n: number) {
   return new Intl.NumberFormat("en-CA", {
-    style: "currency", currency: "CAD", maximumFractionDigits: 0,
+    style: "currency",
+    currency: "CAD",
+    maximumFractionDigits: 0,
   }).format(n);
 }
 

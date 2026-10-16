@@ -232,7 +232,7 @@ do that first as its own migration once #8's version bump lands, independent of 
 #### 11. Dependency audit — backend/frontend package upgrades
 **Finding:** Ran `pip list --outdated` and `pnpm outdated` across both `requirements.txt` and
 `frontend-primevue/package.json`.
-**Status:** DONE (safe set applied; majors reviewed/flagged).
+**Status:** DONE (safe set applied; majors individually trialed — most applied, remainder flagged/rejected with reasons below).
 
 Backend — bumped 17 direct deps to latest patch/minor: `alembic` 1.18.4→1.20.0, `APScheduler`
 3.11.0→3.11.3, `Flask-Admin` 2.2.0→2.2.1, `Flask-CORS` 6.0.2→6.0.5, `google-api-python-client`
@@ -270,12 +270,36 @@ live production `.env` (deployed on the server, outside this repo) still has the
 scheme — must be changed to `postgresql+psycopg://` before deploying an image built from this bump,
 or the production container will fail to connect on startup.
 
-**Frontend majors flagged, not applied** (each needs its own scoped review/testing pass):
-`primevue` 4.5.5→5.0.2 and `primeicons` 7→8 (conflicts with this repo's mandated PrimeVue 4 standard —
-do not bump without a dedicated migration), `apexcharts` 5.16→8.3 (three majors in one jump), `pinia`
-3→4, `@vueuse/core`/`@vueuse/math` 14→15, `@fullcalendar/*` 6→7, `@primeuix/themes` 2→3, and dev-only
-`typescript` 6→7, `vitest`/`@vitest/ui` 4→5, `jsdom` 29→30, `vite-plus` 0.2→1.2 (the package that just
-caused a regression on its own patch release — treat future bumps of it cautiously).
+**Frontend majors — reviewed individually, tested with `pnpm run type-check` + `test` + `build` +
+`lint:check` + `format:check` after each, applied where clean:**
+
+Applied: `pinia` 3.0.4→4.1.0, `@vueuse/core`/`@vueuse/math` 14.4.0→15.0.0, `apexcharts` 5.16.0→8.3.1
+(confirmed via grep that none of the chart types/features apexcharts 8 moved out of the default
+bundle — `sunburst`, `violin`, `unit`/`waffle`/`beeswarm`, `drilldown`, `waterfall`, `dumbbell`,
+`streamgraph` — are used anywhere in this codebase; only `bar`/`line`/`donut` are used), `@types/node`
+24.19.2→26.6.5, and dev tooling `vite-plus`/`@voidzero-dev/vite-plus-core` 0.2.8→1.3.0 (pulls in real
+`vitest`/`@vitest/ui` 5.0.5, `jsdom` 30.1.3 — the workspace catalog pin in `pnpm-workspace.yaml` was
+updated to match, per the existing convention of pinning `vitest` to the exact version `vite-plus`
+bundles). This vite-plus bump also jumped its bundled `oxfmt` 0.61.0→0.73.0, whose new formatting
+rules flagged 80 files; ran `pnpm run format` to bring the whole `src/` tree in line (~7,600
+insertions/2,200 deletions, formatting-only, re-verified clean `type-check`/`test`/`build` afterward).
+
+Rejected after trial:
+- `typescript` 6.0.3→7.0.2 — **hard blocker**: `vue-tsc@3.3.13` throws
+  `ERR_PACKAGE_PATH_NOT_EXPORTED` trying to resolve `typescript/lib/tsc`, which TypeScript 7's new
+  package `exports` map no longer exposes. Needs a `vue-tsc` major release supporting TS7 before this
+  can be revisited.
+- `@fullcalendar/*` 6.1.21→7.x — **not a routine bump**: in stable FullCalendar v7,
+  `@fullcalendar/daygrid`, `@fullcalendar/list`, and `@fullcalendar/interaction` were discontinued as
+  separate packages (only reached `7.0.0-beta.6` before being merged into `@fullcalendar/core` and
+  reverting to 6.1.x as their final stable releases) — only `@fullcalendar/core`, `@fullcalendar/vue3`,
+  and `@fullcalendar/icalendar` actually ship a stable v7. Bumping would require rewriting the plugin
+  imports in `frontend-primevue/src/pages/activities/ActivitiesPage.vue` and adding
+  `temporal-polyfill@^1.0.1` as a new dependency — needs its own scoped migration, not attempted here.
+
+Explicitly not attempted (deviates from this repo's mandated standard, needs separate approval):
+`primevue` 4.5.5→5.0.2, `primeicons` 7→8, `@primeuix/themes` 2→3 — `.github/copilot-instructions.md`
+mandates PrimeVue 4 + Tailwind v4 as the standard for `frontend-primevue/`.
 
 ---
 

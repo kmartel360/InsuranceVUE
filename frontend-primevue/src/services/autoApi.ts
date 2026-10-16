@@ -30,9 +30,9 @@ export interface AutoVehicle {
   use_code?: string | null;
   annual_km?: number | null;
   km_one_way?: number | null;
-  ownership?: string | null;  // owned | leased | financed
+  ownership?: string | null; // owned | leased | financed
   is_commercial?: boolean;
-  use_class?: number | null;  // 35 | 36 | 44
+  use_class?: number | null; // 35 | 36 | 44
   pleasure_pct?: number | null;
   business_pct?: number | null;
   normal_radius?: number | null;
@@ -40,7 +40,7 @@ export interface AutoVehicle {
   gvw?: number | null;
   purchase_price?: number | null;
   purchase_date?: string | null;
-  purchase_condition?: string | null;  // new | used
+  purchase_condition?: string | null; // new | used
   km_at_purchase?: number | null;
   lienholder_name?: string | null;
   lienholder_address?: string | null;
@@ -84,9 +84,25 @@ export interface AutoDriver {
   continuously_insured_since?: string | null;
   current_company_since?: string | null;
   current_carrier?: string | null;
-  convictions?: Array<{ id?: string; date?: string | null; conviction_type?: string | null; severity?: string | null }>;
-  claims?: Array<{ id?: string; date?: string | null; at_fault?: boolean | null; description?: string | null }>;
-  lapses?: Array<{ id?: string; date?: string | null; duration_months?: number | null; description?: string | null; reinstate_date?: string | null }>;
+  convictions?: Array<{
+    id?: string;
+    date?: string | null;
+    conviction_type?: string | null;
+    severity?: string | null;
+  }>;
+  claims?: Array<{
+    id?: string;
+    date?: string | null;
+    at_fault?: boolean | null;
+    description?: string | null;
+  }>;
+  lapses?: Array<{
+    id?: string;
+    date?: string | null;
+    duration_months?: number | null;
+    description?: string | null;
+    reinstate_date?: string | null;
+  }>;
 }
 
 export interface AutoPolicy {
@@ -152,7 +168,7 @@ export const PREMIUM_TYPES = [
   { label: "Correction", value: "correction" },
 ] as const;
 
-export type PremiumType = typeof PREMIUM_TYPES[number]["value"];
+export type PremiumType = (typeof PREMIUM_TYPES)[number]["value"];
 
 // ─── Accident Benefits sub-options ───────────────────────────────────────────
 
@@ -204,19 +220,26 @@ const ACCIDENT_BENEFIT_CONDITION_LABELS: Record<string, string> = {
 /** Human-readable list of every non-default Accident Benefits sub-option selected — empty array means standard benefits only (base $65,000 / $1,000,000 catastrophic, always included). */
 export function formatAccidentBenefits(opts: AccidentBenefitsOptions): string[] {
   const lines: string[] = [];
-  if (opts.med_rehab_upgrade === "130k") lines.push("Medical, Rehab & Attendant Care: $130,000 Non-Catastrophic");
-  if (opts.med_rehab_upgrade === "1m") lines.push("Medical, Rehab & Attendant Care: $1,000,000 All-Injuries");
+  if (opts.med_rehab_upgrade === "130k")
+    lines.push("Medical, Rehab & Attendant Care: $130,000 Non-Catastrophic");
+  if (opts.med_rehab_upgrade === "1m")
+    lines.push("Medical, Rehab & Attendant Care: $1,000,000 All-Injuries");
   if (opts.med_rehab_catastrophic) lines.push("Additional Catastrophic Impairment Upgrade");
-  if (opts.income_replacement !== "none") lines.push(`Income Replacement: $${opts.income_replacement} / week`);
+  if (opts.income_replacement !== "none")
+    lines.push(`Income Replacement: $${opts.income_replacement} / week`);
   if (opts.non_earner !== "none") lines.push(`Non-Earner Benefit: $${opts.non_earner} / week`);
   if (opts.caregiver !== "none") {
-    const cond = opts.caregiver_condition ? ` — ${ACCIDENT_BENEFIT_CONDITION_LABELS[opts.caregiver_condition] ?? opts.caregiver_condition}` : "";
+    const cond = opts.caregiver_condition
+      ? ` — ${ACCIDENT_BENEFIT_CONDITION_LABELS[opts.caregiver_condition] ?? opts.caregiver_condition}`
+      : "";
     lines.push(`Caregiver Benefit: $250 / week (+ $50 per dependant)${cond}`);
   }
   if (opts.lost_education !== "none") lines.push("Lost Education Expense: $15,000");
   if (opts.visitors_expenses) lines.push("Expense of Visitors");
   if (opts.housekeeping !== "none") {
-    const cond = opts.housekeeping_condition ? ` — ${ACCIDENT_BENEFIT_CONDITION_LABELS[opts.housekeeping_condition] ?? opts.housekeeping_condition}` : "";
+    const cond = opts.housekeeping_condition
+      ? ` — ${ACCIDENT_BENEFIT_CONDITION_LABELS[opts.housekeeping_condition] ?? opts.housekeeping_condition}`
+      : "";
     lines.push(`Housekeeping & Home Maintenance: $100 / week${cond}`);
   }
   if (opts.personal_items) lines.push("Damage to Personal Items");
@@ -243,38 +266,167 @@ export interface CoverageMeta {
   group?: string;
   endorsement?: boolean;
   autoRequiredWhen?: string; // ownership value that auto-enables (e.g. 'leased')
-  monthsOptions?: number[];  // OPCF 43 months selector
+  monthsOptions?: number[]; // OPCF 43 months selector
 }
 
 const DEDUCTIBLE_OPTIONS = [0, 500, 1000, 2000, 2500, 5000];
 
 export const COVERAGE_META: CoverageMeta[] = [
-  { code: "tpl",                   label: "Third Party Liability",                     hasLimit: true,  hasDeductible: false, mandatory: true,  limitOptions: [1_000_000, 2_000_000, 5_000_000] },
-  { code: "accident_benefits",     label: "Accident Benefits",                         hasLimit: false, hasDeductible: false, mandatory: true  },
-  { code: "dcpd",                  label: "Direct Compensation – Property Damage",     hasLimit: false, hasDeductible: true,  mandatory: true,  deductibleOptions: DEDUCTIBLE_OPTIONS },
-  { code: "uninsured",             label: "Uninsured Automobile",                      hasLimit: false, hasDeductible: false, mandatory: true  },
+  {
+    code: "tpl",
+    label: "Third Party Liability",
+    hasLimit: true,
+    hasDeductible: false,
+    mandatory: true,
+    limitOptions: [1_000_000, 2_000_000, 5_000_000],
+  },
+  {
+    code: "accident_benefits",
+    label: "Accident Benefits",
+    hasLimit: false,
+    hasDeductible: false,
+    mandatory: true,
+  },
+  {
+    code: "dcpd",
+    label: "Direct Compensation – Property Damage",
+    hasLimit: false,
+    hasDeductible: true,
+    mandatory: true,
+    deductibleOptions: DEDUCTIBLE_OPTIONS,
+  },
+  {
+    code: "uninsured",
+    label: "Uninsured Automobile",
+    hasLimit: false,
+    hasDeductible: false,
+    mandatory: true,
+  },
   // physical damage — all_perils is mutually exclusive with collision/comprehensive/specified
-  { code: "all_perils",            label: "All Perils",                                hasLimit: false, hasDeductible: true,  mandatory: false, deductibleOptions: DEDUCTIBLE_OPTIONS },
-  { code: "collision",             label: "Collision",                                 hasLimit: false, hasDeductible: true,  mandatory: false, deductibleOptions: DEDUCTIBLE_OPTIONS },
-  { code: "comprehensive",         label: "Comprehensive",                             hasLimit: false, hasDeductible: true,  mandatory: false, deductibleOptions: DEDUCTIBLE_OPTIONS },
-  { code: "specified_perils",      label: "Specified Perils",                          hasLimit: false, hasDeductible: true,  mandatory: false, deductibleOptions: DEDUCTIBLE_OPTIONS },
+  {
+    code: "all_perils",
+    label: "All Perils",
+    hasLimit: false,
+    hasDeductible: true,
+    mandatory: false,
+    deductibleOptions: DEDUCTIBLE_OPTIONS,
+  },
+  {
+    code: "collision",
+    label: "Collision",
+    hasLimit: false,
+    hasDeductible: true,
+    mandatory: false,
+    deductibleOptions: DEDUCTIBLE_OPTIONS,
+  },
+  {
+    code: "comprehensive",
+    label: "Comprehensive",
+    hasLimit: false,
+    hasDeductible: true,
+    mandatory: false,
+    deductibleOptions: DEDUCTIBLE_OPTIONS,
+  },
+  {
+    code: "specified_perils",
+    label: "Specified Perils",
+    hasLimit: false,
+    hasDeductible: true,
+    mandatory: false,
+    deductibleOptions: DEDUCTIBLE_OPTIONS,
+  },
   // endorsements
-  { code: "loss_of_use",           label: "Loss of Use (OPCF 20)",                    hasLimit: true,  hasDeductible: false, mandatory: false, limitOptions: [1000, 1500, 2500, 3000, 5000], endorsement: true },
-  { code: "opcf27",                label: "OPCF 27 – Non-Owned Auto Liability",       hasLimit: true,  hasDeductible: false, mandatory: false, limitOptions: [50_000, 75_000, 100_000], endorsement: true },
-  { code: "opcf_44",               label: "OPCF 44 – Family Protection",              hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
-  { code: "opcf_5a",               label: "OPCF 5A – Permission to Rent or Lease",    hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true, autoRequiredWhen: "leased" },
-  { code: "opcf_23a",              label: "OPCF 23A – Lienholder Protection",         hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true, autoRequiredWhen: "financed" },
-  { code: "opcf_43",               label: "OPCF 43 – Waiver of Depreciation",         hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true, monthsOptions: [24, 36, 48, 60] },
-  { code: "opcf_28a",              label: "OPCF 28A – Excluded Driver",               hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
-  { code: "conviction_protection", label: "Conviction Protection",                    hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
-  { code: "accident_forgiveness",  label: "Accident Forgiveness",                     hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
+  {
+    code: "loss_of_use",
+    label: "Loss of Use (OPCF 20)",
+    hasLimit: true,
+    hasDeductible: false,
+    mandatory: false,
+    limitOptions: [1000, 1500, 2500, 3000, 5000],
+    endorsement: true,
+  },
+  {
+    code: "opcf27",
+    label: "OPCF 27 – Non-Owned Auto Liability",
+    hasLimit: true,
+    hasDeductible: false,
+    mandatory: false,
+    limitOptions: [50_000, 75_000, 100_000],
+    endorsement: true,
+  },
+  {
+    code: "opcf_44",
+    label: "OPCF 44 – Family Protection",
+    hasLimit: false,
+    hasDeductible: false,
+    mandatory: false,
+    endorsement: true,
+  },
+  {
+    code: "opcf_5a",
+    label: "OPCF 5A – Permission to Rent or Lease",
+    hasLimit: false,
+    hasDeductible: false,
+    mandatory: false,
+    endorsement: true,
+    autoRequiredWhen: "leased",
+  },
+  {
+    code: "opcf_23a",
+    label: "OPCF 23A – Lienholder Protection",
+    hasLimit: false,
+    hasDeductible: false,
+    mandatory: false,
+    endorsement: true,
+    autoRequiredWhen: "financed",
+  },
+  {
+    code: "opcf_43",
+    label: "OPCF 43 – Waiver of Depreciation",
+    hasLimit: false,
+    hasDeductible: false,
+    mandatory: false,
+    endorsement: true,
+    monthsOptions: [24, 36, 48, 60],
+  },
+  {
+    code: "opcf_28a",
+    label: "OPCF 28A – Excluded Driver",
+    hasLimit: false,
+    hasDeductible: false,
+    mandatory: false,
+    endorsement: true,
+  },
+  {
+    code: "conviction_protection",
+    label: "Conviction Protection",
+    hasLimit: false,
+    hasDeductible: false,
+    mandatory: false,
+    endorsement: true,
+  },
+  {
+    code: "accident_forgiveness",
+    label: "Accident Forgiveness",
+    hasLimit: false,
+    hasDeductible: false,
+    mandatory: false,
+    endorsement: true,
+  },
 ];
 
 export function defaultCoverages(): AutoVehicleCoverage[] {
   return COVERAGE_META.map((m) => ({
     coverage_code: m.code,
-    limit_amount: m.code === "tpl" ? 2_000_000 : m.code === "loss_of_use" ? 1500 : m.code === "opcf27" ? 100_000 : null,
-    deductible: m.code === "dcpd" ? 0 : (m.deductibleOptions ? 500 : null),
+    limit_amount:
+      m.code === "tpl"
+        ? 2_000_000
+        : m.code === "loss_of_use"
+          ? 1500
+          : m.code === "opcf27"
+            ? 100_000
+            : null,
+    deductible: m.code === "dcpd" ? 0 : m.deductibleOptions ? 500 : null,
     // Only mandatory coverages are pre-selected — every optional coverage (including
     // Collision/Comprehensive) starts waived until the agent explicitly turns it on.
     is_waived: !m.mandatory,
@@ -289,7 +441,10 @@ export function defaultCoverages(): AutoVehicleCoverage[] {
  * vehicle's ownership so ownership-driven endorsements (OPCF 5A for leased, OPCF 23A
  * for financed) get forced active too — covers legacy/migrated vehicles that predate
  * this rule and never had the endorsement flag set. */
-export function normalizeCoverages(coverages: AutoVehicleCoverage[] | undefined | null, ownership?: string | null): AutoVehicleCoverage[] {
+export function normalizeCoverages(
+  coverages: AutoVehicleCoverage[] | undefined | null,
+  ownership?: string | null,
+): AutoVehicleCoverage[] {
   const metaByCode = new Map(COVERAGE_META.map((m) => [m.code, m]));
   const base = coverages?.length ? coverages : defaultCoverages();
   return base.map((c) => {
@@ -301,7 +456,8 @@ export function normalizeCoverages(coverages: AutoVehicleCoverage[] | undefined 
       // legally be declined, and ownership-required endorsements can't be declined
       // either — force both active regardless of stale/legacy data.
       is_waived: meta?.mandatory || isAutoRequired ? false : c.is_waived,
-      limit_amount: c.coverage_code === "tpl" && c.limit_amount == null ? 1_000_000 : c.limit_amount,
+      limit_amount:
+        c.coverage_code === "tpl" && c.limit_amount == null ? 1_000_000 : c.limit_amount,
       deductible: c.coverage_code === "dcpd" && c.deductible == null ? 0 : c.deductible,
     };
   });
@@ -410,13 +566,22 @@ async function updatePolicy(id: number, payload: Partial<AutoPolicyPayload>): Pr
   return data.data;
 }
 
-async function addVehicle(policyId: number, payload: Omit<AutoVehicle, "id" | "vehicle_uuid" | "removed_date">): Promise<AutoVehicle> {
+async function addVehicle(
+  policyId: number,
+  payload: Omit<AutoVehicle, "id" | "vehicle_uuid" | "removed_date">,
+): Promise<AutoVehicle> {
   const { data } = await api.post(`/auto-policy/${policyId}/vehicles`, payload);
   return data.data;
 }
 
-async function replaceCoverages(policyId: number, vehicleId: number, coverages: AutoVehicleCoverage[]): Promise<AutoVehicle> {
-  const { data } = await api.put(`/auto-policy/${policyId}/vehicles/${vehicleId}/coverages`, { coverages });
+async function replaceCoverages(
+  policyId: number,
+  vehicleId: number,
+  coverages: AutoVehicleCoverage[],
+): Promise<AutoVehicle> {
+  const { data } = await api.put(`/auto-policy/${policyId}/vehicles/${vehicleId}/coverages`, {
+    coverages,
+  });
   return data.data;
 }
 
@@ -426,7 +591,10 @@ async function addDriver(policyId: number, payload: Omit<AutoDriver, "id">): Pro
 }
 
 /** Most recent AutoDriver record linked to this member across all policies (or null). */
-async function getLatestDriverForMember(memberId: number, excludeId?: number): Promise<AutoDriver | null> {
+async function getLatestDriverForMember(
+  memberId: number,
+  excludeId?: number,
+): Promise<AutoDriver | null> {
   const { data } = await api.get(`/auto-policy/members/${memberId}/latest-driver`, {
     params: excludeId ? { exclude_id: excludeId } : undefined,
   });
@@ -500,7 +668,12 @@ async function recordTransaction(
 async function patchChangeFinancials(
   policyId: number,
   logId: number,
-  payload: { premium_change?: number | null; premium_type?: string | null; premium_notes?: string | null; linked_policy_event_id?: number | null },
+  payload: {
+    premium_change?: number | null;
+    premium_type?: string | null;
+    premium_notes?: string | null;
+    linked_policy_event_id?: number | null;
+  },
 ): Promise<AutoChangeLog> {
   const { data } = await api.patch(`/auto-policy/${policyId}/changes/${logId}/financials`, payload);
   return data.data;
@@ -542,7 +715,10 @@ async function regenerateLetter(
   policyId: number,
   logId: number,
 ): Promise<{ change_document_id: number }> {
-  const { data } = await api.post(`/auto-policy/${policyId}/changes/${logId}/regenerate-letter`, {});
+  const { data } = await api.post(
+    `/auto-policy/${policyId}/changes/${logId}/regenerate-letter`,
+    {},
+  );
   return data;
 }
 

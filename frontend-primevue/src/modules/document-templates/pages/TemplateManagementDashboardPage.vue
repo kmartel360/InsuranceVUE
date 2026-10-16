@@ -205,11 +205,10 @@ const legacyCoverageComponents = [
       </template>
       <template #content>
         <p class="text-sm text-surface-500 m-0 mb-3">
-          Commercial Coverage V2 now renders every tab dynamically from
-          Step Builder / Application Builder configuration. These original
-          hardcoded Vue components remain on disk (unimported) purely as a
-          field-layout reference when configuring the equivalent dynamic
-          sections for a Coverage Template.
+          Commercial Coverage V2 now renders every tab dynamically from Step Builder / Application
+          Builder configuration. These original hardcoded Vue components remain on disk (unimported)
+          purely as a field-layout reference when configuring the equivalent dynamic sections for a
+          Coverage Template.
         </p>
         <div class="flex flex-col divide-y divide-surface-200 rounded-lg border border-surface-200">
           <div
@@ -227,4 +226,3 @@ const legacyCoverageComponents = [
     </Card>
   </div>
 </template>
-

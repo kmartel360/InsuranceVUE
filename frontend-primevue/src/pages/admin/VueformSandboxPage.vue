@@ -2,13 +2,17 @@
   <div class="max-w-3xl mx-auto flex flex-col gap-6">
     <div>
       <h2 class="text-2xl font-bold text-surface-900 m-0">Vueform Sandbox</h2>
-      <p class="text-sm text-surface-500 m-0 mt-0.5">Test Vueform schema-driven form capabilities</p>
+      <p class="text-sm text-surface-500 m-0 mt-0.5">
+        Test Vueform schema-driven form capabilities
+      </p>
     </div>
 
     <!-- Live schema editor -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="bg-white border border-surface-200 rounded-xl p-4 flex flex-col gap-2">
-        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Schema JSON</p>
+        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+          Schema JSON
+        </p>
         <textarea
           v-model="schemaJson"
           class="w-full font-mono text-xs border border-surface-200 rounded-lg p-3 resize-none focus:outline-none focus:ring-2 focus:ring-primary-300"
@@ -19,15 +23,21 @@
       </div>
 
       <div class="bg-white border border-surface-200 rounded-xl p-4 flex flex-col gap-3">
-        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Live Preview</p>
+        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+          Live Preview
+        </p>
         <Vueform v-if="parsedSchema" :schema="parsedSchema" v-model="formValue" />
       </div>
     </div>
 
     <!-- Output -->
     <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
-      <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-2">Form Data</p>
-      <pre class="text-xs text-surface-700 m-0 overflow-auto max-h-48">{{ JSON.stringify(formValue, null, 2) }}</pre>
+      <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-2">
+        Form Data
+      </p>
+      <pre class="text-xs text-surface-700 m-0 overflow-auto max-h-48">{{
+        JSON.stringify(formValue, null, 2)
+      }}</pre>
     </div>
   </div>
 </template>

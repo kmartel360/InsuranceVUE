@@ -95,7 +95,7 @@ export const OCCUPANCY_TYPES = [
 ];
 
 export const DEDUCTIBLE_OPTIONS = [
-  { label: "$500",   value: 500 },
+  { label: "$500", value: 500 },
   { label: "$1,000", value: 1_000 },
   { label: "$1,500", value: 1_500 },
   { label: "$2,000", value: 2_000 },
@@ -103,12 +103,17 @@ export const DEDUCTIBLE_OPTIONS = [
   { label: "$5,000", value: 5_000 },
 ];
 
-export const COMMON_ENDORSEMENTS: { code: string; label: string; limitOptions?: number[]; noLimitDeductible?: boolean }[] = [
-  { code: "SEWER_BU",      label: "Sewer Backup" },
-  { code: "OVERLAND",      label: "Overland Water" },
-  { code: "GROUND_WATER",  label: "Ground Water" },
-  { code: "ABOVE_GROUND",  label: "Above Ground Water Damage" },
-  { code: "SERVICE_LINE",  label: "Service Line Coverage", limitOptions: [10_000, 15_000, 20_000] },
+export const COMMON_ENDORSEMENTS: {
+  code: string;
+  label: string;
+  limitOptions?: number[];
+  noLimitDeductible?: boolean;
+}[] = [
+  { code: "SEWER_BU", label: "Sewer Backup" },
+  { code: "OVERLAND", label: "Overland Water" },
+  { code: "GROUND_WATER", label: "Ground Water" },
+  { code: "ABOVE_GROUND", label: "Above Ground Water Damage" },
+  { code: "SERVICE_LINE", label: "Service Line Coverage", limitOptions: [10_000, 15_000, 20_000] },
   { code: "CLAIMS_FORGIVE", label: "Claims Forgiveness", noLimitDeductible: true },
 ];
 
@@ -168,7 +173,10 @@ export const homeApi = {
 
   bindQuote(policyId: number, payload: BindQuotePayload): Promise<HomePolicyRecord["policy"]> {
     return api
-      .post<{ success: boolean; data: HomePolicyRecord["policy"] }>(`/home-policy/${policyId}/bind`, payload)
+      .post<{ success: boolean; data: HomePolicyRecord["policy"] }>(
+        `/home-policy/${policyId}/bind`,
+        payload,
+      )
       .then((r) => r.data.data);
   },
 
@@ -180,7 +188,10 @@ export const homeApi = {
 
   commitChange(policyId: number, payload: CommitHomeChangePayload): Promise<HomePolicyChangeLog> {
     return api
-      .post<{ success: boolean; data: HomePolicyChangeLog }>(`/home-policy/${policyId}/changes/commit`, payload)
+      .post<{ success: boolean; data: HomePolicyChangeLog }>(
+        `/home-policy/${policyId}/changes/commit`,
+        payload,
+      )
       .then((r) => r.data.data);
   },
 
@@ -197,10 +208,18 @@ export const homeApi = {
   patchChangeFinancials(
     policyId: number,
     logId: number,
-    payload: { premium_change?: number | null; premium_type?: string | null; premium_notes?: string | null; linked_policy_event_id?: number | null },
+    payload: {
+      premium_change?: number | null;
+      premium_type?: string | null;
+      premium_notes?: string | null;
+      linked_policy_event_id?: number | null;
+    },
   ): Promise<HomePolicyChangeLog> {
     return api
-      .patch<{ success: boolean; data: HomePolicyChangeLog }>(`/home-policy/${policyId}/changes/${logId}/financials`, payload)
+      .patch<{ success: boolean; data: HomePolicyChangeLog }>(
+        `/home-policy/${policyId}/changes/${logId}/financials`,
+        payload,
+      )
       .then((r) => r.data.data);
   },
 };

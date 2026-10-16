@@ -42,7 +42,10 @@ function parseFactor(s: string, ctx: { pos: number }): number {
     ctx.pos++; // consume ")"
     return result;
   }
-  if (s[ctx.pos] === "-") { ctx.pos++; return -parseFactor(s, ctx); }
+  if (s[ctx.pos] === "-") {
+    ctx.pos++;
+    return -parseFactor(s, ctx);
+  }
   const start = ctx.pos;
   while (ctx.pos < s.length && /[\d.]/.test(s[ctx.pos])) ctx.pos++;
   return parseFloat(s.slice(start, ctx.pos));

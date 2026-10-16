@@ -7,8 +7,17 @@
     @click="select"
   >
     <div class="flex items-center justify-between gap-1 mb-1 shrink-0">
-      <span class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider truncate">{{ fieldType }}</span>
-      <Button icon="pi pi-times" text rounded size="small" class="!w-5 !h-5 shrink-0" @click.stop="remove" />
+      <span class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider truncate">{{
+        fieldType
+      }}</span>
+      <Button
+        icon="pi pi-times"
+        text
+        rounded
+        size="small"
+        class="!w-5 !h-5 shrink-0"
+        @click.stop="remove"
+      />
     </div>
 
     <InputText
@@ -21,21 +30,64 @@
     />
 
     <div class="flex-1 min-h-0" :style="{ textAlign: fieldStyle.align }">
-      <InputText v-if="['text', 'email', 'tel'].includes(fieldType)" placeholder="Sample input" disabled class="w-full" size="small" />
-      <InputNumber v-else-if="['number', 'currency'].includes(fieldType)" placeholder="0" disabled class="w-full" size="small" />
+      <InputText
+        v-if="['text', 'email', 'tel'].includes(fieldType)"
+        placeholder="Sample input"
+        disabled
+        class="w-full"
+        size="small"
+      />
+      <InputNumber
+        v-else-if="['number', 'currency'].includes(fieldType)"
+        placeholder="0"
+        disabled
+        class="w-full"
+        size="small"
+      />
       <DatePicker v-else-if="fieldType === 'date'" disabled class="w-full" />
-      <Select v-else-if="['select', 'radio'].includes(fieldType)" :options="['Option A', 'Option B']" placeholder="Select…" disabled class="w-full" size="small" />
-      <MultiSelect v-else-if="fieldType === 'multiselect'" :options="['Option A', 'Option B']" placeholder="Select…" disabled class="w-full" />
-      <Textarea v-else-if="fieldType === 'textarea'" rows="2" disabled class="w-full" placeholder="Sample text" />
+      <Select
+        v-else-if="['select', 'radio'].includes(fieldType)"
+        :options="['Option A', 'Option B']"
+        placeholder="Select…"
+        disabled
+        class="w-full"
+        size="small"
+      />
+      <MultiSelect
+        v-else-if="fieldType === 'multiselect'"
+        :options="['Option A', 'Option B']"
+        placeholder="Select…"
+        disabled
+        class="w-full"
+      />
+      <Textarea
+        v-else-if="fieldType === 'textarea'"
+        rows="2"
+        disabled
+        class="w-full"
+        placeholder="Sample text"
+      />
       <ToggleSwitch v-else-if="fieldType === 'switch'" disabled />
       <Rating v-else-if="fieldType === 'rating'" :model-value="3" disabled />
       <ColorPicker v-else-if="fieldType === 'color'" model-value="2563eb" disabled />
-      <FileUpload v-else-if="fieldType === 'file'" mode="basic" disabled choose-label="Choose File" />
+      <FileUpload
+        v-else-if="fieldType === 'file'"
+        mode="basic"
+        disabled
+        choose-label="Choose File"
+      />
       <div v-else-if="fieldType === 'checkbox'" class="flex items-center gap-2 h-full">
         <Checkbox disabled binary />
         <span class="text-xs text-surface-500">Sample checkbox</span>
       </div>
-      <h3 v-else-if="fieldType === 'heading'" class="m-0" :class="fontSizeHeadingClass" :style="textStyle">{{ localLabel }}</h3>
+      <h3
+        v-else-if="fieldType === 'heading'"
+        class="m-0"
+        :class="fontSizeHeadingClass"
+        :style="textStyle"
+      >
+        {{ localLabel }}
+      </h3>
       <Button v-else-if="fieldType === 'button'" :label="localLabel" disabled :style="textStyle" />
       <Divider v-else-if="fieldType === 'divider'" />
       <div
@@ -135,7 +187,11 @@ const fontSizeHeadingClass = computed(
 
 // Merges live-edited label/style back into grid.save() output since widget `props` are static at creation.
 useWidgetSerializer({
-  serialize: () => ({ label: localLabel.value, fieldType: props.fieldType, style: fieldStyle.value }),
+  serialize: () => ({
+    label: localLabel.value,
+    fieldType: props.fieldType,
+    style: fieldStyle.value,
+  }),
 });
 
 function select() {

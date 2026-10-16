@@ -43,7 +43,14 @@
         </div>
         <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
           <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Reconciled</p>
-          <p class="text-2xl font-bold m-0" :class="reconciledCount === detail.transactions.length && detail.transactions.length > 0 ? 'text-emerald-600' : 'text-surface-700'">
+          <p
+            class="text-2xl font-bold m-0"
+            :class="
+              reconciledCount === detail.transactions.length && detail.transactions.length > 0
+                ? 'text-emerald-600'
+                : 'text-surface-700'
+            "
+          >
             {{ reconciledCount }} / {{ detail.transactions.length }}
           </p>
         </div>
@@ -78,7 +85,9 @@
                   class="text-primary hover:underline text-sm font-semibold"
                   >{{ tx.client_name }}</RouterLink
                 >
-                <span v-else class="text-sm font-semibold text-surface-900">{{ tx.client_name }}</span>
+                <span v-else class="text-sm font-semibold text-surface-900">{{
+                  tx.client_name
+                }}</span>
               </template>
             </Column>
 
@@ -90,7 +99,9 @@
                   class="text-primary hover:underline text-sm font-semibold"
                   >{{ tx.policy_number }}</RouterLink
                 >
-                <span v-else class="text-sm font-semibold text-surface-900">{{ tx.policy_number }}</span>
+                <span v-else class="text-sm font-semibold text-surface-900">{{
+                  tx.policy_number
+                }}</span>
               </template>
             </Column>
 

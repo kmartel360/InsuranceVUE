@@ -5,7 +5,12 @@
         <h2 class="text-xl font-semibold text-surface-900 m-0">Auto Policies</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">Ontario OAP-1 standalone policies</p>
       </div>
-      <Button icon="pi pi-plus" label="New Policy" size="small" @click="router.push('/auto-policies/new')" />
+      <Button
+        icon="pi pi-plus"
+        label="New Policy"
+        size="small"
+        @click="router.push('/auto-policies/new')"
+      />
     </div>
 
     <!-- Filters -->
@@ -65,7 +70,7 @@
 
           <Column field="insurer_name" header="Insurer" style="width: 180px">
             <template #body="{ data }">
-              <span class="text-sm text-surface-500">{{ data.insurer_name ?? '—' }}</span>
+              <span class="text-sm text-surface-500">{{ data.insurer_name ?? "—" }}</span>
             </template>
           </Column>
 
@@ -77,7 +82,7 @@
 
           <Column field="expiry_date" header="Expiry" style="width: 120px">
             <template #body="{ data }">
-              <span class="text-sm text-surface-700">{{ data.expiry_date ?? '—' }}</span>
+              <span class="text-sm text-surface-700">{{ data.expiry_date ?? "—" }}</span>
             </template>
           </Column>
 
@@ -140,10 +145,10 @@ const statusFilter = ref<string | null>(null);
 const currentPage = ref(1);
 
 const STATUS_OPTIONS = [
-  { value: "quote",     label: "Quote" },
-  { value: "active",    label: "Active" },
+  { value: "quote", label: "Quote" },
+  { value: "active", label: "Active" },
   { value: "cancelled", label: "Cancelled" },
-  { value: "expired",   label: "Expired" },
+  { value: "expired", label: "Expired" },
 ];
 
 async function load() {
@@ -181,7 +186,11 @@ function statusSeverity(status: string) {
 }
 
 function fmtCurrency(n: number) {
-  return new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 }).format(n);
+  return new Intl.NumberFormat("en-CA", {
+    style: "currency",
+    currency: "CAD",
+    maximumFractionDigits: 0,
+  }).format(n);
 }
 
 onMounted(load);

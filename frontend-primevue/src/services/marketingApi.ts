@@ -146,9 +146,7 @@ export const segmentsApi = {
     id: number,
     payload: Partial<{ name: string; description: string; filters: SegmentFilters }>,
   ): Promise<MarketingSegment> {
-    return api
-      .put(`/marketing/segments/${id}`, payload)
-      .then((r: AxiosResponse) => r.data.data);
+    return api.put(`/marketing/segments/${id}`, payload).then((r: AxiosResponse) => r.data.data);
   },
   delete(id: number): Promise<void> {
     return api.delete(`/marketing/segments/${id}`);
@@ -186,9 +184,7 @@ export const campaignsApi = {
       subject_override: string | null;
     }>,
   ): Promise<MarketingCampaign> {
-    return api
-      .put(`/marketing/campaigns/${id}`, payload)
-      .then((r: AxiosResponse) => r.data.data);
+    return api.put(`/marketing/campaigns/${id}`, payload).then((r: AxiosResponse) => r.data.data);
   },
   delete(id: number): Promise<void> {
     return api.delete(`/marketing/campaigns/${id}`);
@@ -237,17 +233,13 @@ export const automationsApi = {
       is_active: boolean;
     }>,
   ): Promise<MarketingAutomation> {
-    return api
-      .put(`/marketing/automations/${id}`, payload)
-      .then((r: AxiosResponse) => r.data.data);
+    return api.put(`/marketing/automations/${id}`, payload).then((r: AxiosResponse) => r.data.data);
   },
   delete(id: number): Promise<void> {
     return api.delete(`/marketing/automations/${id}`);
   },
   toggle(id: number): Promise<{ is_active: boolean }> {
-    return api
-      .post(`/marketing/automations/${id}/toggle`)
-      .then((r: AxiosResponse) => r.data.data);
+    return api.post(`/marketing/automations/${id}/toggle`).then((r: AxiosResponse) => r.data.data);
   },
   runDaily(): Promise<{ queued: number; skipped: number }> {
     return api.post("/marketing/automations/run-daily").then((r: AxiosResponse) => r.data.data);

@@ -1,19 +1,25 @@
 <template>
   <div v-if="!policy" class="py-10 text-center text-surface-400 text-sm">
     <i class="pi pi-exclamation-circle text-2xl mb-2 block" />
-    This quote was created without a linked policy record yet. Issue or bind the
-    policy to enable Policy Information editing.
+    This quote was created without a linked policy record yet. Issue or bind the policy to enable
+    Policy Information editing.
   </div>
 
   <div v-else class="flex flex-col gap-5 max-w-3xl">
-    <div v-if="locked" class="rounded-lg border border-surface-200 bg-surface-50 px-4 py-2.5 text-xs text-surface-500 flex items-center gap-2">
+    <div
+      v-if="locked"
+      class="rounded-lg border border-surface-200 bg-surface-50 px-4 py-2.5 text-xs text-surface-500 flex items-center gap-2"
+    >
       <i class="pi pi-lock" />
-      Policy Number, Billing Type, Insurance Company, Start/Expiry Date and Premium are locked — this policy has already been issued.
+      Policy Number, Billing Type, Insurance Company, Start/Expiry Date and Premium are locked —
+      this policy has already been issued.
     </div>
 
     <!-- Named Insureds -->
     <div class="flex flex-col gap-1.5">
-      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Named Insureds</label>
+      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+        >Named Insureds</label
+      >
       <div v-if="eligibleMembers.length === 0" class="text-sm text-surface-400 py-1">
         No eligible members on this account.
       </div>
@@ -22,25 +28,43 @@
           v-for="m in eligibleMembers"
           :key="m.id"
           class="flex items-center gap-3 px-3 py-2 rounded-lg border transition-colors"
-          :class="selectedMemberIds.includes(m.id) ? 'border-primary bg-primary/5' : 'border-surface-200 bg-surface-50 hover:border-surface-300'"
+          :class="
+            selectedMemberIds.includes(m.id)
+              ? 'border-primary bg-primary/5'
+              : 'border-surface-200 bg-surface-50 hover:border-surface-300'
+          "
         >
-          <i class="pi pi-building text-sm text-surface-400 shrink-0" v-if="m.member_type === 'entity'" />
+          <i
+            class="pi pi-building text-sm text-surface-400 shrink-0"
+            v-if="m.member_type === 'entity'"
+          />
           <i class="pi pi-user text-sm text-surface-400 shrink-0" v-else />
           <div class="flex-1 min-w-0">
             <span class="text-sm font-semibold text-surface-900">
-              {{ m.member_type === "entity" ? (m.company_name ?? "—") : `${m.first_name ?? ""} ${m.last_name ?? ""}`.trim() }}
+              {{
+                m.member_type === "entity"
+                  ? (m.company_name ?? "—")
+                  : `${m.first_name ?? ""} ${m.last_name ?? ""}`.trim()
+              }}
             </span>
             <Tag v-if="m.is_primary" value="Primary" severity="info" class="ml-2 text-xs!" />
           </div>
           <Button
             v-if="!selectedMemberIds.includes(m.id)"
-            icon="pi pi-plus" text rounded size="small"
+            icon="pi pi-plus"
+            text
+            rounded
+            size="small"
             v-tooltip.top="'Add as named insured'"
             @click="toggleMember(m.id)"
           />
           <Button
             v-else
-            icon="pi pi-check" text rounded size="small" severity="secondary"
+            icon="pi pi-check"
+            text
+            rounded
+            size="small"
+            severity="secondary"
             v-tooltip.top="'Remove'"
             @click="toggleMember(m.id)"
           />
@@ -51,7 +75,9 @@
     <!-- Policy Number + Billing Type -->
     <div class="grid grid-cols-2 gap-4">
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Policy Number</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+          >Policy Number</label
+        >
         <InputText
           v-model="form.policy_number"
           class="w-full"
@@ -77,7 +103,9 @@
 
     <!-- Insurance Company + dates + premium (locked after issue) -->
     <div class="flex flex-col gap-1">
-      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Insurance Company</label>
+      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+        >Insurance Company</label
+      >
       <Select
         v-model="form.insurance_company_id"
         :options="companyOptions"
@@ -94,7 +122,9 @@
 
     <div class="grid grid-cols-2 gap-4">
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Start Date</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+          >Start Date</label
+        >
         <DatePicker
           v-model="startDateObj"
           date-format="yy-mm-dd"
@@ -104,7 +134,9 @@
         />
       </div>
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Expiry Date</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+          >Expiry Date</label
+        >
         <DatePicker
           v-model="expiryDateObj"
           date-format="yy-mm-dd"
@@ -116,7 +148,9 @@
     </div>
 
     <div class="flex flex-col gap-1 max-w-60">
-      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Premium</label>
+      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+        >Premium</label
+      >
       <InputNumber
         v-model="form.premium"
         mode="currency"
@@ -133,27 +167,39 @@
     <div class="flex flex-col gap-2 pt-2 border-t border-surface-100">
       <div class="flex items-center gap-2">
         <Checkbox v-model="form.mailing_same_as_account" binary input-id="mailing-same" />
-        <label for="mailing-same" class="text-sm text-surface-700">Mailing address same as account</label>
+        <label for="mailing-same" class="text-sm text-surface-700"
+          >Mailing address same as account</label
+        >
       </div>
       <div v-if="!form.mailing_same_as_account" class="grid grid-cols-2 gap-4">
         <div class="flex flex-col gap-1 col-span-2">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Address Line 1</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Address Line 1</label
+          >
           <InputText v-model="form.mailing_address1" class="w-full" />
         </div>
         <div class="flex flex-col gap-1 col-span-2">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Address Line 2</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Address Line 2</label
+          >
           <InputText v-model="form.mailing_address2" class="w-full" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">City</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >City</label
+          >
           <InputText v-model="form.mailing_city" class="w-full" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Province</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Province</label
+          >
           <InputText v-model="form.mailing_province" class="w-full" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Postal Code</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Postal Code</label
+          >
           <InputText v-model="form.mailing_postal_code" class="w-full" />
         </div>
       </div>
@@ -166,27 +212,39 @@
     <div class="flex flex-col gap-2 pt-2 border-t border-surface-100">
       <div class="flex items-center gap-2">
         <Checkbox v-model="form.risk_same_as_mailing" binary input-id="risk-same" />
-        <label for="risk-same" class="text-sm text-surface-700">Risk address same as mailing address</label>
+        <label for="risk-same" class="text-sm text-surface-700"
+          >Risk address same as mailing address</label
+        >
       </div>
       <div v-if="!form.risk_same_as_mailing" class="grid grid-cols-2 gap-4">
         <div class="flex flex-col gap-1 col-span-2">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Address Line 1</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Address Line 1</label
+          >
           <InputText v-model="form.risk_address1" class="w-full" />
         </div>
         <div class="flex flex-col gap-1 col-span-2">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Address Line 2</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Address Line 2</label
+          >
           <InputText v-model="form.risk_address2" class="w-full" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">City</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >City</label
+          >
           <InputText v-model="form.risk_city" class="w-full" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Province</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Province</label
+          >
           <InputText v-model="form.risk_province" class="w-full" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Postal Code</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Postal Code</label
+          >
           <InputText v-model="form.risk_postal_code" class="w-full" />
         </div>
       </div>
@@ -308,25 +366,40 @@ watch(
 
 const startDateObj = computed({
   get: () => (form.value.start_date ? new Date(`${form.value.start_date}T00:00:00`) : null),
-  set: (d: Date | null) => { form.value.start_date = d ? toIso(d) : null; },
+  set: (d: Date | null) => {
+    form.value.start_date = d ? toIso(d) : null;
+  },
 });
 const expiryDateObj = computed({
   get: () => (form.value.expiry_date ? new Date(`${form.value.expiry_date}T00:00:00`) : null),
-  set: (d: Date | null) => { form.value.expiry_date = d ? toIso(d) : null; },
+  set: (d: Date | null) => {
+    form.value.expiry_date = d ? toIso(d) : null;
+  },
 });
-function toIso(d: Date) { return d.toISOString().slice(0, 10); }
+function toIso(d: Date) {
+  return d.toISOString().slice(0, 10);
+}
 
 const accountAddressDisplay = computed(() => {
   const a = props.account;
   if (!a) return "—";
-  const parts = [a.address1 ?? a.address, a.address2, [a.city, a.province].filter(Boolean).join(", "), a.postal_code]
-    .filter(Boolean);
+  const parts = [
+    a.address1 ?? a.address,
+    a.address2,
+    [a.city, a.province].filter(Boolean).join(", "),
+    a.postal_code,
+  ].filter(Boolean);
   return parts.length ? parts.join(" · ") : "No address on file for this account.";
 });
 
 const resolvedMailingDisplay = computed(() => {
   if (!form.value.mailing_same_as_account) {
-    const parts = [form.value.mailing_address1, form.value.mailing_address2, [form.value.mailing_city, form.value.mailing_province].filter(Boolean).join(", "), form.value.mailing_postal_code].filter(Boolean);
+    const parts = [
+      form.value.mailing_address1,
+      form.value.mailing_address2,
+      [form.value.mailing_city, form.value.mailing_province].filter(Boolean).join(", "),
+      form.value.mailing_postal_code,
+    ].filter(Boolean);
     return parts.length ? parts.join(" · ") : "—";
   }
   return accountAddressDisplay.value;
@@ -337,13 +410,17 @@ async function loadCompanies() {
   try {
     allCompanies.value = await insuranceCompaniesApi.list();
     if (props.lineOfBusinessId) {
-      const agreements = await commissionsApi.getAgreements({ line_of_business_id: props.lineOfBusinessId, is_active: true });
+      const agreements = await commissionsApi.getAgreements({
+        line_of_business_id: props.lineOfBusinessId,
+        is_active: true,
+      });
       const allowedIds = new Set(agreements.map((a) => a.insurance_company_id));
       // Always keep the currently-assigned company visible even if it has no active agreement
       if (form.value.insurance_company_id) allowedIds.add(form.value.insurance_company_id);
-      companyOptions.value = allowedIds.size > 0
-        ? allCompanies.value.filter((c) => allowedIds.has(c.id))
-        : allCompanies.value;
+      companyOptions.value =
+        allowedIds.size > 0
+          ? allCompanies.value.filter((c) => allowedIds.has(c.id))
+          : allCompanies.value;
     } else {
       companyOptions.value = allCompanies.value;
     }
@@ -366,7 +443,9 @@ async function save() {
       mailing_address2: form.value.mailing_same_as_account ? null : form.value.mailing_address2,
       mailing_city: form.value.mailing_same_as_account ? null : form.value.mailing_city,
       mailing_province: form.value.mailing_same_as_account ? null : form.value.mailing_province,
-      mailing_postal_code: form.value.mailing_same_as_account ? null : form.value.mailing_postal_code,
+      mailing_postal_code: form.value.mailing_same_as_account
+        ? null
+        : form.value.mailing_postal_code,
       risk_same_as_mailing: form.value.risk_same_as_mailing,
       risk_address1: form.value.risk_same_as_mailing ? null : form.value.risk_address1,
       risk_address2: form.value.risk_same_as_mailing ? null : form.value.risk_address2,
@@ -387,14 +466,23 @@ async function save() {
     await policiesApi.update(props.policy.id, payload as Partial<Policy> & { version: number });
     const insuredsResult = await policiesApi.setInsureds(props.policy.id, selectedMemberIds.value);
     if (insuredsResult.failed.length > 0) {
-      toast.add({ severity: "warn", summary: `${insuredsResult.failed.length} named insured(s) could not be saved.`, life: 4000 });
+      toast.add({
+        severity: "warn",
+        summary: `${insuredsResult.failed.length} named insured(s) could not be saved.`,
+        life: 4000,
+      });
     }
     const refreshed = await policiesApi.get(props.policy.id);
     emit("saved", refreshed);
     toast.add({ severity: "success", summary: "Policy information saved", life: 3000 });
   } catch (err: unknown) {
-    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data;
-    toast.add({ severity: "error", summary: resp?.error ?? resp?.message ?? "Failed to save policy information", life: 5000 });
+    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response
+      ?.data;
+    toast.add({
+      severity: "error",
+      summary: resp?.error ?? resp?.message ?? "Failed to save policy information",
+      life: 5000,
+    });
   } finally {
     saving.value = false;
   }

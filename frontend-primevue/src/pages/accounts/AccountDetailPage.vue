@@ -225,9 +225,7 @@
                 <Tab value="activities"><i class="pi pi-list-check mr-1.5" />Activities</Tab>
                 <Tab value="documents"><i class="pi pi-folder mr-1.5" />Documents</Tab>
                 <Tab value="financials"><i class="pi pi-chart-bar mr-1.5" />Financials</Tab>
-                <Tab value="auto-policies">
-                  <i class="pi pi-car mr-1.5" />Auto Policies
-                </Tab>
+                <Tab value="auto-policies"> <i class="pi pi-car mr-1.5" />Auto Policies </Tab>
               </TabList>
 
               <TabPanels>
@@ -944,12 +942,15 @@ async function loadSupportingData() {
 }
 
 // Only sync customerCode and reload when actually navigating between client detail pages
-watch(() => route.params["id"] as string, (newId) => {
-  if (route.name === "account-detail" && newId) {
-    customerCode.value = newId;
-    void load();
-  }
-});
+watch(
+  () => route.params["id"] as string,
+  (newId) => {
+    if (route.name === "account-detail" && newId) {
+      customerCode.value = newId;
+      void load();
+    }
+  },
+);
 
 onMounted(() => {
   const tabParam = route.query.tab;

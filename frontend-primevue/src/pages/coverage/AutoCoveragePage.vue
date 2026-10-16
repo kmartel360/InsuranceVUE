@@ -206,12 +206,7 @@
           class="w-full sm:w-auto"
           @click="showImportDialog = false"
         />
-        <Button
-          label="Import"
-          icon="pi pi-check"
-          class="w-full sm:w-auto"
-          @click="applyImport"
-        />
+        <Button label="Import" icon="pi pi-check" class="w-full sm:w-auto" @click="applyImport" />
       </template>
     </Dialog>
   </div>
@@ -405,7 +400,6 @@ onMounted(() => {
   loadPolicy();
 });
 </script>
-
 
 <style scoped>
 .detail-card :deep(.p-card) {

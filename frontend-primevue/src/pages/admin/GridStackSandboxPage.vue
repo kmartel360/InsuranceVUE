@@ -17,8 +17,15 @@
       <PropertiesPanel class="order-3" />
     </GridStack>
 
-    <Dialog v-model:visible="exportDialog" header="Exported Layout JSON" :style="{ width: '640px' }" modal>
-      <pre class="text-xs bg-surface-50 border border-surface-200 rounded-lg p-3 overflow-auto max-h-96">{{ exportedJson }}</pre>
+    <Dialog
+      v-model:visible="exportDialog"
+      header="Exported Layout JSON"
+      :style="{ width: '640px' }"
+      modal
+    >
+      <pre
+        class="text-xs bg-surface-50 border border-surface-200 rounded-lg p-3 overflow-auto max-h-96"
+        >{{ exportedJson }}</pre>
     </Dialog>
   </div>
 </template>
@@ -44,9 +51,33 @@ const gridOptions: GridStackOptions = {
   margin: 8,
   mode: "float",
   children: [
-    { id: "sample_1", x: 0, y: 0, w: 4, h: 2, component: "FieldBox", props: { label: "First Name", fieldType: "text" } },
-    { id: "sample_2", x: 4, y: 0, w: 4, h: 2, component: "FieldBox", props: { label: "Last Name", fieldType: "text" } },
-    { id: "sample_3", x: 8, y: 0, w: 4, h: 2, component: "FieldBox", props: { label: "Date of Birth", fieldType: "date" } },
+    {
+      id: "sample_1",
+      x: 0,
+      y: 0,
+      w: 4,
+      h: 2,
+      component: "FieldBox",
+      props: { label: "First Name", fieldType: "text" },
+    },
+    {
+      id: "sample_2",
+      x: 4,
+      y: 0,
+      w: 4,
+      h: 2,
+      component: "FieldBox",
+      props: { label: "Last Name", fieldType: "text" },
+    },
+    {
+      id: "sample_3",
+      x: 8,
+      y: 0,
+      w: 4,
+      h: 2,
+      component: "FieldBox",
+      props: { label: "Date of Birth", fieldType: "date" },
+    },
   ],
 };
 

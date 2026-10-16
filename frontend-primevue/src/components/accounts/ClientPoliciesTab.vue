@@ -167,11 +167,16 @@ async function onCoverage(p: Policy) {
       try {
         const fresh = await policiesApi.get(p.id);
         autoId = fresh.auto_policy_id ?? null;
-      } catch { /* fall through */ }
+      } catch {
+        /* fall through */
+      }
     }
     if (autoId) {
       tabStore.pendingNewTab = true;
-      router.push({ path: `/auto-policies/${autoId}`, query: { returnTo: router.currentRoute.value.fullPath } });
+      router.push({
+        path: `/auto-policies/${autoId}`,
+        query: { returnTo: router.currentRoute.value.fullPath },
+      });
       return;
     }
     // No AutoPolicy linked yet — this is a legacy policy still on the old flat
@@ -180,12 +185,17 @@ async function onCoverage(p: Policy) {
     try {
       const autoPolicy = await autoApi.convertLegacy(p.id);
       tabStore.pendingNewTab = true;
-      router.push({ path: `/auto-policies/${autoPolicy.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
+      router.push({
+        path: `/auto-policies/${autoPolicy.id}`,
+        query: { returnTo: router.currentRoute.value.fullPath },
+      });
     } catch (err: any) {
       toast.add({
         severity: "error",
         summary: "Could not open coverage",
-        detail: err?.response?.data?.message ?? "Failed to set up the Auto Policy module for this policy.",
+        detail:
+          err?.response?.data?.message ??
+          "Failed to set up the Auto Policy module for this policy.",
         life: 5000,
       });
     }
@@ -200,7 +210,10 @@ async function onCoverage(p: Policy) {
     lobName.includes("property");
   if (isHome) {
     tabStore.pendingNewTab = true;
-    router.push({ path: `/home-policy/${p.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
+    router.push({
+      path: `/home-policy/${p.id}`,
+      query: { returnTo: router.currentRoute.value.fullPath },
+    });
     return;
   }
   // Everything else (commercial LOBs and any unmatched LOB) goes to the v2
@@ -251,11 +264,14 @@ function openPolicyActions(p: Policy, event: MouseEvent) {
   }
 
   if (p.policy_status !== "pending") {
-    items.push({ separator: true }, {
-      label: "Revert to Quote",
-      icon: "pi pi-replay",
-      command: () => onRevertToQuote(p),
-    });
+    items.push(
+      { separator: true },
+      {
+        label: "Revert to Quote",
+        icon: "pi pi-replay",
+        command: () => onRevertToQuote(p),
+      },
+    );
   }
 
   policyActionsMenuItems.value = items;
@@ -583,7 +599,12 @@ defineExpose({ openNewPolicy, openShortRate });
                         </span>
                       </p>
                       <p class="text-sm text-surface-500 m-0 mt-1">
-                        {{ formatDate(ev.transaction_date ?? (ev.transaction_type !== 'PCH' ? ev.start_date : null)) }}
+                        {{
+                          formatDate(
+                            ev.transaction_date ??
+                              (ev.transaction_type !== "PCH" ? ev.start_date : null),
+                          )
+                        }}
                       </p>
                     </div>
                     <p class="text-sm font-semibold text-primary m-0 shrink-0">
@@ -856,7 +877,10 @@ defineExpose({ openNewPolicy, openShortRate });
                 <Column header="Tx Date" style="width: 110px">
                   <template #body="{ data: ev }"
                     ><span class="text-surface-700">{{
-                      formatDate(ev.transaction_date ?? (ev.transaction_type !== 'PCH' ? ev.start_date : null))
+                      formatDate(
+                        ev.transaction_date ??
+                          (ev.transaction_type !== "PCH" ? ev.start_date : null),
+                      )
                     }}</span></template
                   >
                 </Column>

@@ -1,5 +1,7 @@
 <template>
-  <div class="w-64 shrink-0 h-full flex flex-col bg-white border border-surface-200 rounded-lg overflow-hidden">
+  <div
+    class="w-64 shrink-0 h-full flex flex-col bg-white border border-surface-200 rounded-lg overflow-hidden"
+  >
     <Tabs value="fields" class="flex-1 min-h-0 flex flex-col">
       <TabList>
         <Tab value="fields">Fields</Tab>
@@ -53,7 +55,15 @@
     </Tabs>
 
     <div class="flex items-center gap-2 p-2 border-t border-surface-200 shrink-0">
-      <Button label="Export JSON" icon="pi pi-code" size="small" severity="info" outlined class="flex-1" @click="exportLayout" />
+      <Button
+        label="Export JSON"
+        icon="pi pi-code"
+        size="small"
+        severity="info"
+        outlined
+        class="flex-1"
+        @click="exportLayout"
+      />
       <Button icon="pi pi-trash" size="small" severity="danger" outlined @click="removeAll()" />
     </div>
   </div>
