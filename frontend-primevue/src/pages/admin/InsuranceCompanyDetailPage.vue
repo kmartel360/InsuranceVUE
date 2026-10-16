@@ -147,7 +147,7 @@
                       icon="pi pi-google"
                       size="small"
                       severity="secondary"
-                      @click="router.push('/activities')"
+                      @click="router.push('/account-settings?tab=integrations')"
                     />
                   </div>
                   <div v-else-if="linkedContact" class="flex flex-col gap-3">

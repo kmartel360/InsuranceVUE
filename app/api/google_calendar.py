@@ -323,9 +323,8 @@ def list_events():
                 'start':           start_data.get('dateTime') or start_data.get('date'),
                 'end':             end_data.get('dateTime')   or end_data.get('date'),
                 'allDay':          all_day,
-                'backgroundColor': '#16a34a',   # green-700
-                'borderColor':     '#15803d',   # green-800
-                'textColor':       '#ffffff',
+                'color':           '#16a34a',   # green-700
+                'contrastColor':   '#ffffff',
                 'extendedProps': {
                     'source':      'google',
                     'gcal_id':     ev['id'],

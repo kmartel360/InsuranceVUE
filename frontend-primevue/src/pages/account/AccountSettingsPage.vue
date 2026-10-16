@@ -330,6 +330,11 @@ const disconnectGoogle = async () => {
 // Handle redirect back from Google OAuth
 const route = useRoute();
 const handleOAuthRedirect = () => {
+  const tab = route.query.tab as string | undefined;
+  if (tab === "integrations") {
+    activeTab.value = "integrations";
+  }
+
   const connected = route.query.google_connected;
   const error = route.query.google_error as string | undefined;
   if (connected) {

@@ -62,38 +62,6 @@
           @change="onImportFile"
         />
 
-        <!-- Google Calendar connect / disconnect -->
-        <template v-if="gcalConnected">
-          <Button
-            label="Sync Google"
-            icon="pi pi-refresh"
-            severity="secondary"
-            size="small"
-            :loading="gcalLoading"
-            v-tooltip.top="'Reload Google Calendar events'"
-            @click="refetchGcal"
-          />
-          <Button
-            :label="gcalEmail || 'Disconnect Google'"
-            icon="pi pi-times"
-            severity="danger"
-            size="small"
-            text
-            v-tooltip.top="'Disconnect Google Calendar'"
-            @click="disconnectGcal"
-          />
-        </template>
-        <Button
-          v-else
-          label="Connect Google Calendar"
-          icon="pi pi-google"
-          severity="secondary"
-          size="small"
-          :loading="gcalLoading"
-          v-tooltip.top="'Overlay your Google Calendar events on the grid'"
-          @click="connectGcal"
-        />
-
         <Button label="New Activity" icon="pi pi-plus" @click="openCreate()" />
       </div>
     </div>
@@ -201,6 +169,12 @@
             Synced {{ gcalLastSyncedLabel }}
           </span>
           <span class="text-xs text-green-500 shrink-0">· auto-syncs every 5 min</span>
+          <RouterLink
+            to="/account-settings?tab=integrations"
+            class="text-xs text-green-700 underline shrink-0"
+          >
+            Manage connection
+          </RouterLink>
         </div>
 
         <!-- List mode bulk actions -->
@@ -410,7 +384,6 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, onActivated, onDeactivated } from "vue";
-import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Card from "primevue/card";
 import Button from "primevue/button";
@@ -423,20 +396,21 @@ import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
 import Paginator from "primevue/paginator";
 import FullCalendar from "@fullcalendar/vue3";
-import dayGridPlugin from "@fullcalendar/daygrid";
-import listPlugin from "@fullcalendar/list";
-import interactionPlugin from "@fullcalendar/interaction";
-import type { CalendarOptions, EventClickArg } from "@fullcalendar/core";
+import themePlugin from "@fullcalendar/vue3/themes/breezy";
+import dayGridPlugin from "@fullcalendar/vue3/daygrid";
+import listPlugin from "@fullcalendar/vue3/list";
+import interactionPlugin from "@fullcalendar/vue3/interaction";
+import type { CalendarOptions, EventClickInfo, DateClickInfo } from "@fullcalendar/vue3";
+import "@fullcalendar/vue3/skeleton.css";
+import "@fullcalendar/vue3/themes/breezy/theme.css";
+import "@fullcalendar/vue3/themes/breezy/palettes/indigo.css";
 import ICAL from "ical.js";
-import type { DateClickArg } from "@fullcalendar/interaction";
 import { api } from "@/services/api";
 import { activitiesApi, type ClientActivity } from "@/services/activitiesApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
 import ActivityDialog from "@/components/ActivityDialog.vue";
 
 const toast = useToast();
-const route = useRoute();
-const router = useRouter();
 
 // ─── View mode ────────────────────────────────────────────────────────────────
 
@@ -464,7 +438,6 @@ const exporting = ref(false);
 
 const gcalConnected = ref(false);
 const gcalEmail = ref<string | null>(null);
-const gcalLoading = ref(false);
 const gcalLastSynced = ref<Date | null>(null);
 const gcalTickCount = ref(0); // incremented each minute so the "X min ago" label re-renders
 let gcalSyncTimer: ReturnType<typeof setInterval> | null = null;
@@ -566,10 +539,9 @@ function mapToCalendarEvent(a: ClientActivity) {
     title: a.client_name ? `${a.client_name} — ${a.title}` : a.title,
     start: a.follow_up_date!,
     allDay: true,
-    backgroundColor: color,
-    borderColor: color,
-    textColor: "#ffffff",
-    classNames: a.status === "closed" ? ["fc-event-closed"] : [],
+    color,
+    contrastColor: "#ffffff",
+    className: a.status === "closed" ? ["icm-event-closed"] : [],
     extendedProps: { activity: a },
   };
 }
@@ -654,54 +626,6 @@ async function checkGcalStatus() {
   }
 }
 
-async function connectGcal() {
-  gcalLoading.value = true;
-  try {
-    const result = await googleCalendarApi.getAuthUrl();
-    window.location.href = result.data.auth_url;
-  } catch {
-    toast.add({
-      severity: "error",
-      summary: "Error",
-      detail: "Could not initiate Google Calendar connection",
-      life: 3000,
-    });
-    gcalLoading.value = false;
-  }
-}
-
-async function disconnectGcal() {
-  gcalLoading.value = true;
-  try {
-    await googleCalendarApi.disconnect();
-    gcalConnected.value = false;
-    gcalEmail.value = null;
-    gcalLastSynced.value = null;
-    clearGcalState();
-    stopGcalSyncTimer();
-    calendarRef.value?.getApi().getEventSourceById("google-calendar")?.refetch();
-    toast.add({
-      severity: "info",
-      summary: "Disconnected",
-      detail: "Google Calendar disconnected",
-      life: 3000,
-    });
-  } catch {
-    toast.add({
-      severity: "error",
-      summary: "Error",
-      detail: "Failed to disconnect Google Calendar",
-      life: 3000,
-    });
-  } finally {
-    gcalLoading.value = false;
-  }
-}
-
-function refetchGcal() {
-  calendarRef.value?.getApi().getEventSourceById("google-calendar")?.refetch();
-}
-
 // ─── Calendar event source ────────────────────────────────────────────────────
 
 async function fetchCalendarEvents(
@@ -742,14 +666,18 @@ async function loadUnscheduled() {
 // ─── Calendar options ─────────────────────────────────────────────────────────
 
 const calendarOptions = computed<CalendarOptions>(() => ({
-  plugins: [dayGridPlugin, listPlugin, interactionPlugin],
+  plugins: [themePlugin, dayGridPlugin, listPlugin, interactionPlugin],
   initialView: "dayGridMonth",
   headerToolbar: {
     left: "prev,next today",
     center: "title",
     right: "dayGridMonth,listMonth",
   },
-  buttonText: { today: "Today", month: "Month", list: "Agenda" },
+  buttons: {
+    today: { text: "Today" },
+    dayGridMonth: { text: "Month" },
+    listMonth: { text: "Agenda" },
+  },
   eventSources: [
     { id: "activities", events: fetchCalendarEvents },
     { id: "google-calendar", events: fetchGcalEvents },
@@ -764,13 +692,13 @@ const calendarOptions = computed<CalendarOptions>(() => ({
   nowIndicator: true,
 }));
 
-function onDateClick(arg: DateClickArg) {
+function onDateClick(arg: DateClickInfo) {
   newActivityDate.value = arg.dateStr;
   editingActivity.value = null;
   showDialog.value = true;
 }
 
-function onEventClick(arg: EventClickArg) {
+function onEventClick(arg: EventClickInfo) {
   const activity = arg.event.extendedProps?.activity as ClientActivity | undefined;
   if (!activity) return; // imported event — not editable
   newActivityDate.value = null;
@@ -836,9 +764,8 @@ function onImportFile(event: Event) {
           title: ev.summary ?? "(no title)",
           start: start.toJSDate(),
           allDay: start.isDate,
-          backgroundColor: "#8b5cf6",
-          borderColor: "#8b5cf6",
-          textColor: "#ffffff",
+          color: "#8b5cf6",
+          contrastColor: "#ffffff",
           extendedProps: { imported: true },
         };
         return end ? { ...base, end: end.toJSDate() } : base;
@@ -1073,33 +1000,10 @@ watch(viewMode, (mode) => {
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 
 onMounted(async () => {
-  // Load cached connection state immediately (before async status check)
+  // Load cached connection state immediately (before async status check).
+  // Connecting/disconnecting Google Calendar is managed on the Account
+  // Settings → Integrations page; this page only reflects that state.
   loadCachedGcalState();
-
-  // Handle return from Google OAuth flow
-  if (route.query.google_connected === "1") {
-    toast.add({
-      severity: "success",
-      summary: "Connected",
-      detail: "Google Calendar connected successfully",
-      life: 4000,
-    });
-    router.replace({ query: { ...route.query, google_connected: undefined } });
-    // Mark as connected immediately — don't wait for the status API
-    gcalConnected.value = true;
-    saveGcalState();
-    startGcalSyncTimer();
-  } else if (route.query.google_error) {
-    const msg = String(route.query.google_error).replace(/_/g, " ");
-    const hint = route.query.hint ? ` (${route.query.hint})` : "";
-    toast.add({
-      severity: "error",
-      summary: "Google Calendar error",
-      detail: msg + hint,
-      life: 8000,
-    });
-    router.replace({ query: { ...route.query, google_error: undefined, hint: undefined } });
-  }
 
   await checkGcalStatus();
   if (viewMode.value === "list") loadActivities();
@@ -1124,119 +1028,15 @@ onUnmounted(() => {
 </script>
 
 <style>
-/* ── FullCalendar theme overrides to match PrimeVue Aura ── */
+/* ── FullCalendar v7 (Breezy theme, indigo palette) — brand-match override ── */
 .icm-calendar {
-  --fc-border-color: #e2e8f0;
-  --fc-today-bg-color: rgba(99, 102, 241, 0.06);
-  --fc-page-bg-color: transparent;
-  --fc-neutral-bg-color: #f8fafc;
-  --fc-list-event-hover-bg-color: #f8fafc;
-  --fc-small-font-size: 0.8em;
-  --fc-event-border-color: transparent;
+  --fc-breezy-primary: #6366f1;
+  --fc-breezy-primary-over: #4f46e5;
   font-family: Inter, system-ui, sans-serif;
 }
 
-.icm-calendar .fc-toolbar-title {
-  font-size: 1rem;
-  font-weight: 600;
-  color: #0f172a;
-}
-
-.icm-calendar .fc-button-primary {
-  background-color: #6366f1 !important;
-  border-color: #6366f1 !important;
-  font-size: 0.8125rem;
-  padding: 0.3rem 0.75rem;
-  border-radius: 0.375rem;
-  font-weight: 500;
-}
-
-.icm-calendar .fc-button-primary:not(:disabled):hover {
-  background-color: #4f46e5 !important;
-  border-color: #4f46e5 !important;
-}
-
-.icm-calendar .fc-button-primary:not(:disabled).fc-button-active {
-  background-color: #4338ca !important;
-  border-color: #4338ca !important;
-}
-
-.icm-calendar .fc-button-primary:disabled {
-  background-color: #a5b4fc !important;
-  border-color: #a5b4fc !important;
-}
-
-.icm-calendar .fc-col-header-cell-cushion {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #64748b;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  text-decoration: none;
-}
-
-.icm-calendar .fc-daygrid-day-number {
-  font-size: 0.8125rem;
-  color: #334155;
-  text-decoration: none;
-}
-
-.icm-calendar .fc-day-today .fc-daygrid-day-number {
-  background: #6366f1;
-  color: white;
-  border-radius: 50%;
-  width: 1.5rem;
-  height: 1.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 2px;
-}
-
-.icm-calendar .fc-event {
-  border-radius: 4px;
-  font-size: 0.725rem;
-  font-weight: 500;
-  padding: 1px 5px;
-  cursor: pointer;
-}
-
-.icm-calendar .fc-event:hover {
-  opacity: 0.82;
-}
-
-.icm-calendar .fc-event-closed {
+.icm-calendar .icm-event-closed {
   opacity: 0.5;
   text-decoration: line-through;
-}
-
-.icm-calendar .fc-daygrid-more-link {
-  font-size: 0.7rem;
-  color: #6366f1;
-  font-weight: 500;
-}
-
-.icm-calendar .fc-list-event-title a {
-  color: #0f172a;
-  text-decoration: none;
-  font-weight: 500;
-  font-size: 0.875rem;
-}
-
-.icm-calendar .fc-list-day-text,
-.icm-calendar .fc-list-day-side-text {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: #334155;
-  text-decoration: none;
-}
-
-.icm-calendar .fc-list-event:hover td {
-  background-color: #f8fafc;
-}
-
-.icm-calendar .fc-list-empty {
-  font-size: 0.875rem;
-  color: #94a3b8;
 }
 </style>

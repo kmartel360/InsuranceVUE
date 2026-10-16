@@ -42,11 +42,11 @@
       <div class="flex-1">
         <p class="text-sm font-semibold text-blue-900 m-0">Google account not connected</p>
         <p class="text-sm text-blue-700 m-0 mt-0.5">
-          Go to Activities → Connect Google Calendar to link your Google account. Once connected,
+          Go to Account Settings → Integrations to connect your Google account. Once connected,
           come back here to sync contacts.
         </p>
       </div>
-      <Button label="Go to Activities" size="small" severity="secondary" @click="goConnectGoogle" />
+      <Button label="Go to Account Settings" size="small" severity="secondary" @click="goConnectGoogle" />
     </div>
 
     <!-- ── KPI cards ──────────────────────────────────────────────────────── -->
@@ -430,7 +430,7 @@ async function checkGcalStatus() {
 }
 
 function goConnectGoogle() {
-  router.push("/activities");
+  router.push("/account-settings?tab=integrations");
 }
 
 // ── Table state ───────────────────────────────────────────────────────────────

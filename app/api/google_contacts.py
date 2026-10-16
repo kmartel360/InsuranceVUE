@@ -83,7 +83,7 @@ def _get_google_credentials(user: models.User):
             if 'invalid_scope' in err_str:
                 raise _ReauthRequired(
                     'Your Google account needs to be reconnected to grant Contacts access. '
-                    'Please go to Activities, disconnect your Google account, then reconnect it.'
+                    'Please go to Account Settings, disconnect your Google account, then reconnect it.'
                 ) from exc
             if 'invalid_grant' in err_str or 'Token has been expired or revoked' in err_str:
                 # Refresh token is permanently revoked — clear it so user is prompted to reconnect
@@ -93,7 +93,7 @@ def _get_google_credentials(user: models.User):
                 db.session.commit()
                 raise _ReauthRequired(
                     'Your Google account connection has expired or been revoked. '
-                    'Please go to Activities, disconnect your Google account, then reconnect it.'
+                    'Please go to Account Settings, disconnect your Google account, then reconnect it.'
                 ) from exc
             return None
 
@@ -548,7 +548,7 @@ def sync_contacts():
                 'error': 'REAUTH_REQUIRED',
                 'message': (
                     'Your Google account connection has expired or been revoked. '
-                    'Please go to Activities, disconnect your Google account, then reconnect it.'
+                    'Please go to Account Settings, disconnect your Google account, then reconnect it.'
                 ),
             }), 403
         return jsonify({'success': False, 'error': err_str}), 500
@@ -1235,7 +1235,7 @@ def sync_update(contact_id: int):
                     'error': 'REAUTH_REQUIRED',
                     'message': (
                         'Your Google account connection has expired or been revoked. '
-                        'Please go to Activities, disconnect your Google account, then reconnect it.'
+                        'Please go to Account Settings, disconnect your Google account, then reconnect it.'
                     ),
                 }), 403
             if any(kw in err_str for kw in ('403', 'PERMISSION_DENIED', 'insufficient', 'forbidden')):

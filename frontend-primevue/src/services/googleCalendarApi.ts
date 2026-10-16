@@ -11,9 +11,8 @@ export interface GoogleCalendarEvent {
   start: string;
   end?: string;
   allDay: boolean;
-  backgroundColor: string;
-  borderColor: string;
-  textColor: string;
+  color: string;
+  contrastColor: string;
   extendedProps: {
     source: "google";
     gcal_id: string;
