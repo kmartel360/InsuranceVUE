@@ -401,6 +401,7 @@ import { useConfirm } from "primevue/useconfirm";
 import Avatar from "primevue/avatar";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
+import { fmtDate } from "@/utils/datetime";
 import GoogleContactSyncDialog from "@/components/contacts/GoogleContactSyncDialog.vue";
 import GoogleContactLinkDialog from "@/components/contacts/GoogleContactLinkDialog.vue";
 
@@ -698,11 +699,7 @@ function statusSeverity(s: string): "warn" | "success" | "secondary" {
 }
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  return fmtDate(iso);
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────

@@ -1,4 +1,6 @@
 """Advanced filtering utilities for API endpoints."""
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from flask import request
 from sqlalchemy import and_, or_
 
@@ -87,7 +89,7 @@ class QueryFilter:
             field = getattr(self.model, field_name)
             
             # Convert value to appropriate type
-            converted_value = self._convert_value(value)
+            converted_value = self._convert_value(value, field)
             
             # Apply operator
             try:
@@ -99,7 +101,7 @@ class QueryFilter:
                 
         return filters
     
-    def _convert_value(self, value):
+    def _convert_value(self, value, field=None):
         """Convert string value to appropriate Python type."""
         if value is None:
             return None
@@ -116,9 +118,48 @@ class QueryFilter:
             
         # Handle comma-separated lists for 'in' operator
         if ',' in value:
-            return [v.strip() for v in value.split(',')]
+            return [self._coerce_scalar(v.strip(), field) for v in value.split(',')]
             
-        # Return as string
+        return self._coerce_scalar(value, field)
+
+    def _coerce_scalar(self, value, field):
+        """
+        Coerce a single string value to the column's Python type (date/int/float) when known.
+        Without this, the DB driver binds plain strings as VARCHAR, which Postgres (via psycopg3)
+        won't implicitly compare against date/numeric columns (date < character varying errors).
+        """
+        python_type = None
+        if field is not None:
+            try:
+                python_type = field.type.python_type
+            except (AttributeError, NotImplementedError):
+                python_type = None
+
+        if python_type in (date, datetime):
+            try:
+                parsed = datetime.fromisoformat(value)
+            except ValueError:
+                return value
+            return parsed if python_type is datetime else parsed.date()
+
+        if python_type is int:
+            try:
+                return int(value)
+            except ValueError:
+                return value
+
+        if python_type is float:
+            try:
+                return float(value)
+            except ValueError:
+                return value
+
+        if python_type is Decimal:
+            try:
+                return Decimal(value)
+            except InvalidOperation:
+                return value
+
         return value
 
 

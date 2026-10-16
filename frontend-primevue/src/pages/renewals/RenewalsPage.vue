@@ -264,6 +264,7 @@ import Select from "primevue/select";
 import Card from "primevue/card";
 import PolicyActionDialog from "@/components/policies/PolicyActionDialog.vue";
 import { api } from "@/services/api";
+import { fmtDateShort } from "@/utils/datetime";
 import type { Policy } from "@/services/clientsApi";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -518,9 +519,7 @@ function onActionError(msg: string) {
 // ─── Formatters ───────────────────────────────────────────────────────────────
 
 function formatDate(dateStr?: string): string {
-  if (!dateStr) return "—";
-  const d = dateStr.includes("T") ? new Date(dateStr) : new Date(dateStr + "T00:00:00");
-  return d.toLocaleDateString("en-CA");
+  return fmtDateShort(dateStr);
 }
 
 function formatCurrency(amount?: number): string {

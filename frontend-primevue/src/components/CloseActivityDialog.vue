@@ -55,6 +55,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { activitiesApi } from "@/services/activitiesApi";
 import { useAuthStore } from "@/stores/auth";
+import { fmtDate } from "@/utils/datetime";
 
 export interface CloseActivityTarget {
   id: number;
@@ -83,9 +84,7 @@ const isVisible = computed({
   set: (v) => emit("update:visible", v),
 });
 
-const todayLabel = computed(() =>
-  new Date().toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" }),
-);
+const todayLabel = computed(() => fmtDate(new Date().toISOString()));
 
 function reset() {
   closingNote.value = "";

@@ -12,7 +12,7 @@ from app.utils.audit import create_audit_log
 from marshmallow import ValidationError
 from . import api_bp
 from .schemas import SystemSettingsSchema, SystemSettingValueSchema
-from .utils import require_admin, get_current_user_id
+from .utils import require_admin, require_auth, get_current_user_id
 from models import SystemSettings
 
 _setting_schema = SystemSettingsSchema()
@@ -106,6 +106,28 @@ def get_system_settings():
             }), 200
     
     except Exception as e:
+        logger.exception('An error occurred')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
+
+
+@api_bp.route('/system-settings/timezone', methods=['GET'])
+def get_app_timezone_setting():
+    """
+    Return the brokerage-wide display timezone (System Settings → default_timezone).
+
+    Unlike the other /system-settings routes this is available to any authenticated
+    user (not admin-only) since every user's UI needs this value to render dates/times
+    consistently regardless of the viewer's own device/browser timezone.
+    """
+    try:
+        err = require_auth()
+        if err:
+            return err
+
+        timezone = SettingsService.get('system.timezone', default='America/Toronto', category='system')
+        return jsonify({'timezone': timezone}), 200
+
+    except Exception:
         logger.exception('An error occurred')
         return jsonify({'error': 'An unexpected error occurred'}), 500
 

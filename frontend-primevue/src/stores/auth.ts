@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { api, storeNativeTokens, clearNativeTokens, getNativeRefreshToken } from "@/services/api";
+import { loadAppTimezone } from "@/utils/datetime";
 import { Capacitor } from "@capacitor/core";
 
 const IS_NATIVE = Capacitor.isNativePlatform();
@@ -51,6 +52,7 @@ export const useAuthStore = defineStore("auth", {
         // The server reads it from its own cookie and returns it in the body
         // so cross-origin JS can store it for the double-submit pattern.
         if (data.csrf_token) localStorage.setItem("csrf_token", data.csrf_token);
+        void loadAppTimezone(); // fire-and-forget — non-blocking
       } catch {
         // No valid cookie or token — clear state silently
         this.clearAuth();
@@ -64,6 +66,7 @@ export const useAuthStore = defineStore("auth", {
       if (IS_NATIVE) storeNativeTokens(data.access_token, data.refresh_token);
       localStorage.setItem("operator", data.user.email);
       if (data.csrf_token) localStorage.setItem("csrf_token", data.csrf_token);
+      void loadAppTimezone(); // fire-and-forget — non-blocking
     },
 
     async logout() {

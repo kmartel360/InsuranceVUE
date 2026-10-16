@@ -215,8 +215,21 @@ def oauth_callback():
         logger.info('User %s connected Google Calendar (%s)', user.id, user.google_calendar_email)
     except Exception as exc:
         exc_type = type(exc).__name__
-        logger.exception('Google OAuth token exchange failed for user %s (%s): %s', user_id, exc_type, exc)
         db.session.rollback()
+        # Authorization codes are single-use. A slow token exchange (fetch_token + the
+        # userinfo lookup both round-trip to Google) can make the browser/proxy retry the
+        # callback GET, so a second request redeems an already-used code and Google replies
+        # invalid_grant — even though the first request already succeeded and saved tokens.
+        # Treat that specific case as success instead of surfacing a false failure.
+        if exc_type == 'InvalidGrantError':
+            fresh_user = models.User.query.get(user_id)
+            if fresh_user and fresh_user.google_calendar_refresh_token:
+                logger.warning(
+                    'Google OAuth invalid_grant for user %s but tokens are already present '
+                    '(duplicate callback request) — treating as success', user_id
+                )
+                return redirect('https://insure.kmartel.com/account-settings?google_connected=1')
+        logger.exception('Google OAuth token exchange failed for user %s (%s): %s', user_id, exc_type, exc)
         return redirect(f'https://insure.kmartel.com/account-settings?google_error=token_exchange_failed&hint={exc_type}')
 
     return redirect('https://insure.kmartel.com/account-settings?google_connected=1')

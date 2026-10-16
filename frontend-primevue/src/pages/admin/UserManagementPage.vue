@@ -20,6 +20,7 @@ import Toast from "primevue/toast";
 
 import userManagementApi from "@/services/userManagementApi";
 import { brokeragesApi, branchesApi } from "@/services/organizationsApi";
+import { fmtDateShort } from "@/utils/datetime";
 
 const router = useRouter();
 const toast = useToast();
@@ -72,12 +73,7 @@ const getBrokerageName = (brokerageId: any) => {
   return brokerages.value.find((b) => b.id === brokerageId)?.name || "";
 };
 
-const formatDate = (d: any) => {
-  if (!d) return "—";
-  const s = String(d);
-  const dt = s.includes("T") ? new Date(s) : new Date(s + "T00:00:00");
-  return dt.toLocaleDateString("en-CA");
-};
+const formatDate = fmtDateShort;
 
 // ─── Data loading ─────────────────────────────────────────────────────────────
 

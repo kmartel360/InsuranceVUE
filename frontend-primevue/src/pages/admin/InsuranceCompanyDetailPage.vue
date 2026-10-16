@@ -654,6 +654,7 @@ import { useAuthStore } from "@/stores/auth";
 import ShortRateTablesPanel from "@/components/insurance/ShortRateTablesPanel.vue";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
+import { fmtDateShort } from "@/utils/datetime";
 
 // ─── Setup ────────────────────────────────────────────────────────────────────
 
@@ -1208,10 +1209,7 @@ function formatRate(rate: number): string {
   return `${(rate * 100).toFixed(2)}%`;
 }
 
-function formatDate(date: string): string {
-  const d = date.includes("T") ? new Date(date) : new Date(date + "T00:00:00");
-  return d.toLocaleDateString("en-CA");
-}
+const formatDate = fmtDateShort;
 
 function isAgreementActive(agreement: CompanyAgreement): boolean {
   const today = new Date().toISOString().split("T")[0]!;

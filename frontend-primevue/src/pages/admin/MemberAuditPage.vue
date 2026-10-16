@@ -197,6 +197,7 @@ import Checkbox from "primevue/checkbox";
 import Button from "primevue/button";
 import MergeMemberDialog from "@/components/members/MergeMemberDialog.vue";
 import { clientsApi, type AuditMemberRow, type MergeCandidate } from "@/services/clientsApi";
+import { fmtDateShort } from "@/utils/datetime";
 
 type LinkStatus = "any" | "linked" | "unlinked";
 type MissingFlagKey =
@@ -250,10 +251,7 @@ function resetFilters() {
   includeDriverOnly.value = false;
 }
 
-function formatDate(date: string | null): string {
-  if (!date) return "—";
-  return new Date(date).toLocaleDateString("en-CA");
-}
+const formatDate = fmtDateShort;
 
 /** Adapts an audit row (which has no per-account role) into the minimal shape MergeMemberDialog needs. */
 function toMergeCandidate(m: AuditMemberRow): MergeCandidate {

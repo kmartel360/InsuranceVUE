@@ -143,6 +143,7 @@ import SelectButton from "primevue/selectbutton";
 import Dialog from "primevue/dialog";
 import Textarea from "primevue/textarea";
 import { queueApi, type MarketingEmailSend } from "@/services/marketingApi";
+import { fmtDate } from "@/utils/datetime";
 
 const toast = useToast();
 
@@ -190,14 +191,6 @@ async function toggleSent(send: MarketingEmailSend) {
   } catch {
     toast.add({ severity: "error", summary: "Update failed", life: 3000 });
   }
-}
-
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-CA", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
 }
 
 onMounted(load);

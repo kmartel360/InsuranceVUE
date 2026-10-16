@@ -5,6 +5,7 @@ This service provides a high-performance interface for retrieving and managing
 application configuration settings stored in the database.
 """
 from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import current_app
 
 
@@ -213,3 +214,21 @@ class SettingsService:
         cls.clear_cache()
 
         return count
+
+
+def get_app_timezone() -> ZoneInfo:
+    """Return the brokerage's configured display timezone (System Settings → system.timezone)."""
+    tz_name = SettingsService.get('system.timezone', default='America/Toronto', category='system')
+    try:
+        return ZoneInfo(tz_name)
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo('America/Toronto')
+
+
+def app_now() -> datetime:
+    """Current time, timezone-aware, in the app's configured display timezone.
+
+    Use for human-facing dates/timestamps (generated documents, emails) — not for
+    DB storage, which stays naive UTC (datetime.utcnow()) throughout the app.
+    """
+    return datetime.now(get_app_timezone())

@@ -99,6 +99,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
+import { fmtDateShort } from "@/utils/datetime";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Tag from "primevue/tag";
@@ -132,10 +133,7 @@ function statusSeverity(status: string | null): string {
   }
 }
 
-function formatDate(date: string | null): string {
-  if (!date) return "—";
-  return new Date(date).toLocaleDateString("en-CA");
-}
+const formatDate = fmtDateShort;
 
 function formatCurrency(val: number | null): string {
   if (val == null) return "—";

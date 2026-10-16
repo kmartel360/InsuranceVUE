@@ -460,11 +460,12 @@ class TemplateService:
                 context[component.code] = commercial_repeater_for_policy(policy_id, component.code)
 
         # Add automatic system fields
-        from datetime import datetime
-        context['current_date'] = datetime.now().strftime('%Y-%m-%d')
-        context['current_datetime'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        context['current_year'] = datetime.now().year
-        context['today'] = datetime.now().strftime('%Y-%m-%d')  # Alias for current_date
+        from app.utils.core.settings_service import app_now
+        now = app_now()
+        context['current_date'] = now.strftime('%Y-%m-%d')
+        context['current_datetime'] = now.strftime('%Y-%m-%d %H:%M:%S')
+        context['current_year'] = now.year
+        context['today'] = now.strftime('%Y-%m-%d')  # Alias for current_date
         
         return context
 

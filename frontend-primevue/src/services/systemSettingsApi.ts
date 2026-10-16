@@ -57,4 +57,10 @@ export const systemSettingsApi = {
   async clearCache(): Promise<void> {
     await api.post("/system-settings/cache/clear");
   },
+
+  /** Fetch the app-wide display timezone (available to any authenticated user, not admin-only). */
+  async getTimezone(): Promise<string> {
+    const res = await api.get<{ timezone: string }>("/system-settings/timezone");
+    return res.data.timezone;
+  },
 };

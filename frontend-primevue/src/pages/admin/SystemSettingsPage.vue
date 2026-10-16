@@ -89,6 +89,12 @@ const tabs: TabDef[] = [
     icon: "pi-id-card",
     description: "Brokerage identity used in documents and emails",
   },
+  {
+    key: "system",
+    label: "System",
+    icon: "pi-globe",
+    description: "App-wide timezone used for displaying and generating dates/times",
+  },
 ];
 
 // ─── Computed helpers ─────────────────────────────────────────────────────────

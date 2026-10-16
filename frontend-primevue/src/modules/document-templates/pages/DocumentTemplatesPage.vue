@@ -555,6 +555,7 @@ import { useConfirm } from "primevue/useconfirm";
 import { templateApi, type DocumentTemplate } from "@/services/templateApi";
 import { commercialWizardApi, type CoverageTemplate } from "@/services/commercialWizardApi";
 import { api } from "@/services/api";
+import { fmtDate } from "@/utils/datetime";
 import {
   getAllCategories,
   createCategory,
@@ -733,8 +734,7 @@ function getFieldCount(tpl: DocumentTemplate): number {
 
 function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return "N/A";
-  const d = dateStr.includes("T") ? new Date(dateStr) : new Date(dateStr + "T00:00:00");
-  return d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+  return fmtDate(dateStr);
 }
 
 const categoryIconMap: Record<string, string> = {

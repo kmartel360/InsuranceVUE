@@ -245,6 +245,7 @@ import type { CloseActivityTarget } from "@/components/CloseActivityDialog.vue";
 import DashboardCardContent from "./DashboardCardContent.vue";
 import CardPickerDialog from "@/components/dashboard/CardPickerDialog.vue";
 import { getRecentClients, type RecentClientRecord } from "@/utils/recentClients";
+import { fmtDate } from "@/utils/datetime";
 import {
   dashboardApi,
   type CardStats,
@@ -574,12 +575,7 @@ function fmtShort(value: number | null | undefined): string {
 }
 
 function formatDate(d: string | null | undefined): string {
-  if (!d) return "—";
-  return new Date(d + "T00:00:00").toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  return fmtDate(d);
 }
 
 function isOverdue(date: string | null | undefined): boolean {

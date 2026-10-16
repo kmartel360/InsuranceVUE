@@ -200,6 +200,7 @@ import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Skeleton from "primevue/skeleton";
 import { marketingDashboardApi, type MarketingDashboard } from "@/services/marketingApi";
+import { fmtDate } from "@/utils/datetime";
 
 const stats = ref<MarketingDashboard | null>(null);
 const loading = ref(false);
@@ -211,14 +212,6 @@ async function load() {
   } finally {
     loading.value = false;
   }
-}
-
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-CA", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
 }
 
 onMounted(load);

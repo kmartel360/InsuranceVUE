@@ -408,6 +408,7 @@ import ICAL from "ical.js";
 import { api } from "@/services/api";
 import { activitiesApi, type ClientActivity } from "@/services/activitiesApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
+import { fmtDate, fmtDateTime } from "@/utils/datetime";
 import ActivityDialog from "@/components/ActivityDialog.vue";
 
 const toast = useToast();
@@ -868,22 +869,6 @@ function priorityDotClass(priority: string): string {
     default:
       return "bg-surface-400";
   }
-}
-
-function fmtDate(d: string | null | undefined): string {
-  if (!d) return "—";
-  return new Date(d).toLocaleDateString("en-CA");
-}
-
-function fmtDateTime(d: string | null | undefined): string {
-  if (!d) return "—";
-  return new Date(d).toLocaleString("en-CA", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 function isOverdue(dateStr: string): boolean {

@@ -610,6 +610,7 @@ import { insuranceCompaniesApi } from "@/services/insuranceCompaniesApi";
 import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
 import { membersApi } from "@/services/membersApi";
 import { api } from "@/services/api";
+import { fmtDateTime } from "@/utils/datetime";
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 import PolicyInformationPanel from "@/components/policies/PolicyInformationPanel.vue";
 
@@ -640,10 +641,6 @@ const latestChangeLogId = computed(() =>
 );
 function canUndo(log: HomePolicyChangeLog) {
   return log.id === latestChangeLogId.value;
-}
-
-function fmtDateTime(iso: string) {
-  return new Date(iso).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" });
 }
 
 function undoChange(log: HomePolicyChangeLog) {

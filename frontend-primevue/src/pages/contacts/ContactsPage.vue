@@ -131,6 +131,7 @@ import InputText from "primevue/inputtext";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import { additionalInterestsApi, type AdditionalInterest } from "@/services/contactsApi";
+import { fmtDate } from "@/utils/datetime";
 import ContactFormDialog from "@/components/contacts/ContactFormDialog.vue";
 
 // ─── State ───────────────────────────────────────────────────────────────────
@@ -247,15 +248,6 @@ function formatAddress(c: AdditionalInterest): string {
 }
 
 function formatDate(dateStr: string): string {
-  try {
-    const d = dateStr.includes("T") ? new Date(dateStr) : new Date(dateStr + "T00:00:00");
-    return d.toLocaleDateString("en-CA", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  } catch {
-    return dateStr;
-  }
+  return fmtDate(dateStr);
 }
 </script>

@@ -27,6 +27,7 @@ import Toast from "primevue/toast";
 
 import userManagementApi from "@/services/userManagementApi";
 import { brokeragesApi, branchesApi, userAgreementsApi } from "@/services/organizationsApi";
+import { fmtDateShort } from "@/utils/datetime";
 
 const route = useRoute();
 const router = useRouter();
@@ -436,7 +437,7 @@ const deactivateAgreement = async (agr: any) => {
 };
 
 const formatPct = (v: any) => `${Number(v).toFixed(2)}%`;
-const formatDate = (d: any) => (d ? new Date(d).toLocaleDateString("en-CA") : "—");
+const formatDate = fmtDateShort;
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 

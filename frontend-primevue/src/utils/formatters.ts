@@ -1,8 +1,7 @@
+import { fmtDate } from "@/utils/datetime";
+
 export function formatDate(val: string | null | undefined): string {
-  if (!val) return "—";
-  const s = String(val);
-  const d = s.includes("T") ? new Date(s) : new Date(s + "T00:00:00");
-  return d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+  return fmtDate(val);
 }
 
 export function formatCurrency(val: string | number | null | undefined): string {

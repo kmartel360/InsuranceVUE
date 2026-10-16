@@ -1750,6 +1750,7 @@ import {
   type Debt,
 } from "@/services/budgetApi";
 import { analyticsApi, type EarningsMonthly } from "@/services/analyticsApi";
+import { fmtDate } from "@/utils/datetime";
 
 const MONTH_NAMES = [
   "Jan",
@@ -2111,9 +2112,7 @@ function fmtCompact(v: number) {
   return v === 0 ? "$0" : v >= 1000 ? `$${(v / 1000).toFixed(1)}k` : `$${v.toFixed(0)}`;
 }
 function formatDate(d?: string) {
-  if (!d) return "—";
-  const dt = d.includes("T") ? new Date(d) : new Date(d + "T00:00:00");
-  return dt.toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" });
+  return fmtDate(d);
 }
 function annualTotal(b: Budget) {
   return (b.monthly_amounts ?? []).reduce((s, m) => s + Number(m.amount ?? 0), 0);

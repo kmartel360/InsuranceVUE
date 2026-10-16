@@ -9,8 +9,9 @@ and delegates storage/PDF conversion/Document record/audit-log creation to
 TemplateService — same as every other template-based document in the system.
 """
 import logging
-from datetime import datetime
 from typing import Any
+
+from app.utils.core.settings_service import app_now
 
 log = logging.getLogger(__name__)
 
@@ -68,7 +69,7 @@ class CommercialCoverageChangeDocumentService:
             named_insured = account.name if account else ""
 
         scalar_context = {
-            "date":           datetime.now().strftime("%B %d, %Y"),
+            "date":           app_now().strftime("%B %d, %Y"),
             "to_insurer":     insurer_name,
             "from_broker":    broker_name,
             "from_branch":    branch_name,

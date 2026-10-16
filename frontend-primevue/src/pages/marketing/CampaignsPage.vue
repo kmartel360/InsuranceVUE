@@ -275,6 +275,7 @@ import InputText from "primevue/inputtext";
 import Select from "primevue/select";
 import Tag from "primevue/tag";
 import { api } from "@/services/api";
+import { fmtDate } from "@/utils/datetime";
 import {
   campaignsApi,
   segmentsApi,
@@ -478,14 +479,6 @@ function statusSeverity(status: string) {
 function sendStatusSeverity(status: string) {
   const map: Record<string, string> = { sent: "success", pending: "warn", failed: "danger" };
   return map[status] ?? "secondary";
-}
-
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-CA", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
 }
 
 function openMailMerge(c: MarketingCampaign) {

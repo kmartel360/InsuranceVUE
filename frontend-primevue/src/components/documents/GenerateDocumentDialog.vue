@@ -398,6 +398,7 @@ import { templateApi, type DocumentTemplate, type CustomFieldDef } from "@/servi
 import type { Policy } from "@/services/clientsApi";
 import type { AdditionalInterest } from "@/services/contactsApi";
 import { autoCoverageApi, type OntarioVehicle } from "@/services/coverageApi";
+import { fmtDate as formatDate } from "@/utils/datetime";
 import ContactSelector from "@/components/contacts/ContactSelector.vue";
 
 // ─── Props / Emits ────────────────────────────────────────────────────────────
@@ -650,13 +651,6 @@ async function generate() {
 
 function formatFieldLabel(name: string): string {
   return name.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function formatDate(dateStr: string): string {
-  // Accepts 'YYYY-MM-DD' or ISO datetime — returns 'MMM D, YYYY'
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" });
 }
 
 function reset() {
