@@ -122,6 +122,7 @@ temp_plan.txt
 *.dump
 *.sql.gz
 *~
+backups/
 data_backup_20260112_150332.json
 data_backup_20260112_150419.json
 data_backup_20260112_150603.json

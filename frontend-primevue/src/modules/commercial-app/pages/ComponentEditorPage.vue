@@ -440,6 +440,7 @@
 import { ref, computed, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useToast } from "primevue/usetoast";
+import JSON5 from "json5";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
@@ -516,11 +517,10 @@ const handleVueformJsonChange = (val: string) => {
   }
 };
 
-// Evaluates the pasted JS object (single quotes, trailing commas etc.) and re-serialises as JSON
+// Parses the pasted JS object (single quotes, trailing commas etc.) and re-serialises as JSON
 const convertJsToJson = () => {
   try {
-    // eslint-disable-next-line no-new-func
-    const parsed = new Function(`return (${vueformSchemaJson.value})`)() as Record<string, unknown>;
+    const parsed = JSON5.parse(vueformSchemaJson.value) as Record<string, unknown>;
     const asJson = JSON.stringify(parsed, null, 2);
     handleVueformJsonChange(asJson);
   } catch (e) {

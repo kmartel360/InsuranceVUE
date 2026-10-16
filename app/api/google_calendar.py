@@ -98,7 +98,8 @@ def _verify_state_token(token: str) -> int | None:
             options={'require': ['exp', 'user_id', 'nonce']},
         )
         return payload['user_id']
-    except Exception:
+    except Exception as e:
+        logger.warning(f'OAuth state token validation failed: {e}')
         return None
 
 

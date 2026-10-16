@@ -70,46 +70,107 @@ endpoints already capped `per_page` server-side (100–500 ceiling) except two, 
 
 ### MEDIUM — Hardening
 
-#### 3. Replace `print()` with Structured Logging — `document_generator.py`
-**Risk:** Dozens of `print(f"DEBUG: ...")` calls in production. Pollutes logs, can leak document structure and template field values to stdout.
-**Fix:** Replace all with `logger = logging.getLogger(__name__)` / `logger.debug(...)`.
-**File:** `app/services/document_generator.py`
+#### 3. Replace `print()` with Structured Logging
+**Status: DONE (2026-10-16).** `app/services/document_generator.py` (now a shim for
+`app/services/documents/document_generator.py`) had no actual `print()` calls left — that part of
+the plan was stale. Re-audited all of `app/` for real runtime `print(` calls (excluding
+`Blueprint(`/docstring `>>> print(...)` examples) and found the actual offenders in `app/auth.py`'s
+global JWT auth middleware (lines ~718, ~729) — replaced both with `logger.debug(...)` (a `logger`
+was already defined in that module).
+**File:** `app/auth.py`
 
 #### 4. Audit Logging Consistency
-**Risk:** `create_audit_log()` exists but is inconsistently applied. No full trail of who changed what on Policies, Clients, CommissionCalculations, or file downloads.
-**Fix:** Apply `create_audit_log()` to all write operations on core models. Consider a `before_request` + `after_request` pair that auto-logs actor + endpoint + method for all non-GET API calls.
+**Status: DONE (2026-10-16).** Manually instrumenting every write route (17 existing
+`create_audit_log()` calls across 5 files vs. dozens of mutating routes) was too large/risky for
+this pass, so implemented the plan's own suggested fallback: a global `after_request` hook
+(`log_api_mutation`, in `app/__init__.py`) that writes a baseline `AuditLog` row
+(`entity_type='api_request'`, `entity_id=<path>`, `operation=<http method>`,
+`note='status=<code>'`) for every non-GET `/api/*` request, regardless of whether the route itself
+calls `create_audit_log()`. Wrapped in try/except with rollback so a logging failure never breaks
+the actual response. This guarantees a who/what/when/result trail for every mutation; routes with
+existing entity-specific `create_audit_log()` calls still get those too (richer detail, not
+replaced).
+**File:** `app/__init__.py`
 
 #### 5. OAuth State Token Failure Logging
-**Risk:** Failed OAuth state validations are silently swallowed — no visibility into probing attempts.
-**Fix:** Add `logger.warning(f'OAuth state token validation failed: {e}')` in the except block.
+**Status: DONE (2026-10-16).** Added `logger.warning(f'OAuth state token validation failed: {e}')`
+in `_verify_state_token`'s except block.
 **File:** `app/api/google_calendar.py`
 
 ### LOW — Polish
 
 #### 6. `security.txt`
-Add `/.well-known/security.txt` with a responsible disclosure contact email.
-Standard for public-facing web apps; tools like Shodan check for it.
+**Status: DONE — already existed, fixed a spec gap (2026-10-16).** `/.well-known/security.txt` was
+already implemented (`app/views.py`'s `security_txt()` route) — plan was stale. RFC 9116 requires an
+`Expires` field, which was missing; added it. Also removed the `Policy:` line, which pointed back at
+the security.txt file itself rather than an actual separate policy document.
 
 #### 7. CSP `unsafe-inline` / `unsafe-eval`
-Required by Vue 3 runtime compiler. Acceptable for now.
-**Future:** Migrate to build-time compilation to enable a stricter CSP without `unsafe-inline`.
+**Status: DONE (2026-10-16).** The plan's framing was inaccurate — "required by Vue 3's runtime
+compiler" doesn't apply here: Vite precompiles all `.vue` templates to render functions at build
+time (no runtime compiler in the bundle). Re-investigated both CSP enforcement points in this repo:
+
+- **The actual Vue/PrimeVue SPA** is served by **nginx** (`frontend-primevue/nginx.conf`), which had
+  **no CSP header at all** — a bigger gap than the plan described. Root causes of the unsafe
+  directives, once a CSP was added:
+  - `script-src 'unsafe-eval'` — only needed because of one `new Function(...)` call in
+    `ComponentEditorPage.vue` (an admin-only "paste JS, convert to JSON" utility). Replaced with the
+    `json5` library (pure parser, no eval) — removed `unsafe-eval` entirely.
+  - `script-src 'unsafe-inline'` — only needed because of an inline bootstrap `<script>` block +
+    inline `onerror` attribute in `index.html`. Moved both into an external
+    `public/config-bootstrap.js` — removed `unsafe-inline` from script-src entirely.
+  - `style-src 'unsafe-inline'` — **kept**. PrimeVue v4's theming engine injects `<style>` tags at
+    runtime with no CSP nonce support; no safe way to remove this without a PrimeVue-level change.
+  - Added the now-tightened CSP header to `nginx.conf` (previously missing): `script-src 'self'`
+    (no unsafe-*), `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`, plus
+    `font-src`/`img-src`/`connect-src`/`frame-ancestors`/`object-src`/`base-uri`. Verified syntax with
+    `nginx -t` in a throwaway container.
+- **Flask's own CSP** (`app/__init__.py`, `add_security_headers`) only applies to Flask-rendered
+  pages (Flask-Admin, Swagger/apidocs) — unrelated to the SPA. Removed `'unsafe-eval'` (nothing
+  Flask serves needs it); kept `'unsafe-inline'` on script-src since Flask-Admin/Swagger UI may still
+  use inline widget-init scripts — not verified safe to remove without testing those admin tools
+  directly.
 
 ### INFRASTRUCTURE / ENHANCEMENTS — raised 2026-10-15
 
 #### 8. Postgres version — dev/prod mismatch, upgrade candidate
 **Finding:** `docker-compose.yml` pins `postgres:15-alpine` for production, but the local dev
-Postgres (native install, `localhost:5432`) is already **16.15**. Checked all 11 migration files
-for version-pinned syntax (`postgresql.JSONB/ARRAY/ENUM`, `GENERATED ALWAYS`, custom `server_default`
-expressions) — nothing found that would block an upgrade; only portable `now()`/`CURRENT_TIMESTAMP`
-defaults and standard column types are used.
+Postgres (native install, `localhost:5432`) is already **16.15**. (Correction: an earlier pass through
+this item claimed "11 migration files" were checked — the repo actually has **137** migration files;
+none use version-pinned Postgres syntax that would block an upgrade, only portable `now()`/
+`CURRENT_TIMESTAMP` defaults and standard column types.)
 **Risk:** Low (not a vulnerability) but dev/prod parity gap can mask version-specific bugs, and
-Postgres 15 is the oldest still-supported major version (EOL Nov 2027) — 16 or 17 gets newer
-query planner improvements and security patches with no code changes required here.
-**Recommendation:** Bump `docker-compose.yml`'s `db` image to `postgres:16-alpine` (matches current
-dev) or `postgres:17-alpine`, dump/restore (or `pg_upgrade`) the existing volume, verify
-`python -m flask db upgrade` runs clean against the new version before cutting over production.
-**Status:** Recommendation only — not applied. Confirm with user before touching the production
-image tag or volume (hard to reverse without a tested backup/restore rehearsal first).
+Postgres 15 is the oldest still-supported major version (EOL Nov 2027) — 18 gets newer query planner
+improvements and security patches with no application code changes required.
+**Validation performed (2026-10-16):** Took a full `pg_dump` of the real dev database (76 tables) from
+the native Postgres 16.15 instance and restored it into a disposable `postgres:18-alpine` Docker
+container. Result: zero errors, 76/76 tables present, identical `alembic_version` (`484a5d03c9cd`)
+before and after restore — confirming the dump/restore path is clean and no pending migrations would
+need to run post-cutover. (Separately noted, not a PG18 issue: running `flask db upgrade` from a
+*truly empty* database fails on the very first migration — `add_category_type_field` — because it
+`ALTER`s a table that predates the Alembic history, i.e. this repo's migration chain assumes a
+baseline schema already exists; this is a pre-existing bootstrap quirk unrelated to the Postgres
+version and is why `init_postgres_db.py` has a `db.create_all()` fallback. Out of scope here since
+production upgrades via dump/restore, not fresh migration.)
+**Also found & fixed while implementing this item:** `docker-compose.yml`'s `db` service bind-mounted
+`./init_db.sql:/docker-entrypoint-initdb.d/init_db.sql`, but `init_db.sql` does not exist anywhere in
+the repo. This is harmless today only because the existing `postgres_data` volume is already
+initialized (Postgres skips `/docker-entrypoint-initdb.d` entirely once the data directory is
+non-empty) — but it would have broken first-time initialization of the new PG18 volume (Docker
+silently bind-mounts a directory in place of the missing file, and Postgres's entrypoint would then
+try to `psql -f` that directory and fail). Removed the mount; schema is already fully managed by
+`run_migrations.py` in `docker-entrypoint.sh` at backend container startup, so this mount was
+vestigial.
+**Recommendation:** ~~Bump `docker-compose.yml`'s `db` image to `postgres:16-alpine` or
+`postgres:17-alpine`~~ → done, targeting Postgres 18 directly per your direction.
+**Status:** DONE (tooling + config). `docker-compose.yml` now pins `postgres:18-alpine` with a new
+`postgres_data_pg18` volume (old `postgres_data` left in place as a rollback point); added
+`scripts/postgres18_upgrade.sh` (automates dump → stop → start-new-volume → restore → bring-up, with
+a sanity check on the dump and an explicit confirmation prompt); documented the procedure and
+rollback steps in `DOCKER_DEPLOYMENT.md`. **The script has NOT been run against production** — per
+your own stated caution, the actual production cutover (stopping the live stack, dumping the real
+prod data, restoring into the new volume) requires you to run it yourself (or explicitly tell me to)
+when you're ready, since it's a production outage window even though it's low-risk/reversible.
 
 #### 9. OAuth / "Sign in with Google" as an auth option
 **Context:** The app already has `google-auth-oauthlib` + `google-api-python-client` wired up for

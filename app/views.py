@@ -4,8 +4,8 @@ main_bp = Blueprint('main', __name__)
 
 _SECURITY_TXT = """\
 Contact: mailto:security@kmartel.com
+Expires: 2027-10-16T00:00:00.000Z
 Preferred-Languages: en
-Policy: https://insure.kmartel.com/.well-known/security.txt
 """
 
 

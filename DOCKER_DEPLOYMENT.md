@@ -101,9 +101,43 @@ The application creates and uses the following volumes:
 
 - `./instance` - Application data (templates, generated documents, database backups)
 - `./docs` - Client documents and certificates
-- `postgres_data` - PostgreSQL database data
+- `postgres_data_pg18` - PostgreSQL database data (Postgres 18, current)
+- `postgres_data` - previous Postgres 15 volume, kept as a rollback point until PG18 is confirmed stable (safe to remove manually afterwards)
 
 All files in these directories will be created with permissions based on PUID/PGID/UMASK settings.
+
+## Postgres Major-Version Upgrades (e.g. 15 -> 18)
+
+Postgres major versions use incompatible on-disk data formats, so bumping the `db` service's image
+tag alone will **not** work — a `postgres:18-alpine` container cannot start against a volume that was
+initialized by `postgres:15-alpine`. The supported path is dump (old version) → restore (new version).
+
+`docker-compose.yml` is already configured for Postgres 18 (`postgres:18-alpine` image,
+`postgres_data_pg18` volume). To perform the cutover on a server still running the old PG15 volume:
+
+```bash
+./scripts/postgres18_upgrade.sh
+```
+
+This script:
+1. Dumps the running database (plain SQL, non-destructive) to `backups/postgres_upgrade/`.
+2. Stops the stack.
+3. Starts a new `postgres:18-alpine` container against the new, empty `postgres_data_pg18` volume.
+4. Restores the dump into it.
+5. Brings the full stack back up.
+
+The old `postgres_data` volume (PG15) is never deleted automatically — it's the rollback point.
+To roll back if anything goes wrong:
+
+```bash
+git checkout docker-compose.yml   # restores the postgres:15-alpine image/volume config
+docker compose up -d              # old volume still has all the original data
+```
+
+This procedure was validated in the dev sandbox before being written here: a full PG16 dump
+(dev's current native Postgres) restored cleanly into a disposable `postgres:18-alpine` container
+with zero errors — 76/76 tables and an identical `alembic_version` before and after. See
+`SECURITY_HARDENING_PLAN.md` item #8 for details.
 
 ## Unraid Specific Notes
 

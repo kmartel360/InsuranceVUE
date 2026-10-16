@@ -167,10 +167,13 @@ def create_app(config_object=Config):
         # Only effective over HTTPS — harmless on HTTP dev traffic.
         response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
         # Content-Security-Policy: mitigates XSS and data injection attacks.
-        # unsafe-inline / unsafe-eval are required by Vue 3's runtime compiler and PrimeVue.
+        # Applies to Flask-rendered pages only (Flask-Admin, Swagger/apidocs) — the
+        # PrimeVue SPA is served separately by nginx (see frontend-primevue/nginx.conf).
+        # 'unsafe-inline' on script-src is kept for Flask-Admin's/Swagger UI's inline
+        # widget-init scripts; 'unsafe-eval' was dropped — nothing here needs it.
         response.headers['Content-Security-Policy'] = (
             "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+            "script-src 'self' 'unsafe-inline'; "
             "style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data: https:; "
             "font-src 'self' data:; "
@@ -185,6 +188,31 @@ def create_app(config_object=Config):
             response.headers['Pragma'] = 'no-cache'
         # Remove Flask/Werkzeug version fingerprint from response headers.
         response.headers.pop('Server', None)
+        return response
+
+    @app.after_request
+    def log_api_mutation(response):
+        """Generic audit trail entry for every non-GET /api/* request.
+
+        Catches writes that don't call create_audit_log() themselves so there's
+        always a baseline who/what/when/result record, even for routes that
+        haven't been individually instrumented.
+        """
+        if request.method in ('GET', 'HEAD', 'OPTIONS') or not request.path.startswith('/api/'):
+            return response
+        try:
+            from app.utils.audit import create_audit_log
+            create_audit_log(
+                db,
+                operation=request.method.lower(),
+                entity_type='api_request',
+                entity_id=request.path[:128],
+                note=f'status={response.status_code}',
+            )
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            app.logger.exception('Failed to write API audit log entry')
         return response
 
     @app.before_request

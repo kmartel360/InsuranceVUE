@@ -715,7 +715,7 @@ def load_user_from_token():
     # For API endpoints, require authentication
     if request.path.startswith('/api/'):
         if not token:
-            print("[AUTH] No token found - returning 401")
+            logger.debug("[AUTH] No token found - returning 401")
             return jsonify({
                 'error': 'Authentication required',
                 'message': 'Please provide a valid authentication token'
@@ -726,7 +726,7 @@ def load_user_from_token():
 
         # Check if token verification failed
         if not payload:
-            print(f"[AUTH] Token verification failed: {error_code}")
+            logger.debug(f"[AUTH] Token verification failed: {error_code}")
             if error_code == 'TOKEN_EXPIRED':
                 return jsonify({
                     'error': 'Token expired',

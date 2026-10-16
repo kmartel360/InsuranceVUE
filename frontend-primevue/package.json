@@ -46,6 +46,7 @@
     "axios": "^1.19.0",
     "gridstack": "^14.0.0",
     "ical.js": "^2.2.1",
+    "json5": "^2.2.3",
     "pinia": "^3.0.4",
     "primeicons": "^7.0.0",
     "primevue": "^4.5.5",
