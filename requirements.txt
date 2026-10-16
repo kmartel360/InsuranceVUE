@@ -2,56 +2,56 @@
 Flask==3.1.3
 Flask-SQLAlchemy==3.1.1
 flask-marshmallow==1.5.0
-marshmallow==4.3.0
+marshmallow==4.3.1
 marshmallow-sqlalchemy==1.5.0
 Flask-Migrate==4.1.0
-Flask-CORS==6.0.2
-Flask-Admin==2.2.0
+Flask-CORS==6.0.5
+Flask-Admin==2.2.1
 flasgger==0.9.7.1
 APIFairy==1.5.1
 Flask-Session==0.8.0
-Werkzeug==3.1.8
+Werkzeug==3.1.9
 
 # Database
-psycopg2-binary==2.9.12
-SQLAlchemy==2.0.50
-alembic==1.18.4
+psycopg[binary]==3.3.6
+SQLAlchemy==2.1.4
+alembic==1.20.0
 
 # Security & Auth
 argon2-cffi==25.1.0
-PyJWT==2.13.0
+PyJWT==2.15.1
 Flask-HTTPAuth==4.8.1
 Flask-Limiter==4.1.1
 python-magic==0.4.27
 
 # Utilities
-python-dotenv==1.2.2
+python-dotenv==1.2.4
 python-dateutil==2.9.0.post0
 click==8.4.1
-APScheduler==3.11.0
+APScheduler==3.11.3
 
 # Document Processing
 docxtpl==0.20.2
 python-docx==1.2.0
 docxcompose==2.2.0
-reportlab==4.5.1
+reportlab==5.0.1
 docx2pdf==0.1.8
 fdfgen==0.16.1
-lxml==6.1.1
+lxml==6.1.3
 pillow==12.3.0
-pypdf==6.15.0
+pypdf==6.21.0
 pdfplumber==0.11.10
 img2pdf==0.6.3
 pdf2image==1.17.0
 pytesseract==0.3.13
 
 # Google Calendar OAuth + Contacts
-google-auth-oauthlib==1.2.1
-google-api-python-client==2.169.0
-rapidfuzz==3.13.0
+google-auth-oauthlib==1.5.0
+google-api-python-client==2.201.0
+rapidfuzz==3.14.6
 
 # Server
-gunicorn==26.0.0
+gunicorn==26.2.0
 
 # Testing
-pytest==9.0.3
+pytest==9.1.1

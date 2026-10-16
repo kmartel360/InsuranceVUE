@@ -229,6 +229,54 @@ while still being globally unique, useful if client-generated/offline-created ID
 **Status:** Research only — not applied. JSONB conversion is the most actionable/lowest-risk item here;
 do that first as its own migration once #8's version bump lands, independent of the others.
 
+#### 11. Dependency audit — backend/frontend package upgrades
+**Finding:** Ran `pip list --outdated` and `pnpm outdated` across both `requirements.txt` and
+`frontend-primevue/package.json`.
+**Status:** DONE (safe set applied; majors reviewed/flagged).
+
+Backend — bumped 17 direct deps to latest patch/minor: `alembic` 1.18.4→1.20.0, `APScheduler`
+3.11.0→3.11.3, `Flask-Admin` 2.2.0→2.2.1, `Flask-CORS` 6.0.2→6.0.5, `google-api-python-client`
+2.169.0→2.201.0, `google-auth-oauthlib` 1.2.1→1.5.0, `lxml` 6.1.1→6.1.3, `marshmallow` 4.3.0→4.3.1,
+`psycopg2-binary` 2.9.12→2.9.13, `PyJWT` 2.13.0→2.15.1, `pypdf` 6.15.0→6.21.0, `pytest` 9.0.3→9.1.1,
+`python-dotenv` 1.2.2→1.2.4, `rapidfuzz` 3.13.0→3.14.6, `Werkzeug` 3.1.8→3.1.9, `gunicorn`
+26.0.0→26.2.0, and `reportlab` 4.5.1→**5.0.1** (major — but verified zero risk: not imported anywhere
+in `app/` and has no `Required-by` entries, i.e. nothing in the dependency tree actually needs it).
+Verified via full `pytest` run (14 passed) + `create_app()` import after each change.
+
+Frontend (`frontend-primevue/`) — bumped within existing `^` semver ranges via `pnpm update`: `vue`
+3.5.41→3.5.44, `vue-router` 5.2.0→5.4.0, `axios` 1.19.0→1.20.0, `tailwind-merge` 3.6.0→3.7.0,
+Capacitor packages (patch), `@vueform/builder`, `vue3-apexcharts`, plus dev-only `@vitejs/plugin-vue`,
+`@vitest/ui`, `@vue/test-utils`, `@types/node`, `vue-tsc`. Caught a real regression during this pass:
+`vite-plus` 0.2.8→0.2.9 (dev tooling, pre-1.0) broke `vue-tsc` type-checking on `vite.config.ts`
+("Excessive stack depth" comparing config types) — reverted that one package back to 0.2.8, confirmed
+clean `type-check` + `vitest` afterward.
+
+**Backend major bump initially rejected, then completed as a deliberate follow-up:** `SQLAlchemy`
+2.0.50 → 2.1.4 was first trialed against the existing bare `postgresql://` connection strings and
+reverted — 2.1 resolves that bare scheme to the `psycopg` (v3) dialect instead of `psycopg2`, and
+`psycopg` wasn't installed, so every DB connection failed immediately (`ModuleNotFoundError: No
+module named 'psycopg'`, all 14 tests errored at the `create_app()` fixture).
+
+As a follow-up, migrated the driver deliberately instead of staying on 2.0.x: installed
+`psycopg[binary]==3.3.6` (replacing `psycopg2-binary` entirely — confirmed zero direct
+`import psycopg2` usage anywhere in the codebase, it was only ever reached via the SQLAlchemy
+dialect), changed every `DATABASE_URL` to the explicit `postgresql+psycopg://` scheme (`.env`,
+`.env.example`, `docker-compose.yml` — `migrations/env.py` needed no change since it derives the URL
+from the live Flask-SQLAlchemy engine), and re-pinned `SQLAlchemy==2.1.4`. Verified in stages: (1)
+psycopg3 driver alone against SQLAlchemy 2.0.50 — 14/14 passed; (2) SQLAlchemy 2.1.4 + psycopg3
+together — 14/14 passed; (3) `flask db current` against the real dev DB — resolves to head
+(`484a5d03c9cd`) with no errors; (4) `pip check` — no broken requirements. **Not yet updated:** the
+live production `.env` (deployed on the server, outside this repo) still has the bare `postgresql://`
+scheme — must be changed to `postgresql+psycopg://` before deploying an image built from this bump,
+or the production container will fail to connect on startup.
+
+**Frontend majors flagged, not applied** (each needs its own scoped review/testing pass):
+`primevue` 4.5.5→5.0.2 and `primeicons` 7→8 (conflicts with this repo's mandated PrimeVue 4 standard —
+do not bump without a dedicated migration), `apexcharts` 5.16→8.3 (three majors in one jump), `pinia`
+3→4, `@vueuse/core`/`@vueuse/math` 14→15, `@fullcalendar/*` 6→7, `@primeuix/themes` 2→3, and dev-only
+`typescript` 6→7, `vitest`/`@vitest/ui` 4→5, `jsdom` 29→30, `vite-plus` 0.2→1.2 (the package that just
+caused a regression on its own patch release — treat future bumps of it cautiously).
+
 ---
 
 ## Marshmallow Validation Plan
