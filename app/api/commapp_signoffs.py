@@ -13,12 +13,16 @@ import logging
 from pathlib import Path
 from flask import Blueprint, request, jsonify, g
 from werkzeug.utils import secure_filename
+from marshmallow import ValidationError
 from app.extensions import db
+from app.api.schemas import CommAppSignOffCreateSchema
 import models
 
 log = logging.getLogger(__name__)
 
 commapp_signoffs_bp = Blueprint("commapp_signoffs", __name__, url_prefix="/commapp-signoffs")
+
+_create_schema = CommAppSignOffCreateSchema()
 
 _STORAGE_DIR = Path(__file__).parent.parent.parent / "instance" / "commapp_signoffs"
 
@@ -68,14 +72,14 @@ def create_signoff():
         return jsonify({"success": False, "error": "No file provided"}), 400
 
     file = request.files["file"]
-    name = request.form.get("name", "").strip()
-    category = request.form.get("category", "").strip()
-    description = request.form.get("description", "").strip() or None
+    try:
+        form_data = _create_schema.load(request.form.to_dict())
+    except ValidationError as err:
+        return jsonify({"success": False, "error": "Validation failed", "details": err.messages}), 422
+    name = form_data["name"]
+    category = form_data["category"]
+    description = form_data["description"]
 
-    if not name:
-        return jsonify({"success": False, "error": "Name is required"}), 400
-    if not category:
-        return jsonify({"success": False, "error": "Category is required"}), 400
     if not file.filename:
         return jsonify({"success": False, "error": "Empty filename"}), 400
 

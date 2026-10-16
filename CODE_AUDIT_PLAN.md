@@ -1,0 +1,218 @@
+# Top-Down Code Audit Plan
+
+Started: 2026-10-15
+
+## Why this exists
+
+Features have been added incrementally for a while now. This is a structured pass
+to find **correctness bugs, bad/inconsistent logic, and code smells** across the
+whole app — not a feature-cleanup or rename exercise (that's already tracked in
+`BACKEND_CLEANUP_PLAN.md`) and not a security pass (already tracked in
+`SECURITY_HARDENING_PLAN.md`). Those two plans still have open items — don't
+redo that analysis, just fold their open items into the relevant phase below
+when we get there.
+
+**Scope:** `app/` (Flask backend) + `models.py` + `frontend-primevue/` (active
+frontend only). `frontend-new/` is legacy/reference — skip unless something in
+it is actively causing a bug a user reports.
+
+**Known constraint:** there is no real automated test suite (`test scripts/` is
+ad-hoc one-off scripts, not pytest). Every phase below relies on `py_compile` /
+`pnpm run type-check` for safety plus a manual smoke-test checklist. Don't
+attempt large mechanical refactors without a fallback plan (git commit between
+phases, small diffs, verify before moving on).
+
+**Update 2026-10-15 — a real pytest suite now exists** at `tests/` (see
+`tests/README.md`), running against the real Postgres server isolated into a
+dedicated `pytest_schema` schema via the real `create_app()` factory — no
+separate test DB or docker needed to run it. Each phase below should add its
+own `tests/test_<domain>.py` file as it's reviewed, and any bug found should
+get a regression test alongside the fix (or a documented "known-gap" test if
+the fix is deferred — see the pattern already used for findings #3, #6, #7).
+
+---
+
+## Standing process (repeat for every phase)
+
+1. **Read first:** the module's doc in `docs/modules/*.md` if it exists. If it
+   doesn't exist for a module we're reviewing, write one as we go (per the
+   existing convention in `copilot-instructions.md`) — this pays for itself
+   immediately in the next phase that touches the same area.
+2. **Read the models:** the exact tables/columns/FKs/`ondelete` rules involved,
+   straight from `models.py` — never assume.
+3. **Smell scan** the relevant route/service files for:
+   - Manual `if not data.get(...)` validation instead of Marshmallow schemas
+   - Bare `except:` / `except Exception: pass` swallowing errors silently
+   - `print(...)` debug statements left in
+   - Missing `register_error_handlers` on a blueprint
+   - N+1 query patterns (loop + `.query.get()` / lazy relationship access)
+   - Inconsistent response envelope (`{'success':..,'data':..}` vs raw object)
+   - Missing ownership/ownership-scope checks (e.g. no check that a policy
+     belongs to the account/branch the current user can access)
+   - Dead code / unused imports / commented-out blocks
+   - TODO / FIXME / HACK comments — triage each one (fix, ticket, or delete)
+4. **Frontend/backend consistency check:** field names match between the
+   Marshmallow schema, the TS type in the matching `*Api.ts`, and what the
+   `.vue` page actually renders. This is where the OPCF and named-insureds
+   bugs this session came from — logic silently diverging between two places
+   that look like they do the same thing but don't.
+5. **Log findings** in `CODE_AUDIT_FINDINGS.md` (new file, running table) with
+   severity, file:line, and a one-line description. Don't fix everything
+   inline — triage first.
+6. **Fix immediately** only: Low-risk, obviously-correct, single-file fixes
+   (typos, dead code removal, adding a missing error handler, silent
+   except→logged). Everything Medium/High risk gets logged and batched into a
+   deliberate follow-up with the user's sign-off before touching it (these
+   often touch money/data integrity and deserve a dedicated session each).
+7. Verify with `py_compile` (backend) or `pnpm run type-check` (frontend)
+   before moving to the next file.
+
+---
+
+## Phase order (dependency-first — each phase builds confidence in the next)
+
+### Phase 0 — Repo-wide automated smell scan
+**Risk:** None (read-only) | **Effort:** ~1h
+
+Cheap, high-signal pass across the *entire* repo before any deep dive, to build
+the initial findings backlog instead of discovering the same smells file-by-file.
+
+- [ ] Grep `app/` for `except:` and bare `except Exception:` with no logging
+- [ ] Grep `app/` for `print(` (should be `logger.*`)
+- [ ] Grep `app/` + `frontend-primevue/src` for `TODO|FIXME|HACK|XXX`
+- [ ] Grep `app/api/*.py` for routes with manual validation (`if not data.get`)
+      vs. schema-based — rough count per file to prioritize Phase 1/2 risk
+- [ ] Grep `frontend-primevue/src` for `: any` / `as any` (type-safety erosion)
+- [ ] Grep `frontend-primevue/src/services` for direct `api.get/post` calls
+      made outside the designated service module files (violates the
+      "always go through the domain service module" convention)
+- [ ] Confirm `BACKEND_CLEANUP_PLAN.md`'s per-phase "✅ Done" markers actually
+      match the checklist table at the bottom (right now they **contradict
+      each other** — phase prose says Done, summary table shows all ☐. Needs
+      a 10-minute reconciliation pass before anything else, so we know what's
+      really finished).
+
+### Phase 1 — Auth & Identity
+**Risk:** High if wrong, but read-mostly audit | **Files:** `app/auth.py`,
+`app/api/user_management.py`, `app/api/user.py`, `require_admin`/`get_current_user`
+usage across all blueprints.
+
+- [ ] Confirm every mutating route that should require auth actually checks it
+      (grep for routes with no `get_current_user()`/decorator at all)
+- [ ] Confirm admin-only routes consistently use one `require_admin()` helper
+      (Phase 3 of BACKEND_CLEANUP_PLAN flagged `user_management.py` as having
+      its own copy — verify if that's actually fixed yet, per Phase 0 above)
+- [ ] Review JWT refresh/blacklist logic in `auth.py` for edge cases (expired
+      + blacklisted interaction, logout-all-devices correctness)
+- [ ] Review `get_operator()` (`app/utils/audit.py`) usage consistency — is it
+      actually called on every mutating route, or only some?
+
+### Phase 2 — Accounts & Members
+**Files:** `app/api/account.py`, `app/api/account_members.py`, `models.py`
+(`Account`, `AccountMember`, `AccountMemberLink`), `docs/modules/accounts.md`,
+`docs/modules/members.md`.
+
+- [ ] Verify merge/dedupe logic (`MergeClientDialog.vue` + backend merge route)
+      doesn't orphan FKs (policies, documents, activities) on the losing record
+- [ ] Verify member search / `membersApi.listForAccount` scoping — can it leak
+      members across accounts?
+- [ ] Confirm `Client = Account` alias isn't silently causing any stale-name
+      bugs in less-visited routes
+- [ ] Re-validate the FK delete order noted in the pre-change checklist
+      actually holds for every place that hard-deletes an `AccountMember`
+
+### Phase 3 — Policy Lifecycle (core)
+**Files:** `app/api/policy.py`, `app/api/policy_event.py`,
+`app/services/policy/*`, `models.py` (`Policy`, `PolicyEvent`, `PolicyInsured`).
+
+- [ ] Trace `issue → renew → cancel → reinstate → non_renew` transitions in
+      `policy_lifecycle_service.py` for state machine gaps (e.g. can you
+      reinstate a non_renewed policy? should you be able to?)
+- [ ] Verify optimistic-locking (`version` column) is checked on *every*
+      mutating policy route, not just the obvious ones
+- [ ] Confirm `PolicyInsured` full-replace semantics (today's named-insureds
+      fix) is the *only* place insureds are written — check
+      `auto_policy/policies.py`'s add-only bind-time loop found this session;
+      decide whether to make it a full-replace too or remove the duplicate path
+- [ ] Verify `policy_event_handler.py` side effects (commission recalc, ledger)
+      fire exactly once per event, not duplicated on retries/edits
+
+### Phase 4 — Commissions
+**Files:** `app/api/commissions.py` + sub-blueprints,
+`app/services/commissions/*`. Money-correctness, not just code hygiene.
+
+- [ ] Fold in `BACKEND_CLEANUP_PLAN.md` Phase 4 (split + schemas) — verify
+      actual current state first (see Phase 0)
+- [ ] Trace `CommissionCalculator.calculate_for_policy_event()` against the
+      three-tier agreement model for a case with missing/expired agreements —
+      does it fail loudly (`CommissionCalculationError`) in every gap, or can
+      it silently produce $0 / wrong-rate results?
+- [ ] Spot-check `recalculate_for_date_range()` idempotency — running it twice
+      on the same range should not double-count ledger entries
+
+### Phase 5 — Line-of-business modules (one at a time)
+`auto_policy/`, `home_policy/`, `commercial_coverage_v2/`, `commercial_app/` —
+each is a large, semi-independent vertical slice (routes + services + its own
+frontend module). Review each as its own mini-phase in this order (auto first
+since it's had the most recent bug activity this session):
+
+- [ ] 5a. Auto Policy — `app/api/auto_policy/`, `app/services/auto_policy/`,
+      `frontend-primevue/src/modules/auto-policy/`
+- [ ] 5b. Home Policy — same shape, `home_policy/` throughout
+- [ ] 5c. Commercial Coverage v2
+- [ ] 5d. Commercial Application wizard (`commercial_app/`,
+      `document_generator.py`'s 242+ field mappings — this is the Phase A
+      docx formatting bug previously paused; fold that back in here)
+
+### Phase 6 — Documents & Templates
+**Files:** `document.py`, `template.py`, `template_management.py`,
+`document_generator.py`, `field_resolver.py`, `template_engine.py`.
+
+- [ ] Field-mapping resolution correctness (the field catalog doc already
+      flags duplicate/confusing `contact` vs `named_insured_contact` entries —
+      decide and consolidate per `docs/modules/template_field_catalog.md` §4)
+- [ ] Verify generated-document storage path hierarchy can't be path-traversed
+      via a crafted category/filename (quick re-check, security plan already
+      covers path traversal generally — confirm this specific flow too)
+
+### Phase 7 — Statements & Analytics
+`statements.py`, `statement_service.py`, `analytics.py`, `dashboard.py`,
+`renewals.py` — reconciliation and reporting correctness (off-by-one date
+windows, timezone handling on month boundaries, double-counting).
+
+### Phase 8 — Supporting/peripheral modules (spot-check only)
+`budget.py`, `tax.py`, `tax_profile.py`, `marketing.py`, `google_contacts.py`,
+`google_calendar.py`, `prospects.py`, `organizations.py`, `system_settings.py`.
+Lower traffic/risk — don't do a full line-by-line pass unless something looks
+wrong in the Phase 0 smell scan output for these files specifically.
+
+### Phase 9 — Frontend-wide pass (frontend-primevue only)
+- [ ] Confirm every page follows the Typography Standard in
+      `copilot-instructions.md` (spot-check a sample, not all ~60 pages)
+- [ ] Find orphaned/duplicate API client instances (anything not importing the
+      shared `@/services/api`)
+- [ ] Find components that bypass the documented service-module layer
+- [ ] Check for `clientsApi.ts` (compat shim) getting *new* code added to it
+      (should only ever re-export)
+
+---
+
+## Findings log
+
+Tracked in `CODE_AUDIT_FINDINGS.md` (created alongside this plan) — one row
+per finding, triaged by severity, linked back to the phase that found it.
+
+## Status
+
+| Phase | Area | Status |
+|---|---|---|
+| 0 | Repo-wide smell scan | ☐ Not started |
+| 1 | Auth & Identity | ☐ |
+| 2 | Accounts & Members | ☐ |
+| 3 | Policy Lifecycle | ☐ |
+| 4 | Commissions | ☐ |
+| 5a–d | LOB modules (auto/home/comm-coverage/comm-app) | ☐ |
+| 6 | Documents & Templates | ☐ |
+| 7 | Statements & Analytics | ☐ |
+| 8 | Supporting modules (spot-check) | ☐ |
+| 9 | Frontend-wide pass | ☐ |

@@ -1284,7 +1284,7 @@ db.session.commit()
 - **File**: `migrations/versions/add_document_templates.py`
 - **Revises**: Both `add_system_settings` and `add_category_type_field` (merge migration)
 - **Method**: Used `db.create_all()` due to migration conflicts, then manually added template_id column
-- **Database**: SQLite (development), compatible with PostgreSQL (production)
+- **Database**: PostgreSQL (development and production)
 
 #### Storage Directory
 

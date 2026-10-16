@@ -34,13 +34,39 @@ These are fully implemented — do not re-do.
 ### HIGH — Do Soon
 
 #### 1. Marshmallow Validation (86+ routes)
-**Risk:** Inconsistent validation creates gaps where malformed data can reach the DB.
-**See:** Marshmallow Validation Plan section below — full phased breakdown.
+**Status (re-audited 2026-10-16):** This plan was stale — Phases 1 and 2 (Commissions, Statements,
+Auth, User Management, Organizations — ~38 routes) were already fully migrated to Marshmallow
+schemas in a prior pass, not reflected here. Re-audited the whole `app/api/` tree for routes still
+doing manual `if not data.get(...)` / `request.get_json() or {}` validation instead of a schema.
+Fixed this session:
+- `app/api/auto_policy/changes.py` — `commit_change`, `update_change`, `record_transaction` → new
+  `ChangeLogCommitSchema` / `ChangeLogTransactionSchema` (shared, see below)
+- `app/api/commercial_coverage_v2/changes.py` — `commit_change` → `ChangeLogCommitSchema`
+- `app/api/home_policy/changes.py` — `commit_change` → `ChangeLogCommitSchema`
+- `app/api/auto_policy/policies.py` — `create_policy` → new `AutoPolicyCreateSchema`
+- `app/api/auto_policy/drivers.py` — `add_driver` → new `AutoDriverCreateSchema`
+- `app/api/auto_policy/vehicles.py` — `add_vehicle` → new `AutoVehicleCreateSchema`
+- `app/api/system_settings.py` — `update_system_setting` → new `SystemSettingValueSchema`
+
+**Remaining (lower priority — multipart/form-data uploads, not JSON bodies):**
+**Status: DONE (2026-10-16).** Fixed the remaining multipart/form-data and JSON gaps:
+- `app/api/document.py` — `upload_client_document` → new `ClientDocumentUploadSchema`
+  (validates `request.form.to_dict()`)
+- `app/api/document_templates.py` — `upload_template` → new `CommAppDocumentTemplateUploadSchema`
+- `app/api/template.py` — `upload_document_template` → new `DocumentTemplateUploadSchema`;
+  `suggest_field_mappings` (JSON body, not form-data — was mislabeled as multipart in the original
+  audit) → new `SuggestFieldMappingsSchema`
+- `app/api/commapp_signoffs.py` — `create_signoff` → new `CommAppSignOffCreateSchema`
+
+All of `app/api/` is now on Marshmallow schema validation for every mutating route.
+
 
 #### 2. Pagination Enforcement on List Endpoints
-**Risk:** A compromised account can dump the entire client/policy database in one request.
-**Fix:** Cap `per_page` at a sane maximum (e.g. 500) server-side on all paginated list routes.
-**Files:** `app/api/client.py`, `app/api/commissions.py`, `app/api/statements.py`
+**Status: DONE (2026-10-16).** Audited every `per_page`/`limit` usage across `app/api/` — all list
+endpoints already capped `per_page` server-side (100–500 ceiling) except two, now fixed:
+- `app/api/auto_policy/policies.py` — `list_policies` had no cap at all → capped at 500
+- `app/api/system_settings.py` — `get_system_settings` had no cap at all → capped at 500
+  (admin-only route, lower exposure, but same pattern)
 
 ### MEDIUM — Hardening
 
@@ -67,6 +93,80 @@ Standard for public-facing web apps; tools like Shodan check for it.
 #### 7. CSP `unsafe-inline` / `unsafe-eval`
 Required by Vue 3 runtime compiler. Acceptable for now.
 **Future:** Migrate to build-time compilation to enable a stricter CSP without `unsafe-inline`.
+
+### INFRASTRUCTURE / ENHANCEMENTS — raised 2026-10-15
+
+#### 8. Postgres version — dev/prod mismatch, upgrade candidate
+**Finding:** `docker-compose.yml` pins `postgres:15-alpine` for production, but the local dev
+Postgres (native install, `localhost:5432`) is already **16.15**. Checked all 11 migration files
+for version-pinned syntax (`postgresql.JSONB/ARRAY/ENUM`, `GENERATED ALWAYS`, custom `server_default`
+expressions) — nothing found that would block an upgrade; only portable `now()`/`CURRENT_TIMESTAMP`
+defaults and standard column types are used.
+**Risk:** Low (not a vulnerability) but dev/prod parity gap can mask version-specific bugs, and
+Postgres 15 is the oldest still-supported major version (EOL Nov 2027) — 16 or 17 gets newer
+query planner improvements and security patches with no code changes required here.
+**Recommendation:** Bump `docker-compose.yml`'s `db` image to `postgres:16-alpine` (matches current
+dev) or `postgres:17-alpine`, dump/restore (or `pg_upgrade`) the existing volume, verify
+`python -m flask db upgrade` runs clean against the new version before cutting over production.
+**Status:** Recommendation only — not applied. Confirm with user before touching the production
+image tag or volume (hard to reverse without a tested backup/restore rehearsal first).
+
+#### 9. OAuth / "Sign in with Google" as an auth option
+**Context:** The app already has `google-auth-oauthlib` + `google-api-python-client` wired up for
+per-user Google Calendar/Contacts sync (`app/api/google_calendar.py`, `app/api/google_contacts.py`),
+so the OAuth plumbing (token exchange, refresh, per-user token storage on `User`) already exists in
+the codebase — adding a login-with-Google option is an extension of an existing pattern, not new
+infrastructure.
+**Risk/benefit:** Current login is email + Argon2 password + JWT (solid). Adding Google OAuth as an
+*additional* login method removes password-reuse/phishing risk for users who opt in, without forcing
+a migration off the existing password flow (self-registration is already disabled — admin-provisioned
+accounts could still link a Google identity after the fact).
+**Recommendation:** Scope as a Phase 1 (Auth) follow-up: add a `google_sub` / `google_email` column on
+`User` (or a small `UserIdentity` table if other providers get added later), a new
+`/api/auth/google/callback` route reusing the existing OAuth helper code, and a frontend "Sign in with
+Google" button next to the existing login form. Keep password login as-is — this is additive, not a
+replacement.
+**Status:** Not started — needs your sign-off on scope (login-only vs. also replacing the Calendar-only
+OAuth scopes) before any code is written.
+
+#### 10. Postgres 16/17/18 features worth adopting
+**Context:** Builds on #8's version-upgrade recommendation — once off Postgres 15, these are concrete,
+low-risk wins specific to patterns already in this codebase (not speculative "nice to have" features).
+
+**JSONB over JSON (PG16+, but applies today).** `models.py` has 60+ `db.Column(db.JSON, ...)` columns
+(e.g. `Account.phones`/`emails`/`addresses`, `AccountMember.phones`/`emails`, `CommissionStructure.tiers`,
+`DocumentTemplate.field_mappings`, every `*_event.change_summary`/`before_state`/`after_state` audit
+snapshot). Flask-SQLAlchemy's `db.JSON` maps to Postgres's plain `json` type, which stores an exact text
+copy and re-parses on every read — `jsonb` stores a decomposed binary form that's faster to query and
+supports `@>`/`?`/GIN-indexed containment lookups. Swapping the column type (`ALTER COLUMN ... TYPE
+jsonb USING col::jsonb`) is a safe, reversible migration with no application code changes required
+(psycopg2/SQLAlchemy serialize Python dicts/lists identically either way).
+**Recommendation:** New migration converting the `db.JSON` columns to `postgresql.JSONB`, prioritizing
+the ones actually queried/filtered on (if any use `cast`/`->>`/`contains()` today) over pure
+write-once audit-trail columns.
+
+**`MERGE` with `RETURNING` (PG17).** Several services do manual "query, check exists, then
+insert-or-update" (e.g. `document_generator.py`'s `_get_or_create_document_category()`,
+`statement_service.py`'s reconciliation lookup, `policy_event_handler.py`'s newer-term/renewal lookups).
+PG17's `MERGE ... RETURNING` lets a single statement do the lookup + conditional insert/update + give
+back the resulting row, replacing two round-trips with one and removing the race window between the
+`SELECT` and the subsequent `INSERT`/`UPDATE` under concurrent requests. SQLAlchemy 2.0 doesn't have a
+`Merge` construct yet, so this would need raw `sa.text()` for the specific hot paths it's applied to —
+not a wholesale rewrite.
+
+**Virtual generated columns (PG18, default storage mode).** Computed/derived fields that are currently
+calculated in Python on every read (e.g. anything deriving a display value from `phones`/`emails` JSON,
+or a policy's current status derived from its latest `PolicyEvent`) could become `GENERATED ALWAYS AS
+(...) VIRTUAL` columns — computed on read at the Postgres level with zero storage cost, keeping the
+derivation logic colocated with the schema instead of scattered across service methods. Worth a second
+pass once PG18 is the deployed version; not urgent.
+
+**`uuidv7()` (PG18).** If any new tables are added that currently use integer PKs with `created_at`
+columns, `uuidv7()` generates time-ordered UUIDs — index-friendly (unlike random `uuid_generate_v4()`)
+while still being globally unique, useful if client-generated/offline-created IDs are ever needed
+(e.g. the Capacitor/Android app in `frontend-primevue/android/` doing offline writes before sync).
+**Status:** Research only — not applied. JSONB conversion is the most actionable/lowest-risk item here;
+do that first as its own migration once #8's version bump lands, independent of the others.
 
 ---
 

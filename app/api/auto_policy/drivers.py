@@ -1,8 +1,12 @@
 from datetime import date, datetime
 from flask import request, jsonify
+from marshmallow import ValidationError
 from app.extensions import db
 from app.api.auto_policy import auto_policy_bp
+from app.api.schemas import AutoDriverCreateSchema
 import models
+
+_create_schema = AutoDriverCreateSchema()
 
 
 def _serialize_driver(d):
@@ -91,9 +95,10 @@ def list_drivers(policy_id):
 def add_driver(policy_id):
     models.AutoPolicy.query.get_or_404(policy_id)
     data = request.get_json() or {}
-    for f in ("first_name", "last_name"):
-        if not data.get(f):
-            return jsonify({"success": False, "error": f"Missing required field: {f}"}), 400
+    try:
+        _create_schema.load(data)
+    except ValidationError as err:
+        return jsonify({"success": False, "error": "Validation failed", "details": err.messages}), 422
 
     d = models.AutoDriver(
         auto_policy_id=policy_id,

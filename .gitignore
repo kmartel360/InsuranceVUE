@@ -30,14 +30,11 @@ env/
 # Flask
 instance/
 instance/*.db
-instance/*.sqlite
 flask_session/
 *.log
 
 # Database
 *.db
-*.sqlite
-*.sqlite3
 
 # Migration backups
 backup_*.json

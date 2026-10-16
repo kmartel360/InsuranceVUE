@@ -1,10 +1,14 @@
 from datetime import date, datetime
 import os, tempfile
 from flask import request, jsonify
+from marshmallow import ValidationError
 from app.extensions import db
 from app.api.auto_policy import auto_policy_bp
+from app.api.schemas import AutoPolicyCreateSchema
 from app.auth import get_current_user
 import models
+
+_create_schema = AutoPolicyCreateSchema()
 
 
 def _serialize_policy(p, include_vehicles=False, include_drivers=False):
@@ -42,7 +46,7 @@ def list_policies():
     status = request.args.get("status")
     search = request.args.get("search", "").strip()
     page = int(request.args.get("page", 1))
-    per_page = int(request.args.get("per_page", 25))
+    per_page = min(int(request.args.get("per_page", 25)), 500)
 
     q = models.AutoPolicy.query
     if status:
@@ -81,26 +85,25 @@ def convert_legacy_policy(policy_id):
 
 @auto_policy_bp.route("/", methods=["POST"])
 def create_policy():
-    data = request.get_json() or {}
-    required = ("policy_number", "insured_name", "start_date")
-    missing = [f for f in required if not data.get(f)]
-    if missing:
-        return jsonify({"success": False, "error": f"Missing required fields: {', '.join(missing)}"}), 400
+    try:
+        data = _create_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({"success": False, "error": "Validation failed", "details": err.messages}), 422
 
     p = models.AutoPolicy(
         policy_number=data["policy_number"].strip(),
         insured_name=data["insured_name"].strip(),
-        insurer_name=data.get("insurer_name", "").strip() or None,
-        insurance_company_id=data.get("insurance_company_id"),
-        broker_name=data.get("broker_name", "").strip() or None,
-        broker_branch=data.get("broker_branch", "").strip() or None,
-        start_date=date.fromisoformat(data["start_date"]),
-        expiry_date=date.fromisoformat(data["expiry_date"]) if data.get("expiry_date") else None,
-        premium=data.get("premium"),
-        policy_status=data.get("policy_status", "active"),
-        notes=data.get("notes"),
-        linked_policy_id=data.get("linked_policy_id"),
-        client_customer_code=data.get("client_customer_code"),
+        insurer_name=(data["insurer_name"] or "").strip() or None,
+        insurance_company_id=data["insurance_company_id"],
+        broker_name=(data["broker_name"] or "").strip() or None,
+        broker_branch=(data["broker_branch"] or "").strip() or None,
+        start_date=data["start_date"],
+        expiry_date=data["expiry_date"],
+        premium=data["premium"],
+        policy_status=data["policy_status"],
+        notes=data["notes"],
+        linked_policy_id=data["linked_policy_id"],
+        client_customer_code=data["client_customer_code"],
     )
     db.session.add(p)
     db.session.commit()

@@ -1,8 +1,12 @@
 from datetime import date
 from flask import request, jsonify
+from marshmallow import ValidationError
 from app.api.commercial_coverage_v2 import commercial_coverage_v2_bp
+from app.api.schemas import ChangeLogCommitSchema
 from app.services.commercial_coverage_v2.state_service import CommercialCoverageStateService
 import models
+
+_commit_schema = ChangeLogCommitSchema()
 
 
 def _serialize_change_log(log):
@@ -32,23 +36,18 @@ def start_change(coverage_id):
 def commit_change(coverage_id):
     """Apply after_state, compute diff, persist CommercialCoverageChangeLog."""
     models.CommercialPolicyCoverage.query.get_or_404(coverage_id)
-    data = request.get_json() or {}
-
-    after_state = data.get("after_state")
-    if not after_state:
-        return jsonify({"success": False, "error": "after_state is required"}), 400
-
-    effective_date_str = data.get("effective_date")
-    if not effective_date_str:
-        return jsonify({"success": False, "error": "effective_date is required"}), 400
+    try:
+        data = _commit_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({"success": False, "error": "Validation failed", "details": err.messages}), 422
 
     log = CommercialCoverageStateService.commit_change(
         coverage_id=coverage_id,
-        after_state=after_state,
-        effective_date=date.fromisoformat(effective_date_str),
-        notes=data.get("notes"),
-        requested_by=data.get("requested_by"),
-        generate_document=data.get("generate_document", True),
+        after_state=data["after_state"],
+        effective_date=data["effective_date"],
+        notes=data["notes"],
+        requested_by=data["requested_by"],
+        generate_document=data["generate_document"],
     )
     return jsonify({"success": True, "data": _serialize_change_log(log)})
 

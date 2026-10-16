@@ -14,6 +14,7 @@ from .schemas import (
     DocumentCategoryInputSchema, DocumentCategoryUpdateSchema,
     ReorderCategoriesSchema, MergeDocumentsSchema,
     DocumentUpdateSchema, DocumentReassignSchema, DocumentImportSchema,
+    ClientDocumentUploadSchema,
 )
 from models import Document, DocumentCategory, Client, Policy
 
@@ -26,6 +27,7 @@ _merge_schema           = MergeDocumentsSchema()
 _doc_update_schema      = DocumentUpdateSchema()
 _doc_reassign_schema    = DocumentReassignSchema()
 _doc_import_schema      = DocumentImportSchema()
+_doc_upload_schema      = ClientDocumentUploadSchema()
 
 # Allowed upload extensions — only known safe document/image formats.
 _ALLOWED_EXTENSIONS = {
@@ -430,17 +432,19 @@ def upload_client_document(customer_code):
             return jsonify({'error': str(ve)}), 400
 
         # Get form data
-        document_category_id = request.form.get('document_category_id', type=int)
-        if not document_category_id:
-            return jsonify({'error': 'document_category_id is required'}), 400
-        
+        try:
+            form_data = _doc_upload_schema.load(request.form.to_dict())
+        except ValidationError as err:
+            return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+        document_category_id = form_data['document_category_id']
+
         # Verify category exists
         category = DocumentCategory.query.get(document_category_id)
         if not category:
             return jsonify({'error': f'Category {document_category_id} not found'}), 404
         
-        policy_id = request.form.get('policy_id', type=int)
-        notes = request.form.get('notes')
+        policy_id = form_data['policy_id']
+        notes = form_data['notes']
         
         # Get uploaded_by from auth (for now, use 'admin')
         uploaded_by = 'admin'  # TODO: Get from current_user when auth is implemented

@@ -26,8 +26,11 @@ from app.extensions import db
 from app.api.schemas import (
     CommAppDocumentTemplateSchema,
     CommAppDocumentTemplateListSchema,
+    CommAppDocumentTemplateUploadSchema,
 )
 import models
+
+_upload_schema = CommAppDocumentTemplateUploadSchema()
 from app.services.template_engine import TemplateEngine, extract_placeholders_from_file
 from app.api.utils import register_error_handlers
 
@@ -130,12 +133,13 @@ def upload_template():
     is_pdf = file.filename.lower().endswith('.pdf')
     
     # Get form data
-    name = request.form.get('name')
-    description = request.form.get('description', '')
-    category = request.form.get('category', 'commercial_application')
-    
-    if not name:
-        return jsonify({'error': 'Template name is required'}), 400
+    try:
+        form_data = _upload_schema.load(request.form.to_dict())
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+    name = form_data['name']
+    description = form_data['description']
+    category = form_data['category']
     
     # Save file
     filename = secure_filename(file.filename)

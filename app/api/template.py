@@ -24,7 +24,7 @@ from app.extensions import db
 from models import DocumentTemplate, DocumentGenerationLog, Document
 from app.utils.template_service import TemplateService
 from app.utils.field_resolver import FieldResolver
-from .schemas import TemplateUpdateSchema, FieldMappingsSchema
+from .schemas import TemplateUpdateSchema, FieldMappingsSchema, DocumentTemplateUploadSchema, SuggestFieldMappingsSchema
 
 _template_update_schema = TemplateUpdateSchema()
 _field_mappings_schema  = FieldMappingsSchema()
@@ -206,24 +206,25 @@ def upload_template():
         current_app.logger.info(f"File received: {file.filename}, content_type: {file.content_type}")
         
         # Get metadata from form
-        name = request.form.get('name')
-        if not name:
-            current_app.logger.error("Template name missing")
-            return jsonify({'error': 'Template name is required', 'message': 'Template name is required'}), 400
+        try:
+            form_data = DocumentTemplateUploadSchema().load(request.form.to_dict())
+        except ValidationError as err:
+            current_app.logger.error(f"Template form validation failed: {err.messages}")
+            return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
         
-        current_app.logger.info(f"Template name: {name}")
+        current_app.logger.info(f"Template name: {form_data['name']}")
         
         metadata = {
-            'name': name,
-            'description': request.form.get('description'),
-            'category': request.form.get('category', 'general'),
-            'requires_policy': request.form.get('requires_policy', 'false').lower() == 'true',
-            'policy_type': request.form.get('policy_type') or None,
-            'show_coverages': request.form.get('show_coverages', 'false').lower() == 'true',
-            'show_certificate_holder': request.form.get('show_certificate_holder', 'false').lower() == 'true',
-            'show_named_insured': request.form.get('show_named_insured', 'false').lower() == 'true',
-            'template_purpose': request.form.get('template_purpose') or None,
-            'coverage_template_id': request.form.get('coverage_template_id', type=int) or None,
+            'name': form_data['name'],
+            'description': form_data['description'],
+            'category': form_data['category'],
+            'requires_policy': form_data['requires_policy'],
+            'policy_type': form_data['policy_type'],
+            'show_coverages': form_data['show_coverages'],
+            'show_certificate_holder': form_data['show_certificate_holder'],
+            'show_named_insured': form_data['show_named_insured'],
+            'template_purpose': form_data['template_purpose'],
+            'coverage_template_id': form_data['coverage_template_id'],
             'uploaded_by': g.current_user.email if hasattr(g, 'current_user') else None
         }
         
@@ -560,18 +561,18 @@ def suggest_field_mappings():
 
     try:
         data = request.get_json() or {}
-        top_n = int(data.get('top_n', 5))
-        coverage_template_id = _resolve_coverage_template_id(data.get('document_template_id'))
+        try:
+            validated = SuggestFieldMappingsSchema().load(data)
+        except ValidationError as err:
+            return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+        top_n = validated['top_n']
+        coverage_template_id = _resolve_coverage_template_id(validated.get('document_template_id'))
 
-        if 'variables' in data:
-            variables = data.get('variables') or []
-            if not isinstance(variables, list):
-                return jsonify({'error': "'variables' must be an array"}), 400
+        if validated.get('variables'):
+            variables = validated['variables']
             return jsonify({'suggestions': FieldResolver.suggest_mappings_bulk(variables, top_n=top_n, coverage_template_id=coverage_template_id)}), 200
 
-        variable = data.get('variable')
-        if not variable:
-            return jsonify({'error': "'variable' or 'variables' is required"}), 400
+        variable = validated['variable']
         return jsonify({'suggestions': FieldResolver.suggest_mappings(variable, top_n=top_n, coverage_template_id=coverage_template_id)}), 200
     except Exception as e:
         current_app.logger.error(f"Error suggesting field mappings: {e}")

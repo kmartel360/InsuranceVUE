@@ -19,18 +19,10 @@ class Config:
     SESSION_COOKIE_SECURE = os.getenv('FLASK_ENV', 'production') != 'development'
     SESSION_COOKIE_SAMESITE = 'Strict'
 
-    _database_url = os.getenv("DATABASE_URL", "sqlite:///data.db")
-    if os.getenv("FLASK_ENV", "production") == "production" and _database_url == "sqlite:///data.db":
-        raise ValueError("CRITICAL: DATABASE_URL is not set. Configure the DATABASE_URL environment variable.")
-    # Flask-SQLAlchemy treats relative sqlite paths as relative to app.instance_path.
-    # Normalize common repo-relative URLs (like sqlite:///instance/data.db) to an
-    # absolute path so it works consistently across entrypoints.
-    if _database_url.startswith("sqlite:///instance/"):
-        rel_path = _database_url.removeprefix("sqlite:///")
-        abs_path = (Path(__file__).resolve().parents[1] / rel_path).resolve()
-        SQLALCHEMY_DATABASE_URI = f"sqlite:///{abs_path.as_posix()}"
-    else:
-        SQLALCHEMY_DATABASE_URI = _database_url
+    _database_url = os.getenv("DATABASE_URL")
+    if not _database_url:
+        raise ValueError("CRITICAL: DATABASE_URL is not set. Configure the DATABASE_URL environment variable (Postgres only — SQLite is not supported).")
+    SQLALCHEMY_DATABASE_URI = _database_url
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     
     # Session configuration - use SQLAlchemy in production

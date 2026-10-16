@@ -2148,3 +2148,135 @@ class ReconcileSchema(Schema):
     allow_unmatched = fields.Bool(load_default=False)
 
 
+# ---------------------------------------------------------------------------
+# Change-log commit schemas (auto_policy / commercial_coverage_v2 / home_policy)
+# Same shape duplicated across three modules' /changes/commit routes.
+# ---------------------------------------------------------------------------
+
+class ChangeLogCommitSchema(Schema):
+    after_state       = fields.Dict(required=True)
+    effective_date    = fields.Date(required=True)
+    notes             = fields.Str(load_default=None, allow_none=True)
+    requested_by      = fields.Str(load_default=None, allow_none=True)
+    generate_document = fields.Bool(load_default=True)
+    premium_change    = fields.Decimal(load_default=None, allow_none=True)
+    premium_type      = fields.Str(load_default=None, allow_none=True)
+    premium_notes     = fields.Str(load_default=None, allow_none=True)
+
+
+class ChangeLogTransactionSchema(Schema):
+    """For financial-only change log entries (no structural change)."""
+    effective_date = fields.Date(required=True)
+    premium_change = fields.Decimal(required=True)
+    premium_type   = fields.Str(load_default=None, allow_none=True)
+    premium_notes  = fields.Str(load_default=None, allow_none=True)
+    notes          = fields.Str(load_default=None, allow_none=True)
+    requested_by   = fields.Str(load_default=None, allow_none=True)
+
+
+# ---------------------------------------------------------------------------
+# Auto policy / driver / vehicle creation schemas
+# ---------------------------------------------------------------------------
+
+class AutoPolicyCreateSchema(Schema):
+    policy_number         = fields.Str(required=True, validate=validate.Length(min=1))
+    insured_name          = fields.Str(required=True, validate=validate.Length(min=1))
+    start_date            = fields.Date(required=True)
+    insurer_name          = fields.Str(load_default=None, allow_none=True)
+    insurance_company_id  = fields.Int(load_default=None, allow_none=True)
+    broker_name           = fields.Str(load_default=None, allow_none=True)
+    broker_branch         = fields.Str(load_default=None, allow_none=True)
+    expiry_date           = fields.Date(load_default=None, allow_none=True)
+    premium               = fields.Decimal(load_default=None, allow_none=True)
+    policy_status         = fields.Str(load_default='active')
+    notes                 = fields.Str(load_default=None, allow_none=True)
+    linked_policy_id      = fields.Int(load_default=None, allow_none=True)
+    client_customer_code  = fields.Str(load_default=None, allow_none=True)
+
+
+class AutoDriverCreateSchema(Schema):
+    class Meta:
+        unknown = EXCLUDE
+    first_name = fields.Str(required=True, validate=validate.Length(min=1))
+    last_name  = fields.Str(required=True, validate=validate.Length(min=1))
+
+
+class AutoVehicleCreateSchema(Schema):
+    class Meta:
+        unknown = EXCLUDE
+    year  = fields.Int(required=True)
+    make  = fields.Str(required=True, validate=validate.Length(min=1))
+    model = fields.Str(required=True, validate=validate.Length(min=1))
+
+
+# ---------------------------------------------------------------------------
+# System setting value update
+# ---------------------------------------------------------------------------
+
+class SystemSettingValueSchema(Schema):
+    value = fields.Raw(required=True, allow_none=True)
+
+
+# ---------------------------------------------------------------------------
+# Form-data upload schemas (validate request.form.to_dict(), not JSON bodies)
+# ---------------------------------------------------------------------------
+
+class ClientDocumentUploadSchema(Schema):
+    class Meta:
+        unknown = EXCLUDE
+    document_category_id = fields.Int(required=True)
+    policy_id             = fields.Int(load_default=None, allow_none=True)
+    notes                 = fields.Str(load_default=None, allow_none=True)
+
+
+class CommAppDocumentTemplateUploadSchema(Schema):
+    class Meta:
+        unknown = EXCLUDE
+    name        = fields.Str(required=True, validate=validate.Length(min=1))
+    description = fields.Str(load_default='', allow_none=True)
+    category    = fields.Str(load_default='commercial_application')
+
+
+class DocumentTemplateUploadSchema(Schema):
+    class Meta:
+        unknown = EXCLUDE
+    name                    = fields.Str(required=True, validate=validate.Length(min=1))
+    description             = fields.Str(load_default=None, allow_none=True)
+    category                = fields.Str(load_default='general')
+    requires_policy         = fields.Boolean(load_default=False)
+    policy_type             = fields.Str(load_default=None, allow_none=True)
+    show_coverages          = fields.Boolean(load_default=False)
+    show_certificate_holder = fields.Boolean(load_default=False)
+    show_named_insured      = fields.Boolean(load_default=False)
+    template_purpose        = fields.Str(load_default=None, allow_none=True)
+    coverage_template_id    = fields.Int(load_default=None, allow_none=True)
+
+
+class CommAppSignOffCreateSchema(Schema):
+    class Meta:
+        unknown = EXCLUDE
+    name        = fields.Str(required=True, validate=validate.Length(min=1))
+    category    = fields.Str(required=True, validate=validate.Length(min=1))
+    description = fields.Str(load_default=None, allow_none=True)
+
+    @pre_load
+    def _strip_fields(self, data, **kwargs):
+        data = dict(data)
+        for key in ('name', 'category', 'description'):
+            if isinstance(data.get(key), str):
+                data[key] = data[key].strip() or None
+        return data
+
+
+class SuggestFieldMappingsSchema(Schema):
+    variable              = fields.Str(load_default=None, allow_none=True)
+    variables             = fields.List(fields.Str(), load_default=None, allow_none=True)
+    top_n                 = fields.Int(load_default=5)
+    document_template_id  = fields.Raw(load_default=None, allow_none=True)
+
+    @validates_schema
+    def _require_variable_or_variables(self, data, **kwargs):
+        if not data.get('variables') and not data.get('variable'):
+            raise MarshmallowValidationError("'variable' or 'variables' is required")
+
+

@@ -9,8 +9,9 @@ logger = logging.getLogger(__name__)
 from app.extensions import db
 from app.utils.settings_service import SettingsService
 from app.utils.audit import create_audit_log
+from marshmallow import ValidationError
 from . import api_bp
-from .schemas import SystemSettingsSchema
+from .schemas import SystemSettingsSchema, SystemSettingValueSchema
 from .utils import require_admin, get_current_user_id
 from models import SystemSettings
 
@@ -46,7 +47,7 @@ def get_system_settings():
         include_non_editable = request.args.get('include_non_editable', 'true').lower() == 'true'
         search = request.args.get('search', '').strip()
         page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 50, type=int)
+        per_page = min(request.args.get('per_page', 50, type=int), 500)
         
         if category:
             # Get settings for specific category
@@ -162,9 +163,11 @@ def update_system_setting(setting_id):
             }), 403
         
         data = request.get_json()
-        if not data or 'value' not in data:
-            return jsonify({'error': 'Value is required'}), 400
-        
+        try:
+            data = SystemSettingValueSchema().load(data or {})
+        except ValidationError as ve:
+            return jsonify({'error': 'Validation failed', 'details': ve.messages}), 422
+
         new_value = data['value']
         
         # Validate and convert value based on type

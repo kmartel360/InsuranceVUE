@@ -1,9 +1,13 @@
 import uuid
 from datetime import date, datetime
 from flask import request, jsonify
+from marshmallow import ValidationError
 from app.extensions import db
 from app.api.auto_policy import auto_policy_bp
+from app.api.schemas import AutoVehicleCreateSchema
 import models
+
+_create_schema = AutoVehicleCreateSchema()
 
 
 def _serialize_coverage(c):
@@ -97,9 +101,10 @@ def list_vehicles(policy_id):
 def add_vehicle(policy_id):
     models.AutoPolicy.query.get_or_404(policy_id)
     data = request.get_json() or {}
-    for f in ("year", "make", "model"):
-        if not data.get(f):
-            return jsonify({"success": False, "error": f"Missing required field: {f}"}), 400
+    try:
+        _create_schema.load(data)
+    except ValidationError as err:
+        return jsonify({"success": False, "error": "Validation failed", "details": err.messages}), 422
 
     v = models.AutoVehicle(
         auto_policy_id=policy_id,
