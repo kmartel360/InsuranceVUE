@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify, g, make_response
+from flask import Blueprint, request, jsonify, g, make_response, current_app
 from flask_httpauth import HTTPTokenAuth
 from app.utils.password import hash_password, verify_password
 from datetime import datetime, timedelta
@@ -638,6 +638,60 @@ def ping():
     return 'auth ok'
 
 
+# ---------------------------------------------------------------------------
+# Sign in with Google — explicit-link only, no self-registration.
+# OAuth plumbing lives in app/services/google/oauth_service.py; the actual
+# callback (shared with Calendar/Contacts connect) is in app/api/google_calendar.py.
+# ---------------------------------------------------------------------------
+
+@auth_bp.route('/google/login-url', methods=['GET'])
+def google_login_url():
+    """Public: authorization URL for the 'Sign in with Google' button (no session required)."""
+    if not current_app.config.get('GOOGLE_CLIENT_ID'):
+        return jsonify({'error': 'Google sign-in is not configured'}), 503
+
+    from app.services.google import oauth_service
+    state = oauth_service.make_state_token(purpose='login')
+    auth_url = oauth_service.build_auth_url(state, scopes=oauth_service.LOGIN_SCOPES)
+    return jsonify({'auth_url': auth_url})
+
+
+@auth_bp.route('/google/link-url', methods=['GET'])
+def google_link_url():
+    """Protected: authorization URL to link the current (already logged-in) user's Google identity."""
+    user = getattr(g, 'current_user', None)
+    if not user:
+        return jsonify({'error': 'Authentication required'}), 401
+    if not current_app.config.get('GOOGLE_CLIENT_ID'):
+        return jsonify({'error': 'Google sign-in is not configured'}), 503
+
+    from app.services.google import oauth_service
+    state = oauth_service.make_state_token(user.id, purpose='login_link')
+    auth_url = oauth_service.build_auth_url(state, scopes=oauth_service.LOGIN_SCOPES)
+    return jsonify({'auth_url': auth_url})
+
+
+@auth_bp.route('/google/status', methods=['GET'])
+def google_signin_status():
+    """Protected: whether the current user has a linked Google Sign-In identity."""
+    user = getattr(g, 'current_user', None)
+    if not user:
+        return jsonify({'error': 'Authentication required'}), 401
+    return jsonify({'linked': bool(user.google_sub), 'email': user.google_login_email})
+
+
+@auth_bp.route('/google/unlink', methods=['DELETE'])
+def google_unlink():
+    """Protected: remove the current user's linked Google Sign-In identity."""
+    user = getattr(g, 'current_user', None)
+    if not user:
+        return jsonify({'error': 'Authentication required'}), 401
+    user.google_sub = None
+    user.google_login_email = None
+    db.session.commit()
+    return jsonify({'message': 'Google Sign-In unlinked'})
+
+
 # Middleware to extract user from JWT token
 def get_current_user():
     """Extract user from JWT token in request cookie or header"""
@@ -665,6 +719,7 @@ PUBLIC_ENDPOINTS = [
     '/api/auth/refresh',
     '/api/auth/forgot-password',
     '/api/auth/reset-password',
+    '/api/auth/google/login-url',  # Sign in with Google — generates auth URL before any session exists
     '/health',
     '/static',  # Static files
     # NOTE: /admin is NOT a public endpoint — it uses SecureAdminMixin (is_accessible check).

@@ -1,9 +1,12 @@
 """
 Google Calendar integration — OAuth2 flow + Calendar API proxy.
 
-OAuth flow:
-  GET /api/google-calendar/auth-url   → returns Google authorization URL (JWT-protected)
-  GET /auth/google-calendar/callback  → handles Google redirect, stores tokens, redirects to frontend
+OAuth flow (one shared callback, dispatched by the 'purpose' claim in `state`):
+  GET /api/google-calendar/auth-url   → returns Google authorization URL (JWT-protected, purpose=connect)
+  GET /auth/google-calendar/callback  → handles Google redirect for all three OAuth purposes:
+                                           connect    — Calendar/Contacts connect (stores tokens)
+                                           login_link — link google_sub for Sign in with Google (app/auth.py)
+                                           login      — unauthenticated sign-in attempt (app/auth.py)
 
 Calendar API:
   GET    /api/google-calendar/status      → { connected, email }
@@ -16,16 +19,18 @@ from __future__ import annotations
 
 import logging
 import os
-import secrets
-from datetime import datetime, timezone
 
-import jwt
 from flask import Blueprint, current_app, g, jsonify, redirect, request
 
 from app.extensions import db
+from app.services.google import oauth_service
+from app.services.google.oauth_service import GoogleReauthRequired
 import models
 
 logger = logging.getLogger(__name__)
+
+# Frontend base URL that OAuth redirects send the browser back to.
+_FRONTEND_BASE = 'https://insure.kmartel.com'
 
 # ---------------------------------------------------------------------------
 # Blueprints
@@ -41,103 +46,8 @@ google_calendar_api_bp = Blueprint(
     'google_calendar_api', __name__, url_prefix='/google-calendar'
 )
 
-# ---------------------------------------------------------------------------
-# OAuth helpers
-# ---------------------------------------------------------------------------
-
-_SCOPES = [
-    'openid',
-    'https://www.googleapis.com/auth/userinfo.email',
-    'https://www.googleapis.com/auth/calendar.readonly',
-    'https://www.googleapis.com/auth/calendar.events',
-    'https://www.googleapis.com/auth/contacts',
-]
-
-
-def _build_google_auth_url(state: str) -> str:
-    """Build Google OAuth2 authorization URL."""
-    from google_auth_oauthlib.flow import Flow
-
-    client_config = {
-        'web': {
-            'client_id': current_app.config['GOOGLE_CLIENT_ID'],
-            'client_secret': current_app.config['GOOGLE_CLIENT_SECRET'],
-            'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
-            'token_uri': 'https://oauth2.googleapis.com/token',
-            'redirect_uris': [current_app.config['GOOGLE_REDIRECT_URI']],
-        }
-    }
-    flow = Flow.from_client_config(client_config, scopes=_SCOPES)
-    flow.redirect_uri = current_app.config['GOOGLE_REDIRECT_URI']
-    auth_url, _ = flow.authorization_url(
-        access_type='offline',
-        include_granted_scopes='true',
-        prompt='consent',
-        state=state,
-    )
-    return auth_url
-
-
-def _make_state_token(user_id: int) -> str:
-    """Create a short-lived JWT to carry user identity through the OAuth state param."""
-    payload = {
-        'user_id': user_id,
-        'nonce': secrets.token_hex(16),
-        'exp': datetime.now(timezone.utc).timestamp() + 600,  # 10-minute window
-    }
-    return jwt.encode(payload, current_app.config['SECRET_KEY'], algorithm='HS256')
-
-
-def _verify_state_token(token: str) -> int | None:
-    """Verify state JWT and return user_id, or None if invalid/expired."""
-    try:
-        payload = jwt.decode(
-            token,
-            current_app.config['SECRET_KEY'],
-            algorithms=['HS256'],
-            options={'require': ['exp', 'user_id', 'nonce']},
-        )
-        return payload['user_id']
-    except Exception as e:
-        logger.warning(f'OAuth state token validation failed: {e}')
-        return None
-
-
-def _get_google_credentials(user: models.User):
-    """
-    Return a refreshed google.oauth2.credentials.Credentials object for user.
-    Persists refreshed tokens back to DB. Returns None if not connected or refresh fails.
-    """
-    if not user.google_calendar_refresh_token:
-        return None
-
-    from google.auth.transport.requests import Request
-    from google.oauth2.credentials import Credentials
-
-    creds = Credentials(
-        token=user.google_calendar_access_token,
-        refresh_token=user.google_calendar_refresh_token,
-        token_uri='https://oauth2.googleapis.com/token',
-        client_id=current_app.config['GOOGLE_CLIENT_ID'],
-        client_secret=current_app.config['GOOGLE_CLIENT_SECRET'],
-        scopes=_SCOPES,
-    )
-
-    # Refresh if expired or no access token
-    if not creds.valid:
-        try:
-            creds.refresh(Request())
-            user.google_calendar_access_token = creds.token
-            user.google_calendar_token_expiry = creds.expiry
-            db.session.commit()
-        except Exception as exc:
-            logger.warning('Google token refresh failed for user %s: %s', user.id, exc)
-            if 'invalid_scope' in str(exc):
-                # Token was issued before contacts scope was added — signal re-auth needed
-                return 'REAUTH_REQUIRED'
-            return None
-
-    return creds
+# OAuth helpers (state token, auth URL, token refresh) live in
+# app.services.google.oauth_service — shared with google_contacts.py.
 
 
 # ---------------------------------------------------------------------------
@@ -146,66 +56,61 @@ def _get_google_credentials(user: models.User):
 
 @google_calendar_oauth_bp.route('/google-calendar/callback')
 def oauth_callback():
-    """Handle redirect from Google after user grants calendar access."""
+    """Handle redirect from Google — dispatches to the right handler by `state.purpose`."""
     # Flask sits behind an HTTPS-terminating nginx proxy; the internal request
     # scheme appears as HTTP.  requests-oauthlib raises InsecureTransportError
     # unless this flag is set.  The actual transport is HTTPS at the edge.
     os.environ.setdefault('OAUTHLIB_INSECURE_TRANSPORT', '1')
     # include_granted_scopes='true' makes Google return every scope the user has
     # ever granted (not just the ones requested this flow), which almost always
-    # differs from our requested _SCOPES list — oauthlib raises a bare `Warning`
+    # differs from our requested scope list — oauthlib raises a bare `Warning`
     # exception on that mismatch unless told to relax the check.
     os.environ.setdefault('OAUTHLIB_RELAX_TOKEN_SCOPE', '1')
 
     error = request.args.get('error')
     if error:
         logger.warning('Google OAuth denied: %s', error)
-        return redirect('https://insure.kmartel.com/account-settings?google_error=access_denied')
+        return redirect(f'{_FRONTEND_BASE}/account-settings?google_error=access_denied')
 
     code  = request.args.get('code', '')
     state = request.args.get('state', '')
 
     if not code or not state:
         logger.warning('Google OAuth callback missing code or state params')
-        return redirect('https://insure.kmartel.com/account-settings?google_error=invalid_response')
+        return redirect(f'{_FRONTEND_BASE}/account-settings?google_error=invalid_response')
 
-    # Verify state token and recover user identity
-    user_id = _verify_state_token(state)
-    if not user_id:
+    state_payload = oauth_service.verify_state_token(state)
+    if not state_payload:
         logger.warning('Google OAuth: invalid or expired state token')
-        return redirect('https://insure.kmartel.com/account-settings?google_error=state_invalid')
+        return redirect(f'{_FRONTEND_BASE}/account-settings?google_error=state_invalid')
 
-    user = models.User.query.get(user_id)
+    purpose = state_payload.get('purpose', 'connect')
+    user_id = state_payload.get('user_id')
+
+    if purpose == 'login_link':
+        return _handle_login_link_callback(code, state, user_id)
+    if purpose == 'login':
+        return _handle_login_callback(code, state)
+    return _handle_connect_callback(code, state, user_id)
+
+
+def _handle_connect_callback(code: str, state: str, user_id: int | None):
+    """purpose='connect' — Calendar/Contacts integration (original behavior)."""
+    user = models.User.query.get(user_id) if user_id else None
     if not user or not user.active:
-        return redirect('https://insure.kmartel.com/account-settings?google_error=user_not_found')
+        return redirect(f'{_FRONTEND_BASE}/account-settings?google_error=user_not_found')
 
     # Exchange authorization code for tokens
     try:
-        from google_auth_oauthlib.flow import Flow
+        creds = oauth_service.exchange_code_for_credentials(code, state)
 
-        client_config = {
-            'web': {
-                'client_id': current_app.config['GOOGLE_CLIENT_ID'],
-                'client_secret': current_app.config['GOOGLE_CLIENT_SECRET'],
-                'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
-                'token_uri': 'https://oauth2.googleapis.com/token',
-                'redirect_uris': [current_app.config['GOOGLE_REDIRECT_URI']],
-            }
-        }
-        flow = Flow.from_client_config(client_config, scopes=_SCOPES, state=state)
-        flow.redirect_uri = current_app.config['GOOGLE_REDIRECT_URI']
-        flow.fetch_token(code=code)
-
-        creds = flow.credentials
         user.google_calendar_access_token  = creds.token
         user.google_calendar_refresh_token = creds.refresh_token
         user.google_calendar_token_expiry  = creds.expiry
 
         # Fetch the connected Google account email (best-effort; non-fatal)
         try:
-            from googleapiclient.discovery import build
-            oauth2_service = build('oauth2', 'v2', credentials=creds)
-            user_info = oauth2_service.userinfo().get().execute()
+            user_info = oauth_service.get_userinfo(creds)
             user.google_calendar_email = user_info.get('email')
         except Exception as email_exc:
             logger.warning('Could not fetch Google user email for user %s: %s', user_id, email_exc)
@@ -228,11 +133,72 @@ def oauth_callback():
                     'Google OAuth invalid_grant for user %s but tokens are already present '
                     '(duplicate callback request) — treating as success', user_id
                 )
-                return redirect('https://insure.kmartel.com/account-settings?google_connected=1')
+                return redirect(f'{_FRONTEND_BASE}/account-settings?google_connected=1')
         logger.exception('Google OAuth token exchange failed for user %s (%s): %s', user_id, exc_type, exc)
-        return redirect(f'https://insure.kmartel.com/account-settings?google_error=token_exchange_failed&hint={exc_type}')
+        return redirect(f'{_FRONTEND_BASE}/account-settings?google_error=token_exchange_failed&hint={exc_type}')
 
-    return redirect('https://insure.kmartel.com/account-settings?google_connected=1')
+    return redirect(f'{_FRONTEND_BASE}/account-settings?google_connected=1')
+
+
+def _handle_login_link_callback(code: str, state: str, user_id: int | None):
+    """purpose='login_link' — user is already logged in, linking google_sub for Sign in with Google."""
+    user = models.User.query.get(user_id) if user_id else None
+    if not user or not user.active:
+        return redirect(f'{_FRONTEND_BASE}/account-settings?tab=integrations&google_signin_error=user_not_found')
+
+    try:
+        creds = oauth_service.exchange_code_for_credentials(code, state, scopes=oauth_service.LOGIN_SCOPES)
+        info = oauth_service.get_userinfo(creds)
+        sub   = info.get('id')
+        email = info.get('email')
+    except Exception as exc:
+        db.session.rollback()
+        logger.exception('Google sign-in link failed for user %s: %s', user_id, exc)
+        return redirect(f'{_FRONTEND_BASE}/account-settings?tab=integrations&google_signin_error=token_exchange_failed')
+
+    if not sub:
+        return redirect(f'{_FRONTEND_BASE}/account-settings?tab=integrations&google_signin_error=invalid_response')
+
+    existing = models.User.query.filter_by(google_sub=sub).first()
+    if existing and existing.id != user.id:
+        logger.warning('Google sub %s already linked to a different user (attempted by user %s)', sub, user_id)
+        return redirect(f'{_FRONTEND_BASE}/account-settings?tab=integrations&google_signin_error=already_linked')
+
+    user.google_sub = sub
+    user.google_login_email = email
+    db.session.commit()
+    logger.info('User %s linked Google Sign-In (%s)', user.id, email)
+    return redirect(f'{_FRONTEND_BASE}/account-settings?tab=integrations&google_signin_linked=1')
+
+
+def _handle_login_callback(code: str, state: str):
+    """purpose='login' — unauthenticated sign-in attempt via Google. No self-registration:
+    an unrecognized Google account is rejected rather than creating a new User."""
+    try:
+        creds = oauth_service.exchange_code_for_credentials(code, state, scopes=oauth_service.LOGIN_SCOPES)
+        info = oauth_service.get_userinfo(creds)
+        sub = info.get('id')
+    except Exception as exc:
+        logger.exception('Google sign-in token exchange failed: %s', exc)
+        return redirect(f'{_FRONTEND_BASE}/login?google_error=token_exchange_failed')
+
+    if not sub:
+        return redirect(f'{_FRONTEND_BASE}/login?google_error=invalid_response')
+
+    user = models.User.query.filter_by(google_sub=sub).first()
+    if not user or not user.active:
+        logger.info('Google sign-in attempt by unlinked/unknown Google account (sub=%s)', sub)
+        return redirect(f'{_FRONTEND_BASE}/login?google_error=account_not_linked')
+
+    from app.auth import generate_token, generate_refresh_token, _set_auth_cookies
+
+    access_token = generate_token(user)
+    refresh_token = generate_refresh_token(user)
+
+    resp = redirect(f'{_FRONTEND_BASE}/accounts?google_login=1')
+    _set_auth_cookies(resp, access_token, refresh_token, remember_me=True)
+    logger.info('User %s signed in via Google', user.id)
+    return resp
 
 
 # ---------------------------------------------------------------------------
@@ -256,8 +222,8 @@ def get_auth_url():
     if not current_app.config.get('GOOGLE_CLIENT_ID'):
         return jsonify({'error': 'Google Calendar integration not configured'}), 503
 
-    state = _make_state_token(user.id)
-    auth_url = _build_google_auth_url(state)
+    state = oauth_service.make_state_token(user.id, purpose='connect')
+    auth_url = oauth_service.build_auth_url(state)
     return jsonify({'success': True, 'auth_url': auth_url})
 
 
@@ -291,9 +257,10 @@ def list_events():
     if not user.google_calendar_refresh_token:
         return jsonify({'success': False, 'error': 'Google Calendar not connected'}), 400
 
-    creds = _get_google_credentials(user)
-    if creds == 'REAUTH_REQUIRED':
-        return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': 'Your Google account needs to be reconnected to grant Contacts access. Please disconnect and reconnect your Google account.'}), 403
+    try:
+        creds = oauth_service.get_credentials(user)
+    except GoogleReauthRequired as exc:
+        return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': str(exc)}), 403
     if not creds:
         return jsonify({'success': False, 'error': 'Google Calendar token expired or revoked. Please reconnect.'}), 401
 
@@ -366,9 +333,10 @@ def create_event():
     if not user.google_calendar_refresh_token:
         return jsonify({'success': False, 'error': 'Google Calendar not connected'}), 400
 
-    creds = _get_google_credentials(user)
-    if creds == 'REAUTH_REQUIRED':
-        return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': 'Your Google account needs to be reconnected to grant Contacts access. Please disconnect and reconnect your Google account.'}), 403
+    try:
+        creds = oauth_service.get_credentials(user)
+    except GoogleReauthRequired as exc:
+        return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': str(exc)}), 403
     if not creds:
         return jsonify({'success': False, 'error': 'Google Calendar token expired or revoked. Please reconnect.'}), 401
 
@@ -434,10 +402,6 @@ def disconnect():
     except Exception:
         pass  # Revocation failure is non-fatal; clear locally regardless
 
-    user.google_calendar_access_token  = None
-    user.google_calendar_refresh_token = None
-    user.google_calendar_token_expiry  = None
-    user.google_calendar_email         = None
-    db.session.commit()
+    oauth_service.clear_tokens(user)
 
     return jsonify({'success': True, 'message': 'Google Calendar disconnected'})

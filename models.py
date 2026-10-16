@@ -1520,6 +1520,12 @@ class User(db.Model):
     google_calendar_token_expiry  = db.Column(db.DateTime, nullable=True)
     google_calendar_email         = db.Column(db.String(256), nullable=True)
 
+    # Google Sign-In — explicit-link only, set via Account Settings while already
+    # logged in. Separate from the Calendar/Contacts tokens above (different scopes,
+    # different trust model — see app/services/google/oauth_service.py).
+    google_sub         = db.Column(db.String(255), unique=True, nullable=True, index=True)
+    google_login_email = db.Column(db.String(256), nullable=True)  # display only — lookup is by google_sub
+
     # One-to-one relationship to PersonalInfo and HomeOfficeSettings
     personal_info = db.relationship(
         "PersonalInfo", uselist=False, backref="user", foreign_keys="PersonalInfo.user_id"

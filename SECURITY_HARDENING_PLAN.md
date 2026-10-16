@@ -187,8 +187,32 @@ accounts could still link a Google identity after the fact).
 `/api/auth/google/callback` route reusing the existing OAuth helper code, and a frontend "Sign in with
 Google" button next to the existing login form. Keep password login as-is — this is additive, not a
 replacement.
-**Status:** Not started — needs your sign-off on scope (login-only vs. also replacing the Calendar-only
-OAuth scopes) before any code is written.
+**Status (updated 2026-10-16 — IMPLEMENTED):** Scope decided and built —
+- **Account linking:** explicit-link only. A user must already be logged in with their
+  password once and click "Connect" in Account Settings to link a Google identity (`google_sub`) to
+  their `User` row. No auto-link-by-email — avoids trusting Google's email as an implicit account
+  takeover vector.
+- **Self-registration:** rejected. Signing in with an unrecognized Google account must NOT create a
+  new `User` — admin still provisions accounts first, consistent with password signup being disabled.
+- Shipped: `User.google_sub` / `User.google_login_email` columns (migration `20261016_001`), shared
+  OAuth callback dispatch by `purpose` (`connect` / `login_link` / `login`) in `app/services/google/oauth_service.py`
+  and `app/api/google_calendar.py`, new routes `GET /api/auth/google/login-url` (public),
+  `GET /api/auth/google/link-url`, `GET /api/auth/google/status`, `DELETE /api/auth/google/unlink`
+  in `app/auth.py`, and frontend UI on `LoginPage.vue` ("Sign in with Google" button) + the
+  Integrations tab of `AccountSettingsPage.vue` ("Sign In With Google" card).
+- **Login vs. Calendar/Contacts connect stay separate flows** — login only needs
+  `openid`/`email`/`profile` scopes and works without an existing session; Calendar/Contacts connect
+  needs an existing JWT session and broader scopes. They should not share a callback route or scope
+  list, to keep the trust models distinct.
+- **Step 1 done:** extracted the shared OAuth/token plumbing (state token, auth URL builder, code
+  exchange, credential refresh/invalidation) out of `google_calendar.py` into
+  `app/services/google/oauth_service.py`, used by both `google_calendar.py` and `google_contacts.py`
+  (previously had a duplicated copy of the refresh/invalidation logic — the duplication is what
+  caused an orphaned `google_calendar_email` bug fixed the same day). Also unified the invalid-grant
+  handling in `google_calendar.py`'s Calendar routes to match `google_contacts.py`'s (now both clear
+  tokens on revocation instead of only Contacts routes doing so).
+- **Not yet started:** the actual login route/UI (`google_sub` migration, `/api/auth/google/*`
+  routes, frontend "Sign in with Google" button) — still pending, now unblocked on scope.
 
 #### 10. Postgres 16/17/18 features worth adopting
 **Context:** Builds on #8's version-upgrade recommendation — once off Postgres 15, these are concrete,
@@ -301,193 +325,3 @@ Explicitly not attempted (deviates from this repo's mandated standard, needs sep
 `primevue` 4.5.5→5.0.2, `primeicons` 7→8, `@primeuix/themes` 2→3 — `.github/copilot-instructions.md`
 mandates PrimeVue 4 + Tailwind v4 as the standard for `frontend-primevue/`.
 
----
-
-## Marshmallow Validation Plan
-
-### Background
-
-The project already has 50+ schemas defined in `app/api/schemas.py`. The problem is adoption — ~86 POST/PUT/PATCH routes bypass them and use manual `if not data.get(...)` checks instead.
-
-**Wrong pattern (current):**
-```python
-data = request.get_json() or {}
-if not data.get('insurance_company_id'):
-    return jsonify({'error': 'insurance_company_id is required'}), 400
-if not data.get('statement_month'):
-    return jsonify({'error': 'statement_month is required'}), 400
-```
-
-**Correct pattern (target):**
-```python
-try:
-    data = InsurerStatementSchema().load(request.get_json())
-except ValidationError as err:
-    return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
-```
-
----
-
-### Phase 1 — Core Business Logic (High Risk, ~20 routes)
-
-These touch money and commissions — highest correctness value.
-
-#### Commission System (13 routes) — 3 new schemas needed
-| File | Route | Schema Needed | Status |
-|---|---|---|---|
-| `app/api/commissions.py` | POST /structures | `CommissionStructureInputSchema` | ❌ Create |
-| `app/api/commissions.py` | PUT /structures/<id> | `CommissionStructureInputSchema` (partial) | ❌ Create |
-| `app/api/commissions.py` | POST /structures/preview | `CommissionStructureInputSchema` | ❌ Create |
-| `app/api/commissions.py` | POST /agreements | `CommissionAgreementInputSchema` | ❌ Create |
-| `app/api/commissions.py` | PUT /agreements/<id> | `CommissionAgreementInputSchema` (partial) | ❌ Create |
-| `app/api/commissions.py` | PUT /agreements/<id>/end | `EndAgreementSchema` | ❌ Create |
-| `app/api/commissions.py` | POST /agreements/conflicts | `CommissionAgreementInputSchema` | reuse |
-| `app/api/commissions.py` | POST /calculate | `CalculationRequestSchema` | ❌ Create |
-| `app/api/commissions.py` | POST /recalculate | `CalculationRequestSchema` | reuse |
-
-**New schemas to add to `schemas.py`:**
-- `CommissionStructureInputSchema` — code, name, brokerage_pct, branch_pct, user_pct (must sum to 100)
-- `CommissionAgreementInputSchema` — insurance_company_id, lob_id, structure_id, effective_date, rate
-- `CalculationRequestSchema` — policy_event_id, optional override fields
-
-#### Statements (7 routes) — 2 new schemas needed
-| File | Route | Schema Needed | Status |
-|---|---|---|---|
-| `app/api/statements.py` | POST / | `InsurerStatementInputSchema` | ❌ Create |
-| `app/api/statements.py` | POST /<id>/items | `StatementItemInputSchema` | ❌ Create |
-| `app/api/statements.py` | PATCH /<id>/items/<item_id> | `StatementItemInputSchema` (partial) | reuse |
-| `app/api/statements.py` | POST /<id>/items/<item_id>/match | `MatchRequestSchema` | ❌ Create |
-| `app/api/statements.py` | POST /<id>/reconcile | `ReconcileRequestSchema` | ❌ Create |
-
----
-
-### Phase 2 — User & Auth Routes (~18 routes)
-
-Lower risk but high visibility — these are login, password change, user management.
-
-#### Authentication (5 routes) — schemas.py already has `UserSchema`; need input schemas
-| File | Route | Schema Needed | Status |
-|---|---|---|---|
-| `app/auth.py` | POST /login | `LoginSchema` | ❌ Create |
-| `app/auth.py` | POST /forgot-password | `ForgotPasswordSchema` | ❌ Create |
-| `app/auth.py` | POST /reset-password | `ResetPasswordSchema` | ❌ Create |
-
-**New schemas:**
-- `LoginSchema` — email (validate.Email), password (required)
-- `ForgotPasswordSchema` — email (validate.Email)
-- `ResetPasswordSchema` — token (required), new_password (min 12, strength rules)
-
-#### User Management (6 routes)
-| File | Route | Schema Needed | Status |
-|---|---|---|---|
-| `app/api/user_management.py` | POST / | `UserCreateSchema` | ❌ Create |
-| `app/api/user_management.py` | PUT /<id> | `UserSchema` (partial) | exists |
-| `app/api/user_management.py` | POST /<id>/reset-password | `AdminResetPasswordSchema` | ❌ Create |
-| `app/api/user.py` | PUT /users/<id> | `UserSchema` (partial) | exists |
-| `app/api/user.py` | POST /users/me/change-password | `ChangePasswordSchema` | ❌ Create |
-
-#### Organizations (5 routes)
-| File | Route | Schema Needed | Status |
-|---|---|---|---|
-| `app/api/organizations.py` | POST /branches | `BranchSchema` | ❌ Create |
-| `app/api/organizations.py` | PUT /branches/<id> | `BranchSchema` (partial) | reuse |
-| `app/api/organizations.py` | POST /branches/.../agreements/* | `BranchAgreementSchema` | ❌ Create |
-
----
-
-### Phase 3 — Document & Template Routes (~30 routes)
-
-Lower risk (no financial data), but document uploads and template generation touch the filesystem.
-
-#### Documents (5 routes)
-| File | Route | Schema Needed | Status |
-|---|---|---|---|
-| `app/api/document.py` | POST /document-categories | `DocumentCategorySchema` | exists |
-| `app/api/document.py` | PUT /document-categories/<id> | `DocumentCategorySchema` (partial) | exists |
-| `app/api/document.py` | POST /documents/<id>/reassign | `DocumentReassignSchema` | ❌ Create |
-| `app/api/document.py` | POST /documents/merge | `DocumentMergeSchema` | ❌ Create |
-
-#### Commercial Applications (4 routes) — schema already exists, just not used
-| File | Route | Schema | Status |
-|---|---|---|---|
-| `app/api/commercial_application.py` | POST / | `CommercialApplicationSchema` | exists, unused |
-| `app/api/commercial_application.py` | PUT /<id> | `CommercialApplicationSchema` (partial) | exists, unused |
-
-#### System Settings (2 routes)
-| File | Route | Schema | Status |
-|---|---|---|---|
-| `app/api/system_settings.py` | PUT /system-settings/<id> | `SystemSettingsSchema` | exists, unused |
-
-#### Template Management (17 routes)
-| File | Route | Schema Needed |
-|---|---|---|
-| `app/api/template.py` | POST /document-templates/upload | `DocumentTemplateSchema` (exists, unused) |
-| `app/api/template.py` | PUT /document-templates/<id> | same |
-| `app/api/template.py` | POST /.../field-mappings | `FieldMappingSchema` — ❌ Create |
-| `app/api/template_management.py` | POST /section-library (×3) | `SectionSchema` — ❌ Create |
-| `app/api/template_management.py` | POST /components (×3) | `ComponentSchema` — ❌ Create |
-| `app/api/template_management.py` | POST /coverages (×3) | `CoverageSchema` — ❌ Create |
-
----
-
-### Phase 4 — Migration Routes (~7 routes)
-
-Admin-only operations, already gated behind admin auth. Lower urgency.
-
-| File | Route | Schema Needed |
-|---|---|---|
-| `app/api/migration.py` | POST /assign-user | `MigrationAssignSchema` |
-| `app/api/migration.py` | PATCH /policy/<id>/lob | `PolicyLobSchema` |
-| `app/api/migration.py` | POST /assign-agreements | `MigrationAssignSchema` |
-| `app/api/migration.py` | POST /recalculate-commissions | `RecalcRequestSchema` |
-
----
-
-### New Schemas Summary (schemas to add to `app/api/schemas.py`)
-
-| Schema | Phase |
-|---|---|
-| `CommissionStructureInputSchema` | 1 |
-| `CommissionAgreementInputSchema` | 1 |
-| `CalculationRequestSchema` | 1 |
-| `InsurerStatementInputSchema` | 1 |
-| `StatementItemInputSchema` | 1 |
-| `MatchRequestSchema` | 1 |
-| `ReconcileRequestSchema` | 1 |
-| `LoginSchema` | 2 |
-| `ForgotPasswordSchema` | 2 |
-| `ResetPasswordSchema` | 2 |
-| `ChangePasswordSchema` | 2 |
-| `UserCreateSchema` | 2 |
-| `AdminResetPasswordSchema` | 2 |
-| `BranchSchema` | 2 |
-| `BranchAgreementSchema` | 2 |
-| `DocumentReassignSchema` | 3 |
-| `DocumentMergeSchema` | 3 |
-| `FieldMappingSchema` | 3 |
-| `SectionSchema` | 3 |
-| `ComponentSchema` | 3 |
-| `CoverageSchema` | 3 |
-
----
-
-### Cross-Field Validation to Add
-
-Some schemas need `@validates_schema` decorators for business rules:
-
-- `CommissionStructureInputSchema` — `brokerage_pct + branch_pct + user_pct == 100`
-- `CommissionAgreementInputSchema` — `effective_date < end_date` (if end_date provided)
-- `ResetPasswordSchema` — password strength (uppercase, lowercase, number, min 12 chars)
-- `InsurerStatementInputSchema` — `statement_month` is 1–12, `statement_year` is reasonable range
-
----
-
-### Effort Estimate
-
-| Phase | Routes | New Schemas | Estimated Effort |
-|---|---|---|---|
-| Phase 1 — Commissions + Statements | ~20 | 7 | Medium |
-| Phase 2 — Users + Auth + Orgs | ~18 | 9 | Medium |
-| Phase 3 — Docs + Templates + Commercial | ~30 | 6 | Large |
-| Phase 4 — Migration | ~7 | 4 | Small |
-| **Total** | **~75** | **26** | — |

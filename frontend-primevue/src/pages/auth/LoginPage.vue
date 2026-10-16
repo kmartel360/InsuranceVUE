@@ -90,6 +90,21 @@
                 Forgot your password?
               </RouterLink>
             </div>
+
+            <Divider align="center" class="!my-2">
+              <span class="text-xs text-surface-400">or</span>
+            </Divider>
+
+            <Button
+              type="button"
+              label="Sign in with Google"
+              icon="pi pi-google"
+              severity="secondary"
+              outlined
+              class="w-full"
+              :loading="googleLoading"
+              @click="handleGoogleLogin"
+            />
           </form>
         </template>
       </Card>
@@ -103,6 +118,8 @@ import { useRouter, useRoute } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useAuthStore } from "@/stores/auth";
 import Checkbox from "primevue/checkbox";
+import Divider from "primevue/divider";
+import { googleAuthApi } from "@/services/googleAuthApi";
 import {
   isNative,
   isBiometricsAvailable,
@@ -127,6 +144,14 @@ const rememberMe = ref(true);
 const biometricsAvailable = ref(false);
 const hasSavedCredentials = ref(false);
 const biometricLoading = ref(false);
+const googleLoading = ref(false);
+
+const googleErrorMessages: Record<string, string> = {
+  account_not_linked:
+    "That Google account isn't linked to any InsureManager account. Sign in with your password, then link Google from Account Settings.",
+  token_exchange_failed: "Failed to complete Google sign-in. Please try again.",
+  invalid_response: "Invalid response from Google. Please try again.",
+};
 
 onMounted(async () => {
   // Check biometry availability silently — never auto-prompt, never block the form
@@ -135,6 +160,11 @@ onMounted(async () => {
     hasSavedCredentials.value = !!loadBiometricCredentials();
   } catch {
     // Plugin unavailable or error — biometrics simply stay disabled
+  }
+
+  const googleError = route.query.google_error as string | undefined;
+  if (googleError) {
+    loginError.value = googleErrorMessages[googleError] ?? `Google sign-in error: ${googleError}`;
   }
 });
 
@@ -175,6 +205,19 @@ async function handleLogin() {
       err?.response?.data?.error ?? err?.response?.data?.message ?? "Invalid credentials";
   } finally {
     loading.value = false;
+  }
+}
+
+async function handleGoogleLogin() {
+  googleLoading.value = true;
+  loginError.value = "";
+  try {
+    const { data } = await googleAuthApi.getLoginUrl();
+    window.location.href = data.auth_url;
+  } catch (err: any) {
+    loginError.value =
+      err?.response?.data?.error ?? err?.response?.data?.message ?? "Could not start Google sign-in";
+    googleLoading.value = false;
   }
 }
 

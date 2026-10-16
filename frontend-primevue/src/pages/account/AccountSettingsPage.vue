@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { api } from "@/services/api";
+import { googleAuthApi, type GoogleSignInStatus } from "@/services/googleAuthApi";
 
 const toast = useToast();
 
@@ -274,6 +275,11 @@ const googleLoading = ref(false);
 const googleConnecting = ref(false);
 const googleDisconnecting = ref(false);
 
+const signInStatus = ref<GoogleSignInStatus>({ linked: false, email: null });
+const signInLoading = ref(false);
+const signInLinking = ref(false);
+const signInUnlinking = ref(false);
+
 const loadGoogleStatus = async () => {
   googleLoading.value = true;
   try {
@@ -327,6 +333,59 @@ const disconnectGoogle = async () => {
   }
 };
 
+const loadSignInStatus = async () => {
+  signInLoading.value = true;
+  try {
+    const { data } = await googleAuthApi.getStatus();
+    signInStatus.value = data;
+  } catch {
+    // non-fatal
+  } finally {
+    signInLoading.value = false;
+  }
+};
+
+const linkGoogleSignIn = async () => {
+  signInLinking.value = true;
+  try {
+    const { data } = await googleAuthApi.getLinkUrl();
+    window.location.href = data.auth_url;
+  } catch (err) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: e.response?.data?.error ?? e.message ?? "Could not get authorization URL",
+      life: 5000,
+    });
+    signInLinking.value = false;
+  }
+};
+
+const unlinkGoogleSignIn = async () => {
+  signInUnlinking.value = true;
+  try {
+    await googleAuthApi.unlink();
+    signInStatus.value = { linked: false, email: null };
+    toast.add({
+      severity: "success",
+      summary: "Unlinked",
+      detail: "Google Sign-In has been removed from your account.",
+      life: 3000,
+    });
+  } catch (err) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: e.response?.data?.error ?? e.message ?? "Failed to unlink",
+      life: 5000,
+    });
+  } finally {
+    signInUnlinking.value = false;
+  }
+};
+
 // Handle redirect back from Google OAuth
 const route = useRoute();
 const handleOAuthRedirect = () => {
@@ -362,11 +421,39 @@ const handleOAuthRedirect = () => {
       life: 6000,
     });
   }
+
+  const signinLinked = route.query.google_signin_linked;
+  const signinError = route.query.google_signin_error as string | undefined;
+  if (signinLinked) {
+    activeTab.value = "integrations";
+    toast.add({
+      severity: "success",
+      summary: "Linked",
+      detail: "Google Sign-In has been linked to your account.",
+      life: 4000,
+    });
+    loadSignInStatus();
+  } else if (signinError) {
+    activeTab.value = "integrations";
+    const signinMessages: Record<string, string> = {
+      already_linked: "That Google account is already linked to a different user.",
+      invalid_response: "Invalid response from Google. Please try again.",
+      token_exchange_failed: "Failed to complete authorization. Please try again.",
+      user_not_found: "User account not found.",
+    };
+    toast.add({
+      severity: "error",
+      summary: "Linking failed",
+      detail: signinMessages[signinError] ?? `Google error: ${signinError}`,
+      life: 6000,
+    });
+  }
 };
 
 onMounted(() => {
   loadUserData();
   loadGoogleStatus();
+  loadSignInStatus();
   handleOAuthRedirect();
 });
 </script>
@@ -905,9 +992,76 @@ onMounted(() => {
                 </p>
               </template>
             </Card>
+
+            <Card class="mt-4">
+              <template #title>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                  >Sign In With Google</span
+                >
+              </template>
+              <template #content>
+                <div class="flex items-center justify-between py-4">
+                  <div class="flex items-center gap-4">
+                    <div
+                      class="w-10 h-10 rounded-full flex items-center justify-center bg-surface-50 border border-surface-200"
+                    >
+                      <i class="pi pi-google text-xl" />
+                    </div>
+                    <div>
+                      <p class="text-sm font-semibold text-surface-900 m-0">Password-less sign-in</p>
+                      <p class="text-xs text-surface-500 m-0 mt-0.5">
+                        Use your Google account to sign in instead of a password
+                      </p>
+                      <div v-if="signInLoading" class="mt-1">
+                        <Skeleton width="140px" height="14px" />
+                      </div>
+                      <div
+                        v-else-if="signInStatus.linked"
+                        class="flex items-center gap-1.5 mt-1"
+                      >
+                        <i class="pi pi-check-circle text-emerald-600" style="font-size: 0.75rem" />
+                        <span class="text-xs text-emerald-600"
+                          >Linked{{ signInStatus.email ? ` to ${signInStatus.email}` : "" }}</span
+                        >
+                      </div>
+                      <div v-else class="flex items-center gap-1.5 mt-1">
+                        <i class="pi pi-times-circle text-surface-400" style="font-size: 0.75rem" />
+                        <span class="text-xs text-surface-400">Not linked</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <Button
+                      v-if="!signInStatus.linked && !signInLoading"
+                      label="Connect"
+                      icon="pi pi-link"
+                      :loading="signInLinking"
+                      @click="linkGoogleSignIn"
+                    />
+                    <Button
+                      v-else-if="signInStatus.linked"
+                      label="Disconnect"
+                      icon="pi pi-times"
+                      severity="danger"
+                      outlined
+                      size="small"
+                      :loading="signInUnlinking"
+                      @click="unlinkGoogleSignIn"
+                    />
+                  </div>
+                </div>
+
+                <p class="text-xs text-surface-400 mt-3">
+                  You must already be signed in with your password to link a Google account. Once
+                  linked, you can use either your password or Google to sign in.
+                </p>
+              </template>
+            </Card>
           </div>
         </TabPanel>
       </TabPanels>
     </Tabs>
   </div>
 </template>
+

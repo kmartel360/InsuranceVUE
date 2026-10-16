@@ -1,0 +1,196 @@
+"""
+Shared Google OAuth2 connection logic.
+
+Single source of truth for building authorization URLs, the OAuth `state`
+round trip, exchanging codes for tokens, and refreshing/validating stored
+per-user credentials. Used by both the Calendar integration
+(`app/api/google_calendar.py`) and the Contacts integration
+(`app/api/google_contacts.py`) — previously duplicated between the two.
+
+"Sign in with Google" requests its own, narrower scope list (openid/email/
+profile only) via `build_auth_url(state, scopes=LOGIN_SCOPES)` rather than
+reusing CALENDAR_CONTACTS_SCOPES — logging in doesn't need calendar/contacts
+access. It shares the same OAuth *callback route* as Calendar/Contacts
+(single redirect_uri registered with Google) — the signed `state` JWT's
+`purpose` claim tells the callback which flow it's handling:
+  - 'connect'    — Calendar/Contacts connect (existing, default)
+  - 'login_link' — user is already logged in, linking google_sub for sign-in
+  - 'login'      — unauthenticated sign-in attempt via Google
+"""
+
+from __future__ import annotations
+
+import logging
+import secrets
+from datetime import datetime, timezone
+
+import jwt
+from flask import current_app
+
+from app.extensions import db
+import models
+
+logger = logging.getLogger(__name__)
+
+# Scopes requested when a user connects Google Calendar + Contacts sync.
+CALENDAR_CONTACTS_SCOPES = [
+    'openid',
+    'https://www.googleapis.com/auth/userinfo.email',
+    'https://www.googleapis.com/auth/calendar.readonly',
+    'https://www.googleapis.com/auth/calendar.events',
+    'https://www.googleapis.com/auth/contacts',
+]
+
+# Scopes requested for "Sign in with Google" — identity only, no data access.
+LOGIN_SCOPES = [
+    'openid',
+    'https://www.googleapis.com/auth/userinfo.email',
+    'https://www.googleapis.com/auth/userinfo.profile',
+]
+
+
+class GoogleReauthRequired(Exception):
+    """Raised when stored credentials are invalid/revoked/missing a required
+    scope — caller should surface a 'disconnect and reconnect' message."""
+
+
+def _client_config() -> dict:
+    return {
+        'web': {
+            'client_id': current_app.config['GOOGLE_CLIENT_ID'],
+            'client_secret': current_app.config['GOOGLE_CLIENT_SECRET'],
+            'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
+            'token_uri': 'https://oauth2.googleapis.com/token',
+            'redirect_uris': [current_app.config['GOOGLE_REDIRECT_URI']],
+        }
+    }
+
+
+def build_auth_url(state: str, scopes: list[str] = CALENDAR_CONTACTS_SCOPES) -> str:
+    """Build a Google OAuth2 authorization URL for the given scopes."""
+    from google_auth_oauthlib.flow import Flow
+
+    flow = Flow.from_client_config(_client_config(), scopes=scopes)
+    flow.redirect_uri = current_app.config['GOOGLE_REDIRECT_URI']
+    auth_url, _ = flow.authorization_url(
+        access_type='offline',
+        include_granted_scopes='true',
+        prompt='consent',
+        state=state,
+    )
+    return auth_url
+
+
+def exchange_code_for_credentials(code: str, state: str, scopes: list[str] = CALENDAR_CONTACTS_SCOPES):
+    """Exchange an authorization code for Credentials. Raises on failure (caller logs/handles)."""
+    from google_auth_oauthlib.flow import Flow
+
+    flow = Flow.from_client_config(_client_config(), scopes=scopes, state=state)
+    flow.redirect_uri = current_app.config['GOOGLE_REDIRECT_URI']
+    flow.fetch_token(code=code)
+    return flow.credentials
+
+
+def make_state_token(user_id: int | None = None, purpose: str = 'connect') -> str:
+    """Create a short-lived JWT carrying intent through the OAuth state param.
+
+    user_id is None for the unauthenticated 'login' purpose (no session yet).
+    """
+    payload = {
+        'user_id': user_id,
+        'purpose': purpose,
+        'nonce': secrets.token_hex(16),
+        'exp': datetime.now(timezone.utc).timestamp() + 600,  # 10-minute window
+    }
+    return jwt.encode(payload, current_app.config['SECRET_KEY'], algorithm='HS256')
+
+
+def verify_state_token(token: str) -> dict | None:
+    """Verify state JWT and return its payload ({'user_id', 'purpose', ...}),
+    or None if invalid/expired."""
+    try:
+        payload = jwt.decode(
+            token,
+            current_app.config['SECRET_KEY'],
+            algorithms=['HS256'],
+            options={'require': ['exp', 'nonce']},
+        )
+        payload.setdefault('user_id', None)
+        payload.setdefault('purpose', 'connect')
+        return payload
+    except Exception as e:
+        logger.warning(f'OAuth state token validation failed: {e}')
+        return None
+
+
+def get_userinfo(creds) -> dict:
+    """Fetch {'sub', 'email', 'name', 'picture'} for the Google account behind creds."""
+    from googleapiclient.discovery import build
+
+    oauth2_service = build('oauth2', 'v2', credentials=creds)
+    return oauth2_service.userinfo().get().execute()
+
+
+def clear_tokens(user: models.User) -> None:
+    """Null out all stored Google Calendar/Contacts token + email fields for a user."""
+    user.google_calendar_access_token  = None
+    user.google_calendar_refresh_token = None
+    user.google_calendar_token_expiry  = None
+    user.google_calendar_email         = None
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+
+def get_credentials(user: models.User):
+    """
+    Return a refreshed google.oauth2.credentials.Credentials object for user,
+    or None if the user has never connected. Persists refreshed tokens back to DB.
+
+    Raises GoogleReauthRequired if the stored refresh token is invalid, revoked,
+    or missing a now-required scope.
+    """
+    if not user.google_calendar_refresh_token:
+        return None
+
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+
+    creds = Credentials(
+        token=user.google_calendar_access_token,
+        refresh_token=user.google_calendar_refresh_token,
+        token_uri='https://oauth2.googleapis.com/token',
+        client_id=current_app.config['GOOGLE_CLIENT_ID'],
+        client_secret=current_app.config['GOOGLE_CLIENT_SECRET'],
+        scopes=CALENDAR_CONTACTS_SCOPES,
+    )
+
+    if creds.valid:
+        return creds
+
+    try:
+        creds.refresh(Request())
+        user.google_calendar_access_token = creds.token
+        user.google_calendar_token_expiry = creds.expiry
+        db.session.commit()
+        return creds
+    except Exception as exc:
+        err_str = str(exc)
+        logger.warning('Google token refresh failed for user %s: %s', user.id, exc)
+
+        if 'invalid_scope' in err_str:
+            raise GoogleReauthRequired(
+                'Your Google account needs to be reconnected to grant Contacts access. '
+                'Please go to Account Settings, disconnect your Google account, then reconnect it.'
+            ) from exc
+
+        if 'invalid_grant' in err_str or 'Token has been expired or revoked' in err_str:
+            # Refresh token is permanently revoked — clear it so the user is prompted to reconnect
+            clear_tokens(user)
+            raise GoogleReauthRequired(
+                'Your Google account connection has expired or been revoked. '
+                'Please go to Account Settings, disconnect your Google account, then reconnect it.'
+            ) from exc
+
+        return None

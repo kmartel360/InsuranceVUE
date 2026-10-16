@@ -21,6 +21,11 @@ from datetime import datetime, timezone
 from flask import Blueprint, g, jsonify, request
 
 from app.extensions import db
+from app.services.google.oauth_service import (
+    GoogleReauthRequired,
+    clear_tokens as _clear_google_tokens,
+    get_credentials as _get_google_credentials,
+)
 import models
 
 logger = logging.getLogger(__name__)
@@ -39,69 +44,6 @@ def _require_auth():
     if not user:
         return None, (jsonify({'error': 'Authentication required'}), 401)
     return user, None
-
-
-def _get_google_credentials(user: models.User):
-    """Return refreshed Google credentials for user, or None if not connected.
-
-    Raises _ReauthRequired if the stored token was issued without the contacts
-    scope (user needs to disconnect and reconnect to grant the new scope).
-    """
-    if not user.google_calendar_refresh_token:
-        return None
-
-    from google.auth.transport.requests import Request
-    from google.oauth2.credentials import Credentials
-
-    _SCOPES = [
-        'openid',
-        'https://www.googleapis.com/auth/userinfo.email',
-        'https://www.googleapis.com/auth/calendar.readonly',
-        'https://www.googleapis.com/auth/calendar.events',
-        'https://www.googleapis.com/auth/contacts',
-    ]
-
-    from flask import current_app
-    creds = Credentials(
-        token=user.google_calendar_access_token,
-        refresh_token=user.google_calendar_refresh_token,
-        token_uri='https://oauth2.googleapis.com/token',
-        client_id=current_app.config['GOOGLE_CLIENT_ID'],
-        client_secret=current_app.config['GOOGLE_CLIENT_SECRET'],
-        scopes=_SCOPES,
-    )
-
-    if not creds.valid:
-        try:
-            creds.refresh(Request())
-            user.google_calendar_access_token = creds.token
-            user.google_calendar_token_expiry = creds.expiry
-            db.session.commit()
-        except Exception as exc:
-            err_str = str(exc)
-            logger.warning('Google token refresh failed for user %s: %s', user.id, exc)
-            if 'invalid_scope' in err_str:
-                raise _ReauthRequired(
-                    'Your Google account needs to be reconnected to grant Contacts access. '
-                    'Please go to Account Settings, disconnect your Google account, then reconnect it.'
-                ) from exc
-            if 'invalid_grant' in err_str or 'Token has been expired or revoked' in err_str:
-                # Refresh token is permanently revoked — clear it so user is prompted to reconnect
-                user.google_calendar_access_token = None
-                user.google_calendar_refresh_token = None
-                user.google_calendar_token_expiry = None
-                db.session.commit()
-                raise _ReauthRequired(
-                    'Your Google account connection has expired or been revoked. '
-                    'Please go to Account Settings, disconnect your Google account, then reconnect it.'
-                ) from exc
-            return None
-
-    return creds
-
-
-class _ReauthRequired(Exception):
-    """Raised when the stored refresh token lacks required scopes."""
 
 
 # ---------------------------------------------------------------------------
@@ -363,7 +305,7 @@ def sync_contacts():
 
     try:
         creds = _get_google_credentials(user)
-    except _ReauthRequired as exc:
+    except GoogleReauthRequired as exc:
         return jsonify({
             'success': False,
             'error': 'REAUTH_REQUIRED',
@@ -536,13 +478,7 @@ def sync_contacts():
         logger.exception('Google contacts sync failed for user %s', user.id)
         err_str = str(exc)
         if 'invalid_grant' in err_str or 'Token has been expired or revoked' in err_str:
-            user.google_calendar_access_token = None
-            user.google_calendar_refresh_token = None
-            user.google_calendar_token_expiry = None
-            try:
-                db.session.commit()
-            except Exception:
-                db.session.rollback()
+            _clear_google_tokens(user)
             return jsonify({
                 'success': False,
                 'error': 'REAUTH_REQUIRED',
@@ -1110,7 +1046,7 @@ def sync_update(contact_id: int):
     if update_google and google_data:
         try:
             creds = _get_google_credentials(user)
-        except _ReauthRequired as exc:
+        except GoogleReauthRequired as exc:
             return jsonify({
                 'success': False,
                 'error': 'REAUTH_REQUIRED',
@@ -1223,13 +1159,7 @@ def sync_update(contact_id: int):
             err_str = str(exc)
             if 'invalid_grant' in err_str or 'Token has been expired or revoked' in err_str:
                 # Clear the revoked token so the user is prompted to reconnect
-                user.google_calendar_access_token = None
-                user.google_calendar_refresh_token = None
-                user.google_calendar_token_expiry = None
-                try:
-                    db.session.commit()
-                except Exception:
-                    db.session.rollback()
+                _clear_google_tokens(user)
                 return jsonify({
                     'success': False,
                     'error': 'REAUTH_REQUIRED',
@@ -1305,7 +1235,7 @@ def create_and_link():
     # Get Google credentials
     try:
         creds = _get_google_credentials(user)
-    except _ReauthRequired as exc:
+    except GoogleReauthRequired as exc:
         return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': str(exc)}), 403
 
     if not creds:
@@ -1408,13 +1338,7 @@ def create_and_link():
         logger.exception('create_and_link: People API error for user %s', user.id)
         err_str = str(exc)
         if 'invalid_grant' in err_str or 'Token has been expired or revoked' in err_str:
-            user.google_calendar_access_token  = None
-            user.google_calendar_refresh_token = None
-            user.google_calendar_token_expiry  = None
-            try:
-                db.session.commit()
-            except Exception:
-                db.session.rollback()
+            _clear_google_tokens(user)
             return jsonify({
                 'success': False,
                 'error': 'REAUTH_REQUIRED',
@@ -1455,7 +1379,7 @@ def create_and_link_company():
 
     try:
         creds = _get_google_credentials(user)
-    except _ReauthRequired as exc:
+    except GoogleReauthRequired as exc:
         return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': str(exc)}), 403
 
     if not creds:
@@ -1533,13 +1457,7 @@ def create_and_link_company():
         logger.exception('create_and_link_company: People API error for user %s', user.id)
         err_str = str(exc)
         if 'invalid_grant' in err_str or 'Token has been expired or revoked' in err_str:
-            user.google_calendar_access_token  = None
-            user.google_calendar_refresh_token = None
-            user.google_calendar_token_expiry  = None
-            try:
-                db.session.commit()
-            except Exception:
-                db.session.rollback()
+            _clear_google_tokens(user)
             return jsonify({
                 'success': False,
                 'error': 'REAUTH_REQUIRED',
