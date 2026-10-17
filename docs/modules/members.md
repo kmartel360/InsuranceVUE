@@ -14,11 +14,12 @@ Key columns:
 | Column | Type | Notes |
 |---|---|---|
 | `id` | `INTEGER PK` | |
-| `member_type` | `VARCHAR` | `insured` \| `contact` \| `entity` |
 | `first_name`, `last_name`, `company_name` | `VARCHAR` | |
 | `dob` | `DATE` | |
 | `phones`, `emails`, `addresses` | `JSONB` | Array of typed entries |
 | `google_contact_id` | `FK → GoogleContact` | Optional sync |
+
+`member_type` is **not** a stored column on `account_member` — it's scoped per-account on `account_member_link` (the same person can be `insured` on one account and `contact` on another). `AccountMember.primary_member_type` is a computed property (entity > insured > contact priority across active links) used only when a member-level fallback is needed outside an account context; it defaults to `contact` when there's no active link (e.g. a driver-only member).
 
 **Link table:** `account_member_link` (`models.AccountMemberLink`)  
 Joins a member to an account with extra context:

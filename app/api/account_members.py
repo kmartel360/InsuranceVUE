@@ -59,6 +59,15 @@ _mrts_schema    = MemberRelationshipTypeSchema(many=True)
 _PROFILE_FIELDS = ('company_name', 'first_name', 'last_name', 'dob', 'phones', 'emails', 'addresses', 'notes')
 _LINK_FIELDS    = ('member_type', 'relationship', 'is_primary')
 
+
+def _assert_account_in_scope(client):
+    """Abort(404) if the current user may not see `client` (RBAC branch/brokerage scoping)."""
+    from flask import abort
+    from app.auth import get_current_user
+    from .utils import account_in_scope
+    if not account_in_scope(get_current_user(), client):
+        abort(404)
+
 # Scalar profile fields eligible for the merge-preview diff / override
 # mechanism. Array fields (phones/emails/addresses) are intentionally
 # excluded — on merge the survivor's arrays are always kept as-is.
@@ -97,7 +106,6 @@ def _serialize_member(member: models.AccountMember, link: models.AccountMemberLi
     data['member_type']    = link.member_type
     data['relationship']   = link.relationship
     data['is_primary']     = link.is_primary
-    data['is_driver_only'] = False  # obsolete — kept for frontend backward-compat during transition
     data['link_id']        = link.id
     data['account_count']  = sum(1 for l in member.account_links if l.end_date is None)
     return data
@@ -250,7 +258,6 @@ def _sync_client_address(client: models.Account) -> None:
         return
     if addr.get('address1'):
         client.address1    = addr['address1']
-        client.address     = addr['address1']
     client.address2    = addr.get('address2') or None
     if addr.get('city'):
         client.city        = addr['city']
@@ -669,6 +676,25 @@ def merge_preview(survivor_id: int, duplicate_id: int):
         {a['customer_code'] for a in survivor_accounts} & {a['customer_code'] for a in duplicate_accounts}
     )
 
+    # Policies where the duplicate holds a DIFFERENT PolicyInsured role than
+    # the survivor (uq_policy_insured is (policy_id, member_id) — role isn't
+    # part of the key, so the duplicate's row is dropped on merge, not kept
+    # alongside the survivor's). Surface these explicitly so the merge
+    # confirmation dialog can warn about the specific role being lost,
+    # instead of only showing an aggregate count.
+    survivor_roles_by_policy = {pi.policy_id: pi.role for pi in survivor.policy_insureds}
+    role_collisions = []
+    for pi in duplicate.policy_insureds:
+        survivor_role = survivor_roles_by_policy.get(pi.policy_id)
+        if survivor_role is not None and survivor_role != pi.role:
+            policy = pi.policy
+            role_collisions.append({
+                'policy_id': pi.policy_id,
+                'policy_number': policy.policy_number if policy else None,
+                'duplicate_role': pi.role,
+                'survivor_role': survivor_role,
+            })
+
     return jsonify({'success': True, 'data': {
         'survivor':  _member_schema.dump(survivor),
         'duplicate': _member_schema.dump(duplicate),
@@ -677,6 +703,7 @@ def merge_preview(survivor_id: int, duplicate_id: int):
         'overlapping_account_codes': overlapping,
         'duplicate_policy_insured_count': len(duplicate.policy_insureds),
         'duplicate_policy_driver_count': len(duplicate.policy_drivers),
+        'role_collisions': role_collisions,
         'duplicate_has_google_contact': duplicate.google_contact_id is not None,
         'survivor_has_google_contact': survivor.google_contact_id is not None,
     }})
@@ -842,7 +869,8 @@ def delete_member_global(member_id: int):
 
 @member_bp.route('/accounts/<string:customer_code>/members', methods=['GET'])
 def list_members(customer_code: str):
-    models.Account.query.get_or_404(customer_code)
+    client = models.Account.query.get_or_404(customer_code)
+    _assert_account_in_scope(client)
     rows = _active_links_with_members(customer_code)
     return jsonify({'success': True, 'data': [_serialize_member(m, l) for l, m in rows]})
 
@@ -853,6 +881,7 @@ def create_member(customer_code: str):
     and link it to this account. Reactivates a previously soft-deleted link
     for the same member/account pair instead of duplicating it."""
     client = models.Account.query.get_or_404(customer_code)
+    _assert_account_in_scope(client)
     body = request.get_json() or {}
 
     try:
@@ -903,7 +932,6 @@ def create_member(customer_code: str):
             member = _member_schema.load(profile_payload)
         except ValidationError as err:
             return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
-        member.member_type = link_data.member_type  # keep deprecated column populated for compat
         db.session.add(member)
         db.session.flush()  # need member.id for the link
         link = models.AccountMemberLink(customer_code=customer_code, member_id=member.id)
@@ -935,6 +963,7 @@ def update_member(customer_code: str, member_id: int):
     (member_type/relationship/is_primary), depending on which keys are present
     in the request body."""
     client = models.Account.query.get_or_404(customer_code)
+    _assert_account_in_scope(client)
     link = (
         models.AccountMemberLink.query
         .filter_by(customer_code=customer_code, member_id=member_id)
@@ -978,6 +1007,7 @@ def delete_member(customer_code: str, member_id: int):
     account links), so the member can be re-linked to this or any other
     account later without losing history."""
     client = models.Account.query.get_or_404(customer_code)
+    _assert_account_in_scope(client)
     link = (
         models.AccountMemberLink.query
         .filter_by(customer_code=customer_code, member_id=member_id)
@@ -1011,6 +1041,11 @@ def list_relationship_types():
 
 @member_bp.route('/member-relationship-types', methods=['POST'])
 def create_relationship_type():
+    from .utils import require_admin
+    err = require_admin()
+    if err:
+        return err
+
     try:
         rtype = _mrt_schema.load(request.get_json() or {})
     except ValidationError as err:
@@ -1023,6 +1058,11 @@ def create_relationship_type():
 
 @member_bp.route('/member-relationship-types/<int:type_id>', methods=['PUT'])
 def update_relationship_type(type_id: int):
+    from .utils import require_admin
+    err = require_admin()
+    if err:
+        return err
+
     rtype = models.MemberRelationshipType.query.get_or_404(type_id)
     try:
         updated = _mrt_schema.load(request.get_json() or {}, instance=rtype, partial=True)
@@ -1035,6 +1075,11 @@ def update_relationship_type(type_id: int):
 
 @member_bp.route('/member-relationship-types/<int:type_id>', methods=['DELETE'])
 def delete_relationship_type(type_id: int):
+    from .utils import require_admin
+    err = require_admin()
+    if err:
+        return err
+
     rtype = models.MemberRelationshipType.query.get_or_404(type_id)
     db.session.delete(rtype)
     db.session.commit()

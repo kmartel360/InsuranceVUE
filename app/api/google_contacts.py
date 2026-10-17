@@ -26,6 +26,7 @@ from app.services.google.oauth_service import (
     clear_tokens as _clear_google_tokens,
     get_credentials as _get_google_credentials,
 )
+from .utils import apply_account_visibility, account_in_scope
 import models
 
 logger = logging.getLogger(__name__)
@@ -56,10 +57,11 @@ def _normalize_phone(s: str) -> str:
     return digits[-10:] if len(digits) >= 10 else digits
 
 
-def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
+def _fuzzy_match_clients(contact: models.GoogleContact, user, limit: int = 8) -> list:
     """
-    Score every active account against the Google contact using member-level data.
-    Members are the source of truth for contact information (phones, emails, names).
+    Score every active account in `user`'s RBAC scope against the Google contact
+    using member-level data. Members are the source of truth for contact
+    information (phones, emails, names).
 
     Matching criteria (descending priority):
       1. Email exact match against any member email  → score 1.0
@@ -75,8 +77,8 @@ def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
     contact_phones = {_normalize_phone(p.get('value', '')) for p in (contact.phone_numbers or []) if p.get('value')}
     contact_phones.discard('')
 
-    # Load all active accounts
-    clients = models.Account.query.filter_by(active=True).all()
+    # Load all active accounts in scope
+    clients = apply_account_visibility(models.Account.query.filter_by(active=True), user).all()
     if not clients:
         return []
 
@@ -623,6 +625,10 @@ def get_contacts_for_client(customer_code: str):
     if err:
         return err
 
+    client = models.Account.query.filter_by(customer_code=customer_code).first()
+    if not client or not account_in_scope(user, client):
+        return jsonify({'error': 'Client not found'}), 404
+
     # All members actively linked to this client that have a google_contact link
     links = (
         db.session.query(models.AccountMemberLink, models.AccountMember)
@@ -734,7 +740,7 @@ def get_matches(contact_id: int):
     if not contact:
         return jsonify({'error': 'Contact not found'}), 404
 
-    candidates = _fuzzy_match_clients(contact)
+    candidates = _fuzzy_match_clients(contact, user)
 
     # Store the best score AND best candidate on the record (for display in list)
     if candidates:
@@ -769,6 +775,8 @@ def approve_match(contact_id: int):
 
     client = models.Account.query.filter_by(customer_code=customer_code).first()
     if not client:
+        return jsonify({'error': 'Client not found'}), 404
+    if not account_in_scope(user, client):
         return jsonify({'error': 'Client not found'}), 404
 
     body2 = request.get_json() or {}
@@ -940,7 +948,7 @@ def sync_update(contact_id: int):
         return jsonify({'error': 'Contact is not linked to a client'}), 400
 
     client = models.Account.query.filter_by(customer_code=contact.matched_client_id).first()
-    if not client:
+    if not client or not account_in_scope(user, client):
         return jsonify({'error': 'Linked client not found'}), 404
 
     # The specific member this contact is linked to (may be None for legacy links)
@@ -1229,7 +1237,7 @@ def create_and_link():
     if not active_link:
         return jsonify({'error': 'Member is not linked to any account'}), 404
     client = models.Account.query.filter_by(customer_code=active_link.customer_code).first()
-    if not client:
+    if not client or not account_in_scope(user, client):
         return jsonify({'error': 'Client not found'}), 404
 
     # Get Google credentials

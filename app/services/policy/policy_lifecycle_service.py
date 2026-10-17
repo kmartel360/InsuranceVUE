@@ -549,16 +549,6 @@ class PolicyLifecycleService:
                     sign_floater_limit=loc.sign_floater_limit,
                 ))
 
-        # Copy auto coverage to new term
-        old_auto = models.AutoCoverage.query.filter_by(policy_id=policy.id).first()
-        if old_auto:
-            db.session.add(models.AutoCoverage(
-                policy_id=new_policy.id,
-                vehicles=old_auto.vehicles,
-                coverages=old_auto.coverages,
-                endorsements=old_auto.endorsements,
-            ))
-
         # Mark old term as renewed
         policy.is_active = False
         policy.policy_status = 'renewed'

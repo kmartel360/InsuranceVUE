@@ -26,7 +26,7 @@ before we expand the field-mapping UI further.
 | `email`, `phone` | VARCHAR | scalar, template-friendly |
 | `emails`, `phones` | JSON | raw arrays — will render as Python-ish list/dict text in a docx, not template-friendly |
 | `notes` | TEXT | internal notes — rarely wanted on a client-facing doc |
-| `active`, `is_prospect`, `is_test_auto_account`, `do_not_solicit` | BOOLEAN | internal/CRM flags, not document content |
+| `active`, `is_prospect`, `do_not_solicit` | BOOLEAN | internal/CRM flags, not document content |
 | `lifecycle_status`, `prospect_stage`, `source`, `follow_up_date`, `estimated_annual_premium` | — | CRM/sales pipeline fields — not relevant to policy documents |
 | `_version` | INTEGER | optimistic-locking counter — **noise, should be filtered** |
 
@@ -34,9 +34,12 @@ before we expand the field-mapping UI further.
 
 `resolve()` fully supports this table (it's in `TABLE_MODEL_MAP` and has a dedicated
 branch with rich computed fields), but it's missing from the picker's table list, so
-nobody can select it today. Raw ORM columns (13): `first_name`, `last_name`,
-`company_name`, `dob`, `member_type`, `relationship`, `is_primary`, `is_driver_only`,
-`notes`, `addresses` (JSON), `emails` (JSON), `phones` (JSON), `customer_code`.
+nobody can select it today. Raw ORM columns (10): `first_name`, `last_name`,
+`company_name`, `dob`, `relationship`, `is_primary`,
+`notes`, `addresses` (JSON), `emails` (JSON), `phones` (JSON).
+(`member_type`, `is_driver_only`, and `customer_code` were dropped as stored columns
+on `account_member` — `member_type`/`customer_code` are now account-link-scoped via
+`AccountMemberLink`, and `is_driver_only` was unused dead data.)
 
 Computed fields handled in `resolve()` but **not listed by `get_table_fields()`**
 (only reachable if you happen to already know the name): `full_name`,
@@ -120,15 +123,14 @@ noise).
 
 ## 5. Auto Coverage & Vehicles
 
-### `auto_coverage` → `AutoCoverage` model — **0 fields** — requires `policy_id`
+### `auto_coverage` — **removed**
 
-**Finding**: this table entry is structurally dead. The `AutoCoverage` model only
-has `id`, `policy_id` (filtered as FK), `vehicles`/`coverages`/`endorsements`
-(all blocklisted raw JSON blobs — superseded by the relational `AutoVehicle` table
-reached via `auto_vehicle_N`), and `created_at`/`updated_at` (blocklisted
-timestamps). Every column is filtered out, so this entry can never offer a
-mappable field. **Recommend removing `auto_coverage` from `get_available_tables()`**
-— it only adds a dead-end option to the picker.
+The legacy `AutoCoverage` model/table has been fully retired (migration
+`20261016_005_drop_auto_coverage_table`); it never had a `TABLE_MODEL_MAP`
+entry to begin with; this section is kept only as a historical note. All
+vehicle fields are now reached exclusively via `auto_vehicle_N` /
+`auto_vehicle_selected_N`, which resolve through the relational `AutoVehicle`
+table.
 
 ### `auto_vehicle_1` … `auto_vehicle_8` and `auto_vehicle_selected_1` … `auto_vehicle_selected_8` (49 fields each, identical lists) — requires `policy_id`
 
@@ -210,9 +212,9 @@ unused dead weight and a latent info-disclosure risk if someone later adds a
 
 ## Summary of recommended cleanup
 
-1. **Remove** `auto_coverage` from `get_available_tables()` — always 0 fields.
+1. ~~Remove `auto_coverage` from `get_available_tables()`~~ — done; the `AutoCoverage` model/table has been fully removed (migration `20261016_005_drop_auto_coverage_table`).
 2. **Remove** `'user': User` from `TABLE_MODEL_MAP` — unreachable via `resolve()`, and a disclosure risk (salary, OAuth tokens, `fs_uniquifier`) if that ever changes.
 3. **Add** `account_member` to `get_available_tables()` and extend `get_table_fields('account_member')` to include the virtual fields (`full_name`, `mailing_address`, `city`, `province`, `postal_code`, `address2`) that `resolve()` already supports — right now they're invisible/undiscoverable in the picker.
 4. **Consider consolidating** `contact` and `named_insured_contact` (identical 6-field `AdditionalInterest` lookups, differing only by which ID resolves the row) into a single picker entry with a role selector, and evaluate whether `account_member` should be preferred over both for "named insured" mappings going forward.
-5. **Filter out internal/noise fields** that currently leak through generic ORM introspection: `_version` (client, policy), `events_json` (policy), `is_test_auto_account` / CRM pipeline fields (`lifecycle_status`, `prospect_stage`, `source`, `follow_up_date`, `estimated_annual_premium`) on `client`, and `raw_lobs` on `policy_type` — none of these belong on a client-facing document.
+5. **Filter out internal/noise fields** that currently leak through generic ORM introspection: `_version` (client, policy), `events_json` (policy), CRM pipeline fields (`lifecycle_status`, `prospect_stage`, `source`, `follow_up_date`, `estimated_annual_premium`) on `client`, and `raw_lobs` on `policy_type` — none of these belong on a client-facing document.
 6. **UI grouping**: once the picker is extended, group the 16 vehicle-slot tables under two collapsible sections instead of 16 flat dropdown entries — now straightforward since the field-mapping UI is a full page with more layout room.

@@ -1,5 +1,5 @@
 import logging
-from flask import jsonify, request
+from flask import jsonify, request, abort
 from apifairy import authenticate, body, response, other_responses
 from app.extensions import db
 from app.utils.pagination import paginate, get_sort_params, apply_sorting
@@ -11,6 +11,7 @@ from app.auth import get_current_user
 from models import UserCommissionAgreement
 from . import api_bp
 from .schemas import PolicySchema, PolicyActionSchema
+from .utils import apply_policy_visibility, policy_in_scope, account_in_scope
 from marshmallow import ValidationError
 import models
 from datetime import datetime, date
@@ -151,7 +152,7 @@ def _ensure_auto_policy_stub(policy, client):
 def import_quote_preview(customer_code):
     """Extract quote data from an uploaded PDF and return a preview payload without saving."""
     client = models.Account.query.filter_by(customer_code=customer_code).first()
-    if not client:
+    if not client or not account_in_scope(get_current_user(), client):
         return jsonify({'success': False, 'error': 'Client not found'}), 404
 
     if 'file' not in request.files:
@@ -243,7 +244,7 @@ def import_quote_preview(customer_code):
 def import_quote(customer_code):
     """Create an unissued quote policy from extracted quote data."""
     client = models.Account.query.filter_by(customer_code=customer_code).first()
-    if not client:
+    if not client or not account_in_scope(get_current_user(), client):
         return jsonify({'success': False, 'error': 'Client not found'}), 404
 
     data = request.get_json() or {}
@@ -387,6 +388,7 @@ def get_policies():
     # Build query with optimization
     policies_q = models.Policy.query
     policies_q = optimize_policy_query(policies_q, include_events=include_events, include_client=include_client)
+    policies_q = apply_policy_visibility(policies_q, get_current_user())
     
     # Support simple customer_code parameter for backward compatibility
     customer_code = request.args.get('customer_code')
@@ -423,6 +425,8 @@ def get_policies():
 def get_policy(id):
     """Get a policy by ID"""
     policy = models.Policy.query.get_or_404(id)
+    if not policy_in_scope(get_current_user(), policy):
+        abort(404)
     return policy
 
 
@@ -446,6 +450,11 @@ def create_policy(policy):
             policy.branch_id = resolved_branch_id
         if not policy.writing_user_id:
             policy.writing_user_id = current_user.id
+
+    owning_account = models.Account.query.filter_by(customer_code=policy.client_customer_code).first()
+    if not owning_account or not account_in_scope(current_user, owning_account):
+        return jsonify({'error': 'Client not found'}), 404
+
     # New policies start as quotes (unissued) — mark status clearly so the
     # nightly expiry job and reporting filters can exclude them.
     policy.policy_status = 'pending'
@@ -480,6 +489,8 @@ def create_policy(policy):
 def update_policy(id):
     """Update a policy - allows partial updates"""
     existing_policy = models.Policy.query.get_or_404(id)
+    if not policy_in_scope(get_current_user(), existing_policy):
+        abort(404)
     
     data = request.get_json()
     if not data:
@@ -559,6 +570,8 @@ def issue_policy(id):
     from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
 
     policy = models.Policy.query.get_or_404(id)
+    if not policy_in_scope(get_current_user(), policy):
+        abort(404)
 
     # Capture pre-issue policy number — needed to rename the on-disk folder if it changes.
     pre_issue_policy_number = policy.policy_number
@@ -618,6 +631,8 @@ def revert_policy_to_quote(id):
     from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
 
     policy = models.Policy.query.get_or_404(id)
+    if not policy_in_scope(get_current_user(), policy):
+        abort(404)
 
     try:
         PolicyLifecycleService.revert_to_quote(policy)
@@ -648,6 +663,8 @@ def delete_policy(id):
     (policy_status='renewed') is reactivated so it isn't orphaned.
     """
     policy = models.Policy.query.get_or_404(id)
+    if not policy_in_scope(get_current_user(), policy):
+        abort(404)
 
     # Restore the most-recent prior term if this was a renewal
     if policy.policy_number:
@@ -698,6 +715,8 @@ def admin_hard_delete_policy(id):
 def get_policy_insureds(id):
     """Get the named insured member list for a policy."""
     policy = models.Policy.query.get_or_404(id)
+    if not policy_in_scope(get_current_user(), policy):
+        abort(404)
     rows = models.PolicyInsured.query.filter_by(policy_id=policy.id).all()
     return jsonify({
         'success': True,
@@ -710,6 +729,8 @@ def get_policy_insureds(id):
 def update_policy_insureds(id):
     """Replace the named insured list for a policy (full replace)."""
     policy = models.Policy.query.get_or_404(id)
+    if not policy_in_scope(get_current_user(), policy):
+        abort(404)
     data = request.get_json() or {}
     member_ids = data.get('member_ids', [])
 
@@ -762,6 +783,8 @@ def perform_policy_action(id):
     from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
 
     policy = models.Policy.query.get_or_404(id)
+    if not policy_in_scope(get_current_user(), policy):
+        abort(404)
 
     try:
         data = policy_action_schema.load(request.get_json())

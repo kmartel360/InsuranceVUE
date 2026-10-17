@@ -116,15 +116,29 @@ the initial findings backlog instead of discovering the same smells file-by-file
 `app/api/user_management.py`, `app/api/user.py`, `require_admin`/`get_current_user`
 usage across all blueprints.
 
-- [ ] Confirm every mutating route that should require auth actually checks it
-      (grep for routes with no `get_current_user()`/decorator at all)
-- [ ] Confirm admin-only routes consistently use one `require_admin()` helper
+**☑ Done (2026-10-16)** — see `auth/AUTH_MODULE_AUDIT.md`. Scope was expanded
+at user request to also build out real RBAC enforcement (previously
+`user_level`/`can_view_all_clients`/`accessible_branch_ids` were unenforced
+data fields, and `require_user_level`/`require_branch_access` were no-op
+stubs) — this resolves Accounts Finding #3, deferred here from Phase 2.
+Rollout scoped to Accounts only this pass; Policies/Activities/Google-contacts
+tracked as a follow-up (Finding #2 in the auth audit doc).
+
+- [x] Confirm every mutating route that should require auth actually checks it
+      (grep for routes with no `get_current_user()`/decorator at all) —
+      global `before_request` enforces auth app-wide; found + fixed one
+      authorization gap (`change_customer_code` had no admin guard)
+- [x] Confirm admin-only routes consistently use one `require_admin()` helper
       (Phase 3 of BACKEND_CLEANUP_PLAN flagged `user_management.py` as having
-      its own copy — verify if that's actually fixed yet, per Phase 0 above)
-- [ ] Review JWT refresh/blacklist logic in `auth.py` for edge cases (expired
-      + blacklisted interaction, logout-all-devices correctness)
-- [ ] Review `get_operator()` (`app/utils/audit.py`) usage consistency — is it
-      actually called on every mutating route, or only some?
+      its own copy — verify if that's actually fixed yet, per Phase 0 above) —
+      confirmed already using the shared helper; stale note in
+      BACKEND_CLEANUP_PLAN
+- [x] Review JWT refresh/blacklist logic in `auth.py` for edge cases (expired
+      + blacklisted interaction, logout-all-devices correctness) — reviewed,
+      sound (blacklist on logout, rotation + reuse-detection on refresh)
+- [x] Review `get_operator()` (`app/utils/audit.py`) usage consistency — is it
+      actually called on every mutating route, or only some? — called
+      internally by `create_audit_log()`, so consistency holds by construction
 
 ### Phase 2 — Accounts & Members
 **Files:** `app/api/account.py`, `app/api/account_members.py`, `models.py`
@@ -227,10 +241,10 @@ per finding, triaged by severity, linked back to the phase that found it.
 |---|---|---|
 | 0 | Repo-wide smell scan | ☑ Done (2026-10-16) |
 | 1 | Auth & Identity | ☐ |
-| 2 | Accounts & Members | 🟡 Members done (2026-10-17, see `members/MEMBERS_MODULE_AUDIT.md`) — Accounts portion still open |
+| 2 | Accounts & Members | ☑ Done (2026-10-17) — Members done, see `members/MEMBERS_MODULE_AUDIT.md`. Accounts: 9/9 findings fixed (incl. full `is_test_auto_account`/`AutoCoverage` removal, full contact-info consolidation — `phone`/`email`/`address` columns dropped — commission-KPI origin-term attribution fix, and Finding #3 branch/ownership scoping, resolved via Phase 1's RBAC build-out), see `accounts/ACCOUNTS_MODULE_AUDIT.md` |
 | 3 | Policy Lifecycle | ☐ |
 | 4 | Commissions | ☐ |
-| 5a–d | LOB modules (auto/home/comm-coverage/comm-app) | ☐ |
+| 5a–d | LOB modules (auto/home/comm-coverage/comm-app) | 🟡 5a (Auto Policy) partially done — full legacy `AutoCoverage` model/table retirement + 7 orphaned CRUD routes removed (2026-10-16, see `auto_policy/AUTO_POLICY_DEAD_CODE_FINDINGS.md`); formal correctness-bug sweep per the standing process not yet done (finding #1 — named-insureds add-only bug — still open). 5b–d not started |
 | 6 | Documents & Templates | ☐ |
 | 7 | Statements & Analytics | ☐ |
 | 8 | Supporting modules (spot-check) | ☐ |

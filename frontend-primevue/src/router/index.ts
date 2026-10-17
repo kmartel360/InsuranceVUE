@@ -316,12 +316,6 @@ const router = createRouter({
           component: () => import("@/pages/admin/CommercialCoverageGapsPage.vue"),
           meta: { title: "Commercial Coverage Gaps", requiresAdmin: true },
         },
-        {
-          path: "policies/:policyId/auto-coverage",
-          name: "auto-coverage",
-          component: () => import("@/pages/coverage/AutoCoveragePage.vue"),
-          meta: { title: "Auto Coverage", icon: "pi-car" },
-        },
       ],
     },
 

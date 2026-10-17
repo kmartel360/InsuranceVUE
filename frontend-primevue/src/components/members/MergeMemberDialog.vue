@@ -133,6 +133,20 @@
           }}). The survivor's link will be kept active; the duplicate's link will be closed
           (end-dated) so history is preserved.
         </Message>
+        <Message v-if="preview.role_collisions.length" severity="warn" :closable="false">
+          <p class="m-0 mb-1">
+            The duplicate holds a different policy role than the survivor on
+            {{ preview.role_collisions.length }} polic{{
+              preview.role_collisions.length !== 1 ? "ies" : "y"
+            }} — these roles will be <strong>lost</strong>, not merged:
+          </p>
+          <ul class="m-0 pl-5 list-disc">
+            <li v-for="rc in preview.role_collisions" :key="rc.policy_id">
+              {{ rc.policy_number ?? `Policy #${rc.policy_id}` }}: duplicate's "{{ rc.duplicate_role }}"
+              role will be replaced by the survivor's "{{ rc.survivor_role }}" role
+            </li>
+          </ul>
+        </Message>
         <Message
           v-if="preview.duplicate_has_google_contact && preview.survivor_has_google_contact"
           severity="info"

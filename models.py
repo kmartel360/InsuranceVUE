@@ -542,12 +542,10 @@ class Account(db.Model):
     customer_type = db.Column(db.String(16))  # 'personal' or 'commercial'
     name = db.Column(db.String(128), nullable=False)  # computed from AccountMember records
     contact = db.Column(db.String(128))
-    phone = db.Column(db.String(64))  # Legacy single phone field (deprecated, use phones JSON)
-    email = db.Column(db.String(256))  # Legacy single email field (deprecated, use emails JSON)
     phones = db.Column(db.JSON, default=list)  # e.g. [{"type":"mobile","number":"555-1234"}, ...]
     emails = db.Column(db.JSON, default=list)  # e.g. [{"type":"personal","email":"addr@co"}, ...]
-    # Expanded address fields
-    address = db.Column(db.String(512))
+    # Expanded address fields (address1 is now the sole authoritative street-address field —
+    # the legacy single-string `address` column was dropped, see migration 20261016_006)
     address1 = db.Column(db.String(256))
     address2 = db.Column(db.String(256))
     city = db.Column(db.String(128))
@@ -564,8 +562,6 @@ class Account(db.Model):
     do_not_solicit = db.Column(db.Boolean, nullable=False, default=False)
     follow_up_date = db.Column(db.Date, nullable=True)
     estimated_annual_premium = db.Column(db.Numeric(12, 2), nullable=True)
-    # Gates access to the standalone auto policy module during development
-    is_test_auto_account = db.Column(db.Boolean, nullable=False, default=False)
     # Timestamps
     created_at = db.Column(db.Date, default=date.today)
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
@@ -600,7 +596,7 @@ class Account(db.Model):
     def terms(self):
         return self.policies
 
-    # Helper properties for backward compatibility with legacy phone/email access
+    # Helper properties for easy access to the preferred (primary) contact entry
     @property
     def primary_phone(self):
         """Get the primary phone number from phones JSON array"""
@@ -611,8 +607,7 @@ class Account(db.Model):
                 return primary
             # Fallback to first phone
             return self.phones[0].get('number')
-        # Fallback to legacy field if JSON is empty
-        return self.phone
+        return None
     
     @property
     def primary_email(self):
@@ -624,8 +619,7 @@ class Account(db.Model):
                 return primary
             # Fallback to first email
             return self.emails[0].get('email')
-        # Fallback to legacy field if JSON is empty
-        return self.email
+        return None
 
     @staticmethod
     def generate_customer_code():
@@ -648,18 +642,10 @@ class Account(db.Model):
     def __repr__(self):
         return f"<Account {self.name} ({self.customer_code})>"
 
-    # DEPRECATED — legacy 1:1 members relationship via the deprecated
-    # AccountMember.customer_code column. No longer authoritative; use
-    # AccountMemberLink (customer_code -> member_id) for current account/member
-    # associations, since a Member can now be linked to multiple accounts.
-    # No delete-orphan cascade — a Member row must survive account deletion
-    # since it may still be linked elsewhere (FK is ondelete='SET NULL').
-    account_members = db.relationship(
-        'AccountMember',
-        backref='account_link',
-        order_by='AccountMember.is_primary.desc(), AccountMember.created_at',
-        lazy='dynamic',
-    )
+    # Member/account associations now go exclusively through AccountMemberLink
+    # (customer_code -> member_id), since a Member can be linked to multiple
+    # accounts. The old 1:1 `account_members` relationship (via the dropped
+    # AccountMember.customer_code column) has been removed.
 
 
 # Backward-compat alias — remove once all code uses Account directly
@@ -687,28 +673,14 @@ class MemberRelationshipType(db.Model):
 
 class AccountMember(db.Model):
     """
-    A person (or entity) associated with a client account.
-    - member_type='insured'  → personal lines person who can be named on a policy
-    - member_type='contact'  → commercial account contact (owner, accountant, etc.)
-    - member_type='entity'   → the commercial entity itself; stores company_name + address + phones/emails
+    A person (or entity) associated with a client account via AccountMemberLink.
+    member_type ('insured' | 'contact' | 'entity') is scoped PER LINK — the
+    same person can have a different role on different accounts — see
+    AccountMemberLink.member_type and the primary_member_type property below.
     """
     __tablename__ = 'account_members'
 
     id            = db.Column(db.Integer, primary_key=True)
-    # DEPRECATED — kept temporarily for data-safety during the Member/Account
-    # link transition. No longer authoritative or written by new code; a
-    # Member's account associations now live in AccountMemberLink, since the
-    # same Member can be linked to multiple accounts. ondelete='SET NULL'
-    # (not CASCADE) so deleting an account never destroys a Member that may
-    # still be linked to OTHER accounts or referenced by AutoDriver/
-    # PolicyInsured elsewhere.
-    customer_code = db.Column(
-        db.String(6),
-        db.ForeignKey('account.customer_code', ondelete='SET NULL'),
-        nullable=True,
-        index=True,
-    )
-    member_type   = db.Column(db.String(16),  nullable=False)    # DEPRECATED — see AccountMemberLink.member_type
     relationship  = db.Column(db.String(64),  nullable=True)     # FK code from member_relationship_types
     company_name  = db.Column(db.String(128), nullable=True)     # entity members only
     first_name    = db.Column(db.String(64),  nullable=True)     # null for entity members
@@ -736,9 +708,23 @@ class AccountMember(db.Model):
     # historical) still points at them. See delete_member_global().
     policy_drivers     = db.relationship('AutoDriver', back_populates='member')
 
+    @property
+    def primary_member_type(self):
+        """Best overall type across this member's active account links
+        (entity > insured > contact priority, matching the frontend's
+        member-type grouping order), since member_type is scoped per-link —
+        the same person can be 'insured' on their own account and 'contact'
+        on another. Defaults to 'contact' when there's no active link (e.g.
+        a driver-only member)."""
+        active_types = {l.member_type for l in self.account_links if l.end_date is None}
+        for t in ('entity', 'insured', 'contact'):
+            if t in active_types:
+                return t
+        return 'contact'
+
     def __repr__(self):
         label = self.company_name or f"{self.first_name or ''} {self.last_name or ''}".strip()
-        return f"<AccountMember {label} ({self.customer_code}/{self.member_type})>"
+        return f"<AccountMember {label} ({self.id})>"
 
 
 class AccountMemberLink(db.Model):
@@ -910,15 +896,6 @@ class Policy(db.Model):
         "PolicyEvent", backref="policy", foreign_keys="PolicyEvent.policy_id", cascade="all, delete-orphan"
     )
 
-    # One-to-one relationship for auto coverages associated with this policy
-    auto_coverage = db.relationship(
-        "AutoCoverage",
-        uselist=False,
-        backref="policy",
-        foreign_keys="AutoCoverage.policy_id",
-        cascade="all, delete-orphan",
-    )
-
     @property
     def has_commercial_coverage(self):
         """Check if this policy has a v2 CommercialPolicyCoverage record attached"""
@@ -926,14 +903,6 @@ class Policy(db.Model):
         from sqlalchemy import exists
         return db.session.query(
             exists().where(CommercialPolicyCoverage.policy_id == self.id)
-        ).scalar() or False
-
-    @property
-    def has_auto_coverage(self):
-        """Check if this policy has auto coverage attached"""
-        from sqlalchemy import exists
-        return db.session.query(
-            exists().where(AutoCoverage.policy_id == self.id)
         ).scalar() or False
 
     def latest_commission(self):
@@ -1426,27 +1395,6 @@ class CommercialCoverageChangeLog(db.Model):
 
 
 
-
-class AutoCoverage(db.Model):
-    __tablename__ = "auto_coverage"
-
-    id = db.Column(db.Integer, primary_key=True)
-    policy_id = db.Column(
-        db.Integer,
-        db.ForeignKey("policy.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-
-    # vehicles: list of OntarioVehicle objects — coverage limits and endorsements
-    # are genuinely policy-specific so JSON is appropriate here.
-    vehicles     = db.Column(db.JSON, nullable=True)
-    # DEPRECATED columns kept until confirmed empty in production
-    coverages    = db.Column(db.JSON, nullable=True)
-    endorsements = db.Column(db.JSON, nullable=True)
-
-    created_at = db.Column(db.Date, default=date.today)
-    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
 
 # Authentication models
 

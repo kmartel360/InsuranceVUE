@@ -2,7 +2,7 @@
 Client Activity API endpoints.
 Provides CRUD operations for tracking client interactions and activities.
 """
-from flask import jsonify, request, make_response
+from flask import jsonify, request, make_response, abort
 from apifairy import authenticate, body, response, other_responses
 from datetime import datetime, timedelta
 from marshmallow import ValidationError
@@ -12,6 +12,7 @@ from app.utils.filters import apply_filters
 from app.auth import get_current_user
 from . import api_bp
 from .schemas import ClientActivitySchema
+from .utils import apply_activity_visibility, activity_in_scope, account_in_scope
 import models
 
 
@@ -57,6 +58,7 @@ def get_activities():
     
     # Build query with eager loading
     query = models.ClientActivity.query
+    query = apply_activity_visibility(query, get_current_user())
     
     if include_client:
         query = query.options(db.joinedload(models.ClientActivity.client))
@@ -113,6 +115,8 @@ def get_activity(id):
         db.joinedload(models.ClientActivity.created_by),
         db.joinedload(models.ClientActivity.closed_by)
     ).get_or_404(id)
+    if not activity_in_scope(get_current_user(), activity):
+        abort(404)
     return activity
 
 
@@ -134,6 +138,8 @@ def create_activity(activity):
     client = models.Account.query.filter_by(customer_code=activity.client_customer_code).first()
     if not client:
         return jsonify({'error': 'Client not found'}), 404
+    if not account_in_scope(current_user, client):
+        return jsonify({'error': 'Client not found'}), 404
     
     db.session.add(activity)
     db.session.commit()
@@ -148,6 +154,8 @@ def update_activity(id):
     Handles status changes automatically (sets closed_at, closed_by_user_id).
     """
     activity = models.ClientActivity.query.get_or_404(id)
+    if not activity_in_scope(get_current_user(), activity):
+        abort(404)
     data = request.get_json()
     
     # Track status change
@@ -189,6 +197,8 @@ def update_activity(id):
 def delete_activity(id):
     """Delete an activity"""
     activity = models.ClientActivity.query.get_or_404(id)
+    if not activity_in_scope(get_current_user(), activity):
+        abort(404)
     db.session.delete(activity)
     db.session.commit()
     return '', 204
@@ -218,7 +228,8 @@ def bulk_close_activities():
     activities = models.ClientActivity.query.filter(
         models.ClientActivity.id.in_(activity_ids),
         models.ClientActivity.status == 'open'
-    ).all()
+    )
+    activities = apply_activity_visibility(activities, current_user).all()
     
     closed_count = 0
     for activity in activities:
@@ -257,7 +268,8 @@ def bulk_open_activities():
     activities = models.ClientActivity.query.filter(
         models.ClientActivity.id.in_(activity_ids),
         models.ClientActivity.status == 'closed'
-    ).all()
+    )
+    activities = apply_activity_visibility(activities, get_current_user()).all()
     
     opened_count = 0
     for activity in activities:
@@ -293,36 +305,51 @@ def get_activity_statistics():
     
     today = date.today()
     week_from_now = today + timedelta(days=7)
-    
+    current_user = get_current_user()
+
     # Total and open activities
-    total_count = models.ClientActivity.query.count()
-    open_count = models.ClientActivity.query.filter_by(status='open').count()
+    total_count = apply_activity_visibility(models.ClientActivity.query, current_user).count()
+    open_count = apply_activity_visibility(
+        models.ClientActivity.query.filter_by(status='open'), current_user
+    ).count()
     
     # Overdue follow-ups (open activities with past follow_up_date)
-    overdue_count = models.ClientActivity.query.filter(
-        models.ClientActivity.status == 'open',
-        models.ClientActivity.follow_up_date < today
+    overdue_count = apply_activity_visibility(
+        models.ClientActivity.query.filter(
+            models.ClientActivity.status == 'open',
+            models.ClientActivity.follow_up_date < today
+        ),
+        current_user,
     ).count()
     
     # Upcoming follow-ups (next 7 days)
-    upcoming_count = models.ClientActivity.query.filter(
-        models.ClientActivity.status == 'open',
-        models.ClientActivity.follow_up_date >= today,
-        models.ClientActivity.follow_up_date <= week_from_now
+    upcoming_count = apply_activity_visibility(
+        models.ClientActivity.query.filter(
+            models.ClientActivity.status == 'open',
+            models.ClientActivity.follow_up_date >= today,
+            models.ClientActivity.follow_up_date <= week_from_now
+        ),
+        current_user,
     ).count()
     
     # Activities by type
-    type_stats = db.session.query(
-        models.ClientActivity.activity_type,
-        func.count(models.ClientActivity.id).label('count')
+    type_stats = apply_activity_visibility(
+        db.session.query(
+            models.ClientActivity.activity_type,
+            func.count(models.ClientActivity.id).label('count')
+        ),
+        current_user,
     ).group_by(models.ClientActivity.activity_type).all()
     
     # Activities by priority (open only)
-    priority_stats = db.session.query(
-        models.ClientActivity.priority,
-        func.count(models.ClientActivity.id).label('count')
-    ).filter(
-        models.ClientActivity.status == 'open'
+    priority_stats = apply_activity_visibility(
+        db.session.query(
+            models.ClientActivity.priority,
+            func.count(models.ClientActivity.id).label('count')
+        ).filter(
+            models.ClientActivity.status == 'open'
+        ),
+        current_user,
     ).group_by(models.ClientActivity.priority).all()
     
     return jsonify({
@@ -379,6 +406,7 @@ def export_activities_ics():
         db.joinedload(models.ClientActivity.client),
         db.joinedload(models.ClientActivity.policy),
     ).filter(models.ClientActivity.follow_up_date.isnot(None))
+    query = apply_activity_visibility(query, get_current_user())
 
     query = _apply_filters(
         query,

@@ -68,8 +68,9 @@ def list_policies():
 
 @auto_policy_bp.route("/convert-legacy/<int:policy_id>", methods=["POST"])
 def convert_legacy_policy(policy_id):
-    """One-time, on-demand conversion of a legacy AutoCoverage-backed Policy into
-    this module (Phase 6 of design_docs/auto_policy/AUTO_POLICY_MODULE_PLAN.md). Idempotent."""
+    """Ensure a Policy has a linked AutoPolicy stub in this module, creating one
+    on-demand if it doesn't exist yet. Idempotent. (The legacy AutoCoverage
+    JSON-blob table this originally converted from has been fully retired.)"""
     from app.services.auto_policy.legacy_migration_service import convert_legacy_policy as do_convert
     try:
         auto_policy = do_convert(policy_id)
@@ -165,15 +166,6 @@ def update_policy(policy_id):
     p.updated_at = datetime.utcnow()
     db.session.commit()
     return jsonify({"success": True, "data": _serialize_policy(p)})
-
-
-@auto_policy_bp.route("/<int:policy_id>", methods=["DELETE"])
-def delete_policy(policy_id):
-    p = models.AutoPolicy.query.get_or_404(policy_id)
-    p.policy_status = "cancelled"
-    p.updated_at = datetime.utcnow()
-    db.session.commit()
-    return jsonify({"success": True})
 
 
 @auto_policy_bp.route("/<int:policy_id>/bind", methods=["POST"])

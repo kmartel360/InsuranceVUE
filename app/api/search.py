@@ -1,6 +1,8 @@
 from flask import jsonify, request
 from app.extensions import db, limiter
 from . import api_bp
+from .utils import apply_account_visibility
+from app.auth import get_current_user
 import models
 import sqlalchemy as sa
 
@@ -35,19 +37,17 @@ def global_search():
     normalized_phone = sa.func.replace(
         sa.func.replace(
             sa.func.replace(
-                sa.func.replace(models.Account.phone, '-', ''),
+                sa.func.replace(sa.cast(models.Account.phones, sa.Text), '-', ''),
             ' ', ''),
         '(', ''),
     ')', '')
 
     client_rows = (
-        models.Account.query
+        apply_account_visibility(models.Account.query, get_current_user())
         .filter(
             sa.or_(
                 models.Account.name.ilike(search_term),
                 models.Account.customer_code.ilike(search_term),
-                models.Account.phone.ilike(search_term),
-                models.Account.email.ilike(search_term),
                 sa.cast(models.Account.phones, sa.Text).ilike(search_term),
                 sa.cast(models.Account.emails, sa.Text).ilike(search_term),
                 *([normalized_phone.ilike(f'%{digits_only}%')] if len(digits_only) >= 4 else []),
@@ -104,7 +104,7 @@ def global_search():
                 'type': 'client',
                 'customer_code': c.customer_code,
                 'name': c.name,
-                'phone': c.primary_phone if hasattr(c, 'primary_phone') else c.phone,
+                'phone': c.primary_phone,
                 'city': c.city,
                 'province': c.province,
             }

@@ -551,7 +551,7 @@ const emails = computed(() => {
     return entityMember.value.emails;
   }
   if (client.value?.emails?.length) return client.value.emails;
-  if (client.value?.email) return [{ type: "email", email: client.value.email }];
+  if (client.value?.primary_email) return [{ type: "email", email: client.value.primary_email }];
   return [];
 });
 
@@ -580,7 +580,7 @@ const addressStreet = computed(() => {
       entityMember.value.addresses?.find((a) => a.is_primary) ?? entityMember.value.addresses?.[0];
     if (addr?.address1) return [addr.address1, addr.address2].filter(Boolean).join(", ") || null;
   }
-  return [c.address1 ?? c.address, c.address2].filter(Boolean).join(", ") || null;
+  return [c.address1, c.address2].filter(Boolean).join(", ") || null;
 });
 
 // Dialogs

@@ -489,9 +489,6 @@ export const autoCoverageApi = {
   getByPolicy(policyId: number | string) {
     return api.get<AutoCoverage>(`/policies/${policyId}/auto-coverage`);
   },
-  save(policyId: number | string, data: Partial<AutoCoverage>) {
-    return api.post<AutoCoverage>(`/policies/${policyId}/auto-coverage`, data);
-  },
 };
 
 export const commercialCoverageApi = {

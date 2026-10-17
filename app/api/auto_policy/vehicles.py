@@ -86,17 +86,6 @@ def _apply_vehicle_data(v, data):
     v.updated_at = datetime.utcnow()
 
 
-@auto_policy_bp.route("/<int:policy_id>/vehicles", methods=["GET"])
-def list_vehicles(policy_id):
-    models.AutoPolicy.query.get_or_404(policy_id)
-    include_removed = request.args.get("include_removed") == "true"
-    q = models.AutoVehicle.query.filter_by(auto_policy_id=policy_id)
-    if not include_removed:
-        q = q.filter_by(removed_date=None)
-    vehicles = q.all()
-    return jsonify({"success": True, "data": [_serialize_vehicle(v) for v in vehicles]})
-
-
 @auto_policy_bp.route("/<int:policy_id>/vehicles", methods=["POST"])
 def add_vehicle(policy_id):
     models.AutoPolicy.query.get_or_404(policy_id)
@@ -132,25 +121,6 @@ def add_vehicle(policy_id):
 
     db.session.commit()
     return jsonify({"success": True, "data": _serialize_vehicle(v)}), 201
-
-
-@auto_policy_bp.route("/<int:policy_id>/vehicles/<int:vehicle_id>", methods=["PUT"])
-def update_vehicle(policy_id, vehicle_id):
-    v = models.AutoVehicle.query.filter_by(id=vehicle_id, auto_policy_id=policy_id).first_or_404()
-    data = request.get_json() or {}
-    _apply_vehicle_data(v, data)
-    db.session.commit()
-    return jsonify({"success": True, "data": _serialize_vehicle(v)})
-
-
-@auto_policy_bp.route("/<int:policy_id>/vehicles/<int:vehicle_id>", methods=["DELETE"])
-def remove_vehicle(policy_id, vehicle_id):
-    v = models.AutoVehicle.query.filter_by(id=vehicle_id, auto_policy_id=policy_id).first_or_404()
-    data = request.get_json() or {}
-    v.removed_date = date.fromisoformat(data["removed_date"]) if data.get("removed_date") else date.today()
-    v.updated_at = datetime.utcnow()
-    db.session.commit()
-    return jsonify({"success": True})
 
 
 @auto_policy_bp.route("/<int:policy_id>/vehicles/<int:vehicle_id>/coverages", methods=["PUT"])

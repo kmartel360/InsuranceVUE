@@ -56,6 +56,7 @@ from app.utils.audit import get_operator
 from app.utils.email_renderer import render_email_template
 from models import (
     AccountMember,
+    AccountMemberLink,
     Client,
     ClientQuote,
     DocumentTemplate,
@@ -919,8 +920,10 @@ def run_daily_automations_core() -> dict:
 
             rows = (
                 db.session.query(AccountMember, Client)
-                .join(Client, AccountMember.customer_code == Client.customer_code)
+                .join(AccountMemberLink, AccountMemberLink.member_id == AccountMember.id)
+                .join(Client, AccountMemberLink.customer_code == Client.customer_code)
                 .filter(
+                    AccountMemberLink.end_date.is_(None),
                     AccountMember.dob.isnot(None),
                     db.extract('month', AccountMember.dob) == target_date.month,
                     db.extract('day', AccountMember.dob) == target_date.day,

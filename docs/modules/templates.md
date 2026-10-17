@@ -153,9 +153,8 @@ Resolves database field values at generation time. Uses two strategies:
 | `policy_type` | `LineOfBusiness` | LOB name |
 | `user` | `User` | Writing agent on the policy |
 | `home_coverage` | `HomeCoverage` | Home policy's coverage record |
-| `auto_coverage` | `AutoCoverage` | Auto policy's coverage record |
-| `auto_vehicle_1` … `auto_vehicle_8` | `AutoCoverage` | Fixed vehicle slot — always uses vehicle at index N−1 in the vehicles array |
-| `auto_vehicle_selected_1` … `auto_vehicle_selected_8` | `AutoCoverage` | User-chosen vehicle slot — index resolved from `selected_vehicle_indices[N−1]` at generation time |
+| `auto_vehicle_1` … `auto_vehicle_8` | `AutoVehicle` | Fixed vehicle slot — always uses vehicle at index N−1 in the vehicles array (from the policy's linked `AutoPolicy`) |
+| `auto_vehicle_selected_1` … `auto_vehicle_selected_8` | `AutoVehicle` | User-chosen vehicle slot — index resolved from `selected_vehicle_indices[N−1]` at generation time |
 
 **2. Field catalog** (`app/utils/documents/field_catalog.json`) — for fields inside JSON columns that can't be introspected from the ORM schema:
 

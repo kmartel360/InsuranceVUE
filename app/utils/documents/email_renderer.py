@@ -54,9 +54,9 @@ def render_email_template(template_text, client=None, policy=None, insurance_com
             'name': client.name or '',
             'client_name': client.name or '',  # Alias for backwards compatibility
             'contact': client.contact or '',
-            'phone': client.phone or '',
-            'email': client.email or '',
-            'address': client.address or '',
+            'phone': client.primary_phone or '',
+            'email': client.primary_email or '',
+            'address': client.address1 or '',
             'address1': client.address1 or '',
             'address2': client.address2 or '',
             'city': client.city or '',

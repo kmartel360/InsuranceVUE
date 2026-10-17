@@ -26,8 +26,16 @@ def _get_client(identifier):
         return None
     identifier_text = str(identifier)
     if identifier_text.isdigit() and len(identifier_text) == 6:
-        return models.Account.query.get(identifier_text)
-    return models.Account.query.filter_by(customer_code=identifier_text).first()
+        client = models.Account.query.get(identifier_text)
+    else:
+        client = models.Account.query.filter_by(customer_code=identifier_text).first()
+    if client is None:
+        return None
+    from app.auth import get_current_user
+    from .utils import account_in_scope
+    if not account_in_scope(get_current_user(), client):
+        return None
+    return client
 
 
 def _assigned_user_name(client):
@@ -54,7 +62,7 @@ def _serialize_client_for_prospect_payload(client):
         'display_name': client.name or '(No name)',
         'phones': client.phones or [],
         'emails': client.emails or [],
-        'address': client.address,
+        'address': client.address1,
         'city': client.city,
         'province': client.province,
         'postal_code': client.postal_code,
@@ -91,7 +99,11 @@ def _serialize_client_quote(quote):
 def list_prospects():
     """List prospects backed by Client rows where is_prospect = true."""
     try:
-        q = models.Account.query.filter(models.Account.is_prospect.is_(True))
+        from app.auth import get_current_user
+        from .utils import apply_account_visibility
+        q = apply_account_visibility(
+            models.Account.query.filter(models.Account.is_prospect.is_(True)), get_current_user()
+        )
 
         status = request.args.get('status')
         if status:
@@ -120,7 +132,7 @@ def list_prospects():
                 db.or_(
                     models.Account.name.ilike(like),
                     models.Account.contact.ilike(like),
-                    models.Account.address.ilike(like),
+                    models.Account.address1.ilike(like),
                 )
             )
 
@@ -176,7 +188,7 @@ def create_prospect():
             contact=data.get('contact'),
             phones=data.get('phones') or [],
             emails=data.get('emails') or [],
-            address=data.get('address'),
+            address1=data.get('address'),
             city=data.get('city'),
             province=data.get('province'),
             postal_code=data.get('postal_code'),
@@ -235,7 +247,7 @@ def update_prospect(prospect_id):
         if 'emails' in data:
             client.emails = data['emails'] or []
         if 'address' in data:
-            client.address = data['address']
+            client.address1 = data['address']
         if 'city' in data:
             client.city = data['city']
         if 'province' in data:

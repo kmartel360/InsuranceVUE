@@ -17,9 +17,29 @@ import json
 from datetime import date
 import sqlalchemy as sa
 from app.utils.document_service import DocumentService
+from app.auth import get_current_user
+from .utils import apply_account_visibility, account_in_scope
 
 client_schema = AccountSchema()
 clients_schema = AccountSchema(many=True)
+
+
+def _account_fields_to_include(include_policies=False, include_quotes=False):
+    """Shared field list for AccountSchema(only=...) — keeps list/detail views in sync."""
+    fields = [
+        'customer_code', 'name', 'customer_type', 'contact',
+        'primary_phone', 'primary_email', 'phones', 'emails',
+        'address1', 'address2', 'city', 'province', 'postal_code',
+        'active', 'is_prospect', 'lifecycle_status', 'source', 'prospect_stage',
+        'created_at', 'updated_at', 'version'
+    ]
+    if include_policies:
+        fields.append('policies')
+        fields.extend(['total_premium', 'total_premium_formatted',
+                       'total_commission', 'total_commission_formatted'])
+    if include_quotes:
+        fields.append('quotes')
+    return fields
 
 
 @api_bp.route('/accounts', methods=['GET'])
@@ -58,7 +78,7 @@ def get_clients():
     )
     
     # Build query with optimization
-    clients_q = models.Account.query
+    clients_q = apply_account_visibility(models.Account.query, get_current_user())
     
     if include_policies:
         clients_q = optimize_client_query(clients_q, include_policies=True, include_events=include_events)
@@ -67,12 +87,15 @@ def get_clients():
     clients_q = apply_filters(
         clients_q,
         models.Account,
-        allowed_fields=['name', 'customer_code', 'email', 'phone', 'active', 
-                        'province', 'city', 'customer_type', 'created_at', 'updated_at',
-                        'name', 'customer_code', 'email', 'phone', 'active',
+        allowed_fields=['name', 'customer_code', 'active', 
                         'province', 'city', 'customer_type', 'created_at', 'updated_at',
                         'postal_code']
     )
+    
+    # Default to active-only unless the caller explicitly filtered on 'active'
+    # (deactivated accounts are soft-deleted, not removed — see delete_client()).
+    if 'filter[active]' not in request.args:
+        clients_q = clients_q.filter(models.Account.active == True)
     
     # Apply custom filters
     from datetime import datetime, timedelta
@@ -164,19 +187,7 @@ def get_clients():
     clients_q = apply_sorting(clients_q, models.Account, sort_field, sort_order)
     
     # Build dynamic field list based on includes
-    fields_to_include = [
-        'customer_code', 'name', 'customer_type', 'contact',
-        'phone', 'email', 'phones', 'emails',
-        'address', 'address1', 'address2', 'city', 'province', 'postal_code',
-        'active', 'is_prospect', 'lifecycle_status', 'source', 'prospect_stage',
-        'is_test_auto_account',
-        'created_at', 'updated_at', 'version'
-    ]
-    
-    if include_policies:
-        fields_to_include.append('policies')
-        fields_to_include.extend(['total_premium', 'total_premium_formatted', 
-                                  'total_commission', 'total_commission_formatted'])
+    fields_to_include = _account_fields_to_include(include_policies=include_policies)
     
     if use_pagination:
         # Paginated response
@@ -241,7 +252,10 @@ def search_clients():
     if not query or len(query) < 2:
         return jsonify([])
     
+    current_user = get_current_user()
     search_term = f"%{query}%"
+    # Deactivated accounts are soft-deleted (active=False) and excluded by default.
+    include_inactive = request.args.get('include_inactive', '').lower() in ('1', 'true')
     
     # Search by client name, customer code, phone, or email
     # Note: We select specific columns (excluding JSON fields) to avoid PostgreSQL UNION issues with JSON types
@@ -251,7 +265,7 @@ def search_clients():
     normalized_phone = sa.func.replace(
         sa.func.replace(
             sa.func.replace(
-                sa.func.replace(models.Account.phone, '-', ''),
+                sa.func.replace(sa.cast(models.Account.phones, sa.Text), '-', ''),
             ' ', ''),
         '(', ''),
     ')', '')
@@ -261,9 +275,6 @@ def search_clients():
         models.Account.customer_type,
         models.Account.name,
         models.Account.contact,
-        models.Account.phone,
-        models.Account.email,
-        models.Account.address,
         models.Account.address1,
         models.Account.address2,
         models.Account.city,
@@ -277,15 +288,16 @@ def search_clients():
         db.or_(
             models.Account.name.ilike(search_term),
             models.Account.customer_code.ilike(search_term),
-            models.Account.phone.ilike(search_term),
-            models.Account.email.ilike(search_term),
-            # New JSON fields (phones/emails) - cast to text for broad substring match
+            # JSON fields (phones/emails) - cast to text for broad substring match
             sa.cast(models.Account.phones, sa.Text).ilike(search_term),
             sa.cast(models.Account.emails, sa.Text).ilike(search_term),
             # Digit-normalised phone: allows "5194444444" to match "519-444-4444"
             *([normalized_phone.ilike(f'%{digits_only}%')] if len(digits_only) >= 4 else []),
         )
     )
+    if not include_inactive:
+        clients_q = clients_q.filter(models.Account.active == True)
+    clients_q = apply_account_visibility(clients_q, current_user)
     
     # Also search by policy number
     policy_clients = db.session.query(
@@ -293,9 +305,6 @@ def search_clients():
         models.Account.customer_type,
         models.Account.name,
         models.Account.contact,
-        models.Account.phone,
-        models.Account.email,
-        models.Account.address,
         models.Account.address1,
         models.Account.address2,
         models.Account.city,
@@ -308,6 +317,9 @@ def search_clients():
     ).join(models.Policy).filter(
         models.Policy.policy_number.ilike(search_term)
     ).distinct()
+    if not include_inactive:
+        policy_clients = policy_clients.filter(models.Account.active == True)
+    policy_clients = apply_account_visibility(policy_clients, current_user)
     
     # Combine results - get customer codes from union, then fetch full client objects
     combined_query = clients_q.union(policy_clients).limit(limit)
@@ -333,8 +345,8 @@ def search_clients():
             'customer_code': client.customer_code,
             'customer_type': client.customer_type,
             'name': client.name,
-            'email': client.email,
-            'phone': client.primary_phone or client.phone,
+            'email': client.primary_email,
+            'phone': client.primary_phone,
             'city': client.city,
             'province': client.province,
             'matching_policy': matching_policy
@@ -383,54 +395,23 @@ def get_client(customer_code):
             )
     
     client = query.filter_by(customer_code=customer_code).first_or_404()
+    if not account_in_scope(get_current_user(), client):
+        from flask import abort
+        abort(404)
     
     # Build dynamic field list based on includes
-    fields_to_include = [
-        'customer_code', 'name', 'customer_type', 'contact',
-        'phone', 'email', 'phones', 'emails',
-        'address', 'address1', 'address2', 'city', 'province', 'postal_code',
-        'active', 'is_prospect', 'lifecycle_status', 'source', 'prospect_stage',
-        'is_test_auto_account',
-        'created_at', 'updated_at', 'version'
-    ]
-    
-    if include_policies:
-        fields_to_include.append('policies')
-        fields_to_include.extend(['total_premium', 'total_premium_formatted', 
-                                  'total_commission', 'total_commission_formatted'])
-        
-        # Configure nested policy schema to include/exclude events
-        if include_events:
-            # Events will be included in policies automatically
-            pass
-    
-    if include_quotes:
-        fields_to_include.append('quotes')
+    fields_to_include = _account_fields_to_include(include_policies=include_policies, include_quotes=include_quotes)
     
     # Serialize using schema with dynamic field selection - create instance with 'only' parameter
     schema_instance = AccountSchema(only=fields_to_include)
     return jsonify(schema_instance.dump(client))
 
 
-@api_bp.route('/accounts/<string:customer_code>/toggle-test-auto', methods=['POST'])
-def toggle_test_auto(customer_code):
-    client = models.Account.query.filter_by(customer_code=customer_code).first_or_404()
-    client.is_test_auto_account = not client.is_test_auto_account
-    db.session.commit()
-    return jsonify({'success': True, 'is_test_auto_account': client.is_test_auto_account})
-
-
 @api_bp.route('/accounts/generate-code', methods=['GET'])
 @limiter.limit('120 per hour')
 def generate_customer_code():
     """Generate a unique 6-digit customer code that doesn't already exist."""
-    import random
-    existing = {row[0] for row in db.session.query(models.Account.customer_code).all()}
-    for _ in range(50):
-        code = f'{random.randint(100000, 999999)}'
-        if code not in existing:
-            return jsonify({'success': True, 'data': {'customer_code': code}})
-    return jsonify({'success': False, 'error': 'Could not generate unique code'}), 500
+    return jsonify({'success': True, 'data': {'customer_code': models.Account.generate_customer_code()}})
 
 
 @api_bp.route('/accounts', methods=['POST'])
@@ -456,6 +437,9 @@ def update_client(customer_code):
     Returns 409 Conflict if version mismatch.
     """
     existing_client = models.Account.query.get_or_404(customer_code)
+    if not account_in_scope(get_current_user(), existing_client):
+        from flask import abort
+        abort(404)
     
     # Get and validate request data using the schema
     request_data = request.get_json() or {}
@@ -479,9 +463,9 @@ def update_client(customer_code):
 
     # Track changes for audit (capture old values before update)
     changes = {}
-    for field in ['customer_type', 'name', 'contact', 'phone', 'email',
+    for field in ['customer_type', 'name', 'contact',
                   'phones', 'emails',
-                  'address', 'address1', 'address2', 'city', 'province',
+                  'address1', 'address2', 'city', 'province',
                   'postal_code', 'active']:
         if field in request_data:
             old_value = getattr(existing_client, field)
@@ -546,20 +530,24 @@ def update_client(customer_code):
 @limiter.limit('30 per hour')
 @other_responses({404: 'Client not found', 500: 'Internal server error'})
 def delete_client(customer_code):
-    """Delete a client"""
+    """Deactivate a client (soft delete — sets active=False; does not remove any data)"""
     client = models.Account.query.get_or_404(customer_code)
+    if not account_in_scope(get_current_user(), client):
+        from flask import abort
+        abort(404)
     
-    # Log the deletion
+    # Log the deactivation
     create_audit_log(
         db,
-        operation='delete',
+        operation='deactivate',
         entity_type='client',
         entity_id=customer_code,
-        note=f"Deleted client: {client.name}"
+        note=f"Deactivated client: {client.name}"
     )
     
     try:
-        db.session.delete(client)
+        client.active = False
+        increment_version(client)
         db.session.commit()
     except Exception as e:
         db.session.rollback()
@@ -592,6 +580,9 @@ def create_client_policy(customer_code):
     """
     # Verify client exists
     client = models.Account.query.get_or_404(customer_code)
+    if not account_in_scope(get_current_user(), client):
+        from flask import abort
+        abort(404)
     
     # Get request data
     data = request.get_json()
@@ -615,7 +606,7 @@ def merge_clients(customer_code, other_code):
     Merge one client into another.
     
     POST to /clients/<target_code>/merge/<source_code>
-    - Moves all policies, events, and activities from source to target
+    - Moves all policies, events, activities, and member/contact links from source to target
     - Deletes the source client
     - Logs the merge in audit trail
     
@@ -631,6 +622,10 @@ def merge_clients(customer_code, other_code):
     """
     target = models.Account.query.get_or_404(customer_code)
     other = models.Account.query.get_or_404(other_code)
+    _current_user = get_current_user()
+    if not (account_in_scope(_current_user, target) and account_in_scope(_current_user, other)):
+        from flask import abort
+        abort(404)
     
     # Check for dry_run flag
     dry_run = False
@@ -654,6 +649,25 @@ def merge_clients(customer_code, other_code):
     activities = models.ClientActivity.query.filter_by(client_customer_code=other.customer_code).all()
     activity_ids = [a.id for a in activities]
     
+    # AccountMemberLink rows for the source account. A link is only "moved"
+    # if the target doesn't already have an active link to the same member —
+    # ux_account_member_links_active forbids two active (customer_code, member_id)
+    # rows, so a link that would collide is dropped instead (the member stays
+    # linked to the merged account via the target's own existing link).
+    member_links = models.AccountMemberLink.query.filter_by(customer_code=other.customer_code).all()
+    target_active_member_ids = {
+        link.member_id for link in models.AccountMemberLink.query.filter_by(
+            customer_code=target.customer_code, end_date=None
+        ).all()
+    }
+    member_link_ids_moved = []
+    member_link_ids_duplicate = []
+    for link in member_links:
+        if link.end_date is None and link.member_id in target_active_member_ids:
+            member_link_ids_duplicate.append(link.id)
+        else:
+            member_link_ids_moved.append(link.id)
+    
     preview = {
         'target_customer_code': target.customer_code,
         'target_name': target.name,
@@ -665,6 +679,9 @@ def merge_clients(customer_code, other_code):
         'event_ids_sample': event_ids[:50],
         'activities_count': len(activity_ids),
         'activity_ids_sample': activity_ids[:20],
+        'member_links_count': len(member_links),
+        'member_links_moved_count': len(member_link_ids_moved),
+        'member_links_duplicate_count': len(member_link_ids_duplicate),
     }
     
     # If dry_run, return preview without modifying DB
@@ -704,6 +721,17 @@ def merge_clients(customer_code, other_code):
                 values(client_customer_code=target.customer_code)
             )
         
+        # Re-point AccountMemberLink rows that don't collide with a link the
+        # target already has; duplicates are left pointing at the source and
+        # are cascade-deleted when it's removed below (the member stays
+        # linked via the target's existing active link).
+        if member_link_ids_moved:
+            db.session.execute(
+                db.update(models.AccountMemberLink).
+                where(models.AccountMemberLink.id.in_(member_link_ids_moved)).
+                values(customer_code=target.customer_code)
+            )
+        
         db.session.commit()
         
         # Delete the source client
@@ -718,7 +746,9 @@ def merge_clients(customer_code, other_code):
             affected_records={
                 'policies': policy_ids,
                 'events': event_ids,
-                'activities': activity_ids
+                'activities': activity_ids,
+                'member_links_moved': member_link_ids_moved,
+                'member_links_duplicate': member_link_ids_duplicate,
             },
             note=f"Merged client {other.customer_code} ({other.name}) into {target.customer_code} ({target.name})"
         )
@@ -748,9 +778,6 @@ def change_customer_code(old_customer_code):
     3. Updates the client's primary key
     4. Creates an audit log entry
     
-    Note: AutoCoverage records are not directly updated as they link to Policy via policy_id,
-    not via client_customer_code. The relationship is maintained through the Policy updates.
-    
     POST to /clients/<old_code>/change-code
     
     Request Body:
@@ -772,6 +799,11 @@ def change_customer_code(old_customer_code):
         }
     }
     """
+    from .utils import require_admin
+    err = require_admin()
+    if err:
+        return err
+
     # Get the existing client
     client = models.Account.query.get_or_404(old_customer_code)
     
@@ -868,13 +900,6 @@ def change_customer_code(old_customer_code):
             activity.client_customer_code = new_customer_code
             affected_records['activities'] += 1
         
-        # Update AccountMember foreign keys (deprecated legacy column, kept for
-        # data-safety during the Member/Account link transition — no longer
-        # authoritative, but re-pointed here so it doesn't dangle).
-        account_members = models.AccountMember.query.filter_by(customer_code=old_customer_code).all()
-        for member in account_members:
-            member.customer_code = new_customer_code
-
         # Update AccountMemberLink foreign keys — this IS the authoritative
         # account/member association now. AccountMemberLink.customer_code has
         # ondelete='CASCADE' — if not re-pointed, all links (and the Contacts
@@ -964,6 +989,7 @@ def get_client_financials(customer_code):
         .options(
             db.joinedload(models.PolicyEvent.line_of_business_rel),
             db.joinedload(models.PolicyEvent.insurance_company_rel),
+            db.joinedload(models.PolicyEvent.policy),
         )
         .order_by(models.PolicyEvent.transaction_date.desc().nullslast())
         .all()
@@ -984,10 +1010,20 @@ def get_client_financials(customer_code):
         yearly[yr]['total_commission'] += comm
         yearly[yr]['total_premium'] += prem
         tt = (ev.transaction_type or '').upper()
-        if tt in ('RWL',):
+        if tt == 'RWL':
             yearly[yr]['renewal_commission'] += comm
-        elif tt in ('NBS',):
+        elif tt == 'NBS':
             yearly[yr]['new_biz_commission'] += comm
+        else:
+            # Non-NBS/RWL events (endorsements, reinstatements, cancellations, etc.)
+            # attribute to whichever bucket matches the policy's own origin term,
+            # same fallback used by CommissionCalculator for origin-type resolution.
+            policy = ev.policy
+            origin = (policy.term_type if policy else None) or ('RWL' if policy and policy.is_renewal else 'NBS')
+            if origin == 'RWL':
+                yearly[yr]['renewal_commission'] += comm
+            else:
+                yearly[yr]['new_biz_commission'] += comm
 
     for yr in yearly.values():
         for k in ('new_biz_commission', 'renewal_commission', 'total_commission', 'total_premium'):

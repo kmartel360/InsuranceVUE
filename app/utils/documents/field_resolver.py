@@ -16,7 +16,7 @@ from app.extensions import db
 from models import (
     Client, Policy, AdditionalInterest, InsuranceCompany,
     LineOfBusiness,
-    AutoCoverage, HomePolicyDetail, AccountMember, AccountMemberLink,
+    HomePolicyDetail, AccountMember, AccountMemberLink,
     AutoPolicy, AutoVehicle, AutoDriver,
     CommercialPolicyCoverage, CommercialPolicyCoverageLocation, FormComponent,
     TemplateSection, TemplateSectionComponents, CoverageTemplate,
@@ -487,7 +487,7 @@ def _catalog_field_category(field_name: str) -> str:
 # type can request scope='internal' to see everything.
 _INTERNAL_ONLY_FIELDS: Dict[str, frozenset] = {
     'client': frozenset({
-        '_version', 'is_prospect', 'do_not_solicit', 'is_test_auto_account',
+        '_version', 'is_prospect', 'do_not_solicit',
         'lifecycle_status', 'prospect_stage', 'source', 'follow_up_date',
         'estimated_annual_premium',
     }),
@@ -561,23 +561,19 @@ def _vehicle_row_to_legacy_dict(v) -> dict:
 
 
 def vehicles_for_policy(policy_id: int) -> List[dict]:
-    """Return vehicle dicts in the legacy OntarioVehicle shape for a policy.
-
-    If the policy is linked to a new-module AutoPolicy, the relational
-    AutoVehicle/AutoVehicleCoverage tables are authoritative. Otherwise fall back
-    to the legacy AutoCoverage.vehicles JSON blob.
+    """Return vehicle dicts in the legacy OntarioVehicle shape for a policy, from
+    the relational AutoVehicle/AutoVehicleCoverage tables when the policy is
+    linked to a new-module AutoPolicy. Empty if no AutoPolicy is linked.
     """
     ap = AutoPolicy.query.filter_by(linked_policy_id=policy_id).first()
-    if ap:
-        rows = (
-            ap.vehicles.filter_by(removed_date=None)
-            .order_by(AutoVehicle.id)
-            .all()
-        )
-        return [_vehicle_row_to_legacy_dict(v) for v in rows]
-
-    ac = AutoCoverage.query.filter_by(policy_id=policy_id).first()
-    return (ac.vehicles or []) if ac else []
+    if not ap:
+        return []
+    rows = (
+        ap.vehicles.filter_by(removed_date=None)
+        .order_by(AutoVehicle.id)
+        .all()
+    )
+    return [_vehicle_row_to_legacy_dict(v) for v in rows]
 
 
 def vehicles_for_policy_enriched(policy_id: int) -> List[dict]:
@@ -749,6 +745,17 @@ class FieldResolver:
             if not client_code:
                 raise ValueError("client_code required to resolve client fields")
             query = model.query.filter_by(customer_code=client_code).first()
+            # Backward-compat aliases: existing saved template field mappings may
+            # still reference the legacy scalar phone/email/address column names,
+            # which were dropped from the Account model (see Finding #5,
+            # design_docs/accounts/ACCOUNTS_MODULE_AUDIT.md). Transparently redirect
+            # them to their JSON-array / expanded-field replacements.
+            if query and field_path in ('phone', 'email', 'address'):
+                if field_path == 'phone':
+                    return query.primary_phone or ''
+                if field_path == 'email':
+                    return query.primary_email or ''
+                return query.address1 or ''
             
         elif table_name == 'policy':
             if not policy_id:
@@ -831,7 +838,7 @@ class FieldResolver:
             if field_path == 'mailing_address':
                 if addr:
                     return addr.get('address1') or addr.get('address2') or ''
-                return (client_obj.address1 or client_obj.address or '') if client_obj else ''
+                return (client_obj.address1 or '') if client_obj else ''
             if field_path == 'city':
                 if addr:
                     return addr.get('city', '')

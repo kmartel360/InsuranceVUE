@@ -132,16 +132,6 @@ def driver_drift_for_member(member_id):
     return jsonify({"success": True, "data": drift})
 
 
-@auto_policy_bp.route("/<int:policy_id>/drivers", methods=["GET"])
-def list_drivers(policy_id):
-    models.AutoPolicy.query.get_or_404(policy_id)
-    include_removed = request.args.get("include_removed") == "true"
-    q = models.AutoDriver.query.filter_by(auto_policy_id=policy_id)
-    if not include_removed:
-        q = q.filter_by(removed_date=None)
-    return jsonify({"success": True, "data": [_serialize_driver(d) for d in q.all()]})
-
-
 @auto_policy_bp.route("/<int:policy_id>/drivers", methods=["POST"])
 def add_driver(policy_id):
     models.AutoPolicy.query.get_or_404(policy_id)
@@ -162,21 +152,3 @@ def add_driver(policy_id):
     db.session.add(d)
     db.session.commit()
     return jsonify({"success": True, "data": _serialize_driver(d)}), 201
-
-
-@auto_policy_bp.route("/<int:policy_id>/drivers/<int:driver_id>", methods=["PUT"])
-def update_driver(policy_id, driver_id):
-    d = models.AutoDriver.query.filter_by(id=driver_id, auto_policy_id=policy_id).first_or_404()
-    _apply_driver_data(d, request.get_json() or {})
-    db.session.commit()
-    return jsonify({"success": True, "data": _serialize_driver(d)})
-
-
-@auto_policy_bp.route("/<int:policy_id>/drivers/<int:driver_id>", methods=["DELETE"])
-def remove_driver(policy_id, driver_id):
-    d = models.AutoDriver.query.filter_by(id=driver_id, auto_policy_id=policy_id).first_or_404()
-    data = request.get_json() or {}
-    d.removed_date = date.fromisoformat(data["removed_date"]) if data.get("removed_date") else date.today()
-    d.updated_at = datetime.utcnow()
-    db.session.commit()
-    return jsonify({"success": True})

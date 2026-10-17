@@ -90,10 +90,165 @@ def require_admin():
     user = _get_user()
     if not user:
         return jsonify({'error': 'Authentication required'}), 401
-    is_admin = user.is_admin or any(r.name.lower() == 'admin' for r in user.roles)
-    if not is_admin:
+    if not user_is_admin(user):
         return jsonify({'error': 'Admin access required'}), 403
     return None
+
+
+# ============================================================================
+# ROLE / BRANCH SCOPING HELPERS
+# ============================================================================
+# See design_docs/auth/AUTH_MODULE_AUDIT.md for the RBAC design this implements.
+#
+# Two independent axes:
+# - user_level (agent | branch_manager | corporate | admin) — the data-visibility
+#   hierarchy: how much of the org's data a user can see (branch vs. brokerage vs. all).
+# - Role (many-to-many `roles` table) — named feature-level permission grants
+#   (today only the bootstrap 'admin' role; intended for future one-off grants
+#   like 'commission_admin' that don't fit the user_level hierarchy).
+
+def user_is_admin(user) -> bool:
+    """True if the user has the super-admin flag or the bootstrap 'admin' role."""
+    return bool(user and (user.is_admin or any(r.name.lower() == 'admin' for r in user.roles)))
+
+
+def user_has_role(user, role_name: str) -> bool:
+    """True if user has a named Role (case-insensitive), independent of is_admin."""
+    return bool(user and any(r.name.lower() == role_name.lower() for r in user.roles))
+
+
+def get_account_branch_scope(user) -> set:
+    """
+    Branch IDs a non-admin, non-corporate user may see Account rows for:
+    their own branch_id plus any explicitly granted accessible_branch_ids.
+    """
+    if not user:
+        return set()
+    ids = set(user.accessible_branch_ids) if user.accessible_branch_ids else set()
+    if user.branch_id:
+        ids.add(user.branch_id)
+    return ids
+
+
+def apply_account_visibility(query, user):
+    """
+    Restrict an Account query to what `user` is permitted to see.
+
+    - admin (is_admin / 'admin' role) or can_view_all_clients=True -> unrestricted
+    - user_level == 'corporate' -> all accounts in the user's brokerage (all branches)
+    - everyone else (agent, branch_manager, or unset user_level) -> only accounts in
+      their own branch_id plus any explicitly granted accessible_branch_ids
+    - a user with no branch_id and no accessible_branch_ids sees nothing (fail closed —
+      assign a branch to grant access)
+    """
+    import sqlalchemy as sa
+    import models
+
+    if not user:
+        return query.filter(sa.false())
+    if user_is_admin(user) or user.can_view_all_clients:
+        return query
+    if user.user_level == 'corporate' and user.brokerage_id:
+        return query.filter(models.Account.brokerage_id == user.brokerage_id)
+    branch_ids = get_account_branch_scope(user)
+    if not branch_ids:
+        return query.filter(sa.false())
+    return query.filter(models.Account.branch_id.in_(branch_ids))
+
+
+def account_in_scope(user, account) -> bool:
+    """Single-record equivalent of apply_account_visibility, for get/update/delete/merge routes."""
+    if not user or account is None:
+        return False
+    if user_is_admin(user) or user.can_view_all_clients:
+        return True
+    if user.user_level == 'corporate':
+        return bool(user.brokerage_id) and account.brokerage_id == user.brokerage_id
+    branch_ids = get_account_branch_scope(user)
+    return bool(branch_ids) and account.branch_id in branch_ids
+
+
+def _apply_branch_visibility(query, branch_column, user):
+    """
+    Shared visibility filter for models that carry their own `branch_id` column
+    directly (Policy, PolicyEvent — both set it from the writing agent's branch
+    at creation, independent of the owning Account's branch_id). Unlike Account,
+    these models have no brokerage_id of their own, so the corporate-level check
+    joins through Branch to resolve it.
+    """
+    import sqlalchemy as sa
+    import models
+
+    if not user:
+        return query.filter(sa.false())
+    if user_is_admin(user) or user.can_view_all_clients:
+        return query
+    if user.user_level == 'corporate' and user.brokerage_id:
+        return query.join(models.Branch, models.Branch.id == branch_column).filter(
+            models.Branch.brokerage_id == user.brokerage_id
+        )
+    branch_ids = get_account_branch_scope(user)
+    if not branch_ids:
+        return query.filter(sa.false())
+    return query.filter(branch_column.in_(branch_ids))
+
+
+def _branch_in_scope(user, branch_id, branch_rel) -> bool:
+    """Shared single-record check backing policy_in_scope / policy_event_in_scope."""
+    if not user:
+        return False
+    if user_is_admin(user) or user.can_view_all_clients:
+        return True
+    if user.user_level == 'corporate':
+        return bool(user.brokerage_id) and branch_rel is not None and branch_rel.brokerage_id == user.brokerage_id
+    branch_ids = get_account_branch_scope(user)
+    return bool(branch_ids) and branch_id in branch_ids
+
+
+def apply_policy_visibility(query, user):
+    """Restrict a Policy query using the policy's own branch_id (see
+    app/api/policy.py:_resolve_policy_user_context, which sets it at creation)."""
+    import models
+    return _apply_branch_visibility(query, models.Policy.branch_id, user)
+
+
+def policy_in_scope(user, policy) -> bool:
+    """Single-record equivalent of apply_policy_visibility."""
+    if policy is None:
+        return False
+    return _branch_in_scope(user, policy.branch_id, policy.branch)
+
+
+def apply_policy_event_visibility(query, user):
+    """Restrict a PolicyEvent query using the event's own branch_id."""
+    import models
+    return _apply_branch_visibility(query, models.PolicyEvent.branch_id, user)
+
+
+def policy_event_in_scope(user, event) -> bool:
+    """Single-record equivalent of apply_policy_event_visibility."""
+    if event is None:
+        return False
+    return _branch_in_scope(user, event.branch_id, event.branch_rel)
+
+
+def apply_activity_visibility(query, user):
+    """
+    ClientActivity carries no branch/brokerage ownership of its own — scope via
+    the Account it's attached to (client_customer_code).
+    """
+    import models
+    return apply_account_visibility(
+        query.join(models.Account, models.Account.customer_code == models.ClientActivity.client_customer_code),
+        user,
+    )
+
+
+def activity_in_scope(user, activity) -> bool:
+    """Single-record equivalent of apply_activity_visibility."""
+    if activity is None:
+        return False
+    return account_in_scope(user, activity.client)
 
 
 # ============================================================================
@@ -314,32 +469,57 @@ class ResponseFormatter:
 
 def require_user_level(allowed_levels):
     """
-    Decorator to require specific user levels
-    
+    Decorator to require the current user's `user_level` be in `allowed_levels`.
+    Admins (is_admin / 'admin' role) always pass regardless of user_level.
+
     Args:
-        allowed_levels: List of allowed user levels (e.g., ['admin', 'branch_manager'])
+        allowed_levels: List of allowed user levels (e.g., ['corporate', 'branch_manager'])
     """
     def decorator(f):
         @wraps(f)
         def decorated_function(*args, **kwargs):
-            # TODO: Implement actual authentication check
-            # For now, this is a placeholder
-            # In production, check current_user.user_level against allowed_levels
-            return f(*args, **kwargs)
+            from app.auth import get_current_user as _get_user
+            user = _get_user()
+            if not user:
+                return jsonify({'error': 'Authentication required'}), 401
+            if user_is_admin(user) or user.user_level in allowed_levels:
+                return f(*args, **kwargs)
+            return jsonify({
+                'error': 'Insufficient permissions',
+                'message': f'Requires one of: {", ".join(allowed_levels)}'
+            }), 403
         return decorated_function
     return decorator
 
 
 def require_branch_access(f):
     """
-    Decorator to require branch access for operations
+    Decorator for routes with a `branch_id` URL kwarg — 403s unless the current
+    user may access that branch (admin / can_view_all_clients, corporate user in
+    the same brokerage, or branch_id in the user's own accessible branch set).
     """
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        # TODO: Implement actual branch access check
-        # For now, this is a placeholder
-        # In production, verify user can access the specified branch
-        return f(*args, **kwargs)
+        from app.auth import get_current_user as _get_user
+        import models
+        user = _get_user()
+        if not user:
+            return jsonify({'error': 'Authentication required'}), 401
+        if user_is_admin(user) or user.can_view_all_clients:
+            return f(*args, **kwargs)
+        branch_id = kwargs.get('branch_id')
+        if branch_id is not None:
+            try:
+                branch_id = int(branch_id)
+            except (TypeError, ValueError):
+                return jsonify({'error': 'Invalid branch_id'}), 400
+        if user.user_level == 'corporate':
+            branch = models.Branch.query.get(branch_id) if branch_id is not None else None
+            if branch is not None and user.brokerage_id and branch.brokerage_id == user.brokerage_id:
+                return f(*args, **kwargs)
+        elif branch_id is not None and branch_id in get_account_branch_scope(user):
+            return f(*args, **kwargs)
+        return jsonify({'error': 'Branch access denied'}), 403
     return decorated_function
 
 

@@ -46,7 +46,7 @@ export interface PolicyEvent {
 
 export interface AccountMember {
   id: number;
-  /** @deprecated legacy 1:1 column — use `accounts[]` on search results */
+  /** Customer code of the account this member record was fetched/linked through. */
   customer_code: string;
   member_type: "insured" | "contact" | "entity";
   relationship: string | null;
@@ -58,8 +58,6 @@ export interface AccountMember {
   emails: EmailEntry[];
   addresses: AddressEntry[];
   is_primary: boolean;
-  /** @deprecated always false — no longer set by the backend */
-  is_driver_only: boolean;
   notes: string | null;
   google_contact_id: number | null;
   created_at: string;
@@ -138,6 +136,13 @@ export interface MergeFieldDiff {
   duplicate_value: string | null;
 }
 
+export interface MergeRoleCollision {
+  policy_id: number;
+  policy_number: string | null;
+  duplicate_role: string;
+  survivor_role: string;
+}
+
 export interface MergePreview {
   survivor: AccountMember;
   duplicate: AccountMember;
@@ -146,6 +151,7 @@ export interface MergePreview {
   overlapping_account_codes: string[];
   duplicate_policy_insured_count: number;
   duplicate_policy_driver_count: number;
+  role_collisions: MergeRoleCollision[];
   duplicate_has_auto_profile: boolean;
   survivor_has_auto_profile: boolean;
   duplicate_has_google_contact: boolean;
@@ -262,13 +268,12 @@ export interface Account {
   customer_type: "personal" | "commercial" | null;
   name: string;
   contact: string | null;
-  /** @deprecated prefer phones[] */
-  phone: string | null;
-  /** @deprecated prefer emails[] */
-  email: string | null;
   phones: PhoneEntry[];
   emails: EmailEntry[];
-  address: string | null;
+  /** Computed from `phones[]` (first entry marked `type: "primary"`, else the first entry) */
+  primary_phone: string | null;
+  /** Computed from `emails[]` (first entry marked `type: "primary"`, else the first entry) */
+  primary_email: string | null;
   address1: string | null;
   address2: string | null;
   city: string | null;
@@ -286,7 +291,6 @@ export interface Account {
   do_not_solicit: boolean;
   follow_up_date: string | null;
   estimated_annual_premium: number | null;
-  is_test_auto_account: boolean;
   created_at: string | null;
   updated_at: string | null;
   version: number;
@@ -302,7 +306,7 @@ export type Client = Account;
 
 export interface AccountListItem extends Pick<
   Account,
-  "customer_code" | "customer_type" | "name" | "phone" | "email" | "city" | "province" | "active"
+  "customer_code" | "customer_type" | "name" | "primary_phone" | "primary_email" | "city" | "province" | "active"
 > {}
 
 /** @deprecated renamed to AccountListItem */
@@ -459,13 +463,5 @@ export const accountsApi = {
         data: { policy: Policy; quote_type: "auto" | "home"; premium: number | null };
       }>(`/accounts/${customerCode}/quotes/import`, payload)
       .then((r) => r.data.data);
-  },
-
-  toggleTestAutoAccount(customerCode: string): Promise<{ is_test_auto_account: boolean }> {
-    return api
-      .post<{ success: boolean; is_test_auto_account: boolean }>(
-        `/accounts/${customerCode}/toggle-test-auto`,
-      )
-      .then((r) => r.data);
   },
 };

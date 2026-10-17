@@ -50,8 +50,8 @@ class RoleAdminView(SecureAdminMixin, ModelView):
 
 
 class ClientAdminView(SecureAdminMixin, ModelView):
-    column_list = ('customer_code', 'name', 'email', 'phone', 'active', 'created_at')
-    column_searchable_list = ('customer_code', 'name', 'email', 'phone')
+    column_list = ('customer_code', 'name', 'primary_email', 'primary_phone', 'active', 'created_at')
+    column_searchable_list = ('customer_code', 'name')
     column_filters = ('active',)
     form_excluded_columns = ('policies',)
 

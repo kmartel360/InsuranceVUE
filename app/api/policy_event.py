@@ -1,9 +1,10 @@
-from flask import jsonify, request
+from flask import jsonify, request, abort
 from marshmallow import ValidationError
 from apifairy import authenticate, body, response, other_responses
 from app.extensions import db
 from . import api_bp
 from .schemas import PolicyEventSchema, PolicySchema
+from .utils import apply_policy_event_visibility, policy_event_in_scope, policy_in_scope, account_in_scope
 from app.utils.business.event_handler import PolicyEventHandler
 from app.utils.document_service import DocumentService
 from app.services.policy.policy_event_service import PolicyEventService, PolicyEventError
@@ -31,6 +32,7 @@ def get_policy_events():
     - per_page: limit results (default 100)
     """
     query = models.PolicyEvent.query
+    query = apply_policy_event_visibility(query, get_current_user())
 
     search = request.args.get('search')
     if search:
@@ -55,6 +57,8 @@ def get_policy_events():
 def get_policy_event(id):
     """Get a policy event by ID"""
     event = models.PolicyEvent.query.get_or_404(id)
+    if not policy_event_in_scope(get_current_user(), event):
+        abort(404)
     return event
 
 
@@ -86,6 +90,15 @@ def create_policy_event():
 
     tx_type = (data.get('transaction_type') or '').upper()
     current_user = get_current_user()
+
+    if tx_type == 'NBS':
+        client = models.Account.query.filter_by(customer_code=data.get('client_customer_code')).first()
+        if not client or not account_in_scope(current_user, client):
+            return jsonify({'error': 'Client not found'}), 404
+    else:
+        existing_policy = models.Policy.query.get(data.get('policy_id'))
+        if not existing_policy or not policy_in_scope(current_user, existing_policy):
+            return jsonify({'error': 'Policy not found'}), 404
 
     try:
         if tx_type == 'NBS':
@@ -142,6 +155,8 @@ def create_policy_event():
 def update_policy_event(id):
     """Update a policy event using PolicyEventHandler to rebuild policy state"""
     event = models.PolicyEvent.query.get_or_404(id)
+    if not policy_event_in_scope(get_current_user(), event):
+        abort(404)
     data = request.get_json()
     
     if not data:
@@ -256,6 +271,8 @@ def update_policy_event(id):
 def delete_policy_event(id):
     """Delete a policy event and rebuild policy state. For NBS events, also deletes the policy."""
     event = models.PolicyEvent.query.get_or_404(id)
+    if not policy_event_in_scope(get_current_user(), event):
+        abort(404)
     
     # Get policy info before deleting
     policy_id = event.policy_id

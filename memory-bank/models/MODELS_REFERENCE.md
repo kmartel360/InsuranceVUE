@@ -26,7 +26,6 @@ All models: `models.py` (root). All schemas: `app/api/schemas.py`.
 | `Contact`                    | 942  | `contact`                       |                                         |
 | `InsuranceCompany`           | 957  | `insurance_company`             |                                         |
 | `CommercialCoverage`         | 976  | `commercial_coverage`           | policy_id                               |
-| `AutoCoverage`               | 1008 | `auto_coverage`                 | policy_id                               |
 | `Role`                       | 1038 | `roles`                         |                                         |
 | `User`                       | 1048 | `users`                         | is_admin, branch_id                     |
 | `ClientDocument`             | 1118 | `client_document`               |                                         |
@@ -237,7 +236,6 @@ All models: `models.py` (root). All schemas: `app/api/schemas.py`.
 | `SystemSettingsSchema`        | 659  | `SystemSettings`        |                                                     |
 | `CommercialApplicationSchema` | 676  | `CommercialApplication` |                                                     |
 | `CommercialCoverageSchema`    | 694  | `CommercialCoverage`    |                                                     |
-| `AutoCoverageSchema`          | 873  | `AutoCoverage`          |                                                     |
 | `DocumentCategorySchema`      | 891  | `DocumentCategory`      |                                                     |
 | `DocumentSchema`              | 908  | `Document`              |                                                     |
 | `AuditLogSchema`              | 939  | `AuditLog`              |                                                     |

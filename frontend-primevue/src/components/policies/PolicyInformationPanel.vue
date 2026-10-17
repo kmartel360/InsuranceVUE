@@ -384,7 +384,7 @@ const accountAddressDisplay = computed(() => {
   const a = props.account;
   if (!a) return "—";
   const parts = [
-    a.address1 ?? a.address,
+    a.address1,
     a.address2,
     [a.city, a.province].filter(Boolean).join(", "),
     a.postal_code,

@@ -7,6 +7,8 @@ from datetime import datetime, date
 from decimal import Decimal
 import models
 from app.extensions import db
+from app.auth import get_current_user
+from .utils import apply_account_visibility
 from . import api_bp
 
 
@@ -170,8 +172,8 @@ def get_card_stats():
     from datetime import date
     try:
         # Client counts
-        total_clients = db.session.query(models.Account).count()
-        active_clients = db.session.query(models.Account).filter_by(active=True).count()
+        total_clients = apply_account_visibility(db.session.query(models.Account), get_current_user()).count()
+        active_clients = apply_account_visibility(db.session.query(models.Account), get_current_user()).filter_by(active=True).count()
 
         # Policy counts
         total_policies = db.session.query(models.Policy).count()
@@ -222,7 +224,7 @@ def get_cross_sell_opportunities():
         
         # Join with clients to get full client details
         clients = (
-            db.session.query(models.Account)
+            apply_account_visibility(db.session.query(models.Account), get_current_user())
             .join(policy_counts, models.Account.customer_code == policy_counts.c.client_customer_code)
             .limit(10)
             .all()
@@ -233,8 +235,8 @@ def get_cross_sell_opportunities():
             result.append({
                 'customer_code': client.customer_code,
                 'name': client.name,
-                'email': client.email,
-                'phone': client.phone,
+                'email': client.primary_email,
+                'phone': client.primary_phone,
                 'province': client.province,
                 'policyCount': 1
             })
@@ -275,13 +277,15 @@ def get_vip_clients():
         result = []
         for client_customer_code, premium in vip_clients:
             # Get client details
-            client = models.Account.query.filter_by(customer_code=client_customer_code).first()
+            client = apply_account_visibility(
+                models.Account.query.filter_by(customer_code=client_customer_code), get_current_user()
+            ).first()
             if client:
                 result.append({
                     'customer_code': client.customer_code,
                     'name': client.name,
-                    'email': client.email,
-                    'phone': client.phone,
+                    'email': client.primary_email,
+                    'phone': client.primary_phone,
                     'province': client.province,
                     'totalPremium': float(premium) if premium else 0
                 })

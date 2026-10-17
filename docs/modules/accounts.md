@@ -8,21 +8,21 @@ An "Account" is the top-level customer record — a household, business, or indi
 
 **DB table:** `account`  
 **ORM class:** `models.Account` (alias `models.Client` kept for backward compat)  
-**Primary key:** `customer_code` (e.g. `SMI-001`)
+**Primary key:** `customer_code` (6-digit numeric string, e.g. `123456`)
 
 Key columns:
 
 | Column | Type | Notes |
 |---|---|---|
-| `customer_code` | `VARCHAR PK` | Human-readable identifier, brokerage-assigned |
+| `customer_code` | `VARCHAR(6) PK` | Human-readable identifier, brokerage-assigned, exactly 6 digits |
 | `customer_type` | `VARCHAR` | `personal` \| `commercial` \| `prospect` |
-| `first_name`, `last_name`, `company_name` | `VARCHAR` | Auto-synced from primary member |
-| `address`, `city`, `province`, `postal_code` | `VARCHAR` | Auto-synced from primary member |
+| `name` | `VARCHAR` | Auto-synced from primary member (no separate `first_name`/`last_name`/`company_name` columns on `Account` itself) |
+| `address`, `address1`, `address2`, `city`, `province`, `postal_code` | `VARCHAR` | Auto-synced from primary member |
 | `phones`, `emails` | `JSONB` | Array of `{type, value}` objects |
 | `writing_user_id` | `FK → User` | Assigned broker |
 | `branch_id` | `FK → Branch` | |
 | `referral_id` | `FK → Referral` | |
-| `end_date` | `DATE` | NULL = active; set to mark inactive |
+| `active` | `BOOLEAN` | `True` = active; set `False` to mark inactive (there is no `end_date` column) |
 | `version` | `INTEGER` | Optimistic locking — always pass current version on PUT |
 
 Related models: `Policy`, `AccountMemberLink`, `Document`, `ClientActivity`, `CommercialApplication`
@@ -42,7 +42,7 @@ Related models: `Policy`, `AccountMemberLink`, `Document`, `ClientActivity`, `Co
 | `GET` | `/accounts/<code>` | Full account detail (includes policies, members) |
 | `POST` | `/accounts` | Create account |
 | `PUT` | `/accounts/<code>` | Update account (requires `version`) |
-| `DELETE` | `/accounts/<code>` | Soft-delete (sets `end_date`) |
+| `DELETE` | `/accounts/<code>` | **Hard delete** (not soft — see `design_docs/accounts/ACCOUNTS_MODULE_AUDIT.md` finding #1); fails with a 500 if the account has any policies, since `Policy.client_customer_code` has no `ondelete` rule |
 | `POST` | `/accounts/<code>/merge/<src>` | Merge `src` account into `code` |
 | `POST` | `/accounts/<code>/change-code` | Rename the customer code |
 | `GET` | `/accounts/<code>/financials` | Premium/commission roll-up totals |
@@ -91,6 +91,6 @@ services/
 
 **Name auto-sync:** When the primary member's name changes, `account.py` calls `_sync_client_name()` and `_sync_client_address()` to keep the account record current.
 
-**Merge:** Two accounts can be merged — policies, members, and documents move to the survivor; the source is soft-deleted.
+**Merge:** Two accounts can be merged — policies, policy events, and activities move to the survivor via bulk SQL update; the source account is then hard-deleted. **Member/contact links (`AccountMemberLink`) are NOT re-pointed** and are lost (cascade-deleted) in the process — see `design_docs/accounts/ACCOUNTS_MODULE_AUDIT.md` finding #2.
 
 **Customer code change:** `POST /accounts/<code>/change-code` renames the code and migrates the document directory on disk.

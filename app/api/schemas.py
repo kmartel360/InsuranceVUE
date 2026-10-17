@@ -21,20 +21,22 @@ class AccountMemberSchema(ma.SQLAlchemySchema):
     """Global Member identity fields (shared across every account/policy this
     member is linked to). Role/relationship/primary-status are now scoped
     per-account on AccountMemberLink — see AccountMemberLinkSchema below.
-    The legacy customer_code/member_type/relationship/is_primary columns
-    still exist on the model for data-safety during the transition, but are
-    dump_only here since they no longer reflect authoritative state for
-    members linked to more than one account. is_driver_only's stored column
-    was dropped — it's now a computed property, see is_driver_only() in
-    account_members.py.
+    The legacy relationship/is_primary columns still exist on the model for
+    data-safety during the transition, but are dump_only here since they no
+    longer reflect authoritative state for members linked to more than one
+    account. `customer_code` and the stored `is_driver_only` column were
+    dropped entirely (see design_docs/members/MEMBERS_MODULE_AUDIT.md
+    findings #3-5); `member_type` is now computed from active
+    AccountMemberLink rows via AccountMember.primary_member_type (entity >
+    insured > contact priority) instead of read from a stale, dual-written
+    column.
     """
     class Meta:
         model = models.AccountMember
         load_instance = True
 
     id            = ma.auto_field(dump_only=True)
-    customer_code = ma.auto_field(dump_only=True)   # deprecated legacy column
-    member_type   = ma.auto_field(dump_only=True)    # deprecated — see AccountMemberLink.member_type
+    member_type   = fields.Method('get_member_type', dump_only=True)
     relationship  = ma.auto_field(dump_only=True)    # deprecated — see AccountMemberLink.relationship
     company_name  = ma.auto_field(validate=validate.Length(max=128))
     first_name    = ma.auto_field(validate=validate.Length(max=64))
@@ -44,14 +46,13 @@ class AccountMemberSchema(ma.SQLAlchemySchema):
     emails        = fields.Raw(load_default=list)
     addresses     = fields.Raw(load_default=list)
     is_primary    = ma.auto_field(dump_only=True)    # deprecated — see AccountMemberLink.is_primary
-    # Obsolete stored column dropped — real "driver only" status is now a
-    # computed property (see is_driver_only() in account_members.py), only
-    # exposed on /members/audit rows. Always False here for backward-compat.
-    is_driver_only = fields.Constant(False, dump_only=True)
     notes         = ma.auto_field()
     google_contact_id = ma.auto_field(dump_only=True)
     created_at    = ma.auto_field(dump_only=True)
     updated_at    = ma.auto_field(dump_only=True)
+
+    def get_member_type(self, obj):
+        return obj.primary_member_type
 
 
 class AccountMemberLinkSchema(ma.SQLAlchemySchema):
@@ -102,7 +103,7 @@ class AccountSchema(ma.SQLAlchemySchema):
     name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
     contact = ma.auto_field()
     
-    # New JSON fields (preferred)
+    # JSON array fields (sole source of truth for phone/email contact info)
     phones = fields.Raw()  # JSON array: [{"type":"primary","number":"555-1234"}]
     emails = fields.Raw()  # JSON array: [{"type":"primary","email":"test@example.com"}]
     
@@ -110,11 +111,6 @@ class AccountSchema(ma.SQLAlchemySchema):
     primary_phone = fields.String(dump_only=True)
     primary_email = fields.String(dump_only=True)
     
-    # Legacy fields (deprecated - keep for backward compatibility during transition)
-    phone = ma.auto_field()
-    email = ma.auto_field()
-    
-    address = ma.auto_field()
     address1 = ma.auto_field()
     address2 = ma.auto_field()
     city = ma.auto_field()
@@ -130,7 +126,6 @@ class AccountSchema(ma.SQLAlchemySchema):
     do_not_solicit = ma.auto_field()
     follow_up_date = ma.auto_field()
     estimated_annual_premium = ma.auto_field()
-    is_test_auto_account = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
 
@@ -211,7 +206,6 @@ class PolicySchema(ma.SQLAlchemySchema):
     insurance_company = fields.Method('get_insurance_company', dump_only=True)
     actual_commission = ma.auto_field()
     has_commercial_coverage = fields.Method('get_has_commercial_coverage', dump_only=True)
-    has_auto_coverage = fields.Method('get_has_auto_coverage', dump_only=True)
     lob_coverage_type = fields.Method('get_lob_coverage_type', dump_only=True)
     coverage_template_id = fields.Method('get_coverage_template_id', dump_only=True)
     created_at = ma.auto_field(dump_only=True)
@@ -288,10 +282,6 @@ class PolicySchema(ma.SQLAlchemySchema):
     def get_has_commercial_coverage(self, obj):
         """Check if policy has commercial coverage"""
         return obj.has_commercial_coverage
-    
-    def get_has_auto_coverage(self, obj):
-        """Check if policy has auto coverage"""
-        return obj.has_auto_coverage
 
     def get_lob_coverage_type(self, obj):
         """Return the coverage_type of the policy's line of business ('auto', 'commercial', or None)"""
@@ -966,26 +956,6 @@ class EndorsementSchema(Schema):
     included = fields.Bool(load_default=False)  # Frontend uses 'included' instead of 'active'
     active = fields.Bool(required=False)  # Alternative field name
     details = fields.Dict(required=False)
-
-
-class AutoCoverageSchema(ma.SQLAlchemySchema):
-    """Schema for AutoCoverage model - auto policy coverage details with nested validation"""
-    class Meta:
-        model = models.AutoCoverage
-        load_instance = True
-
-    id = ma.auto_field(dump_only=True)
-    policy_id = ma.auto_field(required=True)
-
-    # Accept raw JSON lists — the underlying columns are JSON, shape is managed by the frontend
-    drivers = fields.List(fields.Raw(), load_default=[], allow_none=True)
-    vehicles = fields.List(fields.Raw(), load_default=[], allow_none=True)
-
-    created_at = ma.auto_field(dump_only=True)
-    updated_at = ma.auto_field(dump_only=True)
-    
-    created_at = ma.auto_field(dump_only=True)
-    updated_at = ma.auto_field(dump_only=True)
 
 
 class DocumentCategorySchema(ma.SQLAlchemySchema):

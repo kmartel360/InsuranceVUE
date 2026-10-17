@@ -38,6 +38,18 @@ that audit happens.
 
 ---
 
+## Resolved findings (2026-10-17 follow-up pass)
+
+Findings #1-#5 were fixed per user direction ("take care of 2-5, if it's dead code clean it up"):
+
+- **#1**: Added `require_admin()` to `create_relationship_type()`, `update_relationship_type()`, `delete_relationship_type()` in `app/api/account_members.py`.
+- **#2**: `merge_preview()` now computes and returns `role_collisions` (per-policy `{policy_id, policy_number, duplicate_role, survivor_role}`); `MergeMemberDialog.vue` renders an explicit warning list when present. `MergePreview` TS type updated with a new `MergeRoleCollision` interface.
+- **#3**: `AccountMember.is_driver_only` — dropped entirely (stored column + schema field + physical DB column via migration `a94c4e2e7017`). The live, correct `/members/audit` computed value is unaffected.
+- **#4**: `AccountMember.member_type` — dropped as a stored column. Replaced with a computed `AccountMember.primary_member_type` property (entity > insured > contact priority across active `AccountMemberLink` rows). `AccountMemberSchema.member_type` now reads this via `fields.Method`. The dead `create_member()` dual-write was removed.
+- **#5**: `AccountMember.customer_code` — dropped as a stored column/FK. Also required removing two previously-unknown live consumers discovered during repo-wide re-verification: a defensive re-pointing block in `account.py`'s `merge_clients()` and `change_customer_code()`, and `Account.account_members` — a dead ORM relationship that depended on the dropped FK. Also fixed a real pre-existing bug in `marketing.py`'s birthday-automation query, which joined on the deprecated column (only ever matching one stale account for a member linked to multiple accounts) — now joins through `AccountMemberLink` instead.
+
+All three columns were physically dropped via migration `a94c4e2e7017_drop_deprecated_account_member_columns.py`. Full backend test suite (34 tests) and frontend type-check pass cleanly after the change.
+
 ## Open findings (need sign-off before fixing)
 
 | # | Severity | Location | Issue |
@@ -60,9 +72,9 @@ that audit happens.
 
 ## Old / dead code identified
 
-- `AccountMember.member_type` column (deprecated, still dual-written — finding #4)
-- `AccountMember.customer_code` legacy FK (deprecated, unread — finding #5)
-- `AccountMember.is_driver_only` stored column (deprecated, hardcoded `False` on read — finding #3)
+- ~~`AccountMember.member_type` column~~ — dropped (finding #4, resolved).
+- ~~`AccountMember.customer_code` legacy FK~~ — dropped (finding #5, resolved).
+- ~~`AccountMember.is_driver_only` stored column~~ — dropped (finding #3, resolved).
 - `clientsApi.ts`'s 9 member-related `.bind()` re-export lines — now that all in-module consumers were migrated to `membersApi` directly (fix F1), these exist solely for `ClientFormDialog.vue` (Accounts module). Once that file is also migrated (in a future Accounts-module pass), these 9 lines can be deleted from `clientsApi.ts` entirely.
 
 ## Where we can make the system better
@@ -82,5 +94,6 @@ that audit happens.
 | Models read (`AccountMember`, `AccountMemberLink`, `MemberRelationshipType`, `PolicyInsured`, `AutoDriver`) | ✅ Done |
 | All 8 members-domain Vue files migrated off `clientsApi` → `membersApi` | ✅ Done (F1) |
 | Stale docs fixed (module docstring, `docs/modules/members.md`) | ✅ Done (F2, F3) |
-| Findings #1-7 | 🟡 Open — needs user sign-off before fixing |
+| Findings #1-5 | ✅ Fixed (2026-10-17) |
+| Findings #6-7 | ℹ️ Info-only, no action needed |
 | Typography-standard compliance spot-check on members pages | 🔲 Not done — defer to Phase 9 (frontend-wide pass already covers this) |
