@@ -182,6 +182,7 @@ class PolicySchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.Policy
         load_instance = True
+        unknown = EXCLUDE
 
     id = ma.auto_field(dump_only=True)
     version = fields.Integer(dump_only=True, attribute='_version')

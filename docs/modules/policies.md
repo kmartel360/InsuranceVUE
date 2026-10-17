@@ -20,7 +20,7 @@ Key columns:
 | `policy_number` | `VARCHAR` | |
 | `line_of_business_id` | `FK → LineOfBusiness` | |
 | `insurance_company_id` | `FK → InsuranceCompany` | |
-| `policy_status` | `VARCHAR` | `quote` \| `active` \| `cancelled` \| `expired` \| `reinstated` |
+| `policy_status` | `VARCHAR` | `pending` (quote) \| `active` \| `cancelled` \| `lapsed` \| `non_renewed` \| `renewed` (superseded by a later term) \| `expired` |
 | `start_date`, `expiry_date` | `DATE` | |
 | `premium` | `NUMERIC` | Original premium |
 | `latest_premium` | `NUMERIC` | Computed from most recent event |

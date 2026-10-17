@@ -32,6 +32,7 @@ from typing import Optional, Tuple
 import models
 from app.extensions import db
 from app.services import ledger_service
+from app.services.commissions.commission_calculator import CommissionCalculationError
 from app.services.policy.policy_event_handler import (  # noqa: F401 — re-exported for backward compat
     PolicyEventHandler,
     create_activity_for_policy_event,
@@ -194,10 +195,13 @@ class PolicyEventService:
             event_data['activity_params'] = data['activity']
 
         handler = PolicyEventHandler()
-        event = handler.create_event(policy=policy, event_data=event_data)
+        try:
+            event = handler.create_event(policy=policy, event_data=event_data)
+        except CommissionCalculationError as ce:
+            raise PolicyEventError(f'Commission calculation failed: {ce}')
 
         # Ledger entries only apply to issued (non-quote) policies.
-        if getattr(policy, 'issued_at', None) is not None:
+        if ledger_service.should_write_ledger_entries(policy, event):
             ledger_service.write_transaction_entries(policy, event)
 
         return policy, event
@@ -244,22 +248,26 @@ class PolicyEventService:
         )
 
         handler = PolicyEventHandler()
-        event = handler.create_event(
-            policy=policy,
-            event_data={
-                'transaction_type': tx_type,
-                'start_date': start_date,
-                'expiry_date': expiry_date,
-                'transaction_date': transaction_date,
-                'premium': data['premium'],          # pass raw — handler coerces to Decimal
-                'commission_rate': data.get('commission_rate'),
-                'commission_agreement_id': data.get('commission_agreement_id'),
-                'statement_month': data['statement_month'],
-                'notes': data.get('notes'),
-                'user_id': current_user.id if current_user else None,
-                'activity_params': data.get('activity'),
-            },
-        )
+        try:
+            event = handler.create_event(
+                policy=policy,
+                event_data={
+                    'transaction_type': tx_type,
+                    'start_date': start_date,
+                    'expiry_date': expiry_date,
+                    'transaction_date': transaction_date,
+                    'premium': data['premium'],          # pass raw — handler coerces to Decimal
+                    'commission_rate': data.get('commission_rate'),
+                    'commission_agreement_id': data.get('commission_agreement_id'),
+                    'statement_month': data['statement_month'],
+                    'notes': data.get('notes'),
+                    'user_id': current_user.id if current_user else None,
+                    'activity_params': data.get('activity'),
+                },
+            )
+        except CommissionCalculationError as ce:
+            raise PolicyEventError(f'Commission calculation failed: {ce}')
 
-        ledger_service.write_transaction_entries(policy, event)
+        if ledger_service.should_write_ledger_entries(policy, event):
+            ledger_service.write_transaction_entries(policy, event)
         return policy, event

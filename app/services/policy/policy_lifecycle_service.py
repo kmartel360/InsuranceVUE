@@ -326,9 +326,22 @@ class PolicyLifecycleService:
 
         action = data['action']
 
-        if action == 'reinstate' and policy.is_active:
+        # A 'renewed' term is an old term superseded by a later renewal — it must
+        # never accept another lifecycle action (reinstating it would create two
+        # simultaneously-active Policy rows sharing the same policy_number).
+        if policy.policy_status == 'renewed':
             raise PolicyLifecycleError(
-                'Policy is not cancelled — cannot reinstate an active policy.'
+                'This policy term has been superseded by a later renewal and no longer accepts actions.'
+            )
+
+        if action == 'reinstate':
+            if policy.is_active:
+                raise PolicyLifecycleError(
+                    'Policy is not cancelled — cannot reinstate an active policy.'
+                )
+        elif not policy.is_active:
+            raise PolicyLifecycleError(
+                f'Cannot {action} a policy that is not currently active (current status: {policy.policy_status}).'
             )
         action_map = {
             'renewal': 'RWL',
@@ -391,11 +404,14 @@ class PolicyLifecycleService:
             )
 
         # All non-renewal actions: attach event to the existing policy
-        event = handler.create_event(policy, event_data)
+        try:
+            event = handler.create_event(policy, event_data)
+        except CommissionCalculationError as ce:
+            raise PolicyLifecycleError(f'Commission calculation failed: {ce}')
         # NRW/LAP carry no premium. A policy_change with premium still unknown also
         # skips ledger entries for now — update_policy_event() writes them once the
         # real premium is confirmed via the edit-transaction flow.
-        if transaction_type not in {'NRW', 'LAP'} and event.premium is not None:
+        if ledger_service.should_write_ledger_entries(policy, event):
             ledger_service.write_transaction_entries(policy, event)
         return policy, event
 
@@ -582,8 +598,12 @@ class PolicyLifecycleService:
             'expiry_date': expiry_date_obj.isoformat() if expiry_date_obj else None,
             'commission_rate': commission_rate,
         }
-        event = handler.create_event(new_policy, rwl_event_data)
-        ledger_service.write_transaction_entries(new_policy, event)
+        try:
+            event = handler.create_event(new_policy, rwl_event_data)
+        except CommissionCalculationError as ce:
+            raise PolicyLifecycleError(f'Commission calculation failed: {ce}')
+        if ledger_service.should_write_ledger_entries(new_policy, event):
+            ledger_service.write_transaction_entries(new_policy, event)
         return new_policy, event
 
     # ── Hard delete ────────────────────────────────────────────────────────

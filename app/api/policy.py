@@ -1,5 +1,5 @@
 import logging
-from flask import jsonify, request, abort
+from flask import jsonify, request
 from apifairy import authenticate, body, response, other_responses
 from app.extensions import db
 from app.utils.pagination import paginate, get_sort_params, apply_sorting
@@ -11,7 +11,7 @@ from app.auth import get_current_user
 from models import UserCommissionAgreement
 from . import api_bp
 from .schemas import PolicySchema, PolicyActionSchema
-from .utils import apply_policy_visibility, policy_in_scope, account_in_scope
+from .utils import apply_policy_visibility, policy_in_scope, account_in_scope, scoped_to
 from marshmallow import ValidationError
 import models
 from datetime import datetime, date
@@ -422,11 +422,9 @@ def get_policies():
 @api_bp.route('/policies/<int:id>', methods=['GET'])
 @response(policy_schema)
 @other_responses({404: 'Policy not found'})
-def get_policy(id):
+@scoped_to(models.Policy, policy_in_scope, target='policy')
+def get_policy(policy):
     """Get a policy by ID"""
-    policy = models.Policy.query.get_or_404(id)
-    if not policy_in_scope(get_current_user(), policy):
-        abort(404)
     return policy
 
 
@@ -486,12 +484,9 @@ def create_policy(policy):
 
 @api_bp.route('/policies/<int:id>', methods=['PUT'])
 @other_responses({404: 'Policy not found', 400: 'Invalid policy data', 500: 'Internal server error'})
-def update_policy(id):
+@scoped_to(models.Policy, policy_in_scope, target='existing_policy')
+def update_policy(existing_policy):
     """Update a policy - allows partial updates"""
-    existing_policy = models.Policy.query.get_or_404(id)
-    if not policy_in_scope(get_current_user(), existing_policy):
-        abort(404)
-    
     data = request.get_json()
     if not data:
         return jsonify({'error': 'No data provided'}), 400
@@ -500,6 +495,18 @@ def update_policy(id):
     errors = policy_schema.validate(data, partial=True)
     if errors:
         return jsonify(errors), 400
+
+    # Check version if provided (optimistic locking)
+    if 'version' in data:
+        try:
+            check_version(existing_policy, data['version'])
+        except VersionMismatchError as e:
+            return jsonify({
+                'error': 'Version conflict',
+                'message': 'Policy was modified by another user',
+                'current_version': e.current_version,
+                'provided_version': e.provided_version,
+            }), 409
 
     # Once a policy is issued, lock commission agreement / company / LOB / dates / premium
     # to preserve ledger integrity. Named insureds, addresses, policy number, and billing
@@ -521,6 +528,8 @@ def update_policy(id):
 
     # Load validated data into the existing instance using Marshmallow
     policy_schema.load(data, instance=existing_policy, partial=True)
+
+    increment_version(existing_policy)
 
     try:
         db.session.commit()
@@ -560,7 +569,8 @@ def update_policy(id):
 
 @api_bp.route('/policies/<int:id>/issue', methods=['POST'])
 @other_responses({404: 'Policy not found', 400: 'Policy already issued or no commission agreement', 500: 'Internal server error'})
-def issue_policy(id):
+@scoped_to(models.Policy, policy_in_scope, target='policy')
+def issue_policy(policy):
     """
     Issue a quoted policy.
 
@@ -568,10 +578,6 @@ def issue_policy(id):
     runs the commission calculator, and writes ledger entries.
     """
     from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
-
-    policy = models.Policy.query.get_or_404(id)
-    if not policy_in_scope(get_current_user(), policy):
-        abort(404)
 
     # Capture pre-issue policy number — needed to rename the on-disk folder if it changes.
     pre_issue_policy_number = policy.policy_number
@@ -621,7 +627,8 @@ def issue_policy(id):
 
 @api_bp.route('/policies/<int:id>/revert-to-quote', methods=['POST'])
 @other_responses({404: 'Policy not found', 400: 'Policy cannot be reverted to a quote', 500: 'Internal server error'})
-def revert_policy_to_quote(id):
+@scoped_to(models.Policy, policy_in_scope, target='policy')
+def revert_policy_to_quote(policy):
     """
     Undo an accidental issue, restoring the policy to quote status.
 
@@ -629,10 +636,6 @@ def revert_policy_to_quote(id):
     calculation and billing ledger entries written at issue time.
     """
     from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
-
-    policy = models.Policy.query.get_or_404(id)
-    if not policy_in_scope(get_current_user(), policy):
-        abort(404)
 
     try:
         PolicyLifecycleService.revert_to_quote(policy)
@@ -656,23 +659,20 @@ def revert_policy_to_quote(id):
 
 @api_bp.route('/policies/<int:id>', methods=['DELETE'])
 @other_responses({404: 'Policy not found'})
-def delete_policy(id):
+@scoped_to(models.Policy, policy_in_scope, target='policy')
+def delete_policy(policy):
     """Delete a policy.
 
     If the deleted policy was the current renewal term, the prior term
     (policy_status='renewed') is reactivated so it isn't orphaned.
     """
-    policy = models.Policy.query.get_or_404(id)
-    if not policy_in_scope(get_current_user(), policy):
-        abort(404)
-
     # Restore the most-recent prior term if this was a renewal
     if policy.policy_number:
         prior_term = (
             models.Policy.query
             .filter(
                 models.Policy.policy_number == policy.policy_number,
-                models.Policy.id != id,
+                models.Policy.id != policy.id,
                 models.Policy.policy_status == 'renewed',
             )
             .order_by(models.Policy.start_date.desc())
@@ -712,11 +712,9 @@ def admin_hard_delete_policy(id):
 
 @api_bp.route('/policies/<int:id>/insureds', methods=['GET'])
 @other_responses({404: 'Policy not found'})
-def get_policy_insureds(id):
+@scoped_to(models.Policy, policy_in_scope, target='policy')
+def get_policy_insureds(policy):
     """Get the named insured member list for a policy."""
-    policy = models.Policy.query.get_or_404(id)
-    if not policy_in_scope(get_current_user(), policy):
-        abort(404)
     rows = models.PolicyInsured.query.filter_by(policy_id=policy.id).all()
     return jsonify({
         'success': True,
@@ -726,11 +724,9 @@ def get_policy_insureds(id):
 
 @api_bp.route('/policies/<int:id>/insureds', methods=['PUT'])
 @other_responses({404: 'Policy not found', 400: 'Invalid request'})
-def update_policy_insureds(id):
+@scoped_to(models.Policy, policy_in_scope, target='policy')
+def update_policy_insureds(policy):
     """Replace the named insured list for a policy (full replace)."""
-    policy = models.Policy.query.get_or_404(id)
-    if not policy_in_scope(get_current_user(), policy):
-        abort(404)
     data = request.get_json() or {}
     member_ids = data.get('member_ids', [])
 
@@ -766,7 +762,8 @@ def update_policy_insureds(id):
 
 @api_bp.route('/policies/<int:id>/actions', methods=['POST'])
 @other_responses({404: 'Policy not found', 400: 'Invalid action or missing required fields', 422: 'Validation error'})
-def perform_policy_action(id):
+@scoped_to(models.Policy, policy_in_scope, target='policy')
+def perform_policy_action(policy):
     """
     Perform an action on a policy (renewal, policy change, cancellation, reinstatement).
 
@@ -781,10 +778,6 @@ def perform_policy_action(id):
     - activity: Optional activity tracking parameters
     """
     from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
-
-    policy = models.Policy.query.get_or_404(id)
-    if not policy_in_scope(get_current_user(), policy):
-        abort(404)
 
     try:
         data = policy_action_schema.load(request.get_json())

@@ -192,7 +192,6 @@ def bind_quote(policy_id):
         branch_id = current_user.branch_id if current_user else None
         writing_user_id = current_user.id if current_user else None
         if not branch_id and current_user:
-            from app.models import UserCommissionAgreement
             uca = models.UserCommissionAgreement.query.filter_by(
                 user_id=current_user.id, is_active=True
             ).order_by(models.UserCommissionAgreement.id.desc()).first()
@@ -235,14 +234,16 @@ def bind_quote(policy_id):
             main_policy.latest_premium = data["premium"]
         db.session.flush()
 
-    # Add named insureds when provided
-    named_insured_ids = data.get("named_insured_ids") or []
-    for mid in named_insured_ids:
-        if not models.PolicyInsured.query.filter_by(policy_id=main_policy.id, member_id=mid).first():
+    # Named insureds: full-replace when the payload includes the key at all, to match
+    # the canonical PUT /policies/<id>/insureds semantics (not add-only).
+    if "named_insured_ids" in data:
+        named_insured_ids = data.get("named_insured_ids") or []
+        models.PolicyInsured.query.filter_by(policy_id=main_policy.id).delete(synchronize_session=False)
+        for mid in named_insured_ids:
             db.session.add(models.PolicyInsured(
                 policy_id=main_policy.id, member_id=mid, role="named_insured"
             ))
-    db.session.flush()
+        db.session.flush()
 
     # Issue the policy (creates NBS event, runs commission)
     from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError

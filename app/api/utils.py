@@ -251,6 +251,41 @@ def activity_in_scope(user, activity) -> bool:
     return account_in_scope(user, activity.client)
 
 
+def scoped_to(model, in_scope_fn, *, param='id', target=None):
+    """Route decorator consolidating the `get_or_404` + `*_in_scope` + `abort(404)`
+    pattern repeated across single-record routes.
+
+    Loads ``model.query.get_or_404(kwargs[param])``, checks
+    ``in_scope_fn(get_current_user(), instance)`` (aborting 404 — not 403 — on
+    failure, so scope is never leaked via status code), then calls the view
+    with the raw lookup kwarg replaced by the loaded instance under ``target``
+    (defaults to ``param``, so ``def get_policy(id):`` just becomes
+    ``def get_policy(id):`` receiving the instance instead of the raw id —
+    pass an explicit ``target=`` to use a different kwarg name instead).
+
+    Example::
+
+        @api_bp.route('/policies/<int:id>', methods=['GET'])
+        @scoped_to(models.Policy, policy_in_scope, target='policy')
+        def get_policy(policy):
+            return policy
+    """
+    from app.auth import get_current_user
+
+    def decorator(view_func):
+        @wraps(view_func)
+        def wrapper(*args, **kwargs):
+            lookup_value = kwargs.pop(param)
+            instance = model.query.get_or_404(lookup_value)
+            if not in_scope_fn(get_current_user(), instance):
+                from flask import abort
+                abort(404)
+            kwargs[target or param] = instance
+            return view_func(*args, **kwargs)
+        return wrapper
+    return decorator
+
+
 # ============================================================================
 # REQUEST VALIDATION UTILITIES (legacy class — prefer Marshmallow schemas)
 # ============================================================================

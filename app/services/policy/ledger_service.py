@@ -57,6 +57,28 @@ def _to_decimal(value) -> Decimal:
     return Decimal(str(value))
 
 
+# Transaction types that never carry a premium impact — ledger entries would
+# be meaningless (zero-amount) noise for these.
+NO_LEDGER_TYPES = {'NRW', 'LAP'}
+
+
+def should_write_ledger_entries(policy, event) -> bool:
+    """Canonical rule for whether a (policy, event) pair should get BillingLedger
+    entries: the policy must be issued (not a quote), the transaction type must
+    carry a premium impact, and the premium itself must be known.
+
+    Used by every PolicyEvent creation entry point so the rule lives in exactly
+    one place instead of being re-derived (inconsistently) at each call site.
+    """
+    if getattr(policy, 'issued_at', None) is None:
+        return False
+    if (getattr(event, 'transaction_type', '') or '').upper() in NO_LEDGER_TYPES:
+        return False
+    if getattr(event, 'premium', None) is None:
+        return False
+    return True
+
+
 def write_transaction_entries(policy, event, created_by: Optional[int] = None) -> List:
     """
     Generate BillingLedger entries for a newly created (or updated) PolicyEvent.

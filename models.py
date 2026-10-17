@@ -8,6 +8,26 @@ from sqlalchemy.orm import validates, backref as sa_backref
 # `db` is provided by `app.extensions` to ensure a single SQLAlchemy instance
 # is shared across the application and models.
 
+
+class VersionedMixin:
+    """Adds an opaque `_version` counter for optimistic locking.
+
+    Exposes it as a plain `version` property/setter so route and schema code
+    never has to touch the underscored column name directly. Mix in via
+    ``class Foo(VersionedMixin, db.Model):`` (mixin first so its column
+    definition is picked up by the declarative metaclass).
+    """
+    _version = db.Column(db.Integer, default=1, nullable=False)
+
+    @property
+    def version(self):
+        return self._version
+
+    @version.setter
+    def version(self, value):
+        self._version = value
+
+
 class LineOfBusiness(db.Model):
     """A line of business (Auto, Home, Commercial, etc.) used to categorise policies."""
     __tablename__ = "policy_type"  # Keep old table name for DB stability
@@ -535,7 +555,7 @@ class EmailTemplate(db.Model):
         }
 
 
-class Account(db.Model):
+class Account(VersionedMixin, db.Model):
     __tablename__ = 'account'
     # Make customer_code the single primary key (exactly 6 digits)
     customer_code = db.Column(db.String(6), primary_key=True, nullable=False)
@@ -565,16 +585,6 @@ class Account(db.Model):
     # Timestamps
     created_at = db.Column(db.Date, default=date.today)
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
-    # Optimistic locking version
-    _version = db.Column(db.Integer, default=1, nullable=False)
-
-    @property
-    def version(self):
-        return self._version
-
-    @version.setter
-    def version(self, value):
-        self._version = value
     # Broker ownership — who manages this client
     brokerage_id    = db.Column(db.Integer, db.ForeignKey('brokerages.id',  ondelete='SET NULL'), nullable=True, index=True)
     branch_id       = db.Column(db.Integer, db.ForeignKey('branches.id',    ondelete='SET NULL'), nullable=True, index=True)
@@ -793,7 +803,7 @@ class AccountMemberLink(db.Model):
         return f"<AccountMemberLink {self.customer_code}/member={self.member_id} ({status})>"
 
 
-class Policy(db.Model):
+class Policy(VersionedMixin, db.Model):
     """Main policy/term model. Represents an insurance policy term."""
     __tablename__ = "policy"
     id = db.Column(db.Integer, primary_key=True)
@@ -831,8 +841,6 @@ class Policy(db.Model):
     issued_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.Date, default=date.today)
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
-    # Optimistic locking version
-    _version = db.Column(db.Integer, default=1, nullable=False)
 
     # Mailing address — when mailing_same_as_account is True the address fields below
     # are left null and the UI resolves the address from the owning Account instead,
@@ -852,14 +860,6 @@ class Policy(db.Model):
     risk_city = db.Column(db.String(128), nullable=True)
     risk_province = db.Column(db.String(64), nullable=True)
     risk_postal_code = db.Column(db.String(32), nullable=True)
-
-    @property
-    def version(self):
-        return self._version
-
-    @version.setter
-    def version(self, value):
-        self._version = value
 
     @property
     def is_issued(self):
@@ -1215,7 +1215,7 @@ class EarningsAdjustment(db.Model):
         return f"<EarningsAdjustment {self.payment_month} {self.amount}>"
 
 
-class CommercialPolicyCoverage(db.Model):
+class CommercialPolicyCoverage(VersionedMixin, db.Model):
     """Standalone v2 commercial coverage record (richer successor to CommercialCoverage).
 
     See COMMERCIAL_COVERAGE_MODULE_PLAN.md — not wired into any production flow yet.
@@ -1273,17 +1273,6 @@ class CommercialPolicyCoverage(db.Model):
 
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-    # Optimistic locking version
-    _version = db.Column(db.Integer, default=1, nullable=False)
-
-    @property
-    def version(self):
-        return self._version
-
-    @version.setter
-    def version(self, value):
-        self._version = value
 
     locations = db.relationship(
         "CommercialPolicyCoverageLocation",

@@ -1,10 +1,10 @@
-from flask import jsonify, request, abort
+from flask import jsonify, request
 from marshmallow import ValidationError
 from apifairy import authenticate, body, response, other_responses
 from app.extensions import db
 from . import api_bp
 from .schemas import PolicyEventSchema, PolicySchema
-from .utils import apply_policy_event_visibility, policy_event_in_scope, policy_in_scope, account_in_scope
+from .utils import apply_policy_event_visibility, policy_event_in_scope, policy_in_scope, account_in_scope, scoped_to
 from app.utils.business.event_handler import PolicyEventHandler
 from app.utils.document_service import DocumentService
 from app.services.policy.policy_event_service import PolicyEventService, PolicyEventError
@@ -54,11 +54,9 @@ def get_policy_events():
 @api_bp.route('/policy-events/<int:id>', methods=['GET'])
 @response(policy_event_schema)
 @other_responses({404: 'Policy event not found'})
-def get_policy_event(id):
+@scoped_to(models.PolicyEvent, policy_event_in_scope, target='event')
+def get_policy_event(event):
     """Get a policy event by ID"""
-    event = models.PolicyEvent.query.get_or_404(id)
-    if not policy_event_in_scope(get_current_user(), event):
-        abort(404)
     return event
 
 
@@ -152,11 +150,9 @@ def create_policy_event():
 
 @api_bp.route('/policy-events/<int:id>', methods=['PUT'])
 @other_responses({404: 'Policy event not found', 400: 'Invalid event data', 500: 'Internal server error'})
-def update_policy_event(id):
+@scoped_to(models.PolicyEvent, policy_event_in_scope, target='event')
+def update_policy_event(event):
     """Update a policy event using PolicyEventHandler to rebuild policy state"""
-    event = models.PolicyEvent.query.get_or_404(id)
-    if not policy_event_in_scope(get_current_user(), event):
-        abort(404)
     data = request.get_json()
     
     if not data:
@@ -268,12 +264,9 @@ def update_policy_event(id):
 
 @api_bp.route('/policy-events/<int:id>', methods=['DELETE'])
 @other_responses({404: 'Policy event not found'})
-def delete_policy_event(id):
+@scoped_to(models.PolicyEvent, policy_event_in_scope, target='event')
+def delete_policy_event(event):
     """Delete a policy event and rebuild policy state. For NBS events, also deletes the policy."""
-    event = models.PolicyEvent.query.get_or_404(id)
-    if not policy_event_in_scope(get_current_user(), event):
-        abort(404)
-    
     # Get policy info before deleting
     policy_id = event.policy_id
     transaction_type = event.transaction_type.upper() if event.transaction_type else ''
@@ -284,7 +277,7 @@ def delete_policy_event(id):
         # Count other events for this policy
         other_events_count = models.PolicyEvent.query.filter(
             models.PolicyEvent.policy_id == policy_id,
-            models.PolicyEvent.id != id
+            models.PolicyEvent.id != event.id
         ).count()
         
         # If there are other events, prevent deletion
@@ -301,7 +294,7 @@ def delete_policy_event(id):
         db.session.commit()
     except Exception as exc:
         db.session.rollback()
-        logger.exception('Failed to delete policy event %s', id)
+        logger.exception('Failed to delete policy event %s', event.id)
         return jsonify({'error': 'Delete failed', 'message': str(exc)}), 500
     
     # Check if policy still exists (it won't if NBS was deleted)
