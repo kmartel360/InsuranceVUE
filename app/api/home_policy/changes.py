@@ -30,7 +30,7 @@ def _serialize_log(log):
 @home_policy_bp.route("/<int:policy_id>/changes/start", methods=["POST"])
 def start_change(policy_id):
     """Return a snapshot of the current policy state — no DB writes."""
-    models.Policy.query.get_or_404(policy_id)
+    models.PolicyTerm.query.get_or_404(policy_id)
     snapshot = HomePolicyStateService.snapshot(policy_id)
     return jsonify({"success": True, "data": snapshot})
 
@@ -38,7 +38,7 @@ def start_change(policy_id):
 @home_policy_bp.route("/<int:policy_id>/changes/commit", methods=["POST"])
 def commit_change(policy_id):
     """Apply after_state, compute diff, persist HomePolicyChangeLog."""
-    models.Policy.query.get_or_404(policy_id)
+    models.PolicyTerm.query.get_or_404(policy_id)
     try:
         data = _commit_schema.load(request.get_json() or {})
     except ValidationError as err:
@@ -61,7 +61,7 @@ def commit_change(policy_id):
 
 @home_policy_bp.route("/<int:policy_id>/changes", methods=["GET"])
 def list_changes(policy_id):
-    models.Policy.query.get_or_404(policy_id)
+    models.PolicyTerm.query.get_or_404(policy_id)
     logs = models.HomePolicyChangeLog.query.filter_by(policy_id=policy_id).order_by(
         models.HomePolicyChangeLog.effective_date.desc(), models.HomePolicyChangeLog.created_at.desc()
     ).all()

@@ -135,7 +135,11 @@ class AccountSchema(ma.SQLAlchemySchema):
     writing_user_id = ma.auto_field()
 
     # Optional nested relationships - only included when explicitly requested via 'only' parameter
-    policies = fields.Nested('PolicySchema', many=True, dump_only=True)
+    # NOTE: 'policies' here is deliberately mapped to the `policy_terms` model
+    # attribute (one row per term) to preserve the existing API contract —
+    # `Account.policies` itself is now the identity-level (one row per
+    # renewal chain) relationship after the Policy/PolicyTerm rename.
+    policies = fields.Nested('PolicySchema', many=True, dump_only=True, attribute='policy_terms')
     account_members = fields.Nested('AccountMemberSchema', many=True, dump_only=True)
     quotes = fields.Nested('ClientQuoteSchema', many=True, dump_only=True)
     
@@ -147,11 +151,11 @@ class AccountSchema(ma.SQLAlchemySchema):
     
     def calculate_total_premium(self, obj):
         """Calculate total premium from active issued policies (excludes quotes)"""
-        if not hasattr(obj, 'policies') or not obj.policies:
+        if not hasattr(obj, 'policy_terms') or not obj.policy_terms:
             return 0.0
         total = sum(
             float(p.latest_premium or p.premium or 0)
-            for p in obj.policies
+            for p in obj.policy_terms
             if p.is_active and p.issued_at is not None
         )
         return round(total, 2)
@@ -163,11 +167,11 @@ class AccountSchema(ma.SQLAlchemySchema):
     
     def calculate_total_commission(self, obj):
         """Calculate total commission from active issued policies (excludes quotes)"""
-        if not hasattr(obj, 'policies') or not obj.policies:
+        if not hasattr(obj, 'policy_terms') or not obj.policy_terms:
             return 0.0
         total = sum(
             float(p.actual_commission or 0)
-            for p in obj.policies
+            for p in obj.policy_terms
             if p.is_active and p.actual_commission and p.issued_at is not None
         )
         return round(total, 2)
@@ -180,7 +184,7 @@ class AccountSchema(ma.SQLAlchemySchema):
 
 class PolicySchema(ma.SQLAlchemySchema):
     class Meta:
-        model = models.Policy
+        model = models.PolicyTerm
         load_instance = True
         unknown = EXCLUDE
 

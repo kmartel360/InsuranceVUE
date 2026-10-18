@@ -166,7 +166,7 @@ class DocumentService(FileStorageService):
         uploaded_by: str | None = None,
     ) -> Document:
         """Validate and persist a client insurance document."""
-        from models import Client, Policy
+        from models import Client, PolicyTerm
 
         original_filename, extension = cls.validate_file(file)
 
@@ -182,7 +182,7 @@ class DocumentService(FileStorageService):
             client_name_part = client.name or client.customer_code
 
         if policy_id:
-            policy = Policy.query.get(policy_id)
+            policy = PolicyTerm.query.get(policy_id)
             policy_number = policy.policy_number if policy else str(policy_id)
 
         file_dir = cls.build_client_directory_path(
@@ -389,7 +389,7 @@ class DocumentService(FileStorageService):
         policy directory.
         """
         import shutil
-        from models import Client, Policy
+        from models import Client, PolicyTerm
 
         document = cls.get_document(document_id)
 
@@ -409,7 +409,7 @@ class DocumentService(FileStorageService):
                 if client else document.client_customer_code
             )
 
-            policy = Policy.query.get(policy_id)
+            policy = PolicyTerm.query.get(policy_id)
             policy_number = policy.policy_number if policy else str(policy_id)
 
             new_dir = cls.build_client_directory_path(

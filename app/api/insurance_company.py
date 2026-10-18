@@ -87,7 +87,7 @@ def delete_insurance_company(id):
     company = models.InsuranceCompany.query.get_or_404(id)
     
     # Check for related policies
-    policy_count = models.Policy.query.filter_by(insurance_company_id=id).count()
+    policy_count = models.PolicyTerm.query.filter_by(insurance_company_id=id).count()
     if policy_count > 0:
         return jsonify({'error': f'Cannot delete company with {policy_count} related policies'}), 409
     

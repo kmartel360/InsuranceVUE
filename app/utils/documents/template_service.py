@@ -645,8 +645,8 @@ class TemplateService:
 
             policy_number = None
             if policy_id:
-                from models import Policy
-                policy = Policy.query.get(policy_id)
+                from models import PolicyTerm
+                policy = PolicyTerm.query.get(policy_id)
                 if policy and policy.policy_number:
                     policy_number = policy.policy_number.replace(' ', '_').replace('/', '_')
 

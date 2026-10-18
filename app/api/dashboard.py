@@ -41,12 +41,12 @@ def get_dashboard_stats():
                 models.PolicyTransaction.statement_month,
                 models.PolicyTransaction.premium,
                 models.PolicyTransaction.actual_commission,
-                models.Policy.term_type,
+                models.PolicyTerm.term_type,
             )
-            .join(models.Policy, models.PolicyTransaction.policy_id == models.Policy.id)
+            .join(models.PolicyTerm, models.PolicyTransaction.policy_id == models.PolicyTerm.id)
             .filter(
                 models.PolicyTransaction.deleted_at.is_(None),
-                models.Policy.issued_at.isnot(None),
+                models.PolicyTerm.issued_at.isnot(None),
                 models.PolicyTransaction.transaction_type.notin_(['NRW', 'LAP']),
             )
         )
@@ -176,8 +176,8 @@ def get_card_stats():
         active_clients = apply_account_visibility(db.session.query(models.Account), get_current_user()).filter_by(active=True).count()
 
         # Policy counts
-        total_policies = db.session.query(models.Policy).count()
-        active_policies = db.session.query(models.Policy).filter_by(is_active=True).count()
+        total_policies = db.session.query(models.PolicyTerm).count()
+        active_policies = db.session.query(models.PolicyTerm).filter_by(is_active=True).count()
 
         # Activity counts
         open_activities = db.session.query(models.ClientActivity).filter_by(status='open').count()
@@ -213,12 +213,12 @@ def get_cross_sell_opportunities():
         # Use a subquery to count policies per client
         policy_counts = (
             db.session.query(
-                models.Policy.client_customer_code,
-                func.count(models.Policy.id).label('policy_count')
+                models.PolicyTerm.client_customer_code,
+                func.count(models.PolicyTerm.id).label('policy_count')
             )
-            .filter(models.Policy.is_active == True)
-            .group_by(models.Policy.client_customer_code)
-            .having(func.count(models.Policy.id) == 1)
+            .filter(models.PolicyTerm.is_active == True)
+            .group_by(models.PolicyTerm.client_customer_code)
+            .having(func.count(models.PolicyTerm.id) == 1)
             .subquery()
         )
         
@@ -262,15 +262,15 @@ def get_vip_clients():
         # Use latest_premium if available, fallback to premium
         vip_clients = (
             db.session.query(
-                models.Policy.client_customer_code,
-                func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).label('total_premium')
+                models.PolicyTerm.client_customer_code,
+                func.sum(func.coalesce(models.PolicyTerm.latest_premium, models.PolicyTerm.premium)).label('total_premium')
             )
             .filter(
-                models.Policy.is_active == True
+                models.PolicyTerm.is_active == True
             )
-            .group_by(models.Policy.client_customer_code)
-            .having(func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)) > 15000)
-            .order_by(func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).desc())
+            .group_by(models.PolicyTerm.client_customer_code)
+            .having(func.sum(func.coalesce(models.PolicyTerm.latest_premium, models.PolicyTerm.premium)) > 15000)
+            .order_by(func.sum(func.coalesce(models.PolicyTerm.latest_premium, models.PolicyTerm.premium)).desc())
             .all()
         )
         

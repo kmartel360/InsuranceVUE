@@ -7,7 +7,7 @@ Schema notes
 ------------
 * ``Client`` uses ``customer_code`` (String(6)) as primary key — not an integer id.
 * ``PolicyTransaction.statement_month`` is String(7) in ``YYYY-MM`` format.
-* ``Policy`` fields: ``latest_premium``, ``is_active``, ``actual_commission``,
+* ``PolicyTerm`` fields: ``latest_premium``, ``is_active``, ``actual_commission``,
   ``events_json``, ``is_renewal``.
 
 Commission system integration
@@ -36,7 +36,7 @@ from decimal import Decimal
 from datetime import date, datetime
 from typing import Dict, List, Optional, Tuple
 
-from models import db, Policy, PolicyTransaction, BillingLedger, StatementItem
+from models import db, PolicyTerm, PolicyTransaction, BillingLedger, StatementItem
 
 logger = logging.getLogger(__name__)
 
@@ -85,11 +85,11 @@ class PolicyEventHandler:
     # Event creation
     # ------------------------------------------------------------------
 
-    def create_event(self, policy: Policy, event_data: Dict) -> PolicyTransaction:
+    def create_event(self, policy: PolicyTerm, event_data: Dict) -> PolicyTransaction:
         """Create a ``PolicyTransaction`` and atomically update policy state.
 
         Args:
-            policy:     ``Policy`` instance to attach the event to.
+            policy:     ``PolicyTerm`` instance to attach the event to.
             event_data: Dict with keys:
 
                 * ``transaction_type`` *(required)* — NBS, RWL, RII, REW, PCH,
@@ -337,7 +337,7 @@ class PolicyEventHandler:
     # State reconstruction
     # ------------------------------------------------------------------
 
-    def rebuild_policy_state(self, policy: Policy) -> None:
+    def rebuild_policy_state(self, policy: PolicyTerm) -> None:
         """Recalculate policy state from all existing events.
 
         Used after bulk imports or data restoration.  Updates:
@@ -361,10 +361,10 @@ class PolicyEventHandler:
             policy.events_json = {}
             policy.is_renewal = self._determine_is_renewal(policy)
             policy.term_type = 'RWL' if policy.is_renewal else 'NBS'
-            newer_term = Policy.query.filter(
-                Policy.policy_identity_id == policy.policy_identity_id,
-                Policy.id != policy.id,
-                Policy.start_date > policy.start_date,
+            newer_term = PolicyTerm.query.filter(
+                PolicyTerm.policy_id == policy.policy_id,
+                PolicyTerm.id != policy.id,
+                PolicyTerm.start_date > policy.start_date,
             ).first()
             if newer_term:
                 policy.is_active = False
@@ -401,10 +401,10 @@ class PolicyEventHandler:
         if not is_active and last_cancel_type:
             policy.policy_status = self.POLICY_STATUS_MAP.get(last_cancel_type, 'cancelled')
         elif is_active:
-            newer_term = Policy.query.filter(
-                Policy.policy_identity_id == policy.policy_identity_id,
-                Policy.id != policy.id,
-                Policy.start_date > policy.start_date,
+            newer_term = PolicyTerm.query.filter(
+                PolicyTerm.policy_id == policy.policy_id,
+                PolicyTerm.id != policy.id,
+                PolicyTerm.start_date > policy.start_date,
             ).first()
             if newer_term:
                 policy.is_active = False
@@ -437,7 +437,7 @@ class PolicyEventHandler:
         * **RWL** — deletes the renewal term and reactivates the prior term.
         * All others — removes the transaction and rebuilds policy state.
         """
-        policy = Policy.query.get(event.policy_id)
+        policy = PolicyTerm.query.get(event.policy_id)
         transaction_type = event.transaction_type.upper()
 
         self._nullify_event_fk_references(event.id)
@@ -454,12 +454,12 @@ class PolicyEventHandler:
         elif transaction_type == 'RWL':
             event_count = PolicyTransaction.query.filter_by(policy_id=policy.id).count()
             if event_count == 1 and policy:
-                previous_policy = Policy.query.filter(
-                    Policy.policy_identity_id == policy.policy_identity_id,
-                    Policy.id != policy.id,
-                    Policy.policy_status == 'renewed',
-                    Policy.start_date < policy.start_date,
-                ).order_by(Policy.start_date.desc()).first()
+                previous_policy = PolicyTerm.query.filter(
+                    PolicyTerm.policy_id == policy.policy_id,
+                    PolicyTerm.id != policy.id,
+                    PolicyTerm.policy_status == 'renewed',
+                    PolicyTerm.start_date < policy.start_date,
+                ).order_by(PolicyTerm.start_date.desc()).first()
                 db.session.delete(event)
                 db.session.delete(policy)
                 db.session.flush()
@@ -506,7 +506,7 @@ class PolicyEventHandler:
 
     def _determine_is_renewal(
         self,
-        policy: Policy,
+        policy: PolicyTerm,
         events: Optional[List[PolicyTransaction]] = None,
     ) -> bool:
         """Return ``True`` if *policy* is a renewal term.
@@ -515,11 +515,11 @@ class PolicyEventHandler:
         1. An earlier term with the same ``policy_number`` exists in the DB.
         2. The first event's ``transaction_type`` is not ``'NBS'``.
         """
-        if policy.policy_identity_id:
-            earlier = Policy.query.filter(
-                Policy.policy_identity_id == policy.policy_identity_id,
-                Policy.id != policy.id,
-                Policy.start_date < policy.start_date,
+        if policy.policy_id:
+            earlier = PolicyTerm.query.filter(
+                PolicyTerm.policy_id == policy.policy_id,
+                PolicyTerm.id != policy.id,
+                PolicyTerm.start_date < policy.start_date,
             ).first()
             if earlier:
                 return True
@@ -538,7 +538,7 @@ class PolicyEventHandler:
 
         return False
 
-    def _sync_identity_current_term(self, policy: Policy) -> None:
+    def _sync_identity_current_term(self, policy: PolicyTerm) -> None:
         """Point this policy's identity at it as the current term and refresh
         the cached display fields (no-op if the policy has no identity yet)."""
         identity = getattr(policy, 'identity', None)
@@ -559,7 +559,7 @@ class PolicyEventHandler:
             policy_event_id=event_id
         ).update({'policy_event_id': None}, synchronize_session=False)
 
-    def _rebuild_events_json(self, policy: Policy) -> None:
+    def _rebuild_events_json(self, policy: PolicyTerm) -> None:
         """Rebuild ``policy.events_json`` cache from all events.
 
         Events are ordered by ``transaction_date`` (nulls last), then
@@ -614,13 +614,13 @@ class PolicyEventHandler:
 # Module-level helpers (also exported via event_handler.py shim)
 # ---------------------------------------------------------------------------
 
-def rebuild_policy_state(policy: Policy) -> None:
+def rebuild_policy_state(policy: PolicyTerm) -> None:
     """Convenience wrapper — calls ``PolicyEventHandler().rebuild_policy_state()``."""
     PolicyEventHandler().rebuild_policy_state(policy)
 
 
 def create_activity_for_policy_event(
-    policy: Policy,
+    policy: PolicyTerm,
     event: PolicyTransaction,
     transaction_type: str,
     activity_params: dict = None,

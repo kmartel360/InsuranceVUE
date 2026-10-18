@@ -94,7 +94,7 @@ def create_policy_event():
         if not client or not account_in_scope(current_user, client):
             return jsonify({'error': 'Client not found'}), 404
     else:
-        existing_policy = models.Policy.query.get(data.get('policy_id'))
+        existing_policy = models.PolicyTerm.query.get(data.get('policy_id'))
         if not existing_policy or not policy_in_scope(current_user, existing_policy):
             return jsonify({'error': 'Policy not found'}), 404
 
@@ -170,14 +170,14 @@ def update_policy_event(event):
         
         # If policy_number was updated, also update it on the parent Policy record
         if policy_number_changed:
-            policy = models.Policy.query.get(event.policy_id)
+            policy = models.PolicyTerm.query.get(event.policy_id)
             if policy:
                 policy.policy_number = event.policy_number
         
         db.session.flush()
 
         # Re-run commission calculator when the event has an agreement tied to it.
-        policy = models.Policy.query.get(event.policy_id)
+        policy = models.PolicyTerm.query.get(event.policy_id)
         _policy_is_issued = getattr(policy, 'issued_at', None) is not None
         if event.commission_agreement_id and _policy_is_issued:
             from app.services.commissions.commission_calculator import CommissionCalculator, CommissionCalculationError
@@ -249,7 +249,7 @@ def delete_policy_event(event):
     # Get policy info before deleting
     policy_id = event.policy_id
     transaction_type = event.transaction_type.upper() if event.transaction_type else ''
-    policy = models.Policy.query.get(policy_id)
+    policy = models.PolicyTerm.query.get(policy_id)
     
     # Check if this is an NBS or RWL event
     if transaction_type in ['NBS', 'RWL']:
@@ -277,7 +277,7 @@ def delete_policy_event(event):
         return jsonify({'error': 'Delete failed', 'message': str(exc)}), 500
     
     # Check if policy still exists (it won't if NBS was deleted)
-    policy_after = models.Policy.query.get(policy_id)
+    policy_after = models.PolicyTerm.query.get(policy_id)
     
     if policy_after:
         # Policy still exists - return updated policy data using schema

@@ -110,11 +110,11 @@ def get_clients():
             today = datetime.now().date()
             
             # Subquery to find clients with policies expiring in the window
-            expiring_policies = db.session.query(models.Policy.client_customer_code).filter(
+            expiring_policies = db.session.query(models.PolicyTerm.client_customer_code).filter(
                 and_(
-                    models.Policy.expiry_date.isnot(None),
-                    models.Policy.expiry_date >= today,
-                    models.Policy.expiry_date <= cutoff_date
+                    models.PolicyTerm.expiry_date.isnot(None),
+                    models.PolicyTerm.expiry_date >= today,
+                    models.PolicyTerm.expiry_date <= cutoff_date
                 )
             ).distinct().subquery()
             
@@ -131,14 +131,14 @@ def get_clients():
             # Subquery to calculate total premium per client
             from sqlalchemy import case
             premium_subquery = db.session.query(
-                models.Policy.client_customer_code,
+                models.PolicyTerm.client_customer_code,
                 func.sum(
                     case(
-                        (models.Policy.latest_premium.isnot(None), models.Policy.latest_premium),
-                        else_=func.coalesce(models.Policy.premium, 0)
+                        (models.PolicyTerm.latest_premium.isnot(None), models.PolicyTerm.latest_premium),
+                        else_=func.coalesce(models.PolicyTerm.premium, 0)
                     )
                 ).label('total_premium')
-            ).group_by(models.Policy.client_customer_code).subquery()
+            ).group_by(models.PolicyTerm.client_customer_code).subquery()
             
             clients_q = clients_q.join(
                 premium_subquery,
@@ -161,12 +161,12 @@ def get_clients():
             )
         )
 
-        has_auto = db.session.query(models.Policy.client_customer_code).filter(
-            models.Policy.line_of_business_id.in_(auto_lob_ids)
+        has_auto = db.session.query(models.PolicyTerm.client_customer_code).filter(
+            models.PolicyTerm.line_of_business_id.in_(auto_lob_ids)
         ).distinct().subquery()
 
-        has_home = db.session.query(models.Policy.client_customer_code).filter(
-            models.Policy.line_of_business_id.in_(home_lob_ids)
+        has_home = db.session.query(models.PolicyTerm.client_customer_code).filter(
+            models.PolicyTerm.line_of_business_id.in_(home_lob_ids)
         ).distinct().subquery()
         
         # Filter: (has auto AND not has home) OR (has home AND not has auto)
@@ -314,8 +314,8 @@ def search_clients():
         models.Account.created_at,
         models.Account.updated_at,
         models.Account._version
-    ).join(models.Policy).filter(
-        models.Policy.policy_number.ilike(search_term)
+    ).join(models.PolicyTerm).filter(
+        models.PolicyTerm.policy_number.ilike(search_term)
     ).distinct()
     if not include_inactive:
         policy_clients = policy_clients.filter(models.Account.active == True)
@@ -384,14 +384,14 @@ def get_client(customer_code):
     if include_policies:
         query = query.options(
             joinedload(models.Account.policies)
-            .joinedload(models.Policy.line_of_business_rel),
+            .joinedload(models.PolicyTerm.line_of_business_rel),
             joinedload(models.Account.policies)
-            .joinedload(models.Policy.insurance_company_rel)
+            .joinedload(models.PolicyTerm.insurance_company_rel)
         )
         if include_events:
             query = query.options(
                 joinedload(models.Account.policies)
-                .joinedload(models.Policy.transactions)
+                .joinedload(models.PolicyTerm.transactions)
             )
     
     client = query.filter_by(customer_code=customer_code).first_or_404()
@@ -640,7 +640,7 @@ def merge_clients(customer_code, other_code):
         pass
     
     # Prepare affected records
-    policies = models.Policy.query.filter_by(client_customer_code=other.customer_code).all()
+    policies = models.PolicyTerm.query.filter_by(client_customer_code=other.customer_code).all()
     policy_ids = [p.id for p in policies]
     
     events = models.PolicyTransaction.query.filter_by(client_customer_code=other.customer_code).all()
@@ -694,8 +694,8 @@ def merge_clients(customer_code, other_code):
         # Update policies
         if policy_ids:
             db.session.execute(
-                db.update(models.Policy).
-                where(models.Policy.id.in_(policy_ids)).
+                db.update(models.PolicyTerm).
+                where(models.PolicyTerm.id.in_(policy_ids)).
                 values(client_customer_code=target.customer_code)
             )
         
@@ -865,7 +865,7 @@ def change_customer_code(old_customer_code):
         
         # Step 2: Now update all foreign keys to point to the new client
         # Update Policy foreign keys
-        policies = models.Policy.query.filter_by(client_customer_code=old_customer_code).all()
+        policies = models.PolicyTerm.query.filter_by(client_customer_code=old_customer_code).all()
         for policy in policies:
             policy.client_customer_code = new_customer_code
             affected_records['policies'] += 1

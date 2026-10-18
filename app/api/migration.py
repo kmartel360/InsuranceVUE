@@ -1103,9 +1103,9 @@ def data_reconciliation():
         if p.expiry_date and p.expiry_date < today and not p.is_active:
             # See if there's a successor term in this identity chain
             successor = None
-            if p.policy_identity_id:
+            if p.policy_id:
                 successor = Policy.query.filter(
-                    Policy.policy_identity_id == p.policy_identity_id,
+                    Policy.policy_id == p.policy_id,
                     Policy.id != p.id,
                     Policy.start_date > p.start_date,
                 ).first()

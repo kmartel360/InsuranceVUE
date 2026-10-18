@@ -3,7 +3,7 @@ Email template API endpoints.
 """
 from flask import Blueprint, request, jsonify
 from app.extensions import db
-from models import EmailTemplate, Client, Policy, InsuranceCompany
+from models import EmailTemplate, Client, PolicyTerm, InsuranceCompany
 from sqlalchemy import inspect
 from app.utils.email_renderer import render_email_template, get_preview_context
 from marshmallow import ValidationError
@@ -245,7 +245,7 @@ def get_available_variables():
     
     # Get fields from all three models
     client_fields = get_model_fields(Client, 'Client')
-    policy_fields = get_model_fields(Policy, 'Policy')
+    policy_fields = get_model_fields(PolicyTerm, 'Policy')
     insurance_company_fields = get_model_fields(InsuranceCompany, 'InsuranceCompany')
     
     return jsonify({
@@ -289,7 +289,7 @@ def preview_template(key):
         client = Client.query.filter_by(customer_code=customer_code).first()
     
     if policy_id:
-        policy = Policy.query.get(policy_id)
+        policy = PolicyTerm.query.get(policy_id)
         if policy and policy.insurance_company_rel:
             insurance_company = policy.insurance_company_rel
     

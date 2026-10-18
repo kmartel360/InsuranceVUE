@@ -13,7 +13,7 @@ import models
 
 def convert_legacy_policy(policy_id: int) -> models.AutoPolicy:
     """Create (or reuse) the AutoPolicy linked to a Policy. Idempotent."""
-    policy = models.Policy.query.get(policy_id)
+    policy = models.PolicyTerm.query.get(policy_id)
     if not policy:
         raise ValueError("Policy not found")
 

@@ -8,7 +8,7 @@ from marshmallow import ValidationError
 from sqlalchemy import or_
 
 from app.extensions import db
-from models import CommissionAllocation, PolicyTransaction, Policy, User, Branch
+from models import CommissionAllocation, PolicyTransaction, PolicyTerm, User, Branch
 from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
 from .schemas import CalculationRequestSchema, RecalculationRequestSchema
 from .utils import register_error_handlers

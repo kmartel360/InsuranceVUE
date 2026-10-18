@@ -59,12 +59,12 @@ def global_search():
 
     # ── Policies ─────────────────────────────────────────────────────────────
     policy_rows = (
-        models.Policy.query
+        models.PolicyTerm.query
         .options(
-            db.joinedload(models.Policy.line_of_business_rel),
-            db.joinedload(models.Policy.insurance_company_rel),
+            db.joinedload(models.PolicyTerm.line_of_business_rel),
+            db.joinedload(models.PolicyTerm.insurance_company_rel),
         )
-        .filter(models.Policy.policy_number.ilike(search_term))
+        .filter(models.PolicyTerm.policy_number.ilike(search_term))
         .limit(3)
         .all()
     )

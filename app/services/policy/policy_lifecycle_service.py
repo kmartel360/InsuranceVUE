@@ -58,10 +58,10 @@ class PolicyLifecycleService:
     @classmethod
     def issue(
         cls,
-        policy: models.Policy,
+        policy: models.PolicyTerm,
         body: dict,
         current_user=None,
-    ) -> models.Policy:
+    ) -> models.PolicyTerm:
         """Issue a quoted policy.
 
         Sets ``issued_at``, syncs the NBS event fields from the current policy
@@ -69,7 +69,7 @@ class PolicyLifecycleService:
         Flushes but does **not** commit.
 
         Args:
-            policy:       The unissued :class:`~models.Policy` instance.
+            policy:       The unissued :class:`~models.PolicyTerm` instance.
             body:         Optional request body dict (transaction_date, statement_month,
                           commission_agreement_id, notes).
             current_user: Authenticated :class:`~models.User`, or ``None``.
@@ -208,7 +208,7 @@ class PolicyLifecycleService:
     # ── Revert to quote ─────────────────────────────────────────────────────
 
     @classmethod
-    def revert_to_quote(cls, policy: models.Policy) -> models.Policy:
+    def revert_to_quote(cls, policy: models.PolicyTerm) -> models.PolicyTerm:
         """Undo an accidental issue, restoring the policy to quote status.
 
         Unlike deleting the NBS event (which deletes the whole Policy, since
@@ -240,9 +240,9 @@ class PolicyLifecycleService:
 
         # Any other term in this identity chain is necessarily a later renewal
         # term — this policy's own event set is NBS-only, so it can't be one itself.
-        if policy.policy_identity_id and models.Policy.query.filter(
-            models.Policy.policy_identity_id == policy.policy_identity_id,
-            models.Policy.id != policy.id,
+        if policy.policy_id and models.PolicyTerm.query.filter(
+            models.PolicyTerm.policy_id == policy.policy_id,
+            models.PolicyTerm.id != policy.id,
         ).first():
             raise PolicyLifecycleError(
                 'This policy has already been renewed — cannot revert to a quote.'
@@ -291,10 +291,10 @@ class PolicyLifecycleService:
     @classmethod
     def perform_action(
         cls,
-        policy: models.Policy,
+        policy: models.PolicyTerm,
         data: dict,
         current_user=None,
-    ) -> Tuple[models.Policy, models.PolicyTransaction]:
+    ) -> Tuple[models.PolicyTerm, models.PolicyTransaction]:
         """Perform a lifecycle action on a policy.
 
         Args:
@@ -409,13 +409,13 @@ class PolicyLifecycleService:
     @classmethod
     def _renew(
         cls,
-        policy: models.Policy,
+        policy: models.PolicyTerm,
         data: dict,
         event_data: dict,
         current_user_id: Optional[int],
         current_user,
         handler: PolicyEventHandler,
-    ) -> Tuple[models.Policy, models.PolicyTransaction]:
+    ) -> Tuple[models.PolicyTerm, models.PolicyTransaction]:
         """Create a new policy term for renewal and attach the RWL event."""
         # PolicySchema imported at module level (top of file) — no inline import needed
 
@@ -488,7 +488,7 @@ class PolicyLifecycleService:
         policy.policy_status = 'renewed'
         db.session.flush()
 
-        models.PolicyIdentity.attach_renewal_term(policy, new_policy)  # adds+flushes new_policy.id too
+        models.Policy.attach_renewal_term(policy, new_policy)  # adds+flushes new_policy.id too
 
         # Copy v2 commercial coverage (+ locations) to new term
         old_coverage_v2 = models.CommercialPolicyCoverage.query.filter_by(policy_id=policy.id).first()
@@ -621,7 +621,7 @@ class PolicyLifecycleService:
         Raises:
             :class:`PolicyLifecycleError`: Policy not found (404) or DB error (500).
         """
-        policy = models.Policy.query.get(policy_id)
+        policy = models.PolicyTerm.query.get(policy_id)
         if not policy:
             raise PolicyLifecycleError(f'Policy {policy_id} not found', status_code=404)
 
@@ -636,15 +636,15 @@ class PolicyLifecycleService:
         # Look for a prior term in the same identity chain marked 'renewed'
         identity = policy.identity
         prior_term = None
-        if policy.policy_identity_id:
+        if policy.policy_id:
             prior_term = (
-                models.Policy.query
+                models.PolicyTerm.query
                 .filter(
-                    models.Policy.policy_identity_id == policy.policy_identity_id,
-                    models.Policy.id != policy_id,
-                    models.Policy.policy_status == 'renewed',
+                    models.PolicyTerm.policy_id == policy.policy_id,
+                    models.PolicyTerm.id != policy_id,
+                    models.PolicyTerm.policy_status == 'renewed',
                 )
-                .order_by(models.Policy.start_date.desc())
+                .order_by(models.PolicyTerm.start_date.desc())
                 .first()
             )
 
@@ -693,9 +693,9 @@ class PolicyLifecycleService:
                         if prior_term.start_date else None
                     ),
                 }
-            elif identity and not models.Policy.query.filter(
-                models.Policy.policy_identity_id == policy.policy_identity_id,
-                models.Policy.id != policy_id,
+            elif identity and not models.PolicyTerm.query.filter(
+                models.PolicyTerm.policy_id == policy.policy_id,
+                models.PolicyTerm.id != policy_id,
             ).first():
                 # No other term left in the chain — the identity is now orphaned.
                 db.session.delete(identity)

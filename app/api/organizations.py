@@ -13,7 +13,7 @@ from datetime import datetime, date
 from decimal import Decimal
 
 from app.extensions import db
-from models import Brokerage, Branch, User, Policy, CommissionStructure, CommissionAllocation, PolicyTransaction, BrokerageBranchAgreement, UserCommissionAgreement
+from models import Brokerage, Branch, User, PolicyTerm, CommissionStructure, CommissionAllocation, PolicyTransaction, BrokerageBranchAgreement, UserCommissionAgreement
 from app.services.validation_helpers import (
     validate_office_code, validate_percentage_range, ValidationError
 )
@@ -450,7 +450,7 @@ def get_branch(branch_id):
         stats = {
             'total_users': branch.users.count(),
             'active_users': branch.users.filter_by(active=True).count(),
-            'total_policies': branch.policies.count()
+            'total_policies': branch.policy_terms.count()
         }
         
         # Calculate monthly premium (current month)
@@ -458,7 +458,7 @@ def get_branch(branch_id):
         current_month = datetime.now().strftime('%Y-%m')
         from models import PolicyTransaction
         monthly_premium = db.session.query(func.sum(PolicyTransaction.premium)).filter(
-            PolicyTransaction.policy_id.in_([p.id for p in branch.policies.all()]),
+            PolicyTransaction.policy_id.in_([p.id for p in branch.policy_terms.all()]),
             PolicyTransaction.statement_month == current_month
         ).scalar() or 0
         
@@ -596,7 +596,7 @@ def delete_branch(branch_id):
             }), 400
 
         # Check if branch has linked policies (Postgres FK is RESTRICT by default)
-        policy_count = Policy.query.filter_by(branch_id=branch_id).count()
+        policy_count = PolicyTerm.query.filter_by(branch_id=branch_id).count()
         if policy_count > 0:
             return jsonify({
                 'success': False,
@@ -658,8 +658,8 @@ def get_branch_performance(branch_id):
         
         # Query policy transactions for this branch in the period
         from models import PolicyTransaction
-        events = db.session.query(PolicyTransaction).join(Policy).filter(
-            Policy.branch_id == branch_id,
+        events = db.session.query(PolicyTransaction).join(PolicyTerm).filter(
+            PolicyTerm.branch_id == branch_id,
             PolicyTransaction.statement_month == period
         ).all()
         tx_ids = [e.id for e in events]

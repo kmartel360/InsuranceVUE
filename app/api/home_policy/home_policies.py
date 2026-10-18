@@ -70,11 +70,11 @@ def _serialize_policy(p):
 @home_policy_bp.route("/<int:policy_id>", methods=["GET"])
 def get_home_policy(policy_id):
     p = (
-        models.Policy.query
+        models.PolicyTerm.query
         .options(
-            db.joinedload(models.Policy.policy_insureds).joinedload(models.PolicyInsured.member),
-            db.joinedload(models.Policy.insurance_company_rel),
-            db.joinedload(models.Policy.line_of_business_rel),
+            db.joinedload(models.PolicyTerm.policy_insureds).joinedload(models.PolicyInsured.member),
+            db.joinedload(models.PolicyTerm.insurance_company_rel),
+            db.joinedload(models.PolicyTerm.line_of_business_rel),
         )
         .get_or_404(policy_id)
     )
@@ -87,7 +87,7 @@ def get_home_policy(policy_id):
 
 @home_policy_bp.route("/<int:policy_id>", methods=["PUT"])
 def upsert_home_policy(policy_id):
-    models.Policy.query.get_or_404(policy_id)
+    models.PolicyTerm.query.get_or_404(policy_id)
     data = request.get_json() or {}
 
     detail = models.HomePolicyDetail.query.filter_by(policy_id=policy_id).first()
@@ -117,9 +117,9 @@ def upsert_home_policy(policy_id):
 @home_policy_bp.route("/<int:policy_id>/bind", methods=["POST"])
 def bind_quote(policy_id):
     """Convert a quote Policy into an active issued policy."""
-    p = models.Policy.query.options(
-        db.joinedload(models.Policy.insurance_company_rel),
-        db.joinedload(models.Policy.line_of_business_rel),
+    p = models.PolicyTerm.query.options(
+        db.joinedload(models.PolicyTerm.insurance_company_rel),
+        db.joinedload(models.PolicyTerm.line_of_business_rel),
     ).get_or_404(policy_id)
 
     if p.issued_at is not None:

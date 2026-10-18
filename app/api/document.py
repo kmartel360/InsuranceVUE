@@ -16,7 +16,7 @@ from .schemas import (
     DocumentUpdateSchema, DocumentReassignSchema, DocumentImportSchema,
     ClientDocumentUploadSchema,
 )
-from models import Document, DocumentCategory, Client, Policy
+from models import Document, DocumentCategory, Client, PolicyTerm
 
 logger = logging.getLogger(__name__)
 
@@ -1297,14 +1297,14 @@ def scan_client_documents(customer_code):
                     logger.debug("Policy folder detected: %s", policy_folder)
                     
                     # First try as policy_number
-                    policy = Policy.query.filter_by(
+                    policy = PolicyTerm.query.filter_by(
                         client_customer_code=customer_code,
                         policy_number=policy_folder
                     ).first()
                     
                     # If not found and it's a digit, try as old policy_id
                     if not policy and policy_folder.isdigit():
-                        policy = Policy.query.get(int(policy_folder))
+                        policy = PolicyTerm.query.get(int(policy_folder))
                     
                     if policy:
                         policy_id = policy.id
@@ -1763,10 +1763,10 @@ def merge_documents():
         client_name = client.name or client.customer_code
         
         # Get policy number if policy_id provided
-        from models import Policy
+        from models import PolicyTerm
         policy_number = None
         if policy_id:
-            policy = Policy.query.get(policy_id)
+            policy = PolicyTerm.query.get(policy_id)
             if policy:
                 policy_number = policy.policy_number
         

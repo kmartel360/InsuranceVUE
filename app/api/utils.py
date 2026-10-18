@@ -209,7 +209,7 @@ def apply_policy_visibility(query, user):
     """Restrict a Policy query using the policy's own branch_id (see
     app/api/policy.py:_resolve_policy_user_context, which sets it at creation)."""
     import models
-    return _apply_branch_visibility(query, models.Policy.branch_id, user)
+    return _apply_branch_visibility(query, models.PolicyTerm.branch_id, user)
 
 
 def policy_in_scope(user, policy) -> bool:
@@ -266,7 +266,7 @@ def scoped_to(model, in_scope_fn, *, param='id', target=None):
     Example::
 
         @api_bp.route('/policies/<int:id>', methods=['GET'])
-        @scoped_to(models.Policy, policy_in_scope, target='policy')
+        @scoped_to(models.PolicyTerm, policy_in_scope, target='policy')
         def get_policy(policy):
             return policy
     """

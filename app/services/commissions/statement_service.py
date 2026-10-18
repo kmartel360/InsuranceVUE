@@ -116,7 +116,7 @@ def auto_match(statement_id: int) -> dict:
     Returns summary dict:
         { 'matched': int, 'unmatched': int, 'discrepancies': int }
     """
-    from models import StatementItem, InsurerStatement, Policy, PolicyTransaction
+    from models import StatementItem, InsurerStatement, PolicyTerm, PolicyTransaction
 
     stmt = InsurerStatement.query.get(statement_id)
     if not stmt:
@@ -131,7 +131,7 @@ def auto_match(statement_id: int) -> dict:
 
     for item in items:
         # Find a policy by number
-        policy = Policy.query.filter_by(
+        policy = PolicyTerm.query.filter_by(
             policy_number=item.raw_policy_number,
             insurance_company_id=stmt.insurance_company_id,
         ).first()

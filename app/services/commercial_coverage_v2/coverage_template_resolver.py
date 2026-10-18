@@ -19,7 +19,7 @@ def resolve_coverage_template(policy_id: int = None, line_of_business_name: str 
     """Return the default CoverageTemplate for a policy/LOB, or None if none configured."""
     lob = None
     if policy_id and not line_of_business_name:
-        policy = models.Policy.query.get(policy_id)
+        policy = models.PolicyTerm.query.get(policy_id)
         if policy and policy.line_of_business_rel:
             lob = policy.line_of_business_rel
             line_of_business_name = lob.name

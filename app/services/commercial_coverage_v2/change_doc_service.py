@@ -46,7 +46,7 @@ class CommercialCoverageChangeDocumentService:
 
         # Resolve insurer name: coverage FK → linked Policy's insurer
         insurer_name = coverage.insurance_company_rel.name if coverage.insurance_company_rel else ""
-        policy = models.Policy.query.get(coverage.policy_id) if coverage.policy_id else None
+        policy = models.PolicyTerm.query.get(coverage.policy_id) if coverage.policy_id else None
         if not insurer_name and policy and policy.insurance_company_rel:
             insurer_name = policy.insurance_company_rel.name or ""
 

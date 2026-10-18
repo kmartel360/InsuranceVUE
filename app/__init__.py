@@ -362,10 +362,10 @@ def create_app(config_object=Config):
             
             # Find all active, *issued* policies with expiry_date in the past.
             # Exclude unissued quotes (issued_at IS NULL) — they have no expiry meaning.
-            expired_policies = app_models.Policy.query.filter(
-                app_models.Policy.is_active == True,
-                app_models.Policy.issued_at != None,
-                app_models.Policy.expiry_date < today
+            expired_policies = app_models.PolicyTerm.query.filter(
+                app_models.PolicyTerm.is_active == True,
+                app_models.PolicyTerm.issued_at != None,
+                app_models.PolicyTerm.expiry_date < today
             ).all()
             
             if not expired_policies:

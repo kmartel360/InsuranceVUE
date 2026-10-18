@@ -107,8 +107,8 @@ class PolicyEventService:
         cls,
         data: dict,
         current_user=None,
-    ) -> Tuple[models.Policy, models.PolicyTransaction]:
-        """Create a new :class:`~models.Policy` and its ``NBS`` transaction.
+    ) -> Tuple[models.PolicyTerm, models.PolicyTransaction]:
+        """Create a new :class:`~models.PolicyTerm` and its ``NBS`` transaction.
 
         Args:
             data:         Validated request payload (dict).
@@ -137,7 +137,7 @@ class PolicyEventService:
                 status_code=404,
             )
 
-        if models.Policy.query.filter_by(policy_number=data['policy_number']).first():
+        if models.PolicyTerm.query.filter_by(policy_number=data['policy_number']).first():
             raise PolicyEventError(
                 f"Policy number {data['policy_number']} already exists"
             )
@@ -180,7 +180,7 @@ class PolicyEventService:
             },
             session=db.session,
         )
-        models.PolicyIdentity.create_for_new_term(policy)  # adds+flushes policy.id too
+        models.Policy.create_for_new_term(policy)  # adds+flushes policy.id too
 
         event_data: dict = {
             'transaction_type': 'NBS',
@@ -213,8 +213,8 @@ class PolicyEventService:
         cls,
         data: dict,
         current_user=None,
-    ) -> Tuple[models.Policy, models.PolicyTransaction]:
-        """Add a non-NBS transaction to an existing :class:`~models.Policy`.
+    ) -> Tuple[models.PolicyTerm, models.PolicyTransaction]:
+        """Add a non-NBS transaction to an existing :class:`~models.PolicyTerm`.
 
         Args:
             data:         Validated request payload (dict).
@@ -232,7 +232,7 @@ class PolicyEventService:
         if 'policy_id' not in data:
             raise PolicyEventError("policy_id required for non-NBS events")
 
-        policy = models.Policy.query.get(data['policy_id'])
+        policy = models.PolicyTerm.query.get(data['policy_id'])
         if not policy:
             raise PolicyEventError(
                 f"Policy {data['policy_id']} not found", status_code=404

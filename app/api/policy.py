@@ -50,7 +50,7 @@ def _build_policy_number(customer_code: str, quote_type: str) -> str:
     base = f"QTE-{quote_type[:3].upper()}-{customer_code}"
     timestamp = datetime.utcnow().strftime('%Y%m%d%H%M%S')
     candidate = f"{base}-{timestamp}"
-    while models.Policy.query.filter_by(policy_number=candidate).first():
+    while models.PolicyTerm.query.filter_by(policy_number=candidate).first():
         candidate = f"{base}-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}-{os.urandom(2).hex()}"
     return candidate
 
@@ -282,7 +282,7 @@ def import_quote(customer_code):
     start_date = _parse_iso_date(data.get('start_date')) or date.today()
     expiry_date = _parse_iso_date(data.get('expiry_date')) or date.today().replace(year=date.today().year + 1)
 
-    policy = models.Policy(
+    policy = models.PolicyTerm(
         client_customer_code=customer_code,
         policy_number=policy_number,
         premium=premium,
@@ -297,7 +297,7 @@ def import_quote(customer_code):
         expiry_date=expiry_date,
     )
 
-    models.PolicyIdentity.create_for_new_term(policy)  # adds+flushes policy.id too
+    models.Policy.create_for_new_term(policy)  # adds+flushes policy.id too
 
     if quote_type == 'auto':
         from app.services.auto_policy.state_service import AutoPolicyStateService
@@ -385,26 +385,26 @@ def get_policies():
     )
     
     # Build query with optimization
-    policies_q = models.Policy.query
+    policies_q = models.PolicyTerm.query
     policies_q = optimize_policy_query(policies_q, include_events=include_events, include_client=include_client)
     policies_q = apply_policy_visibility(policies_q, get_current_user())
     
     # Support simple customer_code parameter for backward compatibility
     customer_code = request.args.get('customer_code')
     if customer_code:
-        policies_q = policies_q.filter(models.Policy.client_customer_code == customer_code)
+        policies_q = policies_q.filter(models.PolicyTerm.client_customer_code == customer_code)
     
     # Apply filters
     policies_q = apply_filters(
         policies_q,
-        models.Policy,
+        models.PolicyTerm,
         allowed_fields=['client_customer_code', 'policy_number', 'line_of_business_id',
                         'start_date', 'expiry_date', 'is_active', 'insurance_company_id',
                         'premium', 'commission_rate', 'statement_month', 'created_at']
     )
     
     # Apply sorting
-    policies_q = apply_sorting(policies_q, models.Policy, sort_field, sort_order)
+    policies_q = apply_sorting(policies_q, models.PolicyTerm, sort_field, sort_order)
     
     if use_pagination:
         pagination_result = paginate(policies_q)
@@ -421,7 +421,7 @@ def get_policies():
 @api_bp.route('/policies/<int:id>', methods=['GET'])
 @response(policy_schema)
 @other_responses({404: 'Policy not found'})
-@scoped_to(models.Policy, policy_in_scope, target='policy')
+@scoped_to(models.PolicyTerm, policy_in_scope, target='policy')
 def get_policy(policy):
     """Get a policy by ID"""
     return policy
@@ -455,7 +455,7 @@ def create_policy(policy):
     # New policies start as quotes (unissued) — mark status clearly so the
     # nightly expiry job and reporting filters can exclude them.
     policy.policy_status = 'pending'
-    models.PolicyIdentity.create_for_new_term(policy)
+    models.Policy.create_for_new_term(policy)
     db.session.commit()
     
     # Create directory structure for the new policy
@@ -483,7 +483,7 @@ def create_policy(policy):
 
 @api_bp.route('/policies/<int:id>', methods=['PUT'])
 @other_responses({404: 'Policy not found', 400: 'Invalid policy data', 500: 'Internal server error'})
-@scoped_to(models.Policy, policy_in_scope, target='existing_policy')
+@scoped_to(models.PolicyTerm, policy_in_scope, target='existing_policy')
 def update_policy(existing_policy):
     """Update a policy - allows partial updates"""
     data = request.get_json()
@@ -573,7 +573,7 @@ def update_policy(existing_policy):
 
 @api_bp.route('/policies/<int:id>/issue', methods=['POST'])
 @other_responses({404: 'Policy not found', 400: 'Policy already issued or no commission agreement', 500: 'Internal server error'})
-@scoped_to(models.Policy, policy_in_scope, target='policy')
+@scoped_to(models.PolicyTerm, policy_in_scope, target='policy')
 def issue_policy(policy):
     """
     Issue a quoted policy.
@@ -631,7 +631,7 @@ def issue_policy(policy):
 
 @api_bp.route('/policies/<int:id>/revert-to-quote', methods=['POST'])
 @other_responses({404: 'Policy not found', 400: 'Policy cannot be reverted to a quote', 500: 'Internal server error'})
-@scoped_to(models.Policy, policy_in_scope, target='policy')
+@scoped_to(models.PolicyTerm, policy_in_scope, target='policy')
 def revert_policy_to_quote(policy):
     """
     Undo an accidental issue, restoring the policy to quote status.
@@ -663,7 +663,7 @@ def revert_policy_to_quote(policy):
 
 @api_bp.route('/policies/<int:id>', methods=['DELETE'])
 @other_responses({404: 'Policy not found'})
-@scoped_to(models.Policy, policy_in_scope, target='policy')
+@scoped_to(models.PolicyTerm, policy_in_scope, target='policy')
 def delete_policy(policy):
     """Delete a policy.
 
@@ -671,18 +671,18 @@ def delete_policy(policy):
     (policy_status='renewed') is reactivated so it isn't orphaned.
     """
     # Restore the most-recent prior term if this was a renewal. Looked up via
-    # policy_identity_id (stable chain anchor) rather than the policy_number
+    # policy_id (stable chain anchor) rather than the policy_number
     # string, since renewals occasionally reissue a new policy_number.
     identity = policy.identity
-    if policy.policy_identity_id:
+    if policy.policy_id:
         prior_term = (
-            models.Policy.query
+            models.PolicyTerm.query
             .filter(
-                models.Policy.policy_identity_id == policy.policy_identity_id,
-                models.Policy.id != policy.id,
-                models.Policy.policy_status == 'renewed',
+                models.PolicyTerm.policy_id == policy.policy_id,
+                models.PolicyTerm.id != policy.id,
+                models.PolicyTerm.policy_status == 'renewed',
             )
-            .order_by(models.Policy.start_date.desc())
+            .order_by(models.PolicyTerm.start_date.desc())
             .first()
         )
         if prior_term:
@@ -691,9 +691,9 @@ def delete_policy(policy):
             if identity:
                 identity.current_term_id = prior_term.id
                 identity.refresh_cache_from_term(prior_term)
-        elif identity and not models.Policy.query.filter(
-            models.Policy.policy_identity_id == policy.policy_identity_id,
-            models.Policy.id != policy.id,
+        elif identity and not models.PolicyTerm.query.filter(
+            models.PolicyTerm.policy_id == policy.policy_id,
+            models.PolicyTerm.id != policy.id,
         ).first():
             # Deleting the only term in this chain — the identity would
             # otherwise be left orphaned with no current term.
@@ -729,7 +729,7 @@ def admin_hard_delete_policy(id):
 
 @api_bp.route('/policies/<int:id>/insureds', methods=['GET'])
 @other_responses({404: 'Policy not found'})
-@scoped_to(models.Policy, policy_in_scope, target='policy')
+@scoped_to(models.PolicyTerm, policy_in_scope, target='policy')
 def get_policy_insureds(policy):
     """Get the named insured member list for a policy."""
     rows = models.PolicyInsured.query.filter_by(policy_id=policy.id).all()
@@ -741,7 +741,7 @@ def get_policy_insureds(policy):
 
 @api_bp.route('/policies/<int:id>/insureds', methods=['PUT'])
 @other_responses({404: 'Policy not found', 400: 'Invalid request'})
-@scoped_to(models.Policy, policy_in_scope, target='policy')
+@scoped_to(models.PolicyTerm, policy_in_scope, target='policy')
 def update_policy_insureds(policy):
     """Replace the named insured list for a policy (full replace)."""
     data = request.get_json() or {}
@@ -779,7 +779,7 @@ def update_policy_insureds(policy):
 
 @api_bp.route('/policies/<int:id>/actions', methods=['POST'])
 @other_responses({404: 'Policy not found', 400: 'Invalid action or missing required fields', 422: 'Validation error'})
-@scoped_to(models.Policy, policy_in_scope, target='policy')
+@scoped_to(models.PolicyTerm, policy_in_scope, target='policy')
 def perform_policy_action(policy):
     """
     Perform an action on a policy (renewal, policy change, cancellation, reinstatement).

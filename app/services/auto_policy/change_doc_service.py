@@ -71,7 +71,7 @@ class AutoChangeDocumentService:
         broker_name = policy.broker_name or ""
         branch_name = policy.broker_branch or ""
         if policy.linked_policy_id:
-            linked = models.Policy.query.get(policy.linked_policy_id)
+            linked = models.PolicyTerm.query.get(policy.linked_policy_id)
             if linked:
                 if not insurer_name and linked.insurance_company_rel:
                     insurer_name = linked.insurance_company_rel.name or ""

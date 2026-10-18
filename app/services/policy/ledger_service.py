@@ -87,7 +87,7 @@ def write_transaction_entries(policy, event, created_by: Optional[int] = None) -
     is responsible for committing along with the transaction itself.
 
     Args:
-        policy:      models.Policy instance (already has billing_type populated)
+        policy:      models.PolicyTerm instance (already has billing_type populated)
         event:       models.PolicyTransaction instance (already flushed so it has an id)
         created_by:  user id to stamp on created_by, optional
 
@@ -185,13 +185,13 @@ def record_payment(policy_id: int, amount: Decimal,
         notes:       Optional description
         created_by:  User who recorded it
     """
-    from models import BillingLedger, Policy
+    from models import BillingLedger, PolicyTerm
 
     valid = {'PREMIUM_RECEIVED', 'REMITTANCE_PAID', 'COMMISSION_RECEIVED'}
     if entry_type not in valid:
         raise ValueError(f'entry_type must be one of {valid}')
 
-    policy = Policy.query.get(policy_id)
+    policy = PolicyTerm.query.get(policy_id)
     if policy is None:
         raise ValueError(f'Policy {policy_id} not found')
 
@@ -308,7 +308,7 @@ def backfill_ledger_entries(dry_run: bool = False) -> dict:
         Summary dict with keys: total_events, already_had_entries,
         processed, skipped, errors, dry_run.
     """
-    from models import PolicyTransaction, BillingLedger, Policy
+    from models import PolicyTransaction, BillingLedger, PolicyTerm
 
     already_done = {
         row[0]
@@ -326,7 +326,7 @@ def backfill_ledger_entries(dry_run: bool = False) -> dict:
 
     for event in to_process:
         try:
-            policy = Policy.query.get(event.policy_id)
+            policy = PolicyTerm.query.get(event.policy_id)
             if policy is None:
                 skipped += 1
                 continue

@@ -31,7 +31,7 @@ def get_policy_auto_coverage(policy_id):
     """
     from app.utils.documents.field_resolver import vehicles_for_policy
 
-    models.Policy.query.get_or_404(policy_id)
+    models.PolicyTerm.query.get_or_404(policy_id)
 
     vehicles = vehicles_for_policy(policy_id)
 

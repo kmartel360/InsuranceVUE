@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 from apifairy import other_responses
 from datetime import datetime, date, timedelta
 from sqlalchemy import and_
-from models import Policy, Client
+from models import PolicyTerm, Client
 from app.extensions import db
 from app.api.schemas import PolicySchema
 from app.services.commissions.commission_calculator import CommissionCalculator, CommissionCalculationError
@@ -34,12 +34,12 @@ def _build_date_range(month_str, window_days):
 
 def _fetch_renewals(range_start, range_end):
     """Return policies expiring in [range_start, range_end) that have not yet been renewed."""
-    expiring = Policy.query.filter(
+    expiring = PolicyTerm.query.filter(
         and_(
-            Policy.expiry_date >= range_start,
-            Policy.expiry_date < range_end,
-            Policy.is_active == True,
-            Policy.issued_at != None,
+            PolicyTerm.expiry_date >= range_start,
+            PolicyTerm.expiry_date < range_end,
+            PolicyTerm.is_active == True,
+            PolicyTerm.issued_at != None,
         )
     ).all()
 
@@ -47,7 +47,7 @@ def _fetch_renewals(range_start, range_end):
     for policy in expiring:
         # A later term already exists in this chain if the identity's current
         # term has moved on from this one (replaces the old policy_number scan).
-        has_renewal = bool(policy.policy_identity_id) and policy.identity.current_term_id != policy.id
+        has_renewal = bool(policy.policy_id) and policy.identity.current_term_id != policy.id
         if not has_renewal:
             result.append(policy)
     return result
@@ -111,7 +111,7 @@ def get_renewals():
 
             # Prefer the linked agreement's rate (authoritative) over the policy's
             # own fallback commission_rate — same precedence as the comment on
-            # Policy.commission_rate documents.
+            # PolicyTerm.commission_rate documents.
             agreement = policy.commission_agreement_rel
             rate = (
                 float(agreement.commission_rate)
@@ -180,7 +180,7 @@ def update_renewal_status(policy_id):
                 'allowed': sorted(VALID_RENEWAL_STATUSES),
             }), 422
 
-        policy = Policy.query.get(policy_id)
+        policy = PolicyTerm.query.get(policy_id)
         if policy is None:
             return jsonify({'error': 'Policy not found'}), 404
 

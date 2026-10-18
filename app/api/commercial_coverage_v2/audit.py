@@ -27,13 +27,13 @@ def get_policies_missing_coverage():
 
     has_coverage_v2 = (
         models.CommercialPolicyCoverage.query
-        .filter(models.CommercialPolicyCoverage.policy_id == models.Policy.id)
+        .filter(models.CommercialPolicyCoverage.policy_id == models.PolicyTerm.id)
         .exists()
     )
 
     query = (
-        models.Policy.query
-        .join(models.LineOfBusiness, models.Policy.line_of_business_id == models.LineOfBusiness.id)
+        models.PolicyTerm.query
+        .join(models.LineOfBusiness, models.PolicyTerm.line_of_business_id == models.LineOfBusiness.id)
         .filter(
             or_(
                 models.LineOfBusiness.coverage_type == 'commercial',
@@ -42,7 +42,7 @@ def get_policies_missing_coverage():
             ),
             ~has_coverage_v2,
         )
-        .order_by(models.Policy.created_at.desc())
+        .order_by(models.PolicyTerm.created_at.desc())
     )
 
     total = query.count()

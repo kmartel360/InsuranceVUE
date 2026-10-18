@@ -28,14 +28,14 @@ def get_policies_with_missing_data():
     check_insurance = 'insurance_company' in missing_param or not missing_param
     
     # Build query
-    query = models.Policy.query
+    query = models.PolicyTerm.query
     
     # Filter for missing data
     conditions = []
     if check_lob:
-        conditions.append(models.Policy.line_of_business_id.is_(None))
+        conditions.append(models.PolicyTerm.line_of_business_id.is_(None))
     if check_insurance:
-        conditions.append(models.Policy.insurance_company_id.is_(None))
+        conditions.append(models.PolicyTerm.insurance_company_id.is_(None))
     
     if conditions:
         query = query.filter(or_(*conditions))
@@ -43,7 +43,7 @@ def get_policies_with_missing_data():
     # Join with client for display
     query = query.join(
         models.Account,
-        models.Policy.client_customer_code == models.Account.customer_code
+        models.PolicyTerm.client_customer_code == models.Account.customer_code
     ).add_columns(
         models.Account.name,
         models.Account.customer_code,
@@ -51,7 +51,7 @@ def get_policies_with_missing_data():
     )
     
     # Order by most recent first
-    query = query.order_by(models.Policy.created_at.desc())
+    query = query.order_by(models.PolicyTerm.created_at.desc())
     
     # Paginate
     offset = (page - 1) * limit
@@ -105,7 +105,7 @@ def update_policy_integrity_fields(policy_id):
             "insurance_company_id": int (optional)
         }
     """
-    policy = models.Policy.query.get_or_404(policy_id)
+    policy = models.PolicyTerm.query.get_or_404(policy_id)
     
     data = request.get_json()
     

@@ -186,7 +186,7 @@ def bind_quote(policy_id):
     # Resolve main Policy — create one if the quote has no linked Policy yet
     main_policy = None
     if auto_p.linked_policy_id:
-        main_policy = models.Policy.query.get(auto_p.linked_policy_id)
+        main_policy = models.PolicyTerm.query.get(auto_p.linked_policy_id)
 
     if not main_policy:
         branch_id = current_user.branch_id if current_user else None
@@ -202,7 +202,7 @@ def bind_quote(policy_id):
         expiry_date = date.fromisoformat(data["expiry_date"]) if data.get("expiry_date") else auto_p.expiry_date
         premium = data.get("premium") if data.get("premium") is not None else auto_p.premium
 
-        main_policy = models.Policy(
+        main_policy = models.PolicyTerm(
             client_customer_code=auto_p.client_customer_code,
             policy_number=auto_p.policy_number,
             policy_status="pending",
@@ -220,7 +220,7 @@ def bind_quote(policy_id):
             # Link back to the AutoPolicy so the auto-create guard skips
             auto_policy_id=auto_p.id,
         )
-        models.PolicyIdentity.create_for_new_term(main_policy)  # adds+flushes main_policy.id too
+        models.Policy.create_for_new_term(main_policy)  # adds+flushes main_policy.id too
         auto_p.linked_policy_id = main_policy.id
         db.session.flush()
     else:

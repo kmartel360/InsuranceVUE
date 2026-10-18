@@ -49,25 +49,25 @@ def get_book_of_business():
 
     # ------------------------------------------------------------------
     # Helper: apply the standard policy scope to any query that already
-    # has models.Policy joined.
+    # has models.PolicyTerm joined.
     # ------------------------------------------------------------------
     def _scope(q):
         q = q.filter(
-            models.Policy.is_active == True,
-            models.Policy.issued_at.isnot(None),
-            models.Policy.start_date <= today,
+            models.PolicyTerm.is_active == True,
+            models.PolicyTerm.issued_at.isnot(None),
+            models.PolicyTerm.start_date <= today,
         )
         if writing_user_id:
-            q = q.filter(models.Policy.writing_user_id == writing_user_id)
+            q = q.filter(models.PolicyTerm.writing_user_id == writing_user_id)
         if active_only:
             q = q.filter(db.or_(
-                models.Policy.expiry_date >= today,
-                models.Policy.expiry_date.is_(None)
+                models.PolicyTerm.expiry_date >= today,
+                models.PolicyTerm.expiry_date.is_(None)
             ))
         # 12-month window: must have been active at some point in the period
         q = q.filter(db.or_(
-            models.Policy.expiry_date >= twelve_months_ago,
-            models.Policy.expiry_date.is_(None)
+            models.PolicyTerm.expiry_date >= twelve_months_ago,
+            models.PolicyTerm.expiry_date.is_(None)
         ))
         return q
 
@@ -77,15 +77,15 @@ def get_book_of_business():
     company_query = db.session.query(
         models.InsuranceCompany.id.label('company_id'),
         models.InsuranceCompany.name.label('company_name'),
-        func.count(models.Policy.id).label('policy_count'),
+        func.count(models.PolicyTerm.id).label('policy_count'),
         func.sum(func.coalesce(
-            models.Policy.latest_premium, models.Policy.premium
+            models.PolicyTerm.latest_premium, models.PolicyTerm.premium
         )).label('total_premium'),
         func.sum(func.coalesce(cc_sq.c.user_commission, 0)).label('total_commission')
     ).join(
-        models.Policy, models.InsuranceCompany.id == models.Policy.insurance_company_id
+        models.PolicyTerm, models.InsuranceCompany.id == models.PolicyTerm.insurance_company_id
     ).outerjoin(
-        cc_sq, cc_sq.c.policy_id == models.Policy.id
+        cc_sq, cc_sq.c.policy_id == models.PolicyTerm.id
     )
     company_query = _scope(company_query)
     company_query = company_query.group_by(
@@ -111,24 +111,24 @@ def get_book_of_business():
     #    needed at this level)
     # ------------------------------------------------------------------
     lob_query = db.session.query(
-        models.Policy.insurance_company_id.label('company_id'),
+        models.PolicyTerm.insurance_company_id.label('company_id'),
         models.Policy_Type.name.label('lob_name'),
-        func.count(models.Policy.id).label('lob_count'),
+        func.count(models.PolicyTerm.id).label('lob_count'),
         func.sum(func.coalesce(
-            models.Policy.latest_premium, models.Policy.premium
+            models.PolicyTerm.latest_premium, models.PolicyTerm.premium
         )).label('lob_premium'),
         func.sum(func.coalesce(cc_sq.c.user_commission, 0)).label('lob_commission')
     ).join(
         models.Policy_Type,
-        models.Policy.line_of_business_id == models.Policy_Type.id
+        models.PolicyTerm.line_of_business_id == models.Policy_Type.id
     ).outerjoin(
-        cc_sq, cc_sq.c.policy_id == models.Policy.id
-    ).filter(models.Policy.insurance_company_id.isnot(None))
+        cc_sq, cc_sq.c.policy_id == models.PolicyTerm.id
+    ).filter(models.PolicyTerm.insurance_company_id.isnot(None))
     lob_query = _scope(lob_query)
     lob_query = lob_query.group_by(
-        models.Policy.insurance_company_id,
+        models.PolicyTerm.insurance_company_id,
         models.Policy_Type.name
-    ).order_by(models.Policy.insurance_company_id, models.Policy_Type.name)
+    ).order_by(models.PolicyTerm.insurance_company_id, models.Policy_Type.name)
 
     for row in lob_query.all():
         if row.company_id in companies:
@@ -144,14 +144,14 @@ def get_book_of_business():
     # ------------------------------------------------------------------
     if include_unassigned:
         unassigned_query = db.session.query(
-            func.count(models.Policy.id).label('policy_count'),
+            func.count(models.PolicyTerm.id).label('policy_count'),
             func.sum(func.coalesce(
-                models.Policy.latest_premium, models.Policy.premium
+                models.PolicyTerm.latest_premium, models.PolicyTerm.premium
             )).label('total_premium'),
             func.sum(func.coalesce(cc_sq.c.user_commission, 0)).label('total_commission')
         ).outerjoin(
-            cc_sq, cc_sq.c.policy_id == models.Policy.id
-        ).filter(models.Policy.insurance_company_id.is_(None))
+            cc_sq, cc_sq.c.policy_id == models.PolicyTerm.id
+        ).filter(models.PolicyTerm.insurance_company_id.is_(None))
         unassigned_query = _scope(unassigned_query)
         unassigned = unassigned_query.first()
         if unassigned and unassigned.policy_count > 0:
@@ -169,16 +169,16 @@ def get_book_of_business():
     # ------------------------------------------------------------------
     pc_query = db.session.query(
         models.LineOfBusiness.business_segment,
-        func.count(models.Policy.id).label('policy_count'),
+        func.count(models.PolicyTerm.id).label('policy_count'),
         func.sum(func.coalesce(
-            models.Policy.latest_premium, models.Policy.premium
+            models.PolicyTerm.latest_premium, models.PolicyTerm.premium
         )).label('total_premium'),
         func.sum(func.coalesce(cc_sq.c.user_commission, 0)).label('total_commission')
     ).join(
         models.LineOfBusiness,
-        models.Policy.line_of_business_id == models.LineOfBusiness.id
+        models.PolicyTerm.line_of_business_id == models.LineOfBusiness.id
     ).outerjoin(
-        cc_sq, cc_sq.c.policy_id == models.Policy.id
+        cc_sq, cc_sq.c.policy_id == models.PolicyTerm.id
     )
     pc_query = _scope(pc_query)
     pc_query = pc_query.group_by(models.LineOfBusiness.business_segment)
@@ -293,25 +293,25 @@ def get_earnings():
         models.PolicyTransaction.premium,
         models.PolicyTransaction.commission_rate,
         models.PolicyTransaction.actual_commission,
-        models.Policy.term_type,
+        models.PolicyTerm.term_type,
         models.Policy_Type.name.label('event_lob_name'),
         PolicyLOB.name.label('policy_lob_name'),
         models.InsuranceCompany.name.label('company_name')
     ).join(
-        models.Policy,
-        models.PolicyTransaction.policy_id == models.Policy.id
+        models.PolicyTerm,
+        models.PolicyTransaction.policy_id == models.PolicyTerm.id
     ).outerjoin(
         models.Policy_Type,
         models.PolicyTransaction.line_of_business_id == models.Policy_Type.id
     ).outerjoin(
         PolicyLOB,
-        models.Policy.line_of_business_id == PolicyLOB.id
+        models.PolicyTerm.line_of_business_id == PolicyLOB.id
     ).outerjoin(
         models.InsuranceCompany,
-        models.Policy.insurance_company_id == models.InsuranceCompany.id
+        models.PolicyTerm.insurance_company_id == models.InsuranceCompany.id
     ).filter(
         models.PolicyTransaction.deleted_at.is_(None),
-        models.Policy.issued_at.isnot(None),
+        models.PolicyTerm.issued_at.isnot(None),
         models.PolicyTransaction.transaction_type.notin_(['NRW', 'LAP'])
     )
     
@@ -536,7 +536,7 @@ def get_month_earnings_details():
         models.PolicyTransaction.policy_id,
         models.PolicyTransaction.policy_number,
         models.PolicyTransaction.client_customer_code,
-        models.Policy.client_customer_code.label('policy_customer_code'),
+        models.PolicyTerm.client_customer_code.label('policy_customer_code'),
         models.PolicyTransaction.transaction_type,
         models.PolicyTransaction.statement_month,
         models.PolicyTransaction.premium,
@@ -545,32 +545,32 @@ def get_month_earnings_details():
         models.PolicyTransaction.reconciled,
         models.PolicyTransaction.reconciled_at,
         ReconciledByUser.email.label('reconciled_by'),
-        models.Policy.term_type,
+        models.PolicyTerm.term_type,
         models.Policy_Type.name.label('event_lob_name'),
         PolicyLOB.name.label('policy_lob_name'),
         models.InsuranceCompany.name.label('company_name'),
         models.Account.name.label('client_name')
     ).join(
-        models.Policy,
-        models.PolicyTransaction.policy_id == models.Policy.id
+        models.PolicyTerm,
+        models.PolicyTransaction.policy_id == models.PolicyTerm.id
     ).outerjoin(
         models.Account,
-        models.Policy.client_customer_code == models.Account.customer_code
+        models.PolicyTerm.client_customer_code == models.Account.customer_code
     ).outerjoin(
         models.Policy_Type,
         models.PolicyTransaction.line_of_business_id == models.Policy_Type.id
     ).outerjoin(
         PolicyLOB,
-        models.Policy.line_of_business_id == PolicyLOB.id
+        models.PolicyTerm.line_of_business_id == PolicyLOB.id
     ).outerjoin(
         models.InsuranceCompany,
-        models.Policy.insurance_company_id == models.InsuranceCompany.id
+        models.PolicyTerm.insurance_company_id == models.InsuranceCompany.id
     ).outerjoin(
         ReconciledByUser,
         models.PolicyTransaction.reconciled_by == ReconciledByUser.id
     ).filter(
         models.PolicyTransaction.deleted_at.is_(None),
-        models.Policy.issued_at.isnot(None),
+        models.PolicyTerm.issued_at.isnot(None),
         models.PolicyTransaction.transaction_type.notin_(['NRW', 'LAP']),
         models.PolicyTransaction.statement_month.like(f"{statement_month_str}%")
     ).order_by(
@@ -724,15 +724,15 @@ def get_retention_rate():
     # Get all distinct policy_numbers that had an expiry in the last 12 months
     # AND are not new business (to get true renewal candidates)
     expiring_policies = db.session.query(
-        models.Policy.id,
-        models.Policy.policy_number,
-        models.Policy.is_active,
-        models.Policy.expiry_date,
-        models.Policy.is_renewal,
-        models.Policy.policy_identity_id
+        models.PolicyTerm.id,
+        models.PolicyTerm.policy_number,
+        models.PolicyTerm.is_active,
+        models.PolicyTerm.expiry_date,
+        models.PolicyTerm.is_renewal,
+        models.PolicyTerm.policy_id
     ).filter(
-        models.Policy.expiry_date >= twelve_months_ago,
-        models.Policy.expiry_date <= today
+        models.PolicyTerm.expiry_date >= twelve_months_ago,
+        models.PolicyTerm.expiry_date <= today
     ).all()
     
     renewed_count = 0
@@ -746,8 +746,8 @@ def get_retention_rate():
         else:
             # Check if this term was superseded by a later term in its identity chain
             has_renewal = False
-            if policy.policy_identity_id:
-                identity = models.PolicyIdentity.query.get(policy.policy_identity_id)
+            if policy.policy_id:
+                identity = models.Policy.query.get(policy.policy_id)
                 has_renewal = bool(identity) and identity.current_term_id != policy.id
 
             if has_renewal:
@@ -800,15 +800,15 @@ def get_policy_growth():
     ).count()
     
     # Count expired policies this month
-    expired_count = db.session.query(models.Policy).filter(
-        models.Policy.expiry_date >= first_of_month,
-        models.Policy.expiry_date <= today,
-        models.Policy.is_active == False
+    expired_count = db.session.query(models.PolicyTerm).filter(
+        models.PolicyTerm.expiry_date >= first_of_month,
+        models.PolicyTerm.expiry_date <= today,
+        models.PolicyTerm.is_active == False
     ).count()
     
     # Total active policies
-    total_active = db.session.query(models.Policy).filter(
-        models.Policy.is_active == True
+    total_active = db.session.query(models.PolicyTerm).filter(
+        models.PolicyTerm.is_active == True
     ).count()
     
     total_cancelled = xlc_count + expired_count
@@ -834,14 +834,14 @@ def get_avg_policy_value():
     - count: Number of active policies
     """
     active_policies = db.session.query(
-        func.count(models.Policy.id).label('count'),
-        func.avg(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).label('avg_premium'),
+        func.count(models.PolicyTerm.id).label('count'),
+        func.avg(func.coalesce(models.PolicyTerm.latest_premium, models.PolicyTerm.premium)).label('avg_premium'),
         func.avg(
-            func.coalesce(models.Policy.latest_premium, models.Policy.premium) * 
-            func.coalesce(models.Policy.commission_rate, 0)
+            func.coalesce(models.PolicyTerm.latest_premium, models.PolicyTerm.premium) * 
+            func.coalesce(models.PolicyTerm.commission_rate, 0)
         ).label('avg_commission')
     ).filter(
-        models.Policy.is_active == True
+        models.PolicyTerm.is_active == True
     ).first()
     
     return jsonify({
@@ -870,9 +870,9 @@ def get_client_acquisition():
     # Find clients whose earliest policy start_date is this month
     # Subquery to get each client's first policy date
     first_policy_dates = db.session.query(
-        models.Policy.client_customer_code,
-        func.min(models.Policy.start_date).label('first_policy_date')
-    ).group_by(models.Policy.client_customer_code).subquery()
+        models.PolicyTerm.client_customer_code,
+        func.min(models.PolicyTerm.start_date).label('first_policy_date')
+    ).group_by(models.PolicyTerm.client_customer_code).subquery()
     
     # Count clients whose first policy was this month
     new_this_month = db.session.query(first_policy_dates).filter(
@@ -906,17 +906,17 @@ def get_customer_type_breakdown():
         # Query active policies grouped by LOB business_segment (not client type)
         results = db.session.query(
             models.LineOfBusiness.business_segment,
-            func.count(models.Policy.id).label('count'),
-            func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).label('total_premium'),
+            func.count(models.PolicyTerm.id).label('count'),
+            func.sum(func.coalesce(models.PolicyTerm.latest_premium, models.PolicyTerm.premium)).label('total_premium'),
             func.sum(
-                func.coalesce(models.Policy.latest_premium, models.Policy.premium) *
-                func.coalesce(models.Policy.commission_rate, 0)
+                func.coalesce(models.PolicyTerm.latest_premium, models.PolicyTerm.premium) *
+                func.coalesce(models.PolicyTerm.commission_rate, 0)
             ).label('total_commission')
         ).join(
             models.LineOfBusiness,
-            models.Policy.line_of_business_id == models.LineOfBusiness.id
+            models.PolicyTerm.line_of_business_id == models.LineOfBusiness.id
         ).filter(
-            models.Policy.is_active == True
+            models.PolicyTerm.is_active == True
         ).group_by(
             models.LineOfBusiness.business_segment
         ).all()
@@ -974,21 +974,21 @@ def get_top_insurance_companies():
         # Query active policies grouped by insurance company
         results = db.session.query(
             models.InsuranceCompany.name,
-            func.count(models.Policy.id).label('count'),
-            func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).label('total_premium'),
+            func.count(models.PolicyTerm.id).label('count'),
+            func.sum(func.coalesce(models.PolicyTerm.latest_premium, models.PolicyTerm.premium)).label('total_premium'),
             func.sum(
-                func.coalesce(models.Policy.latest_premium, models.Policy.premium) * 
-                func.coalesce(models.Policy.commission_rate, 0)
+                func.coalesce(models.PolicyTerm.latest_premium, models.PolicyTerm.premium) * 
+                func.coalesce(models.PolicyTerm.commission_rate, 0)
             ).label('total_commission')
         ).join(
-            models.Policy,
-            models.InsuranceCompany.id == models.Policy.insurance_company_id
+            models.PolicyTerm,
+            models.InsuranceCompany.id == models.PolicyTerm.insurance_company_id
         ).filter(
-            models.Policy.is_active == True
+            models.PolicyTerm.is_active == True
         ).group_by(
             models.InsuranceCompany.name
         ).order_by(
-            func.count(models.Policy.id).desc()
+            func.count(models.PolicyTerm.id).desc()
         ).limit(limit).all()
         
         companies = []
@@ -1027,16 +1027,16 @@ def get_renewal_pipeline_summary():
         month_end = _date(today.year, today.month + 1, 1)
 
     rows = db.session.query(
-        models.Policy.renewal_status,
-        func.count(models.Policy.id).label('count'),
+        models.PolicyTerm.renewal_status,
+        func.count(models.PolicyTerm.id).label('count'),
         func.sum(
-            func.coalesce(models.Policy.latest_premium, models.Policy.premium)
+            func.coalesce(models.PolicyTerm.latest_premium, models.PolicyTerm.premium)
         ).label('total_premium'),
     ).filter(
-        models.Policy.is_active == True,
-        models.Policy.expiry_date >= month_start,
-        models.Policy.expiry_date < month_end,
-    ).group_by(models.Policy.renewal_status).all()
+        models.PolicyTerm.is_active == True,
+        models.PolicyTerm.expiry_date >= month_start,
+        models.PolicyTerm.expiry_date < month_end,
+    ).group_by(models.PolicyTerm.renewal_status).all()
 
     statuses = ['pending', 'contacted', 'quoted', 'renewed', 'lost', 'non_renewed']
     lookup = {r.renewal_status: r for r in rows}

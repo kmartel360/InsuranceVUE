@@ -194,7 +194,7 @@ def init_admin(app, admin_ext, db):
 
     # Core
     secure_admin.add_view(ClientAdminView(app_models.Account, db.session, category='Core'))
-    secure_admin.add_view(PolicyAdminView(app_models.Policy, db.session, category='Core'))
+    secure_admin.add_view(PolicyAdminView(app_models.PolicyTerm, db.session, category='Core'))
     secure_admin.add_view(PolicyEventAdminView(app_models.PolicyTransaction, db.session, category='Core'))
     # TodoItem removed — replaced by ClientActivity
     secure_admin.add_view(ClientDocumentAdminView(app_models.ClientDocument, db.session, category='Core'))

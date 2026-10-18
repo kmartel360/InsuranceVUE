@@ -436,7 +436,7 @@ class ClientActivity(db.Model):
     
     related_policy_id = db.Column(
         db.Integer, 
-        db.ForeignKey("policy.id", ondelete="SET NULL"),
+        db.ForeignKey("policy_term.id", ondelete="SET NULL"),
         nullable=True,
         index=True
     )
@@ -479,7 +479,7 @@ class ClientActivity(db.Model):
     
     # Relationships (backrefs)
     client = db.relationship('Account', backref='activities', foreign_keys=[client_customer_code])
-    policy = db.relationship('Policy', backref='activities', foreign_keys=[related_policy_id])
+    policy = db.relationship('PolicyTerm', backref='activities', foreign_keys=[related_policy_id])
     document = db.relationship('Document', backref='activities', foreign_keys=[related_document_id])
     created_by = db.relationship('User', foreign_keys=[created_by_user_id], backref='created_activities')
     assigned_to = db.relationship('User', foreign_keys=[assigned_to_user_id], backref='assigned_activities')
@@ -595,7 +595,12 @@ class Account(VersionedMixin, db.Model):
     writing_user_rel = db.relationship('User',      foreign_keys=[writing_user_id])
 
     # Relationships
-    policies = db.relationship("Policy", backref="account_rel", foreign_keys="Policy.client_customer_code")
+    # One row per policy TERM (NBS/RWL) — was named `policies` prior to the
+    # Policy/PolicyTerm rename; kept as `policy_terms` to disambiguate from
+    # the identity-level `policies` relationship below.
+    policy_terms = db.relationship("PolicyTerm", backref="account_rel", foreign_keys="PolicyTerm.client_customer_code")
+    # One row per renewal chain (identity-level).
+    policies = db.relationship("Policy", backref="account", foreign_keys="Policy.client_customer_code")
 
     __table_args__ = (
         CheckConstraint("length(customer_code) = 6 AND customer_code >= '000000' AND customer_code <= '999999'", name="chk_customer_code_digits"),
@@ -604,7 +609,7 @@ class Account(VersionedMixin, db.Model):
     # Legacy alias property
     @property
     def terms(self):
-        return self.policies
+        return self.policy_terms
 
     # Helper properties for easy access to the preferred (primary) contact entry
     @property
@@ -803,26 +808,25 @@ class AccountMemberLink(db.Model):
         return f"<AccountMemberLink {self.customer_code}/member={self.member_id} ({status})>"
 
 
-class PolicyIdentity(db.Model):
-    """Stable identity anchor for a policy across every renewal term (Phase D).
+class Policy(db.Model):
+    """Stable identity anchor for a policy across every renewal term.
 
-    Temporary table name per the expand -> migrate -> contract rollout in
-    design_docs/policy/POLICY_LIFECYCLE_REWRITE_PLAN.md — becomes the `policy`
-    table in Phase D3 once every call site has migrated off the old `Policy`
-    model (which becomes `PolicyTerm` at that point). Until then this table is
-    purely additive: nothing reads it yet except the Phase D1 backfill itself.
+    One row per renewal chain. `current_term_id` points at whichever
+    `PolicyTerm` row is the chain's active/current term.
 
     The cached display fields below are a denormalized snapshot of the current
-    term's data for fast list/search without joining into `policy` — they are
-    NOT the source of truth and must be refreshed whenever `current_term_id`
-    changes (that single write-path responsibility lands in Phase D2).
+    term's data for fast list/search without joining into `policy_term` — they
+    are NOT the source of truth and are refreshed by `refresh_cache_from_term()`
+    any time `current_term_id` changes (see `create_for_new_term`,
+    `attach_renewal_term`, and the post-event sync in
+    app/services/policy/policy_event_handler.py).
     """
-    __tablename__ = "policy_identity"
+    __tablename__ = "policy"
     id = db.Column(db.Integer, primary_key=True)
     client_customer_code = db.Column(
         db.String(6), db.ForeignKey("account.customer_code"), nullable=False, index=True
     )
-    current_term_id = db.Column(db.Integer, db.ForeignKey("policy.id", ondelete='SET NULL'), nullable=True)
+    current_term_id = db.Column(db.Integer, db.ForeignKey("policy_term.id", ondelete='SET NULL'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     # Cached display fields (see class docstring) — denormalized from current_term.
@@ -834,12 +838,12 @@ class PolicyIdentity(db.Model):
     branch_id = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True)
     writing_user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
 
-    current_term = db.relationship('Policy', foreign_keys=[current_term_id])
+    current_term = db.relationship('PolicyTerm', foreign_keys=[current_term_id])
     insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
     line_of_business_rel = db.relationship("LineOfBusiness", foreign_keys=[line_of_business_id])
 
     def __repr__(self):
-        return f"<PolicyIdentity {self.id} {self.policy_number}>"
+        return f"<Policy {self.id} {self.policy_number}>"
 
     def refresh_cache_from_term(self, term):
         """Refresh the cached display fields from `term` (the new current term)."""
@@ -855,10 +859,10 @@ class PolicyIdentity(db.Model):
     def create_for_new_term(cls, policy):
         """Create a brand-new identity anchor for `policy` (new business — not
         a renewal of an existing chain). `policy` must be a fully-constructed
-        Policy instance that has NOT yet been added to the session.
+        PolicyTerm instance that has NOT yet been added to the session.
 
         Resolves the circular FK bootstrap (identity needs current_term_id,
-        term needs policy_identity_id) in two phases: insert the identity
+        term needs policy_id) in two phases: insert the identity
         first (current_term_id temporarily null), attach+insert the policy,
         then backfill current_term_id.
         """
@@ -866,7 +870,7 @@ class PolicyIdentity(db.Model):
         db.session.add(identity)
         db.session.flush()  # materialise identity.id
 
-        policy.policy_identity_id = identity.id
+        policy.policy_id = identity.id
         policy.term_sequence = 0
         db.session.add(policy)
         db.session.flush()  # materialise policy.id
@@ -877,11 +881,11 @@ class PolicyIdentity(db.Model):
 
     @classmethod
     def attach_renewal_term(cls, predecessor, new_term):
-        """Attach `new_term` (a freshly constructed renewal Policy, not yet
+        """Attach `new_term` (a freshly constructed renewal PolicyTerm, not yet
         added to the session) to the same identity chain as `predecessor`,
         then promote it to the chain's current term.
         """
-        new_term.policy_identity_id = predecessor.policy_identity_id
+        new_term.policy_id = predecessor.policy_id
         new_term.term_sequence = (predecessor.term_sequence or 0) + 1
         db.session.add(new_term)
         db.session.flush()  # materialise new_term.id
@@ -892,20 +896,18 @@ class PolicyIdentity(db.Model):
         return identity
 
 
-class Policy(VersionedMixin, db.Model):
-    """Main policy/term model. Represents an insurance policy term."""
-    __tablename__ = "policy"
+class PolicyTerm(VersionedMixin, db.Model):
+    """Main policy term model. Represents a single insurance policy term
+    (NBS or RWL). See `Policy` for the stable per-renewal-chain identity row."""
+    __tablename__ = "policy_term"
     id = db.Column(db.Integer, primary_key=True)
     # Foreign key to client by customer_code (external system - PERMANENT)
     client_customer_code = db.Column(
         db.String(6), db.ForeignKey("account.customer_code"), nullable=False, index=True
     )
     policy_number = db.Column(db.String(64), nullable=False, index=True)
-    # Phase D1 (expand step): links this term into its renewal chain's stable
-    # identity. Nullable only until the backfill migration populates it on
-    # every existing row, at which point it's set NOT NULL — see
-    # design_docs/policy/POLICY_LIFECYCLE_REWRITE_PLAN.md "Phase D".
-    policy_identity_id = db.Column(db.Integer, db.ForeignKey("policy_identity.id"), nullable=True, index=True)
+    # Links this term into its renewal chain's stable identity (Policy.id).
+    policy_id = db.Column(db.Integer, db.ForeignKey("policy.id"), nullable=True, index=True)
     term_sequence = db.Column(db.Integer, nullable=True)  # 0 = original NBS term, 1/2/... = each renewal
     # Foreign key to canonical LineOfBusiness (policy_type.id)
     line_of_business_id = db.Column(
@@ -1042,13 +1044,13 @@ class Policy(VersionedMixin, db.Model):
             return 0.0
 
     def __repr__(self):
-        return f"<Policy {self.policy_number} {self.start_date} - {self.expiry_date}>"
+        return f"<PolicyTerm {self.policy_number} {self.start_date} - {self.expiry_date}>"
 
     # Named insureds on this policy
     policy_insureds = db.relationship('PolicyInsured', back_populates='policy', cascade='all, delete-orphan')
 
-    # Phase D1: backref to the stable identity row this term belongs to.
-    identity = db.relationship('PolicyIdentity', foreign_keys=[policy_identity_id], backref='terms')
+    # Backref to the stable identity row this term belongs to.
+    identity = db.relationship('Policy', foreign_keys=[policy_id], backref='terms')
 
 
 class PolicyInsured(db.Model):
@@ -1062,7 +1064,7 @@ class PolicyInsured(db.Model):
     __tablename__ = 'policy_insureds'
 
     id        = db.Column(db.Integer, primary_key=True)
-    policy_id = db.Column(db.Integer, db.ForeignKey('policy.id',          ondelete='CASCADE'), nullable=False, index=True)
+    policy_id = db.Column(db.Integer, db.ForeignKey('policy_term.id',     ondelete='CASCADE'), nullable=False, index=True)
     member_id = db.Column(db.Integer, db.ForeignKey('account_members.id', ondelete='CASCADE'), nullable=False, index=True)
     role      = db.Column(db.String(32), nullable=False, default='named_insured')  # 'named_insured' | 'secondary_insured'
 
@@ -1070,7 +1072,7 @@ class PolicyInsured(db.Model):
         db.UniqueConstraint('policy_id', 'member_id', name='uq_policy_insured'),
     )
 
-    policy = db.relationship('Policy',         back_populates='policy_insureds')
+    policy = db.relationship('PolicyTerm',     back_populates='policy_insureds')
     member = db.relationship('AccountMember',  back_populates='policy_insureds')
 
     def __repr__(self):
@@ -1204,7 +1206,7 @@ class CommercialPolicyCoverage(VersionedMixin, db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     # nullable stub until the Future/Integration phase, mirrors AutoPolicy.linked_policy_id
-    policy_id = db.Column(db.Integer, db.ForeignKey("policy.id", ondelete="SET NULL"), nullable=True, unique=True, index=True)
+    policy_id = db.Column(db.Integer, db.ForeignKey("policy_term.id", ondelete="SET NULL"), nullable=True, unique=True, index=True)
     client_customer_code = db.Column(db.String(6), nullable=True)
     status = db.Column(db.String(20), nullable=False, default="draft")  # draft | confirmed
 
@@ -1242,7 +1244,7 @@ class CommercialPolicyCoverage(VersionedMixin, db.Model):
     insurance_company_id = db.Column(db.Integer, db.ForeignKey("insurance_company.id"), nullable=True)
     insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
 
-    policy = db.relationship("Policy", backref=db.backref("policy_coverage_v2", uselist=False))
+    policy = db.relationship("PolicyTerm", backref=db.backref("policy_coverage_v2", uselist=False))
     application_type = db.relationship("CoverageTemplate", foreign_keys=[application_type_id])
 
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
@@ -1468,7 +1470,7 @@ class ClientDocument(db.Model):
     client_customer_code = db.Column(
         db.String(6), db.ForeignKey("account.customer_code"), nullable=False, index=True
     )
-    policy_id = db.Column(db.Integer, db.ForeignKey("policy.id"), nullable=True, index=True)
+    policy_id = db.Column(db.Integer, db.ForeignKey("policy_term.id"), nullable=True, index=True)
     filename = db.Column(db.String(512), nullable=False)  # Stored filename on disk
     original_filename = db.Column(db.String(512), nullable=True)  # Original filename when uploaded
     certificate_holder_name = db.Column(db.String(256), nullable=True)
@@ -1479,7 +1481,7 @@ class ClientDocument(db.Model):
     # Relationships
     client = db.relationship("Account", foreign_keys=[client_customer_code],
                             primaryjoin="ClientDocument.client_customer_code == Account.customer_code")
-    policy = db.relationship("Policy", foreign_keys=[policy_id])
+    policy = db.relationship("PolicyTerm", foreign_keys=[policy_id])
 
     # Legacy alias
     @property
@@ -2043,7 +2045,7 @@ class Document(db.Model):
     )
     policy_id = db.Column(
         db.Integer,
-        db.ForeignKey("policy.id", ondelete="SET NULL"),
+        db.ForeignKey("policy_term.id", ondelete="SET NULL"),
         nullable=True,
         index=True
     )
@@ -2097,7 +2099,7 @@ class Document(db.Model):
     # Relationships
     category = db.relationship('DocumentCategory', back_populates='documents')
     client = db.relationship('Account', foreign_keys=[client_customer_code])
-    policy = db.relationship('Policy', foreign_keys=[policy_id])
+    policy = db.relationship('PolicyTerm', foreign_keys=[policy_id])
     user = db.relationship('User', foreign_keys=[user_id])
     tax_category = db.relationship('TaxCategory', foreign_keys=[tax_category_id])
     template = db.relationship('DocumentTemplate', back_populates='documents')
@@ -2580,7 +2582,7 @@ class Branch(db.Model):
     
     # Relationships
     users = db.relationship('User', backref='branch', lazy='dynamic', foreign_keys='User.branch_id')
-    policies = db.relationship('Policy', backref='branch', lazy='dynamic', foreign_keys='Policy.branch_id')
+    policy_terms = db.relationship('PolicyTerm', backref='branch', lazy='dynamic', foreign_keys='PolicyTerm.branch_id')
     parent_branch = db.relationship('Branch', remote_side=[id], backref='sub_branches')
     
     def __repr__(self):
@@ -2716,7 +2718,7 @@ class CommissionCalculation(db.Model):
     # (non-FK) historical column since the policy_event table it referenced was dropped
     # in the Phase C cutover.
     policy_event_id = db.Column(db.Integer, index=True)
-    policy_id = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='CASCADE'), nullable=False, index=True)
+    policy_id = db.Column(db.Integer, db.ForeignKey('policy_term.id', ondelete='CASCADE'), nullable=False, index=True)
     commission_structure_id = db.Column(db.Integer, db.ForeignKey('commission_structures.id'), nullable=True)
     
     # Calculation inputs
@@ -2738,7 +2740,7 @@ class CommissionCalculation(db.Model):
     notes = db.Column(db.Text)
     
     # Relationships
-    policy = db.relationship('Policy', backref=sa_backref('commission_calculations', passive_deletes=True), foreign_keys=[policy_id])
+    policy = db.relationship('PolicyTerm', backref=sa_backref('commission_calculations', passive_deletes=True), foreign_keys=[policy_id])
     
     def __repr__(self):
         return f'<CommissionCalculation {self.id} - ${self.total_commission}>'
@@ -3103,7 +3105,7 @@ class BillingLedger(db.Model):
 
     # Source links
     policy_id = db.Column(
-        db.Integer, db.ForeignKey('policy.id', ondelete='CASCADE'),
+        db.Integer, db.ForeignKey('policy_term.id', ondelete='CASCADE'),
         nullable=False, index=True
     )
     policy_event_id = db.Column(
@@ -3130,7 +3132,7 @@ class BillingLedger(db.Model):
     )
 
     # Relationships
-    policy = db.relationship('Policy', backref=sa_backref('ledger_entries', passive_deletes=True), foreign_keys=[policy_id])
+    policy = db.relationship('PolicyTerm', backref=sa_backref('ledger_entries', passive_deletes=True), foreign_keys=[policy_id])
     policy_event_rel = db.relationship('PolicyTransaction', backref='ledger_entries', foreign_keys=[policy_event_id])
     insurance_company_rel = db.relationship('InsuranceCompany', foreign_keys=[insurance_company_id])
 
@@ -3181,7 +3183,7 @@ class PolicyTransaction(ReconciliationMixin, db.Model):
     TRANSACTION_TYPES = ('NBS', 'RWL', 'PCH', 'XLC', 'REI', 'RII', 'REW', 'NRW', 'LAP', 'PAD')
 
     id                      = db.Column(db.Integer, primary_key=True)
-    policy_id               = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='CASCADE'), nullable=False, index=True)
+    policy_id               = db.Column(db.Integer, db.ForeignKey('policy_term.id', ondelete='CASCADE'), nullable=False, index=True)
     client_customer_code    = db.Column(db.String(6), db.ForeignKey('account.customer_code', ondelete='SET NULL'), nullable=True, index=True)
     policy_number           = db.Column(db.String(64), index=True)
     transaction_type        = db.Column(db.String(32), nullable=False)
@@ -3220,7 +3222,7 @@ class PolicyTransaction(ReconciliationMixin, db.Model):
     updated_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     # Relationships
-    policy                  = db.relationship('Policy', backref=sa_backref('transactions', passive_deletes=True), foreign_keys=[policy_id])
+    policy                  = db.relationship('PolicyTerm', backref=sa_backref('transactions', passive_deletes=True), foreign_keys=[policy_id])
     line_of_business_rel    = db.relationship('LineOfBusiness', foreign_keys=[line_of_business_id])
     insurance_company_rel   = db.relationship('InsuranceCompany', foreign_keys=[insurance_company_id])
     commission_agreement_rel = db.relationship('CommissionCompanyAgreement', foreign_keys=[commission_agreement_id])
@@ -3297,7 +3299,7 @@ class HomePolicyDetail(db.Model):
     __tablename__ = 'home_policy_details'
 
     id                      = db.Column(db.Integer, primary_key=True)
-    policy_id               = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='CASCADE'), nullable=False, unique=True, index=True)
+    policy_id               = db.Column(db.Integer, db.ForeignKey('policy_term.id', ondelete='CASCADE'), nullable=False, unique=True, index=True)
     policy_type             = db.Column(db.String(20), nullable=False)  # homeowner | condo | tenant
 
     # Risk location
@@ -3343,7 +3345,7 @@ class HomePolicyDetail(db.Model):
     created_at              = db.Column(db.Date, default=date.today)
     updated_at              = db.Column(db.Date, default=date.today, onupdate=date.today)
 
-    policy                  = db.relationship('Policy', backref=db.backref('home_policy_detail', uselist=False, cascade='all, delete-orphan'))
+    policy                  = db.relationship('PolicyTerm', backref=db.backref('home_policy_detail', uselist=False, cascade='all, delete-orphan'))
 
     def __repr__(self):
         return f'<HomePolicyDetail {self.policy_type} policy={self.policy_id}>'
@@ -3358,7 +3360,7 @@ class HomePolicyChangeLog(db.Model):
     __tablename__ = 'home_policy_change_log'
 
     id                      = db.Column(db.Integer, primary_key=True)
-    policy_id               = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='CASCADE'), nullable=False, index=True)
+    policy_id               = db.Column(db.Integer, db.ForeignKey('policy_term.id', ondelete='CASCADE'), nullable=False, index=True)
     effective_date          = db.Column(db.Date, nullable=False)
     before_state            = db.Column(db.JSON)  # full HomePolicyDetail snapshot before
     after_state             = db.Column(db.JSON)  # full HomePolicyDetail snapshot after
@@ -3373,7 +3375,7 @@ class HomePolicyChangeLog(db.Model):
     linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_transactions.id', ondelete='SET NULL'), nullable=True)
     created_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
-    policy                  = db.relationship('Policy', backref=sa_backref('home_policy_change_logs', passive_deletes=True))
+    policy                  = db.relationship('PolicyTerm', backref=sa_backref('home_policy_change_logs', passive_deletes=True))
 
     def __repr__(self):
         return f'<HomePolicyChangeLog policy={self.policy_id} {self.effective_date}>'
@@ -3627,7 +3629,7 @@ class StatementItem(db.Model):
     raw_insured_name     = db.Column(db.String(256), nullable=True)
 
     # Matched internal records
-    policy_id       = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='SET NULL'),      nullable=True, index=True)
+    policy_id       = db.Column(db.Integer, db.ForeignKey('policy_term.id', ondelete='SET NULL'),      nullable=True, index=True)
     policy_event_id = db.Column(db.Integer, db.ForeignKey('policy_transactions.id', ondelete='SET NULL'), nullable=True, index=True)
 
     match_status      = db.Column(db.String(20), nullable=False, default='unmatched')
@@ -3643,7 +3645,7 @@ class StatementItem(db.Model):
 
     # Relationships
     statement        = db.relationship('InsurerStatement', back_populates='items')
-    policy_rel       = db.relationship('Policy',      foreign_keys=[policy_id])
+    policy_rel       = db.relationship('PolicyTerm',      foreign_keys=[policy_id])
     policy_event_rel = db.relationship('PolicyTransaction', foreign_keys=[policy_event_id])
     ledger_entry_rel = db.relationship('BillingLedger', foreign_keys=[ledger_entry_id])
 
@@ -3883,7 +3885,7 @@ class MarketingAutomationLog(db.Model):
     id                   = db.Column(db.Integer, primary_key=True)
     automation_id        = db.Column(db.Integer, db.ForeignKey('marketing_automation.id', ondelete='CASCADE'),  nullable=False, index=True)
     client_customer_code = db.Column(db.String(6), db.ForeignKey('account.customer_code',  ondelete='SET NULL'), nullable=True,  index=True)
-    policy_id            = db.Column(db.Integer, db.ForeignKey('policy.id',               ondelete='SET NULL'), nullable=True)
+    policy_id            = db.Column(db.Integer, db.ForeignKey('policy_term.id',               ondelete='SET NULL'), nullable=True)
     trigger_date         = db.Column(db.Date,     nullable=False)
     email_send_id        = db.Column(db.Integer, db.ForeignKey('marketing_email_send.id', ondelete='SET NULL'), nullable=True)
     status               = db.Column(db.String(20), nullable=False, default='queued')  # queued | skipped | failed
@@ -3912,7 +3914,7 @@ class AutoPolicy(db.Model):
     policy_status    = db.Column(db.String(20), nullable=False, default='active')  # active | cancelled | expired
     notes            = db.Column(db.Text)
     # nullable stubs for future integration
-    linked_policy_id       = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='SET NULL'), nullable=True)
+    linked_policy_id       = db.Column(db.Integer, db.ForeignKey('policy_term.id', ondelete='SET NULL'), nullable=True)
     client_customer_code   = db.Column(db.String(6), nullable=True)
     created_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)

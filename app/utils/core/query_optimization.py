@@ -19,16 +19,16 @@ def optimize_client_query(query, include_policies=False, include_events=False):
         # Use selectinload for one-to-many relationships (more efficient than joinedload)
         query = query.options(
             selectinload(models.Account.policies)
-            .selectinload(models.Policy.line_of_business_rel)
+            .selectinload(models.PolicyTerm.line_of_business_rel)
         )
         query = query.options(
             selectinload(models.Account.policies)
-            .selectinload(models.Policy.insurance_company_rel)
+            .selectinload(models.PolicyTerm.insurance_company_rel)
         )
         # Always load named insureds + member details so named_insureds_display populates
         query = query.options(
             selectinload(models.Account.policies)
-            .selectinload(models.Policy.policy_insureds)
+            .selectinload(models.PolicyTerm.policy_insureds)
             .joinedload(models.PolicyInsured.member)
         )
 
@@ -36,7 +36,7 @@ def optimize_client_query(query, include_policies=False, include_events=False):
             # Load events for each policy
             query = query.options(
                 selectinload(models.Account.policies)
-                .selectinload(models.Policy.transactions)
+                .selectinload(models.PolicyTerm.transactions)
             )
     
     return query
@@ -55,17 +55,17 @@ def optimize_policy_query(query, include_events=False, include_client=False):
         Optimized query with eager loading applied
     """
     if include_client:
-        query = query.options(joinedload(models.Policy.account_rel))
+        query = query.options(joinedload(models.PolicyTerm.account_rel))
         
     if include_events:
-        query = query.options(selectinload(models.Policy.transactions))
+        query = query.options(selectinload(models.PolicyTerm.transactions))
         
     # Always load related lookups
-    query = query.options(joinedload(models.Policy.line_of_business_rel))
-    query = query.options(joinedload(models.Policy.insurance_company_rel))
+    query = query.options(joinedload(models.PolicyTerm.line_of_business_rel))
+    query = query.options(joinedload(models.PolicyTerm.insurance_company_rel))
     # Always load named insureds + member details so named_insureds_display populates
     query = query.options(
-        selectinload(models.Policy.policy_insureds)
+        selectinload(models.PolicyTerm.policy_insureds)
         .joinedload(models.PolicyInsured.member)
     )
 
