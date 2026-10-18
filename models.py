@@ -907,7 +907,7 @@ class PolicyTerm(VersionedMixin, db.Model):
     )
     policy_number = db.Column(db.String(64), nullable=False, index=True)
     # Links this term into its renewal chain's stable identity (Policy.id).
-    policy_id = db.Column(db.Integer, db.ForeignKey("policy.id"), nullable=True, index=True)
+    policy_id = db.Column(db.Integer, db.ForeignKey("policy.id"), nullable=False, index=True)
     term_sequence = db.Column(db.Integer, nullable=True)  # 0 = original NBS term, 1/2/... = each renewal
     # Foreign key to canonical LineOfBusiness (policy_type.id)
     line_of_business_id = db.Column(
