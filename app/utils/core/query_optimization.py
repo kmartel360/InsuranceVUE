@@ -17,17 +17,19 @@ def optimize_client_query(query, include_policies=False, include_events=False):
     """
     if include_policies:
         # Use selectinload for one-to-many relationships (more efficient than joinedload)
+        # Note: AccountSchema's "policies" field serializes Account.policy_terms, not
+        # Account.policies (the separate Policy anchor model).
         query = query.options(
-            selectinload(models.Account.policies)
+            selectinload(models.Account.policy_terms)
             .selectinload(models.PolicyTerm.line_of_business_rel)
         )
         query = query.options(
-            selectinload(models.Account.policies)
+            selectinload(models.Account.policy_terms)
             .selectinload(models.PolicyTerm.insurance_company_rel)
         )
         # Always load named insureds + member details so named_insureds_display populates
         query = query.options(
-            selectinload(models.Account.policies)
+            selectinload(models.Account.policy_terms)
             .selectinload(models.PolicyTerm.policy_insureds)
             .joinedload(models.PolicyInsured.member)
         )
@@ -35,7 +37,7 @@ def optimize_client_query(query, include_policies=False, include_events=False):
         if include_events:
             # Load events for each policy
             query = query.options(
-                selectinload(models.Account.policies)
+                selectinload(models.Account.policy_terms)
                 .selectinload(models.PolicyTerm.transactions)
             )
     

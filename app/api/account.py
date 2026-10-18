@@ -380,17 +380,20 @@ def get_client(customer_code):
     include_quotes = 'quotes' in include_param or 'quote' in include_param
     
     # Build query with eager loading for requested includes
+    # Note: AccountSchema's "policies" field actually serializes Account.policy_terms
+    # (see schemas.py), not Account.policies (the separate Policy anchor model) — the
+    # eager-load path must match that relationship.
     query = models.Account.query
     if include_policies:
         query = query.options(
-            joinedload(models.Account.policies)
+            joinedload(models.Account.policy_terms)
             .joinedload(models.PolicyTerm.line_of_business_rel),
-            joinedload(models.Account.policies)
+            joinedload(models.Account.policy_terms)
             .joinedload(models.PolicyTerm.insurance_company_rel)
         )
         if include_events:
             query = query.options(
-                joinedload(models.Account.policies)
+                joinedload(models.Account.policy_terms)
                 .joinedload(models.PolicyTerm.transactions)
             )
     
