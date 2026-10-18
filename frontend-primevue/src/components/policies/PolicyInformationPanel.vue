@@ -50,7 +50,7 @@
             <Tag v-if="m.is_primary" value="Primary" severity="info" class="ml-2 text-xs!" />
           </div>
           <Button
-            v-if="!selectedMemberIds.includes(m.id)"
+            v-if="!readonly && !selectedMemberIds.includes(m.id)"
             icon="pi pi-plus"
             text
             rounded
@@ -59,7 +59,7 @@
             @click="toggleMember(m.id)"
           />
           <Button
-            v-else
+            v-else-if="!readonly"
             icon="pi pi-check"
             text
             rounded
@@ -81,7 +81,7 @@
         <InputText
           v-model="form.policy_number"
           class="w-full"
-          :disabled="locked"
+          :disabled="readonly || locked"
           v-tooltip.top="locked ? 'Locked after issue' : ''"
         />
       </div>
@@ -95,7 +95,7 @@
           option-label="label"
           option-value="value"
           class="w-full"
-          :disabled="locked"
+          :disabled="readonly || locked"
           v-tooltip.top="locked ? 'Locked after issue' : ''"
         />
       </div>
@@ -115,7 +115,7 @@
         class="w-full"
         filter
         :loading="loadingCompanies"
-        :disabled="locked"
+        :disabled="readonly || locked"
         v-tooltip.top="locked ? 'Locked after issue' : ''"
       />
     </div>
@@ -129,7 +129,7 @@
           v-model="startDateObj"
           date-format="yy-mm-dd"
           class="w-full"
-          :disabled="locked"
+          :disabled="readonly || locked"
           v-tooltip.top="locked ? 'Locked after issue' : ''"
         />
       </div>
@@ -141,7 +141,7 @@
           v-model="expiryDateObj"
           date-format="yy-mm-dd"
           class="w-full"
-          :disabled="locked"
+          :disabled="readonly || locked"
           v-tooltip.top="locked ? 'Locked after issue' : ''"
         />
       </div>
@@ -158,7 +158,7 @@
         locale="en-CA"
         :min-fraction-digits="2"
         class="w-full"
-        :disabled="locked"
+        :disabled="readonly || locked"
         v-tooltip.top="locked ? 'Locked after issue' : ''"
       />
     </div>
@@ -166,7 +166,12 @@
     <!-- Mailing Address -->
     <div class="flex flex-col gap-2 pt-2 border-t border-surface-100">
       <div class="flex items-center gap-2">
-        <Checkbox v-model="form.mailing_same_as_account" binary input-id="mailing-same" />
+        <Checkbox
+          v-model="form.mailing_same_as_account"
+          binary
+          input-id="mailing-same"
+          :disabled="readonly"
+        />
         <label for="mailing-same" class="text-sm text-surface-700"
           >Mailing address same as account</label
         >
@@ -176,31 +181,31 @@
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >Address Line 1</label
           >
-          <InputText v-model="form.mailing_address1" class="w-full" />
+          <InputText v-model="form.mailing_address1" class="w-full" :disabled="readonly" />
         </div>
         <div class="flex flex-col gap-1 col-span-2">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >Address Line 2</label
           >
-          <InputText v-model="form.mailing_address2" class="w-full" />
+          <InputText v-model="form.mailing_address2" class="w-full" :disabled="readonly" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >City</label
           >
-          <InputText v-model="form.mailing_city" class="w-full" />
+          <InputText v-model="form.mailing_city" class="w-full" :disabled="readonly" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >Province</label
           >
-          <InputText v-model="form.mailing_province" class="w-full" />
+          <InputText v-model="form.mailing_province" class="w-full" :disabled="readonly" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >Postal Code</label
           >
-          <InputText v-model="form.mailing_postal_code" class="w-full" />
+          <InputText v-model="form.mailing_postal_code" class="w-full" :disabled="readonly" />
         </div>
       </div>
       <div v-else class="text-sm text-surface-500">
@@ -211,7 +216,12 @@
     <!-- Risk Address -->
     <div class="flex flex-col gap-2 pt-2 border-t border-surface-100">
       <div class="flex items-center gap-2">
-        <Checkbox v-model="form.risk_same_as_mailing" binary input-id="risk-same" />
+        <Checkbox
+          v-model="form.risk_same_as_mailing"
+          binary
+          input-id="risk-same"
+          :disabled="readonly"
+        />
         <label for="risk-same" class="text-sm text-surface-700"
           >Risk address same as mailing address</label
         >
@@ -221,37 +231,37 @@
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >Address Line 1</label
           >
-          <InputText v-model="form.risk_address1" class="w-full" />
+          <InputText v-model="form.risk_address1" class="w-full" :disabled="readonly" />
         </div>
         <div class="flex flex-col gap-1 col-span-2">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >Address Line 2</label
           >
-          <InputText v-model="form.risk_address2" class="w-full" />
+          <InputText v-model="form.risk_address2" class="w-full" :disabled="readonly" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >City</label
           >
-          <InputText v-model="form.risk_city" class="w-full" />
+          <InputText v-model="form.risk_city" class="w-full" :disabled="readonly" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >Province</label
           >
-          <InputText v-model="form.risk_province" class="w-full" />
+          <InputText v-model="form.risk_province" class="w-full" :disabled="readonly" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >Postal Code</label
           >
-          <InputText v-model="form.risk_postal_code" class="w-full" />
+          <InputText v-model="form.risk_postal_code" class="w-full" :disabled="readonly" />
         </div>
       </div>
       <div v-else class="text-sm text-surface-500">{{ resolvedMailingDisplay }}</div>
     </div>
 
-    <div>
+    <div v-if="!readonly">
       <Button label="Save" icon="pi pi-check" :loading="saving" @click="save" />
     </div>
   </div>
@@ -272,12 +282,16 @@ import { insuranceCompaniesApi, type InsuranceCompany } from "@/services/insuran
 import { commissionsApi } from "@/services/commissionsApi";
 import type { Account, AccountMember } from "@/services/accountsApi";
 
-const props = defineProps<{
-  policy: Policy | null;
-  account: Account | null;
-  members?: AccountMember[];
-  lineOfBusinessId: number | null;
-}>();
+const props = withDefaults(
+  defineProps<{
+    policy: Policy | null;
+    account: Account | null;
+    members?: AccountMember[];
+    lineOfBusinessId: number | null;
+    readonly?: boolean;
+  }>(),
+  { readonly: false },
+);
 
 const emit = defineEmits<{
   saved: [policy: Policy];

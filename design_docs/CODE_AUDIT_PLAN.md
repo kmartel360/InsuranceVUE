@@ -145,30 +145,40 @@ tracked as a follow-up (Finding #2 in the auth audit doc).
 (`Account`, `AccountMember`, `AccountMemberLink`), `docs/modules/accounts.md`,
 `docs/modules/members.md`.
 
-- [ ] Verify merge/dedupe logic (`MergeClientDialog.vue` + backend merge route)
-      doesn't orphan FKs (policies, documents, activities) on the losing record
-- [ ] Verify member search / `membersApi.listForAccount` scoping — can it leak
-      members across accounts?
-- [ ] Confirm `Client = Account` alias isn't silently causing any stale-name
-      bugs in less-visited routes
-- [ ] Re-validate the FK delete order noted in the pre-change checklist
-      actually holds for every place that hard-deletes an `AccountMember`
+- [x] Verify merge/dedupe logic (`MergeClientDialog.vue` + backend merge route)
+      doesn't orphan FKs (policies, documents, activities) on the losing record —
+      gap found + fixed (`merge_clients()` wasn't re-pointing `AccountMemberLink`),
+      see Accounts audit Finding #2
+- [x] Verify member search / `membersApi.listForAccount` scoping — can it leak
+      members across accounts? — `list_members()` enforces `_assert_account_in_scope()`;
+      `search_members()` is an intentionally cross-account global finder by design
+      (docstring), not a scoping bug
+- [x] Confirm `Client = Account` alias isn't silently causing any stale-name
+      bugs in less-visited routes — repo-wide grep for `models.Client` usage
+      came back empty; alias is unused dead weight, not a live bug source
+- [x] Re-validate the FK delete order noted in the pre-change checklist
+      actually holds for every place that hard-deletes an `AccountMember` —
+      covered by Members audit's full-file review of `account_members.py`
 
 ### Phase 3 — Policy Lifecycle (core)
 **Files:** `app/api/policy.py`, `app/api/policy_event.py`,
 `app/services/policy/*`, `models.py` (`Policy`, `PolicyEvent`, `PolicyInsured`).
 
-- [ ] Trace `issue → renew → cancel → reinstate → non_renew` transitions in
+- [x] Trace `issue → renew → cancel → reinstate → non_renew` transitions in
       `policy_lifecycle_service.py` for state machine gaps (e.g. can you
-      reinstate a non_renewed policy? should you be able to?)
-- [ ] Verify optimistic-locking (`version` column) is checked on *every*
-      mutating policy route, not just the obvious ones
-- [ ] Confirm `PolicyInsured` full-replace semantics (today's named-insureds
+      reinstate a non_renewed policy? should you be able to?) — see
+      Policy Lifecycle audit Finding #2 (F3)
+- [x] Verify optimistic-locking (`version` column) is checked on *every*
+      mutating policy route, not just the obvious ones — gap found + fixed
+      (`PUT /policies/<id>` had no enforcement), see Finding #1 (F2)
+- [x] Confirm `PolicyInsured` full-replace semantics (today's named-insureds
       fix) is the *only* place insureds are written — check
       `auto_policy/policies.py`'s add-only bind-time loop found this session;
-      decide whether to make it a full-replace too or remove the duplicate path
-- [ ] Verify `policy_event_handler.py` side effects (commission recalc, ledger)
-      fire exactly once per event, not duplicated on retries/edits
+      decide whether to make it a full-replace too or remove the duplicate path —
+      gap found + fixed, see Finding #3 (F4)
+- [x] Verify `policy_event_handler.py` side effects (commission recalc, ledger)
+      fire exactly once per event, not duplicated on retries/edits — verified
+      non-issue, see Finding #4
 
 ### Phase 4 — Commissions
 **Files:** `app/api/commissions.py` + sub-blueprints,
@@ -212,7 +222,23 @@ since it's had the most recent bug activity this session):
       vehicle add/remove/undo/supersede logic. Phase 5a fully complete,
       50/50 suite passing.
 
-- [ ] 5b. Home Policy — same shape, `home_policy/` throughout
+- [x] 5b. Home Policy — `app/api/home_policy/`, `app/services/home_policy/`,
+      `frontend-primevue/src/modules/home-policy/`. **Review done
+      2026-10-19** — see `design_docs/home_policy/HOME_POLICY_MODULE_AUDIT.md`.
+      Unlike Auto Policy, this module was built *after* the Auto Policy audit
+      and already had RBAC branch scoping, optimistic locking, enum-validated
+      status, and field-lock/status-mirroring in place from day one — no
+      High/Medium findings. Fixed during this pass: (1) a cross-cutting bug
+      in the shared `PolicyInformationPanel.vue` component, which was
+      always-editable even when embedded directly in the read-only
+      `AutoPolicyDetailPage.vue`/`HomePolicyDetailPage.vue` detail views —
+      added a `readonly` prop, now correctly disabled/hidden on both detail
+      pages while staying fully editable on the 4 dedicated edit-flow pages;
+      (2) removed an orphaned dead `autoApi.ts` duplicate left over from the
+      5a rename; (3) renamed `homeApi.ts` → `homePolicyApi.ts` for naming
+      convention consistency; (4) added `tests/test_home_policy.py` (9 tests)
+      — the module previously had zero test coverage. Full suite 59/59
+      passing.
 - [ ] 5c. Commercial Coverage v2
 - [ ] 5d. Commercial Application wizard (`commercial_app/`,
       `document_generator.py`'s 242+ field mappings — this is the Phase A
@@ -265,7 +291,7 @@ per finding, triaged by severity, linked back to the phase that found it.
 | 2 | Accounts & Members | ☑ Done (2026-10-17) — Members done, see `members/MEMBERS_MODULE_AUDIT.md`. Accounts: 9/9 findings fixed (incl. full `is_test_auto_account`/`AutoCoverage` removal, full contact-info consolidation — `phone`/`email`/`address` columns dropped — commission-KPI origin-term attribution fix, and Finding #3 branch/ownership scoping, resolved via Phase 1's RBAC build-out), see `accounts/ACCOUNTS_MODULE_AUDIT.md` |
 | 3 | Policy Lifecycle | ☑ Done (2026-10-17) — see `policy/POLICY_LIFECYCLE_MODULE_AUDIT.md`; findings #1-3 fixed (F2-F4), 36/36 backend tests passing. One minor follow-up noted in passing (not yet fixed): `CommissionCalculationError` uncaught in `perform_policy_action()`'s except chain → surfaces as 500 instead of 400 |
 | 4 | Commissions | ☐ |
-| 5a–d | LOB modules (auto/home/comm-coverage/comm-app) | 🟡 5a (Auto Policy) partially done — full legacy `AutoCoverage` model/table retirement + 7 orphaned CRUD routes removed (2026-10-16, see `auto_policy/AUTO_POLICY_DEAD_CODE_FINDINGS.md`); formal correctness-bug sweep per the standing process not yet done (finding #1 — named-insureds add-only bug — still open). 5b–d not started |
+| 5a–d | LOB modules (auto/home/comm-coverage/comm-app) | 🟡 5a (Auto Policy) ☑ Done (2026-10-18) — see `auto_policy/AUTO_POLICY_MODULE_AUDIT.md`; all findings fixed (RBAC scoping, optimistic locking, premium/status drift, doc-gen error surfacing, PDF parser hardening), 50/50 suite passing. 5b (Home Policy) ☑ Done (2026-10-19) — see `home_policy/HOME_POLICY_MODULE_AUDIT.md`; no High/Medium findings (module already had Auto's fixes baked in from day one), fixed a cross-cutting detail-page read-only bug + naming/dead-code cleanup + added missing test coverage, 59/59 suite passing. 5c–d not started |
 | 6 | Documents & Templates | ☐ |
 | 7 | Statements & Analytics | ☐ |
 | 8 | Supporting modules (spot-check) | ☐ |

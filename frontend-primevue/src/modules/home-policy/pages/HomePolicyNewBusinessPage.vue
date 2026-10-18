@@ -528,7 +528,7 @@ import {
   newHomePolicyDetail,
   type HomePolicyPayload,
   type HomePolicyDetail,
-} from "@/services/homeApi";
+} from "@/services/homePolicyApi";
 import { insuranceCompaniesApi, type InsuranceCompany } from "@/services/insuranceCompaniesApi";
 import { commissionsApi } from "@/services/commissionsApi";
 import { api } from "@/services/api";

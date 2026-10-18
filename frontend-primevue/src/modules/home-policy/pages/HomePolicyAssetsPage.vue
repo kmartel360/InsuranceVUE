@@ -22,9 +22,7 @@
           @click="router.back()"
         />
         <div>
-          <h2 class="text-2xl font-bold text-surface-900 m-0">
-            {{ policy.policy_status === "quote" ? "Edit Quote" : "Edit Coverage" }}
-          </h2>
+          <h2 class="text-2xl font-bold text-surface-900 m-0">Edit Assets</h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
             {{ policy.policy_number }} · Direct save, no change log
           </p>
@@ -522,7 +520,7 @@ import {
   type HomePolicy,
   type HomePolicyDetail,
   type HomePolicyEndorsement,
-} from "@/services/homeApi";
+} from "@/services/homePolicyApi";
 import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
 import { policiesApi, type Policy } from "@/services/policiesApi";
 import { membersApi } from "@/services/membersApi";
@@ -707,7 +705,7 @@ async function save() {
     toast.add({ severity: "success", summary: "Saved", life: 2000 });
     router.back();
   } catch (err: unknown) {
-    console.error("[HomePolicyCoverageEditPage] save failed", err);
+    console.error("[HomePolicyAssetsPage] save failed", err);
     toast.add({ severity: "error", summary: "Save failed", life: 4000 });
   } finally {
     saving.value = false;
@@ -741,7 +739,7 @@ onMounted(async () => {
       }
     }
   } catch (err: unknown) {
-    console.error("[HomePolicyCoverageEditPage] load failed", err);
+    console.error("[HomePolicyAssetsPage] load failed", err);
     toast.add({ severity: "error", summary: "Failed to load policy", life: 3000 });
   } finally {
     loading.value = false;

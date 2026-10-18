@@ -140,6 +140,7 @@
             :account="account"
             :members="members"
             :line-of-business-id="mainPolicy?.line_of_business_id ?? null"
+            readonly
             @saved="mainPolicy = $event"
           />
         </TabPanel>

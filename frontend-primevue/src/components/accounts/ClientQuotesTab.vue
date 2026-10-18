@@ -12,7 +12,7 @@ import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialo
 import { useTabStore } from "@/stores/tabs";
 import { formatDate, formatCurrency } from "@/utils/formatters";
 import { autoApi } from "@/services/autoPolicyApi";
-import { homeApi } from "@/services/homeApi";
+import { homeApi } from "@/services/homePolicyApi";
 
 const props = defineProps<{
   quotes: Policy[];

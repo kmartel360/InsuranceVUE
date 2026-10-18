@@ -49,11 +49,11 @@
           @click="showGenerateDialog = true"
         />
         <Button
-          icon="pi pi-pencil"
-          :label="policy.policy_status === 'quote' ? 'Edit Quote' : 'Edit Coverage'"
+          icon="pi pi-database"
+          label="Edit Assets"
           size="small"
           severity="secondary"
-          @click="router.push(`/home-policies/${policy.id}/coverage`)"
+          @click="router.push(`/home-policies/${policy.id}/assets`)"
         />
         <Button
           v-if="policy.policy_status === 'quote'"
@@ -132,6 +132,7 @@
             :account="account"
             :members="members"
             :line-of-business-id="mainPolicy?.line_of_business_id ?? null"
+            readonly
             @saved="mainPolicy = $event"
           />
         </TabPanel>
@@ -732,7 +733,7 @@ import {
   type HomePolicyDetail,
   type BindQuotePayload,
   type HomePolicyChangeLog,
-} from "@/services/homeApi";
+} from "@/services/homePolicyApi";
 import { policiesApi, type PolicyEvent, type Policy } from "@/services/policiesApi";
 import { insuranceCompaniesApi } from "@/services/insuranceCompaniesApi";
 import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
@@ -1072,7 +1073,7 @@ onMounted(async () => {
 });
 
 // The main layout's <router-view> wraps pages in <keep-alive>, so navigating back
-// here from the Change/Coverage pages reactivates the cached instance instead of
+// here from the Change/Assets pages reactivates the cached instance instead of
 // remounting it — refetch so bound/saved changes made elsewhere are reflected.
 onActivated(() => {
   loadPolicyData();

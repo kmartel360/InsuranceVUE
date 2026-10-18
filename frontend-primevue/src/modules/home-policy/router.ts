@@ -20,10 +20,10 @@ const routes: RouteRecordRaw[] = [
     meta: { title: "Home Policy" },
   },
   {
-    path: "home-policies/:id/coverage",
-    name: "home-policy-coverage-edit",
-    component: () => import("./pages/HomePolicyCoverageEditPage.vue"),
-    meta: { title: "Edit Coverage" },
+    path: "home-policies/:id/assets",
+    name: "home-policy-assets",
+    component: () => import("./pages/HomePolicyAssetsPage.vue"),
+    meta: { title: "Edit Assets" },
   },
   {
     path: "home-policies/:id/change",

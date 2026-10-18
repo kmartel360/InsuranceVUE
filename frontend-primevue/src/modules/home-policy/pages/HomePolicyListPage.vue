@@ -132,7 +132,7 @@ import InputText from "primevue/inputtext";
 import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
 import Select from "primevue/select";
-import { homeApi, type HomePolicy } from "@/services/homeApi";
+import { homeApi, type HomePolicy } from "@/services/homePolicyApi";
 
 const router = useRouter();
 const toast = useToast();

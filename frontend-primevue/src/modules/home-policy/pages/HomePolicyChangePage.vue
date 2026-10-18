@@ -661,7 +661,7 @@ import {
   type HomePolicy,
   type HomePolicyDetail,
   type HomePolicyEndorsement,
-} from "@/services/homeApi";
+} from "@/services/homePolicyApi";
 import { policiesApi, type Policy } from "@/services/policiesApi";
 import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
 import { membersApi } from "@/services/membersApi";
