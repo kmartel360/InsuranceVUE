@@ -107,11 +107,11 @@ def create_app(config_object=Config):
     from .api.template import document_template_bp
     from .api.document_templates import document_templates_bp  # Document Templates module
     from .api.commercial_app import commercial_app_bp
-    from .api.google_calendar import google_calendar_oauth_bp
+    from .api.google_auth import google_auth_bp
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(api_bp)
-    app.register_blueprint(google_calendar_oauth_bp)
+    app.register_blueprint(google_auth_bp)
     app.register_blueprint(document_template_bp)
     app.register_blueprint(document_templates_bp)  # Document Templates module
     app.register_blueprint(commercial_app_bp)  # Commercial Application Builder module

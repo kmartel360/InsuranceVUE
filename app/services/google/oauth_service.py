@@ -3,9 +3,10 @@ Shared Google OAuth2 connection logic.
 
 Single source of truth for building authorization URLs, the OAuth `state`
 round trip, exchanging codes for tokens, and refreshing/validating stored
-per-user credentials. Used by both the Calendar integration
-(`app/api/google_calendar.py`) and the Contacts integration
-(`app/api/google_contacts.py`) — previously duplicated between the two.
+per-user credentials. Used by the Calendar integration
+(`app/api/google_calendar.py`), the Contacts integration
+(`app/api/google_contacts.py`), and the shared OAuth callback
+(`app/api/google_auth.py`) — previously duplicated across these.
 
 "Sign in with Google" requests its own, narrower scope list (openid/email/
 profile only) via `build_auth_url(state, scopes=LOGIN_SCOPES)` rather than

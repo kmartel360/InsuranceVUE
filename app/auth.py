@@ -641,7 +641,7 @@ def ping():
 # ---------------------------------------------------------------------------
 # Sign in with Google — explicit-link only, no self-registration.
 # OAuth plumbing lives in app/services/google/oauth_service.py; the actual
-# callback (shared with Calendar/Contacts connect) is in app/api/google_calendar.py.
+# callback (shared with Calendar/Contacts connect) is in app/api/google_auth.py.
 # ---------------------------------------------------------------------------
 
 @auth_bp.route('/google/login-url', methods=['GET'])
@@ -744,7 +744,7 @@ PUBLIC_ENDPOINTS = [
     '/static',  # Static files
     # NOTE: /admin is NOT a public endpoint — it uses SecureAdminMixin (is_accessible check).
     # NOTE: /api/policy-types removed from public list; authenticated users only.
-    '/auth/google-calendar/callback',  # Google OAuth callback — no JWT (browser redirect from Google)
+    '/auth/google/callback',  # Google OAuth callback — no JWT (browser redirect from Google)
 ]
 
 def is_public_endpoint(path):
