@@ -475,8 +475,16 @@ class PolicyLifecycleService:
         new_policy.is_renewal = True
         new_policy.policy_status = 'active'
         new_policy.term_type = 'RWL'
-        db.session.add(new_policy)
-        db.session.flush()  # materialise new_policy.id
+
+        # Mark old term as renewed BEFORE inserting the new (active) term — both
+        # share the same policy_number, and ix_policy_unique_active_policy_number
+        # (partial unique index on policy_number WHERE is_active=true) would
+        # otherwise reject the new term's insert while the old one is still active.
+        policy.is_active = False
+        policy.policy_status = 'renewed'
+        db.session.flush()
+
+        models.PolicyIdentity.attach_renewal_term(policy, new_policy)  # adds+flushes new_policy.id too
 
         # Copy v2 commercial coverage (+ locations) to new term
         old_coverage_v2 = models.CommercialPolicyCoverage.query.filter_by(policy_id=policy.id).first()
@@ -552,9 +560,6 @@ class PolicyLifecycleService:
                     sign_floater_limit=loc.sign_floater_limit,
                 ))
 
-        # Mark old term as renewed
-        policy.is_active = False
-        policy.policy_status = 'renewed'
 
         # Copy named insureds to the new term.
         # Prefer the explicit selection from the action payload; fall back to copying

@@ -180,8 +180,7 @@ class PolicyEventService:
             },
             session=db.session,
         )
-        db.session.add(policy)
-        db.session.flush()  # Materialise policy.id
+        models.PolicyIdentity.create_for_new_term(policy)  # adds+flushes policy.id too
 
         event_data: dict = {
             'transaction_type': 'NBS',

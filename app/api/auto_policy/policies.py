@@ -220,8 +220,7 @@ def bind_quote(policy_id):
             # Link back to the AutoPolicy so the auto-create guard skips
             auto_policy_id=auto_p.id,
         )
-        db.session.add(main_policy)
-        db.session.flush()
+        models.PolicyIdentity.create_for_new_term(main_policy)  # adds+flushes main_policy.id too
         auto_p.linked_policy_id = main_policy.id
         db.session.flush()
     else:

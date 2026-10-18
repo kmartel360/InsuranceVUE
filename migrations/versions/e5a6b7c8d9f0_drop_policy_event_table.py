@@ -2,8 +2,13 @@
 
 PolicyEvent was fully superseded by PolicyTransaction during the Phase C
 cutover (see d4c9f1a7b2e3). All FKs that used to reference policy_event
-have already been repointed to policy_transactions. This table is now
-dead data and safe to drop.
+have already been repointed to policy_transactions, EXCEPT one leftover:
+`commission_calculations.policy_event_id` still had a live FK constraint
+pointing at policy_event in the DB even though the ORM model
+(CommissionCalculation.policy_event_id) was already changed to a plain
+non-FK historical column during the Phase C cutover — that FK constraint
+itself was never dropped. This table is now dead data and safe to drop,
+once that leftover constraint is dropped first.
 
 NOTE: This migration is destructive and irreversible in practice (the
 downgrade() recreates the table/columns/FKs but CANNOT restore the data).
@@ -26,6 +31,11 @@ depends_on = None
 
 
 def upgrade():
+    op.drop_constraint(
+        'commission_calculations_policy_event_id_fkey',
+        'commission_calculations',
+        type_='foreignkey',
+    )
     op.drop_table('policy_event')
 
 
@@ -70,4 +80,9 @@ def downgrade():
         sa.ForeignKeyConstraint(['commission_agreement_id'], ['commission_company_agreements.id'], name='policy_event_commission_agreement_id_fkey', ondelete='SET NULL'),
         sa.ForeignKeyConstraint(['branch_id'], ['branches.id'], name='policy_event_branch_id_fkey', ondelete='SET NULL'),
         sa.ForeignKeyConstraint(['writing_user_id'], ['users.id'], name='policy_event_writing_user_id_fkey', ondelete='SET NULL'),
+    )
+    op.create_foreign_key(
+        'commission_calculations_policy_event_id_fkey',
+        'commission_calculations', 'policy_event',
+        ['policy_event_id'], ['id'],
     )

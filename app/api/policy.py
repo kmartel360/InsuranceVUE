@@ -297,8 +297,7 @@ def import_quote(customer_code):
         expiry_date=expiry_date,
     )
 
-    db.session.add(policy)
-    db.session.flush()
+    models.PolicyIdentity.create_for_new_term(policy)  # adds+flushes policy.id too
 
     if quote_type == 'auto':
         from app.services.auto_policy.state_service import AutoPolicyStateService
@@ -456,7 +455,7 @@ def create_policy(policy):
     # New policies start as quotes (unissued) — mark status clearly so the
     # nightly expiry job and reporting filters can exclude them.
     policy.policy_status = 'pending'
-    db.session.add(policy)
+    models.PolicyIdentity.create_for_new_term(policy)
     db.session.commit()
     
     # Create directory structure for the new policy

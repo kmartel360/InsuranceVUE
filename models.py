@@ -803,6 +803,95 @@ class AccountMemberLink(db.Model):
         return f"<AccountMemberLink {self.customer_code}/member={self.member_id} ({status})>"
 
 
+class PolicyIdentity(db.Model):
+    """Stable identity anchor for a policy across every renewal term (Phase D).
+
+    Temporary table name per the expand -> migrate -> contract rollout in
+    design_docs/policy/POLICY_LIFECYCLE_REWRITE_PLAN.md — becomes the `policy`
+    table in Phase D3 once every call site has migrated off the old `Policy`
+    model (which becomes `PolicyTerm` at that point). Until then this table is
+    purely additive: nothing reads it yet except the Phase D1 backfill itself.
+
+    The cached display fields below are a denormalized snapshot of the current
+    term's data for fast list/search without joining into `policy` — they are
+    NOT the source of truth and must be refreshed whenever `current_term_id`
+    changes (that single write-path responsibility lands in Phase D2).
+    """
+    __tablename__ = "policy_identity"
+    id = db.Column(db.Integer, primary_key=True)
+    client_customer_code = db.Column(
+        db.String(6), db.ForeignKey("account.customer_code"), nullable=False, index=True
+    )
+    current_term_id = db.Column(db.Integer, db.ForeignKey("policy.id", ondelete='SET NULL'), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    # Cached display fields (see class docstring) — denormalized from current_term.
+    policy_number = db.Column(db.String(64), nullable=True, index=True)
+    insurance_company_id = db.Column(db.Integer, db.ForeignKey("insurance_company.id"), nullable=True)
+    line_of_business_id = db.Column(db.Integer, db.ForeignKey("policy_type.id"), nullable=True)
+    policy_status = db.Column(db.String(20), nullable=True)
+    is_active = db.Column(db.Boolean, nullable=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True)
+    writing_user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+
+    current_term = db.relationship('Policy', foreign_keys=[current_term_id])
+    insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
+    line_of_business_rel = db.relationship("LineOfBusiness", foreign_keys=[line_of_business_id])
+
+    def __repr__(self):
+        return f"<PolicyIdentity {self.id} {self.policy_number}>"
+
+    def refresh_cache_from_term(self, term):
+        """Refresh the cached display fields from `term` (the new current term)."""
+        self.policy_number = term.policy_number
+        self.insurance_company_id = term.insurance_company_id
+        self.line_of_business_id = term.line_of_business_id
+        self.policy_status = term.policy_status
+        self.is_active = term.is_active
+        self.branch_id = term.branch_id
+        self.writing_user_id = term.writing_user_id
+
+    @classmethod
+    def create_for_new_term(cls, policy):
+        """Create a brand-new identity anchor for `policy` (new business — not
+        a renewal of an existing chain). `policy` must be a fully-constructed
+        Policy instance that has NOT yet been added to the session.
+
+        Resolves the circular FK bootstrap (identity needs current_term_id,
+        term needs policy_identity_id) in two phases: insert the identity
+        first (current_term_id temporarily null), attach+insert the policy,
+        then backfill current_term_id.
+        """
+        identity = cls(client_customer_code=policy.client_customer_code)
+        db.session.add(identity)
+        db.session.flush()  # materialise identity.id
+
+        policy.policy_identity_id = identity.id
+        policy.term_sequence = 0
+        db.session.add(policy)
+        db.session.flush()  # materialise policy.id
+
+        identity.current_term_id = policy.id
+        identity.refresh_cache_from_term(policy)
+        return identity
+
+    @classmethod
+    def attach_renewal_term(cls, predecessor, new_term):
+        """Attach `new_term` (a freshly constructed renewal Policy, not yet
+        added to the session) to the same identity chain as `predecessor`,
+        then promote it to the chain's current term.
+        """
+        new_term.policy_identity_id = predecessor.policy_identity_id
+        new_term.term_sequence = (predecessor.term_sequence or 0) + 1
+        db.session.add(new_term)
+        db.session.flush()  # materialise new_term.id
+
+        identity = predecessor.identity
+        identity.current_term_id = new_term.id
+        identity.refresh_cache_from_term(new_term)
+        return identity
+
+
 class Policy(VersionedMixin, db.Model):
     """Main policy/term model. Represents an insurance policy term."""
     __tablename__ = "policy"
@@ -812,6 +901,12 @@ class Policy(VersionedMixin, db.Model):
         db.String(6), db.ForeignKey("account.customer_code"), nullable=False, index=True
     )
     policy_number = db.Column(db.String(64), nullable=False, index=True)
+    # Phase D1 (expand step): links this term into its renewal chain's stable
+    # identity. Nullable only until the backfill migration populates it on
+    # every existing row, at which point it's set NOT NULL — see
+    # design_docs/policy/POLICY_LIFECYCLE_REWRITE_PLAN.md "Phase D".
+    policy_identity_id = db.Column(db.Integer, db.ForeignKey("policy_identity.id"), nullable=True, index=True)
+    term_sequence = db.Column(db.Integer, nullable=True)  # 0 = original NBS term, 1/2/... = each renewal
     # Foreign key to canonical LineOfBusiness (policy_type.id)
     line_of_business_id = db.Column(
         db.Integer, db.ForeignKey("policy_type.id"), nullable=True
@@ -951,6 +1046,9 @@ class Policy(VersionedMixin, db.Model):
 
     # Named insureds on this policy
     policy_insureds = db.relationship('PolicyInsured', back_populates='policy', cascade='all, delete-orphan')
+
+    # Phase D1: backref to the stable identity row this term belongs to.
+    identity = db.relationship('PolicyIdentity', foreign_keys=[policy_identity_id], backref='terms')
 
 
 class PolicyInsured(db.Model):
