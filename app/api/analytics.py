@@ -724,10 +724,12 @@ def get_retention_rate():
     # Get all distinct policy_numbers that had an expiry in the last 12 months
     # AND are not new business (to get true renewal candidates)
     expiring_policies = db.session.query(
+        models.Policy.id,
         models.Policy.policy_number,
         models.Policy.is_active,
         models.Policy.expiry_date,
-        models.Policy.is_renewal
+        models.Policy.is_renewal,
+        models.Policy.policy_identity_id
     ).filter(
         models.Policy.expiry_date >= twelve_months_ago,
         models.Policy.expiry_date <= today
@@ -742,13 +744,12 @@ def get_retention_rate():
             # Policy is still active, so it was renewed or extended
             renewed_count += 1
         else:
-            # Check if there's a renewal policy (new record with is_renewal=True)
-            has_renewal = db.session.query(models.Policy).filter(
-                models.Policy.policy_number == policy.policy_number,
-                models.Policy.is_renewal == True,
-                models.Policy.start_date >= policy.expiry_date
-            ).first() is not None
-            
+            # Check if this term was superseded by a later term in its identity chain
+            has_renewal = False
+            if policy.policy_identity_id:
+                identity = models.PolicyIdentity.query.get(policy.policy_identity_id)
+                has_renewal = bool(identity) and identity.current_term_id != policy.id
+
             if has_renewal:
                 renewed_count += 1
             else:

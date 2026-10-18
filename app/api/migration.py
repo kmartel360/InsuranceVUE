@@ -1101,12 +1101,14 @@ def data_reconciliation():
 
         # Check if past expiry with no renewal → lapsed
         if p.expiry_date and p.expiry_date < today and not p.is_active:
-            # See if there's a successor policy (same number, later start)
-            successor = Policy.query.filter(
-                Policy.policy_number == p.policy_number,
-                Policy.id != p.id,
-                Policy.start_date > p.start_date,
-            ).first()
+            # See if there's a successor term in this identity chain
+            successor = None
+            if p.policy_identity_id:
+                successor = Policy.query.filter(
+                    Policy.policy_identity_id == p.policy_identity_id,
+                    Policy.id != p.id,
+                    Policy.start_date > p.start_date,
+                ).first()
             if not successor:
                 if not dry_run:
                     p.policy_status = 'lapsed'

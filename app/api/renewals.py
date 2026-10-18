@@ -45,13 +45,9 @@ def _fetch_renewals(range_start, range_end):
 
     result = []
     for policy in expiring:
-        has_renewal = Policy.query.filter(
-            and_(
-                Policy.policy_number == policy.policy_number,
-                Policy.start_date >= policy.expiry_date,
-                Policy.id != policy.id,
-            )
-        ).first()
+        # A later term already exists in this chain if the identity's current
+        # term has moved on from this one (replaces the old policy_number scan).
+        has_renewal = bool(policy.policy_identity_id) and policy.identity.current_term_id != policy.id
         if not has_renewal:
             result.append(policy)
     return result

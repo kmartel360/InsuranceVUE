@@ -303,6 +303,11 @@ class PolicyEventHandler:
                 policy.term_type = 'RWL'
                 policy.is_renewal = True
 
+        # 12b. Keep the identity's current-term cache in sync with this in-place
+        # status/term_type change (the identity itself was already attached by
+        # create_for_new_term/attach_renewal_term — this just refreshes the cache).
+        self._sync_identity_current_term(policy)
+
         # 13. Aggregate policy.actual_commission from all transactions.
         policy.actual_commission = sum(
             (e.actual_commission or Decimal('0')) for e in policy.transactions
@@ -357,16 +362,18 @@ class PolicyEventHandler:
             policy.is_renewal = self._determine_is_renewal(policy)
             policy.term_type = 'RWL' if policy.is_renewal else 'NBS'
             newer_term = Policy.query.filter(
-                Policy.policy_number == policy.policy_number,
+                Policy.policy_identity_id == policy.policy_identity_id,
                 Policy.id != policy.id,
                 Policy.start_date > policy.start_date,
             ).first()
             if newer_term:
                 policy.is_active = False
                 policy.policy_status = 'renewed'
+                self._sync_identity_current_term(newer_term)
             else:
                 policy.is_active = True
                 policy.policy_status = 'active'
+                self._sync_identity_current_term(policy)
             return
 
         latest_premium = policy.premium or Decimal('0')
@@ -395,15 +402,17 @@ class PolicyEventHandler:
             policy.policy_status = self.POLICY_STATUS_MAP.get(last_cancel_type, 'cancelled')
         elif is_active:
             newer_term = Policy.query.filter(
-                Policy.policy_number == policy.policy_number,
+                Policy.policy_identity_id == policy.policy_identity_id,
                 Policy.id != policy.id,
                 Policy.start_date > policy.start_date,
             ).first()
             if newer_term:
                 policy.is_active = False
                 policy.policy_status = 'renewed'
+                self._sync_identity_current_term(newer_term)
             else:
                 policy.policy_status = 'active'
+                self._sync_identity_current_term(policy)
 
         policy.actual_commission = sum(
             (ev.actual_commission or Decimal('0')) for ev in events
@@ -446,7 +455,7 @@ class PolicyEventHandler:
             event_count = PolicyTransaction.query.filter_by(policy_id=policy.id).count()
             if event_count == 1 and policy:
                 previous_policy = Policy.query.filter(
-                    Policy.policy_number == policy.policy_number,
+                    Policy.policy_identity_id == policy.policy_identity_id,
                     Policy.id != policy.id,
                     Policy.policy_status == 'renewed',
                     Policy.start_date < policy.start_date,
@@ -457,6 +466,7 @@ class PolicyEventHandler:
                 if previous_policy:
                     previous_policy.is_active = True
                     previous_policy.policy_status = 'active'
+                    self._sync_identity_current_term(previous_policy)
                     db.session.flush()
             else:
                 db.session.delete(event)
@@ -505,9 +515,9 @@ class PolicyEventHandler:
         1. An earlier term with the same ``policy_number`` exists in the DB.
         2. The first event's ``transaction_type`` is not ``'NBS'``.
         """
-        if policy.policy_number:
+        if policy.policy_identity_id:
             earlier = Policy.query.filter(
-                Policy.policy_number == policy.policy_number,
+                Policy.policy_identity_id == policy.policy_identity_id,
                 Policy.id != policy.id,
                 Policy.start_date < policy.start_date,
             ).first()
@@ -527,6 +537,14 @@ class PolicyEventHandler:
             return tx_type != 'NBS'
 
         return False
+
+    def _sync_identity_current_term(self, policy: Policy) -> None:
+        """Point this policy's identity at it as the current term and refresh
+        the cached display fields (no-op if the policy has no identity yet)."""
+        identity = getattr(policy, 'identity', None)
+        if identity:
+            identity.current_term_id = policy.id
+            identity.refresh_cache_from_term(policy)
 
     def _nullify_event_fk_references(self, event_id: int) -> None:
         """NULL FK references to a PolicyTransaction before it's deleted.

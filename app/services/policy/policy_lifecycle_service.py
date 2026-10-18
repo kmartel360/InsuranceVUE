@@ -119,6 +119,8 @@ class PolicyLifecycleService:
             policy.term_type = 'NBS'
         if policy.is_renewal is None:
             policy.is_renewal = policy.term_type == 'RWL'
+        if policy.identity:
+            policy.identity.refresh_cache_from_term(policy)
         db.session.flush()
 
         # Keep the linked AutoPolicy module record's status in step with the
@@ -236,10 +238,10 @@ class PolicyLifecycleService:
         if not nbs_event:
             raise PolicyLifecycleError('No NBS event found on this policy')
 
-        # Any other row sharing this policy_number is necessarily a later renewal
+        # Any other term in this identity chain is necessarily a later renewal
         # term — this policy's own event set is NBS-only, so it can't be one itself.
-        if policy.policy_number and models.Policy.query.filter(
-            models.Policy.policy_number == policy.policy_number,
+        if policy.policy_identity_id and models.Policy.query.filter(
+            models.Policy.policy_identity_id == policy.policy_identity_id,
             models.Policy.id != policy.id,
         ).first():
             raise PolicyLifecycleError(
@@ -273,6 +275,8 @@ class PolicyLifecycleService:
         policy.actual_commission = None
         policy.issued_at = None
         policy.policy_status = 'pending'
+        if policy.identity:
+            policy.identity.refresh_cache_from_term(policy)
 
         if policy.auto_policy_id:
             auto_policy = models.AutoPolicy.query.get(policy.auto_policy_id)
@@ -629,13 +633,14 @@ class PolicyLifecycleService:
         ).count() if event_ids else 0
         ledger_count = models.BillingLedger.query.filter_by(policy_id=policy_id).count()
 
-        # Look for a prior term with the same policy_number marked 'renewed'
+        # Look for a prior term in the same identity chain marked 'renewed'
+        identity = policy.identity
         prior_term = None
-        if policy.policy_number:
+        if policy.policy_identity_id:
             prior_term = (
                 models.Policy.query
                 .filter(
-                    models.Policy.policy_number == policy.policy_number,
+                    models.Policy.policy_identity_id == policy.policy_identity_id,
                     models.Policy.id != policy_id,
                     models.Policy.policy_status == 'renewed',
                 )
@@ -670,12 +675,15 @@ class PolicyLifecycleService:
             # 4. Delete the policy itself (its transactions were already deleted above)
             db.session.delete(policy)
 
-            # 5. Restore prior term if found
+            # 5. Restore prior term if found, and keep the identity invariant intact
             prior_term_info = None
             if prior_term:
                 prior_term.policy_status = 'active'
                 prior_term.is_active = True
                 db.session.add(prior_term)
+                if identity:
+                    identity.current_term_id = prior_term.id
+                    identity.refresh_cache_from_term(prior_term)
                 prior_term_info = {
                     'id': prior_term.id,
                     'policy_number': prior_term.policy_number,
@@ -685,6 +693,12 @@ class PolicyLifecycleService:
                         if prior_term.start_date else None
                     ),
                 }
+            elif identity and not models.Policy.query.filter(
+                models.Policy.policy_identity_id == policy.policy_identity_id,
+                models.Policy.id != policy_id,
+            ).first():
+                # No other term left in the chain — the identity is now orphaned.
+                db.session.delete(identity)
 
             db.session.commit()
 

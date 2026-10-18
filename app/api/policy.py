@@ -528,6 +528,11 @@ def update_policy(existing_policy):
     # Load validated data into the existing instance using Marshmallow
     policy_schema.load(data, instance=existing_policy, partial=True)
 
+    # Keep the identity's cached display fields in sync if this is the chain's
+    # current term (no-op edits to a historical/renewed term are left alone).
+    if existing_policy.identity and existing_policy.identity.current_term_id == existing_policy.id:
+        existing_policy.identity.refresh_cache_from_term(existing_policy)
+
     increment_version(existing_policy)
 
     try:
@@ -665,12 +670,15 @@ def delete_policy(policy):
     If the deleted policy was the current renewal term, the prior term
     (policy_status='renewed') is reactivated so it isn't orphaned.
     """
-    # Restore the most-recent prior term if this was a renewal
-    if policy.policy_number:
+    # Restore the most-recent prior term if this was a renewal. Looked up via
+    # policy_identity_id (stable chain anchor) rather than the policy_number
+    # string, since renewals occasionally reissue a new policy_number.
+    identity = policy.identity
+    if policy.policy_identity_id:
         prior_term = (
             models.Policy.query
             .filter(
-                models.Policy.policy_number == policy.policy_number,
+                models.Policy.policy_identity_id == policy.policy_identity_id,
                 models.Policy.id != policy.id,
                 models.Policy.policy_status == 'renewed',
             )
@@ -680,6 +688,16 @@ def delete_policy(policy):
         if prior_term:
             prior_term.is_active = True
             prior_term.policy_status = 'active'
+            if identity:
+                identity.current_term_id = prior_term.id
+                identity.refresh_cache_from_term(prior_term)
+        elif identity and not models.Policy.query.filter(
+            models.Policy.policy_identity_id == policy.policy_identity_id,
+            models.Policy.id != policy.id,
+        ).first():
+            # Deleting the only term in this chain — the identity would
+            # otherwise be left orphaned with no current term.
+            db.session.delete(identity)
 
     db.session.delete(policy)
     db.session.commit()
