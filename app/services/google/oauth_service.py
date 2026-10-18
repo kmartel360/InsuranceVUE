@@ -88,7 +88,11 @@ def build_auth_url(state: str, scopes: list[str] = CALENDAR_CONTACTS_SCOPES) -> 
     gauth_log = get_google_auth_logger()
     gauth_log.debug('build_auth_url: scopes=%s', scopes)
     try:
-        flow = Flow.from_client_config(_client_config(), scopes=scopes)
+        # PKCE disabled: the auth-url build and token exchange happen in separate
+        # HTTP requests (no shared session), so an auto-generated code_verifier here
+        # would never match the one used at exchange time. The client_secret already
+        # secures the exchange since this is a confidential (not public) client.
+        flow = Flow.from_client_config(_client_config(), scopes=scopes, autogenerate_code_verifier=False)
         flow.redirect_uri = current_app.config['GOOGLE_REDIRECT_URI']
         auth_url, _ = flow.authorization_url(
             access_type='offline',
@@ -113,7 +117,7 @@ def exchange_code_for_credentials(code: str, state: str, scopes: list[str] = CAL
         scopes, len(code) if code else 0, current_app.config.get('GOOGLE_REDIRECT_URI'),
     )
     try:
-        flow = Flow.from_client_config(_client_config(), scopes=scopes, state=state)
+        flow = Flow.from_client_config(_client_config(), scopes=scopes, state=state, autogenerate_code_verifier=False)
         flow.redirect_uri = current_app.config['GOOGLE_REDIRECT_URI']
         flow.fetch_token(code=code)
         creds = flow.credentials
