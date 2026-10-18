@@ -108,7 +108,11 @@ tauri-app/src-tauri/tauri-signing.key.pub
 # Template only; real values must be supplied at deploy time via secrets manager.
 .env.production
 # Scripts / dev utilities — may contain hardcoded dev credentials
-scripts/
+scripts/*
+# ...except run_migrations.py, which docker-entrypoint.sh requires at deploy
+# time (COPY . . won't include gitignored files even though .dockerignore
+# doesn't exclude scripts/ — must be explicitly un-ignored and committed).
+!scripts/run_migrations.py
 test scripts/
 
 # Local handoff / migration docs — may contain credentials or machine-specific info
