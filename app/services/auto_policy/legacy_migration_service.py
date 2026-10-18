@@ -34,6 +34,7 @@ def convert_legacy_policy(policy_id: int) -> models.AutoPolicy:
         client_customer_code=policy.client_customer_code,
         linked_policy_id=policy.id,
         policy_status="active" if policy.issued_at is not None else "quote",
+        branch_id=policy.branch_id,
     )
     db.session.add(auto_policy)
     db.session.flush()

@@ -277,7 +277,7 @@ import {
   type AutoVehicleCoverage,
   type AutoVehicle,
   type AccidentBenefitsOptions,
-} from "@/services/autoApi";
+} from "@/services/autoPolicyApi";
 import { useToast } from "primevue/usetoast";
 
 const props = defineProps<{

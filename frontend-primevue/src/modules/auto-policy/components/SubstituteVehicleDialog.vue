@@ -89,7 +89,7 @@ import TabPanel from "primevue/tabpanel";
 import Button from "primevue/button";
 import VehicleCard from "./VehicleCard.vue";
 import VehicleCoverageGrid from "./VehicleCoverageGrid.vue";
-import { newVehicle, normalizeCoverages, type AutoVehicle } from "@/services/autoApi";
+import { newVehicle, normalizeCoverages, type AutoVehicle } from "@/services/autoPolicyApi";
 
 const props = defineProps<{ modelValue: boolean; oldVehicle: AutoVehicle | null }>();
 const emit = defineEmits<{

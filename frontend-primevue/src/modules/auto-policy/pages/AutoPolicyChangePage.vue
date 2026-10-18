@@ -323,7 +323,8 @@ import {
   type AutoPolicy,
   type AutoVehicle,
   type AutoDriver,
-} from "@/services/autoApi";
+  type AutoChangeLog,
+} from "@/services/autoPolicyApi";
 import { policiesApi, type Policy } from "@/services/policiesApi";
 import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
 import { membersApi } from "@/services/membersApi";
@@ -406,7 +407,7 @@ function resetDraft() {
   notes.value = "";
 }
 
-async function _doStructuralCommit(): Promise<number | false> {
+async function _doStructuralCommit(): Promise<AutoChangeLog | false> {
   if (!effectiveDate.value) {
     toast.add({ severity: "warn", summary: "Effective date is required", life: 3000 });
     return false;
@@ -422,15 +423,23 @@ async function _doStructuralCommit(): Promise<number | false> {
   const changeLog = editLogId
     ? await autoApi.updateChange(policyId, editLogId, payload)
     : await autoApi.commitChange(policyId, payload);
-  return changeLog.id;
+  if (changeLog.document_generation_error) {
+    toast.add({
+      severity: "warn",
+      summary: "Changes saved, but the change letter failed to generate",
+      detail: changeLog.document_generation_error,
+      life: 6000,
+    });
+  }
+  return changeLog;
 }
 
 /** Save structural changes only, no financial transaction. */
 async function commitStructural() {
   committing.value = true;
   try {
-    const logId = await _doStructuralCommit();
-    if (logId === false) return;
+    const changeLog = await _doStructuralCommit();
+    if (changeLog === false) return;
     showDraftDialog.value = false;
     toast.add({ severity: "success", summary: "Changes saved", life: 3000 });
     router.push(`/auto-policies/${policyId}`);
@@ -452,8 +461,9 @@ async function commitWithBind() {
   }
   committing.value = true;
   try {
-    const logId = await _doStructuralCommit();
-    if (logId === false) return;
+    const changeLog = await _doStructuralCommit();
+    if (changeLog === false) return;
+    const logId = changeLog.id;
 
     const linkedId = policy.value?.linked_policy_id;
     if (linkedId) {

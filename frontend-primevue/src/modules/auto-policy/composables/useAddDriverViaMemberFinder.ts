@@ -1,6 +1,6 @@
 import { ref } from "vue";
 import { useToast } from "primevue/usetoast";
-import { autoApi, newDriver, type AutoDriver } from "@/services/autoApi";
+import { autoApi, newDriver, type AutoDriver } from "@/services/autoPolicyApi";
 import type { MemberSearchResult } from "@/services/accountsApi";
 
 /** Shared "Add Driver" flow for the Assets/Change/New-Business pages: always

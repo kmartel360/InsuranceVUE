@@ -1,14 +1,44 @@
 from datetime import date, datetime
 import os, tempfile
-from flask import request, jsonify
+from flask import request, jsonify, abort
 from marshmallow import ValidationError
 from app.extensions import db
 from app.api.auto_policy import auto_policy_bp
-from app.api.schemas import AutoPolicyCreateSchema
+from app.api.schemas import AutoPolicyCreateSchema, AutoPolicyUpdateSchema
+from app.api.utils import apply_auto_policy_visibility, auto_policy_in_scope, policy_in_scope, scoped_to
 from app.auth import get_current_user
+from app.utils.optimistic_locking import check_version, increment_version, VersionMismatchError
 import models
 
 _create_schema = AutoPolicyCreateSchema()
+_update_schema = AutoPolicyUpdateSchema()
+
+# Once an AutoPolicy is bound (policy_status != 'quote'), its linked PolicyTerm
+# becomes the lifecycle/financial source of truth (issue/cancel/reinstate/renew
+# all live there and mirror status back via PolicyEventHandler._sync_auto_policy_status).
+# These fields must not be edited directly on the AutoPolicy afterward — doing so
+# would let the two records drift (Finding #3). Use the main Policy's own update/
+# lifecycle-action routes instead.
+_LOCKED_AFTER_BIND = (
+    "policy_number", "insurance_company_id", "start_date", "expiry_date",
+    "premium", "policy_status", "client_customer_code", "linked_policy_id",
+)
+
+
+def _resolve_branch_id(current_user):
+    """Resolve the branch to stamp on a new/bound AutoPolicy from the writing
+    user's own branch_id, falling back to their active UserCommissionAgreement
+    (mirrors app/api/policy.py:_resolve_policy_user_context)."""
+    if not current_user:
+        return None
+    branch_id = current_user.branch_id
+    if not branch_id:
+        uca = models.UserCommissionAgreement.query.filter_by(
+            user_id=current_user.id, is_active=True
+        ).order_by(models.UserCommissionAgreement.id.desc()).first()
+        if uca:
+            branch_id = uca.branch_id
+    return branch_id
 
 
 def _serialize_policy(p, include_vehicles=False, include_drivers=False):
@@ -27,6 +57,8 @@ def _serialize_policy(p, include_vehicles=False, include_drivers=False):
         "notes": p.notes,
         "linked_policy_id": p.linked_policy_id,
         "client_customer_code": p.client_customer_code,
+        "branch_id": p.branch_id,
+        "version": p.version,
         "created_at": p.created_at.isoformat() if p.created_at else None,
         "updated_at": p.updated_at.isoformat() if p.updated_at else None,
     }
@@ -48,7 +80,7 @@ def list_policies():
     page = int(request.args.get("page", 1))
     per_page = min(int(request.args.get("per_page", 25)), 500)
 
-    q = models.AutoPolicy.query
+    q = apply_auto_policy_visibility(models.AutoPolicy.query, get_current_user())
     if status:
         q = q.filter_by(policy_status=status)
     customer_code = request.args.get("customer_code")
@@ -71,6 +103,10 @@ def convert_legacy_policy(policy_id):
     """Ensure a Policy has a linked AutoPolicy stub in this module, creating one
     on-demand if it doesn't exist yet. Idempotent. (The legacy AutoCoverage
     JSON-blob table this originally converted from has been fully retired.)"""
+    policy_term = models.PolicyTerm.query.get_or_404(policy_id)
+    if not policy_in_scope(get_current_user(), policy_term):
+        abort(404)
+
     from app.services.auto_policy.legacy_migration_service import convert_legacy_policy as do_convert
     try:
         auto_policy = do_convert(policy_id)
@@ -105,6 +141,7 @@ def create_policy():
         notes=data["notes"],
         linked_policy_id=data["linked_policy_id"],
         client_customer_code=data["client_customer_code"],
+        branch_id=_resolve_branch_id(get_current_user()),
     )
     db.session.add(p)
     db.session.commit()
@@ -112,13 +149,14 @@ def create_policy():
 
 
 @auto_policy_bp.route("/<int:policy_id>/assets", methods=["PUT"])
-def update_assets(policy_id):
+@scoped_to(models.AutoPolicy, auto_policy_in_scope, param='policy_id', target='policy')
+def update_assets(policy):
     """Directly update vehicles and drivers without creating a change log.
 
     Used for initial data entry on policies that have no assets yet.
     """
     from app.services.auto_policy.state_service import AutoPolicyStateService
-    models.AutoPolicy.query.get_or_404(policy_id)
+    policy_id = policy.id
     data = request.get_json() or {}
     after_state = {
         "vehicles": data.get("vehicles", []),
@@ -138,45 +176,76 @@ def update_assets(policy_id):
 
 
 @auto_policy_bp.route("/<int:policy_id>", methods=["GET"])
-def get_policy(policy_id):
-    p = models.AutoPolicy.query.get_or_404(policy_id)
-    return jsonify({"success": True, "data": _serialize_policy(p, include_vehicles=True, include_drivers=True)})
+@scoped_to(models.AutoPolicy, auto_policy_in_scope, param='policy_id', target='policy')
+def get_policy(policy):
+    return jsonify({"success": True, "data": _serialize_policy(policy, include_vehicles=True, include_drivers=True)})
 
 
 @auto_policy_bp.route("/by-policy/<int:policy_id>", methods=["GET"])
 def get_by_linked_policy(policy_id):
     """Return the AutoPolicy linked to a main Policy record, or null if none."""
     p = models.AutoPolicy.query.filter_by(linked_policy_id=policy_id).first()
+    if p and not auto_policy_in_scope(get_current_user(), p):
+        abort(404)
     return jsonify({"success": True, "data": _serialize_policy(p) if p else None})
 
 
 @auto_policy_bp.route("/<int:policy_id>", methods=["PUT"])
-def update_policy(policy_id):
-    p = models.AutoPolicy.query.get_or_404(policy_id)
+@scoped_to(models.AutoPolicy, auto_policy_in_scope, param='policy_id', target='policy')
+def update_policy(policy):
+    p = policy
     data = request.get_json() or {}
+    try:
+        validated = _update_schema.load(data)
+    except ValidationError as err:
+        return jsonify({"success": False, "error": "Validation failed", "details": err.messages}), 422
+
+    if validated.get("version") is not None:
+        try:
+            check_version(p, validated["version"])
+        except VersionMismatchError as e:
+            return jsonify({
+                "success": False,
+                "error": "Version conflict",
+                "message": "Policy was modified by another user",
+                "current_version": e.current_version,
+                "provided_version": e.provided_version,
+            }), 409
+
+    if p.policy_status != "quote":
+        locked_attempted = [f for f in _LOCKED_AFTER_BIND if f in validated]
+        if locked_attempted:
+            return jsonify({
+                "success": False,
+                "error": "Field locked",
+                "message": (
+                    "This policy is bound — " + ", ".join(locked_attempted) +
+                    " must be updated on the linked policy instead (via its lifecycle "
+                    "actions), not directly on the AutoPolicy record."
+                ),
+            }), 400
+
     fields = ("policy_number", "insured_name", "insurer_name", "insurance_company_id", "broker_name", "broker_branch",
-              "premium", "policy_status", "notes", "linked_policy_id", "client_customer_code")
+              "start_date", "expiry_date", "premium", "policy_status", "notes", "linked_policy_id", "client_customer_code")
     for f in fields:
-        if f in data:
-            setattr(p, f, data[f])
-    if "start_date" in data:
-        p.start_date = date.fromisoformat(data["start_date"])
-    if "expiry_date" in data:
-        p.expiry_date = date.fromisoformat(data["expiry_date"]) if data["expiry_date"] else None
+        if f in validated:
+            setattr(p, f, validated[f])
     p.updated_at = datetime.utcnow()
+    increment_version(p)
     db.session.commit()
     return jsonify({"success": True, "data": _serialize_policy(p)})
 
 
 @auto_policy_bp.route("/<int:policy_id>/bind", methods=["POST"])
-def bind_quote(policy_id):
+@scoped_to(models.AutoPolicy, auto_policy_in_scope, param='policy_id', target='policy')
+def bind_quote(policy):
     """Convert a quote AutoPolicy into an active bound policy.
 
     Creates the linked main Policy record (if none exists), then runs the
     NBS issue lifecycle to stamp issued_at, create the NBS event, and
     calculate commission.  The AutoPolicy status is set to 'active'.
     """
-    auto_p = models.AutoPolicy.query.get_or_404(policy_id)
+    auto_p = policy
     if auto_p.policy_status != "quote":
         return jsonify({"success": False, "error": "Policy is not a quote"}), 400
 
@@ -189,14 +258,8 @@ def bind_quote(policy_id):
         main_policy = models.PolicyTerm.query.get(auto_p.linked_policy_id)
 
     if not main_policy:
-        branch_id = current_user.branch_id if current_user else None
+        branch_id = _resolve_branch_id(current_user)
         writing_user_id = current_user.id if current_user else None
-        if not branch_id and current_user:
-            uca = models.UserCommissionAgreement.query.filter_by(
-                user_id=current_user.id, is_active=True
-            ).order_by(models.UserCommissionAgreement.id.desc()).first()
-            if uca:
-                branch_id = uca.branch_id
 
         start_date = date.fromisoformat(data["start_date"]) if data.get("start_date") else auto_p.start_date
         expiry_date = date.fromisoformat(data["expiry_date"]) if data.get("expiry_date") else auto_p.expiry_date
@@ -222,8 +285,12 @@ def bind_quote(policy_id):
         )
         models.Policy.create_for_new_term(main_policy)  # adds+flushes main_policy.id too
         auto_p.linked_policy_id = main_policy.id
+        if not auto_p.branch_id:
+            auto_p.branch_id = branch_id
         db.session.flush()
     else:
+        if not auto_p.branch_id and main_policy.branch_id:
+            auto_p.branch_id = main_policy.branch_id
         # Update mutable fields from the bind request
         for field in ("insurance_company_id", "line_of_business_id", "commission_agreement_id", "billing_type"):
             if data.get(field) is not None:
@@ -274,6 +341,8 @@ def parse_quote():
         f.save(tmp.name)
         tmp.close()
         result = parse_applied_quote(tmp.name)
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
     finally:
         os.unlink(tmp.name)
 

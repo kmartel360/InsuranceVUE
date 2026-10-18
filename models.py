@@ -41,7 +41,7 @@ class LineOfBusiness(db.Model):
     # Whether this LOB belongs to personal lines or commercial lines
     business_segment = db.Column(db.String(20), nullable=True)  # 'personal' | 'commercial'
     # Which coverage form applies: 'auto', 'commercial', or NULL (none/generic)
-    coverage_type = db.Column(db.String(20), nullable=True)  # 'auto' | 'commercial' | None
+    coverage_type = db.Column(db.String(20), nullable=True)  # 'auto' | 'home' | 'commercial' | None
     # Explicit admin-built CoverageTemplate override for this LOB. Takes priority over
     # coverage_type/name-matching in resolve_coverage_template() and frontend routing.
     coverage_template_id = db.Column(db.Integer, db.ForeignKey("coverage_templates.id", ondelete="SET NULL"), nullable=True)
@@ -976,6 +976,10 @@ class PolicyTerm(VersionedMixin, db.Model):
     # Link to the AutoPolicy quote this policy was issued from (set at issue time)
     auto_policy_id = db.Column(db.Integer, db.ForeignKey('auto_policy.id', ondelete='SET NULL'), nullable=True, index=True)
     auto_policy_rel = db.relationship('AutoPolicy', foreign_keys=[auto_policy_id], backref=db.backref('issued_policy', uselist=False))
+
+    # Link to the HomePolicy quote this policy was issued from (set at issue time)
+    home_policy_id = db.Column(db.Integer, db.ForeignKey('home_policy.id', ondelete='SET NULL'), nullable=True, index=True)
+    home_policy_rel = db.relationship('HomePolicy', foreign_keys=[home_policy_id], backref=db.backref('issued_policy', uselist=False))
 
     insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
     line_of_business_rel = db.relationship("LineOfBusiness", foreign_keys=[line_of_business_id])
@@ -3284,9 +3288,45 @@ class CommissionAllocation(db.Model):
 # Supports three Ontario residential policy types with carrier-specific endorsements.
 # =============================================================================
 
+class HomePolicy(VersionedMixin, db.Model):
+    """
+    Standalone pre-bind quote shell for the Home Policy module (mirrors AutoPolicy —
+    see design_docs/auto_policy/AUTO_POLICY_MODULE_AUDIT.md). Once bound
+    (policy_status != 'quote'), linked_policy_id points at the real PolicyTerm and
+    financial/status fields are locked — see app/api/home_policy/policies.py.
+    """
+    __tablename__ = 'home_policy'
+
+    id                    = db.Column(db.Integer, primary_key=True)
+    policy_number         = db.Column(db.String(64), nullable=False, index=True)
+    insured_name          = db.Column(db.String(255), nullable=False)
+    insurer_name          = db.Column(db.String(255))
+    insurance_company_id  = db.Column(db.Integer, db.ForeignKey('insurance_company.id', ondelete='SET NULL'), nullable=True)
+    broker_name           = db.Column(db.String(255))
+    broker_branch         = db.Column(db.String(100))
+    start_date            = db.Column(db.Date, nullable=False)
+    expiry_date           = db.Column(db.Date)
+    premium               = db.Column(db.Numeric(12, 2))
+    policy_status         = db.Column(db.String(20), nullable=False, default='active')  # quote | active | cancelled | expired
+    notes                 = db.Column(db.Text)
+    linked_policy_id      = db.Column(db.Integer, db.ForeignKey('policy_term.id', ondelete='SET NULL'), nullable=True)
+    client_customer_code  = db.Column(db.String(6), nullable=True)
+    # Branch tracking for RBAC scoping (mirrors AutoPolicy.branch_id — set from the
+    # writing agent's branch at creation; see app/api/home_policy/policies.py:_resolve_branch_id).
+    branch_id             = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True, index=True)
+    created_at            = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at            = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    branch_rel  = db.relationship('Branch', foreign_keys=[branch_id])
+    change_logs = db.relationship('HomePolicyChangeLog', back_populates='policy', cascade='all, delete-orphan', lazy='dynamic')
+
+    def __repr__(self):
+        return f'<HomePolicy {self.policy_number}>'
+
+
 class HomePolicyDetail(db.Model):
     """
-    Structured home insurance coverage record. One-to-one with Policy.
+    Structured home insurance coverage record. One-to-one with HomePolicy.
 
     policy_type drives which coverage sections are applicable:
       homeowner  → dwelling + detached structures + contents + liability + additional living
@@ -3299,7 +3339,7 @@ class HomePolicyDetail(db.Model):
     __tablename__ = 'home_policy_details'
 
     id                      = db.Column(db.Integer, primary_key=True)
-    policy_id               = db.Column(db.Integer, db.ForeignKey('policy_term.id', ondelete='CASCADE'), nullable=False, unique=True, index=True)
+    home_policy_id          = db.Column(db.Integer, db.ForeignKey('home_policy.id', ondelete='CASCADE'), nullable=False, unique=True, index=True)
     policy_type             = db.Column(db.String(20), nullable=False)  # homeowner | condo | tenant
 
     # Risk location
@@ -3345,10 +3385,10 @@ class HomePolicyDetail(db.Model):
     created_at              = db.Column(db.Date, default=date.today)
     updated_at              = db.Column(db.Date, default=date.today, onupdate=date.today)
 
-    policy                  = db.relationship('PolicyTerm', backref=db.backref('home_policy_detail', uselist=False, cascade='all, delete-orphan'))
+    policy                  = db.relationship('HomePolicy', backref=db.backref('detail', uselist=False, cascade='all, delete-orphan'))
 
     def __repr__(self):
-        return f'<HomePolicyDetail {self.policy_type} policy={self.policy_id}>'
+        return f'<HomePolicyDetail {self.policy_type} home_policy={self.home_policy_id}>'
 
 
 class HomePolicyChangeLog(db.Model):
@@ -3360,7 +3400,7 @@ class HomePolicyChangeLog(db.Model):
     __tablename__ = 'home_policy_change_log'
 
     id                      = db.Column(db.Integer, primary_key=True)
-    policy_id               = db.Column(db.Integer, db.ForeignKey('policy_term.id', ondelete='CASCADE'), nullable=False, index=True)
+    home_policy_id          = db.Column(db.Integer, db.ForeignKey('home_policy.id', ondelete='CASCADE'), nullable=False, index=True)
     effective_date          = db.Column(db.Date, nullable=False)
     before_state            = db.Column(db.JSON)  # full HomePolicyDetail snapshot before
     after_state             = db.Column(db.JSON)  # full HomePolicyDetail snapshot after
@@ -3375,10 +3415,10 @@ class HomePolicyChangeLog(db.Model):
     linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_transactions.id', ondelete='SET NULL'), nullable=True)
     created_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
-    policy                  = db.relationship('PolicyTerm', backref=sa_backref('home_policy_change_logs', passive_deletes=True))
+    policy                  = db.relationship('HomePolicy', back_populates='change_logs')
 
     def __repr__(self):
-        return f'<HomePolicyChangeLog policy={self.policy_id} {self.effective_date}>'
+        return f'<HomePolicyChangeLog home_policy={self.home_policy_id} {self.effective_date}>'
 
 
 # ---------------------------------------------------------------------------
@@ -3898,7 +3938,7 @@ class MarketingAutomationLog(db.Model):
 # AUTO POLICY MODULE (standalone — integration with Policy/Account is future)
 # =============================================================================
 
-class AutoPolicy(db.Model):
+class AutoPolicy(VersionedMixin, db.Model):
     __tablename__ = 'auto_policy'
 
     id               = db.Column(db.Integer, primary_key=True)
@@ -3911,14 +3951,18 @@ class AutoPolicy(db.Model):
     start_date       = db.Column(db.Date, nullable=False)
     expiry_date      = db.Column(db.Date)
     premium          = db.Column(db.Numeric(12, 2))
-    policy_status    = db.Column(db.String(20), nullable=False, default='active')  # active | cancelled | expired
+    policy_status    = db.Column(db.String(20), nullable=False, default='active')  # quote | active | cancelled | expired
     notes            = db.Column(db.Text)
     # nullable stubs for future integration
     linked_policy_id       = db.Column(db.Integer, db.ForeignKey('policy_term.id', ondelete='SET NULL'), nullable=True)
     client_customer_code   = db.Column(db.String(6), nullable=True)
+    # Branch tracking for RBAC scoping (mirrors PolicyTerm.branch_id — set from the
+    # writing agent's branch at creation; see app/api/auto_policy/policies.py:_resolve_branch_id).
+    branch_id        = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True, index=True)
     created_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
+    branch_rel   = db.relationship('Branch', foreign_keys=[branch_id])
     vehicles     = db.relationship('AutoVehicle', back_populates='policy', cascade='all, delete-orphan', lazy='dynamic')
     drivers      = db.relationship('AutoDriver', back_populates='policy', cascade='all, delete-orphan', lazy='dynamic')
     change_logs  = db.relationship('AutoChangeLog', back_populates='policy', cascade='all, delete-orphan', lazy='dynamic')

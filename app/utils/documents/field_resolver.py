@@ -16,7 +16,7 @@ from app.extensions import db
 from models import (
     Client, Policy, AdditionalInterest, InsuranceCompany,
     LineOfBusiness,
-    HomePolicyDetail, AccountMember, AccountMemberLink,
+    HomePolicy, HomePolicyDetail, AccountMember, AccountMemberLink,
     AutoPolicy, AutoVehicle, AutoDriver,
     CommercialPolicyCoverage, CommercialPolicyCoverageLocation, FormComponent,
     TemplateSection, TemplateSectionComponents, CoverageTemplate,
@@ -900,7 +900,12 @@ class FieldResolver:
         elif table_name == 'home_coverage':
             if not policy_id:
                 raise ValueError("policy_id required to resolve home_coverage fields")
-            hc = HomePolicyDetail.query.filter_by(policy_id=policy_id).first()
+            hc = (
+                HomePolicyDetail.query
+                .join(HomePolicy, HomePolicyDetail.home_policy_id == HomePolicy.id)
+                .filter(HomePolicy.linked_policy_id == policy_id)
+                .first()
+            )
             if not hc:
                 return ""
             if field_path == 'endorsements_summary':

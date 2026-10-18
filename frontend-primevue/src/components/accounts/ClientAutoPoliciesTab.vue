@@ -92,7 +92,7 @@ import Button from "primevue/button";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Tag from "primevue/tag";
-import { autoApi, type AutoPolicy } from "@/services/autoApi";
+import { autoApi, type AutoPolicy } from "@/services/autoPolicyApi";
 
 const props = defineProps<{
   customerCode: string;

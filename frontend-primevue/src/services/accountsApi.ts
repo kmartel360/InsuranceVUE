@@ -258,6 +258,7 @@ export interface Policy {
   updated_at: string | null;
   version: number;
   auto_policy_id?: number | null;
+  home_policy_id?: number | null;
   has_commercial_coverage?: boolean;
 }
 

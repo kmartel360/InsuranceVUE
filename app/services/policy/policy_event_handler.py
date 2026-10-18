@@ -36,7 +36,7 @@ from decimal import Decimal
 from datetime import date, datetime
 from typing import Dict, List, Optional, Tuple
 
-from models import db, PolicyTerm, PolicyTransaction, BillingLedger, StatementItem
+from models import db, PolicyTerm, PolicyTransaction, BillingLedger, StatementItem, AutoPolicy, HomePolicy
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +79,26 @@ class PolicyEventHandler:
         'NRW': 'non_renewed',
         'LAP': 'lapsed',
         'REI': 'active',
+    }
+
+    # Maps PolicyTerm.policy_status → the linked AutoPolicy's narrower
+    # quote/active/cancelled/expired vocabulary (Finding #3 fix — keeps the
+    # Auto Policy module's status from drifting out of step with the main
+    # Policy once bound, since PolicyTerm is the lifecycle source of truth).
+    AUTO_POLICY_STATUS_MAP = {
+        'active': 'active',
+        'cancelled': 'cancelled',
+        'non_renewed': 'cancelled',
+        'lapsed': 'cancelled',
+    }
+
+    # Same mapping, for the linked HomePolicy's quote/active/cancelled/expired
+    # vocabulary — mirrors AUTO_POLICY_STATUS_MAP exactly for Home/Auto parity.
+    HOME_POLICY_STATUS_MAP = {
+        'active': 'active',
+        'cancelled': 'cancelled',
+        'non_renewed': 'cancelled',
+        'lapsed': 'cancelled',
     }
 
     # ------------------------------------------------------------------
@@ -308,6 +328,10 @@ class PolicyEventHandler:
         # create_for_new_term/attach_renewal_term — this just refreshes the cache).
         self._sync_identity_current_term(policy)
 
+        # 12c. Mirror the status onto the linked AutoPolicy/HomePolicy module record, if any.
+        self._sync_auto_policy_status(policy)
+        self._sync_home_policy_status(policy)
+
         # 13. Aggregate policy.actual_commission from all transactions.
         policy.actual_commission = sum(
             (e.actual_commission or Decimal('0')) for e in policy.transactions
@@ -374,6 +398,8 @@ class PolicyEventHandler:
                 policy.is_active = True
                 policy.policy_status = 'active'
                 self._sync_identity_current_term(policy)
+            self._sync_auto_policy_status(policy)
+            self._sync_home_policy_status(policy)
             return
 
         latest_premium = policy.premium or Decimal('0')
@@ -424,6 +450,8 @@ class PolicyEventHandler:
         if getattr(policy, 'issued_at', None) is None:
             policy.policy_status = 'pending'
 
+        self._sync_auto_policy_status(policy)
+        self._sync_home_policy_status(policy)
         self._rebuild_events_json(policy)
 
     # ------------------------------------------------------------------
@@ -545,6 +573,37 @@ class PolicyEventHandler:
         if identity:
             identity.current_term_id = policy.id
             identity.refresh_cache_from_term(policy)
+
+    def _sync_auto_policy_status(self, policy: PolicyTerm) -> None:
+        """Mirror ``policy.policy_status`` onto the linked ``AutoPolicy`` record.
+
+        No-op if the policy has no linked AutoPolicy, or its status has no
+        mapping (e.g. ``'pending'``/``'renewed'`` — a renewed term's AutoPolicy
+        mirror, if any, stays on whatever the new term's status syncs it to).
+        """
+        if not policy.auto_policy_id:
+            return
+        mapped = self.AUTO_POLICY_STATUS_MAP.get(policy.policy_status)
+        if not mapped:
+            return
+        auto_policy = AutoPolicy.query.get(policy.auto_policy_id)
+        if auto_policy and auto_policy.policy_status != mapped:
+            auto_policy.policy_status = mapped
+
+    def _sync_home_policy_status(self, policy: PolicyTerm) -> None:
+        """Mirror ``policy.policy_status`` onto the linked ``HomePolicy`` record.
+
+        No-op if the policy has no linked HomePolicy, or its status has no
+        mapping. Mirrors ``_sync_auto_policy_status`` exactly.
+        """
+        if not policy.home_policy_id:
+            return
+        mapped = self.HOME_POLICY_STATUS_MAP.get(policy.policy_status)
+        if not mapped:
+            return
+        home_policy = HomePolicy.query.get(policy.home_policy_id)
+        if home_policy and home_policy.policy_status != mapped:
+            home_policy.policy_status = mapped
 
     def _nullify_event_fk_references(self, event_id: int) -> None:
         """NULL FK references to a PolicyTransaction before it's deleted.

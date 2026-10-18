@@ -3,7 +3,7 @@
     <ProgressSpinner />
   </div>
 
-  <div v-else-if="!record" class="text-center py-20 text-surface-400">
+  <div v-else-if="!policy" class="text-center py-20 text-surface-400">
     <i class="pi pi-exclamation-circle text-4xl mb-3 block" />
     <p class="text-sm m-0">Policy not found.</p>
     <Button label="Back" size="small" severity="secondary" class="mt-4" @click="router.back()" />
@@ -23,10 +23,10 @@
         />
         <div>
           <h2 class="text-2xl font-bold text-surface-900 m-0">
-            {{ !record.policy.issued_at ? "Edit Quote" : "Edit Coverage" }}
+            {{ policy.policy_status === "quote" ? "Edit Quote" : "Edit Coverage" }}
           </h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
-            {{ record.policy.policy_number }} · Direct save, no change log
+            {{ policy.policy_number }} · Direct save, no change log
           </p>
         </div>
       </div>
@@ -519,7 +519,7 @@ import {
   OCCUPANCY_TYPES,
   COMMON_ENDORSEMENTS,
   DEDUCTIBLE_OPTIONS,
-  type HomePolicyRecord,
+  type HomePolicy,
   type HomePolicyDetail,
   type HomePolicyEndorsement,
 } from "@/services/homeApi";
@@ -534,7 +534,7 @@ const toast = useToast();
 
 const policyId = Number(route.params.id);
 
-const record = ref<HomePolicyRecord | null>(null);
+const policy = ref<HomePolicy | null>(null);
 const mainPolicy = ref<Policy | null>(null);
 const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
@@ -656,7 +656,7 @@ function onImportFileSelected(event: Event) {
 }
 
 async function importFromPdf(file: File) {
-  const customerCode = record.value?.policy.client_customer_code;
+  const customerCode = policy.value?.client_customer_code;
   if (!customerCode) {
     toast.add({ severity: "error", summary: "No client linked to this policy", life: 4000 });
     return;
@@ -703,7 +703,7 @@ async function importFromPdf(file: File) {
 async function save() {
   saving.value = true;
   try {
-    await homeApi.save(policyId, form.value);
+    await homeApi.updateDetail(policyId, form.value);
     toast.add({ severity: "success", summary: "Saved", life: 2000 });
     router.back();
   } catch (err: unknown) {
@@ -716,24 +716,26 @@ async function save() {
 
 onMounted(async () => {
   try {
-    record.value = await homeApi.get(policyId);
-    if (record.value.detail) {
-      form.value = { ...record.value.detail };
-      mortgageeQuery.value = record.value.detail.mortgagee_name ?? "";
+    policy.value = await homeApi.getPolicy(policyId);
+    if (policy.value.detail) {
+      form.value = { ...policy.value.detail };
+      mortgageeQuery.value = policy.value.detail.mortgagee_name ?? "";
     }
-    try {
-      mainPolicy.value = await policiesApi.get(policyId);
-    } catch {
-      /* non-fatal */
-    }
-    if (record.value.policy.client_customer_code) {
+    if (policy.value.linked_policy_id) {
       try {
-        account.value = await accountsApi.get(record.value.policy.client_customer_code);
+        mainPolicy.value = await policiesApi.get(policy.value.linked_policy_id);
+      } catch {
+        /* non-fatal */
+      }
+    }
+    if (policy.value.client_customer_code) {
+      try {
+        account.value = await accountsApi.get(policy.value.client_customer_code);
       } catch {
         /* non-fatal */
       }
       try {
-        members.value = await membersApi.listForAccount(record.value.policy.client_customer_code);
+        members.value = await membersApi.listForAccount(policy.value.client_customer_code);
       } catch {
         /* non-fatal */
       }

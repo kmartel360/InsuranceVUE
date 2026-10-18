@@ -148,6 +148,37 @@ def _ensure_auto_policy_stub(policy, client):
         logger.warning("Could not auto-create AutoPolicy for policy %s: %s", policy.id, e)
 
 
+def _ensure_home_policy_stub(policy, client):
+    """Create and link a HomePolicy stub for a home-LOB Policy if it doesn't have one.
+
+    Mirrors `_ensure_auto_policy_stub` exactly — same "quote" -> "active" status
+    vocabulary so PolicyLifecycleService.issue() can flip it in step with the main
+    Policy. Errors are logged and swallowed — coverage-model linkage must never
+    block policy/quote creation.
+    """
+    try:
+        lob = policy.line_of_business_rel
+        if not (lob and lob.coverage_type == "home" and not policy.home_policy_id):
+            return
+        insured_name = (client.name if client else None) or policy.client_customer_code
+        home_policy = models.HomePolicy(
+            policy_number=policy.policy_number,
+            insured_name=insured_name,
+            insurance_company_id=policy.insurance_company_id,
+            start_date=policy.start_date,
+            expiry_date=policy.expiry_date,
+            premium=policy.premium,
+            client_customer_code=policy.client_customer_code,
+            linked_policy_id=policy.id,
+            policy_status="active" if policy.issued_at is not None else "quote",
+        )
+        db.session.add(home_policy)
+        db.session.flush()
+        policy.home_policy_id = home_policy.id
+    except Exception as e:
+        logger.warning("Could not auto-create HomePolicy for policy %s: %s", policy.id, e)
+
+
 @api_bp.route('/accounts/<customer_code>/quotes/import-pdf', methods=['POST'])
 def import_quote_preview(customer_code):
     """Extract quote data from an uploaded PDF and return a preview payload without saving."""
@@ -320,7 +351,23 @@ def import_quote(customer_code):
         after_state = map_auto_extracted_to_assets(extracted)
         AutoPolicyStateService.apply_state(auto_policy.id, after_state, effective_date=start_date)
     else:
-        home_detail = models.HomePolicyDetail(policy_id=policy.id, **map_home_extracted_to_detail(extracted))
+        insured_name = (client.name if client else None) or customer_code
+        home_policy = models.HomePolicy(
+            policy_number=policy.policy_number,
+            insured_name=insured_name,
+            insurance_company_id=policy.insurance_company_id,
+            start_date=policy.start_date,
+            expiry_date=policy.expiry_date,
+            premium=policy.premium,
+            client_customer_code=customer_code,
+            linked_policy_id=policy.id,
+            policy_status='quote',
+        )
+        db.session.add(home_policy)
+        db.session.flush()
+        policy.home_policy_id = home_policy.id
+
+        home_detail = models.HomePolicyDetail(home_policy_id=home_policy.id, **map_home_extracted_to_detail(extracted))
         db.session.add(home_detail)
 
     try:
@@ -474,8 +521,9 @@ def create_policy(policy):
         # Log error but don't fail policy creation
         logger.warning("Could not create policy directory: %s", e)
 
-    # Auto-create a linked AutoPolicy record for any auto LOB policy
+    # Auto-create a linked AutoPolicy/HomePolicy record for any auto/home LOB policy
     _ensure_auto_policy_stub(policy, client)
+    _ensure_home_policy_stub(policy, client)
     db.session.commit()
 
     return policy

@@ -122,6 +122,8 @@ export interface AutoPolicy {
   notes?: string | null;
   linked_policy_id?: number | null;
   client_customer_code?: string | null;
+  branch_id?: number | null;
+  version?: number;
   created_at: string;
   updated_at: string;
   vehicles?: AutoVehicle[];
@@ -141,6 +143,8 @@ export interface AutoPolicyPayload {
   policy_status?: string;
   notes?: string | null;
   client_customer_code?: string | null;
+  /** Required for optimistic-locking conflict detection on updates — omit on create. */
+  version?: number;
 }
 
 export interface AutoChangeLog {
@@ -159,6 +163,8 @@ export interface AutoChangeLog {
   created_at: string;
   before_state?: object;
   after_state?: object;
+  /** Set only when document generation was attempted and failed — show a toast. */
+  document_generation_error?: string | null;
 }
 
 export const PREMIUM_TYPES = [

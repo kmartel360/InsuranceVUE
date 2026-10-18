@@ -189,8 +189,29 @@ each is a large, semi-independent vertical slice (routes + services + its own
 frontend module). Review each as its own mini-phase in this order (auto first
 since it's had the most recent bug activity this session):
 
-- [ ] 5a. Auto Policy — `app/api/auto_policy/`, `app/services/auto_policy/`,
-      `frontend-primevue/src/modules/auto-policy/`
+- [x] 5a. Auto Policy — `app/api/auto_policy/`, `app/services/auto_policy/`,
+      `frontend-primevue/src/modules/auto-policy/`. **Review done
+      2026-10-18** — see `design_docs/auto_policy/AUTO_POLICY_MODULE_AUDIT.md`.
+      Two High-severity findings (no RBAC scoping at all; no optimistic
+      locking + unvalidated manual update route) **fixed 2026-10-18** (branch_id
+      + VersionedMixin added via migration, every route scoped, update_policy()
+      rewritten with schema validation + version-check/409, 7 new regression
+      tests, 44/44 suite passing). Finding #3 (premium/status drift between
+      `AutoPolicy` and the linked `PolicyTerm`) **also fixed 2026-10-18** —
+      financial/status fields locked on `update_policy()` once bound, and
+      `PolicyEventHandler` now mirrors `PolicyTerm.policy_status` onto the
+      linked `AutoPolicy` on every lifecycle transition (2 more regression
+      tests, 46/46 suite passing). Findings #4-#7 (Low/Info — change-letter
+      failures not surfaced, PDF parser format-coupling, `autoApi.ts` naming,
+      broader `state_service.py` test coverage) **all fixed** — doc-gen
+      failures now surfaced via a transient `document_generation_error` field
+      + frontend toast; `applied_quote_parser.py` now fails loudly (400) on
+      unrecognized PDF format instead of silently mis-parsing; service file
+      renamed to `autoPolicyApi.ts`; added
+      `tests/test_auto_policy_state_service.py` (4 tests) covering the
+      vehicle add/remove/undo/supersede logic. Phase 5a fully complete,
+      50/50 suite passing.
+
 - [ ] 5b. Home Policy — same shape, `home_policy/` throughout
 - [ ] 5c. Commercial Coverage v2
 - [ ] 5d. Commercial Application wizard (`commercial_app/`,

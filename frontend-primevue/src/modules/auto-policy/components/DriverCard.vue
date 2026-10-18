@@ -563,7 +563,7 @@ import Column from "primevue/column";
 import { useToast } from "primevue/usetoast";
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import type { MemberSearchResult } from "@/services/accountsApi";
-import { autoApi, type AutoDriver } from "@/services/autoApi";
+import { autoApi, type AutoDriver } from "@/services/autoPolicyApi";
 
 const props = defineProps<{
   modelValue: AutoDriver;

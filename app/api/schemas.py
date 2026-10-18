@@ -238,6 +238,7 @@ class PolicySchema(ma.SQLAlchemySchema):
     risk_postal_code = ma.auto_field()
 
     auto_policy_id = ma.auto_field(dump_only=True)
+    home_policy_id = ma.auto_field(dump_only=True)
 
     # Optional nested events - only included when explicitly requested
     # (reads from Policy.transactions — PolicyEvent was dropped in the Phase C cutover,
@@ -2173,10 +2174,31 @@ class AutoPolicyCreateSchema(Schema):
     broker_branch         = fields.Str(load_default=None, allow_none=True)
     expiry_date           = fields.Date(load_default=None, allow_none=True)
     premium               = fields.Decimal(load_default=None, allow_none=True)
-    policy_status         = fields.Str(load_default='active')
+    policy_status         = fields.Str(load_default='active', validate=validate.OneOf(['quote', 'active', 'cancelled', 'expired']))
     notes                 = fields.Str(load_default=None, allow_none=True)
     linked_policy_id      = fields.Int(load_default=None, allow_none=True)
     client_customer_code  = fields.Str(load_default=None, allow_none=True)
+
+
+class AutoPolicyUpdateSchema(Schema):
+    """Partial-update schema for PUT /auto-policies/<id> — every field optional.
+    Includes `version` for optimistic locking (see app/utils/optimistic_locking.py)."""
+    class Meta:
+        unknown = EXCLUDE
+    version               = fields.Int(load_default=None, allow_none=True)
+    policy_number         = fields.Str(validate=validate.Length(min=1))
+    insured_name          = fields.Str(validate=validate.Length(min=1))
+    start_date            = fields.Date()
+    insurer_name          = fields.Str(allow_none=True)
+    insurance_company_id  = fields.Int(allow_none=True)
+    broker_name           = fields.Str(allow_none=True)
+    broker_branch         = fields.Str(allow_none=True)
+    expiry_date           = fields.Date(allow_none=True)
+    premium               = fields.Decimal(allow_none=True)
+    policy_status         = fields.Str(validate=validate.OneOf(['quote', 'active', 'cancelled', 'expired']))
+    notes                 = fields.Str(allow_none=True)
+    linked_policy_id      = fields.Int(allow_none=True)
+    client_customer_code  = fields.Str(allow_none=True)
 
 
 class AutoDriverCreateSchema(Schema):
@@ -2185,6 +2207,49 @@ class AutoDriverCreateSchema(Schema):
     first_name = fields.Str(required=True, validate=validate.Length(min=1))
     last_name  = fields.Str(required=True, validate=validate.Length(min=1))
     member_id  = fields.Int(required=True)
+
+
+# ---------------------------------------------------------------------------
+# Home policy quote-shell creation schemas — mirrors AutoPolicyCreateSchema /
+# AutoPolicyUpdateSchema exactly (HomePolicy has the same quote-shell field
+# shape as AutoPolicy; vehicle/driver specifics don't apply here).
+# ---------------------------------------------------------------------------
+
+class HomePolicyCreateSchema(Schema):
+    policy_number         = fields.Str(required=True, validate=validate.Length(min=1))
+    insured_name          = fields.Str(required=True, validate=validate.Length(min=1))
+    start_date            = fields.Date(required=True)
+    insurer_name          = fields.Str(load_default=None, allow_none=True)
+    insurance_company_id  = fields.Int(load_default=None, allow_none=True)
+    broker_name           = fields.Str(load_default=None, allow_none=True)
+    broker_branch         = fields.Str(load_default=None, allow_none=True)
+    expiry_date           = fields.Date(load_default=None, allow_none=True)
+    premium               = fields.Decimal(load_default=None, allow_none=True)
+    policy_status         = fields.Str(load_default='active', validate=validate.OneOf(['quote', 'active', 'cancelled', 'expired']))
+    notes                 = fields.Str(load_default=None, allow_none=True)
+    linked_policy_id      = fields.Int(load_default=None, allow_none=True)
+    client_customer_code  = fields.Str(load_default=None, allow_none=True)
+
+
+class HomePolicyUpdateSchema(Schema):
+    """Partial-update schema for PUT /home-policy/<id> — every field optional.
+    Includes `version` for optimistic locking (see app/utils/optimistic_locking.py)."""
+    class Meta:
+        unknown = EXCLUDE
+    version               = fields.Int(load_default=None, allow_none=True)
+    policy_number         = fields.Str(validate=validate.Length(min=1))
+    insured_name          = fields.Str(validate=validate.Length(min=1))
+    start_date            = fields.Date()
+    insurer_name          = fields.Str(allow_none=True)
+    insurance_company_id  = fields.Int(allow_none=True)
+    broker_name           = fields.Str(allow_none=True)
+    broker_branch         = fields.Str(allow_none=True)
+    expiry_date           = fields.Date(allow_none=True)
+    premium               = fields.Decimal(allow_none=True)
+    policy_status         = fields.Str(validate=validate.OneOf(['quote', 'active', 'cancelled', 'expired']))
+    notes                 = fields.Str(allow_none=True)
+    linked_policy_id      = fields.Int(allow_none=True)
+    client_customer_code  = fields.Str(allow_none=True)
 
 
 class AutoVehicleCreateSchema(Schema):

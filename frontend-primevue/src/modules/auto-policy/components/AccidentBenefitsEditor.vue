@@ -185,7 +185,7 @@ import { reactive, watch } from "vue";
 import RadioButton from "primevue/radiobutton";
 import Checkbox from "primevue/checkbox";
 import Select from "primevue/select";
-import { type AccidentBenefitsOptions } from "@/services/autoApi";
+import { type AccidentBenefitsOptions } from "@/services/autoPolicyApi";
 
 const props = defineProps<{ modelValue: AccidentBenefitsOptions }>();
 const emits = defineEmits<{ "update:modelValue": [AccidentBenefitsOptions] }>();

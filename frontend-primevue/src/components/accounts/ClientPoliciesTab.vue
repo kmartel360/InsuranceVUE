@@ -15,7 +15,8 @@ import ShortRateCalculatorDialog from "@/components/insurance/ShortRateCalculato
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 import { formatDate, formatCurrency } from "@/utils/formatters";
 import { policiesApi } from "@/services/policiesApi";
-import { autoApi } from "@/services/autoApi";
+import { autoApi } from "@/services/autoPolicyApi";
+import { homeApi } from "@/services/homeApi";
 
 const props = defineProps<{
   policies: Policy[];
@@ -209,11 +210,40 @@ async function onCoverage(p: Policy) {
     lobName.includes("dwelling") ||
     lobName.includes("property");
   if (isHome) {
-    tabStore.pendingNewTab = true;
-    router.push({
-      path: `/home-policy/${p.id}`,
-      query: { returnTo: router.currentRoute.value.fullPath },
-    });
+    let homeId: number | null = p.home_policy_id ?? null;
+    if (!homeId) {
+      try {
+        const fresh = await policiesApi.get(p.id);
+        homeId = fresh.home_policy_id ?? null;
+      } catch {
+        /* fall through */
+      }
+    }
+    if (homeId) {
+      tabStore.pendingNewTab = true;
+      router.push({
+        path: `/home-policies/${homeId}`,
+        query: { returnTo: router.currentRoute.value.fullPath },
+      });
+      return;
+    }
+    try {
+      const homePolicy = await homeApi.convertLegacy(p.id);
+      tabStore.pendingNewTab = true;
+      router.push({
+        path: `/home-policies/${homePolicy.id}`,
+        query: { returnTo: router.currentRoute.value.fullPath },
+      });
+    } catch (err: any) {
+      toast.add({
+        severity: "error",
+        summary: "Could not open coverage",
+        detail:
+          err?.response?.data?.message ??
+          "Failed to set up the Home Policy module for this policy.",
+        life: 5000,
+      });
+    }
     return;
   }
   // Everything else (commercial LOBs and any unmatched LOB) goes to the v2

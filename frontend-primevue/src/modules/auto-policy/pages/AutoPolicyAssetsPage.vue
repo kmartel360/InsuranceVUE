@@ -195,7 +195,7 @@ import {
   type AutoPolicy,
   type AutoVehicle,
   type AutoDriver,
-} from "@/services/autoApi";
+} from "@/services/autoPolicyApi";
 import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
 import { policiesApi, type Policy } from "@/services/policiesApi";
 import { membersApi } from "@/services/membersApi";

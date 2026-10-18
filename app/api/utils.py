@@ -244,6 +244,54 @@ def policy_event_in_scope(user, event) -> bool:
     return _branch_in_scope(user, event.branch_id, event.branch_rel)
 
 
+def apply_auto_policy_visibility(query, user):
+    """Restrict an AutoPolicy query using the policy's own branch_id (see
+    app/api/auto_policy/policies.py:_resolve_branch_id, which sets it at creation)."""
+    import models
+    return _apply_branch_visibility(query, models.AutoPolicy.branch_id, user)
+
+
+def auto_policy_in_scope(user, auto_policy) -> bool:
+    """Single-record equivalent of apply_auto_policy_visibility."""
+    if auto_policy is None:
+        return False
+    return _branch_in_scope(user, auto_policy.branch_id, auto_policy.branch_rel)
+
+
+def apply_home_policy_visibility(query, user):
+    """Restrict a HomePolicy query using the policy's own branch_id (see
+    app/api/home_policy/policies.py:_resolve_branch_id, which sets it at creation)."""
+    import models
+    return _apply_branch_visibility(query, models.HomePolicy.branch_id, user)
+
+
+def home_policy_in_scope(user, home_policy) -> bool:
+    """Single-record equivalent of apply_home_policy_visibility."""
+    if home_policy is None:
+        return False
+    return _branch_in_scope(user, home_policy.branch_id, home_policy.branch_rel)
+
+
+def member_in_scope(user, member) -> bool:
+    """True if `member` is visible to `user` — i.e. at least one Account they're
+    linked to (active or historical) is in the user's Account visibility scope.
+
+    Used for global, account-independent member lookups (e.g. the auto policy
+    module's cross-policy driver history endpoints) where there's no single
+    owning Account to check directly.
+    """
+    if not user or member is None:
+        return False
+    if user_is_admin(user) or user.can_view_all_clients:
+        return True
+    import models
+    codes = {link.customer_code for link in member.account_links}
+    if not codes:
+        return False
+    accounts = models.Account.query.filter(models.Account.customer_code.in_(codes)).all()
+    return any(account_in_scope(user, a) for a in accounts)
+
+
 def apply_activity_visibility(query, user):
     """
     ClientActivity carries no branch/brokerage ownership of its own — scope via

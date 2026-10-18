@@ -10,10 +10,13 @@ diff()          → human-readable list of changes between two snapshots
 apply_state()   → writes an after_state dict back onto the HomePolicyDetail row
 commit_change() → atomic: capture before, apply after, diff, persist HomePolicyChangeLog
 """
+import logging
 from datetime import date
 from decimal import Decimal
 from app.extensions import db
 import models
+
+log = logging.getLogger(__name__)
 
 SCALAR_FIELDS = (
     "policy_type", "risk_address", "risk_city", "risk_province", "risk_postal_code",
@@ -53,9 +56,9 @@ def _fmt(val) -> str:
 class HomePolicyStateService:
 
     @staticmethod
-    def snapshot(policy_id: int) -> dict:
+    def snapshot(home_policy_id: int) -> dict:
         """Build a full serializable state dict for the given policy's HomePolicyDetail row."""
-        detail = models.HomePolicyDetail.query.filter_by(policy_id=policy_id).first()
+        detail = models.HomePolicyDetail.query.filter_by(home_policy_id=home_policy_id).first()
         if detail is None:
             state = {f: None for f in SCALAR_FIELDS}
             state["endorsements"] = []
@@ -103,11 +106,11 @@ class HomePolicyStateService:
         return summary
 
     @staticmethod
-    def apply_state(policy_id: int, after_state: dict) -> "models.HomePolicyDetail":
+    def apply_state(home_policy_id: int, after_state: dict) -> "models.HomePolicyDetail":
         """Write after_state back onto the policy's single HomePolicyDetail row."""
-        detail = models.HomePolicyDetail.query.filter_by(policy_id=policy_id).first()
+        detail = models.HomePolicyDetail.query.filter_by(home_policy_id=home_policy_id).first()
         if detail is None:
-            detail = models.HomePolicyDetail(policy_id=policy_id)
+            detail = models.HomePolicyDetail(home_policy_id=home_policy_id)
             db.session.add(detail)
 
         for f in SCALAR_FIELDS:
@@ -119,14 +122,15 @@ class HomePolicyStateService:
         return detail
 
     @staticmethod
-    def commit_change(policy_id: int, after_state: dict, effective_date: date,
-                       notes: str = None, requested_by: str = None) -> "models.HomePolicyChangeLog":
-        before_state = HomePolicyStateService.snapshot(policy_id)
-        HomePolicyStateService.apply_state(policy_id, after_state)
+    def commit_change(home_policy_id: int, after_state: dict, effective_date: date,
+                       notes: str = None, requested_by: str = None,
+                       generate_document: bool = True) -> "models.HomePolicyChangeLog":
+        before_state = HomePolicyStateService.snapshot(home_policy_id)
+        HomePolicyStateService.apply_state(home_policy_id, after_state)
         summary = HomePolicyStateService.diff(before_state, after_state)
 
         change_log = models.HomePolicyChangeLog(
-            policy_id=policy_id,
+            home_policy_id=home_policy_id,
             effective_date=effective_date,
             before_state=before_state,
             after_state=after_state,
@@ -136,6 +140,18 @@ class HomePolicyStateService:
         )
         db.session.add(change_log)
         db.session.commit()
+
+        if generate_document and summary:
+            try:
+                from app.services.home_policy.change_doc_service import HomeChangeDocumentService
+                HomeChangeDocumentService.generate(change_log.id)
+            except Exception as e:
+                log.warning("Change letter generation failed for log %s: %s", change_log.id, e)
+                # Transient (non-persisted) attribute — surfaced via the API response
+                # by _serialize_log() so the frontend can toast it instead of the
+                # failure only ever showing up in the server log.
+                change_log.document_generation_error = str(e)
+
         return change_log
 
     @staticmethod
@@ -145,7 +161,7 @@ class HomePolicyStateService:
         if not current:
             return False
         latest = models.HomePolicyChangeLog.query.filter_by(
-            policy_id=current.policy_id
+            home_policy_id=current.home_policy_id
         ).order_by(models.HomePolicyChangeLog.id.desc()).first()
         return latest is not None and latest.id == change_log_id
 
@@ -165,9 +181,9 @@ class HomePolicyStateService:
             # before_state means no HomePolicyDetail row existed yet — this change log
             # created the row from scratch, so undo removes it rather than nulling out
             # policy_type (a NOT NULL column).
-            detail = models.HomePolicyDetail.query.filter_by(policy_id=log_row.policy_id).first()
+            detail = models.HomePolicyDetail.query.filter_by(home_policy_id=log_row.home_policy_id).first()
             if detail is not None:
                 db.session.delete(detail)
         else:
-            HomePolicyStateService.apply_state(log_row.policy_id, before)
+            HomePolicyStateService.apply_state(log_row.home_policy_id, before)
         db.session.delete(log_row)

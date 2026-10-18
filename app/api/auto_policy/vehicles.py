@@ -1,10 +1,12 @@
 import uuid
 from datetime import date, datetime
-from flask import request, jsonify
+from flask import request, jsonify, abort
 from marshmallow import ValidationError
 from app.extensions import db
 from app.api.auto_policy import auto_policy_bp
 from app.api.schemas import AutoVehicleCreateSchema
+from app.api.utils import auto_policy_in_scope, scoped_to
+from app.auth import get_current_user
 import models
 
 _create_schema = AutoVehicleCreateSchema()
@@ -87,8 +89,9 @@ def _apply_vehicle_data(v, data):
 
 
 @auto_policy_bp.route("/<int:policy_id>/vehicles", methods=["POST"])
-def add_vehicle(policy_id):
-    models.AutoPolicy.query.get_or_404(policy_id)
+@scoped_to(models.AutoPolicy, auto_policy_in_scope, param='policy_id', target='policy')
+def add_vehicle(policy):
+    policy_id = policy.id
     data = request.get_json() or {}
     try:
         _create_schema.load(data)
@@ -126,6 +129,9 @@ def add_vehicle(policy_id):
 @auto_policy_bp.route("/<int:policy_id>/vehicles/<int:vehicle_id>/coverages", methods=["PUT"])
 def replace_coverages(policy_id, vehicle_id):
     """Replace the full coverage set for a vehicle (upsert by coverage_code)."""
+    policy = models.AutoPolicy.query.get_or_404(policy_id)
+    if not auto_policy_in_scope(get_current_user(), policy):
+        abort(404)
     v = models.AutoVehicle.query.filter_by(id=vehicle_id, auto_policy_id=policy_id).first_or_404()
     data = request.get_json() or {}
     incoming = {c["coverage_code"]: c for c in data.get("coverages", [])}

@@ -3,7 +3,7 @@
     <ProgressSpinner />
   </div>
 
-  <div v-else-if="!record" class="text-center py-20 text-surface-400">
+  <div v-else-if="!policy" class="text-center py-20 text-surface-400">
     <i class="pi pi-exclamation-circle text-4xl mb-3 block" />
     <p class="text-sm m-0">Policy not found.</p>
     <Button label="Back" size="small" severity="secondary" class="mt-4" @click="router.back()" />
@@ -19,12 +19,12 @@
           rounded
           severity="secondary"
           size="small"
-          @click="router.push(`/home-policy/${policyId}`)"
+          @click="router.push(`/home-policies/${policyId}`)"
         />
         <div>
           <h2 class="text-2xl font-bold text-surface-900 m-0">Make a Change</h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
-            {{ record.policy.policy_number }} · {{ record.policy.insurance_company ?? "—" }}
+            {{ policy.policy_number }} · {{ mainPolicy?.insurance_company ?? policy.insurer_name ?? "—" }}
           </p>
         </div>
       </div>
@@ -479,7 +479,7 @@
         outlined
         size="small"
         :disabled="saving"
-        @click="router.push(`/home-policy/${policyId}`)"
+        @click="router.push(`/home-policies/${policyId}`)"
       />
       <div class="flex items-center gap-2">
         <Button
@@ -658,7 +658,7 @@ import {
   OCCUPANCY_TYPES,
   COMMON_ENDORSEMENTS,
   DEDUCTIBLE_OPTIONS,
-  type HomePolicyRecord,
+  type HomePolicy,
   type HomePolicyDetail,
   type HomePolicyEndorsement,
 } from "@/services/homeApi";
@@ -673,7 +673,7 @@ const toast = useToast();
 
 const policyId = Number(route.params.id);
 
-const record = ref<HomePolicyRecord | null>(null);
+const policy = ref<HomePolicy | null>(null);
 const mainPolicy = ref<Policy | null>(null);
 const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
@@ -824,9 +824,18 @@ async function _doSave(): Promise<boolean> {
     const log = await homeApi.commitChange(policyId, {
       after_state: form.value,
       effective_date: toIso(effectiveDate.value),
+      generate_document: true,
       notes: notes.value || bindNotes.value || undefined,
     });
     lastChangeLogId.value = log.id;
+    if (log.document_generation_error) {
+      toast.add({
+        severity: "warn",
+        summary: "Changes saved, but the change letter failed to generate",
+        detail: log.document_generation_error,
+        life: 6000,
+      });
+    }
     return true;
   } catch (err: unknown) {
     console.error("[HomePolicyChangePage] save coverage failed", err);
@@ -844,7 +853,7 @@ async function saveOnly() {
     if (!(await _doSave())) return;
     showDraftDialog.value = false;
     toast.add({ severity: "success", summary: "Changes saved", life: 3000 });
-    router.push(`/home-policy/${policyId}`);
+    router.push(`/home-policies/${policyId}`);
   } finally {
     saving.value = false;
   }
@@ -858,21 +867,24 @@ async function commitWithBind() {
   saving.value = true;
   try {
     if (!(await _doSave())) return;
-    const statementMonth = bindStatementMonth.value
-      ? toIso(bindStatementMonth.value).slice(0, 7)
-      : toIso(effectiveDate.value).slice(0, 7);
-    const { event } = await policiesApi.action(policyId, {
-      action: "policy_change",
-      start_date: toIso(effectiveDate.value),
-      premium: bindPremium.value,
-      statement_month: statementMonth,
-      commission_rate: bindCommissionRate.value ?? undefined,
-      notes: bindNotes.value || notes.value || undefined,
-    });
-    if (lastChangeLogId.value && event) {
-      await homeApi.patchChangeFinancials(policyId, lastChangeLogId.value, {
-        linked_policy_event_id: event.id,
+    const linkedId = mainPolicy.value?.id ?? policy.value?.linked_policy_id;
+    if (linkedId) {
+      const statementMonth = bindStatementMonth.value
+        ? toIso(bindStatementMonth.value).slice(0, 7)
+        : toIso(effectiveDate.value).slice(0, 7);
+      const { event } = await policiesApi.action(linkedId, {
+        action: "policy_change",
+        start_date: toIso(effectiveDate.value),
+        premium: bindPremium.value,
+        statement_month: statementMonth,
+        commission_rate: bindCommissionRate.value ?? undefined,
+        notes: bindNotes.value || notes.value || undefined,
       });
+      if (lastChangeLogId.value && event) {
+        await homeApi.patchChangeFinancials(policyId, lastChangeLogId.value, {
+          linked_policy_event_id: event.id,
+        });
+      }
     }
     toast.add({
       severity: "success",
@@ -880,7 +892,7 @@ async function commitWithBind() {
       life: 3000,
     });
     showBindDialog.value = false;
-    router.push(`/home-policy/${policyId}`);
+    router.push(`/home-policies/${policyId}`);
   } catch (err: unknown) {
     console.error("[HomePolicyChangePage] commitWithBind failed", err);
     const msg =
@@ -896,25 +908,27 @@ async function commitWithBind() {
 
 onMounted(async () => {
   try {
-    record.value = await homeApi.get(policyId);
+    policy.value = await homeApi.getPolicy(policyId);
     // Pre-populate form from existing detail
-    if (record.value.detail) {
-      form.value = { ...record.value.detail };
-      mortgageeQuery.value = record.value.detail.mortgagee_name ?? "";
+    if (policy.value.detail) {
+      form.value = { ...policy.value.detail };
+      mortgageeQuery.value = policy.value.detail.mortgagee_name ?? "";
     }
-    try {
-      mainPolicy.value = await policiesApi.get(policyId);
-    } catch {
-      /* non-fatal */
-    }
-    if (record.value.policy.client_customer_code) {
+    if (policy.value.linked_policy_id) {
       try {
-        account.value = await accountsApi.get(record.value.policy.client_customer_code);
+        mainPolicy.value = await policiesApi.get(policy.value.linked_policy_id);
+      } catch {
+        /* non-fatal */
+      }
+    }
+    if (policy.value.client_customer_code) {
+      try {
+        account.value = await accountsApi.get(policy.value.client_customer_code);
       } catch {
         /* non-fatal */
       }
       try {
-        members.value = await membersApi.listForAccount(record.value.policy.client_customer_code);
+        members.value = await membersApi.listForAccount(policy.value.client_customer_code);
       } catch {
         /* non-fatal */
       }

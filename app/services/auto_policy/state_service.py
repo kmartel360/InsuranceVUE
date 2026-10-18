@@ -423,6 +423,10 @@ class AutoPolicyStateService:
                 AutoChangeDocumentService.generate(change_log.id)
             except Exception as e:
                 log.warning("Change letter generation failed for log %s: %s", change_log.id, e)
+                # Transient (non-persisted) attribute — surfaced via the API response
+                # by _serialize_log() so the frontend can toast it instead of the
+                # failure only ever showing up in the server log.
+                change_log.document_generation_error = str(e)
 
         return change_log
 

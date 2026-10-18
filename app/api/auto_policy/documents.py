@@ -1,7 +1,9 @@
 """Auto policy document endpoints: starter template download + change-letter regeneration."""
-from flask import send_file, jsonify
+from flask import send_file, jsonify, abort
 import io
 from app.api.auto_policy import auto_policy_bp
+from app.api.utils import auto_policy_in_scope
+from app.auth import get_current_user
 
 
 @auto_policy_bp.route("/change-letter-template/starter", methods=["GET"])
@@ -22,6 +24,10 @@ def regenerate_change_letter(policy_id, log_id):
     """Force-regenerate the change letter PDF for a specific change log entry."""
     import models
     from app.extensions import db
+
+    policy = models.AutoPolicy.query.get_or_404(policy_id)
+    if not auto_policy_in_scope(get_current_user(), policy):
+        abort(404)
 
     log_rec = models.AutoChangeLog.query.filter_by(
         id=log_id, auto_policy_id=policy_id

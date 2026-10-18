@@ -1,9 +1,11 @@
 from datetime import date, datetime
-from flask import request, jsonify
+from flask import request, jsonify, abort
 from marshmallow import ValidationError
 from app.extensions import db
 from app.api.auto_policy import auto_policy_bp
 from app.api.schemas import AutoDriverCreateSchema
+from app.api.utils import auto_policy_in_scope, member_in_scope, scoped_to
+from app.auth import get_current_user
 from app.services.auto_policy.state_service import DRIVER_FIELD_LABELS
 import models
 
@@ -68,7 +70,9 @@ def latest_driver_for_member(member_id):
     Excludes the current policy's own in-progress driver when `exclude_id`
     is passed (avoids matching the row currently being edited).
     """
-    models.AccountMember.query.get_or_404(member_id)
+    member = models.AccountMember.query.get_or_404(member_id)
+    if not member_in_scope(get_current_user(), member):
+        abort(404)
     exclude_id = request.args.get("exclude_id", type=int)
 
     q = models.AutoDriver.query.filter_by(member_id=member_id)
@@ -100,7 +104,9 @@ def driver_drift_for_member(member_id):
     """Return other active AutoDriver rows for this member whose identity fields
     (DRIVER_FIELD_LABELS) differ from `exclude_id`'s current values, so the UI can
     surface a "this doesn't match what we have on file elsewhere" banner."""
-    models.AccountMember.query.get_or_404(member_id)
+    member = models.AccountMember.query.get_or_404(member_id)
+    if not member_in_scope(get_current_user(), member):
+        abort(404)
     exclude_id = request.args.get("exclude_id", type=int)
 
     q = models.AutoDriver.query.filter_by(member_id=member_id, removed_date=None)
@@ -133,8 +139,9 @@ def driver_drift_for_member(member_id):
 
 
 @auto_policy_bp.route("/<int:policy_id>/drivers", methods=["POST"])
-def add_driver(policy_id):
-    models.AutoPolicy.query.get_or_404(policy_id)
+@scoped_to(models.AutoPolicy, auto_policy_in_scope, param='policy_id', target='policy')
+def add_driver(policy):
+    policy_id = policy.id
     data = request.get_json() or {}
     try:
         _create_schema.load(data)

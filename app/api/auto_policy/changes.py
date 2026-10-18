@@ -1,9 +1,11 @@
 from datetime import date, datetime
-from flask import request, jsonify
+from flask import request, jsonify, abort
 from marshmallow import ValidationError
 from app.extensions import db
 from app.api.auto_policy import auto_policy_bp
 from app.api.schemas import ChangeLogCommitSchema, ChangeLogTransactionSchema
+from app.api.utils import auto_policy_in_scope, scoped_to
+from app.auth import get_current_user
 from app.services.auto_policy.state_service import AutoPolicyStateService
 import models
 
@@ -26,21 +28,23 @@ def _serialize_log(log):
         "change_document_id": log.change_document_id,
         "linked_policy_event_id": log.linked_policy_event_id,
         "created_at": log.created_at.isoformat() if log.created_at else None,
+        "document_generation_error": getattr(log, "document_generation_error", None),
     }
 
 
 @auto_policy_bp.route("/<int:policy_id>/changes/start", methods=["POST"])
-def start_change(policy_id):
+@scoped_to(models.AutoPolicy, auto_policy_in_scope, param='policy_id', target='policy')
+def start_change(policy):
     """Return a snapshot of the current policy state — no DB writes."""
-    models.AutoPolicy.query.get_or_404(policy_id)
-    snapshot = AutoPolicyStateService.snapshot(policy_id)
+    snapshot = AutoPolicyStateService.snapshot(policy.id)
     return jsonify({"success": True, "data": snapshot})
 
 
 @auto_policy_bp.route("/<int:policy_id>/changes/commit", methods=["POST"])
-def commit_change(policy_id):
+@scoped_to(models.AutoPolicy, auto_policy_in_scope, param='policy_id', target='policy')
+def commit_change(policy):
     """Apply after_state, compute diff, persist AutoChangeLog, optionally generate letter."""
-    models.AutoPolicy.query.get_or_404(policy_id)
+    policy_id = policy.id
     try:
         data = _commit_schema.load(request.get_json() or {})
     except ValidationError as err:
@@ -67,16 +71,27 @@ def commit_change(policy_id):
 
 
 @auto_policy_bp.route("/<int:policy_id>/changes", methods=["GET"])
-def list_changes(policy_id):
-    models.AutoPolicy.query.get_or_404(policy_id)
-    logs = models.AutoChangeLog.query.filter_by(auto_policy_id=policy_id).order_by(
+@scoped_to(models.AutoPolicy, auto_policy_in_scope, param='policy_id', target='policy')
+def list_changes(policy):
+    logs = models.AutoChangeLog.query.filter_by(auto_policy_id=policy.id).order_by(
         models.AutoChangeLog.effective_date.desc(), models.AutoChangeLog.created_at.desc()
     ).all()
     return jsonify({"success": True, "data": [_serialize_log(l) for l in logs]})
 
 
+def _get_scoped_auto_policy(policy_id):
+    """Load an AutoPolicy by id, aborting 404 if it doesn't exist or isn't in the
+    current user's RBAC scope. Used by the two-key (policy_id + log_id) routes
+    below, which can't use the single-param @scoped_to decorator."""
+    policy = models.AutoPolicy.query.get_or_404(policy_id)
+    if not auto_policy_in_scope(get_current_user(), policy):
+        abort(404)
+    return policy
+
+
 @auto_policy_bp.route("/<int:policy_id>/changes/<int:log_id>", methods=["GET"])
 def get_change(policy_id, log_id):
+    _get_scoped_auto_policy(policy_id)
     log = models.AutoChangeLog.query.filter_by(id=log_id, auto_policy_id=policy_id).first_or_404()
     full = _serialize_log(log)
     full["before_state"] = log.before_state
@@ -87,6 +102,7 @@ def get_change(policy_id, log_id):
 @auto_policy_bp.route("/<int:policy_id>/changes/<int:log_id>", methods=["DELETE"])
 def delete_change(policy_id, log_id):
     """Delete an unbound draft change and reverse its effect on vehicles/drivers/coverages."""
+    _get_scoped_auto_policy(policy_id)
     log = models.AutoChangeLog.query.filter_by(id=log_id, auto_policy_id=policy_id).first_or_404()
     if log.linked_policy_event_id is not None:
         return jsonify({"success": False, "error": "Cannot delete a bound change log. Delete the linked policy event instead."}), 409
@@ -102,6 +118,7 @@ def delete_change(policy_id, log_id):
 def update_change(policy_id, log_id):
     """Replace an unbound draft's structural change in place (undo + recommit) so
     continuing to edit a saved draft doesn't leave a duplicate AutoChangeLog behind."""
+    _get_scoped_auto_policy(policy_id)
     log = models.AutoChangeLog.query.filter_by(id=log_id, auto_policy_id=policy_id).first_or_404()
     if log.linked_policy_event_id is not None:
         return jsonify({"success": False, "error": "Cannot edit a bound change log. Discard and start a new change instead."}), 409
@@ -136,6 +153,7 @@ def update_change(policy_id, log_id):
 @auto_policy_bp.route("/<int:policy_id>/changes/<int:log_id>/financials", methods=["PATCH"])
 def patch_change_financials(policy_id, log_id):
     """Update financial or linkage fields on an existing change log entry."""
+    _get_scoped_auto_policy(policy_id)
     log = models.AutoChangeLog.query.filter_by(id=log_id, auto_policy_id=policy_id).first_or_404()
     data = request.get_json() or {}
     if "premium_change" in data:
@@ -151,9 +169,10 @@ def patch_change_financials(policy_id, log_id):
 
 
 @auto_policy_bp.route("/<int:policy_id>/transactions", methods=["POST"])
-def record_transaction(policy_id):
+@scoped_to(models.AutoPolicy, auto_policy_in_scope, param='policy_id', target='policy')
+def record_transaction(policy):
     """Create a financial-only log entry with no structural change."""
-    models.AutoPolicy.query.get_or_404(policy_id)
+    policy_id = policy.id
     try:
         data = _transaction_schema.load(request.get_json() or {})
     except ValidationError as err:

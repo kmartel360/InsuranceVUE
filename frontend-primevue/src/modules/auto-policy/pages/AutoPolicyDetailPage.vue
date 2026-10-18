@@ -1535,7 +1535,7 @@ import {
   type AutoVehicleCoverage,
   type AutoChangeLog,
   type BindQuotePayload,
-} from "@/services/autoApi";
+} from "@/services/autoPolicyApi";
 import { policiesApi, type PolicyEvent, type Policy } from "@/services/policiesApi";
 import { insuranceCompaniesApi } from "@/services/insuranceCompaniesApi";
 import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
@@ -1619,7 +1619,7 @@ const boundChangeLogByEventId = computed(() => {
   return map;
 });
 
-// Single source of truth for coverage labels/order is COVERAGE_META (autoApi.ts) — avoid a
+// Single source of truth for coverage labels/order is COVERAGE_META (autoPolicyApi.ts) — avoid a
 // second hand-maintained copy drifting out of sync with it.
 const COVERAGE_LABELS: Record<string, string> = Object.fromEntries(
   COVERAGE_META.map((m) => [m.code, m.label]),

@@ -350,6 +350,17 @@ def parse_applied_quote(filepath: str) -> dict:
     if current_driver:
         drivers.append(current_driver)
 
+    # Format guard: if nothing recognizable was extracted at all, this almost
+    # certainly isn't an Applied Rating Services quote PDF (or the carrier's
+    # export layout has changed) — fail loudly rather than silently returning a
+    # near-empty result that looks like a valid quote with no vehicles/drivers.
+    if insured_name is None and not vehicles and not drivers:
+        raise ValueError(
+            "Could not recognize this PDF as an Applied Rating Services quote export "
+            "— no insured name, vehicles, or drivers were found. The file may not be "
+            "a quote PDF, or the carrier's export format has changed."
+        )
+
     if vehicles:
         if class_rating:
             vehicles[0]['class_rating'] = class_rating

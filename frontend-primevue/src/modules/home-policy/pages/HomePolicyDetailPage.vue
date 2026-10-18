@@ -3,7 +3,7 @@
     <ProgressSpinner />
   </div>
 
-  <div v-else-if="!record" class="text-center py-20 text-surface-400">
+  <div v-else-if="!policy" class="text-center py-20 text-surface-400">
     <i class="pi pi-exclamation-circle text-4xl mb-3 block" />
     <p class="text-sm m-0">Policy not found.</p>
     <Button label="Back" size="small" severity="secondary" class="mt-4" @click="router.back()" />
@@ -22,14 +22,16 @@
           @click="router.back()"
         />
         <div>
-          <h2 class="text-2xl font-bold text-surface-900 m-0">{{ record.policy.policy_number }}</h2>
+          <h2 class="text-2xl font-bold text-surface-900 m-0">{{ policy.policy_number }}</h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
-            {{ policyTypeLabel }} · {{ record.policy.insurance_company ?? "—" }}
+            {{ policyTypeLabel }}
+            <span v-if="mainPolicy?.insurance_company"> · {{ mainPolicy.insurance_company }}</span>
+            <span v-else-if="policy.insurer_name"> · {{ policy.insurer_name }}</span>
           </p>
         </div>
         <Tag
-          :severity="statusSeverity(record.policy.policy_status)"
-          :value="record.policy.policy_status"
+          :severity="statusSeverity(policy.policy_status)"
+          :value="policy.policy_status"
           class="ml-2"
         />
       </div>
@@ -40,17 +42,21 @@
           size="small"
           severity="secondary"
           outlined
+          :disabled="!mainPolicy || !policy.client_customer_code"
+          v-tooltip.top="
+            !mainPolicy || !policy.client_customer_code ? 'No linked policy record yet' : ''
+          "
           @click="showGenerateDialog = true"
         />
         <Button
           icon="pi pi-pencil"
-          :label="!record.policy.issued_at ? 'Edit Quote' : 'Edit Coverage'"
+          :label="policy.policy_status === 'quote' ? 'Edit Quote' : 'Edit Coverage'"
           size="small"
           severity="secondary"
-          @click="router.push(`/home-policy/${policyId}/coverage`)"
+          @click="router.push(`/home-policies/${policy.id}/coverage`)"
         />
         <Button
-          v-if="!record.policy.issued_at"
+          v-if="policy.policy_status === 'quote'"
           icon="pi pi-check"
           label="Issue Policy"
           size="small"
@@ -70,19 +76,19 @@
             icon="pi pi-list-check"
             label="Make a Change"
             size="small"
-            @click="router.push(`/home-policy/${policyId}/change`)"
+            @click="router.push(`/home-policies/${policy.id}/change`)"
           />
         </template>
       </div>
     </div>
 
-    <!-- KPI strip -->
+    <!-- KPI strip: prefer main Policy data when available -->
     <div class="grid grid-cols-2 gap-4 mb-6 md:grid-cols-4">
       <Card>
         <template #content>
           <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Insurer</p>
           <p class="text-sm font-semibold text-surface-900 m-0 mt-1">
-            {{ record.policy.insurance_company ?? "—" }}
+            {{ mainPolicy?.insurance_company ?? policy.insurer_name ?? "—" }}
           </p>
         </template>
       </Card>
@@ -90,7 +96,7 @@
         <template #content>
           <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Effective</p>
           <p class="text-sm font-semibold text-surface-900 m-0 mt-1">
-            {{ record.policy.start_date ?? "—" }}
+            {{ mainPolicy?.start_date ?? policy.start_date ?? "—" }}
           </p>
         </template>
       </Card>
@@ -98,16 +104,14 @@
         <template #content>
           <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Expiry</p>
           <p class="text-sm font-semibold text-surface-900 m-0 mt-1">
-            {{ record.policy.expiry_date ?? "—" }}
+            {{ mainPolicy?.expiry_date ?? policy.expiry_date ?? "—" }}
           </p>
         </template>
       </Card>
       <Card>
         <template #content>
           <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Annual Premium</p>
-          <p class="text-2xl font-bold text-primary m-0 mt-1">
-            {{ record.policy.premium != null ? fmtCurrency(record.policy.premium) : "—" }}
-          </p>
+          <p class="text-2xl font-bold text-primary m-0 mt-1">{{ premiumDisplay }}</p>
         </template>
       </Card>
     </div>
@@ -223,7 +227,7 @@
                   size="small"
                   text
                   class="ml-2"
-                  @click="router.push(`/home-policy/${policyId}/change`)"
+                  @click="router.push(`/home-policies/${policy.id}/change`)"
                 />
               </div>
               <div v-else class="space-y-2">
@@ -355,26 +359,56 @@
               }}</span></template
             >
           </Column>
+          <Column header="" style="width: 80px">
+            <template #body="{ data }">
+              <div v-if="boundChangeLogByEventId.has(data.id)" class="flex gap-1 justify-end">
+                <Button
+                  v-if="boundChangeLogByEventId.get(data.id)!.change_document_id"
+                  icon="pi pi-file-pdf"
+                  severity="secondary"
+                  text
+                  rounded
+                  size="small"
+                  v-tooltip.top="'View change letter'"
+                  @click="openDocument(boundChangeLogByEventId.get(data.id)!.change_document_id!)"
+                />
+                <Button
+                  icon="pi pi-refresh"
+                  severity="secondary"
+                  text
+                  rounded
+                  size="small"
+                  :loading="regeneratingLetter === boundChangeLogByEventId.get(data.id)!.id"
+                  v-tooltip.top="
+                    boundChangeLogByEventId.get(data.id)!.change_document_id
+                      ? 'Regenerate change letter'
+                      : 'Generate change letter'
+                  "
+                  @click="regenerateLetter(boundChangeLogByEventId.get(data.id)!)"
+                />
+              </div>
+            </template>
+          </Column>
         </DataTable>
       </template>
     </Card>
 
-    <!-- Change history -->
-    <Card class="mt-4">
+    <!-- Pending Changes -->
+    <Card v-if="pendingChanges.length" class="mt-4">
       <template #title>
-        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-          >Change History</span
+        <span
+          class="text-sm font-semibold text-surface-500 uppercase tracking-wider flex items-center gap-2"
         >
+          <i class="pi pi-clock text-orange-500" />
+          Pending Changes
+          <span class="text-xs text-surface-400 font-normal ml-1"
+            >{{ pendingChanges.length }} unbound</span
+          >
+        </span>
       </template>
       <template #content>
-        <div v-if="changeLogsLoading" class="py-6 text-center text-surface-400 text-sm">
-          Loading…
-        </div>
-        <div v-else-if="changeLogs.length === 0" class="py-6 text-center text-surface-400 text-sm">
-          No changes recorded yet.
-        </div>
-        <DataTable v-else :value="changeLogs" size="small">
-          <Column field="effective_date" header="Effective" style="width: 110px">
+        <DataTable :value="pendingChanges" size="small">
+          <Column field="effective_date" header="Effective" style="width: 120px">
             <template #body="{ data }"
               ><span class="text-sm text-surface-700">{{ data.effective_date }}</span></template
             >
@@ -389,18 +423,10 @@
                   <span class="font-semibold">{{ c.field }}:</span> {{ c.before }} → {{ c.after }}
                 </li>
               </ul>
-              <span v-else class="text-surface-300">—</span>
+              <span v-else class="text-sm text-surface-400">—</span>
             </template>
           </Column>
-          <Column field="premium_change" header="Premium Change" style="width: 140px">
-            <template #body="{ data }">
-              <span v-if="data.premium_change != null" class="text-sm font-semibold text-primary">{{
-                fmtCurrency(data.premium_change)
-              }}</span>
-              <span v-else class="text-surface-300">—</span>
-            </template>
-          </Column>
-          <Column field="notes" header="Notes">
+          <Column header="Notes" class="min-w-40">
             <template #body="{ data }"
               ><span class="text-sm text-surface-500">{{ data.notes ?? "—" }}</span></template
             >
@@ -412,27 +438,129 @@
               }}</span></template
             >
           </Column>
-          <Column style="width: 80px">
+          <Column style="width: 290px">
             <template #body="{ data }">
-              <Button
-                icon="pi pi-undo"
-                severity="danger"
-                text
-                rounded
-                size="small"
-                v-tooltip.top="
-                  canUndo(data) ? 'Undo this change' : 'Undo newer changes on this policy first'
-                "
-                :disabled="!canUndo(data)"
-                :loading="undoingLog === data.id"
-                @click="undoChange(data)"
-              />
+              <div class="flex gap-2 justify-end flex-wrap">
+                <Button
+                  label="Continue Editing"
+                  icon="pi pi-pencil"
+                  severity="secondary"
+                  size="small"
+                  outlined
+                  @click="router.push(`/home-policies/${policy!.id}/change?editLogId=${data.id}`)"
+                />
+                <Button label="Bind" icon="pi pi-check" size="small" @click="openBindDraft(data)" />
+                <Button
+                  v-if="data.change_document_id"
+                  icon="pi pi-file-pdf"
+                  severity="secondary"
+                  text
+                  rounded
+                  size="small"
+                  v-tooltip.top="'View change letter'"
+                  @click="openDocument(data.change_document_id)"
+                />
+                <Button
+                  icon="pi pi-refresh"
+                  severity="secondary"
+                  text
+                  rounded
+                  size="small"
+                  :loading="regeneratingLetter === data.id"
+                  v-tooltip.top="
+                    data.change_document_id ? 'Regenerate change letter' : 'Generate change letter'
+                  "
+                  @click="regenerateLetter(data)"
+                />
+                <Button
+                  icon="pi pi-trash"
+                  severity="danger"
+                  text
+                  rounded
+                  size="small"
+                  v-tooltip.top="
+                    canDiscard(data) ? 'Discard draft' : 'Undo newer changes on this policy first'
+                  "
+                  :disabled="!canDiscard(data)"
+                  :loading="deletingDraft === data.id"
+                  @click="discardDraft(data)"
+                />
+              </div>
             </template>
           </Column>
         </DataTable>
       </template>
     </Card>
   </div>
+
+  <!-- Bind draft dialog -->
+  <Dialog
+    v-model:visible="showBindDialog"
+    header="Bind Change"
+    :style="{ width: '480px' }"
+    modal
+    @hide="resetBindDraft"
+  >
+    <div class="space-y-4 pt-1">
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Effective Date *</label
+        >
+        <DatePicker
+          v-model="draftBindEffective"
+          date-format="yy-mm-dd"
+          placeholder="YYYY-MM-DD"
+          class="w-full"
+        />
+      </div>
+
+      <div class="flex gap-4">
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >New Total Premium</label
+          >
+          <InputNumber
+            v-model="draftBindPremium"
+            mode="currency"
+            currency="CAD"
+            locale="en-CA"
+            :min-fraction-digits="2"
+            placeholder="Leave blank if not yet known"
+            class="w-full"
+          />
+        </div>
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Statement Month *</label
+          >
+          <DatePicker
+            v-model="draftBindMonth"
+            view="month"
+            date-format="yy-mm"
+            placeholder="YYYY-MM"
+            class="w-full"
+          />
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Notes</label
+        >
+        <InputText v-model="draftBindNotes" placeholder="Optional notes" class="w-full" />
+      </div>
+    </div>
+    <template #footer>
+      <Button label="Cancel" severity="secondary" outlined @click="showBindDialog = false" />
+      <Button
+        label="Bind"
+        icon="pi pi-check"
+        :loading="binding"
+        :disabled="!draftBindEffective"
+        @click="bindDraft"
+      />
+    </template>
+  </Dialog>
 
   <!-- Issue Policy dialog -->
   <Dialog
@@ -568,16 +696,16 @@
   </Dialog>
 
   <GenerateDocumentDialog
-    v-if="record"
+    v-if="mainPolicy && policy?.client_customer_code"
     v-model="showGenerateDialog"
-    :client-code="record.policy.client_customer_code"
-    :policies="mainPolicy ? [mainPolicy] : []"
-    :preselected-policy-id="record.policy.id"
+    :client-code="policy.client_customer_code"
+    :policies="[mainPolicy]"
+    :preselected-policy-id="mainPolicy.id"
   />
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onActivated } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
@@ -600,7 +728,7 @@ import TabPanel from "primevue/tabpanel";
 import {
   homeApi,
   POLICY_TYPES,
-  type HomePolicyRecord,
+  type HomePolicy,
   type HomePolicyDetail,
   type BindQuotePayload,
   type HomePolicyChangeLog,
@@ -621,86 +749,29 @@ const confirm = useConfirm();
 
 const policyId = Number(route.params.id);
 
-const record = ref<HomePolicyRecord | null>(null);
-const loading = ref(true);
-const eventsLoading = ref(true);
-const events = ref<PolicyEvent[]>([]);
-const showGenerateDialog = ref(false);
+const policy = ref<HomePolicy | null>(null);
 const mainPolicy = ref<Policy | null>(null);
 const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
-const activeTab = ref("policy-information");
+const loading = ref(true);
+const eventsLoading = ref(true);
+const events = ref<PolicyEvent[]>([]);
 const changeLogs = ref<HomePolicyChangeLog[]>([]);
-const changeLogsLoading = ref(true);
-const undoingLog = ref<number | null>(null);
+const showGenerateDialog = ref(false);
+const activeTab = ref("policy-information");
 
-// Only the single most recent change log can be undone — mirrors the backend guard
-// in HomePolicyStateService.is_latest_change_log.
-const latestChangeLogId = computed(() =>
-  changeLogs.value.length ? Math.max(...changeLogs.value.map((l) => l.id)) : null,
-);
-function canUndo(log: HomePolicyChangeLog) {
-  return log.id === latestChangeLogId.value;
-}
+// ── Bind-draft dialog state ────────────────────────────────────────────────
+const showBindDialog = ref(false);
+const binding = ref(false);
+const bindingLog = ref<HomePolicyChangeLog | null>(null);
+const draftBindEffective = ref<Date | null>(null);
+const draftBindPremium = ref<number | null>(null);
+const draftBindMonth = ref<Date | null>(null);
+const draftBindNotes = ref("");
+const deletingDraft = ref<number | null>(null);
+const regeneratingLetter = ref<number | null>(null);
 
-function undoChange(log: HomePolicyChangeLog) {
-  if (!canUndo(log)) {
-    toast.add({ severity: "warn", summary: "Undo newer changes on this policy first", life: 4000 });
-    return;
-  }
-  confirm.require({
-    message: `Undo the change from ${log.effective_date}? This will restore the policy to its previous state.`,
-    header: "Undo Change",
-    icon: "pi pi-exclamation-triangle",
-    rejectProps: { label: "Cancel", severity: "secondary", outlined: true },
-    acceptProps: { label: "Undo", severity: "danger" },
-    accept: async () => {
-      undoingLog.value = log.id;
-      try {
-        await homeApi.deleteChange(policyId, log.id);
-        changeLogs.value = await homeApi.listChanges(policyId);
-        record.value = await homeApi.get(policyId);
-        toast.add({ severity: "success", summary: "Change undone", life: 3000 });
-      } catch (err: unknown) {
-        const msg =
-          (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
-          "Failed to undo.";
-        toast.add({ severity: "error", summary: msg, life: 5000 });
-      } finally {
-        undoingLog.value = null;
-      }
-    },
-  });
-}
-
-const detail = computed<HomePolicyDetail | null>(() => record.value?.detail ?? null);
-
-const policyTypeLabel = computed(() => {
-  const t = detail.value?.policy_type;
-  return (
-    POLICY_TYPES.find((p) => p.value === t)?.label ??
-    record.value?.policy.line_of_business ??
-    "Home Policy"
-  );
-});
-
-function fmtCurrency(v: number): string {
-  return new Intl.NumberFormat("en-CA", {
-    style: "currency",
-    currency: "CAD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(v);
-}
-
-function statusSeverity(s: string): "success" | "danger" | "warn" | "secondary" {
-  if (s === "active") return "success";
-  if (s === "cancelled") return "danger";
-  if (s === "pending" || s === "quote") return "warn";
-  return "secondary";
-}
-
-// ── Issue dialog state ─────────────────────────────────────────────────────
+// ── Issue-quote dialog state ──────────────────────────────────────────────────
 const showIssueDialog = ref(false);
 const issuing = ref(false);
 const reverting = ref(false);
@@ -721,8 +792,175 @@ interface LookupItem {
 const issueInsurers = ref<LookupItem[]>([]);
 const issueLobs = ref<LookupItem[]>([]);
 
+const pendingChanges = computed(() =>
+  changeLogs.value.filter((l) => l.linked_policy_event_id == null),
+);
+
+// Only the single most recent change log (by id, across ALL logs — bound or not) can be
+// undone/discarded — mirrors the backend guard in HomePolicyStateService.is_latest_change_log.
+const latestChangeLogId = computed(() =>
+  changeLogs.value.length ? Math.max(...changeLogs.value.map((l) => l.id)) : null,
+);
+function canDiscard(log: HomePolicyChangeLog) {
+  return log.id === latestChangeLogId.value;
+}
+
+// event_id → bound change log (for reprint buttons in Transaction History)
+const boundChangeLogByEventId = computed(() => {
+  const map = new Map<number, HomePolicyChangeLog>();
+  for (const l of changeLogs.value) {
+    if (l.linked_policy_event_id != null) map.set(l.linked_policy_event_id, l);
+  }
+  return map;
+});
+
+const detail = computed<HomePolicyDetail | null>(() => policy.value?.detail ?? null);
+
+const policyTypeLabel = computed(() => {
+  const t = detail.value?.policy_type;
+  return POLICY_TYPES.find((p) => p.value === t)?.label ?? "Home Policy";
+});
+
+const premiumDisplay = computed(() => {
+  const p = mainPolicy.value?.latest_premium ?? mainPolicy.value?.premium ?? policy.value?.premium;
+  return p != null ? fmtCurrency(Number(p)) : "—";
+});
+
+function fmtCurrency(v: number): string {
+  return new Intl.NumberFormat("en-CA", {
+    style: "currency",
+    currency: "CAD",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(v);
+}
+
+function statusSeverity(s: string): "success" | "danger" | "warn" | "secondary" {
+  if (s === "active") return "success";
+  if (s === "cancelled") return "danger";
+  if (s === "quote") return "warn";
+  return "secondary";
+}
+
 function toIso(d: Date) {
   return d.toISOString().slice(0, 10);
+}
+
+function openBindDraft(log: HomePolicyChangeLog) {
+  bindingLog.value = log;
+  draftBindEffective.value = log.effective_date ? new Date(log.effective_date + "T00:00:00") : null;
+  draftBindNotes.value = log.notes ?? "";
+  draftBindPremium.value = null;
+  draftBindMonth.value = null;
+  showBindDialog.value = true;
+}
+
+function resetBindDraft() {
+  bindingLog.value = null;
+  draftBindEffective.value = null;
+  draftBindPremium.value = null;
+  draftBindMonth.value = null;
+  draftBindNotes.value = "";
+}
+
+async function bindDraft() {
+  if (!draftBindEffective.value || !bindingLog.value) return;
+  const linkedId = mainPolicy.value?.id ?? policy.value?.linked_policy_id;
+  binding.value = true;
+  try {
+    if (linkedId) {
+      const statementMonth = draftBindMonth.value
+        ? toIso(draftBindMonth.value).slice(0, 7)
+        : toIso(draftBindEffective.value).slice(0, 7);
+      const result = await policiesApi.action(linkedId, {
+        action: "policy_change",
+        start_date: toIso(draftBindEffective.value),
+        transaction_date: toIso(draftBindEffective.value),
+        premium: draftBindPremium.value,
+        statement_month: statementMonth,
+        notes: draftBindNotes.value || undefined,
+      });
+      if (result.event?.id) {
+        await homeApi.patchChangeFinancials(policy.value!.id, bindingLog.value.id, {
+          linked_policy_event_id: result.event.id,
+        });
+      }
+    }
+    showBindDialog.value = false;
+    toast.add({
+      severity: "success",
+      summary: draftBindPremium.value == null ? "Change bound — premium pending" : "Change bound",
+      life: 3000,
+    });
+    changeLogs.value = await homeApi.listChanges(policy.value!.id);
+    if (linkedId)
+      events.value = await policiesApi.listEvents({ policy_id: linkedId, per_page: 50 });
+  } catch (err: unknown) {
+    console.error("[HomePolicyDetailPage] bindDraft failed", err);
+    const msg =
+      (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
+      "Failed to bind.";
+    toast.add({ severity: "error", summary: msg, life: 5000 });
+  } finally {
+    binding.value = false;
+  }
+}
+
+function openDocument(documentId: number) {
+  window.open(`/api/documents/${documentId}/download`, "_blank");
+}
+
+async function regenerateLetter(log: HomePolicyChangeLog) {
+  if (!policy.value) return;
+  regeneratingLetter.value = log.id;
+  try {
+    const result = await homeApi.regenerateLetter(policy.value.id, log.id);
+    const idx = changeLogs.value.findIndex((l) => l.id === log.id);
+    if (idx !== -1) {
+      changeLogs.value[idx] = {
+        ...changeLogs.value[idx],
+        change_document_id: result.change_document_id,
+      };
+    }
+    toast.add({ severity: "success", summary: "Change letter generated", life: 3000 });
+  } catch (err: unknown) {
+    console.error("[HomePolicyDetailPage] regenerateLetter failed", err);
+    const msg =
+      (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
+      "Letter generation failed.";
+    toast.add({ severity: "error", summary: msg, life: 5000 });
+  } finally {
+    regeneratingLetter.value = null;
+  }
+}
+
+function discardDraft(log: HomePolicyChangeLog) {
+  if (!canDiscard(log)) {
+    toast.add({ severity: "warn", summary: "Undo newer changes on this policy first", life: 4000 });
+    return;
+  }
+  confirm.require({
+    message: `Discard the draft change from ${log.effective_date}? This will restore the policy to its previous state.`,
+    header: "Discard Draft",
+    icon: "pi pi-exclamation-triangle",
+    rejectProps: { label: "Cancel", severity: "secondary", outlined: true },
+    acceptProps: { label: "Discard", severity: "danger" },
+    accept: async () => {
+      deletingDraft.value = log.id;
+      try {
+        await homeApi.deleteChange(policy.value!.id, log.id);
+        changeLogs.value = await homeApi.listChanges(policy.value!.id);
+        toast.add({ severity: "success", summary: "Draft discarded", life: 3000 });
+      } catch (err: unknown) {
+        const msg =
+          (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
+          "Failed to discard.";
+        toast.add({ severity: "error", summary: msg, life: 5000 });
+      } finally {
+        deletingDraft.value = null;
+      }
+    },
+  });
 }
 
 function resetIssue() {
@@ -738,33 +976,41 @@ function resetIssue() {
 }
 
 async function issueQuote() {
-  if (!record.value || !issueInsurerId.value || !issueLobId.value) return;
+  if (!policy.value || !issueInsurerId.value || !issueLobId.value) return;
   issuing.value = true;
   try {
     const payload: BindQuotePayload = {
       insurance_company_id: issueInsurerId.value,
       line_of_business_id: issueLobId.value,
       billing_type: issueBillingType.value,
-      premium: issuePremium.value,
-      ...(issueEffective.value
-        ? { start_date: toIso(issueEffective.value) }
-        : record.value.policy.start_date
-          ? { start_date: record.value.policy.start_date }
-          : {}),
-      ...(issueExpiry.value
-        ? { expiry_date: toIso(issueExpiry.value) }
-        : record.value.policy.expiry_date
-          ? { expiry_date: record.value.policy.expiry_date }
-          : {}),
-      ...(issueTxnDate.value ? { transaction_date: toIso(issueTxnDate.value) } : {}),
-      ...(issueStmtMonth.value ? { statement_month: toIso(issueStmtMonth.value).slice(0, 7) } : {}),
-      ...(issueNotes.value ? { notes: issueNotes.value } : {}),
+      premium: issuePremium.value ?? undefined,
+      start_date: issueEffective.value ? toIso(issueEffective.value) : policy.value.start_date,
+      expiry_date: issueExpiry.value
+        ? toIso(issueExpiry.value)
+        : (policy.value.expiry_date ?? undefined),
+      transaction_date: issueTxnDate.value ? toIso(issueTxnDate.value) : undefined,
+      statement_month: issueStmtMonth.value ? toIso(issueStmtMonth.value).slice(0, 7) : undefined,
+      notes: issueNotes.value || undefined,
     };
-    const updated = await homeApi.bindQuote(policyId, payload);
-    record.value = { ...record.value, policy: updated };
+    const updated = await homeApi.bindQuote(policy.value.id, payload);
+    policy.value = updated;
+    if (updated.linked_policy_id) {
+      try {
+        mainPolicy.value = await policiesApi.get(updated.linked_policy_id);
+      } catch {
+        /* non-fatal */
+      }
+      try {
+        events.value = await policiesApi.listEvents({
+          policy_id: updated.linked_policy_id,
+          per_page: 50,
+        });
+      } catch {
+        /* non-fatal */
+      }
+    }
     showIssueDialog.value = false;
     toast.add({ severity: "success", summary: "Policy issued successfully", life: 3000 });
-    events.value = await policiesApi.listEvents({ policy_id: policyId, per_page: 50 });
   } catch (err: unknown) {
     console.error("[HomePolicyDetailPage] issueQuote failed", err);
     const msg =
@@ -777,6 +1023,8 @@ async function issueQuote() {
 }
 
 function confirmRevertToQuote() {
+  const linkedId = mainPolicy.value?.id ?? policy.value?.linked_policy_id;
+  if (!linkedId) return;
   confirm.require({
     header: "Revert to Quote?",
     message:
@@ -790,9 +1038,10 @@ function confirmRevertToQuote() {
     accept: async () => {
       reverting.value = true;
       try {
-        await policiesApi.revertToQuote(policyId);
-        record.value = await homeApi.get(policyId);
-        events.value = await policiesApi.listEvents({ policy_id: policyId, per_page: 50 });
+        await policiesApi.revertToQuote(linkedId);
+        mainPolicy.value = await policiesApi.get(linkedId);
+        policy.value = await homeApi.getPolicy(policyId);
+        events.value = await policiesApi.listEvents({ policy_id: linkedId, per_page: 50 });
         toast.add({ severity: "success", summary: "Policy reverted to quote", life: 3000 });
       } catch (err: unknown) {
         const msg =
@@ -807,7 +1056,7 @@ function confirmRevertToQuote() {
 }
 
 onMounted(async () => {
-  // Load insurer + LOB lookups for the Issue dialog (non-fatal)
+  // Load lookup lists needed by the Issue Quote dialog
   try {
     const [ins, lobRes] = await Promise.all([
       insuranceCompaniesApi.list(),
@@ -819,55 +1068,73 @@ onMounted(async () => {
     /* non-fatal */
   }
 
+  await loadPolicyData();
+});
+
+// The main layout's <router-view> wraps pages in <keep-alive>, so navigating back
+// here from the Change/Coverage pages reactivates the cached instance instead of
+// remounting it — refetch so bound/saved changes made elsewhere are reflected.
+onActivated(() => {
+  loadPolicyData();
+});
+
+async function loadPolicyData() {
   try {
-    record.value = await homeApi.get(policyId);
-    // Pre-fill issue dialog with existing policy values
-    if (record.value) {
-      issueInsurerId.value = record.value.policy.insurance_company_id;
-      issuePremium.value = record.value.policy.premium;
-      if (record.value.policy.start_date)
-        issueEffective.value = new Date(record.value.policy.start_date + "T00:00:00");
-      if (record.value.policy.expiry_date)
-        issueExpiry.value = new Date(record.value.policy.expiry_date + "T00:00:00");
-      try {
-        mainPolicy.value = await policiesApi.get(policyId);
-      } catch {
-        /* non-fatal */
-      }
-      if (record.value.policy.client_customer_code) {
-        try {
-          account.value = await accountsApi.get(record.value.policy.client_customer_code);
-        } catch {
-          /* non-fatal */
-        }
-        try {
-          members.value = await membersApi.listForAccount(record.value.policy.client_customer_code);
-        } catch {
-          /* non-fatal */
-        }
-      }
-    }
-  } catch (err: unknown) {
-    console.error("[HomePolicyDetailPage] load failed", err);
-    toast.add({ severity: "error", summary: "Failed to load policy", life: 3000 });
+    policy.value = await homeApi.getPolicy(policyId);
+  } catch {
+    toast.add({ severity: "error", summary: "Policy not found", life: 3000 });
+    return;
   } finally {
     loading.value = false;
   }
 
-  try {
-    events.value = await policiesApi.listEvents({ policy_id: policyId, per_page: 50 });
-  } catch {
-    // non-critical
-  } finally {
+  // Pre-fill issue dialog with existing HomePolicy values
+  if (policy.value) {
+    issueInsurerId.value = policy.value.insurance_company_id ?? null;
+    issuePremium.value = policy.value.premium ?? null;
+    if (policy.value.start_date) issueEffective.value = new Date(policy.value.start_date);
+    if (policy.value.expiry_date) issueExpiry.value = new Date(policy.value.expiry_date);
+  }
+
+  // Load main Policy for financial data, insureds, transactions
+  const linkedId = policy.value?.linked_policy_id;
+  if (linkedId) {
+    try {
+      mainPolicy.value = await policiesApi.get(linkedId);
+    } catch {
+      /* non-fatal — show HomePolicy data instead */
+    }
+
+    try {
+      events.value = await policiesApi.listEvents({ policy_id: linkedId, per_page: 50 });
+    } catch {
+      /* non-fatal */
+    } finally {
+      eventsLoading.value = false;
+    }
+  } else {
     eventsLoading.value = false;
+  }
+
+  if (policy.value?.client_customer_code) {
+    try {
+      account.value = await accountsApi.get(policy.value.client_customer_code);
+    } catch {
+      /* non-fatal */
+    }
+    try {
+      members.value = await membersApi.listForAccount(policy.value.client_customer_code);
+    } catch {
+      /* non-fatal */
+    }
   }
 
   try {
     changeLogs.value = await homeApi.listChanges(policyId);
   } catch {
-    // non-critical
-  } finally {
-    changeLogsLoading.value = false;
+    /* non-fatal */
   }
-});
+}
+</script>
+
 </script>

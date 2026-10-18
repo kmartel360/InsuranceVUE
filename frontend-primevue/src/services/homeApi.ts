@@ -9,7 +9,7 @@ export interface HomePolicyEndorsement {
 
 export interface HomePolicyDetail {
   id?: number;
-  policy_id: number;
+  home_policy_id: number;
   policy_type: "homeowner" | "condo" | "tenant" | "";
   risk_address?: string | null;
   risk_city?: string | null;
@@ -40,30 +40,51 @@ export interface HomePolicyDetail {
   updated_at?: string | null;
 }
 
-export interface HomePolicyInsured {
+export interface HomePolicy {
   id: number;
-  member_id: number;
-  name: string;
-  role: string;
+  policy_number: string;
+  insured_name: string;
+  insurer_name?: string | null;
+  insurance_company_id?: number | null;
+  broker_name?: string | null;
+  broker_branch?: string | null;
+  start_date: string;
+  expiry_date?: string | null;
+  premium?: number | null;
+  policy_status: string;
+  notes?: string | null;
+  linked_policy_id?: number | null;
+  client_customer_code?: string | null;
+  branch_id?: number | null;
+  version?: number;
+  created_at: string;
+  updated_at: string;
+  detail?: HomePolicyDetail | null;
 }
 
-export interface HomePolicyRecord {
-  policy: {
-    id: number;
-    policy_number: string;
-    policy_status: string;
-    issued_at: string | null;
-    insurance_company: string | null;
-    insurance_company_id: number | null;
-    line_of_business: string | null;
-    start_date: string | null;
-    expiry_date: string | null;
-    premium: number | null;
-    client_customer_code: string;
-    policy_insureds: HomePolicyInsured[];
-    commission_agreement_id: number | null;
+export interface HomePolicyPayload {
+  policy_number: string;
+  insured_name: string;
+  insurer_name?: string | null;
+  insurance_company_id?: number | null;
+  broker_name?: string | null;
+  broker_branch?: string | null;
+  start_date: string;
+  expiry_date?: string | null;
+  premium?: number | null;
+  policy_status?: string;
+  notes?: string | null;
+  client_customer_code?: string | null;
+  /** Required for optimistic-locking conflict detection on updates — omit on create. */
+  version?: number;
+}
+
+export function newHomePolicyDetail(): Partial<HomePolicyDetail> {
+  return {
+    policy_type: "",
+    all_risk_contents: false,
+    endorsements: [],
   };
-  detail: HomePolicyDetail | null;
 }
 
 export const POLICY_TYPES = [
@@ -118,22 +139,22 @@ export const COMMON_ENDORSEMENTS: {
 ];
 
 export interface BindQuotePayload {
-  insurance_company_id?: number | null;
-  line_of_business_id?: number | null;
-  commission_agreement_id?: number | null;
-  billing_type?: string;
-  premium?: number | null;
-  start_date?: string;
-  expiry_date?: string;
-  transaction_date?: string;
-  statement_month?: string;
-  named_insured_ids?: number[];
-  notes?: string;
+  insurance_company_id?: number | null | undefined;
+  line_of_business_id?: number | null | undefined;
+  commission_agreement_id?: number | null | undefined;
+  billing_type?: string | undefined;
+  premium?: number | null | undefined;
+  start_date?: string | undefined;
+  expiry_date?: string | undefined;
+  transaction_date?: string | undefined;
+  statement_month?: string | undefined;
+  named_insured_ids?: number[] | undefined;
+  notes?: string | undefined;
 }
 
 export interface HomePolicyChangeLog {
   id: number;
-  policy_id: number;
+  home_policy_id: number;
   effective_date: string;
   change_summary: Array<{ field: string; before: string; after: string }>;
   notes?: string | null;
@@ -146,6 +167,8 @@ export interface HomePolicyChangeLog {
   created_at: string;
   before_state?: object;
   after_state?: object;
+  /** Set only when document generation was attempted and failed — show a toast. */
+  document_generation_error?: string | null;
 }
 
 export interface CommitHomeChangePayload {
@@ -153,73 +176,159 @@ export interface CommitHomeChangePayload {
   effective_date: string;
   notes?: string | undefined;
   requested_by?: string | undefined;
+  generate_document?: boolean;
   premium_change?: number | null | undefined;
   premium_type?: string | null | undefined;
   premium_notes?: string | null | undefined;
 }
 
+async function listPolicies(params?: {
+  status?: string;
+  search?: string;
+  page?: number;
+  per_page?: number;
+  customer_code?: string;
+}) {
+  const { data } = await api.get("/home-policy/", { params });
+  return data as { data: HomePolicy[]; total: number; page: number };
+}
+
+async function createPolicy(payload: HomePolicyPayload): Promise<HomePolicy> {
+  const { data } = await api.post("/home-policy/", payload);
+  return data.data;
+}
+
+async function getPolicy(id: number): Promise<HomePolicy> {
+  const { data } = await api.get(`/home-policy/${id}`);
+  return data.data;
+}
+
+/** Find the HomePolicy linked to a main Policy.id (via linked_policy_id). Returns null if none. */
+async function getByPolicy(policyId: number): Promise<HomePolicy | null> {
+  const { data } = await api.get(`/home-policy/by-policy/${policyId}`);
+  return data.data ?? null;
+}
+
+/** One-time, on-demand conversion of a legacy Policy into this module — idempotent. */
+async function convertLegacy(policyId: number): Promise<HomePolicy> {
+  const { data } = await api.post(`/home-policy/convert-legacy/${policyId}`);
+  return data.data;
+}
+
+async function updatePolicy(id: number, payload: Partial<HomePolicyPayload>): Promise<HomePolicy> {
+  const { data } = await api.put(`/home-policy/${id}`, payload);
+  return data.data;
+}
+
+async function updateDetail(
+  id: number,
+  payload: Partial<HomePolicyDetail>,
+): Promise<HomePolicyDetail> {
+  const { data } = await api.put(`/home-policy/${id}/detail`, payload);
+  return data.data;
+}
+
+async function startChange(policyId: number): Promise<HomePolicyDetail> {
+  const { data } = await api.post(`/home-policy/${policyId}/changes/start`);
+  return data.data;
+}
+
+async function commitChange(
+  policyId: number,
+  payload: CommitHomeChangePayload,
+): Promise<HomePolicyChangeLog> {
+  const { data } = await api.post(`/home-policy/${policyId}/changes/commit`, payload);
+  return data.data;
+}
+
+async function listChanges(policyId: number): Promise<HomePolicyChangeLog[]> {
+  const { data } = await api.get(`/home-policy/${policyId}/changes`);
+  return data.data;
+}
+
+async function getChange(policyId: number, logId: number): Promise<HomePolicyChangeLog> {
+  const { data } = await api.get(`/home-policy/${policyId}/changes/${logId}`);
+  return data.data;
+}
+
+async function recordTransaction(
+  policyId: number,
+  payload: {
+    effective_date: string;
+    premium_change: number;
+    premium_type?: string;
+    premium_notes?: string;
+    notes?: string;
+    requested_by?: string;
+  },
+): Promise<HomePolicyChangeLog> {
+  const { data } = await api.post(`/home-policy/${policyId}/transactions`, payload);
+  return data.data;
+}
+
+async function patchChangeFinancials(
+  policyId: number,
+  logId: number,
+  payload: {
+    premium_change?: number | null;
+    premium_type?: string | null;
+    premium_notes?: string | null;
+    linked_policy_event_id?: number | null;
+  },
+): Promise<HomePolicyChangeLog> {
+  const { data } = await api.patch(
+    `/home-policy/${policyId}/changes/${logId}/financials`,
+    payload,
+  );
+  return data.data;
+}
+
+async function deleteChange(policyId: number, logId: number): Promise<void> {
+  await api.delete(`/home-policy/${policyId}/changes/${logId}`);
+}
+
+async function bindQuote(policyId: number, payload: BindQuotePayload): Promise<HomePolicy> {
+  const { data } = await api.post(`/home-policy/${policyId}/bind`, payload);
+  return data.data;
+}
+
+async function regenerateLetter(
+  policyId: number,
+  logId: number,
+): Promise<{ change_document_id: number }> {
+  const { data } = await api.post(
+    `/home-policy/${policyId}/changes/${logId}/regenerate-letter`,
+    {},
+  );
+  return data;
+}
+
+/** Creates the policy shell then saves its coverage detail. */
+async function createFull(
+  policyPayload: HomePolicyPayload,
+  detail: Partial<HomePolicyDetail>,
+): Promise<HomePolicy> {
+  const created = await createPolicy(policyPayload);
+  await updateDetail(created.id, detail);
+  return getPolicy(created.id);
+}
+
 export const homeApi = {
-  get(policyId: number): Promise<HomePolicyRecord> {
-    return api
-      .get<{ success: boolean; data: HomePolicyRecord }>(`/home-policy/${policyId}`)
-      .then((r) => r.data.data);
-  },
-
-  save(policyId: number, payload: Partial<HomePolicyDetail>): Promise<HomePolicyDetail> {
-    return api
-      .put<{ success: boolean; data: HomePolicyDetail }>(`/home-policy/${policyId}`, payload)
-      .then((r) => r.data.data);
-  },
-
-  bindQuote(policyId: number, payload: BindQuotePayload): Promise<HomePolicyRecord["policy"]> {
-    return api
-      .post<{ success: boolean; data: HomePolicyRecord["policy"] }>(
-        `/home-policy/${policyId}/bind`,
-        payload,
-      )
-      .then((r) => r.data.data);
-  },
-
-  startChange(policyId: number): Promise<HomePolicyDetail> {
-    return api
-      .post<{ success: boolean; data: HomePolicyDetail }>(`/home-policy/${policyId}/changes/start`)
-      .then((r) => r.data.data);
-  },
-
-  commitChange(policyId: number, payload: CommitHomeChangePayload): Promise<HomePolicyChangeLog> {
-    return api
-      .post<{ success: boolean; data: HomePolicyChangeLog }>(
-        `/home-policy/${policyId}/changes/commit`,
-        payload,
-      )
-      .then((r) => r.data.data);
-  },
-
-  listChanges(policyId: number): Promise<HomePolicyChangeLog[]> {
-    return api
-      .get<{ success: boolean; data: HomePolicyChangeLog[] }>(`/home-policy/${policyId}/changes`)
-      .then((r) => r.data.data);
-  },
-
-  deleteChange(policyId: number, logId: number): Promise<void> {
-    return api.delete(`/home-policy/${policyId}/changes/${logId}`).then(() => undefined);
-  },
-
-  patchChangeFinancials(
-    policyId: number,
-    logId: number,
-    payload: {
-      premium_change?: number | null;
-      premium_type?: string | null;
-      premium_notes?: string | null;
-      linked_policy_event_id?: number | null;
-    },
-  ): Promise<HomePolicyChangeLog> {
-    return api
-      .patch<{ success: boolean; data: HomePolicyChangeLog }>(
-        `/home-policy/${policyId}/changes/${logId}/financials`,
-        payload,
-      )
-      .then((r) => r.data.data);
-  },
+  listPolicies,
+  createPolicy,
+  getPolicy,
+  getByPolicy,
+  convertLegacy,
+  updatePolicy,
+  updateDetail,
+  startChange,
+  commitChange,
+  listChanges,
+  getChange,
+  recordTransaction,
+  patchChangeFinancials,
+  deleteChange,
+  bindQuote,
+  regenerateLetter,
+  createFull,
 };

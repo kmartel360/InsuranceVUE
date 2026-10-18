@@ -375,8 +375,8 @@ import Checkbox from "primevue/checkbox";
 import AutoComplete from "primevue/autocomplete";
 import DatePicker from "primevue/datepicker";
 import { api } from "@/services/api";
-import type { AutoVehicle } from "@/services/autoApi";
-import { COVERAGE_META } from "@/services/autoApi";
+import type { AutoVehicle } from "@/services/autoPolicyApi";
+import { COVERAGE_META } from "@/services/autoPolicyApi";
 
 const props = defineProps<{ modelValue: AutoVehicle; index: number; showRemove?: boolean }>();
 const emit = defineEmits<{

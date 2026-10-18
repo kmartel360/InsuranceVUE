@@ -32,7 +32,7 @@
 import { computed } from "vue";
 import Checkbox from "primevue/checkbox";
 import InputText from "primevue/inputtext";
-import type { OpcfEndorsement } from "@/services/autoApi";
+import type { OpcfEndorsement } from "@/services/autoPolicyApi";
 
 const props = defineProps<{
   coverageCode: string;
