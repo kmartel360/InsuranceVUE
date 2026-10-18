@@ -1136,5 +1136,3 @@ async function loadPolicyData() {
   }
 }
 </script>
-
-</script>

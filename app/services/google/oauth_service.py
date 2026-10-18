@@ -28,6 +28,7 @@ import jwt
 from flask import current_app
 
 from app.extensions import db
+from app.services.google.logging_setup import get_google_auth_logger
 import models
 
 logger = logging.getLogger(__name__)
@@ -55,13 +56,26 @@ class GoogleReauthRequired(Exception):
 
 
 def _client_config() -> dict:
+    client_id = current_app.config['GOOGLE_CLIENT_ID']
+    client_secret = current_app.config['GOOGLE_CLIENT_SECRET']
+    redirect_uri = current_app.config['GOOGLE_REDIRECT_URI']
+
+    gauth_log = get_google_auth_logger()
+    if not client_id or not client_secret:
+        gauth_log.error(
+            'Google OAuth misconfigured: client_id_set=%s client_secret_set=%s redirect_uri=%s',
+            bool(client_id), bool(client_secret), redirect_uri,
+        )
+    else:
+        gauth_log.debug('Building Google client config: redirect_uri=%s', redirect_uri)
+
     return {
         'web': {
-            'client_id': current_app.config['GOOGLE_CLIENT_ID'],
-            'client_secret': current_app.config['GOOGLE_CLIENT_SECRET'],
+            'client_id': client_id,
+            'client_secret': client_secret,
             'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
             'token_uri': 'https://oauth2.googleapis.com/token',
-            'redirect_uris': [current_app.config['GOOGLE_REDIRECT_URI']],
+            'redirect_uris': [redirect_uri],
         }
     }
 
@@ -70,25 +84,49 @@ def build_auth_url(state: str, scopes: list[str] = CALENDAR_CONTACTS_SCOPES) -> 
     """Build a Google OAuth2 authorization URL for the given scopes."""
     from google_auth_oauthlib.flow import Flow
 
-    flow = Flow.from_client_config(_client_config(), scopes=scopes)
-    flow.redirect_uri = current_app.config['GOOGLE_REDIRECT_URI']
-    auth_url, _ = flow.authorization_url(
-        access_type='offline',
-        include_granted_scopes='true',
-        prompt='consent',
-        state=state,
-    )
-    return auth_url
+    gauth_log = get_google_auth_logger()
+    gauth_log.debug('build_auth_url: scopes=%s', scopes)
+    try:
+        flow = Flow.from_client_config(_client_config(), scopes=scopes)
+        flow.redirect_uri = current_app.config['GOOGLE_REDIRECT_URI']
+        auth_url, _ = flow.authorization_url(
+            access_type='offline',
+            include_granted_scopes='true',
+            prompt='consent',
+            state=state,
+        )
+        gauth_log.debug('build_auth_url: generated authorization URL successfully')
+        return auth_url
+    except Exception:
+        gauth_log.exception('build_auth_url failed (scopes=%s)', scopes)
+        raise
 
 
 def exchange_code_for_credentials(code: str, state: str, scopes: list[str] = CALENDAR_CONTACTS_SCOPES):
     """Exchange an authorization code for Credentials. Raises on failure (caller logs/handles)."""
     from google_auth_oauthlib.flow import Flow
 
-    flow = Flow.from_client_config(_client_config(), scopes=scopes, state=state)
-    flow.redirect_uri = current_app.config['GOOGLE_REDIRECT_URI']
-    flow.fetch_token(code=code)
-    return flow.credentials
+    gauth_log = get_google_auth_logger()
+    gauth_log.debug(
+        'exchange_code_for_credentials: scopes=%s code_len=%s redirect_uri=%s',
+        scopes, len(code) if code else 0, current_app.config.get('GOOGLE_REDIRECT_URI'),
+    )
+    try:
+        flow = Flow.from_client_config(_client_config(), scopes=scopes, state=state)
+        flow.redirect_uri = current_app.config['GOOGLE_REDIRECT_URI']
+        flow.fetch_token(code=code)
+        creds = flow.credentials
+        gauth_log.info(
+            'exchange_code_for_credentials: token exchange succeeded '
+            '(has_access_token=%s has_refresh_token=%s granted_scopes=%s expiry=%s)',
+            bool(creds.token), bool(creds.refresh_token), creds.scopes, creds.expiry,
+        )
+        return creds
+    except Exception as exc:
+        gauth_log.exception(
+            'exchange_code_for_credentials FAILED: scopes=%s exc_type=%s', scopes, type(exc).__name__,
+        )
+        raise
 
 
 def make_state_token(user_id: int | None = None, purpose: str = 'connect') -> str:
@@ -108,6 +146,7 @@ def make_state_token(user_id: int | None = None, purpose: str = 'connect') -> st
 def verify_state_token(token: str) -> dict | None:
     """Verify state JWT and return its payload ({'user_id', 'purpose', ...}),
     or None if invalid/expired."""
+    gauth_log = get_google_auth_logger()
     try:
         payload = jwt.decode(
             token,
@@ -117,9 +156,14 @@ def verify_state_token(token: str) -> dict | None:
         )
         payload.setdefault('user_id', None)
         payload.setdefault('purpose', 'connect')
+        gauth_log.debug(
+            'verify_state_token: valid (purpose=%s user_id=%s)',
+            payload.get('purpose'), payload.get('user_id'),
+        )
         return payload
     except Exception as e:
         logger.warning(f'OAuth state token validation failed: {e}')
+        gauth_log.exception('verify_state_token FAILED: %s', e)
         return None
 
 
@@ -127,8 +171,15 @@ def get_userinfo(creds) -> dict:
     """Fetch {'sub', 'email', 'name', 'picture'} for the Google account behind creds."""
     from googleapiclient.discovery import build
 
-    oauth2_service = build('oauth2', 'v2', credentials=creds)
-    return oauth2_service.userinfo().get().execute()
+    gauth_log = get_google_auth_logger()
+    try:
+        oauth2_service = build('oauth2', 'v2', credentials=creds)
+        info = oauth2_service.userinfo().get().execute()
+        gauth_log.debug('get_userinfo: fetched (sub=%s email=%s)', info.get('id'), info.get('email'))
+        return info
+    except Exception:
+        gauth_log.exception('get_userinfo FAILED')
+        raise
 
 
 def clear_tokens(user: models.User) -> None:
@@ -178,6 +229,9 @@ def get_credentials(user: models.User):
     except Exception as exc:
         err_str = str(exc)
         logger.warning('Google token refresh failed for user %s: %s', user.id, exc)
+        get_google_auth_logger().exception(
+            'get_credentials: token refresh FAILED for user %s', user.id,
+        )
 
         if 'invalid_scope' in err_str:
             raise GoogleReauthRequired(

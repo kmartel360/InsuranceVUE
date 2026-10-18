@@ -647,28 +647,46 @@ def ping():
 @auth_bp.route('/google/login-url', methods=['GET'])
 def google_login_url():
     """Public: authorization URL for the 'Sign in with Google' button (no session required)."""
+    from app.services.google.logging_setup import get_google_auth_logger
+    gauth_log = get_google_auth_logger()
+
     if not current_app.config.get('GOOGLE_CLIENT_ID'):
+        gauth_log.error('google_login_url: GOOGLE_CLIENT_ID not configured')
         return jsonify({'error': 'Google sign-in is not configured'}), 503
 
     from app.services.google import oauth_service
-    state = oauth_service.make_state_token(purpose='login')
-    auth_url = oauth_service.build_auth_url(state, scopes=oauth_service.LOGIN_SCOPES)
-    return jsonify({'auth_url': auth_url})
+    try:
+        state = oauth_service.make_state_token(purpose='login')
+        auth_url = oauth_service.build_auth_url(state, scopes=oauth_service.LOGIN_SCOPES)
+        gauth_log.info('google_login_url: generated auth URL for anonymous login attempt')
+        return jsonify({'auth_url': auth_url})
+    except Exception:
+        gauth_log.exception('google_login_url: failed to build auth URL')
+        return jsonify({'error': 'Failed to start Google sign-in'}), 500
 
 
 @auth_bp.route('/google/link-url', methods=['GET'])
 def google_link_url():
     """Protected: authorization URL to link the current (already logged-in) user's Google identity."""
+    from app.services.google.logging_setup import get_google_auth_logger
+    gauth_log = get_google_auth_logger()
+
     user = getattr(g, 'current_user', None)
     if not user:
         return jsonify({'error': 'Authentication required'}), 401
     if not current_app.config.get('GOOGLE_CLIENT_ID'):
+        gauth_log.error('google_link_url: GOOGLE_CLIENT_ID not configured (user=%s)', user.id)
         return jsonify({'error': 'Google sign-in is not configured'}), 503
 
     from app.services.google import oauth_service
-    state = oauth_service.make_state_token(user.id, purpose='login_link')
-    auth_url = oauth_service.build_auth_url(state, scopes=oauth_service.LOGIN_SCOPES)
-    return jsonify({'auth_url': auth_url})
+    try:
+        state = oauth_service.make_state_token(user.id, purpose='login_link')
+        auth_url = oauth_service.build_auth_url(state, scopes=oauth_service.LOGIN_SCOPES)
+        gauth_log.info('google_link_url: generated auth URL for user=%s', user.id)
+        return jsonify({'auth_url': auth_url})
+    except Exception:
+        gauth_log.exception('google_link_url: failed to build auth URL (user=%s)', user.id)
+        return jsonify({'error': 'Failed to start Google sign-in'}), 500
 
 
 @auth_bp.route('/google/status', methods=['GET'])
@@ -689,6 +707,8 @@ def google_unlink():
     user.google_sub = None
     user.google_login_email = None
     db.session.commit()
+    from app.services.google.logging_setup import get_google_auth_logger
+    get_google_auth_logger().info('google_unlink: user=%s unlinked Google Sign-In', user.id)
     return jsonify({'message': 'Google Sign-In unlinked'})
 
 
