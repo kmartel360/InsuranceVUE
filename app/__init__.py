@@ -121,6 +121,15 @@ def create_app(config_object=Config):
 
     from werkzeug.exceptions import HTTPException
     from flask import jsonify as _jsonify
+    from apifairy.exceptions import ValidationError as _ApifairyValidationError
+
+    @app.errorhandler(_ApifairyValidationError)
+    def handle_apifairy_validation_error(e):
+        # APIFairy's @body(schema) decorator raises this (not an HTTPException) on
+        # validation failure — without this handler it falls through to the generic
+        # Exception handler below and incorrectly returns 500. See
+        # design_docs/CODE_AUDIT_FINDINGS.md finding #6.
+        return _jsonify({'error': 'Validation failed', 'details': e.messages}), e.status_code
 
     @app.errorhandler(Exception)
     def handle_unhandled_exception(e):

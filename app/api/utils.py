@@ -6,6 +6,7 @@ Common error handling, response formatting, and utilities for all API blueprints
 from functools import wraps
 from flask import jsonify, request, g
 from werkzeug.exceptions import HTTPException
+from apifairy.exceptions import ValidationError as ApifairyValidationError
 from decimal import Decimal, InvalidOperation
 from datetime import date, datetime
 
@@ -16,7 +17,18 @@ from datetime import date, datetime
 
 def register_error_handlers(bp):
     """Register error handlers for a blueprint"""
-    
+
+    @bp.errorhandler(ApifairyValidationError)
+    def handle_apifairy_validation_error(e):
+        """Handle apifairy's @body(schema) validation failures.
+
+        This is not a werkzeug HTTPException, so without a dedicated handler
+        it would otherwise match the blueprint's generic `Exception` handler
+        below and incorrectly return 500. See
+        design_docs/CODE_AUDIT_FINDINGS.md finding #6.
+        """
+        return jsonify({'error': 'Validation failed', 'details': e.messages}), e.status_code
+
     @bp.errorhandler(400)
     def handle_bad_request(e):
         """Handle 400 Bad Request errors"""

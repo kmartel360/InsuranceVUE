@@ -240,9 +240,9 @@ per finding, triaged by severity, linked back to the phase that found it.
 | Phase | Area | Status |
 |---|---|---|
 | 0 | Repo-wide smell scan | ☑ Done (2026-10-16) |
-| 1 | Auth & Identity | ☐ |
+| 1 | Auth & Identity | ☑ Done (2026-10-16) — see `auth/AUTH_MODULE_AUDIT.md`; built out real RBAC enforcement (Accounts scope), fixed one authorization gap (`change_customer_code`) |
 | 2 | Accounts & Members | ☑ Done (2026-10-17) — Members done, see `members/MEMBERS_MODULE_AUDIT.md`. Accounts: 9/9 findings fixed (incl. full `is_test_auto_account`/`AutoCoverage` removal, full contact-info consolidation — `phone`/`email`/`address` columns dropped — commission-KPI origin-term attribution fix, and Finding #3 branch/ownership scoping, resolved via Phase 1's RBAC build-out), see `accounts/ACCOUNTS_MODULE_AUDIT.md` |
-| 3 | Policy Lifecycle | ☐ |
+| 3 | Policy Lifecycle | ☑ Done (2026-10-17) — see `policy/POLICY_LIFECYCLE_MODULE_AUDIT.md`; findings #1-3 fixed (F2-F4), 36/36 backend tests passing. One minor follow-up noted in passing (not yet fixed): `CommissionCalculationError` uncaught in `perform_policy_action()`'s except chain → surfaces as 500 instead of 400 |
 | 4 | Commissions | ☐ |
 | 5a–d | LOB modules (auto/home/comm-coverage/comm-app) | 🟡 5a (Auto Policy) partially done — full legacy `AutoCoverage` model/table retirement + 7 orphaned CRUD routes removed (2026-10-16, see `auto_policy/AUTO_POLICY_DEAD_CODE_FINDINGS.md`); formal correctness-bug sweep per the standing process not yet done (finding #1 — named-insureds add-only bug — still open). 5b–d not started |
 | 6 | Documents & Templates | ☐ |
