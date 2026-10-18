@@ -296,7 +296,7 @@ class CompanyAgreementService:
         """Hard-delete a commission agreement.
 
         NULLs ``commission_agreement_id`` on any :class:`~models.Policy` and
-        :class:`~models.PolicyEvent` rows that reference the agreement before
+        :class:`~models.PolicyTransaction` rows that reference the agreement before
         deleting, so the delete never fails on a FK constraint.
 
         Args:
@@ -306,7 +306,7 @@ class CompanyAgreementService:
         Raises:
             CompanyAgreementError: If the agreement does not exist.
         """
-        from models import Policy, PolicyEvent
+        from models import Policy, PolicyTransaction
 
         agreement = CommissionCompanyAgreement.query.get(agreement_id)
         if not agreement:
@@ -315,7 +315,7 @@ class CompanyAgreementService:
         Policy.query.filter_by(commission_agreement_id=agreement_id).update(
             {'commission_agreement_id': None}, synchronize_session=False
         )
-        PolicyEvent.query.filter_by(commission_agreement_id=agreement_id).update(
+        PolicyTransaction.query.filter_by(commission_agreement_id=agreement_id).update(
             {'commission_agreement_id': None}, synchronize_session=False
         )
 

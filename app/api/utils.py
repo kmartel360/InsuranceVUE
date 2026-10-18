@@ -171,7 +171,7 @@ def account_in_scope(user, account) -> bool:
 def _apply_branch_visibility(query, branch_column, user):
     """
     Shared visibility filter for models that carry their own `branch_id` column
-    directly (Policy, PolicyEvent — both set it from the writing agent's branch
+    directly (Policy, PolicyTransaction — both set it from the writing agent's branch
     at creation, independent of the owning Account's branch_id). Unlike Account,
     these models have no brokerage_id of their own, so the corporate-level check
     joins through Branch to resolve it.
@@ -220,9 +220,9 @@ def policy_in_scope(user, policy) -> bool:
 
 
 def apply_policy_event_visibility(query, user):
-    """Restrict a PolicyEvent query using the event's own branch_id."""
+    """Restrict a PolicyTransaction query using the event's own branch_id."""
     import models
-    return _apply_branch_visibility(query, models.PolicyEvent.branch_id, user)
+    return _apply_branch_visibility(query, models.PolicyTransaction.branch_id, user)
 
 
 def policy_event_in_scope(user, event) -> bool:

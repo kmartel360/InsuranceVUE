@@ -1,7 +1,10 @@
 """
 Policy Event Service
 ====================
-API-facing layer for ``PolicyEvent`` creation.
+API-facing layer for ``PolicyTransaction`` creation (module/class names kept as
+``PolicyEventService`` / ``policy_event_service`` for backward compatibility with
+existing import sites; the underlying model is ``PolicyTransaction`` since the
+Phase C rewrite dropped ``PolicyEvent``).
 
 Routes in ``app/api/policy_event.py`` are thin: they parse the request,
 call this service, then serialise and return the response.  All core
@@ -104,8 +107,8 @@ class PolicyEventService:
         cls,
         data: dict,
         current_user=None,
-    ) -> Tuple[models.Policy, models.PolicyEvent]:
-        """Create a new :class:`~models.Policy` and its ``NBS`` event.
+    ) -> Tuple[models.Policy, models.PolicyTransaction]:
+        """Create a new :class:`~models.Policy` and its ``NBS`` transaction.
 
         Args:
             data:         Validated request payload (dict).
@@ -211,8 +214,8 @@ class PolicyEventService:
         cls,
         data: dict,
         current_user=None,
-    ) -> Tuple[models.Policy, models.PolicyEvent]:
-        """Add a non-NBS event to an existing :class:`~models.Policy`.
+    ) -> Tuple[models.Policy, models.PolicyTransaction]:
+        """Add a non-NBS transaction to an existing :class:`~models.Policy`.
 
         Args:
             data:         Validated request payload (dict).

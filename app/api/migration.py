@@ -33,7 +33,6 @@ from models import (
     InsuranceCompany,
     LineOfBusiness,
     Policy,
-    PolicyEvent,
     PolicyTransaction,
     User,
     UserCommissionAgreement,
@@ -123,7 +122,7 @@ def migration_status():
     null_writing_user = Policy.query.filter(Policy.writing_user_id.is_(None)).count()
     null_agreement = Policy.query.filter(Policy.commission_agreement_id.is_(None)).count()
 
-    total_events = PolicyEvent.query.filter(PolicyEvent.deleted_at.is_(None)).count()
+    total_events = PolicyTransaction.query.filter(PolicyTransaction.deleted_at.is_(None)).count()
     events_no_calc = (
         db.session.query(PolicyTransaction)
         .outerjoin(
@@ -134,9 +133,9 @@ def migration_status():
         .count()
     )
     events_no_agreement = (
-        PolicyEvent.query
-        .filter(PolicyEvent.deleted_at.is_(None))
-        .filter(PolicyEvent.commission_agreement_id.is_(None))
+        PolicyTransaction.query
+        .filter(PolicyTransaction.deleted_at.is_(None))
+        .filter(PolicyTransaction.commission_agreement_id.is_(None))
         .count()
     )
 
@@ -717,9 +716,9 @@ def assign_agreements():
         else:
             pu += 1
 
-    for ev in (PolicyEvent.query
-               .filter(PolicyEvent.deleted_at.is_(None))
-               .filter(PolicyEvent.commission_agreement_id.is_(None)).all()):
+    for ev in (PolicyTransaction.query
+               .filter(PolicyTransaction.deleted_at.is_(None))
+               .filter(PolicyTransaction.commission_agreement_id.is_(None)).all()):
         ic_id = ev.insurance_company_id or (ev.policy.insurance_company_id if ev.policy else None)
         lob_id = ev.line_of_business_id or (ev.policy.line_of_business_id if ev.policy else None)
         if not ic_id or not lob_id:
@@ -823,13 +822,13 @@ def data_reconciliation():
     Full data reconciliation pipeline with dry-run support.
 
     Runs the following steps in order:
-      1. Sync PolicyEvent LOB / insurance_company from parent Policy (policy is authoritative;
+      1. Sync PolicyTransaction LOB / insurance_company from parent Policy (policy is authoritative;
          overwrites stale event values, not just NULLs). Also backfills commission_agreement
          from policy where event has none.
-      2. Backfill PolicyEvent.transaction_date (first of statement_month) where NULL
+      2. Backfill PolicyTransaction.transaction_date (first of statement_month) where NULL
       3. Backfill Policy.premium from earliest NBS/RWL event where Policy.premium is NULL
-      4. Backfill PolicyEvent.branch_id / writing_user_id from parent Policy
-      5. Set PolicyEvent.transaction_category from transaction_type
+      4. Backfill PolicyTransaction.branch_id / writing_user_id from parent Policy
+      5. Set PolicyTransaction.transaction_category from transaction_type
       6. Set Policy.policy_status from event history (XLC → cancelled; lapsed if expired)
       7. Recalculate CommissionCalculation records — reports before/after totals and drift
 
@@ -854,21 +853,21 @@ def data_reconciliation():
 
     # ── capture commission totals BEFORE any changes (issued policies only) ──
     _issued_events_q = (
-        db.session.query(PolicyEvent)
-        .join(Policy, Policy.id == PolicyEvent.policy_id)
-        .filter(PolicyEvent.deleted_at.is_(None))
+        db.session.query(PolicyTransaction)
+        .join(Policy, Policy.id == PolicyTransaction.policy_id)
+        .filter(PolicyTransaction.deleted_at.is_(None))
         .filter(Policy.issued_at.isnot(None))
     )
     before_premium = db.session.query(
-        func.coalesce(func.sum(PolicyEvent.premium), 0)
-    ).select_from(PolicyEvent).join(Policy, Policy.id == PolicyEvent.policy_id)\
-     .filter(PolicyEvent.deleted_at.is_(None)).filter(Policy.issued_at.isnot(None))\
+        func.coalesce(func.sum(PolicyTransaction.premium), 0)
+    ).select_from(PolicyTransaction).join(Policy, Policy.id == PolicyTransaction.policy_id)\
+     .filter(PolicyTransaction.deleted_at.is_(None)).filter(Policy.issued_at.isnot(None))\
      .scalar() or Decimal("0")
 
     before_commission = db.session.query(
-        func.coalesce(func.sum(PolicyEvent.actual_commission), 0)
-    ).select_from(PolicyEvent).join(Policy, Policy.id == PolicyEvent.policy_id)\
-     .filter(PolicyEvent.deleted_at.is_(None)).filter(Policy.issued_at.isnot(None))\
+        func.coalesce(func.sum(PolicyTransaction.actual_commission), 0)
+    ).select_from(PolicyTransaction).join(Policy, Policy.id == PolicyTransaction.policy_id)\
+     .filter(PolicyTransaction.deleted_at.is_(None)).filter(Policy.issued_at.isnot(None))\
      .scalar() or Decimal("0")
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -878,9 +877,9 @@ def data_reconciliation():
     s1_samples = []
 
     events_missing = (
-        PolicyEvent.query
-        .join(Policy, Policy.id == PolicyEvent.policy_id)
-        .filter(PolicyEvent.deleted_at.is_(None))
+        PolicyTransaction.query
+        .join(Policy, Policy.id == PolicyTransaction.policy_id)
+        .filter(PolicyTransaction.deleted_at.is_(None))
         .filter(Policy.issued_at.isnot(None))
         .all()
     )
@@ -927,12 +926,12 @@ def data_reconciliation():
     # STEP 2 – Backfill transaction_date from statement_month
     # ─────────────────────────────────────────────────────────────────────────
     events_no_tx_date = (
-        PolicyEvent.query
-        .join(Policy, Policy.id == PolicyEvent.policy_id)
-        .filter(PolicyEvent.deleted_at.is_(None))
+        PolicyTransaction.query
+        .join(Policy, Policy.id == PolicyTransaction.policy_id)
+        .filter(PolicyTransaction.deleted_at.is_(None))
         .filter(Policy.issued_at.isnot(None))
-        .filter(PolicyEvent.transaction_date.is_(None))
-        .filter(PolicyEvent.statement_month.isnot(None))
+        .filter(PolicyTransaction.transaction_date.is_(None))
+        .filter(PolicyTransaction.statement_month.isnot(None))
         .all()
     )
 
@@ -969,14 +968,14 @@ def data_reconciliation():
 
     for p in policies_no_premium:
         earliest = (
-            PolicyEvent.query
+            PolicyTransaction.query
             .filter(
-                PolicyEvent.policy_id == p.id,
-                PolicyEvent.transaction_type.in_(['NBS', 'RWL']),
-                PolicyEvent.premium.isnot(None),
-                PolicyEvent.deleted_at.is_(None),
+                PolicyTransaction.policy_id == p.id,
+                PolicyTransaction.transaction_type.in_(['NBS', 'RWL']),
+                PolicyTransaction.premium.isnot(None),
+                PolicyTransaction.deleted_at.is_(None),
             )
-            .order_by(PolicyEvent.start_date.asc(), PolicyEvent.id.asc())
+            .order_by(PolicyTransaction.start_date.asc(), PolicyTransaction.id.asc())
             .first()
         )
         if earliest and earliest.premium:
@@ -1000,16 +999,16 @@ def data_reconciliation():
     })
 
     # ─────────────────────────────────────────────────────────────────────────
-    # STEP 4 – Backfill PolicyEvent.branch_id / writing_user_id
+    # STEP 4 – Backfill PolicyTransaction.branch_id / writing_user_id
     # ─────────────────────────────────────────────────────────────────────────
     events_no_branch = (
-        PolicyEvent.query
-        .join(Policy, Policy.id == PolicyEvent.policy_id)
-        .filter(PolicyEvent.deleted_at.is_(None))
+        PolicyTransaction.query
+        .join(Policy, Policy.id == PolicyTransaction.policy_id)
+        .filter(PolicyTransaction.deleted_at.is_(None))
         .filter(Policy.issued_at.isnot(None))
         .filter(
-            (PolicyEvent.branch_id.is_(None)) |
-            (PolicyEvent.writing_user_id.is_(None))
+            (PolicyTransaction.branch_id.is_(None)) |
+            (PolicyTransaction.writing_user_id.is_(None))
         )
         .all()
     )
@@ -1030,21 +1029,21 @@ def data_reconciliation():
 
     steps.append({
         "step": 4,
-        "name": "Backfill PolicyEvent branch_id / writing_user_id",
+        "name": "Backfill PolicyTransaction branch_id / writing_user_id",
         "events_evaluated": len(events_no_branch),
         "branch_filled": s4_branch,
         "writing_user_filled": s4_user,
     })
 
     # ─────────────────────────────────────────────────────────────────────────
-    # STEP 5 – Set PolicyEvent.transaction_category
+    # STEP 5 – Set PolicyTransaction.transaction_category
     # ─────────────────────────────────────────────────────────────────────────
     events_no_cat = (
-        PolicyEvent.query
-        .join(Policy, Policy.id == PolicyEvent.policy_id)
-        .filter(PolicyEvent.deleted_at.is_(None))
+        PolicyTransaction.query
+        .join(Policy, Policy.id == PolicyTransaction.policy_id)
+        .filter(PolicyTransaction.deleted_at.is_(None))
         .filter(Policy.issued_at.isnot(None))
-        .filter(PolicyEvent.transaction_category.is_(None))
+        .filter(PolicyTransaction.transaction_category.is_(None))
         .all()
     )
 
@@ -1077,13 +1076,13 @@ def data_reconciliation():
     for p in policies_default:
         # Check for XLC event → cancelled
         xlc = (
-            PolicyEvent.query
+            PolicyTransaction.query
             .filter(
-                PolicyEvent.policy_id == p.id,
-                PolicyEvent.transaction_type == 'XLC',
-                PolicyEvent.deleted_at.is_(None),
+                PolicyTransaction.policy_id == p.id,
+                PolicyTransaction.transaction_type == 'XLC',
+                PolicyTransaction.deleted_at.is_(None),
             )
-            .order_by(PolicyEvent.transaction_date.desc(), PolicyEvent.id.desc())
+            .order_by(PolicyTransaction.transaction_date.desc(), PolicyTransaction.id.desc())
             .first()
         )
         if xlc:
@@ -1409,8 +1408,8 @@ def run_all():
         else:
             pu += 1
 
-    for ev in (PolicyEvent.query.filter(PolicyEvent.deleted_at.is_(None))
-               .filter(PolicyEvent.commission_agreement_id.is_(None)).all()):
+    for ev in (PolicyTransaction.query.filter(PolicyTransaction.deleted_at.is_(None))
+               .filter(PolicyTransaction.commission_agreement_id.is_(None)).all()):
         ic = ev.insurance_company_id or (ev.policy.insurance_company_id if ev.policy else None)
         lb = ev.line_of_business_id or (ev.policy.line_of_business_id if ev.policy else None)
         if not ic or not lb:

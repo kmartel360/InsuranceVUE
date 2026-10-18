@@ -67,8 +67,8 @@ def should_write_ledger_entries(policy, event) -> bool:
     entries: the policy must be issued (not a quote), the transaction type must
     carry a premium impact, and the premium itself must be known.
 
-    Used by every PolicyEvent creation entry point so the rule lives in exactly
-    one place instead of being re-derived (inconsistently) at each call site.
+    Used by every PolicyTransaction creation entry point so the rule lives in
+    exactly one place instead of being re-derived (inconsistently) at each call site.
     """
     if getattr(policy, 'issued_at', None) is None:
         return False
@@ -81,20 +81,20 @@ def should_write_ledger_entries(policy, event) -> bool:
 
 def write_transaction_entries(policy, event, created_by: Optional[int] = None) -> List:
     """
-    Generate BillingLedger entries for a newly created (or updated) PolicyEvent.
+    Generate BillingLedger entries for a newly created (or updated) PolicyTransaction.
 
     Adds entries to the SQLAlchemy session but does NOT commit – the caller
-    is responsible for committing along with the event itself.
+    is responsible for committing along with the transaction itself.
 
     Args:
         policy:      models.Policy instance (already has billing_type populated)
-        event:       models.PolicyEvent instance (already flushed so it has an id)
+        event:       models.PolicyTransaction instance (already flushed so it has an id)
         created_by:  user id to stamp on created_by, optional
 
     Returns:
         List of BillingLedger instances added to the session.
     """
-    from models import BillingLedger, PolicyTransaction, CommissionAllocation  # local import to avoid circular dep
+    from models import BillingLedger  # local import to avoid circular dep
 
     billing_type = getattr(policy, 'billing_type', None) or 'company_bill'
     tx = (getattr(event, 'transaction_type', '') or '').upper()
@@ -102,11 +102,10 @@ def write_transaction_entries(policy, event, created_by: Optional[int] = None) -
     premium = _to_decimal(event.premium)
     commission_rate = _to_decimal(event.commission_rate)
 
-    # Use PolicyTransaction.gross_commission if available — it reflects the
-    # agreement rate applied by the calculator, not just event.commission_rate.
-    pt = PolicyTransaction.query.get(event.id)
-    if pt and pt.gross_commission is not None:
-        commission = _to_decimal(pt.gross_commission)
+    # Use gross_commission if available — it reflects the agreement rate applied
+    # by the calculator, not just event.commission_rate.
+    if event.gross_commission is not None:
+        commission = _to_decimal(event.gross_commission)
     else:
         commission = (premium * commission_rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
@@ -116,7 +115,7 @@ def write_transaction_entries(policy, event, created_by: Optional[int] = None) -
     multiplier = Decimal('-1') if tx in REVERSAL_TYPES else Decimal('1')
 
     entry_date = event.transaction_date or event.start_date
-    # statement_month is stored as "YYYY-MM" string on PolicyEvent
+    # statement_month is stored as "YYYY-MM" string on PolicyTransaction
     statement_month = getattr(event, 'statement_month', None)
 
     base = dict(
@@ -299,7 +298,7 @@ def get_commission_summary(start_date, end_date,
 
 
 def backfill_ledger_entries(dry_run: bool = False) -> dict:
-    """Idempotent backfill: write BillingLedger entries for every PolicyEvent
+    """Idempotent backfill: write BillingLedger entries for every PolicyTransaction
     that does not yet have any ledger rows.
 
     Args:
@@ -309,7 +308,7 @@ def backfill_ledger_entries(dry_run: bool = False) -> dict:
         Summary dict with keys: total_events, already_had_entries,
         processed, skipped, errors, dry_run.
     """
-    from models import PolicyEvent, BillingLedger, Policy
+    from models import PolicyTransaction, BillingLedger, Policy
 
     already_done = {
         row[0]
@@ -318,7 +317,7 @@ def backfill_ledger_entries(dry_run: bool = False) -> dict:
                               .all()
     }
 
-    events = PolicyEvent.query.all()
+    events = PolicyTransaction.query.all()
     to_process = [e for e in events if e.id not in already_done]
 
     processed = 0

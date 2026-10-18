@@ -391,7 +391,7 @@ def get_client(customer_code):
         if include_events:
             query = query.options(
                 joinedload(models.Account.policies)
-                .joinedload(models.Policy.events)
+                .joinedload(models.Policy.transactions)
             )
     
     client = query.filter_by(customer_code=customer_code).first_or_404()
@@ -643,7 +643,7 @@ def merge_clients(customer_code, other_code):
     policies = models.Policy.query.filter_by(client_customer_code=other.customer_code).all()
     policy_ids = [p.id for p in policies]
     
-    events = models.PolicyEvent.query.filter_by(client_customer_code=other.customer_code).all()
+    events = models.PolicyTransaction.query.filter_by(client_customer_code=other.customer_code).all()
     event_ids = [e.id for e in events]
     
     activities = models.ClientActivity.query.filter_by(client_customer_code=other.customer_code).all()
@@ -701,12 +701,6 @@ def merge_clients(customer_code, other_code):
         
         # Update events
         if event_ids:
-            db.session.execute(
-                db.update(models.PolicyEvent).
-                where(models.PolicyEvent.id.in_(event_ids)).
-                values(client_customer_code=target.customer_code)
-            )
-            # Keep mirror PolicyTransaction in sync
             db.session.execute(
                 db.update(models.PolicyTransaction).
                 where(models.PolicyTransaction.id.in_(event_ids)).
@@ -774,7 +768,7 @@ def change_customer_code(old_customer_code):
     
     This is a special operation that:
     1. Validates the new customer code doesn't already exist
-    2. Updates all foreign key references in related tables (Policy, Document, ClientDocument, PolicyEvent, ClientActivity)
+    2. Updates all foreign key references in related tables (Policy, Document, ClientDocument, PolicyTransaction, ClientActivity)
     3. Updates the client's primary key
     4. Creates an audit log entry
     
@@ -888,8 +882,8 @@ def change_customer_code(old_customer_code):
             client_doc.client_customer_code = new_customer_code
             affected_records['client_documents'] += 1
         
-        # Update PolicyEvent foreign keys
-        policy_events = models.PolicyEvent.query.filter_by(client_customer_code=old_customer_code).all()
+        # Update PolicyTransaction foreign keys
+        policy_events = models.PolicyTransaction.query.filter_by(client_customer_code=old_customer_code).all()
         for policy_event in policy_events:
             policy_event.client_customer_code = new_customer_code
             affected_records['policy_events'] += 1
@@ -981,17 +975,17 @@ def get_client_financials(customer_code):
     models.Account.query.filter_by(customer_code=customer_code).first_or_404()
 
     events = (
-        models.PolicyEvent.query
+        models.PolicyTransaction.query
         .filter(
-            models.PolicyEvent.client_customer_code == customer_code,
-            models.PolicyEvent.deleted_at == None,
+            models.PolicyTransaction.client_customer_code == customer_code,
+            models.PolicyTransaction.deleted_at == None,
         )
         .options(
-            db.joinedload(models.PolicyEvent.line_of_business_rel),
-            db.joinedload(models.PolicyEvent.insurance_company_rel),
-            db.joinedload(models.PolicyEvent.policy),
+            db.joinedload(models.PolicyTransaction.line_of_business_rel),
+            db.joinedload(models.PolicyTransaction.insurance_company_rel),
+            db.joinedload(models.PolicyTransaction.policy),
         )
-        .order_by(models.PolicyEvent.transaction_date.desc().nullslast())
+        .order_by(models.PolicyTransaction.transaction_date.desc().nullslast())
         .all()
     )
 

@@ -7,7 +7,7 @@ Core commission calculation engine that:
 3. Calculates total commission from premium × rate
 4. Resolves the three-way split via BrokerageBranchAgreement + UserCommissionAgreement (required — no fallback)
 5. Creates an immutable CommissionCalculation audit record
-6. Updates PolicyEvent.actual_commission with the agent's share
+6. Updates PolicyTransaction.actual_commission with the agent's share
 
 All three agreements (CompanyAgreement, BrokerageBranchAgreement, UserCommissionAgreement)
 must exist and be active for a calculation to succeed. Missing any one raises
@@ -77,7 +77,6 @@ class CommissionCalculator:
 
     Methods:
         calculate_for_transaction: Main entry point — creates 3 CommissionAllocation rows
-        calculate_for_policy_event: Backward-compat shim (delegates to calculate_for_transaction)
         recalculate_for_date_range: Bulk recalculation for historical transactions
         preview_calculation: Calculate without saving (for UI preview)
     """
@@ -230,17 +229,6 @@ class CommissionCalculator:
                 db.session.rollback()
             raise CommissionCalculationError(f"Unexpected error during commission calculation: {str(e)}")
 
-    @staticmethod
-    def calculate_for_policy_event(event, user_id: Optional[int] = None, commit: bool = True):
-        """Backward-compat shim — looks up the matching PolicyTransaction by id."""
-        transaction = PolicyTransaction.query.get(event.id)
-        if transaction is None:
-            raise CommissionCalculationError(
-                f"No PolicyTransaction found for policy_event id={event.id}. "
-                "Ensure the policy_transaction_rewrite migration has run."
-            )
-        return CommissionCalculator.calculate_for_transaction(transaction, user_id=user_id, commit=commit)
-    
     @staticmethod
     def _get_commission_rate(
         insurance_company_id: Optional[int],

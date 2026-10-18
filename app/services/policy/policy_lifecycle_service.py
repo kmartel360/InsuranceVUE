@@ -132,13 +132,13 @@ class PolicyLifecycleService:
 
         _uid = current_user.id if current_user else policy.writing_user_id
 
-        # Find the pre-existing NBS event (created when quote was saved)
-        nbs_event = models.PolicyEvent.query.filter_by(
+        # Find the pre-existing NBS transaction (created when quote was saved)
+        nbs_event = models.PolicyTransaction.query.filter_by(
             policy_id=policy.id, transaction_type='NBS'
         ).first()
 
         if nbs_event:
-            # Sync current policy values into the NBS event
+            # Sync current policy values into the NBS transaction
             nbs_event.premium = policy.premium
             nbs_event.commission_agreement_id = policy.commission_agreement_id
             nbs_event.insurance_company_id = policy.insurance_company_id
@@ -150,45 +150,25 @@ class PolicyLifecycleService:
             if body_notes is not None:
                 nbs_event.notes = body_notes
 
-            # Sync the same values into the mirror PolicyTransaction
-            nbs_tx = models.PolicyTransaction.query.get(nbs_event.id)
-            if nbs_tx:
-                nbs_tx.premium = nbs_event.premium
-                nbs_tx.commission_agreement_id = nbs_event.commission_agreement_id
-                nbs_tx.insurance_company_id = nbs_event.insurance_company_id
-                nbs_tx.line_of_business_id = nbs_event.line_of_business_id
-                if tx_date:
-                    nbs_tx.transaction_date = tx_date
-                if stmt_month:
-                    nbs_tx.statement_month = stmt_month
-                if body_notes is not None:
-                    nbs_tx.notes = body_notes
-
             db.session.flush()
 
             if policy.commission_agreement_id:
                 try:
-                    if nbs_tx:
-                        CommissionCalculator.calculate_for_transaction(
-                            transaction=nbs_tx, user_id=_uid, commit=False
-                        )
-                        nbs_event.actual_commission = nbs_tx.actual_commission
-                    else:
-                        CommissionCalculator.calculate_for_policy_event(
-                            event=nbs_event, user_id=_uid, commit=False
-                        )
+                    CommissionCalculator.calculate_for_transaction(
+                        transaction=nbs_event, user_id=_uid, commit=False
+                    )
                 except CommissionCalculationError as ce:
                     raise PolicyLifecycleError(
                         f'Commission calculation failed: {ce}'
                     )
 
             policy.actual_commission = sum(
-                (e.actual_commission or Decimal('0')) for e in policy.events
+                (e.actual_commission or Decimal('0')) for e in policy.transactions
             )
             ledger_service.write_transaction_entries(policy, nbs_event)
 
         else:
-            # Quote was created without an NBS event — create one now at issue time
+            # Quote was created without an NBS transaction — create one now at issue time
             _today = date.today()
             _event_data = {
                 'transaction_type': 'NBS',
@@ -217,7 +197,7 @@ class PolicyLifecycleService:
             db.session.flush()
 
             policy.actual_commission = sum(
-                (e.actual_commission or Decimal('0')) for e in policy.events
+                (e.actual_commission or Decimal('0')) for e in policy.transactions
             )
             ledger_service.write_transaction_entries(policy, nbs_event)
 
@@ -244,7 +224,7 @@ class PolicyLifecycleService:
         if policy.issued_at is None:
             raise PolicyLifecycleError('Policy is already a quote')
 
-        events = models.PolicyEvent.query.filter_by(policy_id=policy.id).all()
+        events = models.PolicyTransaction.query.filter_by(policy_id=policy.id).all()
         other_events = [e for e in events if (e.transaction_type or '').upper() != 'NBS']
         if other_events:
             raise PolicyLifecycleError(
@@ -276,13 +256,20 @@ class PolicyLifecycleService:
                 'cannot revert to a quote.'
             )
 
-        # Undo the commission calculation — cascade-deletes CommissionAllocation rows.
-        models.PolicyTransaction.query.filter_by(id=nbs_event.id).delete(synchronize_session=False)
+        # Undo the commission calculation — cascade-deletes CommissionAllocation rows
+        # by deleting the NBS PolicyTransaction itself. Ledger/statement FK references
+        # to it are cleared first so the delete doesn't violate any FK constraint.
+        models.BillingLedger.query.filter_by(
+            policy_event_id=nbs_event.id
+        ).update({'policy_event_id': None}, synchronize_session=False)
+        models.StatementItem.query.filter_by(
+            policy_event_id=nbs_event.id
+        ).update({'policy_event_id': None}, synchronize_session=False)
+        db.session.delete(nbs_event)
 
         # Undo the ledger entries written by issue()'s write_transaction_entries() call.
         models.BillingLedger.query.filter_by(policy_id=policy.id).delete(synchronize_session=False)
 
-        nbs_event.actual_commission = None
         policy.actual_commission = None
         policy.issued_at = None
         policy.policy_status = 'pending'
@@ -303,7 +290,7 @@ class PolicyLifecycleService:
         policy: models.Policy,
         data: dict,
         current_user=None,
-    ) -> Tuple[models.Policy, models.PolicyEvent]:
+    ) -> Tuple[models.Policy, models.PolicyTransaction]:
         """Perform a lifecycle action on a policy.
 
         Args:
@@ -424,7 +411,7 @@ class PolicyLifecycleService:
         current_user_id: Optional[int],
         current_user,
         handler: PolicyEventHandler,
-    ) -> Tuple[models.Policy, models.PolicyEvent]:
+    ) -> Tuple[models.Policy, models.PolicyTransaction]:
         """Create a new policy term for renewal and attach the RWL event."""
         # PolicySchema imported at module level (top of file) — no inline import needed
 
@@ -629,13 +616,12 @@ class PolicyLifecycleService:
         if not policy:
             raise PolicyLifecycleError(f'Policy {policy_id} not found', status_code=404)
 
-        events = models.PolicyEvent.query.filter_by(policy_id=policy_id).all()
+        events = models.PolicyTransaction.query.filter_by(policy_id=policy_id).all()
         event_ids = [e.id for e in events]
 
-        alloc_count  = models.CommissionAllocation.query.join(
-            models.PolicyTransaction,
-            models.PolicyTransaction.id == models.CommissionAllocation.transaction_id
-        ).filter(models.PolicyTransaction.policy_id == policy_id).count()
+        alloc_count  = models.CommissionAllocation.query.filter(
+            models.CommissionAllocation.transaction_id.in_(event_ids)
+        ).count() if event_ids else 0
         ledger_count = models.BillingLedger.query.filter_by(policy_id=policy_id).count()
 
         # Look for a prior term with the same policy_number marked 'renewed'
@@ -676,11 +662,7 @@ class PolicyLifecycleService:
                 related_policy_id=policy_id
             ).delete(synchronize_session=False)
 
-            # 4. Delete events and the policy itself
-            if event_ids:
-                models.PolicyEvent.query.filter(
-                    models.PolicyEvent.id.in_(event_ids)
-                ).delete(synchronize_session=False)
+            # 4. Delete the policy itself (its transactions were already deleted above)
             db.session.delete(policy)
 
             # 5. Restore prior term if found

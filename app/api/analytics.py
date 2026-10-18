@@ -279,30 +279,30 @@ def get_earnings():
     for month in range(1, 12):
         statement_months.append(f"{fiscal_end_year}-{month:02d}")
     
-    # Query PolicyEvents instead of Policies
+    # Query PolicyTransactions instead of Policies
     # Note: statement_month can be in format YYYY-MM-DD or YYYY-MM, so we use LIKE
     # Also query the policy's LOB as fallback when event doesn't have one
     PolicyLOB = db.aliased(models.Policy_Type)
     
     query = db.session.query(
-        models.PolicyEvent.id,
-        models.PolicyEvent.policy_number,
-        models.PolicyEvent.client_customer_code,
-        models.PolicyEvent.transaction_type,
-        models.PolicyEvent.statement_month,
-        models.PolicyEvent.premium,
-        models.PolicyEvent.commission_rate,
-        models.PolicyEvent.actual_commission,
+        models.PolicyTransaction.id,
+        models.PolicyTransaction.policy_number,
+        models.PolicyTransaction.client_customer_code,
+        models.PolicyTransaction.transaction_type,
+        models.PolicyTransaction.statement_month,
+        models.PolicyTransaction.premium,
+        models.PolicyTransaction.commission_rate,
+        models.PolicyTransaction.actual_commission,
         models.Policy.term_type,
         models.Policy_Type.name.label('event_lob_name'),
         PolicyLOB.name.label('policy_lob_name'),
         models.InsuranceCompany.name.label('company_name')
     ).join(
         models.Policy,
-        models.PolicyEvent.policy_id == models.Policy.id
+        models.PolicyTransaction.policy_id == models.Policy.id
     ).outerjoin(
         models.Policy_Type,
-        models.PolicyEvent.line_of_business_id == models.Policy_Type.id
+        models.PolicyTransaction.line_of_business_id == models.Policy_Type.id
     ).outerjoin(
         PolicyLOB,
         models.Policy.line_of_business_id == PolicyLOB.id
@@ -310,15 +310,15 @@ def get_earnings():
         models.InsuranceCompany,
         models.Policy.insurance_company_id == models.InsuranceCompany.id
     ).filter(
-        models.PolicyEvent.deleted_at.is_(None),
+        models.PolicyTransaction.deleted_at.is_(None),
         models.Policy.issued_at.isnot(None),
-        models.PolicyEvent.transaction_type.notin_(['NRW', 'LAP'])
+        models.PolicyTransaction.transaction_type.notin_(['NRW', 'LAP'])
     )
     
     # Build OR conditions for statement months (handles YYYY-MM and YYYY-MM-DD formats)
     statement_conditions = []
     for stmt_month in statement_months:
-        statement_conditions.append(models.PolicyEvent.statement_month.like(f"{stmt_month}%"))
+        statement_conditions.append(models.PolicyTransaction.statement_month.like(f"{stmt_month}%"))
     
     query = query.filter(db.or_(*statement_conditions))
     
@@ -527,23 +527,24 @@ def get_month_earnings_details():
     
     statement_month_str = f"{statement_year}-{statement_month:02d}"
     
-    # Query PolicyEvents for this statement month
+    # Query PolicyTransactions for this statement month
     PolicyLOB = db.aliased(models.Policy_Type)
+    ReconciledByUser = db.aliased(models.User)
     
     query = db.session.query(
-        models.PolicyEvent.id,
-        models.PolicyEvent.policy_id,
-        models.PolicyEvent.policy_number,
-        models.PolicyEvent.client_customer_code,
+        models.PolicyTransaction.id,
+        models.PolicyTransaction.policy_id,
+        models.PolicyTransaction.policy_number,
+        models.PolicyTransaction.client_customer_code,
         models.Policy.client_customer_code.label('policy_customer_code'),
-        models.PolicyEvent.transaction_type,
-        models.PolicyEvent.statement_month,
-        models.PolicyEvent.premium,
-        models.PolicyEvent.commission_rate,
-        models.PolicyEvent.actual_commission,
-        models.PolicyEvent.reconciled,
-        models.PolicyEvent.reconciled_at,
-        models.PolicyEvent.reconciled_by,
+        models.PolicyTransaction.transaction_type,
+        models.PolicyTransaction.statement_month,
+        models.PolicyTransaction.premium,
+        models.PolicyTransaction.commission_rate,
+        models.PolicyTransaction.actual_commission,
+        models.PolicyTransaction.reconciled,
+        models.PolicyTransaction.reconciled_at,
+        ReconciledByUser.email.label('reconciled_by'),
         models.Policy.term_type,
         models.Policy_Type.name.label('event_lob_name'),
         PolicyLOB.name.label('policy_lob_name'),
@@ -551,26 +552,29 @@ def get_month_earnings_details():
         models.Account.name.label('client_name')
     ).join(
         models.Policy,
-        models.PolicyEvent.policy_id == models.Policy.id
+        models.PolicyTransaction.policy_id == models.Policy.id
     ).outerjoin(
         models.Account,
         models.Policy.client_customer_code == models.Account.customer_code
     ).outerjoin(
         models.Policy_Type,
-        models.PolicyEvent.line_of_business_id == models.Policy_Type.id
+        models.PolicyTransaction.line_of_business_id == models.Policy_Type.id
     ).outerjoin(
         PolicyLOB,
         models.Policy.line_of_business_id == PolicyLOB.id
     ).outerjoin(
         models.InsuranceCompany,
         models.Policy.insurance_company_id == models.InsuranceCompany.id
+    ).outerjoin(
+        ReconciledByUser,
+        models.PolicyTransaction.reconciled_by == ReconciledByUser.id
     ).filter(
-        models.PolicyEvent.deleted_at.is_(None),
+        models.PolicyTransaction.deleted_at.is_(None),
         models.Policy.issued_at.isnot(None),
-        models.PolicyEvent.transaction_type.notin_(['NRW', 'LAP']),
-        models.PolicyEvent.statement_month.like(f"{statement_month_str}%")
+        models.PolicyTransaction.transaction_type.notin_(['NRW', 'LAP']),
+        models.PolicyTransaction.statement_month.like(f"{statement_month_str}%")
     ).order_by(
-        models.PolicyEvent.policy_number
+        models.PolicyTransaction.policy_number
     )
     
     events = query.all()
@@ -664,17 +668,18 @@ def get_month_earnings_details():
 @api_bp.route('/analytics/earnings/transactions/<int:event_id>/reconcile', methods=['PATCH'])
 def toggle_transaction_reconciled(event_id):
     """
-    Toggle the manual 'reconciled' checkmark on a PolicyEvent transaction.
+    Toggle the manual 'reconciled' checkmark on a PolicyTransaction.
 
     Body: {"reconciled": true|false}
     """
-    event = models.PolicyEvent.query.get_or_404(event_id)
+    event = models.PolicyTransaction.query.get_or_404(event_id)
     data = request.get_json(silent=True) or {}
     reconciled = bool(data.get('reconciled', True))
 
+    current_user = getattr(g, 'current_user', None)
     event.reconciled = reconciled
     event.reconciled_at = datetime.utcnow() if reconciled else None
-    event.reconciled_by = get_operator() if reconciled else None
+    event.reconciled_by = (current_user.id if current_user else None) if reconciled else None
     db.session.commit()
 
     return jsonify({
@@ -683,7 +688,7 @@ def toggle_transaction_reconciled(event_id):
             'id': event.id,
             'reconciled': event.reconciled,
             'reconciled_at': event.reconciled_at.isoformat() if event.reconciled_at else None,
-            'reconciled_by': event.reconciled_by,
+            'reconciled_by': event.reconciled_by_rel.email if event.reconciled_by_rel else None,
         }
     })
 
@@ -780,17 +785,17 @@ def get_policy_growth():
     current_month_str = first_of_month.strftime('%Y-%m')
     
     # Count NBS (new business) transactions this month
-    nbs_count = db.session.query(models.PolicyEvent).filter(
-        models.PolicyEvent.statement_month == current_month_str,
-        models.PolicyEvent.transaction_type == 'NBS',
-        models.PolicyEvent.deleted_at.is_(None)
+    nbs_count = db.session.query(models.PolicyTransaction).filter(
+        models.PolicyTransaction.statement_month == current_month_str,
+        models.PolicyTransaction.transaction_type == 'NBS',
+        models.PolicyTransaction.deleted_at.is_(None)
     ).count()
     
     # Count XLC (cancelled) transactions this month
-    xlc_count = db.session.query(models.PolicyEvent).filter(
-        models.PolicyEvent.statement_month == current_month_str,
-        models.PolicyEvent.transaction_type == 'XLC',
-        models.PolicyEvent.deleted_at.is_(None)
+    xlc_count = db.session.query(models.PolicyTransaction).filter(
+        models.PolicyTransaction.statement_month == current_month_str,
+        models.PolicyTransaction.transaction_type == 'XLC',
+        models.PolicyTransaction.deleted_at.is_(None)
     ).count()
     
     # Count expired policies this month
@@ -1083,7 +1088,7 @@ def get_statements_pending():
 def get_commission_trend():
     """
     Monthly total commission for the last N months (default 6).
-    Based on PolicyEvent.transaction_date (non-deleted events).
+    Based on PolicyTransaction.transaction_date (non-deleted events).
     """
     try:
         months = min(int(request.args.get('months', 6)), 24)
@@ -1097,14 +1102,14 @@ def get_commission_trend():
     window_start = month_start - _rd(months=months - 1)
 
     rows = db.session.query(
-        extract('year',  models.PolicyEvent.transaction_date).label('yr'),
-        extract('month', models.PolicyEvent.transaction_date).label('mo'),
+        extract('year',  models.PolicyTransaction.transaction_date).label('yr'),
+        extract('month', models.PolicyTransaction.transaction_date).label('mo'),
         func.sum(
-            func.coalesce(models.PolicyEvent.actual_commission, 0)
+            func.coalesce(models.PolicyTransaction.actual_commission, 0)
         ).label('commission'),
     ).filter(
-        models.PolicyEvent.transaction_date >= window_start,
-        models.PolicyEvent.deleted_at.is_(None),
+        models.PolicyTransaction.transaction_date >= window_start,
+        models.PolicyTransaction.deleted_at.is_(None),
     ).group_by('yr', 'mo').order_by('yr', 'mo').all()
 
     lookup = {(int(r.yr), int(r.mo)): float(r.commission or 0) for r in rows}

@@ -109,14 +109,14 @@ def add_items(statement_id: int, items: List[dict]) -> List:
 
 def auto_match(statement_id: int) -> dict:
     """
-    Attempt to automatically match unmatched statement items to PolicyEvent
+    Attempt to automatically match unmatched statement items to PolicyTransaction
     records using:
         policy_number + statement_month (+ transaction_type if provided)
 
     Returns summary dict:
         { 'matched': int, 'unmatched': int, 'discrepancies': int }
     """
-    from models import StatementItem, InsurerStatement, Policy, PolicyEvent
+    from models import StatementItem, InsurerStatement, Policy, PolicyTransaction
 
     stmt = InsurerStatement.query.get(statement_id)
     if not stmt:
@@ -141,17 +141,17 @@ def auto_match(statement_id: int) -> dict:
             continue
 
         # Find best matching event in the same statement month
-        event_q = PolicyEvent.query.filter(
-            PolicyEvent.policy_id == policy.id,
-            PolicyEvent.statement_month == stmt.statement_month,
-            PolicyEvent.deleted_at.is_(None),
+        event_q = PolicyTransaction.query.filter(
+            PolicyTransaction.policy_id == policy.id,
+            PolicyTransaction.statement_month == stmt.statement_month,
+            PolicyTransaction.deleted_at.is_(None),
         )
         if item.raw_transaction_type:
             event_q = event_q.filter(
-                PolicyEvent.transaction_type == item.raw_transaction_type.upper()
+                PolicyTransaction.transaction_type == item.raw_transaction_type.upper()
             )
 
-        event = event_q.order_by(PolicyEvent.transaction_date.desc()).first()
+        event = event_q.order_by(PolicyTransaction.transaction_date.desc()).first()
 
         if not event:
             unmatched += 1
@@ -189,13 +189,13 @@ def auto_match(statement_id: int) -> dict:
 def manual_match_item(item_id: int, policy_event_id: int,
                       notes: str = None) -> 'StatementItem':
     """
-    Manually link a statement item to a PolicyEvent.
+    Manually link a statement item to a PolicyTransaction.
     Recalculates the discrepancy amount.
     """
-    from models import StatementItem, PolicyEvent
+    from models import StatementItem, PolicyTransaction
 
     item  = StatementItem.query.get(item_id)
-    event = PolicyEvent.query.get(policy_event_id)
+    event = PolicyTransaction.query.get(policy_event_id)
 
     if not item:
         raise ValueError(f'Statement item {item_id} not found')

@@ -1,25 +1,31 @@
 """
-PolicyEventHandler — Core business logic for PolicyEvent lifecycle management.
+PolicyEventHandler — Core business logic for PolicyTransaction lifecycle management.
 ==============================================================================
-This module is the single source of truth for all event-related business logic.
+This module is the single source of truth for all policy-transaction business logic.
 
 Schema notes
 ------------
 * ``Client`` uses ``customer_code`` (String(6)) as primary key — not an integer id.
-* ``PolicyEvent.statement_month`` is String(7) in ``YYYY-MM`` format.
+* ``PolicyTransaction.statement_month`` is String(7) in ``YYYY-MM`` format.
 * ``Policy`` fields: ``latest_premium``, ``is_active``, ``actual_commission``,
   ``events_json``, ``is_renewal``.
 
 Commission system integration
 ------------------------------
-When a ``PolicyEvent`` is created, ``CommissionCalculator`` is invoked to apply
+When a ``PolicyTransaction`` is created, ``CommissionCalculator`` is invoked to apply
 the three-way split (brokerage / branch / user) using ``BrokerageBranchAgreements``
-and ``UserCommissionAgreements``.  Every event that carries a premium *must* be
-tied to a ``CommissionCompanyAgreement``; if none is configured for the event's
+and ``UserCommissionAgreements``.  Every transaction that carries a premium *must* be
+tied to a ``CommissionCompanyAgreement``; if none is configured for the transaction's
 company/LOB combination, ``CommissionCalculationError`` is raised.
 
 Pass ``user_id`` in ``event_data`` to credit the writing agent; falls back to
 ``policy.writing_user_id`` / ``policy.servicing_user_id`` automatically.
+
+Note: this module's class/function names (``PolicyEventHandler``,
+``create_activity_for_policy_event``) are kept for backward compatibility with
+existing import sites even though the underlying model is now ``PolicyTransaction``
+(``PolicyEvent`` was dropped in the Phase C rewrite — see
+``design_docs/policy/POLICY_LIFECYCLE_REWRITE_PLAN.md``).
 """
 
 from __future__ import annotations
@@ -30,21 +36,21 @@ from decimal import Decimal
 from datetime import date, datetime
 from typing import Dict, List, Optional, Tuple
 
-from models import db, Policy, PolicyEvent, PolicyTransaction, CommissionCalculation, BillingLedger, StatementItem
+from models import db, Policy, PolicyTransaction, BillingLedger, StatementItem
 
 logger = logging.getLogger(__name__)
 
 
 class PolicyEventHandler:
-    """Core engine for PolicyEvent lifecycle management.
+    """Core engine for PolicyTransaction lifecycle management.
 
     Handles:
-    - Event creation with transaction-type business logic
+    - Transaction creation with transaction-type business logic
     - Premium calculations (replace vs delta)
     - Active-state management (cancellations and reinstatements)
     - Commission calculations and aggregations
-    - REW special case (deleting existing RWL events on the same date)
-    - Policy state reconstruction from event history
+    - REW special case (deleting existing RWL transactions on the same date)
+    - Policy state reconstruction from transaction history
     """
 
     # Transaction type categories
@@ -58,7 +64,7 @@ class PolicyEventHandler:
     # the calculator produces a negative commission that reduces net earnings.
     NO_COMMISSION_TYPES = {'NRW', 'LAP'}
 
-    # Maps transaction_type → transaction_category stored on PolicyEvent
+    # Maps transaction_type → transaction_category stored on PolicyTransaction
     TRANSACTION_CATEGORY_MAP = {
         'NBS': 'inception',       'RWL': 'inception',   'REW': 'inception',
         'PCH': 'endorsement',
@@ -79,8 +85,8 @@ class PolicyEventHandler:
     # Event creation
     # ------------------------------------------------------------------
 
-    def create_event(self, policy: Policy, event_data: Dict) -> PolicyEvent:
-        """Create a ``PolicyEvent`` and atomically update policy state.
+    def create_event(self, policy: Policy, event_data: Dict) -> PolicyTransaction:
+        """Create a ``PolicyTransaction`` and atomically update policy state.
 
         Args:
             policy:     ``Policy`` instance to attach the event to.
@@ -99,7 +105,7 @@ class PolicyEventHandler:
                 * ``expiry_date`` — coverage expiry date.
 
         Returns:
-            ``PolicyEvent`` instance (flushed but not committed).
+            ``PolicyTransaction`` instance (flushed but not committed).
 
         Raises:
             ValueError: Invalid transaction type or missing required fields.
@@ -141,12 +147,12 @@ class PolicyEventHandler:
             else:
                 raise ValueError("statement_month must be a string in YYYY-MM format")
 
-        # 3. REW special case: delete existing RWL events on the same date.
+        # 3. REW special case: delete existing RWL transactions on the same date.
         if transaction_type == 'REW':
-            existing_rwl = PolicyEvent.query.filter(
-                PolicyEvent.policy_id == policy.id,
-                PolicyEvent.transaction_type == 'RWL',
-                PolicyEvent.start_date == start_date,
+            existing_rwl = PolicyTransaction.query.filter(
+                PolicyTransaction.policy_id == policy.id,
+                PolicyTransaction.transaction_type == 'RWL',
+                PolicyTransaction.start_date == start_date,
             ).all()
             for ev in existing_rwl:
                 self._nullify_event_fk_references(ev.id)
@@ -209,8 +215,9 @@ class PolicyEventHandler:
             except ValueError:
                 expiry_date = None
 
-        # 8. Create PolicyEvent.
-        event = PolicyEvent(
+        # 8. Create PolicyTransaction.
+        status = 'pending' if not policy.issued_at else 'confirmed'
+        transaction = PolicyTransaction(
             policy_id=policy.id,
             client_customer_code=policy.client_customer_code,
             policy_number=policy.policy_number,
@@ -235,36 +242,10 @@ class PolicyEventHandler:
             branch_id=event_data.get('branch_id') or policy.branch_id,
             writing_user_id=event_data.get('writing_user_id') or policy.writing_user_id,
             notes=event_data.get('notes'),
-        )
-        db.session.add(event)
-        db.session.flush()  # Materialise event.id
-
-        # Mirror to policy_transactions with the same ID so commission allocations
-        # have a valid FK target. IDs are kept in sync during the transition period.
-        transaction = PolicyTransaction(
-            id=event.id,
-            policy_id=event.policy_id,
-            client_customer_code=event.client_customer_code,
-            policy_number=event.policy_number,
-            transaction_type=event.transaction_type,
-            transaction_category=event.transaction_category,
-            start_date=event.start_date,
-            expiry_date=event.expiry_date,
-            transaction_date=event.transaction_date,
-            premium=event.premium,
-            commission_rate=event.commission_rate,
-            actual_commission=event.actual_commission,
-            statement_month=event.statement_month,
-            line_of_business_id=event.line_of_business_id,
-            insurance_company_id=event.insurance_company_id,
-            commission_agreement_id=event.commission_agreement_id,
-            branch_id=event.branch_id,
-            writing_user_id=event.writing_user_id,
-            notes=event.notes,
-            status='pending' if not policy.issued_at else 'confirmed',
+            status=status,
         )
         db.session.add(transaction)
-        db.session.flush()
+        db.session.flush()  # Materialise transaction.id
 
         # 9. Run the three-way commission calculator.
         #    NRW/LAP carry no premium — skip the calculator entirely.
@@ -285,17 +266,14 @@ class PolicyEventHandler:
                 user_id=_calc_user_id,
                 commit=False,
             )
-            # Keep PolicyEvent in sync with the calculated amounts
-            event.actual_commission = transaction.actual_commission
-            event.processed_by_user_id = transaction.processed_by_user_id
 
-        # 10. Create activity for this policy event.
+        # 10. Create activity for this policy transaction.
         try:
             activity_params = event_data.get('activity_params')
-            create_activity_for_policy_event(policy, event, transaction_type, activity_params)
+            create_activity_for_policy_event(policy, transaction, transaction_type, activity_params)
         except Exception:
             logger.warning(
-                "Failed to create activity for policy event %s", event.id, exc_info=True
+                "Failed to create activity for policy transaction %s", transaction.id, exc_info=True
             )
 
         # 11. Update policy.latest_premium.
@@ -325,9 +303,9 @@ class PolicyEventHandler:
                 policy.term_type = 'RWL'
                 policy.is_renewal = True
 
-        # 13. Aggregate policy.actual_commission from all events.
+        # 13. Aggregate policy.actual_commission from all transactions.
         policy.actual_commission = sum(
-            (e.actual_commission or Decimal('0')) for e in policy.events
+            (e.actual_commission or Decimal('0')) for e in policy.transactions
         )
 
         # 13b. Auto-fill client broker ownership on NBS/RWL/REW if not already set.
@@ -348,7 +326,7 @@ class PolicyEventHandler:
         # 14. Rebuild events_json cache.
         self._rebuild_events_json(policy)
 
-        return event
+        return transaction
 
     # ------------------------------------------------------------------
     # State reconstruction
@@ -365,11 +343,11 @@ class PolicyEventHandler:
         * ``policy.events_json``
         * ``policy.is_renewal``
         """
-        events = PolicyEvent.query.filter(
-            PolicyEvent.policy_id == policy.id
+        events = PolicyTransaction.query.filter(
+            PolicyTransaction.policy_id == policy.id
         ).order_by(
-            PolicyEvent.start_date.asc(),
-            PolicyEvent.id.asc(),
+            PolicyTransaction.start_date.asc(),
+            PolicyTransaction.id.asc(),
         ).all()
 
         if not events:
@@ -443,12 +421,12 @@ class PolicyEventHandler:
     # Event deletion
     # ------------------------------------------------------------------
 
-    def delete_event(self, event: PolicyEvent) -> None:
-        """Delete an event and recalculate parent policy state.
+    def delete_event(self, event: PolicyTransaction) -> None:
+        """Delete a transaction and recalculate parent policy state.
 
         * **NBS** — deletes the policy record (NBS creates the policy).
         * **RWL** — deletes the renewal term and reactivates the prior term.
-        * All others — removes the event and rebuilds policy state.
+        * All others — removes the transaction and rebuilds policy state.
         """
         policy = Policy.query.get(event.policy_id)
         transaction_type = event.transaction_type.upper()
@@ -456,7 +434,7 @@ class PolicyEventHandler:
         self._nullify_event_fk_references(event.id)
 
         if transaction_type == 'NBS':
-            event_count = PolicyEvent.query.filter_by(policy_id=policy.id).count()
+            event_count = PolicyTransaction.query.filter_by(policy_id=policy.id).count()
             db.session.delete(event)
             if event_count == 1 and policy:
                 db.session.delete(policy)
@@ -465,7 +443,7 @@ class PolicyEventHandler:
                 self.rebuild_policy_state(policy)
 
         elif transaction_type == 'RWL':
-            event_count = PolicyEvent.query.filter_by(policy_id=policy.id).count()
+            event_count = PolicyTransaction.query.filter_by(policy_id=policy.id).count()
             if event_count == 1 and policy:
                 previous_policy = Policy.query.filter(
                     Policy.policy_number == policy.policy_number,
@@ -493,7 +471,7 @@ class PolicyEventHandler:
             if policy:
                 self.rebuild_policy_state(policy)
 
-    def _revert_auto_change_if_linked(self, event: PolicyEvent) -> None:
+    def _revert_auto_change_if_linked(self, event: PolicyTransaction) -> None:
         """If event has a linked AutoChangeLog, reverse its effect and delete the log.
 
         Raises ValueError if that log isn't the most recent one for its policy —
@@ -519,7 +497,7 @@ class PolicyEventHandler:
     def _determine_is_renewal(
         self,
         policy: Policy,
-        events: Optional[List[PolicyEvent]] = None,
+        events: Optional[List[PolicyTransaction]] = None,
     ) -> bool:
         """Return ``True`` if *policy* is a renewal term.
 
@@ -537,11 +515,11 @@ class PolicyEventHandler:
                 return True
 
         if events is None:
-            events = PolicyEvent.query.filter(
-                PolicyEvent.policy_id == policy.id
+            events = PolicyTransaction.query.filter(
+                PolicyTransaction.policy_id == policy.id
             ).order_by(
-                PolicyEvent.start_date.asc(),
-                PolicyEvent.id.asc(),
+                PolicyTransaction.start_date.asc(),
+                PolicyTransaction.id.asc(),
             ).all()
 
         if events:
@@ -551,20 +529,17 @@ class PolicyEventHandler:
         return False
 
     def _nullify_event_fk_references(self, event_id: int) -> None:
-        """NULL / delete all FK references to a PolicyEvent and its mirror PolicyTransaction."""
-        db.session.query(CommissionCalculation).filter_by(
-            policy_event_id=event_id
-        ).update({'policy_event_id': None}, synchronize_session=False)
+        """NULL FK references to a PolicyTransaction before it's deleted.
+
+        CommissionAllocation rows cascade-delete with the PolicyTransaction itself,
+        so they aren't handled here.
+        """
         db.session.query(BillingLedger).filter_by(
             policy_event_id=event_id
         ).update({'policy_event_id': None}, synchronize_session=False)
         db.session.query(StatementItem).filter_by(
             policy_event_id=event_id
         ).update({'policy_event_id': None}, synchronize_session=False)
-        # CommissionAllocations cascade-delete with the PolicyTransaction
-        pt = PolicyTransaction.query.get(event_id)
-        if pt:
-            db.session.delete(pt)
 
     def _rebuild_events_json(self, policy: Policy) -> None:
         """Rebuild ``policy.events_json`` cache from all events.
@@ -572,12 +547,12 @@ class PolicyEventHandler:
         Events are ordered by ``transaction_date`` (nulls last), then
         ``start_date``, then ``id``.
         """
-        events = PolicyEvent.query.filter(
-            PolicyEvent.policy_id == policy.id
+        events = PolicyTransaction.query.filter(
+            PolicyTransaction.policy_id == policy.id
         ).order_by(
-            PolicyEvent.transaction_date.asc().nullslast(),
-            PolicyEvent.start_date.asc().nullslast(),
-            PolicyEvent.id.asc(),
+            PolicyTransaction.transaction_date.asc().nullslast(),
+            PolicyTransaction.start_date.asc().nullslast(),
+            PolicyTransaction.id.asc(),
         ).all()
 
         if not events:
@@ -628,11 +603,11 @@ def rebuild_policy_state(policy: Policy) -> None:
 
 def create_activity_for_policy_event(
     policy: Policy,
-    event: PolicyEvent,
+    event: PolicyTransaction,
     transaction_type: str,
     activity_params: dict = None,
 ) -> None:
-    """Create a ``ClientActivity`` when a policy event occurs.
+    """Create a ``ClientActivity`` when a policy transaction occurs.
 
     Provides a client-centric audit trail of policy changes.  Silently ignored
     if there is no active request context (e.g. background tasks).

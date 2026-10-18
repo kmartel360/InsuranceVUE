@@ -456,10 +456,10 @@ def get_branch(branch_id):
         # Calculate monthly premium (current month)
         from datetime import datetime
         current_month = datetime.now().strftime('%Y-%m')
-        from models import PolicyEvent
-        monthly_premium = db.session.query(func.sum(PolicyEvent.premium)).filter(
-            PolicyEvent.policy_id.in_([p.id for p in branch.policies.all()]),
-            PolicyEvent.statement_month == current_month
+        from models import PolicyTransaction
+        monthly_premium = db.session.query(func.sum(PolicyTransaction.premium)).filter(
+            PolicyTransaction.policy_id.in_([p.id for p in branch.policies.all()]),
+            PolicyTransaction.statement_month == current_month
         ).scalar() or 0
         
         stats['monthly_premium'] = float(monthly_premium)
@@ -657,10 +657,10 @@ def get_branch_performance(branch_id):
         period = f"{year}-{month:02d}"
         
         # Query policy transactions for this branch in the period
-        from models import PolicyEvent
-        events = db.session.query(PolicyEvent).join(Policy).filter(
+        from models import PolicyTransaction
+        events = db.session.query(PolicyTransaction).join(Policy).filter(
             Policy.branch_id == branch_id,
-            PolicyEvent.statement_month == period
+            PolicyTransaction.statement_month == period
         ).all()
         tx_ids = [e.id for e in events]
 

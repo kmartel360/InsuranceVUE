@@ -36,7 +36,7 @@ def optimize_client_query(query, include_policies=False, include_events=False):
             # Load events for each policy
             query = query.options(
                 selectinload(models.Account.policies)
-                .selectinload(models.Policy.events)
+                .selectinload(models.Policy.transactions)
             )
     
     return query
@@ -58,7 +58,7 @@ def optimize_policy_query(query, include_events=False, include_client=False):
         query = query.options(joinedload(models.Policy.account_rel))
         
     if include_events:
-        query = query.options(selectinload(models.Policy.events))
+        query = query.options(selectinload(models.Policy.transactions))
         
     # Always load related lookups
     query = query.options(joinedload(models.Policy.line_of_business_rel))

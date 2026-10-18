@@ -236,7 +236,9 @@ class PolicySchema(ma.SQLAlchemySchema):
     auto_policy_id = ma.auto_field(dump_only=True)
 
     # Optional nested events - only included when explicitly requested
-    events = fields.Nested('PolicyEventSchema', many=True, dump_only=True)
+    # (reads from Policy.transactions — PolicyEvent was dropped in the Phase C cutover,
+    # PolicyTransaction is now canonical, but the JSON key stays `events` for the frontend contract)
+    events = fields.Nested('PolicyEventSchema', many=True, dump_only=True, attribute='transactions')
 
     # Named insureds on this policy
     policy_insureds         = fields.Nested('PolicyInsuredSchema', many=True, dump_only=True)
@@ -299,8 +301,11 @@ class PolicySchema(ma.SQLAlchemySchema):
 
 
 class PolicyEventSchema(ma.SQLAlchemySchema):
+    """Serializes PolicyTransaction rows. Named PolicyEventSchema for backward
+    compatibility with existing import sites / the `/policy-events` API contract
+    (PolicyEvent was dropped in the Phase C rewrite)."""
     class Meta:
-        model = models.PolicyEvent
+        model = models.PolicyTransaction
         load_instance = True
 
     id = ma.auto_field(dump_only=True)

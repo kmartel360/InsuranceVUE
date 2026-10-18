@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from app.extensions import db
 from sqlalchemy import CheckConstraint
-from sqlalchemy.orm import validates, backref as sa_backref
+from sqlalchemy.orm import validates, backref as sa_backref, declared_attr
 
 # `db` is provided by `app.extensions` to ensure a single SQLAlchemy instance
 # is shared across the application and models.
@@ -892,9 +892,9 @@ class Policy(VersionedMixin, db.Model):
     # Cached events JSON: {"events": [...], "is_active": bool, "latest_premium": float}
     events_json = db.Column(db.JSON, nullable=True, default={})
 
-    events = db.relationship(
-        "PolicyEvent", backref="policy", foreign_keys="PolicyEvent.policy_id", cascade="all, delete-orphan"
-    )
+    # Transactions on this policy — see PolicyTransaction.policy's backref
+    # (`Policy.transactions`). PolicyEvent (the old mirrored model) was
+    # dropped in the Phase C cutover; PolicyTransaction is now canonical.
 
     @property
     def has_commercial_coverage(self):
@@ -917,7 +917,7 @@ class Policy(VersionedMixin, db.Model):
             if self.actual_commission is not None:
                 return float(self.actual_commission)
             total = Decimal("0")
-            for ev in getattr(self, "events", []) or []:
+            for ev in getattr(self, "transactions", []) or []:
                 try:
                     val = ev.paid_commission()
                     total += Decimal(str(val or 0))
@@ -979,134 +979,10 @@ class PolicyInsured(db.Model):
         return f"<PolicyInsured policy={self.policy_id} member={self.member_id} role={self.role}>"
 
 
-class PolicyEvent(db.Model):
-    __tablename__ = "policy_event"
+# NOTE: PolicyEvent was removed in the Phase C rewrite (POLICY_LIFECYCLE_REWRITE_PLAN.md).
+# PolicyTransaction (defined further below) is now the sole canonical financial
+# transaction record — see that class for the full replacement.
 
-    # Agent's commission share (65% of total commission)
-    AGENT_COMMISSION_SHARE = Decimal("0.65")
-
-    id = db.Column(db.Integer, primary_key=True)
-    policy_id = db.Column(db.Integer, db.ForeignKey("policy.id"), nullable=False, index=True)
-    # Foreign key to client by customer_code (external system - PERMANENT)
-    client_customer_code = db.Column(
-        db.String(6), db.ForeignKey("account.customer_code"), nullable=True, index=True
-    )
-    policy_number = db.Column(db.String(64), index=True)  # Denormalized for convenience
-    transaction_type = db.Column(db.String(32))
-    start_date = db.Column(db.Date)
-    expiry_date = db.Column(db.Date)
-    transaction_date = db.Column(db.Date)  # Date the transaction actually occurred vs statement month (ie, 09/15/2025 transaction, statement/paid month 11/2025)
-    line_of_business_id = db.Column(db.Integer, db.ForeignKey("policy_type.id"), nullable=True)
-    insurance_company_id = db.Column(db.Integer, db.ForeignKey("insurance_company.id"), nullable=True)
-    premium = db.Column(db.Numeric(12, 2))
-    commission_rate = db.Column(db.Numeric(5, 4))
-    actual_commission = db.Column(db.Numeric(12, 2))
-    statement_month = db.Column(db.String(7), index=True)  # YYYY-MM format
-    
-    # Commission tracking (added by migration modify_existing_001)
-    commission_calculation_id = db.Column(db.Integer, db.ForeignKey('commission_calculations.id'), nullable=True, index=True)
-    processed_by_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
-    
-    created_at = db.Column(db.Date, default=date.today)
-    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
-    deleted_at = db.Column(db.Date)  # soft-delete timestamp
-    
-    # FK to the specific commission agreement used for this event (nullable for migration)
-    commission_agreement_id = db.Column(
-        db.Integer, db.ForeignKey('commission_company_agreements.id', ondelete='SET NULL'), nullable=True
-    )
-    # inception | endorsement | reinstatement | cancellation | non_renewal (derived from transaction_type at insert)
-    transaction_category = db.Column(db.String(20), nullable=True, index=True)
-    # Optional free-text notes / reason (e.g. non-renewal reason, lapse reason)
-    notes = db.Column(db.Text, nullable=True)
-    # Branch and agent at time of transaction (always mirrors parent policy; enables future transfer tracking)
-    branch_id = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True, index=True)
-    writing_user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
-    # Manual statement reconciliation (Earnings month-detail checkmark) — attests the
-    # transaction was checked against the insurer's printed statement.
-    reconciled = db.Column(db.Boolean, nullable=False, default=False)
-    reconciled_at = db.Column(db.DateTime, nullable=True)
-    reconciled_by = db.Column(db.String(256), nullable=True)
-    # Relationships
-    line_of_business_rel = db.relationship("LineOfBusiness", foreign_keys=[line_of_business_id])
-    commission_agreement_rel = db.relationship("CommissionCompanyAgreement", foreign_keys=[commission_agreement_id])
-    insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
-    branch_rel = db.relationship("Branch", foreign_keys=[branch_id])
-    writing_user_rel = db.relationship("User", foreign_keys=[writing_user_id])
-
-    def commission_amount(self):
-        """Calculate total commission from premium and rate"""
-        try:
-            return (self.premium or 0) * (self.commission_rate or 0)
-        except Exception:
-            return 0
-
-    def paid_commission(self, share=None):
-        """
-        Calculate agent's share of commission
-        
-        NEW: Uses CommissionCalculator for accurate three-way split.
-        Falls back to legacy calculation if no calculation record exists.
-        
-        Args:
-            share: Legacy parameter for backward compatibility (ignored if calculation exists)
-            
-        Returns:
-            Agent's commission amount
-        """
-        try:
-            # Priority 1: Use actual_commission if set (from PDF/Excel import or calculated)
-            if self.actual_commission is not None:
-                return self.actual_commission
-            
-            # Priority 2: Use CommissionCalculation record if exists
-            if self.commission_calculation_id:
-                calc = self.commission_calculation_detail
-                if calc:
-                    return calc.user_amount
-            
-            # Priority 3: Legacy calculation (backward compatibility)
-            if share is None:
-                share = PolicyEvent.AGENT_COMMISSION_SHARE
-            return self.commission_amount() * share
-        except Exception:
-            return 0
-    
-    def calculate_commission(self, user_id=None, commit=True):
-        """
-        Calculate commission using CommissionCalculator
-        
-        Should be called:
-        - When creating new PolicyEvent
-        - When updating PolicyEvent with new premium/rate
-        - When recalculating historical commissions
-        
-        Args:
-            user_id: User who created/processed the policy (agent)
-            commit: Whether to commit changes to database
-            
-        Returns:
-            CommissionCalculation instance or None if calculation fails
-        """
-        try:
-            # Import here to avoid circular import
-            from app.services.commission_calculator import CommissionCalculator
-            
-            # Calculate and link to event
-            calculation = CommissionCalculator.calculate_for_policy_event(
-                event=self,
-                user_id=user_id,
-                commit=commit
-            )
-            
-            return calculation
-        except Exception as e:
-            # Log error but don't fail the entire operation
-            print(f"Warning: Commission calculation failed for event {self.id}: {str(e)}")
-            return None
-
-    def __repr__(self):
-        return f"<PolicyEvent {self.policy_number} {self.transaction_type} {self.start_date}>"
 
 class AdditionalInterest(db.Model):
     """Third-party certificate/binder interests: mortgagees, lienholders, certificate holders."""
@@ -1374,7 +1250,7 @@ class CommercialCoverageChangeLog(db.Model):
     notes = db.Column(db.Text)
     requested_by = db.Column(db.String(255))
     change_document_id = db.Column(db.Integer, db.ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
-    linked_policy_event_id = db.Column(db.Integer, db.ForeignKey("policy_event.id", ondelete="SET NULL"), nullable=True)
+    linked_policy_event_id = db.Column(db.Integer, db.ForeignKey("policy_transactions.id", ondelete="SET NULL"), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     coverage = db.relationship("CommercialPolicyCoverage", backref=db.backref("change_logs", cascade="all, delete-orphan"))
@@ -2737,7 +2613,11 @@ class CommissionCalculation(db.Model):
     __tablename__ = 'commission_calculations'
     
     id = db.Column(db.Integer, primary_key=True)
-    policy_event_id = db.Column(db.Integer, db.ForeignKey('policy_event.id', ondelete='SET NULL'), index=True)
+    # NOTE: this model is superseded by CommissionAllocation (one row per recipient per
+    # PolicyTransaction) and is no longer written to. policy_event_id is kept as a plain
+    # (non-FK) historical column since the policy_event table it referenced was dropped
+    # in the Phase C cutover.
+    policy_event_id = db.Column(db.Integer, index=True)
     policy_id = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='CASCADE'), nullable=False, index=True)
     commission_structure_id = db.Column(db.Integer, db.ForeignKey('commission_structures.id'), nullable=True)
     
@@ -2760,8 +2640,6 @@ class CommissionCalculation(db.Model):
     notes = db.Column(db.Text)
     
     # Relationships
-    policy_event = db.relationship('PolicyEvent', backref='commission_calculation_detail', 
-                                   foreign_keys=[policy_event_id])
     policy = db.relationship('Policy', backref=sa_backref('commission_calculations', passive_deletes=True), foreign_keys=[policy_id])
     
     def __repr__(self):
@@ -3131,7 +3009,7 @@ class BillingLedger(db.Model):
         nullable=False, index=True
     )
     policy_event_id = db.Column(
-        db.Integer, db.ForeignKey('policy_event.id', ondelete='SET NULL'),
+        db.Integer, db.ForeignKey('policy_transactions.id', ondelete='SET NULL'),
         nullable=True, index=True
     )
     insurance_company_id = db.Column(
@@ -3155,7 +3033,7 @@ class BillingLedger(db.Model):
 
     # Relationships
     policy = db.relationship('Policy', backref=sa_backref('ledger_entries', passive_deletes=True), foreign_keys=[policy_id])
-    policy_event_rel = db.relationship('PolicyEvent', backref='ledger_entries', foreign_keys=[policy_event_id])
+    policy_event_rel = db.relationship('PolicyTransaction', backref='ledger_entries', foreign_keys=[policy_event_id])
     insurance_company_rel = db.relationship('InsuranceCompany', foreign_keys=[insurance_company_id])
 
     def __repr__(self):
@@ -3167,7 +3045,29 @@ class BillingLedger(db.Model):
 # Replaces: PolicyEvent, CommissionCalculation, BillingLedger (COMMISSION_EARNED)
 # =============================================================================
 
-class PolicyTransaction(db.Model):
+class ReconciliationMixin:
+    """Manual statement reconciliation (Earnings month-detail checkmark) —
+    attests a transaction was checked against the insurer's printed statement.
+
+    Reusable in place of hand-copying the same 3-column pattern per model
+    (previously duplicated, with 3 subtly different shapes, across PolicyEvent,
+    BillingLedger, and InsurerStatement). Kept orthogonal to any `status` field
+    on the host model — reconciliation is a separate manual checkmark, not a
+    lifecycle state.
+    """
+    reconciled = db.Column(db.Boolean, nullable=False, default=False)
+    reconciled_at = db.Column(db.DateTime, nullable=True)
+
+    @declared_attr
+    def reconciled_by(cls):
+        return db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+
+    @declared_attr
+    def reconciled_by_rel(cls):
+        return db.relationship('User', foreign_keys=[cls.reconciled_by])
+
+
+class PolicyTransaction(ReconciliationMixin, db.Model):
     """
     Immutable financial ledger entry for a policy. One row per premium-bearing event.
     Replaces PolicyEvent as the canonical financial record.
@@ -3372,7 +3272,7 @@ class HomePolicyChangeLog(db.Model):
     premium_type            = db.Column(db.String(20), nullable=True)  # endorsement|discount|surcharge|correction|renewal|new_business
     premium_notes           = db.Column(db.Text, nullable=True)
     change_document_id      = db.Column(db.Integer, db.ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
-    linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_event.id', ondelete='SET NULL'), nullable=True)
+    linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_transactions.id', ondelete='SET NULL'), nullable=True)
     created_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     policy                  = db.relationship('Policy', backref=sa_backref('home_policy_change_logs', passive_deletes=True))
@@ -3630,7 +3530,7 @@ class StatementItem(db.Model):
 
     # Matched internal records
     policy_id       = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='SET NULL'),      nullable=True, index=True)
-    policy_event_id = db.Column(db.Integer, db.ForeignKey('policy_event.id', ondelete='SET NULL'), nullable=True, index=True)
+    policy_event_id = db.Column(db.Integer, db.ForeignKey('policy_transactions.id', ondelete='SET NULL'), nullable=True, index=True)
 
     match_status      = db.Column(db.String(20), nullable=False, default='unmatched')
     discrepancy_amount = db.Column(db.Numeric(12, 2), nullable=True)
@@ -3646,7 +3546,7 @@ class StatementItem(db.Model):
     # Relationships
     statement        = db.relationship('InsurerStatement', back_populates='items')
     policy_rel       = db.relationship('Policy',      foreign_keys=[policy_id])
-    policy_event_rel = db.relationship('PolicyEvent', foreign_keys=[policy_event_id])
+    policy_event_rel = db.relationship('PolicyTransaction', foreign_keys=[policy_event_id])
     ledger_entry_rel = db.relationship('BillingLedger', foreign_keys=[ledger_entry_id])
 
     def __repr__(self):
@@ -4071,7 +3971,7 @@ class AutoChangeLog(db.Model):
     premium_notes           = db.Column(db.Text, nullable=True)
     change_document_id      = db.Column(db.Integer, db.ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
     # nullable stub for future integration
-    linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_event.id', ondelete='SET NULL'), nullable=True)
+    linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_transactions.id', ondelete='SET NULL'), nullable=True)
     created_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     policy = db.relationship('AutoPolicy', back_populates='change_logs')

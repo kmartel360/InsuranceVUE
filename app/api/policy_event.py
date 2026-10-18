@@ -31,30 +31,30 @@ def get_policy_events():
     - policy_id: filter by policy_id
     - per_page: limit results (default 100)
     """
-    query = models.PolicyEvent.query
+    query = models.PolicyTransaction.query
     query = apply_policy_event_visibility(query, get_current_user())
 
     search = request.args.get('search')
     if search:
-        query = query.filter(models.PolicyEvent.policy_number.ilike(f'%{search}%'))
+        query = query.filter(models.PolicyTransaction.policy_number.ilike(f'%{search}%'))
 
     statement_month = request.args.get('statement_month')
     if statement_month:
-        query = query.filter(models.PolicyEvent.statement_month == statement_month)
+        query = query.filter(models.PolicyTransaction.statement_month == statement_month)
 
     policy_id = request.args.get('policy_id', type=int)
     if policy_id:
-        query = query.filter(models.PolicyEvent.policy_id == policy_id)
+        query = query.filter(models.PolicyTransaction.policy_id == policy_id)
 
     per_page = min(request.args.get('per_page', 100, type=int), 500)
-    events = query.order_by(models.PolicyEvent.transaction_date.desc()).limit(per_page).all()
+    events = query.order_by(models.PolicyTransaction.transaction_date.desc()).limit(per_page).all()
     return events
 
 
 @api_bp.route('/policy-events/<int:id>', methods=['GET'])
 @response(policy_event_schema)
 @other_responses({404: 'Policy event not found'})
-@scoped_to(models.PolicyEvent, policy_event_in_scope, target='event')
+@scoped_to(models.PolicyTransaction, policy_event_in_scope, target='event')
 def get_policy_event(event):
     """Get a policy event by ID"""
     return event
@@ -150,7 +150,7 @@ def create_policy_event():
 
 @api_bp.route('/policy-events/<int:id>', methods=['PUT'])
 @other_responses({404: 'Policy event not found', 400: 'Invalid event data', 500: 'Internal server error'})
-@scoped_to(models.PolicyEvent, policy_event_in_scope, target='event')
+@scoped_to(models.PolicyTransaction, policy_event_in_scope, target='event')
 def update_policy_event(event):
     """Update a policy event using PolicyEventHandler to rebuild policy state"""
     data = request.get_json()
@@ -181,33 +181,12 @@ def update_policy_event(event):
         _policy_is_issued = getattr(policy, 'issued_at', None) is not None
         if event.commission_agreement_id and _policy_is_issued:
             from app.services.commissions.commission_calculator import CommissionCalculator, CommissionCalculationError
-            from models import PolicyTransaction as _PT
             _uid = policy.writing_user_id if policy else None
-            # Sync updated values into the mirror PolicyTransaction before recalculating
-            _tx = _PT.query.get(event.id)
-            if _tx:
-                _tx.premium = event.premium
-                _tx.commission_rate = event.commission_rate
-                _tx.commission_agreement_id = event.commission_agreement_id
-                _tx.insurance_company_id = event.insurance_company_id
-                _tx.line_of_business_id = event.line_of_business_id
-                _tx.transaction_date = event.transaction_date
-                _tx.statement_month = event.statement_month
-                _tx.notes = event.notes
-                db.session.flush()
-                try:
-                    CommissionCalculator.calculate_for_transaction(transaction=_tx, user_id=_uid, commit=False)
-                    event.actual_commission = _tx.actual_commission
-                    event.processed_by_user_id = _tx.processed_by_user_id
-                except CommissionCalculationError as _ce:
-                    db.session.rollback()
-                    return jsonify({'error': f'Commission recalculation failed: {str(_ce)}'}), 400
-            else:
-                try:
-                    CommissionCalculator.calculate_for_policy_event(event=event, user_id=_uid, commit=False)
-                except CommissionCalculationError as _ce:
-                    db.session.rollback()
-                    return jsonify({'error': f'Commission recalculation failed: {str(_ce)}'}), 400
+            try:
+                CommissionCalculator.calculate_for_transaction(transaction=event, user_id=_uid, commit=False)
+            except CommissionCalculationError as _ce:
+                db.session.rollback()
+                return jsonify({'error': f'Commission recalculation failed: {str(_ce)}'}), 400
 
         # Refresh ledger entries for this event — delete stale rows and rewrite so
         # the ledger reflects any premium or commission change made in this edit.
@@ -264,7 +243,7 @@ def update_policy_event(event):
 
 @api_bp.route('/policy-events/<int:id>', methods=['DELETE'])
 @other_responses({404: 'Policy event not found'})
-@scoped_to(models.PolicyEvent, policy_event_in_scope, target='event')
+@scoped_to(models.PolicyTransaction, policy_event_in_scope, target='event')
 def delete_policy_event(event):
     """Delete a policy event and rebuild policy state. For NBS events, also deletes the policy."""
     # Get policy info before deleting
@@ -275,9 +254,9 @@ def delete_policy_event(event):
     # Check if this is an NBS or RWL event
     if transaction_type in ['NBS', 'RWL']:
         # Count other events for this policy
-        other_events_count = models.PolicyEvent.query.filter(
-            models.PolicyEvent.policy_id == policy_id,
-            models.PolicyEvent.id != event.id
+        other_events_count = models.PolicyTransaction.query.filter(
+            models.PolicyTransaction.policy_id == policy_id,
+            models.PolicyTransaction.id != event.id
         ).count()
         
         # If there are other events, prevent deletion

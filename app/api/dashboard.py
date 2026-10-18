@@ -18,7 +18,7 @@ def get_dashboard_stats():
     Get dashboard statistics by month, year, or multiple months at once.
 
     Uses identical filtering to /analytics/earnings so the numbers are always consistent:
-    - Joins PolicyEvent → Policy to get is_renewal
+    - Joins PolicyTransaction → Policy to get is_renewal
     - Excludes NRW and LAP transaction types
     - Excludes events with actual_commission == 0
     - NBS events → new business; RWL events → renewal;
@@ -37,17 +37,17 @@ def get_dashboard_stats():
     def _base_query():
         return (
             db.session.query(
-                models.PolicyEvent.transaction_type,
-                models.PolicyEvent.statement_month,
-                models.PolicyEvent.premium,
-                models.PolicyEvent.actual_commission,
+                models.PolicyTransaction.transaction_type,
+                models.PolicyTransaction.statement_month,
+                models.PolicyTransaction.premium,
+                models.PolicyTransaction.actual_commission,
                 models.Policy.term_type,
             )
-            .join(models.Policy, models.PolicyEvent.policy_id == models.Policy.id)
+            .join(models.Policy, models.PolicyTransaction.policy_id == models.Policy.id)
             .filter(
-                models.PolicyEvent.deleted_at.is_(None),
+                models.PolicyTransaction.deleted_at.is_(None),
                 models.Policy.issued_at.isnot(None),
-                models.PolicyEvent.transaction_type.notin_(['NRW', 'LAP']),
+                models.PolicyTransaction.transaction_type.notin_(['NRW', 'LAP']),
             )
         )
 
@@ -59,7 +59,7 @@ def get_dashboard_stats():
             for month in month_list:
                 try:
                     rows = _base_query().filter(
-                        models.PolicyEvent.statement_month.like(f"{month}%")
+                        models.PolicyTransaction.statement_month.like(f"{month}%")
                     ).all()
                     stats = calculate_stats_from_rows(rows)
                     stats['period'] = month
@@ -89,9 +89,9 @@ def get_dashboard_stats():
     try:
         q = _base_query()
         if month_str:
-            rows = q.filter(models.PolicyEvent.statement_month.like(f"{month_str}%")).all()
+            rows = q.filter(models.PolicyTransaction.statement_month.like(f"{month_str}%")).all()
         else:
-            rows = q.filter(models.PolicyEvent.statement_month.like(f"{year}-%")).all()
+            rows = q.filter(models.PolicyTransaction.statement_month.like(f"{year}-%")).all()
 
         stats = calculate_stats_from_rows(rows)
         stats['period'] = month_str if month_str else f"year-{year}"

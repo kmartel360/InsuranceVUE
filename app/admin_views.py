@@ -60,10 +60,12 @@ class PolicyAdminView(SecureAdminMixin, ModelView):
     column_list = ('id', 'policy_number', 'client_customer_code', 'start_date', 'expiry_date', 'latest_premium', 'is_active')
     column_searchable_list = ('policy_number', 'client_customer_code')
     column_filters = ('is_active', 'start_date')
-    form_excluded_columns = ('events', 'commercial_coverage')
+    form_excluded_columns = ('transactions', 'commercial_coverage')
 
 
 class PolicyEventAdminView(SecureAdminMixin, ModelView):
+    """Admin view for PolicyTransaction rows (named PolicyEventAdminView for
+    backward compatibility; PolicyEvent was dropped in the Phase C rewrite)."""
     column_list = ('id', 'policy_id', 'client_customer_code', 'transaction_type', 'transaction_date', 'premium')
     column_searchable_list = ('policy_id', 'client_customer_code')
     column_filters = ('transaction_type', 'statement_month')
@@ -193,7 +195,7 @@ def init_admin(app, admin_ext, db):
     # Core
     secure_admin.add_view(ClientAdminView(app_models.Account, db.session, category='Core'))
     secure_admin.add_view(PolicyAdminView(app_models.Policy, db.session, category='Core'))
-    secure_admin.add_view(PolicyEventAdminView(app_models.PolicyEvent, db.session, category='Core'))
+    secure_admin.add_view(PolicyEventAdminView(app_models.PolicyTransaction, db.session, category='Core'))
     # TodoItem removed — replaced by ClientActivity
     secure_admin.add_view(ClientDocumentAdminView(app_models.ClientDocument, db.session, category='Core'))
 

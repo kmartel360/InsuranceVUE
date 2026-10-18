@@ -242,7 +242,7 @@ def auto_match(statement_id):
 @statements_bp.route('/<int:statement_id>/items/<int:item_id>/match', methods=['POST'])
 def manual_match(statement_id, item_id):
     """
-    Manually match an item to a PolicyEvent.
+    Manually match an item to a PolicyTransaction.
 
     Body:
         policy_event_id  (required)
@@ -330,12 +330,12 @@ def summary(statement_id):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Backfill – create BillingLedger entries for existing PolicyEvent rows
+# Backfill – create BillingLedger entries for existing PolicyTransaction rows
 # ─────────────────────────────────────────────────────────────────────────────
 
 @statements_bp.route('/backfill-ledger', methods=['POST'])
 def backfill_ledger():
-    """Idempotent backfill: write BillingLedger entries for every PolicyEvent
+    """Idempotent backfill: write BillingLedger entries for every PolicyTransaction
     that does not yet have any ledger rows.
 
     POST /api/statements/backfill-ledger
