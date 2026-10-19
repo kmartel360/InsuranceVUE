@@ -14,7 +14,7 @@ from sqlalchemy.orm import class_mapper
 
 from app.extensions import db
 from models import (
-    Client, Policy, AdditionalInterest, InsuranceCompany,
+    Client, PolicyTerm, AdditionalInterest, InsuranceCompany,
     LineOfBusiness,
     HomePolicy, HomePolicyDetail, AccountMember, AccountMemberLink,
     AutoPolicy, AutoVehicle, AutoDriver,
@@ -677,7 +677,11 @@ class FieldResolver:
     # Map table names to SQLAlchemy models
     TABLE_MODEL_MAP = {
         'client': Client,
-        'policy': Policy,
+        # 'policy' resolves against PolicyTerm (the live per-term record — start_date,
+        # expiry_date, live insurance_company_id, policy_insureds, etc.), NOT the thin
+        # `Policy` identity/cache row — every policy_id flowing through document
+        # generation (Document.policy_id, PolicyInsured.policy_id) is a PolicyTerm.id.
+        'policy': PolicyTerm,
         'account_member': AccountMember,
         'contact': AdditionalInterest,
         'named_insured_contact': AdditionalInterest,
@@ -876,7 +880,7 @@ class FieldResolver:
             if not policy_id:
                 raise ValueError("policy_id required to resolve insurance_company fields")
             # Get insurance company through policy
-            policy = Policy.query.get(policy_id)
+            policy = PolicyTerm.query.get(policy_id)
             if policy and policy.insurance_company_id:
                 query = model.query.get(policy.insurance_company_id)
                 
@@ -893,7 +897,7 @@ class FieldResolver:
         elif table_name == 'policy_type':
             if not policy_id:
                 raise ValueError("policy_id required to resolve policy_type fields")
-            policy = Policy.query.get(policy_id)
+            policy = PolicyTerm.query.get(policy_id)
             if policy and policy.line_of_business_id:
                 query = model.query.get(policy.line_of_business_id)
 

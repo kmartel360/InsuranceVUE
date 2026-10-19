@@ -66,7 +66,7 @@ from models import (
     MarketingCampaign,
     MarketingEmailSend,
     MarketingSegment,
-    Policy,
+    PolicyTerm,
 )
 
 logger = logging.getLogger(__name__)
@@ -91,7 +91,7 @@ def _resolve_segment_clients(segment: MarketingSegment) -> List[Client]:
     )
 
     if needs_policy_join:
-        policy_q = db.session.query(Policy.client_customer_code).filter(Policy.is_active == True)
+        policy_q = db.session.query(PolicyTerm.client_customer_code).filter(PolicyTerm.is_active == True)
 
         for rule in rules:
             field = rule.get('field')
@@ -100,15 +100,15 @@ def _resolve_segment_clients(segment: MarketingSegment) -> List[Client]:
 
             if field == 'policy_status':
                 if op == 'eq':
-                    policy_q = policy_q.filter(Policy.policy_status == value)
+                    policy_q = policy_q.filter(PolicyTerm.policy_status == value)
                 elif op == 'neq':
-                    policy_q = policy_q.filter(Policy.policy_status != value)
+                    policy_q = policy_q.filter(PolicyTerm.policy_status != value)
 
             elif field == 'lob_id':
                 if op == 'eq':
-                    policy_q = policy_q.filter(Policy.line_of_business_id == int(value))
+                    policy_q = policy_q.filter(PolicyTerm.line_of_business_id == int(value))
                 elif op == 'in' and isinstance(value, list):
-                    policy_q = policy_q.filter(Policy.line_of_business_id.in_([int(v) for v in value]))
+                    policy_q = policy_q.filter(PolicyTerm.line_of_business_id.in_([int(v) for v in value]))
 
             elif field == 'expiry_days':
                 try:
@@ -118,11 +118,11 @@ def _resolve_segment_clients(segment: MarketingSegment) -> List[Client]:
                 today = date.today()
                 target = today + timedelta(days=days)
                 if op == 'lte':
-                    policy_q = policy_q.filter(Policy.expiry_date <= target, Policy.expiry_date >= today)
+                    policy_q = policy_q.filter(PolicyTerm.expiry_date <= target, PolicyTerm.expiry_date >= today)
                 elif op == 'gte':
-                    policy_q = policy_q.filter(Policy.expiry_date >= target)
+                    policy_q = policy_q.filter(PolicyTerm.expiry_date >= target)
                 elif op == 'eq':
-                    policy_q = policy_q.filter(Policy.expiry_date == target)
+                    policy_q = policy_q.filter(PolicyTerm.expiry_date == target)
 
         matching_codes = [row[0] for row in policy_q.distinct()]
         client_q = Client.query.filter(Client.customer_code.in_(matching_codes))
@@ -626,17 +626,17 @@ def run_daily_automations_core() -> dict:
 
             # Find active policies expiring on target_date
             policies = (
-                Policy.query
+                PolicyTerm.query
                 .filter(
-                    Policy.expiry_date == target_date,
-                    Policy.is_active == True,
-                    Policy.policy_status == 'active',
+                    PolicyTerm.expiry_date == target_date,
+                    PolicyTerm.is_active == True,
+                    PolicyTerm.policy_status == 'active',
                 )
                 .all()
             )
 
             for policy in policies:
-                client = policy.client
+                client = policy.account_rel
                 if not client or client.do_not_solicit:
                     continue
 
@@ -688,8 +688,8 @@ def run_daily_automations_core() -> dict:
             from sqlalchemy import not_
 
             active_sub = (
-                db.session.query(Policy.client_customer_code)
-                .filter(Policy.is_active == True, Policy.policy_status == 'active')
+                db.session.query(PolicyTerm.client_customer_code)
+                .filter(PolicyTerm.is_active == True, PolicyTerm.policy_status == 'active')
                 .subquery()
             )
 
@@ -702,10 +702,10 @@ def run_daily_automations_core() -> dict:
                 # Find clients whose most-recently-expired policy lapsed on lapse_date
                 # and who have no currently active policies
                 lapsed_policies = (
-                    Policy.query
+                    PolicyTerm.query
                     .filter(
-                        Policy.expiry_date == lapse_date,
-                        Policy.is_active == False,
+                        PolicyTerm.expiry_date == lapse_date,
+                        PolicyTerm.is_active == False,
                     )
                     .all()
                 )
@@ -718,16 +718,16 @@ def run_daily_automations_core() -> dict:
                         continue
                     # Skip if client has any active policy
                     if db.session.query(
-                        db.session.query(Policy).filter(
-                            Policy.client_customer_code == policy.client_customer_code,
-                            Policy.is_active == True,
-                            Policy.policy_status == 'active',
+                        db.session.query(PolicyTerm).filter(
+                            PolicyTerm.client_customer_code == policy.client_customer_code,
+                            PolicyTerm.is_active == True,
+                            PolicyTerm.policy_status == 'active',
                         ).exists()
                     ).scalar():
                         continue
 
                     seen_clients.add(policy.client_customer_code)
-                    client = policy.client
+                    client = policy.account_rel
                     if not client or client.do_not_solicit:
                         continue
 
@@ -1093,12 +1093,12 @@ def dashboard():
     today  = date.today()
     in_7   = today + timedelta(days=7)
     upcoming_renewals = (
-        Policy.query
+        PolicyTerm.query
         .filter(
-            Policy.expiry_date >= today,
-            Policy.expiry_date <= in_7,
-            Policy.is_active == True,
-            Policy.policy_status == 'active',
+            PolicyTerm.expiry_date >= today,
+            PolicyTerm.expiry_date <= in_7,
+            PolicyTerm.is_active == True,
+            PolicyTerm.policy_status == 'active',
         )
         .count()
     )
