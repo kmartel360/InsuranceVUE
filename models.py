@@ -838,7 +838,12 @@ class Policy(db.Model):
     branch_id = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True)
     writing_user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
 
-    current_term = db.relationship('PolicyTerm', foreign_keys=[current_term_id])
+    # post_update=True breaks the circular FK dependency with PolicyTerm.policy_id
+    # (policy.current_term_id -> policy_term.id, policy_term.policy_id -> policy.id):
+    # without it SQLAlchemy can't topologically sort the two tables for DELETE
+    # ordering and may try to delete the `policy` row while policy_term still
+    # references it.
+    current_term = db.relationship('PolicyTerm', foreign_keys=[current_term_id], post_update=True)
     insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
     line_of_business_rel = db.relationship("LineOfBusiness", foreign_keys=[line_of_business_id])
 
