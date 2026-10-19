@@ -722,6 +722,7 @@ def delete_policy(policy):
     # policy_id (stable chain anchor) rather than the policy_number
     # string, since renewals occasionally reissue a new policy_number.
     identity = policy.identity
+    identity_to_delete = None
     if policy.policy_id:
         prior_term = (
             models.PolicyTerm.query
@@ -744,10 +745,17 @@ def delete_policy(policy):
             models.PolicyTerm.id != policy.id,
         ).first():
             # Deleting the only term in this chain — the identity would
-            # otherwise be left orphaned with no current term.
-            db.session.delete(identity)
+            # otherwise be left orphaned with no current term. Deferred until
+            # after the term itself is flushed (see below) so the identity's
+            # row isn't deleted while policy_term.policy_id still points at it
+            # (Policy/PolicyTerm have a mutually-dependent FK pair that the ORM
+            # can't reliably order on its own).
+            identity_to_delete = identity
 
     db.session.delete(policy)
+    db.session.flush()
+    if identity_to_delete:
+        db.session.delete(identity_to_delete)
     db.session.commit()
     return '', 204
 
