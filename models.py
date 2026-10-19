@@ -1053,8 +1053,11 @@ class PolicyTerm(VersionedMixin, db.Model):
     # Named insureds on this policy
     policy_insureds = db.relationship('PolicyInsured', back_populates='policy', cascade='all, delete-orphan')
 
-    # Backref to the stable identity row this term belongs to.
-    identity = db.relationship('Policy', foreign_keys=[policy_id], backref='terms')
+    # Backref to the stable identity row this term belongs to. passive_deletes=True
+    # prevents SQLAlchemy from nulling policy_id (NOT NULL) on sibling terms when
+    # the identity row is deleted in the same flush as its only term (e.g. deleting
+    # a never-issued quote) — matches the pattern used on PolicyTransaction.policy.
+    identity = db.relationship('Policy', foreign_keys=[policy_id], backref=sa_backref('terms', passive_deletes=True))
 
 
 class PolicyInsured(db.Model):

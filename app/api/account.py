@@ -1002,7 +1002,7 @@ def get_client_financials(customer_code):
         if yr not in yearly:
             yearly[yr] = {'year': yr, 'new_biz_commission': 0.0, 'renewal_commission': 0.0,
                           'total_commission': 0.0, 'total_premium': 0.0}
-        comm = float(ev.actual_commission or ev.commission_amount() or 0)
+        comm = float(ev.actual_commission or ev.gross_commission or 0)
         prem = float(ev.premium or 0)
         yearly[yr]['total_commission'] += comm
         yearly[yr]['total_premium'] += prem
@@ -1044,7 +1044,7 @@ def get_client_financials(customer_code):
             }
         entry = policy_map[pnum]
         entry['total_premium'] += float(ev.premium or 0)
-        entry['total_commission'] += float(ev.actual_commission or ev.commission_amount() or 0)
+        entry['total_commission'] += float(ev.actual_commission or ev.gross_commission or 0)
         ref_date = str(ev.transaction_date or ev.start_date or '')
         if ref_date:
             if entry['first_date'] is None or ref_date < entry['first_date']:
@@ -1069,7 +1069,7 @@ def get_client_financials(customer_code):
             'lob': ev.line_of_business_rel.name if ev.line_of_business_rel else None,
             'insurer': ev.insurance_company_rel.name if ev.insurance_company_rel else None,
             'premium': round(float(ev.premium or 0), 2),
-            'commission': round(float(ev.actual_commission or ev.commission_amount() or 0), 2),
+            'commission': round(float(ev.actual_commission or ev.gross_commission or 0), 2),
             'statement_month': ev.statement_month,
         })
 
