@@ -248,12 +248,14 @@ since it's had the most recent bug activity this session):
 **Files:** `document.py`, `template.py`, `template_management.py`,
 `document_generator.py`, `field_resolver.py`, `template_engine.py`.
 
-- [ ] Field-mapping resolution correctness (the field catalog doc already
-      flags duplicate/confusing `contact` vs `named_insured_contact` entries —
-      decide and consolidate per `docs/modules/template_field_catalog.md` §4)
-- [ ] Verify generated-document storage path hierarchy can't be path-traversed
-      via a crafted category/filename (quick re-check, security plan already
-      covers path traversal generally — confirm this specific flow too)
+- [x] Field-mapping resolution correctness — reviewed; the `contact` vs
+      `named_insured_contact` duplication is already logged as its own cleanup
+      item in `docs/modules/template_field_catalog.md` §4, cross-referenced
+      (not duplicated) in Finding #10 of `documents/DOCUMENTS_TEMPLATES_MODULE_AUDIT.md`
+- [x] Verify generated-document storage path hierarchy can't be path-traversed
+      — confirmed already correctly implemented via `_path_is_under()` in
+      `document.py` (used by `view_document()`/`download_document()`), see
+      "Current limitations" in `documents/DOCUMENTS_TEMPLATES_MODULE_AUDIT.md`
 
 ### Phase 7 — Statements & Analytics
 `statements.py`, `statement_service.py`, `analytics.py`, `dashboard.py`,
@@ -292,7 +294,7 @@ per finding, triaged by severity, linked back to the phase that found it.
 | 3 | Policy Lifecycle | ☑ Done (2026-10-17) — see `policy/POLICY_LIFECYCLE_MODULE_AUDIT.md`; findings #1-3 fixed (F2-F4), 36/36 backend tests passing. One minor follow-up noted in passing (not yet fixed): `CommissionCalculationError` uncaught in `perform_policy_action()`'s except chain → surfaces as 500 instead of 400 |
 | 4 | Commissions | ☐ |
 | 5a–d | LOB modules (auto/home/comm-coverage/comm-app) | 🟡 5a (Auto Policy) ☑ Done (2026-10-18) — see `auto_policy/AUTO_POLICY_MODULE_AUDIT.md`; all findings fixed (RBAC scoping, optimistic locking, premium/status drift, doc-gen error surfacing, PDF parser hardening), 50/50 suite passing. 5b (Home Policy) ☑ Done (2026-10-19) — see `home_policy/HOME_POLICY_MODULE_AUDIT.md`; no High/Medium findings (module already had Auto's fixes baked in from day one), fixed a cross-cutting detail-page read-only bug + naming/dead-code cleanup + added missing test coverage, 59/59 suite passing. 5c–d not started |
-| 6 | Documents & Templates | ☐ |
+| 6 | Documents & Templates | 🟡 Review complete (2026-10-20) — see `documents/DOCUMENTS_TEMPLATES_MODULE_AUDIT.md`; 2 dead-code fixes applied (removed unreachable `register_blueprint()` in `form_components.py`, removed orphaned `TemplateUploadDialog.vue`), 59/59 suite passing. Findings #1 (no RBAC/branch scoping on client-document routes) and #2 (no admin gate + no `register_error_handlers()` on `document_template_bp`) are High severity — awaiting sign-off before implementation |
 | 7 | Statements & Analytics | ☐ |
 | 8 | Supporting modules (spot-check) | ☐ |
 | 9 | Frontend-wide pass | ☐ |

@@ -223,12 +223,3 @@ def get_section_schema(section_code):
         return jsonify({'error': str(e)}), 404
 
 
-# ============================================================================
-# REGISTER BLUEPRINT
-# ============================================================================
-
-def register_blueprint(app):
-    """Register template management blueprint with app."""
-    app.register_blueprint(template_mgmt_bp)
-
-
