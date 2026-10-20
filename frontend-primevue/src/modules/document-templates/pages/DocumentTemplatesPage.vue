@@ -966,7 +966,9 @@ function confirmDeleteCategory(cat: DocumentCategory) {
         toast.add({
           severity: "error",
           summary: "Error",
-          detail: e?.response?.data?.message ?? "Failed to delete",
+          // Backend returns the 409 reason under 'error', not 'message' — see
+          // delete_document_category() in app/api/document.py.
+          detail: e?.response?.data?.error ?? e?.response?.data?.message ?? "Failed to delete",
           life: 4000,
         });
       }

@@ -294,6 +294,38 @@ def upload_template():
         }), 500
 
 
+def _serialize_template(template):
+    """Full DocumentTemplate shape — shared by every route whose JSON response
+    the frontend assigns wholesale onto its `DocumentTemplate` ref (GET and the
+    field-mappings save), so none of them silently drop fields like `id`."""
+    field_mappings = template.field_mappings or {"database_fields": [], "custom_fields": [], "extracted_variables": []}
+    return {
+        'id': template.id,
+        'name': template.name,
+        'description': template.description,
+        'category': template.category,
+        'template_filename': template.template_filename,
+        'template_path': template.template_path,
+        'file_size': template.file_size,
+        'uploaded_at': template.uploaded_at.isoformat() if template.uploaded_at else None,
+        'uploaded_by': template.uploaded_by,
+        'field_mappings': field_mappings,
+        'is_active': template.is_active,
+        'requires_policy': template.requires_policy,
+        'policy_type': template.policy_type,
+        'default_filename_pattern': template.default_filename_pattern,
+        'show_coverages': template.show_coverages,
+        'show_certificate_holder': template.show_certificate_holder,
+        'show_named_insured': template.show_named_insured,
+        'template_type': getattr(template, 'template_type', 'docx'),
+        'template_purpose': template.template_purpose,
+        'coverage_template_id': template.coverage_template_id,
+        'version': template.version,
+        'created_at': template.created_at.isoformat() if template.created_at else None,
+        'updated_at': template.updated_at.isoformat() if template.updated_at else None,
+    }
+
+
 @document_template_bp.route('/document-templates/<int:template_id>', methods=['GET', 'OPTIONS'])
 def get_template(template_id):
     """Get template details including field mappings."""
@@ -305,34 +337,7 @@ def get_template(template_id):
         if not template:
             return jsonify({'error': 'Template not found'}), 404
         
-        # Field mappings are stored natively — no parsing needed
-        field_mappings = template.field_mappings or {"database_fields": [], "custom_fields": [], "extracted_variables": []}
-        
-        return jsonify({
-            'id': template.id,
-            'name': template.name,
-            'description': template.description,
-            'category': template.category,
-            'template_filename': template.template_filename,
-            'template_path': template.template_path,
-            'file_size': template.file_size,
-            'uploaded_at': template.uploaded_at.isoformat() if template.uploaded_at else None,
-            'uploaded_by': template.uploaded_by,
-            'field_mappings': field_mappings,
-            'is_active': template.is_active,
-            'requires_policy': template.requires_policy,
-            'policy_type': template.policy_type,
-            'default_filename_pattern': template.default_filename_pattern,
-            'show_coverages': template.show_coverages,
-            'show_certificate_holder': template.show_certificate_holder,
-            'show_named_insured': template.show_named_insured,
-            'template_type': getattr(template, 'template_type', 'docx'),
-            'template_purpose': template.template_purpose,
-            'coverage_template_id': template.coverage_template_id,
-            'version': template.version,
-            'created_at': template.created_at.isoformat() if template.created_at else None,
-            'updated_at': template.updated_at.isoformat() if template.updated_at else None,
-        }), 200
+        return jsonify(_serialize_template(template)), 200
         
     except Exception as e:
         return jsonify({'error': 'An unexpected error occurred'}), 500
@@ -496,7 +501,7 @@ def update_field_mappings(template_id):
 
         db.session.commit()
         current_app.logger.info(f"Field mappings updated, new version: {template.version}")
-        return jsonify({'message': 'Field mappings updated successfully', 'version': template.version}), 200
+        return jsonify(_serialize_template(template)), 200
 
     except Exception as e:
         current_app.logger.error(f"Error updating field mappings: {e}")

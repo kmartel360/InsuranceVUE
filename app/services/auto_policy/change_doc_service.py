@@ -142,6 +142,14 @@ class AutoChangeDocumentService:
     def _build_changes_content(doc, log_record: Any, policy: Any) -> None:
         from docx.shared import Pt, Inches
 
+        # The template's page margins are 0 (the header table/logo float to the
+        # page edge via horzAnchor="page"), and the header table itself is
+        # positioned at tblpX=1417 twips (~0.98in) from the page edge. All
+        # generated paragraphs need this same base offset, otherwise they render
+        # flush against the physical page edge instead of lining up with the
+        # rest of the letter.
+        BASE_INDENT = 1417 / 1440  # twips -> inches, matches header table position
+
         def normal(text="", bold=False, size=10.5, space_before=0,
                    space_after=4, left_indent=0):
             p = doc.add_paragraph()
@@ -149,8 +157,7 @@ class AutoChangeDocumentService:
             p.paragraph_format.space_after = Pt(space_after)
             p.paragraph_format.keep_together = False   # override template "Normal" keepLines
             p.paragraph_format.keep_with_next = False
-            if left_indent:
-                p.paragraph_format.left_indent = Inches(left_indent)
+            p.paragraph_format.left_indent = Inches(BASE_INDENT + left_indent)
             if text:
                 r = p.add_run(text)
                 r.bold = bold
@@ -173,8 +180,7 @@ class AutoChangeDocumentService:
             p.paragraph_format.space_after = Pt(space_after)
             p.paragraph_format.keep_together = False
             p.paragraph_format.keep_with_next = False
-            if left_indent:
-                p.paragraph_format.left_indent = Inches(left_indent)
+            p.paragraph_format.left_indent = Inches(BASE_INDENT + left_indent)
             if prefix:
                 add_run(p, prefix, size=size)
             for i, (label, value) in enumerate(pairs):
@@ -188,6 +194,7 @@ class AutoChangeDocumentService:
             p = doc.add_paragraph("\u2500" * 72)
             p.paragraph_format.space_before = Pt(4)
             p.paragraph_format.space_after = Pt(4)
+            p.paragraph_format.left_indent = Inches(BASE_INDENT)
             for r in p.runs:
                 r.font.size = Pt(9)
 
@@ -536,10 +543,14 @@ class AutoChangeDocumentService:
 
         cov_map = {c["coverage_code"]: c for c in v.get("coverages", []) if not c.get("is_waived")}
 
+        # Matches the BASE_INDENT offset in _build_changes_content (template has
+        # 0 page margins; header table/content is positioned ~0.98in from the edge).
+        BASE_INDENT = 1417 / 1440
+
         def _bold_line(label, detail, size, left_indent, prefix=""):
             p = doc.add_paragraph()
             p.paragraph_format.space_after = Pt(1)
-            p.paragraph_format.left_indent = Inches(left_indent)
+            p.paragraph_format.left_indent = Inches(BASE_INDENT + left_indent)
             if prefix:
                 r = p.add_run(prefix)
                 r.font.size = Pt(size)
