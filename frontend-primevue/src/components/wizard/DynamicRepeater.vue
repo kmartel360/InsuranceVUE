@@ -1,7 +1,13 @@
 <template>
   <div class="flex flex-col gap-3">
     <DataTable :value="rows" size="small" class="text-sm" :showGridlines="true">
-      <Column v-for="col in columns" :key="colKey(col)" :header="col.label" :field="colKey(col)">
+      <Column
+        v-for="col in columns"
+        :key="colKey(col)"
+        :header="col.label"
+        :field="colKey(col)"
+        :style="{ minWidth: colMinWidth(col) }"
+      >
         <template #body="{ data, index }">
           <!-- Checkbox column -->
           <template v-if="col.type === 'checkbox'">
@@ -103,6 +109,15 @@ import type { FormField, FormComponent } from "@/services/commercialWizardApi";
 /** Resolve the model key for a column — DB stores 'name', TypeScript type prefers 'key'. */
 function colKey(col: FormField): string {
   return col.key || (col as any).name || "";
+}
+
+/** Keeps inputs usable once the table's default horizontal scroll kicks in on
+ * narrow screens, instead of every column being crushed to fit the viewport. */
+function colMinWidth(col: FormField): string {
+  if (col.type === "checkbox") return "4.5rem";
+  if (col.type === "number" || col.type === "currency") return "8rem";
+  if (col.type === "select") return "10rem";
+  return "9rem";
 }
 
 /** Normalize options to always be {label, value} objects. */

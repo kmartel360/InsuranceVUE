@@ -5,34 +5,37 @@
         <!-- Fixed top section: compact KPI/actions row. Does not scroll. -->
         <div class="flex-shrink-0">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <!-- Compact KPI strip -->
-            <div class="flex flex-wrap items-center divide-x divide-surface-200">
-              <div class="flex items-baseline gap-1.5 pr-4">
+            <!-- Compact KPI strip: 2-col grid on mobile (dividers look broken once
+                 wrapped), restores the original divided single-row layout at sm+ -->
+            <div
+              class="grid w-full grid-cols-2 gap-x-4 gap-y-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-y-0 sm:divide-x sm:divide-surface-200"
+            >
+              <div class="flex items-baseline gap-1.5 sm:pr-4">
                 <span class="text-xs uppercase tracking-wide text-surface-400">Policy #</span>
                 <span class="text-sm font-semibold text-surface-900">{{
                   mainPolicy?.policy_number ?? "—"
                 }}</span>
               </div>
-              <div class="flex items-baseline gap-1.5 px-4">
+              <div class="flex items-baseline gap-1.5 sm:px-4">
                 <span class="text-xs uppercase tracking-wide text-surface-400">Insurer</span>
                 <span class="text-sm font-semibold text-surface-900">{{
                   mainPolicy?.insurance_company ?? "—"
                 }}</span>
               </div>
-              <div class="flex items-baseline gap-1.5 px-4">
+              <div class="flex items-baseline gap-1.5 sm:px-4">
                 <span class="text-xs uppercase tracking-wide text-surface-400">Start / Expiry</span>
                 <span class="text-sm font-semibold text-surface-900"
                   >{{ mainPolicy?.start_date ?? "—" }} – {{ mainPolicy?.expiry_date ?? "—" }}</span
                 >
               </div>
-              <div class="flex items-baseline gap-1.5 pl-4">
+              <div class="flex items-baseline gap-1.5 sm:pl-4">
                 <span class="text-xs uppercase tracking-wide text-surface-400">Premium</span>
                 <span class="text-sm font-bold text-primary">{{ premiumDisplay }}</span>
               </div>
             </div>
 
-            <!-- Actions -->
-            <div class="flex items-center gap-2">
+            <!-- Actions: wraps onto multiple lines instead of overflowing on mobile -->
+            <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <Button
                 icon="pi pi-file-export"
                 label="Generate Document"
@@ -158,7 +161,7 @@
     <Dialog
       v-model:visible="specialtyDialog"
       header="Add Specialty Step"
-      :style="{ width: '480px' }"
+      :style="{ width: '480px', maxWidth: '96vw' }"
       modal
     >
       <div v-if="loadingSpecialtyCatalog" class="py-6 text-center text-surface-400 text-sm">
@@ -599,65 +602,69 @@ onMounted(loadData);
 
 /* A/B test: vertical step sidebar instead of the default horizontal top tabs.
    PrimeVue Tabs has no built-in vertical orientation, so this reflows its
-   internal elements (see node_modules/primevue/tablist/style for class names). */
-:deep(.coverage-tabs-vertical) {
-  flex-direction: row;
-  align-items: stretch;
-  gap: 1.25rem;
-}
+   internal elements (see node_modules/primevue/tablist/style for class names).
+   Only applied at md+ — a fixed 220px sidebar would eat most of a phone screen,
+   so mobile keeps the default horizontal, scrollable top tabs instead. */
+@media (min-width: 768px) {
+  :deep(.coverage-tabs-vertical) {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 1.25rem;
+  }
 
-:deep(.coverage-tabs-vertical > .p-tablist) {
-  flex: 0 0 220px;
-  width: 220px;
-  overflow-y: auto;
-}
+  :deep(.coverage-tabs-vertical > .p-tablist) {
+    flex: 0 0 220px;
+    width: 220px;
+    overflow-y: auto;
+  }
 
-:deep(.coverage-tabs-vertical > .p-tablist > .p-tablist-content) {
-  overflow-x: visible;
-  overflow-y: auto;
-  height: 100%;
-}
+  :deep(.coverage-tabs-vertical > .p-tablist > .p-tablist-content) {
+    overflow-x: visible;
+    overflow-y: auto;
+    height: 100%;
+  }
 
-:deep(.coverage-tabs-vertical > .p-tablist .p-tablist-tab-list) {
-  flex-direction: column;
-  align-items: stretch;
-}
+  :deep(.coverage-tabs-vertical > .p-tablist .p-tablist-tab-list) {
+    flex-direction: column;
+    align-items: stretch;
+  }
 
-:deep(.coverage-tabs-vertical .p-tablist-active-bar) {
-  display: none;
-}
+  :deep(.coverage-tabs-vertical .p-tablist-active-bar) {
+    display: none;
+  }
 
-:deep(.coverage-tabs-vertical .p-tablist-prev-button),
-:deep(.coverage-tabs-vertical .p-tablist-next-button) {
-  display: none;
-}
+  :deep(.coverage-tabs-vertical .p-tablist-prev-button),
+  :deep(.coverage-tabs-vertical .p-tablist-next-button) {
+    display: none;
+  }
 
-:deep(.coverage-tabs-vertical .p-tab) {
-  display: flex;
-  width: 100%;
-  justify-content: flex-start;
-  text-align: left;
-  border-radius: 6px;
-  font-weight: 500;
-  overflow: hidden;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
+  :deep(.coverage-tabs-vertical .p-tab) {
+    display: flex;
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+    border-radius: 6px;
+    font-weight: 500;
+    overflow: hidden;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
 
-:deep(.coverage-tabs-vertical .p-tab:not(.p-tab-active):hover) {
-  background: var(--p-surface-100);
-}
+  :deep(.coverage-tabs-vertical .p-tab:not(.p-tab-active):hover) {
+    background: var(--p-surface-100);
+  }
 
-:deep(.coverage-tabs-vertical .p-tab.p-tab-active) {
-  background: var(--p-primary-50);
-  color: var(--p-primary-700);
-  font-weight: 700;
-  box-shadow: inset 3px 0 0 0 var(--p-primary-color);
-}
+  :deep(.coverage-tabs-vertical .p-tab.p-tab-active) {
+    background: var(--p-primary-50);
+    color: var(--p-primary-700);
+    font-weight: 700;
+    box-shadow: inset 3px 0 0 0 var(--p-primary-color);
+  }
 
-:deep(.coverage-tabs-vertical > .p-tabpanels) {
-  flex: 1 1 0%;
-  min-width: 0;
+  :deep(.coverage-tabs-vertical > .p-tabpanels) {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
 }
 </style>

@@ -79,7 +79,7 @@
     <Dialog
       v-model:visible="showCommitDialog"
       header="Commit Change"
-      :style="{ width: '480px' }"
+      :style="{ width: '480px', maxWidth: '96vw' }"
       modal
     >
       <div class="space-y-4 pt-1">
@@ -123,7 +123,7 @@
     <Dialog
       v-model:visible="showSuccessDialog"
       header="Change Committed"
-      :style="{ width: '520px' }"
+      :style="{ width: '520px', maxWidth: '96vw' }"
       modal
       :closable="false"
     >
