@@ -545,58 +545,58 @@ defineExpose({ openNewPolicy, openShortRate });
             </div>
           </div>
 
-          <div class="mt-4 flex gap-2">
+          <!-- Primary action full-width + secondary icon actions in a grid so the
+               row can't overflow on narrow (320-375px) phones -->
+          <div class="mt-4 flex flex-col gap-2">
             <Button
               label="Coverage"
               icon="pi pi-shield"
               severity="secondary"
               outlined
-              class="h-11 flex-1"
+              class="h-11 w-full"
               @click="onCoverage(p)"
             />
-            <Button
-              icon="pi pi-pencil"
-              severity="secondary"
-              outlined
-              rounded
-              class="h-11 w-11 shrink-0"
-              :disabled="p.policy_status !== 'active'"
-              aria-label="Policy Change"
-              v-tooltip.top="'Policy Change'"
-              @click="onPolicyChange(p)"
-            />
-            <Button
-              icon="pi pi-calendar-plus"
-              :severity="
-                isRenewable(p.expiry_date) && p.policy_status === 'active' ? 'warn' : 'secondary'
-              "
-              outlined
-              rounded
-              class="h-11 w-11 shrink-0"
-              :disabled="p.policy_status !== 'active'"
-              aria-label="Renew Policy"
-              v-tooltip.top="isRenewable(p.expiry_date) ? 'Renew Policy (due)' : 'Renew Policy'"
-              @click="onRenew(p)"
-            />
-            <Button
-              icon="pi pi-file-export"
-              severity="secondary"
-              outlined
-              rounded
-              class="h-11 w-11 shrink-0"
-              aria-label="Generate Document"
-              v-tooltip.top="'Generate Document'"
-              @click="onGenerateDoc(p)"
-            />
-            <Button
-              icon="pi pi-ellipsis-v"
-              severity="secondary"
-              outlined
-              rounded
-              class="h-11 w-11 shrink-0"
-              aria-label="More actions"
-              @click="openPolicyActions(p, $event)"
-            />
+            <div class="grid grid-cols-4 gap-2">
+              <Button
+                icon="pi pi-pencil"
+                severity="secondary"
+                outlined
+                class="h-11 w-full"
+                :disabled="p.policy_status !== 'active'"
+                aria-label="Policy Change"
+                v-tooltip.top="'Policy Change'"
+                @click="onPolicyChange(p)"
+              />
+              <Button
+                icon="pi pi-calendar-plus"
+                :severity="
+                  isRenewable(p.expiry_date) && p.policy_status === 'active' ? 'warn' : 'secondary'
+                "
+                outlined
+                class="h-11 w-full"
+                :disabled="p.policy_status !== 'active'"
+                aria-label="Renew Policy"
+                v-tooltip.top="isRenewable(p.expiry_date) ? 'Renew Policy (due)' : 'Renew Policy'"
+                @click="onRenew(p)"
+              />
+              <Button
+                icon="pi pi-file-export"
+                severity="secondary"
+                outlined
+                class="h-11 w-full"
+                aria-label="Generate Document"
+                v-tooltip.top="'Generate Document'"
+                @click="onGenerateDoc(p)"
+              />
+              <Button
+                icon="pi pi-ellipsis-v"
+                severity="secondary"
+                outlined
+                class="h-11 w-full"
+                aria-label="More actions"
+                @click="openPolicyActions(p, $event)"
+              />
+            </div>
           </div>
 
           <div class="mt-4 border-t border-surface-100 pt-4">

@@ -225,7 +225,6 @@
                 <Tab value="activities"><i class="pi pi-list-check mr-1.5" />Activities</Tab>
                 <Tab value="documents"><i class="pi pi-folder mr-1.5" />Documents</Tab>
                 <Tab value="financials"><i class="pi pi-chart-bar mr-1.5" />Financials</Tab>
-                <Tab value="auto-policies"> <i class="pi pi-car mr-1.5" />Auto Policies </Tab>
               </TabList>
 
               <TabPanels>
@@ -266,13 +265,6 @@
                 </TabPanel>
                 <TabPanel value="financials">
                   <ClientFinancialsTab :key="customerCode" :customer-code="customerCode" />
-                </TabPanel>
-                <TabPanel value="auto-policies">
-                  <ClientAutoPoliciesTab
-                    :key="customerCode"
-                    :customer-code="customerCode"
-                    :insured-name="client.name"
-                  />
                 </TabPanel>
               </TabPanels>
             </Tabs>
@@ -455,7 +447,6 @@ import ClientQuotesTab from "@/components/accounts/ClientQuotesTab.vue";
 import ClientActivitiesTab from "@/components/accounts/ClientActivitiesTab.vue";
 import ClientDocumentsTab from "@/components/accounts/ClientDocumentsTab.vue";
 import ClientFinancialsTab from "@/components/accounts/ClientFinancialsTab.vue";
-import ClientAutoPoliciesTab from "@/components/accounts/ClientAutoPoliciesTab.vue";
 import MergeClientDialog from "@/components/accounts/MergeClientDialog.vue";
 import Tabs from "primevue/tabs";
 import TabList from "primevue/tablist";
