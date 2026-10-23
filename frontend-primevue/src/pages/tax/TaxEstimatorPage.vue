@@ -101,36 +101,124 @@ const saveStatus = ref<"" | "saving" | "saved" | "error">("");
 const profileId = ref<number | null>(null);
 const isLoading = ref(false);
 
-// ─── 2025 Tax Constants ───────────────────────────────────────────────────────
+// ─── Tax Constants by Year (CRA federal + Ontario, indexed annually) ──────────
+// Sources: canada.ca indexation-adjustment tables, CPP/EI contribution-rate
+// tables. federalBpa* implement the federal Basic Personal Amount phase-out
+// for net income between federalBpaPhaseStart (29% bracket) and
+// federalBpaPhaseEnd (33% bracket). federalTaxCreditRate is the lowest federal
+// bracket rate (used to convert non-refundable credit amounts into $ tax
+// relief) — 2025 uses the CRA's blended 14.5% rate from the mid-year cut.
 
-const federalBrackets: TaxBracket[] = [
-  { max: 55867, rate: 0.15 },
-  { max: 111733, rate: 0.205 },
-  { max: 173205, rate: 0.26 },
-  { max: 246752, rate: 0.29 },
-  { max: Infinity, rate: 0.33 },
-];
+interface YearTaxConstants {
+  federalBrackets: TaxBracket[];
+  ontarioBrackets: TaxBracket[];
+  federalBpaMax: number;
+  federalBpaMin: number;
+  federalBpaPhaseStart: number;
+  federalBpaPhaseEnd: number;
+  federalTaxCreditRate: number;
+  ontarioBasicPersonalAmount: number;
+  ontarioTaxCreditRate: number;
+  medicalExpenseThreshold: number;
+  cppExemption: number;
+  cppMaxEarnings: number;
+  cppRate: number;
+  rrspDollarLimit: number;
+}
 
-const ontarioBrackets: TaxBracket[] = [
-  { max: 51446, rate: 0.0505 },
-  { max: 102894, rate: 0.0915 },
-  { max: 150000, rate: 0.1116 },
-  { max: 220000, rate: 0.1216 },
-  { max: Infinity, rate: 0.1316 },
-];
-
-const basicPersonalAmount = 15705;
-const spouseAmount = 15705;
-const eligibleDependantAmount = 15705;
 const childcareLimit7 = 8000;
 const childcareLimit16 = 5000;
-const medicalExpenseThreshold = 2635;
-const federalTaxCreditRate = 0.15;
-const ontarioBasicPersonalAmount = 11865;
 
-const cppExemption = 3500;
-const cppMaxEarnings = 68500;
-const cppRate = 0.0595;
+const TAX_CONSTANTS_BY_YEAR: Record<number, YearTaxConstants> = {
+  2024: {
+    federalBrackets: [
+      { max: 55867, rate: 0.15 },
+      { max: 111733, rate: 0.205 },
+      { max: 173205, rate: 0.26 },
+      { max: 246752, rate: 0.29 },
+      { max: Infinity, rate: 0.33 },
+    ],
+    ontarioBrackets: [
+      { max: 51446, rate: 0.0505 },
+      { max: 102894, rate: 0.0915 },
+      { max: 150000, rate: 0.1116 },
+      { max: 220000, rate: 0.1216 },
+      { max: Infinity, rate: 0.1316 },
+    ],
+    federalBpaMax: 15705,
+    federalBpaMin: 14156,
+    federalBpaPhaseStart: 173205,
+    federalBpaPhaseEnd: 246752,
+    federalTaxCreditRate: 0.15,
+    ontarioBasicPersonalAmount: 12399,
+    ontarioTaxCreditRate: 0.0505,
+    medicalExpenseThreshold: 2759,
+    cppExemption: 3500,
+    cppMaxEarnings: 68500,
+    cppRate: 0.0595,
+    rrspDollarLimit: 31560,
+  },
+  2025: {
+    federalBrackets: [
+      { max: 57375, rate: 0.145 },
+      { max: 114750, rate: 0.205 },
+      { max: 177882, rate: 0.26 },
+      { max: 253414, rate: 0.29 },
+      { max: Infinity, rate: 0.33 },
+    ],
+    ontarioBrackets: [
+      { max: 52886, rate: 0.0505 },
+      { max: 105775, rate: 0.0915 },
+      { max: 150000, rate: 0.1116 },
+      { max: 220000, rate: 0.1216 },
+      { max: Infinity, rate: 0.1316 },
+    ],
+    federalBpaMax: 16129,
+    federalBpaMin: 14538,
+    federalBpaPhaseStart: 177882,
+    federalBpaPhaseEnd: 253414,
+    federalTaxCreditRate: 0.145,
+    ontarioBasicPersonalAmount: 12747,
+    ontarioTaxCreditRate: 0.0505,
+    medicalExpenseThreshold: 2834,
+    cppExemption: 3500,
+    cppMaxEarnings: 71300,
+    cppRate: 0.0595,
+    rrspDollarLimit: 32490,
+  },
+  2026: {
+    federalBrackets: [
+      { max: 58523, rate: 0.14 },
+      { max: 117045, rate: 0.205 },
+      { max: 181440, rate: 0.26 },
+      { max: 258482, rate: 0.29 },
+      { max: Infinity, rate: 0.33 },
+    ],
+    ontarioBrackets: [
+      { max: 53891, rate: 0.0505 },
+      { max: 107785, rate: 0.0915 },
+      { max: 150000, rate: 0.1116 },
+      { max: 220000, rate: 0.1216 },
+      { max: Infinity, rate: 0.1316 },
+    ],
+    federalBpaMax: 16452,
+    federalBpaMin: 14829,
+    federalBpaPhaseStart: 181440,
+    federalBpaPhaseEnd: 258482,
+    federalTaxCreditRate: 0.14,
+    ontarioBasicPersonalAmount: 12989,
+    ontarioTaxCreditRate: 0.0505,
+    medicalExpenseThreshold: 2890,
+    cppExemption: 3500,
+    cppMaxEarnings: 74600,
+    cppRate: 0.0595,
+    rrspDollarLimit: 33810,
+  },
+};
+
+const taxConstants = computed(
+  () => TAX_CONSTANTS_BY_YEAR[taxYear.value] ?? TAX_CONSTANTS_BY_YEAR[2026],
+);
 
 // ─── Tax Category Mapping ─────────────────────────────────────────────────────
 
@@ -218,10 +306,11 @@ const netBusinessIncome = computed(() => {
 });
 
 const cppContributions = computed(() => {
+  const c = taxConstants.value;
   const netIncome = netBusinessIncome.value;
-  const cppableEarnings = Math.max(0, Math.min(netIncome, cppMaxEarnings) - cppExemption);
-  const employee = Math.round(cppableEarnings * cppRate);
-  const employer = Math.round(cppableEarnings * cppRate);
+  const cppableEarnings = Math.max(0, Math.min(netIncome, c.cppMaxEarnings) - c.cppExemption);
+  const employee = Math.round(cppableEarnings * c.cppRate);
+  const employer = Math.round(cppableEarnings * c.cppRate);
   return {
     employee,
     employer,
@@ -252,30 +341,50 @@ function calculateProgressiveTax(income: number, brackets: TaxBracket[]): number
   return Math.round(tax);
 }
 
-const federalTax = computed(() => calculateProgressiveTax(taxableIncome.value, federalBrackets));
-const ontarioTax = computed(() => calculateProgressiveTax(taxableIncome.value, ontarioBrackets));
+const federalTax = computed(() =>
+  calculateProgressiveTax(taxableIncome.value, taxConstants.value.federalBrackets),
+);
+const ontarioTax = computed(() =>
+  calculateProgressiveTax(taxableIncome.value, taxConstants.value.ontarioBrackets),
+);
+
+// Federal Basic Personal Amount, phased down from the max to the min for net
+// income between the 29% and 33% bracket thresholds (CRA enhanced BPA rules).
+const federalBasicPersonalAmount = computed(() => {
+  const c = taxConstants.value;
+  const income = netIncome.value;
+  if (income <= c.federalBpaPhaseStart) return c.federalBpaMax;
+  if (income >= c.federalBpaPhaseEnd) return c.federalBpaMin;
+  const frac = (income - c.federalBpaPhaseStart) / (c.federalBpaPhaseEnd - c.federalBpaPhaseStart);
+  return Math.round(c.federalBpaMax - frac * (c.federalBpaMax - c.federalBpaMin));
+});
 
 const federalCredits = computed(() => {
-  let credits = basicPersonalAmount;
-  if (maritalStatus.value === "married" && spouseIncome.value < spouseAmount) {
-    credits += spouseAmount - spouseIncome.value;
+  const c = taxConstants.value;
+  const bpa = federalBasicPersonalAmount.value;
+  // Spouse/eligible-dependant amounts are indexed but do not receive the BPA
+  // high-income enhancement, so they use the max BPA rather than the phased value.
+  let credits = bpa;
+  if (maritalStatus.value === "married" && spouseIncome.value < c.federalBpaMax) {
+    credits += c.federalBpaMax - spouseIncome.value;
   }
   if (maritalStatus.value === "single" && numberOfChildren.value > 0) {
-    credits += eligibleDependantAmount;
+    credits += c.federalBpaMax;
   }
   credits += cppContributions.value.employee;
   credits += tuitionFees.value;
   const medAboveThreshold = Math.max(
     0,
-    medicalExpenses.value - Math.min(totalIncome.value * 0.03, medicalExpenseThreshold),
+    medicalExpenses.value - Math.min(totalIncome.value * 0.03, c.medicalExpenseThreshold),
   );
   credits += medAboveThreshold;
-  return Math.round(credits * federalTaxCreditRate);
+  return Math.round(credits * c.federalTaxCreditRate);
 });
 
 const ontarioCredits = computed(() => {
-  const basic = ontarioBasicPersonalAmount * 0.0505;
-  const cpp = cppContributions.value.employee * 0.0505;
+  const c = taxConstants.value;
+  const basic = c.ontarioBasicPersonalAmount * c.ontarioTaxCreditRate;
+  const cpp = cppContributions.value.employee * c.ontarioTaxCreditRate;
   return Math.round(basic + cpp);
 });
 
@@ -289,9 +398,10 @@ const totalTaxPayable = computed(() => {
 });
 
 const marginalTaxRate = computed(() => {
+  const c = taxConstants.value;
   const income = taxableIncome.value;
-  const federalRate = federalBrackets.find((b) => income <= b.max)?.rate ?? 0.33;
-  const ontarioRate = ontarioBrackets.find((b) => income <= b.max)?.rate ?? 0.1316;
+  const federalRate = c.federalBrackets.find((b) => income <= b.max)?.rate ?? 0.33;
+  const ontarioRate = c.ontarioBrackets.find((b) => income <= b.max)?.rate ?? 0.1316;
   return (federalRate + ontarioRate) * 100;
 });
 
@@ -317,7 +427,9 @@ const estimatedHST = computed(() => {
   return Math.max(0, Math.round(netHST));
 });
 
-const rrspRoom = computed(() => Math.min(Math.round(netBusinessIncome.value * 0.18), 32490));
+const rrspRoom = computed(() =>
+  Math.min(Math.round(netBusinessIncome.value * 0.18), taxConstants.value.rrspDollarLimit),
+);
 
 const childcareMax = computed(
   () =>
@@ -1283,11 +1395,12 @@ const maritalStatusOptions = [
                     fmt(
                       Math.max(
                         0,
-                        medicalExpenses - Math.min(totalIncome * 0.03, medicalExpenseThreshold),
+                        medicalExpenses -
+                          Math.min(totalIncome * 0.03, taxConstants.medicalExpenseThreshold),
                       ),
                     )
                   }}
-                  × 15%</span
+                  × {{ (taxConstants.federalTaxCreditRate * 100).toFixed(1) }}%</span
                 >
               </div>
               <div class="flex justify-between">
