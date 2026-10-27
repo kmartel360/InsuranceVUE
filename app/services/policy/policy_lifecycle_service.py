@@ -445,7 +445,22 @@ class PolicyLifecycleService:
         else:
             expiry_date_obj = start_date_obj.replace(year=start_date_obj.year + 1)
 
-        commission_rate = data.get('commission_rate') or policy.commission_rate or 0
+        resolved_agreement_id = data.get('commission_agreement_id') or policy.commission_agreement_id
+
+        if data.get('commission_rate') is not None:
+            # Explicit rate override takes precedence (manual rate entry)
+            commission_rate = data['commission_rate']
+        elif resolved_agreement_id:
+            # Derive the displayed rate from the agreement actually used for
+            # calculation (the frontend only sends commission_agreement_id, not a
+            # rate) — otherwise this falls back to the OLD term's stale rate even
+            # when the renewal was switched onto a different-rate agreement, and
+            # the UI (Account Detail / Earnings) ends up showing the wrong %
+            # despite the underlying dollar calculation being correct.
+            _agreement = models.CommissionCompanyAgreement.query.get(resolved_agreement_id)
+            commission_rate = _agreement.commission_rate if _agreement else (policy.commission_rate or 0)
+        else:
+            commission_rate = policy.commission_rate or 0
 
         policy_schema = PolicySchema()
         new_policy = policy_schema.load(
@@ -467,9 +482,7 @@ class PolicyLifecycleService:
                 'writing_user_id': current_user_id or policy.writing_user_id,
                 'servicing_user_id': policy.servicing_user_id,
                 'billing_type': policy.billing_type or 'company_bill',
-                'commission_agreement_id': (
-                    data.get('commission_agreement_id') or policy.commission_agreement_id
-                ),
+                'commission_agreement_id': resolved_agreement_id,
             },
             session=db.session,
         )

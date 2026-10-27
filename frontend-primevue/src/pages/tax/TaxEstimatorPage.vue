@@ -54,6 +54,9 @@ const maritalStatus = ref("single");
 const spouseIncome = ref(0);
 const numberOfChildren = ref(0);
 const childrenUnder7 = ref(0);
+// Gates EI premium calculation — self-employed individuals are EI-exempt by
+// default. This is UI-only state (not persisted to the tax profile).
+const employmentType = ref<"self-employed" | "employee">("self-employed");
 const loading = ref(false);
 const isProjection = ref(false);
 const grossRevenue = ref(0);
@@ -123,8 +126,20 @@ interface YearTaxConstants {
   cppExemption: number;
   cppMaxEarnings: number;
   cppRate: number;
+  cpp2MaxEarnings: number;
+  cpp2Rate: number;
+  eiMaxInsurableEarnings: number;
+  eiRate: number;
+  ontarioSurtaxThreshold1: number;
+  ontarioSurtaxThreshold2: number;
   rrspDollarLimit: number;
 }
+
+// Ontario surtax rates are fixed in the Income Tax Act and have not changed —
+// only the thresholds they apply above are indexed annually (see per-year
+// ontarioSurtaxThreshold1/2 above).
+const ONTARIO_SURTAX_RATE_1 = 0.2;
+const ONTARIO_SURTAX_RATE_2 = 0.36;
 
 const childcareLimit7 = 8000;
 const childcareLimit16 = 5000;
@@ -156,6 +171,12 @@ const TAX_CONSTANTS_BY_YEAR: Record<number, YearTaxConstants> = {
     cppExemption: 3500,
     cppMaxEarnings: 68500,
     cppRate: 0.0595,
+    cpp2MaxEarnings: 73200,
+    cpp2Rate: 0.04,
+    eiMaxInsurableEarnings: 63200,
+    eiRate: 0.0166,
+    ontarioSurtaxThreshold1: 5554,
+    ontarioSurtaxThreshold2: 7108,
     rrspDollarLimit: 31560,
   },
   2025: {
@@ -184,6 +205,12 @@ const TAX_CONSTANTS_BY_YEAR: Record<number, YearTaxConstants> = {
     cppExemption: 3500,
     cppMaxEarnings: 71300,
     cppRate: 0.0595,
+    cpp2MaxEarnings: 81200,
+    cpp2Rate: 0.04,
+    eiMaxInsurableEarnings: 65700,
+    eiRate: 0.0164,
+    ontarioSurtaxThreshold1: 5710,
+    ontarioSurtaxThreshold2: 7307,
     rrspDollarLimit: 32490,
   },
   2026: {
@@ -212,6 +239,12 @@ const TAX_CONSTANTS_BY_YEAR: Record<number, YearTaxConstants> = {
     cppExemption: 3500,
     cppMaxEarnings: 74600,
     cppRate: 0.0595,
+    cpp2MaxEarnings: 85000,
+    cpp2Rate: 0.04,
+    eiMaxInsurableEarnings: 68900,
+    eiRate: 0.0163,
+    ontarioSurtaxThreshold1: 5818,
+    ontarioSurtaxThreshold2: 7446,
     rrspDollarLimit: 33810,
   },
 };
@@ -319,8 +352,43 @@ const cppContributions = computed(() => {
   };
 });
 
+// Second additional CPP contribution (CPP2), in effect since 2024, on earnings
+// between the YMPE (cppMaxEarnings) and the higher YAMPE (cpp2MaxEarnings).
+// Self-employed individuals remit both the "employee" and "employer" portions,
+// mirroring the base CPP treatment above (employer-equivalent half deductible,
+// employee-equivalent half a non-refundable credit).
+const cpp2Contributions = computed(() => {
+  const c = taxConstants.value;
+  const netIncome = netBusinessIncome.value;
+  const cpp2ableEarnings = Math.max(0, Math.min(netIncome, c.cpp2MaxEarnings) - c.cppMaxEarnings);
+  const employee = Math.round(cpp2ableEarnings * c.cpp2Rate);
+  const employer = Math.round(cpp2ableEarnings * c.cpp2Rate);
+  return {
+    employee,
+    employer,
+    total: employee + employer,
+    deductible: employer,
+  };
+});
+
+// EI premium — only applies when not self-employed (self-employed individuals
+// are EI-exempt unless they've separately opted into the special-benefits-only
+// program, which isn't modeled here). Premiums are withheld at source by an
+// employer, so they are treated as a federal non-refundable credit only (see
+// federalCredits below) rather than an amount owing on totalTaxPayable.
+const eiPremium = computed(() => {
+  if (employmentType.value === "self-employed") return 0;
+  const c = taxConstants.value;
+  const insurableEarnings = Math.min(netBusinessIncome.value, c.eiMaxInsurableEarnings);
+  return Math.round(insurableEarnings * c.eiRate);
+});
+
 const totalIncome = computed(
-  () => netBusinessIncome.value + otherIncome.value - cppContributions.value.deductible,
+  () =>
+    netBusinessIncome.value +
+    otherIncome.value -
+    cppContributions.value.deductible -
+    cpp2Contributions.value.deductible,
 );
 
 const netIncome = computed(
@@ -372,6 +440,8 @@ const federalCredits = computed(() => {
     credits += c.federalBpaMax;
   }
   credits += cppContributions.value.employee;
+  credits += cpp2Contributions.value.employee;
+  credits += eiPremium.value;
   credits += tuitionFees.value;
   const medAboveThreshold = Math.max(
     0,
@@ -388,12 +458,40 @@ const ontarioCredits = computed(() => {
   return Math.round(basic + cpp);
 });
 
+// Ontario surtax — 20% on Ontario basic tax (after credits) above threshold 1,
+// plus an additional 36% above threshold 2 (the two tiers stack).
+const ontarioSurtax = computed(() => {
+  const c = taxConstants.value;
+  const basicOntarioTax = Math.max(0, ontarioTax.value - ontarioCredits.value);
+  const tier1 = Math.max(0, basicOntarioTax - c.ontarioSurtaxThreshold1) * ONTARIO_SURTAX_RATE_1;
+  const tier2 = Math.max(0, basicOntarioTax - c.ontarioSurtaxThreshold2) * ONTARIO_SURTAX_RATE_2;
+  return Math.round(tier1 + tier2);
+});
+
+// Ontario Health Premium — a fixed, non-indexed 5-tier schedule (unchanged
+// across tax years) capped at $900/year. Not part of YearTaxConstants since it
+// doesn't vary by year.
+function calculateOntarioHealthPremium(income: number): number {
+  if (income <= 20000) return 0;
+  if (income <= 36000) return Math.min(300, Math.round((income - 20000) * 0.06));
+  if (income <= 48000) return Math.min(450, 300 + Math.round((income - 36000) * 0.06));
+  if (income <= 72000) return Math.min(600, 450 + Math.round((income - 48000) * 0.25));
+  if (income <= 200000) return Math.min(750, 600 + Math.round((income - 72000) * 0.25));
+  return Math.min(900, 750 + Math.round((income - 200000) * 0.25));
+}
+
+const ontarioHealthPremium = computed(() => calculateOntarioHealthPremium(taxableIncome.value));
+
 const totalTaxPayable = computed(() => {
   const federal = Math.max(
     0,
-    federalTax.value - federalCredits.value + cppContributions.value.total,
+    federalTax.value -
+      federalCredits.value +
+      cppContributions.value.total +
+      cpp2Contributions.value.total,
   );
-  const ontario = Math.max(0, ontarioTax.value - ontarioCredits.value);
+  const ontarioBasic = Math.max(0, ontarioTax.value - ontarioCredits.value);
+  const ontario = ontarioBasic + ontarioSurtax.value + ontarioHealthPremium.value;
   return federal + ontario;
 });
 
@@ -657,6 +755,11 @@ const maritalStatusOptions = [
   { label: "Single", value: "single" },
   { label: "Married / Common-Law", value: "married" },
 ];
+
+const employmentTypeOptions = [
+  { label: "Self-Employed (EI exempt)", value: "self-employed" },
+  { label: "Not Self-Employed (EI applies)", value: "employee" },
+];
 </script>
 
 <template>
@@ -772,6 +875,19 @@ const maritalStatusOptions = [
                   >Children Under 7</label
                 >
                 <InputNumber v-model="childrenUnder7" :min="0" :max="numberOfChildren" fluid />
+              </div>
+              <div>
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  >Employment Type (EI)</label
+                >
+                <Select
+                  v-model="employmentType"
+                  :options="employmentTypeOptions"
+                  option-label="label"
+                  option-value="value"
+                  fluid
+                />
               </div>
             </div>
           </template>
@@ -1415,11 +1531,31 @@ const maritalStatusOptions = [
                   >${{ fmt(ontarioTax - ontarioCredits) }}</span
                 >
               </div>
+              <div v-if="ontarioSurtax > 0" class="flex justify-between pl-4 text-xs text-surface-500">
+                <span>• Ontario Surtax</span>
+                <span>${{ fmt(ontarioSurtax) }}</span>
+              </div>
+              <div v-if="ontarioHealthPremium > 0" class="flex justify-between">
+                <span class="text-surface-700">Ontario Health Premium</span>
+                <span class="font-semibold text-surface-900"
+                  >${{ fmt(ontarioHealthPremium) }}</span
+                >
+              </div>
               <div class="flex justify-between">
                 <span class="text-surface-700">CPP Contributions</span>
                 <span class="font-semibold text-surface-900"
                   >${{ fmt(cppContributions.total) }}</span
                 >
+              </div>
+              <div v-if="cpp2Contributions.total > 0" class="flex justify-between">
+                <span class="text-surface-700">CPP2 Contributions</span>
+                <span class="font-semibold text-surface-900"
+                  >${{ fmt(cpp2Contributions.total) }}</span
+                >
+              </div>
+              <div v-if="employmentType === 'employee'" class="flex justify-between">
+                <span class="text-surface-700">EI Premium</span>
+                <span class="font-semibold text-surface-900">${{ fmt(eiPremium) }}</span>
               </div>
 
               <Divider class="my-1" />
