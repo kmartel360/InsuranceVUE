@@ -36,7 +36,10 @@ from decimal import Decimal
 from datetime import date, datetime
 from typing import Dict, List, Optional, Tuple
 
-from models import db, PolicyTerm, PolicyTransaction, BillingLedger, StatementItem, AutoPolicy, HomePolicy
+from models import (
+    db, PolicyTerm, PolicyTransaction, BillingLedger, StatementItem, AutoPolicy, HomePolicy,
+    CommissionCompanyAgreement,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -208,6 +211,15 @@ class PolicyEventHandler:
                 except Exception:
                     commission_rate = None
 
+        resolved_agreement_id = event_data.get('commission_agreement_id') or policy.commission_agreement_id
+        if commission_rate is None and resolved_agreement_id:
+            # Callers (e.g. PolicyActionDialog) only send commission_agreement_id, never
+            # a rate — derive the displayed rate from the actual agreement so it's never
+            # NULL/stale relative to what the commission calculator below applies.
+            _agreement = CommissionCompanyAgreement.query.get(resolved_agreement_id)
+            if _agreement:
+                commission_rate = _agreement.commission_rate
+
         # 6. Preserve explicitly-provided actual_commission.
         actual_commission = event_data.get('actual_commission')
         if actual_commission is not None:
@@ -256,9 +268,7 @@ class PolicyEventHandler:
             insurance_company_id=(
                 event_data.get('insurance_company_id') or policy.insurance_company_id
             ),
-            commission_agreement_id=(
-                event_data.get('commission_agreement_id') or policy.commission_agreement_id
-            ),
+            commission_agreement_id=resolved_agreement_id,
             branch_id=event_data.get('branch_id') or policy.branch_id,
             writing_user_id=event_data.get('writing_user_id') or policy.writing_user_id,
             notes=event_data.get('notes'),

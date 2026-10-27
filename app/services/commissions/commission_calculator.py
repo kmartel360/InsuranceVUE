@@ -209,6 +209,9 @@ class CommissionCalculator:
             # 6. Denormalise agent amount onto the transaction
             transaction.actual_commission = split['user_amount']
             transaction.gross_commission = total_commission
+            # This is the one place the real rate is resolved — keep the displayed
+            # column in sync so it can never drift from what was actually applied.
+            transaction.commission_rate = commission_rate
             transaction.processed_by_user_id = user_id
             if transaction.status == 'pending':
                 transaction.status = 'confirmed'
