@@ -3721,57 +3721,6 @@ class StatementItem(db.Model):
         }
 
 
-# ─── Prospect ─────────────────────────────────────────────────────────────────
-
-class ClientQuote(db.Model):
-    """Quote/X-date data attached directly to a client record."""
-    __tablename__ = 'client_quotes'
-
-    id = db.Column(db.Integer, primary_key=True)
-    client_customer_code = db.Column(
-        db.String(6),
-        db.ForeignKey('account.customer_code', ondelete='CASCADE'),
-        nullable=False,
-        index=True,
-    )
-    lob = db.Column(db.String(32), nullable=False)
-    x_date = db.Column(db.Date, nullable=True, index=True)
-    current_insurer = db.Column(db.String(128), nullable=True)
-    current_premium = db.Column(db.Numeric(12, 2), nullable=True)
-    quoted_premium = db.Column(db.Numeric(12, 2), nullable=True)
-    quote_date = db.Column(db.Date, nullable=True)
-    quote_valid_until = db.Column(db.Date, nullable=True)
-    status = db.Column(db.String(32), nullable=False, default='draft')
-    notes = db.Column(db.Text, nullable=True)
-    lob_data = db.Column(db.JSON, nullable=True, default=dict)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-    client = db.relationship(
-        'Account',
-        backref=db.backref('quotes', cascade='all, delete-orphan', passive_deletes=True),
-        passive_deletes=True,
-    )
-
-    def to_dict(self):
-        return {
-            'id': self.id,
-            'client_customer_code': self.client_customer_code,
-            'lob': self.lob,
-            'x_date': self.x_date.isoformat() if self.x_date else None,
-            'current_insurer': self.current_insurer,
-            'current_premium': float(self.current_premium) if self.current_premium else None,
-            'quoted_premium': float(self.quoted_premium) if self.quoted_premium else None,
-            'quote_date': self.quote_date.isoformat() if self.quote_date else None,
-            'quote_valid_until': self.quote_valid_until.isoformat() if self.quote_valid_until else None,
-            'status': self.status,
-            'notes': self.notes,
-            'lob_data': self.lob_data or {},
-            'created_at': self.created_at.isoformat() if self.created_at else None,
-            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
-        }
-
-
 # ─────────────────────────────────────────────────────────────────────────────
 # Marketing Module
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3856,7 +3805,8 @@ class MarketingAutomation(db.Model):
     #   renewal_reminder:  {"days_before": 90}
     #   win_back:          {"inactive_days": 365}
     #   birthday:          {"days_before": 0}
-    #   prospect_x_date:   {"days_before": 30, "lob": "home"}  (lob optional; fires on ClientQuote x_date)
+    #   prospect_x_date:   {"days_before": 30, "lob": "home"}  (lob optional substring match;
+    #                       fires on an unissued PolicyTerm's start_date for a prospect)
     config            = db.Column(db.JSON, nullable=False, default=dict)
     email_template_id = db.Column(db.Integer, db.ForeignKey('email_template.id',       ondelete='SET NULL'), nullable=True)
     segment_id        = db.Column(db.Integer, db.ForeignKey('marketing_segment.id',    ondelete='SET NULL'), nullable=True)

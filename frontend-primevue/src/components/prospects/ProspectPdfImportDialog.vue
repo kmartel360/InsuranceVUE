@@ -246,6 +246,8 @@ import DatePicker from "primevue/datepicker";
 import { useToast } from "primevue/usetoast";
 import { api } from "@/services/api";
 import { prospectsApi } from "@/services/prospectsApi";
+import { policiesApi } from "@/services/policiesApi";
+import { commissionsApi } from "@/services/commissionsApi";
 
 const emit = defineEmits<{ "update:modelValue": [val: boolean] }>();
 const props = defineProps<{ modelValue: boolean }>();
@@ -428,22 +430,22 @@ async function create() {
       source: null,
     });
 
-    // 2. Create auto quote
-    await prospectsApi.createQuote(prospect.id, {
-      lob: "auto",
-      x_date: xDateObj.value ? xDateObj.value.toISOString().slice(0, 10) : null,
-      current_insurer: quote.value.current_insurer,
-      current_premium: quote.value.current_premium,
-      quoted_premium: quote.value.quoted_premium,
-      quote_date: null,
-      quote_valid_until: null,
-      status: "draft",
-      notes: quote.value.quoted_carrier ? `Quoted by ${quote.value.quoted_carrier}` : null,
-      lob_data: {
-        vehicles: vehicles.value,
-        drivers: drivers.value,
-        quoted_carrier: quote.value.quoted_carrier,
-      },
+    // 2. Create auto quote (unissued PolicyTerm — start_date acts as the x-date)
+    const lobs = await commissionsApi.getLinesOfBusiness();
+    const autoLob = lobs.find((l) => l.name.toLowerCase().includes("auto"));
+    const notesParts = [
+      quote.value.current_insurer ? `Current insurer: ${quote.value.current_insurer}` : null,
+      quote.value.current_premium != null ? `Current premium: $${quote.value.current_premium}` : null,
+      quote.value.quoted_carrier ? `Quoted by ${quote.value.quoted_carrier}` : null,
+    ].filter(Boolean);
+
+    await policiesApi.create({
+      client_customer_code: prospect.customer_code,
+      policy_number: `QUOTE-${prospect.customer_code}`,
+      line_of_business_id: autoLob?.id ?? null,
+      start_date: xDateObj.value ? xDateObj.value.toISOString().slice(0, 10) : null,
+      premium: quote.value.quoted_premium,
+      notes: notesParts.length ? notesParts.join(" | ") : null,
     });
 
     toast.add({

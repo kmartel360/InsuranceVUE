@@ -54,13 +54,14 @@ from flask import Blueprint, jsonify, request
 from app.extensions import db
 from app.utils.audit import get_operator
 from app.utils.email_renderer import render_email_template
+import models
 from models import (
     AccountMember,
     AccountMemberLink,
     Client,
-    ClientQuote,
     DocumentTemplate,
     EmailTemplate,
+    LineOfBusiness,
     MarketingAutomation,
     MarketingAutomationLog,
     MarketingCampaign,
@@ -834,28 +835,33 @@ def run_daily_automations_core() -> dict:
                         db.session.commit()
 
         elif auto.trigger_type == 'prospect_x_date':
-            # Fire N days before a ClientQuote's X-date (policy renewal date) for prospects.
-            # Config: {"days_before": 30, "lob": "home"}  (lob is optional)
+            # Fire N days before a prospect's quoted PolicyTerm start_date (the x-date —
+            # the date their current/competitor policy expires and our quote would take
+            # effect). Config: {"days_before": 30, "lob": "home"}  (lob is an optional
+            # substring match against the LineOfBusiness name)
             days_before = int((auto.config or {}).get('days_before', 30))
             lob_filter  = (auto.config or {}).get('lob')  # None = all LOBs
 
             target_date = today + timedelta(days=days_before)
 
-            cq_query = (
-                ClientQuote.query
-                .join(Client, ClientQuote.client_customer_code == Client.customer_code)
+            quote_query = (
+                PolicyTerm.query
+                .join(Client, PolicyTerm.client_customer_code == Client.customer_code)
                 .filter(
-                    ClientQuote.x_date == target_date,
+                    PolicyTerm.issued_at.is_(None),
+                    PolicyTerm.start_date == target_date,
                     Client.is_prospect == True,   # noqa: E712
                     Client.do_not_solicit == False,   # noqa: E712
                     Client.lifecycle_status.notin_(['won', 'lost']),
                 )
             )
             if lob_filter:
-                cq_query = cq_query.filter(ClientQuote.lob == lob_filter)
+                quote_query = quote_query.join(LineOfBusiness, PolicyTerm.line_of_business_id == LineOfBusiness.id).filter(
+                    LineOfBusiness.name.ilike(f'%{lob_filter}%')
+                )
 
-            for cq in cq_query.all():
-                prospect = cq.client
+            for quote in quote_query.all():
+                prospect = models.Account.query.get(quote.client_customer_code)
                 if not prospect:
                     continue
                 emails = _get_client_emails(prospect)
@@ -876,11 +882,9 @@ def run_daily_automations_core() -> dict:
                     continue
 
                 ctx_extra = {
-                    'x_date':           cq.x_date.isoformat() if cq.x_date else '',
-                    'lob':              cq.lob or '',
-                    'current_insurer':  cq.current_insurer or '',
-                    'current_premium':  str(cq.current_premium or ''),
-                    'quoted_premium':   str(cq.quoted_premium or ''),
+                    'x_date':           quote.start_date.isoformat() if quote.start_date else '',
+                    'lob':              quote.line_of_business_rel.name if quote.line_of_business_rel else '',
+                    'quoted_premium':   str(quote.premium or ''),
                     'days_before':      str(days_before),
                 }
                 rendered_body = render_email_template(template.body, client=prospect)

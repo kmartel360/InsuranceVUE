@@ -1,44 +1,26 @@
 import { api } from "@/services/api";
+import type { Policy } from "@/services/accountsApi";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type ProspectStatus = "new" | "contacted" | "quoted" | "won" | "lost";
 export type ProspectSource = "referral" | "cold_call" | "web" | "walk_in" | "other";
 export type CustomerType = "personal" | "commercial";
-export type QuoteLob = "home" | "auto" | "commercial" | "life" | "other";
-export type QuoteStatus = "draft" | "presented" | "accepted" | "declined" | "expired";
 
-export interface ProspectQuote {
-  id: number;
-  prospect_id: string;
-  lob: QuoteLob;
-  x_date: string | null;
-  current_insurer: string | null;
-  current_premium: number | null;
-  quoted_premium: number | null;
-  quote_date: string | null;
-  quote_valid_until: string | null;
-  status: QuoteStatus;
-  notes: string | null;
-  /** LOB-specific rating fields (home/auto details) */
-  lob_data: Record<string, unknown>;
-  created_at: string;
-  updated_at: string;
-}
+/**
+ * A prospect "quote" is just a regular Policy (PolicyTerm) row that hasn't been
+ * issued yet (`issued_at === null`). Quotes are created/edited/issued through the
+ * same generic Policy endpoints used everywhere else — see NewPolicyDialog.vue /
+ * EditQuoteDialog.vue / IssueQuoteDialog.vue (the same components the Account
+ * Detail page's Quotes tab uses).
+ */
+export type ProspectQuote = Policy;
 
-export type ProspectQuoteInput = Omit<
-  ProspectQuote,
-  "id" | "prospect_id" | "created_at" | "updated_at"
->;
-
-/** Flat record returned by GET /prospects/x-dates */
-export interface XDateRecord extends ProspectQuote {
-  /** Next upcoming annual occurrence of the stored x_date */
-  x_date: string;
-  /** The raw x_date as stored on the quote (may be a prior year) */
-  original_x_date: string | null;
-  days_remaining: number | null;
-  /** True when x_date is in the past (within the 14-day grace window) */
+/** Flat record returned by GET /prospects/x-dates — a quote plus x-date metadata. */
+export interface XDateRecord extends Policy {
+  /** Days between today and start_date (the x-date); negative = overdue */
+  days_remaining: number;
+  /** True when start_date is in the past (within the 14-day grace window) */
   overdue: boolean;
   prospect: {
     id: string;
@@ -74,7 +56,7 @@ export interface Prospect {
   lifecycle_status: string | null;
   prospect_stage: string | null;
   is_prospect: boolean;
-  /** Derived from this prospect's quotes' LOBs — not independently editable. */
+  /** Derived from this prospect's open quotes' LOBs — not independently editable. */
   lines_of_business_interest: string[];
   estimated_annual_premium: number | null;
   do_not_solicit: boolean;
@@ -82,6 +64,7 @@ export interface Prospect {
   follow_up_date: string | null;
   created_at: string;
   updated_at: string;
+  /** Open (unissued) quotes for this prospect. */
   quotes: ProspectQuote[];
 }
 
@@ -169,37 +152,6 @@ export const prospectsApi = {
       .then((r) => r.data);
   },
 
-  // ── Quotes ────────────────────────────────────────────────────────────────
-
-  listQuotes(prospectId: string): Promise<ProspectQuote[]> {
-    return api
-      .get<{ success: boolean; data: ProspectQuote[] }>(`/prospects/${prospectId}/quotes`)
-      .then((r) => r.data.data);
-  },
-
-  createQuote(prospectId: string, data: ProspectQuoteInput): Promise<ProspectQuote> {
-    return api
-      .post<{ success: boolean; data: ProspectQuote }>(`/prospects/${prospectId}/quotes`, data)
-      .then((r) => r.data.data);
-  },
-
-  updateQuote(
-    prospectId: string,
-    quoteId: number,
-    data: Partial<ProspectQuoteInput>,
-  ): Promise<ProspectQuote> {
-    return api
-      .put<{ success: boolean; data: ProspectQuote }>(
-        `/prospects/${prospectId}/quotes/${quoteId}`,
-        data,
-      )
-      .then((r) => r.data.data);
-  },
-
-  deleteQuote(prospectId: string, quoteId: number): Promise<void> {
-    return api.delete(`/prospects/${prospectId}/quotes/${quoteId}`).then(() => undefined);
-  },
-
   // ── X-Dates ───────────────────────────────────────────────────────────────
 
   listXDates(
@@ -211,19 +163,21 @@ export const prospectsApi = {
   },
 
   /**
-   * Append a "Email sent" note to the prospect and optionally advance the quote x_date.
+   * Append an "Email sent" note to the prospect and optionally push a quote's x-date
+   * (its start_date + expiry_date, preserving the term length) out by a year.
    * Call this after opening the mail client — it does NOT send the email itself.
    */
   logEmail(
     prospectId: string,
-    opts: { subject?: string; quoteId?: number; reXDate?: boolean },
+    opts: { subject?: string; policyId?: number; advanceXDate?: boolean },
   ): Promise<{ notes: string }> {
     return api
       .post<{ success: boolean; notes: string }>(`/prospects/${prospectId}/log-email`, {
         subject: opts.subject,
-        quote_id: opts.quoteId,
-        re_xdate: opts.reXDate ?? false,
+        policy_id: opts.policyId,
+        advance_x_date: opts.advanceXDate ?? false,
       })
       .then((r) => r.data);
   },
 };
+

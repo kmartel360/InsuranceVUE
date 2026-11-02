@@ -176,14 +176,10 @@
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
               >Line of Business <span class="text-surface-400 font-normal">(optional)</span></label
             >
-            <Select
+            <InputText
               v-model="form.config_lob"
-              :options="lobOptions"
-              option-label="label"
-              option-value="value"
               class="w-full"
-              placeholder="All"
-              show-clear
+              placeholder="e.g. Home, Auto — matches any LOB name containing this text"
             />
           </div>
         </div>
@@ -269,14 +265,6 @@ const triggerOptions = [
   { label: "Birthday", value: "birthday" },
   { label: "Prospect Follow-up (Before X-Date)", value: "prospect_x_date" },
   { label: "Custom", value: "custom" },
-];
-
-const lobOptions = [
-  { label: "Home", value: "home" },
-  { label: "Auto", value: "auto" },
-  { label: "Commercial", value: "commercial" },
-  { label: "Life", value: "life" },
-  { label: "Other", value: "other" },
 ];
 
 function triggerLabel(t: string) {

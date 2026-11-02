@@ -141,7 +141,6 @@ class AccountSchema(ma.SQLAlchemySchema):
     # renewal chain) relationship after the Policy/PolicyTerm rename.
     policies = fields.Nested('PolicySchema', many=True, dump_only=True, attribute='policy_terms')
     account_members = fields.Nested('AccountMemberSchema', many=True, dump_only=True)
-    quotes = fields.Nested('ClientQuoteSchema', many=True, dump_only=True)
     
     # Calculated fields - only computed when requested
     total_premium = fields.Method('calculate_total_premium', dump_only=True)
@@ -1652,32 +1651,6 @@ class InsurerStatementSchema(ma.SQLAlchemySchema):
 
     # Nested items (dump only — items are created separately)
     items = fields.Nested(StatementItemSchema, many=True, dump_only=True)
-
-
-# ============================================================================
-# CLIENT QUOTE / PROSPECT SCHEMA
-# ============================================================================
-
-class ClientQuoteSchema(ma.SQLAlchemySchema):
-    """Schema for ClientQuote model."""
-    class Meta:
-        model = models.ClientQuote
-        load_instance = True
-
-    id = ma.auto_field(dump_only=True)
-    client_customer_code = ma.auto_field(required=True, validate=validate.Length(equal=6))
-    lob = ma.auto_field(required=True, validate=validate.OneOf(['home', 'auto', 'commercial', 'life', 'other']))
-    x_date = ma.auto_field()
-    current_insurer = ma.auto_field(validate=validate.Length(max=128))
-    current_premium = ma.auto_field()
-    quoted_premium = ma.auto_field()
-    quote_date = ma.auto_field()
-    quote_valid_until = ma.auto_field()
-    status = ma.auto_field(validate=validate.OneOf(['draft', 'presented', 'accepted', 'declined', 'expired']))
-    notes = ma.auto_field()
-    lob_data = fields.Raw()
-    created_at = ma.auto_field(dump_only=True)
-    updated_at = ma.auto_field(dump_only=True)
 
 
 # ============================================================================

@@ -151,6 +151,62 @@
       </Card>
     </template>
 
+    <!-- ── Upcoming X-Dates ──────────────────────────────────────────────────── -->
+    <template v-else-if="cardId === 'upcoming-xdates'">
+      <Card class="dashboard-card">
+        <template #title>
+          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+            >Upcoming X-Dates</span
+          >
+          <span class="text-xs text-surface-400 font-normal ml-2">next 45 days</span>
+        </template>
+        <template #content>
+          <PageLoadState
+            :loading="ctx.loadingUpcomingXDates"
+            :error="ctx.upcomingXDatesError"
+            :on-retry="ctx.loadUpcomingXDates"
+          >
+            <div
+              v-if="ctx.upcomingXDates.length === 0"
+              class="text-sm text-surface-500 py-4 text-center"
+            >
+              No x-dates in the next 45 days
+            </div>
+            <div v-else class="space-y-2">
+              <div
+                v-for="p in ctx.upcomingXDates"
+                :key="p.id"
+                class="flex items-center justify-between gap-2 py-1.5 border-b border-surface-100 last:border-0"
+              >
+                <div class="min-w-0">
+                  <RouterLink
+                    :to="`/accounts/${p.prospect.id}`"
+                    class="text-sm font-semibold text-primary hover:underline truncate block"
+                  >
+                    {{ p.prospect.display_name }}
+                  </RouterLink>
+                  <p class="text-xs text-surface-500 m-0">
+                    {{ p.line_of_business || "—" }}
+                  </p>
+                </div>
+                <div class="text-right shrink-0">
+                  <p class="text-xs m-0" :class="p.overdue ? 'text-red-600 font-semibold' : 'text-surface-500'">
+                    {{ ctx.formatDate(p.start_date) }}
+                  </p>
+                  <p class="text-[10px] text-surface-400 m-0">
+                    {{ p.days_remaining != null ? `${p.days_remaining}d` : "—" }}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <RouterLink to="/prospects?tab=x-dates" class="text-xs text-primary hover:underline mt-3 block">
+              View all x-dates →
+            </RouterLink>
+          </PageLoadState>
+        </template>
+      </Card>
+    </template>
+
     <!-- ── Recently Viewed Clients ──────────────────────────────────────────── -->
     <template v-else-if="cardId === 'recent-clients'">
       <Card class="dashboard-card">
@@ -749,6 +805,7 @@ import type {
 } from "@/services/dashboardApi";
 import type { ApexOptions } from "apexcharts";
 import type { RecentClientRecord } from "@/utils/recentClients";
+import type { XDateRecord } from "@/services/prospectsApi";
 
 defineProps<{ cardId: string; fixedHeight?: boolean }>();
 
@@ -758,6 +815,7 @@ interface DashboardContext {
   recentClients: RecentClientRecord[];
   newClients: DashClient[];
   upcomingRenewals: DashPolicy[];
+  upcomingXDates: XDateRecord[];
   openActivities: DashActivity[];
   overdueActivities: DashActivity[];
   lobBreakdown: LobBreakdownItem[];
@@ -773,6 +831,7 @@ interface DashboardContext {
   cardStatsError: string | null;
   monthStatsError: string | null;
   upcomingRenewalsError: string | null;
+  upcomingXDatesError: string | null;
   newClientsError: string | null;
   openActivitiesError: string | null;
   overdueActivitiesError: string | null;
@@ -799,6 +858,7 @@ interface DashboardContext {
   sparklineOptions: ApexOptions;
   sparklineSeries: Array<{ name: string; data: number[] }>;
   loadingUpcomingRenewals: boolean;
+  loadingUpcomingXDates: boolean;
   loadingNewClients: boolean;
   loadingOpenActivities: boolean;
   loadingOverdueActivities: boolean;
@@ -818,6 +878,7 @@ interface DashboardContext {
   loadCoreStats: () => Promise<void>;
   loadNewClients: () => Promise<void>;
   loadUpcomingRenewals: () => Promise<void>;
+  loadUpcomingXDates: () => Promise<void>;
   loadOpenActivities: () => Promise<void>;
   loadOverdueActivities: () => Promise<void>;
   loadPolicySummary: () => Promise<void>;

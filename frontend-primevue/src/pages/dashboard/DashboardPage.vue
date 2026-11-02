@@ -259,6 +259,7 @@ import {
   type RenewalPipelineSummary,
   type CommissionTrendPoint,
 } from "@/services/dashboardApi";
+import { prospectsApi, type XDateRecord } from "@/services/prospectsApi";
 
 // ─── Card definitions ─────────────────────────────────────────────────────────
 interface CardDef {
@@ -285,6 +286,12 @@ const allCardDefs: CardDef[] = [
     id: "upcoming-renewals",
     title: "Upcoming Renewals",
     description: "Policies expiring in the next 60 days",
+    colSpan: "col-span-12 md:col-span-6",
+  },
+  {
+    id: "upcoming-xdates",
+    title: "Upcoming X-Dates",
+    description: "Prospect quotes expiring in the next 45 days",
     colSpan: "col-span-12 md:col-span-6",
   },
   {
@@ -373,6 +380,7 @@ function loadLayoutV3(): LayoutV3 {
       { id: "ytd-earnings", colSpan: 1 },
       { id: "monthly-perf", colSpan: 1 },
       { id: "upcoming-renewals", colSpan: 1 },
+      { id: "upcoming-xdates", colSpan: 1 },
       { id: "book-of-business", colSpan: 1 },
       { id: "lob-breakdown", colSpan: 1 },
       { id: "overdue-activities", colSpan: 1 },
@@ -592,6 +600,7 @@ const monthStats = ref<MonthStats | null>(null);
 const recentClients = ref<RecentClientRecord[]>(getRecentClients());
 const newClients = ref<DashClient[]>([]);
 const upcomingRenewals = ref<DashPolicy[]>([]);
+const upcomingXDates = ref<XDateRecord[]>([]);
 const openActivities = ref<DashActivity[]>([]);
 const overdueActivities = ref<DashActivity[]>([]);
 const lobBreakdown = ref<LobBreakdownItem[]>([]);
@@ -608,6 +617,7 @@ const commissionTrend = ref<CommissionTrendPoint[]>([]);
 const cardStatsError = ref<string | null>(null);
 const monthStatsError = ref<string | null>(null);
 const upcomingRenewalsError = ref<string | null>(null);
+const upcomingXDatesError = ref<string | null>(null);
 const newClientsError = ref<string | null>(null);
 const openActivitiesError = ref<string | null>(null);
 const overdueActivitiesError = ref<string | null>(null);
@@ -616,6 +626,7 @@ const ytdError = ref<string | null>(null);
 const renewalPipelineError = ref<string | null>(null);
 
 const loadingUpcomingRenewals = ref(false);
+const loadingUpcomingXDates = ref(false);
 const loadingNewClients = ref(false);
 const loadingOpenActivities = ref(false);
 const loadingOverdueActivities = ref(false);
@@ -847,6 +858,7 @@ provide(
     recentClients,
     newClients,
     upcomingRenewals,
+    upcomingXDates,
     openActivities,
     overdueActivities,
     lobBreakdown,
@@ -858,6 +870,7 @@ provide(
     cardStatsError,
     monthStatsError,
     upcomingRenewalsError,
+    upcomingXDatesError,
     newClientsError,
     openActivitiesError,
     overdueActivitiesError,
@@ -870,6 +883,7 @@ provide(
     sparklineOptions,
     sparklineSeries,
     loadingUpcomingRenewals,
+    loadingUpcomingXDates,
     loadingNewClients,
     loadingOpenActivities,
     loadingOverdueActivities,
@@ -885,6 +899,7 @@ provide(
     loadCoreStats,
     loadNewClients,
     loadUpcomingRenewals,
+    loadUpcomingXDates,
     loadOpenActivities,
     loadOverdueActivities,
     loadPolicySummary,
@@ -918,6 +933,7 @@ async function loadDashboard() {
   void Promise.all([
     loadNewClients(),
     loadUpcomingRenewals(),
+    loadUpcomingXDates(),
     loadOpenActivities(),
     loadOverdueActivities(),
     loadPolicySummary(),
@@ -947,6 +963,18 @@ async function loadUpcomingRenewals() {
     request: () => dashboardApi.getUpcomingRenewals(60, 10),
     onSuccess: (data) => {
       upcomingRenewals.value = data;
+    },
+  });
+}
+
+async function loadUpcomingXDates() {
+  await loadWithState({
+    loading: loadingUpcomingXDates,
+    error: upcomingXDatesError,
+    message: "Unable to load upcoming x-dates.",
+    request: () => prospectsApi.listXDates({ days: 45 }),
+    onSuccess: (data) => {
+      upcomingXDates.value = data.slice(0, 10);
     },
   });
 }

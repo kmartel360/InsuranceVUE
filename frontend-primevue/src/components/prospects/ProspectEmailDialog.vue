@@ -47,8 +47,7 @@
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
           Body
           <span class="text-xs text-surface-400 font-normal normal-case tracking-normal ml-2">
-            Variables: {name} {first_name} {x_date} {current_insurer} {quoted_premium} {lob}
-            {days_remaining}
+            Variables: {name} {first_name} {x_date} {quoted_premium} {lob} {days_remaining}
           </span>
         </label>
         <Textarea
@@ -72,7 +71,7 @@
             year.
           </p>
         </div>
-        <ToggleSwitch v-model="reXDate" />
+        <ToggleSwitch v-model="advanceXDate" />
       </div>
     </div>
 
@@ -127,7 +126,7 @@ watch(
 watch(visible, (v) => emit("update:modelValue", v));
 
 const sending = ref(false);
-const reXDate = ref(true);
+const advanceXDate = ref(true);
 const form = ref({ to: "", subject: "", body: "" });
 const templates = ref<EmailTemplate[]>([]);
 const loadingTemplates = ref(false);
@@ -136,7 +135,7 @@ const selectedTemplateKey = ref<string | null>(null);
 // ── Next-year x_date for the toggle label ───────────────────────────────────
 
 const nextYearXDate = computed(() => {
-  const xd = props.record.x_date;
+  const xd = props.record.start_date;
   if (!xd) return "—";
   const d = new Date(xd);
   return `${d.getFullYear() + 1}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -156,20 +155,17 @@ const templateOptions = computed(() =>
 function buildContext() {
   const r = props.record;
   const p = r.prospect;
-  const qp =
-    r.quoted_premium != null
-      ? ` at $${Number(r.quoted_premium).toLocaleString("en-CA", { minimumFractionDigits: 2 })}`
-      : "";
+  const premium = r.premium != null ? Number(r.premium) : null;
+  const qp = premium != null ? ` at $${premium.toLocaleString("en-CA", { minimumFractionDigits: 2 })}` : "";
   return {
     name: p.display_name ?? "",
     first_name: (p as unknown as { first_name?: string }).first_name ?? p.display_name ?? "",
     last_name: (p as unknown as { last_name?: string }).last_name ?? "",
-    x_date: r.x_date ?? "",
+    x_date: r.start_date ?? "",
     days_remaining: String(r.days_remaining ?? ""),
-    current_insurer: r.current_insurer ?? "your current insurer",
-    quoted_premium: r.quoted_premium != null ? `$${Number(r.quoted_premium).toFixed(2)}` : "",
+    quoted_premium: premium != null ? `$${premium.toFixed(2)}` : "",
     quoted_premium_line: qp,
-    lob: r.lob?.toUpperCase() ?? "",
+    lob: r.line_of_business?.toUpperCase() ?? "",
     broker_name: "", // User fills this in the template
   };
 }
@@ -191,7 +187,7 @@ watch(visible, async (open) => {
   const emails = props.record.prospect.emails ?? [];
   form.value.to = (emails[0] as { email?: string })?.email ?? "";
   // Default subject
-  form.value.subject = `Your ${props.record.lob.toUpperCase()} renewal — ${props.record.x_date}`;
+  form.value.subject = `Your ${(props.record.line_of_business ?? "policy").toUpperCase()} renewal — ${props.record.start_date}`;
   form.value.body = "";
 
   // Load templates sorted: prospect_xdate first, then the rest
@@ -241,7 +237,7 @@ function onTemplateChange() {
 function reset() {
   selectedTemplateKey.value = null;
   form.value = { to: "", subject: "", body: "" };
-  reXDate.value = true;
+  advanceXDate.value = true;
 }
 
 // ── Copy body ───────────────────────────────────────────────────────────────
@@ -269,17 +265,17 @@ async function send() {
     // 1. Open local mail client
     await openMailto(form.value.to, form.value.subject, form.value.body);
 
-    // 2. Log the email send on the prospect (note + optional re-x-date)
+    // 2. Log the email send on the prospect (note + optional advance-x-date)
     await prospectsApi.logEmail(props.record.prospect.id, {
       subject: form.value.subject,
-      quoteId: props.record.id,
-      reXDate: reXDate.value,
+      policyId: props.record.id,
+      advanceXDate: advanceXDate.value,
     });
 
     toast.add({
       severity: "success",
       summary: "Email opened",
-      detail: reXDate.value
+      detail: advanceXDate.value
         ? `Mail app opened and X-date advanced to ${nextYearXDate.value}`
         : "Mail app opened and note recorded",
       life: 4000,

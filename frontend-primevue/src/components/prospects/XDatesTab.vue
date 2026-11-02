@@ -1,15 +1,5 @@
 <template>
-  <div class="space-y-5">
-    <!-- Header -->
-    <div class="flex items-start justify-between gap-4">
-      <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">X-Dates</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Current policy expiry dates — shows upcoming renewals + 14-day overdue window
-        </p>
-      </div>
-    </div>
-
+  <div class="space-y-4">
     <!-- Filters -->
     <div class="flex flex-wrap items-center gap-3">
       <Select
@@ -21,14 +11,10 @@
         size="small"
         @change="load"
       />
-      <Select
+      <InputText
         v-model="filterLob"
-        :options="lobOptions"
-        option-label="label"
-        option-value="value"
-        placeholder="All LOBs"
-        show-clear
-        class="w-44"
+        placeholder="Filter by LOB…"
+        class="w-48"
         size="small"
         @change="load"
       />
@@ -60,7 +46,7 @@
 
       <!-- Days remaining badge -->
       <Column header="Expires" style="width: 110px">
-        <template #body="{ data: r }">
+        <template #body="{ data: r }: { data: XDateRecord }">
           <span
             class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full"
             :class="urgencyClass(r.days_remaining, r.overdue)"
@@ -72,13 +58,13 @@
       </Column>
 
       <Column header="X-Date" style="width: 110px">
-        <template #body="{ data: r }">
-          <span class="text-sm text-surface-700">{{ r.x_date }}</span>
+        <template #body="{ data: r }: { data: XDateRecord }">
+          <span class="text-sm text-surface-700">{{ r.start_date }}</span>
         </template>
       </Column>
 
       <Column header="Prospect" style="min-width: 160px">
-        <template #body="{ data: r }">
+        <template #body="{ data: r }: { data: XDateRecord }">
           <RouterLink
             :to="`/accounts/${r.prospect.id}`"
             class="text-sm font-semibold text-primary hover:underline"
@@ -95,46 +81,38 @@
         </template>
       </Column>
 
-      <Column header="LOB" style="width: 90px">
-        <template #body="{ data: r }">
-          <Tag :value="r.lob.toUpperCase()" severity="secondary" class="!text-[10px] !py-0" />
-        </template>
-      </Column>
-
-      <Column header="Current Insurer" style="min-width: 140px">
-        <template #body="{ data: r }">
-          <span class="text-sm text-surface-700">{{ r.current_insurer ?? "—" }}</span>
-        </template>
-      </Column>
-
-      <Column header="Current" style="width: 110px">
-        <template #body="{ data: r }">
-          <span class="text-sm text-surface-700">
-            {{ r.current_premium != null ? `$${Number(r.current_premium).toFixed(2)}` : "—" }}
-          </span>
-        </template>
-      </Column>
-
-      <Column header="Quoted" style="width: 110px">
-        <template #body="{ data: r }">
-          <span class="text-sm font-semibold text-primary">
-            {{ r.quoted_premium != null ? `$${Number(r.quoted_premium).toFixed(2)}` : "—" }}
-          </span>
-        </template>
-      </Column>
-
-      <Column header="Status" style="width: 100px">
-        <template #body="{ data: r }">
+      <Column header="LOB" style="width: 120px">
+        <template #body="{ data: r }: { data: XDateRecord }">
           <Tag
-            :value="r.status"
-            :severity="quoteStatusSeverity(r.status)"
-            class="!text-[10px] !py-0 capitalize"
+            :value="r.line_of_business ?? '—'"
+            severity="secondary"
+            class="!text-[10px] !py-0"
           />
         </template>
       </Column>
 
+      <Column header="Insurer" style="min-width: 140px">
+        <template #body="{ data: r }: { data: XDateRecord }">
+          <span class="text-sm text-surface-700">{{ r.insurance_company ?? "—" }}</span>
+        </template>
+      </Column>
+
+      <Column header="Policy #" style="min-width: 120px">
+        <template #body="{ data: r }: { data: XDateRecord }">
+          <span class="text-sm font-semibold text-surface-900">{{ r.policy_number ?? "—" }}</span>
+        </template>
+      </Column>
+
+      <Column header="Premium" style="width: 110px">
+        <template #body="{ data: r }: { data: XDateRecord }">
+          <span class="text-sm font-semibold text-primary">
+            {{ r.premium != null ? `$${Number(r.premium).toFixed(2)}` : "—" }}
+          </span>
+        </template>
+      </Column>
+
       <Column header="" style="width: 100px" body-class="text-right">
-        <template #body="{ data: r }">
+        <template #body="{ data: r }: { data: XDateRecord }">
           <div class="flex items-center justify-end gap-0.5">
             <Button
               icon="pi pi-envelope"
@@ -177,6 +155,7 @@ import { useToast } from "primevue/usetoast";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Select from "primevue/select";
+import InputText from "primevue/inputtext";
 import Button from "primevue/button";
 import Tag from "primevue/tag";
 import { prospectsApi, type XDateRecord } from "@/services/prospectsApi";
@@ -187,7 +166,7 @@ const toast = useToast();
 const records = ref<XDateRecord[]>([]);
 const loading = ref(false);
 const filterDays = ref(45);
-const filterLob = ref<string | null>(null);
+const filterLob = ref<string>("");
 const showEmailDialog = ref(false);
 const emailRecord = ref<XDateRecord | null>(null);
 
@@ -204,20 +183,12 @@ const dayOptions = [
   { label: "Next 180 days", value: 180 },
 ];
 
-const lobOptions = [
-  { label: "Home", value: "home" },
-  { label: "Auto", value: "auto" },
-  { label: "Commercial", value: "commercial" },
-  { label: "Life", value: "life" },
-  { label: "Other", value: "other" },
-];
-
 async function load() {
   loading.value = true;
   try {
     records.value = await prospectsApi.listXDates({
       days: filterDays.value,
-      ...(filterLob.value ? { lob: filterLob.value } : {}),
+      ...(filterLob.value.trim() ? { lob: filterLob.value.trim() } : {}),
     });
   } catch {
     toast.add({
@@ -232,6 +203,7 @@ async function load() {
 }
 
 onMounted(load);
+defineExpose({ load });
 
 function urgencyClass(days: number | null, overdue?: boolean): string {
   if (overdue) return "bg-red-100 text-red-700";
@@ -239,13 +211,6 @@ function urgencyClass(days: number | null, overdue?: boolean): string {
   if (days <= 14) return "bg-red-100 text-red-700";
   if (days <= 30) return "bg-orange-100 text-orange-700";
   return "bg-surface-100 text-surface-700";
-}
-
-function quoteStatusSeverity(status: string): "success" | "warn" | "danger" | "secondary" {
-  if (status === "accepted") return "success";
-  if (status === "presented") return "warn";
-  if (status === "declined" || status === "expired") return "danger";
-  return "secondary";
 }
 
 function firstEmail(emails: Array<{ email: string }>): string | null {

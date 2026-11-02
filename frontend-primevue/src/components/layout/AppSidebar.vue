@@ -49,7 +49,7 @@
               <span v-if="!collapsed" class="truncate flex-1">{{ item.label }}</span>
               <!-- X-Dates badge -->
               <span
-                v-if="!collapsed && item.to === '/prospects/x-dates' && xDateCount > 0"
+                v-if="!collapsed && item.to === '/prospects' && xDateCount > 0"
                 class="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center"
                 :class="xDateCount > 0 ? 'bg-orange-500 text-white' : 'bg-white/10 text-navy-300'"
                 >{{ xDateCount }}</span
@@ -161,7 +161,6 @@ const navItems = [
   { label: "Earnings", to: "/earnings", icon: "pi-wallet" },
   { label: "Budget & Tax", to: "/budget", icon: "pi-wallet" },
   { label: "Tax Estimator", to: "/tax-estimator", icon: "pi-calculator" },
-  { label: "X-Dates", to: "/prospects/x-dates", icon: "pi-calendar-clock" },
   { label: "Additional Interests", to: "/contacts", icon: "pi-address-book" },
   { label: "Insurers", to: "/insurance-companies", icon: "pi-building" },
   { label: "Google Contacts", to: "/google-contacts", icon: "pi-google" },

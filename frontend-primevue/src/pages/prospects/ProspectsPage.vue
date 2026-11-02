@@ -78,20 +78,28 @@
       />
     </div>
 
-    <!-- Loading -->
-    <div v-if="loading" class="flex items-center justify-center py-20">
-      <i class="pi pi-spin pi-spinner text-3xl text-surface-400" />
-    </div>
+    <!-- Tabs -->
+    <Tabs v-model:value="activeTab">
+      <TabList>
+        <Tab value="prospects"><i class="pi pi-user-plus mr-1.5" />All Prospects</Tab>
+        <Tab value="x-dates"><i class="pi pi-calendar-clock mr-1.5" />X-Dates</Tab>
+      </TabList>
+      <TabPanels>
+        <TabPanel value="prospects">
+          <!-- Loading -->
+          <div v-if="loading" class="flex items-center justify-center py-20">
+            <i class="pi pi-spin pi-spinner text-3xl text-surface-400" />
+          </div>
 
-    <!-- Empty state -->
-    <div v-else-if="prospects.length === 0" class="text-center py-20">
-      <i class="pi pi-funnel text-5xl text-surface-300 mb-4 block" />
-      <p class="text-sm font-semibold text-surface-700 m-0">No prospects found</p>
-      <p class="text-sm text-surface-400 m-0 mt-1">Adjust filters or add a new prospect</p>
-    </div>
+          <!-- Empty state -->
+          <div v-else-if="prospects.length === 0" class="text-center py-20">
+            <i class="pi pi-funnel text-5xl text-surface-300 mb-4 block" />
+            <p class="text-sm font-semibold text-surface-700 m-0">No prospects found</p>
+            <p class="text-sm text-surface-400 m-0 mt-1">Adjust filters or add a new prospect</p>
+          </div>
 
-    <!-- Table -->
-    <DataTable v-else :value="prospects" size="small" row-hover striped-rows>
+          <!-- Table -->
+          <DataTable v-else :value="prospects" size="small" row-hover striped-rows>
       <!-- Name -->
       <Column header="Name">
         <template #body="{ data }: { data: Prospect }">
@@ -144,9 +152,8 @@
             <span
               v-for="q in data.quotes"
               :key="q.id"
-              class="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded"
-              :class="quoteStatusClass(q.status)"
-              >{{ q.lob }}</span
+              class="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-surface-100 text-surface-600"
+              >{{ q.line_of_business ?? "—" }}</span
             >
           </div>
           <span v-else class="text-surface-300">—</span>
@@ -227,6 +234,13 @@
         </template>
       </Column>
     </DataTable>
+        </TabPanel>
+
+        <TabPanel value="x-dates">
+          <XDatesTab />
+        </TabPanel>
+      </TabPanels>
+    </Tabs>
 
     <!-- Convert confirm -->
     <Dialog
@@ -266,7 +280,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onActivated } from "vue";
-import { useRouter } from "vue-router";
+import { useRouter, useRoute } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import DataTable from "primevue/datatable";
@@ -276,7 +290,13 @@ import InputText from "primevue/inputtext";
 import Select from "primevue/select";
 import Tag from "primevue/tag";
 import Dialog from "primevue/dialog";
+import Tabs from "primevue/tabs";
+import TabList from "primevue/tablist";
+import Tab from "primevue/tab";
+import TabPanels from "primevue/tabpanels";
+import TabPanel from "primevue/tabpanel";
 import ProspectPdfImportDialog from "@/components/prospects/ProspectPdfImportDialog.vue";
+import XDatesTab from "@/components/prospects/XDatesTab.vue";
 import ClientFormDialog from "@/components/accounts/ClientFormDialog.vue";
 import type { Client } from "@/services/clientsApi";
 import {
@@ -287,6 +307,7 @@ import {
 } from "@/services/prospectsApi";
 
 const router = useRouter();
+const route = useRoute();
 const toast = useToast();
 const confirm = useConfirm();
 
@@ -299,6 +320,7 @@ const filterSource = ref<ProspectSource | null>(null);
 const activeStatus = ref<ProspectStatus | null>(null);
 const showPdfImport = ref(false);
 const showNewProspectDialog = ref(false);
+const activeTab = ref<"prospects" | "x-dates">(route.query.tab === "x-dates" ? "x-dates" : "prospects");
 
 function onProspectCreated(newClient: Client) {
   router.push(`/accounts/${newClient.customer_code}`);
@@ -420,11 +442,11 @@ function statusSeverity(
   return map[s] ?? "secondary";
 }
 
-/** Return the earliest upcoming x_date across all quotes, or null. */
+/** Return the earliest upcoming x-date (an open quote's start_date) across all quotes, or null. */
 function earliestXDate(p: Prospect): string | null {
   const today = new Date().toISOString().slice(0, 10);
   const dates = (p.quotes ?? [])
-    .map((q) => q.x_date)
+    .map((q) => q.start_date)
     .filter((d): d is string => !!d && d >= today)
     .sort();
   return dates[0] ?? null;
@@ -435,13 +457,6 @@ function daysUntilXDate(p: Prospect): number | null {
   if (!xd) return null;
   const ms = new Date(xd).getTime() - new Date().setHours(0, 0, 0, 0);
   return Math.round(ms / 86_400_000);
-}
-
-function quoteStatusClass(status: string): string {
-  if (status === "accepted") return "bg-emerald-100 text-emerald-700";
-  if (status === "presented") return "bg-amber-100 text-amber-700";
-  if (status === "declined" || status === "expired") return "bg-red-100 text-red-700";
-  return "bg-surface-100 text-surface-600";
 }
 
 // ─── Convert ──────────────────────────────────────────────────────────────────

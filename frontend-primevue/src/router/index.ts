@@ -72,12 +72,6 @@ const router = createRouter({
           meta: { title: "Prospects", icon: "pi-user-plus" },
         },
         {
-          path: "prospects/x-dates",
-          name: "x-dates",
-          component: () => import("@/pages/prospects/XDatesPage.vue"),
-          meta: { title: "X-Dates", icon: "pi-calendar" },
-        },
-        {
           path: "accounts/:id",
           name: "account-detail",
           component: () => import("@/pages/accounts/AccountDetailPage.vue"),
