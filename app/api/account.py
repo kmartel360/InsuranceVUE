@@ -1001,7 +1001,10 @@ def change_customer_code(old_customer_code):
 @api_bp.route('/accounts/<customer_code>/financials', methods=['GET'])
 def get_client_financials(customer_code):
     """
-    Return financial history for a client.
+    Return recorded agent financial history for an Account.
+
+    Only issued terms and confirmed/paid financial transactions contribute.
+    Missing recorded amounts are an integrity error, never a gross/zero estimate.
 
     Response:
     {
@@ -1015,17 +1018,20 @@ def get_client_financials(customer_code):
       }
     }
     """
-    from sqlalchemy import func, case, Integer
-    from decimal import Decimal
+    from app.services.policy.confirmation_service import NONFINANCIAL_TYPES
 
     # Verify client exists
     models.Account.query.filter_by(customer_code=customer_code).first_or_404()
 
     events = (
         models.PolicyTransaction.query
+        .join(models.PolicyTerm, models.PolicyTransaction.policy_id == models.PolicyTerm.id)
         .filter(
             models.PolicyTransaction.client_customer_code == customer_code,
             models.PolicyTransaction.deleted_at == None,
+            models.PolicyTerm.issued_at.isnot(None),
+            models.PolicyTransaction.status.in_(('confirmed', 'paid')),
+            models.PolicyTransaction.transaction_type.notin_(NONFINANCIAL_TYPES),
         )
         .options(
             db.joinedload(models.PolicyTransaction.line_of_business_rel),
@@ -1035,6 +1041,26 @@ def get_client_financials(customer_code):
         .order_by(models.PolicyTransaction.transaction_date.desc().nullslast())
         .all()
     )
+
+    incomplete = [
+        ev.id for ev in events
+        if ev.actual_commission is None or ev.premium is None
+    ]
+    if incomplete:
+        logger.error(
+            "Incomplete financial history for Account %s; transaction IDs: %s",
+            customer_code, incomplete,
+        )
+        return jsonify({
+            'success': False,
+            'error': 'Incomplete financial history',
+            'message': (
+                'Recorded agent commission or premium is missing for confirmed financial '
+                f'transactions: {", ".join(map(str, incomplete))}. '
+                'Correct the transaction history before viewing financial totals; '
+                'insurer gross commission is not substituted.'
+            ),
+        }), 422
 
     # ── Year-by-year aggregation ─────────────────────────────────────────────
     yearly: dict[int, dict] = {}
@@ -1046,8 +1072,8 @@ def get_client_financials(customer_code):
         if yr not in yearly:
             yearly[yr] = {'year': yr, 'new_biz_commission': 0.0, 'renewal_commission': 0.0,
                           'total_commission': 0.0, 'total_premium': 0.0}
-        comm = float(ev.actual_commission if ev.actual_commission is not None else ev.gross_commission if ev.gross_commission is not None else 0)
-        prem = float(ev.premium or 0)
+        comm = float(ev.actual_commission)
+        prem = float(ev.premium)
         yearly[yr]['total_commission'] += comm
         yearly[yr]['total_premium'] += prem
         tt = (ev.transaction_type or '').upper()
@@ -1087,8 +1113,8 @@ def get_client_financials(customer_code):
                 'last_date': None,
             }
         entry = policy_map[pnum]
-        entry['total_premium'] += float(ev.premium or 0)
-        entry['total_commission'] += float(ev.actual_commission if ev.actual_commission is not None else ev.gross_commission if ev.gross_commission is not None else 0)
+        entry['total_premium'] += float(ev.premium)
+        entry['total_commission'] += float(ev.actual_commission)
         ref_date = str(ev.transaction_date or ev.start_date or '')
         if ref_date:
             if entry['first_date'] is None or ref_date < entry['first_date']:
@@ -1105,7 +1131,6 @@ def get_client_financials(customer_code):
     # ── Transaction list ─────────────────────────────────────────────────────
     transactions = []
     for ev in events:
-        commission = ev.actual_commission if ev.actual_commission is not None else ev.gross_commission
         transactions.append({
             'id': ev.id,
             'date': str(ev.transaction_date or ev.start_date or ''),
@@ -1113,8 +1138,8 @@ def get_client_financials(customer_code):
             'type': ev.transaction_type,
             'lob': ev.line_of_business_rel.name if ev.line_of_business_rel else None,
             'insurer': ev.insurance_company_rel.name if ev.insurance_company_rel else None,
-            'premium': round(float(ev.premium), 2) if ev.premium is not None else None,
-            'commission': round(float(commission), 2) if commission is not None else None,
+            'premium': round(float(ev.premium), 2),
+            'commission': round(float(ev.actual_commission), 2),
             'statement_month': ev.statement_month,
         })
 

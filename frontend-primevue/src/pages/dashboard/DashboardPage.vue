@@ -333,13 +333,13 @@ const allCardDefs: CardDef[] = [
   {
     id: "ytd-earnings",
     title: "YTD Earnings",
-    description: "Year-to-date commission and premium totals",
+    description: "Expected payment YTD comparison and next month's adjusted earnings",
     colSpan: "col-span-12 md:col-span-6",
   },
   {
     id: "book-of-business",
-    title: "Book of Business",
-    description: "Total active premium and commission",
+    title: "My Book of Business",
+    description: "My in-force policy premium and recorded net agent commission",
     colSpan: "col-span-12 md:col-span-6",
   },
   {
@@ -762,32 +762,31 @@ async function loadPolicySummary() {
     error: policySummaryError,
     message: "Unable to load book of business data.",
     request: () => dashboardApi.getActivePoliciesSummary(),
-    onSuccess: (policies) => {
+    onSuccess: (book) => {
       bookOfBusiness.value = {
-        activePolicyCount: policies.length,
-        totalActivePremium: policies.reduce((sum, p) => {
-          const v = parseFloat(p.latest_premium ?? p.premium ?? "0");
-          return sum + (isNaN(v) ? 0 : v);
-        }, 0),
-        totalActiveCommission: 0,
+        activePolicyCount: book.summary.total_policies,
+        totalActivePremium: book.summary.total_premium,
+        totalActiveCommission: book.summary.total_commission,
       };
       const lobMap = new Map<string, number>();
-      for (const p of policies) {
-        const key = p.line_of_business || "Unknown";
-        lobMap.set(key, (lobMap.get(key) ?? 0) + 1);
+      for (const company of book.companies) {
+        let classified = 0;
+        for (const lob of company.lines_of_business) {
+          lobMap.set(lob.name, (lobMap.get(lob.name) ?? 0) + lob.policy_count);
+          classified += lob.policy_count;
+        }
+        const unassigned = company.policy_count - classified;
+        if (unassigned > 0) {
+          lobMap.set("Unassigned", (lobMap.get("Unassigned") ?? 0) + unassigned);
+        }
       }
       lobBreakdown.value = [...lobMap.entries()]
         .map(([lob, count]) => ({ lob, count }))
         .sort((a, b) => b.count - a.count)
         .slice(0, 10);
 
-      const coMap = new Map<string, number>();
-      for (const p of policies) {
-        const key = p.insurance_company || "Unknown";
-        coMap.set(key, (coMap.get(key) ?? 0) + 1);
-      }
-      topCompanies.value = [...coMap.entries()]
-        .map(([name, count]) => ({ name, count }))
+      topCompanies.value = book.companies
+        .map((company) => ({ name: company.name, count: company.policy_count }))
         .sort((a, b) => b.count - a.count)
         .slice(0, 8);
     },

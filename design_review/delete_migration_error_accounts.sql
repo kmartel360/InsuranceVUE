@@ -176,4 +176,4 @@ FROM public.account WHERE customer_code IN (SELECT code FROM cleanup_accounts);
 
 -- REHEARSAL DEFAULT: all database changes above are rolled back.
 -- After successful rehearsal and explicit production approval, replace with COMMIT.
-COMMIT;
+ROLLBACK;

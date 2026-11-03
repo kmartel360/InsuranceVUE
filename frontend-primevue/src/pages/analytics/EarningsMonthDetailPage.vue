@@ -28,10 +28,14 @@
 
     <template v-else-if="detail">
       <!-- KPI row -->
-      <div class="grid grid-cols-4 gap-4">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
-          <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Commission</p>
-          <p class="text-2xl font-bold text-primary m-0">{{ fmt(totals.commission) }}</p>
+          <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Adjusted Commission</p>
+          <p class="text-2xl font-bold text-primary m-0">{{ fmt(detail.total_commission) }}</p>
+          <p class="text-sm text-surface-500 m-0 mt-1">
+            Transactions {{ fmt(detail.transaction_commission) }} +
+            adjustments {{ fmt(detail.adjustment) }}
+          </p>
         </div>
         <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
           <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Premium</p>
@@ -55,6 +59,33 @@
           </p>
         </div>
       </div>
+
+      <Card>
+        <template #title>
+          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+            Manual Adjustments
+          </span>
+        </template>
+        <template #content>
+          <p class="text-sm text-surface-500 mt-0">
+            Applied to this payment month only, not to individual policies or transaction
+            reconciliation.
+          </p>
+          <DataTable :value="detail.adjustments" size="small">
+            <template #empty>No manual adjustments for this payment month.</template>
+            <Column header="Description">
+              <template #body="{ data }">
+                <span class="text-sm text-surface-700">{{ data.description ?? "—" }}</span>
+              </template>
+            </Column>
+            <Column header="Amount">
+              <template #body="{ data }">
+                <span class="text-sm font-semibold text-primary">{{ fmt(data.amount) }}</span>
+              </template>
+            </Column>
+          </DataTable>
+        </template>
+      </Card>
 
       <!-- Transactions table -->
       <Card>
@@ -127,9 +158,9 @@
               </template>
             </Column>
 
-            <Column field="commission_rate" header="Rate" sortable style="width: 70px">
+            <Column field="commission_rate" header="Insurer Rate" sortable style="width: 110px">
               <template #body="{ data: tx }: { data: EarningsTransaction }">
-                <span class="text-sm text-surface-500">{{ tx.commission_rate }}%</span>
+                <span class="text-sm text-surface-500">{{ fmtRate(tx.commission_rate) }}</span>
               </template>
             </Column>
 
@@ -249,8 +280,13 @@ function fmt(v: number | null | undefined): string {
   return new Intl.NumberFormat("en-CA", {
     style: "currency",
     currency: "CAD",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(v);
+}
+
+function fmtRate(rate: number | null | undefined): string {
+  return rate == null ? "—" : `${(rate * 100).toFixed(2)}%`;
 }
 
 function fmtMonth(ym: string): string {

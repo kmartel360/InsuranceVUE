@@ -525,6 +525,9 @@
             :on-retry="ctx.loadYtdEarnings"
           >
             <div v-if="ctx.ytdEarnings" class="space-y-2">
+              <p class="text-sm text-surface-500 m-0">
+                Expected payments through the current month, including adjustments.
+              </p>
               <div class="grid grid-cols-4 gap-2 pb-1 border-b border-surface-100">
                 <span class="text-xs text-surface-400 uppercase tracking-wide"></span>
                 <span class="text-xs font-semibold text-surface-700 text-right">{{
@@ -585,9 +588,19 @@
                   }}
                 </span>
               </div>
+              <div class="grid grid-cols-4 gap-2 items-baseline">
+                <span class="text-xs text-surface-500 uppercase tracking-wide">Adjustments</span>
+                <span class="text-sm font-semibold text-surface-700 text-right">{{
+                  ctx.fmtDash(ctx.ytdEarnings.adjustment)
+                }}</span>
+                <span class="text-sm text-surface-500 text-right">{{
+                  ctx.fmtDash(ctx.ytdEarnings.prev_adjustment)
+                }}</span>
+                <span class="text-xs text-surface-500 text-right">—</span>
+              </div>
               <div class="h-px bg-surface-100" />
               <div class="grid grid-cols-4 gap-2 items-baseline">
-                <span class="text-xs text-surface-400 uppercase tracking-wide">Total</span>
+                <span class="text-xs text-surface-400 uppercase tracking-wide">Adjusted Total</span>
                 <span class="text-xl font-bold text-primary text-right">{{
                   ctx.fmtDash(ctx.ytdEarnings.totalcommission)
                 }}</span>
@@ -611,8 +624,25 @@
                   }}
                 </span>
               </div>
+              <div class="mt-3 pt-3 border-t border-surface-100">
+                <div class="flex flex-wrap justify-between items-baseline gap-2">
+                  <span class="text-sm text-surface-700">
+                    Next expected payment · {{ ctx.ytdEarnings.next_payment_label }}
+                  </span>
+                  <span class="text-sm font-semibold text-primary">
+                    {{ ctx.fmtDash(ctx.ytdEarnings.next_payment_commission) }}
+                  </span>
+                </div>
+                <p class="text-sm text-surface-500 m-0 mt-1">
+                  Excluded from YTD. Includes
+                  {{ ctx.fmtDash(ctx.ytdEarnings.next_payment_adjustment) }} in adjustments.
+                  Expected amounts are not confirmed receipts.
+                </p>
+              </div>
               <div v-if="ctx.commissionTrend.length" class="mt-3 pt-3 border-t border-surface-100">
-                <p class="text-xs text-surface-400 uppercase tracking-wide mb-1">6-Month Trend</p>
+                <p class="text-xs text-surface-400 uppercase tracking-wide mb-1">
+                  6-Month Transaction Trend (Action Date)
+                </p>
                 <ApexChart
                   type="line"
                   height="50"
@@ -639,7 +669,7 @@
       <Card class="dashboard-card">
         <template #title>
           <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >Book of Business</span
+            >My Book of Business</span
           >
         </template>
         <template #content>
@@ -663,13 +693,17 @@
               </div>
               <div class="text-center">
                 <p class="text-xs uppercase tracking-wide text-surface-400 m-0">
-                  Annual Commission
+                  Net Agent Commission
                 </p>
                 <p class="text-2xl font-bold text-primary m-0 mt-1">
                   {{ ctx.fmtShort(ctx.bookOfBusiness.totalActiveCommission) }}
                 </p>
               </div>
             </div>
+            <p class="text-sm text-surface-500 mt-3 mb-0">
+              Issued policies in force today. Commission is recorded net earnings on these terms,
+              not an annual forecast.
+            </p>
             <RouterLink
               to="/book-of-business"
               class="text-xs text-primary hover:underline mt-3 block"

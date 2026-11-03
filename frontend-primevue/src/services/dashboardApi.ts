@@ -1,4 +1,5 @@
 import { api } from "@/services/api";
+import { analyticsApi } from "@/services/analyticsApi";
 
 export interface CardStats {
   totalClients: number;
@@ -16,6 +17,8 @@ export interface MonthStats {
   renewalcommission: number;
   totalpremium: number;
   totalcommission: number;
+  adjustment: number;
+  adjustedcommission: number;
   period: string;
 }
 
@@ -68,6 +71,8 @@ export interface YtdEarnings {
   newbusinesscommission: number;
   renewalcommission: number;
   totalcommission: number;
+  adjustment: number;
+  prev_adjustment: number;
   newbusinesspremium: number;
   renewalpremium: number;
   totalpremium: number;
@@ -77,6 +82,9 @@ export interface YtdEarnings {
   prev_totalcommission: number;
   prev_totalpremium: number;
   months_label: string; // e.g. "Jan–Apr"
+  next_payment_label: string;
+  next_payment_commission: number;
+  next_payment_adjustment: number;
 }
 
 export interface BookOfBusiness {
@@ -188,28 +196,18 @@ export const dashboardApi = {
       .then((r) => (r.data.data ?? r.data) as DashActivity[]);
   },
 
-  /** Fetches active policies and computes LOB + company breakdown client-side */
-  getActivePoliciesSummary: (): Promise<DashPolicy[]> =>
-    api
-      .get("/policies", {
-        params: {
-          "filter[is_active_eq]": true,
-          per_page: 500,
-        },
-      })
-      .then((r) => (r.data.policies ?? r.data.data ?? r.data) as DashPolicy[]),
+  getActivePoliciesSummary: () =>
+    analyticsApi.getBookOfBusiness({ active_only: true, include_unassigned: true }),
 
   getYtdEarnings: (): Promise<YtdEarnings> => {
     const current = new Date();
     const year = current.getFullYear();
     const currentMonth = current.getMonth() + 1; // 1-based
 
-    // The earnings page uses statement_month + 1 = payment_month.
-    // We include the current calendar month's statements (which pay next month),
-    // so statement months = Dec (prev year) + Jan … currentMonth of this year.
+    // Payment YTD is January through this month: statements end one month earlier.
     const months: string[] = [];
     months.push(`${year - 1}-12`); // December of prior year
-    for (let m = 1; m <= currentMonth; m++) {
+    for (let m = 1; m < currentMonth; m++) {
       months.push(`${year}-${String(m).padStart(2, "0")}`);
     }
 
@@ -233,10 +231,8 @@ export const dashboardApi = {
       "Nov",
       "Dec",
     ];
-    // Label as payment months (stmt + 1): Dec stmt → Jan payment, Apr stmt → May payment
-    const firstPayment = 1;
-    const lastPaymentM = currentMonth === 12 ? 1 : currentMonth + 1;
-    const months_label = `${monthNames[firstPayment - 1]}–${monthNames[lastPaymentM - 1]}`;
+    const months_label = currentMonth === 1 ? "Jan" : `Jan–${monthNames[currentMonth - 1]}`;
+    const next_payment_label = `${monthNames[currentMonth % 12]} ${year + (currentMonth === 12 ? 1 : 0)}`;
 
     return Promise.all([
       ...months.map((month) =>
@@ -245,15 +241,18 @@ export const dashboardApi = {
       ...prevMonths.map((month) =>
         api.get<MonthStats>("/dashboard/stats", { params: { month } }).then((r) => r.data),
       ),
+      dashboardApi.getMonthStats(`${year}-${String(currentMonth).padStart(2, "0")}`),
     ]).then((results) => {
       const currResults = results.slice(0, months.length);
-      const prevResults = results.slice(months.length);
+      const prevResults = results.slice(months.length, months.length * 2);
+      const nextPayment = results[months.length * 2]!;
       const sum = (arr: MonthStats[]) =>
         arr.reduce(
           (acc, r) => ({
             newbusinesscommission: acc.newbusinesscommission + r.newbusinesscommission,
             renewalcommission: acc.renewalcommission + r.renewalcommission,
-            totalcommission: acc.totalcommission + r.totalcommission,
+            totalcommission: acc.totalcommission + r.adjustedcommission,
+            adjustment: acc.adjustment + r.adjustment,
             newbusinesspremium: acc.newbusinesspremium + r.newbusinesspremium,
             renewalpremium: acc.renewalpremium + r.renewalpremium,
             totalpremium: acc.totalpremium + r.totalpremium,
@@ -262,6 +261,7 @@ export const dashboardApi = {
             newbusinesscommission: 0,
             renewalcommission: 0,
             totalcommission: 0,
+            adjustment: 0,
             newbusinesspremium: 0,
             renewalpremium: 0,
             totalpremium: 0,
@@ -274,8 +274,12 @@ export const dashboardApi = {
         prev_newbusinesscommission: prev.newbusinesscommission,
         prev_renewalcommission: prev.renewalcommission,
         prev_totalcommission: prev.totalcommission,
+        prev_adjustment: prev.adjustment,
         prev_totalpremium: prev.totalpremium,
         months_label,
+        next_payment_label,
+        next_payment_commission: nextPayment.adjustedcommission,
+        next_payment_adjustment: nextPayment.adjustment,
       };
     });
   },

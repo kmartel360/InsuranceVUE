@@ -1,22 +1,29 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { clientsApi, type ClientFinancials } from "@/services/clientsApi";
+import { isAxiosError } from "axios";
+import { accountsApi, type AccountFinancials } from "@/services/accountsApi";
+import PageLoadState from "@/components/ui/PageLoadState.vue";
 import { formatDate, formatCurrency } from "@/utils/formatters";
 
 const props = defineProps<{ customerCode: string }>();
 
-const financials = ref<ClientFinancials | null>(null);
+const financials = ref<AccountFinancials | null>(null);
 const loading = ref(false);
 const loaded = ref(false);
+const error = ref<string | null>(null);
 
 async function load() {
   if (loaded.value) return;
   loading.value = true;
+  error.value = null;
   try {
-    financials.value = await clientsApi.getFinancials(props.customerCode);
+    financials.value = await accountsApi.getFinancials(props.customerCode);
     loaded.value = true;
-  } catch {
+  } catch (err) {
     financials.value = null;
+    error.value = isAxiosError<{ message?: string }>(err)
+      ? err.response?.data?.message ?? "Failed to load financial history."
+      : "Failed to load financial history.";
   } finally {
     loading.value = false;
   }
@@ -26,17 +33,18 @@ onMounted(load);
 </script>
 
 <template>
-  <div>
-    <div v-if="loading" class="flex justify-center py-10">
-      <i class="pi pi-spin pi-spinner text-2xl text-surface-400" />
-    </div>
-
-    <template v-else-if="financials">
+  <PageLoadState :loading="loading" :error="error" :on-retry="load">
+    <template v-if="financials">
+      <p class="text-sm text-surface-500 m-0 mb-4">
+        Recorded agent commission on issued policies and confirmed or paid financial transactions.
+        Quotes, pending transactions and insurer gross estimates are excluded. Annual totals use
+        transaction dates, not payment dates; amounts are not confirmation of payment.
+      </p>
       <!-- KPI row -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         <div class="bg-surface-50 rounded-lg p-4">
           <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">
-            Lifetime Commission
+            Lifetime Agent Commission
           </p>
           <p class="text-2xl font-bold text-primary m-0">
             {{ formatCurrency(financials.lifetime_commission) }}
@@ -242,5 +250,5 @@ onMounted(load);
       <i class="pi pi-chart-bar text-4xl mb-3 block opacity-30" />
       <p class="m-0">No financial data available.</p>
     </div>
-  </div>
+  </PageLoadState>
 </template>

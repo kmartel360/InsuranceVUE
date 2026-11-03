@@ -1,6 +1,7 @@
 """DR-11/13 confirmation and explicit-zero contracts on PostgreSQL."""
 
 from decimal import Decimal
+from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -254,12 +255,18 @@ def test_repeated_direct_ledger_write_is_idempotent(client, db, commissioned):
 
 
 @pytest.mark.parametrize("premium,commission,gross", [(None, None, None), (0, 0, 50), (-50, -5, -10)])
-def test_financial_history_dto_preserves_unknown_and_explicit_zero(client, db, commissioned, premium, commission, gross):
+def test_financial_history_rejects_unknown_and_preserves_explicit_zero(client, db, commissioned, premium, commission, gross):
     term, _, _, headers = commissioned
+    term.issued_at = datetime(2026, 1, 1)
+    db.session.commit()
     event = make_policy_event(
         db, term, premium=premium, actual_commission=commission, gross_commission=gross,
     )
     response = client.get(f"/api/accounts/{term.client_customer_code}/financials", headers=headers)
+    if premium is None or commission is None:
+        assert response.status_code == 422, response.get_json()
+        assert response.get_json()["error"] == "Incomplete financial history"
+        return
     assert response.status_code == 200, response.get_json()
     result = response.get_json()["data"]
     row = next(item for item in result["transactions"] if item["id"] == event.id)

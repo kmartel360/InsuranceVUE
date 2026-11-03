@@ -1,5 +1,137 @@
 # Production data assessment - 2026-11-03
 
+## Earnings comparison and rate display corrected locally (approximately 16:48)
+
+FR-04 and the remaining FR-07 rate display issue are addressed locally. Earnings
+card/chart comparisons now use the same zero-filled expected-payment calendar,
+including prior-only and adjustment-only months even with an empty current year.
+Current year ends at the current payment month; historical years include twelve
+months. December defaults to the current payment year while keeping the next
+statement-based FY selectable. Detail explicitly labels Insurer Rate and converts
+0.10 to 10.00%, retaining cents and valid zero amounts.
+
+Full frontend: **83 passed**, type-check and focused lint passed. No backend or
+production financial data changed; deployment remains pending. Outstanding
+financial items are FR-05 (Account reporting basis), FR-06 (zero-agent premium)
+and FR-08 (allocation residual policy). See the current list in the
+[financial reporting review](financial_reporting_review.md).
+
+## Payment YTD window corrected locally (approximately 16:41)
+
+User approved restricting dashboard YTD to expected payments January through
+the current month and the identical prior-year window. December now contains
+twelve months, not thirteen; January contains one. Next month's adjusted expected
+earnings and its adjustment subtotal are displayed separately, with year rollover,
+explicitly excluded from YTD and not described as confirmed receipts.
+
+Frontend validation: **75 passed**, type-check and focused lint passed, including
+exact request-window assertions for all twelve months and rendered copy checks.
+This supersedes the earlier note below that the 13-month behavior was unchanged.
+No backend, production data or deployment changes were made for this correction.
+
+## Dashboard and adjustment fixes implemented locally (approximately 16:22-16:36)
+
+After the user granted column-scoped SELECT on earnings_adjustment, fresh
+read-only checks verified payment-month adjustments of $0.00 for April 2026,
+-$248.00 for May and -$1,626.00 for July: **-$1,874.00 total**. The previously
+verified FY2026 transaction total $114,161.75 becomes $112,287.75 after these
+adjustments. No production amounts were edited; the connection is closed.
+
+User-approved dashboard scope is the same as My Book of Business: current
+writer's issued/in-force terms, including unassigned insurers, with recorded net
+agent commission instead of an annual forecast. Dashboard now consumes the full
+server aggregate, not a capped first page; deleted/pending/nonfinancial
+transactions and other recipients do not inflate allocation totals.
+
+Earnings now shows signed manual adjustments in its chart and month detail, with
+transaction subtotal, adjustment rows/subtotal and adjusted total. Detail retains
+cents. Dashboard YTD has a separate adjustments row included in comparison
+totals. Monthly production remains transaction-only; adjustments are not assigned
+to NBS/RWL, policies, insurers or LOBs. Multiple and adjustment-only months are
+covered by regression tests.
+
+The 13-month December window and sparse prior-year comparison logic are
+intentionally **unchanged**. These fixes are local, not deployed. Full backend
+suite: **700 passed**; frontend: **62 passed**, type-check and focused lint passed. Mocked
+browser checks verified complete book totals, negative adjustment rendering and
+390px detail layout without page-level overflow.
+See [updated financial reporting review](financial_reporting_review.md).
+
+## Active financial reporting verification (approximately 15:45-15:54 local)
+
+New [financial reporting review](financial_reporting_review.md) traces active
+Account Financials, dashboard, Earnings/detail and Book of Business sources.
+Fresh read-only production checks found 882 issued/nondeleted financial
+transactions: $230,925.08 agent commission and $355,269.96 insurer gross.
+Every agent allocation matches its transaction amount; none is missing, none
+requires the Account gross fallback, and none has unknown financial inputs.
+Signed cancellation amounts and historical renewal terms remain part of history.
+
+Confirmed reporting defects include a hard-coded zero dashboard book commission,
+single-page book aggregation, incompatible book eligibility, adjustments absent
+from earnings drill-down/chart, thirteen-month December YTD, omitted prior-only
+comparison months, and fractional-rate/currency display errors. Synthetic checks
+also demonstrate latent Account gross/agent mixing and zero-agent premium loss.
+Independent allocation rounding produces 252 one-cent split residuals (net +$0.02)
+without agent-amount mismatches; no historical amounts were changed.
+
+SELECT on earnings_adjustment was denied, so production adjustment impact is
+unknown. Deployed-code parity and production HTTP displays were not certified.
+No application behavior or production data was changed; the remote connection
+was closed. See the review for period definitions, evidence and recommended
+implementation sequence.
+
+Validation: nine backend characterization checks passed; with existing Account,
+financial-history and confirmation tests, 165 passed. All four frontend reporting
+checks passed within the full frontend suite (56 passed across 15 files).
+Frontend type-check also passed. Characterization checks demonstrate the observed
+discrepancies; these results do not mean the reporting defects have been fixed.
+
+## Test failure investigation (approximately 15:26-15:33 local)
+
+The six backend failures shared one cause: the completed user-run migration
+cleanup SQL ended in COMMIT, contrary to its documented default rehearsal mode.
+Restored its final ROLLBACK; the test helper explicitly substitutes COMMIT for
+commit-path tests. No application behavior or test assertions were changed.
+The full disposable-localhost PostgreSQL suite now passes: **694 passed**.
+The six cleanup tests also pass in a separate focused run.
+
+The frontend failures are intermittent, not six established application defects:
+
+- The four originally failing files passed unchanged: **21 passed**.
+- Full-suite reruns initially passed **52/52**, but a repeated run during
+  overlapping backend/type validation failed ten tests across eight files.
+  These failures involved click-driven actions not taking effect, including
+  unrelated Google reconnect and merge dialogs. Overlap is an observation,
+  not a proven cause.
+- Temporary event-dispatch diagnostics did not reproduce or establish a cause
+  and were removed. No frontend application or test changes remain.
+- The final **five consecutive unmodified full-suite runs passed 52/52 each**.
+- Frontend type-checking passed.
+
+Backend failures are resolved. Frontend interaction-test instability remains
+unexplained; passing reruns do not establish that it is fixed. No production
+connection or mutation was used during this investigation.
+
+## Full test run (approximately 15:18-15:22 local)
+
+Executed the configured backend suite against disposable localhost PostgreSQL
+and the active PrimeVue frontend suite, plus frontend type-checking:
+
+- Backend: **688 passed, 6 failed** (694 collected). All six failures are the
+  previously identified migration cleanup COMMIT versus rehearsal ROLLBACK
+  mismatch in `tests/test_migration_account_cleanup.py`.
+- Frontend: **46 passed, 6 failed** across 14 files (four files failing).
+  Failures cover two Account creation/branch/contact cases, two confirmed-event
+  input-clearing cases, quote insurer/context clearing, and explicit-zero quote
+  issue. These require investigation; this run does not establish whether the
+  cause is stale test fixtures, changed interaction contracts or product bugs.
+- Frontend `pnpm run type-check`: passed.
+
+No application code, test expectations or repair-script defaults were modified
+to obtain these results. Production was not touched by the test run. This is
+not a green regression baseline or production-readiness sign-off.
+
 ## Historical transaction repair committed and verified (approximately 15:17 local)
 
 Fresh read-only checks confirm transaction 490 / term 340 has statement month

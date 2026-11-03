@@ -4,6 +4,8 @@ import { api } from "@/services/api";
 
 export interface EarningsSummary {
   total: number;
+  transaction_commission: number;
+  adjustment: number;
   new_business: number;
   renewal: number;
   policy_count: number;
@@ -69,6 +71,10 @@ export interface EarningsMonthDetail {
   month: string; // payment month YYYY-MM
   statement_month: string; // YYYY-MM
   transactions: EarningsTransaction[];
+  adjustments: { id: number; amount: number; description: string | null }[];
+  transaction_commission: number;
+  adjustment: number;
+  total_commission: number;
 }
 
 // ─── Book of Business ─────────────────────────────────────────────────────────

@@ -10,6 +10,8 @@ from app.extensions import db
 from app.auth import get_current_user
 from .utils import apply_account_visibility
 from . import api_bp
+from dateutil.relativedelta import relativedelta
+from app.services.earnings_reporting import adjustment_totals
 
 
 @api_bp.route('/dashboard/stats', methods=['GET'])
@@ -17,7 +19,7 @@ def get_dashboard_stats():
     """
     Get dashboard statistics by month, year, or multiple months at once.
 
-    Uses identical filtering to /analytics/earnings so the numbers are always consistent:
+    Transaction totals use the same filtering as /analytics/earnings:
     - Joins PolicyTransaction → Policy to get is_renewal
     - Excludes NRW and LAP transaction types
     - Excludes events with actual_commission == 0
@@ -28,6 +30,9 @@ def get_dashboard_stats():
     - month: YYYY-MM format (statement month, not payment month)
     - months: Comma-separated list of YYYY-MM statement months (batch query)
     - year: YYYY format (sums all statement months in the year)
+
+    adjustment and adjustedcommission include manual adjustments in the
+    corresponding expected payment months; totalcommission remains transactions.
     """
     month_str = request.args.get('month')
     months_str = request.args.get('months')
@@ -51,53 +56,54 @@ def get_dashboard_stats():
             )
         )
 
-    # ── batch months query ────────────────────────────────────────────────────
-    if months_str:
-        try:
-            month_list = [m.strip() for m in months_str.split(',')]
-            result = {}
-            for month in month_list:
-                try:
-                    rows = _base_query().filter(
-                        models.PolicyTransaction.statement_month.like(f"{month}%")
-                    ).all()
-                    stats = calculate_stats_from_rows(rows)
-                    stats['period'] = month
-                    result[month] = stats
-                except Exception:
-                    result[month] = None
-            return jsonify(result)
-        except Exception:
-            return jsonify({'error': 'Invalid months format. Use comma-separated YYYY-MM'}), 400
+    try:
+        if months_str:
+            statement_months = [date.fromisoformat(f"{m.strip()}-01") for m in months_str.split(',')]
+        elif month_str:
+            statement_months = [date.fromisoformat(f"{month_str}-01")]
+        elif year_str:
+            statement_months = [date(int(year_str), m, 1) for m in range(1, 13)]
+        else:
+            statement_months = [date.today().replace(day=1)]
+        payment_months = [
+            (month + relativedelta(months=1)).strftime('%Y-%m')
+            for month in statement_months
+        ]
+    except (ValueError, OverflowError):
+        return jsonify({'error': 'Invalid period. Use YYYY-MM for months or YYYY for year'}), 400
 
-    # ── single month or year query ─────────────────────────────────────────────
-    if month_str:
-        try:
-            map(int, month_str.split('-'))  # validate format
-        except ValueError:
-            return jsonify({'error': 'Invalid month format. Use YYYY-MM'}), 400
-    elif year_str:
-        try:
-            year = int(year_str)
-        except ValueError:
-            return jsonify({'error': 'Invalid year format. Use YYYY'}), 400
-        month_str = None
-    else:
-        today = date.today()
-        month_str = f"{today.year:04d}-{today.month:02d}"
+    def _with_adjustments(rows, period, amount):
+        stats = calculate_stats_from_rows(rows)
+        stats['period'] = period
+        stats['adjustment'] = float(amount)
+        stats['adjustedcommission'] = float(
+            Decimal(str(stats['totalcommission'])) + amount
+        )
+        return stats
 
     try:
+        adjustments = adjustment_totals(payment_months)
+        if months_str:
+            result = {}
+            for month, payment in zip(statement_months, payment_months):
+                period = month.strftime('%Y-%m')
+                rows = _base_query().filter(
+                    models.PolicyTransaction.statement_month.like(f"{period}%")
+                ).all()
+                result[period] = _with_adjustments(
+                    rows, period, adjustments.get(payment, Decimal('0')),
+                )
+            return jsonify(result)
         q = _base_query()
-        if month_str:
-            rows = q.filter(models.PolicyTransaction.statement_month.like(f"{month_str}%")).all()
-        else:
-            rows = q.filter(models.PolicyTransaction.statement_month.like(f"{year}-%")).all()
-
-        stats = calculate_stats_from_rows(rows)
-        stats['period'] = month_str if month_str else f"year-{year}"
-        return jsonify(stats)
-
+        period = f"year-{year_str}" if year_str and not month_str else statement_months[0].strftime('%Y-%m')
+        prefix = f"{year_str}-" if year_str and not month_str else period
+        rows = q.filter(models.PolicyTransaction.statement_month.like(f"{prefix}%")).all()
+        return jsonify(_with_adjustments(
+            rows, period, sum(adjustments.values(), Decimal('0')),
+        ))
     except Exception:
+        import logging
+        logging.getLogger(__name__).exception('dashboard stats failed')
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 

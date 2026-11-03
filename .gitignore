@@ -107,6 +107,7 @@ tests/*
 !tests/test_domain_safety.py
 !tests/test_merge_safety.py
 !tests/test_financial_history.py
+!tests/test_financial_reporting.py
 !tests/test_policy_projection.py
 !tests/test_transaction_confirmation.py
 !tests/test_renewal_snapshots.py

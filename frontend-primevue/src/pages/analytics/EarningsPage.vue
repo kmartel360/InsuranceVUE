@@ -5,8 +5,8 @@
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">Earnings</h2>
         <p v-if="data" class="text-sm text-surface-500 m-0 mt-0.5">
-          Fiscal year {{ data.fiscal_year }} &mdash; Dec {{ data.fiscal_year - 1 }} to Nov
-          {{ data.fiscal_year }}
+          Expected payments Jan–Dec {{ data.fiscal_year }} &mdash; statements Dec
+          {{ data.fiscal_year - 1 }} to Nov {{ data.fiscal_year }}
         </p>
       </div>
       <Select
@@ -30,11 +30,15 @@
     </div>
 
     <template v-else-if="data">
+      <p class="text-sm text-surface-500 m-0">
+        Adjusted totals include manual payment-month adjustments. Policy, insurer, and line-of-business
+        breakdowns show transaction commission only.
+      </p>
       <!-- ── YTD Comparison ──────────────────────────────────────────── -->
       <Card v-if="ytdComparison">
         <template #title>
           <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >YTD Comparison</span
+            >{{ selectedYear === currentYear ? "YTD Comparison" : "Full Year Comparison" }}</span
           >
           <span class="text-xs text-surface-400 font-normal ml-2">
             {{ ytdComparison.periodLabel }} — FY {{ selectedYear }} vs FY {{ selectedYear - 1 }} ({{
@@ -94,6 +98,12 @@
               <p class="text-xs text-surface-400 m-0 mt-0.5">
                 prior: {{ fmt(ytdComparison.prev.total) }}
               </p>
+              <p class="text-sm text-surface-500 m-0 mt-1">
+                Includes adjustments:
+                {{ fmt(ytdComparison.curr.total - ytdComparison.curr.new_business - ytdComparison.curr.renewal) }}
+                (prior:
+                {{ fmt(ytdComparison.prev.total - ytdComparison.prev.new_business - ytdComparison.prev.renewal) }})
+              </p>
             </div>
           </div>
         </template>
@@ -114,6 +124,10 @@
               :options="monthlyChartOptions"
               :series="monthlySeries"
             />
+            <p class="text-sm text-surface-500 m-0">
+              Transaction commission plus manual adjustments. Adjustments are not assigned to a
+              policy, insurer, or line of business.
+            </p>
           </template>
         </Card>
         <Card>
@@ -135,8 +149,8 @@
             >Year-over-Year Comparison</span
           >
           <span class="text-xs text-surface-400 font-normal ml-2">
-            FY {{ selectedYear }} vs FY {{ selectedYear - 1 }} &mdash; months elapsed in current
-            year
+            FY {{ selectedYear }} vs FY {{ selectedYear - 1 }} &mdash;
+            {{ ytdComparison?.periodLabel }} expected payments
           </span>
         </template>
         <template #content>
@@ -374,11 +388,11 @@ import {
 
 // ─── Fiscal year selector ────────────────────────────────────────────────────
 
-const currentYear =
-  new Date().getMonth() >= 11 ? new Date().getFullYear() + 1 : new Date().getFullYear();
+const currentYear = new Date().getFullYear();
+const latestYear = new Date().getMonth() === 11 ? currentYear + 1 : currentYear;
 
 const fiscalYears = Array.from({ length: 8 }, (_, i) => {
-  const y = currentYear - i;
+  const y = latestYear - i;
   return { label: `FY ${y} (Dec ${y - 1}–Nov ${y})`, value: y };
 });
 
@@ -496,6 +510,7 @@ const monthlySeries = computed(() => {
   return [
     { name: "New Business", data: sorted.map((m) => +m.new_business.toFixed(2)) },
     { name: "Renewal", data: sorted.map((m) => +m.renewal.toFixed(2)) },
+    { name: "Adjustments", data: sorted.map((m) => +m.adjustment.toFixed(2)) },
   ];
 });
 
@@ -511,7 +526,7 @@ const monthlyChartOptions = computed<ApexOptions>(() => {
       fontFamily: "Inter, sans-serif",
     },
     plotOptions: { bar: { columnWidth: "60%", borderRadius: 3 } },
-    colors: ["#10b981", "#0369a1"],
+    colors: ["#10b981", "#0369a1", "#7c3aed"],
     xaxis: {
       categories: sorted.map((m) => fmtMonthShort(m.month)),
       labels: { style: { fontSize: "11px" } },
@@ -536,7 +551,8 @@ const monthlyChartOptions = computed<ApexOptions>(() => {
       }) => {
         const nb = series[0]?.[dataPointIndex] ?? 0;
         const ren = series[1]?.[dataPointIndex] ?? 0;
-        const total = nb + ren;
+        const adjustment = series[2]?.[dataPointIndex] ?? 0;
+        const total = nb + ren + adjustment;
         const label = w.globals.labels[dataPointIndex] ?? "";
         return `<div style="padding:8px 12px;font-size:12px;font-family:Inter,sans-serif;min-width:180px">
           <div style="font-weight:600;margin-bottom:6px;color:#374151">${label}</div>
@@ -545,6 +561,9 @@ const monthlyChartOptions = computed<ApexOptions>(() => {
           </div>
           <div style="display:flex;justify-content:space-between;gap:16px;color:#0284c7;margin-top:4px">
             <span>Renewal</span><span style="font-weight:600">${fmt(ren)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;gap:16px;color:#7c3aed;margin-top:4px">
+            <span>Adjustments</span><span style="font-weight:600">${fmt(adjustment)}</span>
           </div>
           <div style="display:flex;justify-content:space-between;gap:16px;border-top:1px solid #e5e7eb;margin-top:6px;padding-top:5px;font-weight:700;color:#111827">
             <span>Total</span><span>${fmt(total)}</span>
@@ -598,84 +617,55 @@ const lobChartOptions = computed<ApexOptions>(() => {
 
 // ─── Year-over-year line chart ────────────────────────────────────────────────
 
-const yoyData = computed(() => {
-  if (!data.value?.monthly?.length || !dataPrevYear.value?.monthly?.length) return null;
+const comparisonMonths = computed(() => {
+  if (!data.value || !dataPrevYear.value) return [];
   const today = new Date();
-  const cutoffYM = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
-  const currMonths = [...data.value.monthly]
-    .filter((m) => m.month <= cutoffYM)
-    .sort((a, b) => a.month.localeCompare(b.month));
-  if (!currMonths.length) return null;
-  const prevMap = new Map<string, EarningsMonthly>(
-    dataPrevYear.value.monthly.map(
-      (m: EarningsMonthly) => [m.month, m] as [string, EarningsMonthly],
-    ),
-  );
-  const labels = currMonths.map((m) => fmtMonthShort(m.month));
-  const currData = currMonths.map((m) => +m.total.toFixed(2));
-  const prevData = currMonths.map((m) => {
-    const [y, mo] = m.month.split("-").map(Number);
-    const prevYM = `${y - 1}-${String(mo).padStart(2, "0")}`;
-    return +(prevMap.get(prevYM)?.total ?? 0).toFixed(2);
+  const monthCount = selectedYear.value < today.getFullYear()
+    ? 12
+    : selectedYear.value === today.getFullYear() ? today.getMonth() + 1 : 0;
+  const currMap = new Map(data.value.monthly.map((m) => [m.month, m]));
+  const prevMap = new Map(dataPrevYear.value.monthly.map((m) => [m.month, m]));
+  return Array.from({ length: monthCount }, (_, i) => {
+    const month = `${selectedYear.value}-${String(i + 1).padStart(2, "0")}`;
+    const prevMonth = `${selectedYear.value - 1}-${String(i + 1).padStart(2, "0")}`;
+    return { month, curr: currMap.get(month), prev: prevMap.get(prevMonth) };
   });
-  return { labels, currData, prevData };
+});
+
+const yoyData = computed(() => {
+  if (!comparisonMonths.value.length) return null;
+  return {
+    labels: comparisonMonths.value.map((m) => fmtMonthShort(m.month)),
+    currData: comparisonMonths.value.map((m) => +(m.curr?.total ?? 0).toFixed(2)),
+    prevData: comparisonMonths.value.map((m) => +(m.prev?.total ?? 0).toFixed(2)),
+  };
 });
 
 // ─── YTD comparison summary ───────────────────────────────────────────────────
 
 const ytdComparison = computed(() => {
-  if (!data.value?.monthly?.length) return null;
-  const today = new Date();
+  const months = comparisonMonths.value;
+  if (!months.length) return null;
   const isCurrentFY = selectedYear.value === currentYear;
-  // Include current statement month (which pays next month), so cutoff = payment month after current
-  const cutoffM = today.getMonth() + 2; // +1 for 1-based, +1 to include current stmt month
-  const cutoffYear = cutoffM > 12 ? today.getFullYear() + 1 : today.getFullYear();
-  const cutoffMonth = cutoffM > 12 ? 1 : cutoffM;
-  const cutoffYM = `${cutoffYear}-${String(cutoffMonth).padStart(2, "0")}`;
-
-  const currMonths = [...data.value.monthly]
-    .filter((m) => !isCurrentFY || m.month <= cutoffYM)
-    .sort((a, b) => a.month.localeCompare(b.month));
-  if (!currMonths.length) return null;
 
   const zero = { new_business: 0, renewal: 0, total: 0, count: 0 };
-  const curr = currMonths.reduce(
-    (acc, m) => ({
-      new_business: acc.new_business + m.new_business,
-      renewal: acc.renewal + m.renewal,
-      total: acc.total + m.total,
-      count: acc.count + m.policy_count,
+  const sum = (side: "curr" | "prev") => months.reduce(
+    (acc, entry) => ({
+      new_business: acc.new_business + (entry[side]?.new_business ?? 0),
+      renewal: acc.renewal + (entry[side]?.renewal ?? 0),
+      total: acc.total + (entry[side]?.total ?? 0),
+      count: acc.count + (entry[side]?.policy_count ?? 0),
     }),
     { ...zero },
   );
-
-  const prevMap = new Map<string, EarningsMonthly>(
-    (dataPrevYear.value?.monthly ?? []).map(
-      (m: EarningsMonthly) => [m.month, m] as [string, EarningsMonthly],
-    ),
-  );
-  const prev = currMonths.reduce(
-    (acc, m) => {
-      const [y, mo] = m.month.split("-").map(Number);
-      const prevYM = `${y - 1}-${String(mo).padStart(2, "0")}`;
-      const pm = prevMap.get(prevYM);
-      return {
-        new_business: acc.new_business + (pm?.new_business ?? 0),
-        renewal: acc.renewal + (pm?.renewal ?? 0),
-        total: acc.total + (pm?.total ?? 0),
-        count: acc.count + (pm?.policy_count ?? 0),
-      };
-    },
-    { ...zero },
-  );
-
-  const first = currMonths[0];
-  const last = currMonths[currMonths.length - 1];
+  const curr = sum("curr");
+  const prev = sum("prev");
+  const last = months[months.length - 1]!;
   const periodLabel = isCurrentFY
-    ? `${fmtMonthShort(first.month)}–${fmtMonthShort(last.month)} ${today.getFullYear()}`
+    ? `${months.length === 1 ? "Jan" : `Jan–${fmtMonthShort(last.month)}`} ${selectedYear.value}`
     : "Full Year";
 
-  return { curr, prev, periodLabel, isCurrentFY, monthCount: currMonths.length };
+  return { curr, prev, periodLabel, isCurrentFY, monthCount: months.length };
 });
 
 const yoySeries = computed(() => {

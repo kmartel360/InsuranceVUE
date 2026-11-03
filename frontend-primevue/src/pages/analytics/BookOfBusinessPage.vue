@@ -324,7 +324,7 @@ import {
 // ─── Filters ─────────────────────────────────────────────────────────────────
 
 const activeOnly = ref(true);
-const includeUnassigned = ref(false);
+const includeUnassigned = ref(true);
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 

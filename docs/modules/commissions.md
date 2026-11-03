@@ -187,3 +187,51 @@ financially pending. See the [policy contract](policies.md#financial-confirmatio
 |---|---|
 | No CommissionsPage UI | `CommissionsPage.vue` is a stub — no structure management or calculation dashboard built in the PrimeVue frontend yet |
 | No commission report view | No admin UI for viewing pending/paid commission totals across agents or branches |
+
+## Active financial reporting contract (2026-11-03)
+
+- Dashboard **My Book of Business** reuses `/analytics/book-of-business` rather
+  than summing one page of Policies. Both views default to including unassigned
+  insurers and show the current writer's issued, active, effective, nonexpired
+  terms. The dashboard's LOB/insurer counts use the same complete aggregate.
+- **Net Agent Commission** is the signed sum of that user's agent allocations
+  on confirmed/paid, nondeleted financial transactions on those terms. It is
+  not an annual forecast or insurer gross. Deleted/pending/nonfinancial entries
+  and allocations for another recipient are excluded. Terms without allocations
+  contribute zero commission without losing their premium or policy count.
+- Manual earnings adjustments belong to an **expected payment month**, not to
+  an Account, policy, insurer, LOB, or NBS/RWL bucket. A shared read-only aggregate
+  supplies their totals to Earnings and dashboard statistics.
+- `/dashboard/stats` keeps `totalcommission` as transaction commission and adds
+  `adjustment` and `adjustedcommission`. Adjustment month is statement month + 1,
+  including December-to-January rollover, for single, batch, and year requests.
+  Dashboard monthly production stays transaction-only; YTD shows a separate
+  adjustments row and includes adjustments in its comparison totals.
+- `/analytics/earnings` summary exposes `transaction_commission`, `adjustment`
+  and adjusted `total`. Monthly chart includes a signed Adjustments series.
+  `/analytics/earnings/month-details` returns `adjustments` (id/amount/description),
+  `transaction_commission`, `adjustment`, and `total_commission`, including months
+  with adjustments but no transactions. Detail displays cents and a separate
+  adjustment table; adjustment rows never count as reconciled transactions.
+- Dashboard YTD includes expected payment months January through the current
+  month, compared with exactly the same months of the previous year. Its statement
+  range is previous December through the month before the current month: one
+  month in January, twelve in December, never thirteen.
+- The YTD card separately displays next month's adjusted expected payment,
+  including its adjustment subtotal, outside both YTD comparison totals.
+  December's next payment is labeled January of the next year. These amounts
+  are expectations, not confirmed receipts.
+- Earnings YTD and YoY chart share a complete, zero-filled payment-month calendar.
+  Current-year comparisons cover January through the current month; historical
+  years compare all twelve months. Prior-only and adjustment-only months remain
+  included even when the current response is empty. The default selected year
+  stays the current payment year in December; next year's statement-based FY is
+  still selectable then, but has no elapsed-payment comparison.
+- Month detail labels fractional commission rates as **Insurer Rate** and converts
+  them to percentages (0.10 = 10.00%); explicit zero is 0.00%, absent rate is a dash.
+  This is the insurer's rate, not the agent's effective commission percentage.
+- Account gross-estimate fallback, zero-agent dashboard premium eligibility and
+  allocation-rounding policy remain separate work.
+
+See the [financial reporting review](../../design_review/financial_reporting_review.md)
+and [regression tests](../../tests/test_financial_reporting.py).

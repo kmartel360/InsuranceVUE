@@ -9,6 +9,7 @@ from datetime import datetime
 from dateutil.relativedelta import relativedelta
 from decimal import Decimal
 from app.utils.audit import get_operator
+from app.services.earnings_reporting import adjustment_totals
 
 
 @api_bp.route('/analytics/book-of-business', methods=['GET'])
@@ -18,7 +19,7 @@ def get_book_of_business():
     Scoped to policies where writing_user_id = current user.
 
     Uses 12-month rolling window from today.
-    Commission figures come from CommissionCalculation.user_amount
+    Commission figures come from CommissionAllocation.amount
     (the agent's actual earned share, not a gross estimate).
 
     Query Parameters:
@@ -33,7 +34,7 @@ def get_book_of_business():
 
     # 12-month rolling window
     today = datetime.now().date()
-    twelve_months_ago = today.replace(year=today.year - 1)
+    twelve_months_ago = today - relativedelta(years=1)
 
     # ------------------------------------------------------------------
     # Subquery: sum agent CommissionAllocation.amount per policy.
@@ -44,7 +45,11 @@ def get_book_of_business():
         models.CommissionAllocation,
         models.CommissionAllocation.transaction_id == models.PolicyTransaction.id
     ).filter(
-        models.CommissionAllocation.recipient_type == 'agent'
+        models.CommissionAllocation.recipient_type == 'agent',
+        models.CommissionAllocation.recipient_id == writing_user_id,
+        models.PolicyTransaction.deleted_at.is_(None),
+        models.PolicyTransaction.status.in_(['confirmed', 'paid']),
+        models.PolicyTransaction.transaction_type.notin_(['NRW', 'LAP']),
     ).group_by(models.PolicyTransaction.policy_id).subquery('cc')
 
     # ------------------------------------------------------------------
@@ -123,21 +128,12 @@ def get_book_of_business():
         models.PolicyTerm.line_of_business_id == models.Policy_Type.id
     ).outerjoin(
         cc_sq, cc_sq.c.policy_id == models.PolicyTerm.id
-    ).filter(models.PolicyTerm.insurance_company_id.isnot(None))
+    )
     lob_query = _scope(lob_query)
     lob_query = lob_query.group_by(
         models.PolicyTerm.insurance_company_id,
         models.Policy_Type.name
     ).order_by(models.PolicyTerm.insurance_company_id, models.Policy_Type.name)
-
-    for row in lob_query.all():
-        if row.company_id in companies:
-            companies[row.company_id]['lines_of_business'].append({
-                'name': row.lob_name,
-                'policy_count': row.lob_count,
-                'total_premium': float(row.lob_premium or 0),
-                'total_commission': float(row.lob_commission or 0)
-            })
 
     # ------------------------------------------------------------------
     # 3. Unassigned policies (no insurance company)
@@ -163,6 +159,15 @@ def get_book_of_business():
                 'total_commission': float(unassigned.total_commission or 0),
                 'lines_of_business': []
             }
+
+    for row in lob_query.all():
+        if row.company_id in companies:
+            companies[row.company_id]['lines_of_business'].append({
+                'name': row.lob_name,
+                'policy_count': row.lob_count,
+                'total_premium': float(row.lob_premium or 0),
+                'total_commission': float(row.lob_commission or 0)
+            })
 
     # ------------------------------------------------------------------
     # 4. Personal vs commercial split
@@ -418,25 +423,18 @@ def get_earnings():
     # ------------------------------------------------------------------
     # Payment months for this fiscal year: Jan FY – Dec FY
     fy_payment_months = [f"{fiscal_year}-{m:02d}" for m in range(1, 13)]
-    adj_rows = db.session.query(models.EarningsAdjustment).filter(
-        models.EarningsAdjustment.payment_month.in_(fy_payment_months)
-    ).all()
-
-    # Build a lookup: payment_month → list of adjustments
-    adj_by_month: dict = {}
-    for adj in adj_rows:
-        adj_by_month.setdefault(adj.payment_month, []).append(adj)
+    adj_by_month = adjustment_totals(fy_payment_months)
+    adjustment_total = sum(adj_by_month.values(), Decimal('0'))
 
     # Add adjustment total to each existing monthly row
     for month in monthly_list:
-        adjs = adj_by_month.pop(month['month'], [])
-        adj_total = sum(float(a.amount) for a in adjs)
+        adj_total = float(adj_by_month.pop(month['month'], Decimal('0')))
         month['adjustment'] = adj_total
         month['total'] = round(month['total'] + adj_total, 2)
 
     # Months that have adjustments but no transaction data → add synthetic rows
-    for pm, adjs in adj_by_month.items():
-        adj_total = sum(float(a.amount) for a in adjs)
+    for pm, amount in adj_by_month.items():
+        adj_total = float(amount)
         monthly_list.append({
             'month': pm,
             'new_business': 0.0,
@@ -485,7 +483,9 @@ def get_earnings():
         'summary': {
             'new_business': float(new_business_total),
             'renewal': float(renewal_total),
-            'total': round(float(new_business_total + renewal_total) + sum(float(a.amount) for a in adj_rows), 2),
+            'transaction_commission': float(new_business_total + renewal_total),
+            'adjustment': float(adjustment_total),
+            'total': float(new_business_total + renewal_total + adjustment_total),
             'policy_count': len(events)
         },
         'monthly': monthly_list,
@@ -658,10 +658,24 @@ def get_month_earnings_details():
             'reconciled_by': event.reconciled_by,
         })
     
+    adjustments = models.EarningsAdjustment.query.filter_by(
+        payment_month=month,
+    ).order_by(models.EarningsAdjustment.id).all()
+    transaction_commission = sum(
+        (event.actual_commission or Decimal('0') for event in events), Decimal('0'),
+    )
+    adjustment_total = sum((adj.amount for adj in adjustments), Decimal('0'))
     return jsonify({
         'month': month,
         'statement_month': statement_month_str,
-        'transactions': transactions
+        'transactions': transactions,
+        'adjustments': [
+            {'id': adj.id, 'amount': float(adj.amount), 'description': adj.description}
+            for adj in adjustments
+        ],
+        'transaction_commission': float(transaction_commission),
+        'adjustment': float(adjustment_total),
+        'total_commission': float(transaction_commission + adjustment_total),
     })
 
 
