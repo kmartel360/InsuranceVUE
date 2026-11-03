@@ -117,6 +117,8 @@ tests/*
 !tests/test_google_reauth.py
 !tests/test_dr19_atomic_commands.py
 !tests/test_account_contact_repair.py
+!tests/test_migration_account_cleanup.py
+!tests/test_prospect_ownership.py
 androidapp/
 backend-rust/target/
 

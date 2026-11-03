@@ -69,7 +69,26 @@ Related models: `Policy`, `AccountMemberLink`, `Document`, `ClientActivity`, `Co
   per term.
 - Ownership resolution and its operator audit are in the creation transaction.
   Existing unowned Accounts are not automatically repaired. Generic ownership
-  transfer/update authorization remains a separate review finding.
+  transfers use the same branch/writer consistency and Account-scope checks.
+
+### Prospect ownership follow-up (2026-11-03)
+
+- `POST /prospects` creates an Account too. It now uses the same ownership
+  resolver and transactional operator audit as `POST /accounts`; previously it
+  saved nullable assignments directly, bypassing defaults and consistency checks.
+- Prospect `assigned_user_id` is an alias for `writing_user_id`. IDs use the
+  Account schema's strict positive-integer validation; conflicting aliases
+  return 422 instead of silently choosing a writer.
+- Ownership changes through either `PUT /accounts/<code>` or
+  `PUT /prospects/<code>` must leave a complete, active, in-scope assignment.
+  Clearing assigned fields or mixing unrelated branch/brokerage/writer IDs
+  returns 422 without partial updates. Ownership audits commit with the update.
+- Unrelated edits and unchanged legacy NULL ownership are preserved; editing an
+  old Account does not silently assign the current operator as its writer.
+  Repairing legacy ownership requires an explicit complete assignment.
+- Nullable ownership FKs still use `ON DELETE SET NULL`; imports, direct SQL,
+  or deletion of referenced organization/user records can leave gaps independently
+  of these HTTP safeguards. These changes do not backfill production data.
 
 ---
 

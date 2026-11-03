@@ -531,6 +531,7 @@ def update_client(customer_code):
         return jsonify({'error': 'No data provided'}), 400
 
     from app.api.schemas import AccountUpdateInputSchema
+    from app.services.account_service import validated_ownership_update
     from app.services.member_service import account_source_member, lock_context, validate_account_edit, sync_account
     try:
         expected_version = required_version(request_data)
@@ -541,6 +542,12 @@ def update_client(customer_code):
         lock_context(account_codes=[customer_code])
         check_version(existing_client, expected_version)
         validate_account_edit(existing_client, data)
+        ownership = validated_ownership_update(existing_client, data, get_current_user())
+        data.update(ownership)
+        ownership_changes = {
+            key: {'old': getattr(existing_client, key), 'new': value}
+            for key, value in ownership.items() if getattr(existing_client, key) != value
+        }
     except ValidationError as err:
         db.session.rollback()
         return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
@@ -571,6 +578,11 @@ def update_client(customer_code):
     
     # Validated dictionaries do not mutate the row on partial validation failure.
     try:
+        if ownership_changes:
+            create_audit_log(
+                db, operation='update', entity_type='account', entity_id=customer_code,
+                changes=ownership_changes, note='Account ownership assignment.',
+            )
         with db.session.no_autoflush:
             had_address_source = account_source_member(existing_client) is not None if 'customer_type' in data else False
             for field, value in data.items():

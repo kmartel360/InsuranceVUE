@@ -13,7 +13,7 @@ IssueQuoteDialog.vue, which this module's frontend counterpart reuses.
 from datetime import datetime, date, timedelta
 from flask import jsonify, request
 from app.extensions import db
-from app.utils.audit import get_operator
+from app.utils.audit import get_operator, create_audit_log
 from . import api_bp
 from .schemas import AccountSchema, PolicyListSchema, PolicySchema
 from marshmallow import ValidationError
@@ -29,6 +29,9 @@ from app.utils.core.optimistic_locking import (
 from app.utils.query_optimization import (
     load_commercial_coverage_flags, optimize_policy_query,
 )
+from app.services.account_service import (
+    OWNERSHIP_FIELDS, assign_creation_ownership, validated_ownership_update,
+)
 
 _client_schema = AccountSchema()
 _policy_schema = PolicySchema()
@@ -36,6 +39,17 @@ _policies_schema = PolicyListSchema(many=True, include_client=True)
 
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
+
+def _ownership_input(data):
+    provided = {key: data[key] for key in OWNERSHIP_FIELDS if key in data}
+    if "assigned_user_id" in data:
+        alias = data["assigned_user_id"]
+        if alias is not None and provided.get("writing_user_id") is not None and alias != provided["writing_user_id"]:
+            raise ValidationError({"assigned_user_id": ["Conflicting writing user assignments."]})
+        if alias is not None or "writing_user_id" not in provided:
+            provided["writing_user_id"] = alias
+    schema = AccountSchema(only=OWNERSHIP_FIELDS, load_instance=False)
+    return schema.load(provided)
 
 def _client_not_found():
     return jsonify({'success': False, 'error': 'Not found', 'message': 'Client not found'}), 404
@@ -229,6 +243,7 @@ def create_prospect():
     """Create a new prospect as a Client row flagged as a prospect."""
     try:
         data = request.get_json() or {}
+        ownership = _ownership_input(data)
 
         customer_type = data.get('customer_type') if data.get('customer_type') in ('personal', 'commercial') else 'personal'
         display_name = (data.get('name') or '').strip() or (data.get('company_name') or '').strip() or ' '.join(
@@ -258,18 +273,31 @@ def create_prospect():
             lifecycle_status=(data.get('lifecycle_status') or data.get('status') or 'new').strip() or 'new',
             source=data.get('source'),
             prospect_stage=data.get('prospect_stage'),
-            brokerage_id=data.get('brokerage_id'),
-            branch_id=data.get('branch_id'),
-            writing_user_id=data.get('assigned_user_id') or data.get('writing_user_id'),
+            **ownership,
             do_not_solicit=bool(data.get('do_not_solicit', False)),
             follow_up_date=_parse_date(data.get('follow_up_date')),
             estimated_annual_premium=_to_decimal(data.get('estimated_annual_premium')),
         )
 
+        from app.auth import get_current_user
+        assign_creation_ownership(client, get_current_user())
         db.session.add(client)
+        db.session.flush()
+        create_audit_log(
+            db, operation='create', entity_type='account', entity_id=client.customer_code,
+            changes={'ownership': {key: getattr(client, key) for key in OWNERSHIP_FIELDS}},
+            note='Created through prospect workflow.',
+        )
         db.session.commit()
         return jsonify({'success': True, 'data': _serialize_client_for_prospect_payload(client)}), 201
 
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({
+            'success': False, 'error': 'Validation failed',
+            'message': 'Select valid Account ownership before creating the prospect.',
+            'details': err.messages,
+        }), 422
     except Exception as exc:
         db.session.rollback()
         return jsonify({'success': False, 'error': 'Server error', 'message': str(exc)}), 500
@@ -297,6 +325,21 @@ def update_prospect(prospect_id):
 
     try:
         data = request.get_json() or {}
+        if any(key in data for key in (*OWNERSHIP_FIELDS, 'assigned_user_id')):
+            from app.auth import get_current_user
+            ownership = validated_ownership_update(client, _ownership_input(data), get_current_user())
+            changes = {
+                key: {'old': getattr(client, key), 'new': value}
+                for key, value in ownership.items()
+                if getattr(client, key) != value
+            }
+            for key in changes:
+                setattr(client, key, ownership[key])
+            if changes:
+                create_audit_log(
+                    db, operation='update', entity_type='account', entity_id=client.customer_code,
+                    changes=changes, note='Prospect ownership assignment.',
+                )
 
         if 'name' in data:
             client.name = (data['name'] or '').strip() or client.name
@@ -328,14 +371,6 @@ def update_prospect(prospect_id):
             client.prospect_stage = data['prospect_stage']
         if 'customer_type' in data and data['customer_type'] in ('personal', 'commercial'):
             client.customer_type = data['customer_type']
-        if 'brokerage_id' in data:
-            client.brokerage_id = data['brokerage_id']
-        if 'branch_id' in data:
-            client.branch_id = data['branch_id']
-        if 'assigned_user_id' in data:
-            client.writing_user_id = data['assigned_user_id']
-        if 'writing_user_id' in data:
-            client.writing_user_id = data['writing_user_id']
         if 'do_not_solicit' in data:
             client.do_not_solicit = bool(data['do_not_solicit'])
         if 'follow_up_date' in data:
@@ -347,6 +382,13 @@ def update_prospect(prospect_id):
         db.session.commit()
         return jsonify({'success': True, 'data': _serialize_client_for_prospect_payload(client)})
 
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({
+            'success': False, 'error': 'Validation failed',
+            'message': 'Ownership must include a valid brokerage, branch and writing user.',
+            'details': err.messages,
+        }), 422
     except Exception as exc:
         db.session.rollback()
         return jsonify({'success': False, 'error': 'Server error', 'message': str(exc)}), 500

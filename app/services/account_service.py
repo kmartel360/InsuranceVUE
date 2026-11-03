@@ -1,9 +1,11 @@
-"""Account creation ownership resolution."""
+"""Account ownership resolution and validation."""
 
 from marshmallow import ValidationError
 
 import models
 from app.extensions import db
+
+OWNERSHIP_FIELDS = ("brokerage_id", "branch_id", "writing_user_id")
 
 
 def assign_creation_ownership(account, user):
@@ -32,3 +34,18 @@ def assign_creation_ownership(account, user):
     account.writing_user_id = writer.id
     if not account_in_scope(user, account):
         raise ValidationError({"branch_id": ["The selected branch is outside your account access scope."]})
+
+
+def validated_ownership_update(account, payload, user):
+    from app.api.schemas import AccountSchema
+
+    if not any(key in payload and payload[key] != getattr(account, key) for key in OWNERSHIP_FIELDS):
+        return {}
+    proposed = {key: payload.get(key, getattr(account, key)) for key in OWNERSHIP_FIELDS}
+    schema = AccountSchema(only=OWNERSHIP_FIELDS, load_instance=False)
+    for field in schema.fields.values():
+        field.allow_none = False
+        field.required = True
+    candidate = models.Account(**schema.load(proposed))
+    assign_creation_ownership(candidate, user)
+    return {key: getattr(candidate, key) for key in OWNERSHIP_FIELDS}
