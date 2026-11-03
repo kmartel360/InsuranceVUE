@@ -1,5 +1,157 @@
 # Production data assessment - 2026-11-03
 
+## Historical transaction repair committed and verified (approximately 15:17 local)
+
+Fresh read-only checks confirm transaction 490 / term 340 has statement month
+2025-11 in both canonical and cached history. User-corrected 644 remains 2026-04.
+Transactions 640, 796 and 984 are absent; zero allocation, linked ledger or legacy
+calculation references remain for the two script-removed REIs (796/984).
+Three transaction audits and three term audits are present, all three historical
+term counters advanced exactly once, and their other business fields match
+audited before-state snapshots. Current renewal pointers remain 758, 569 and 742;
+removed REIs no longer appear in historical-term caches.
+
+The refreshed issued/nondeleted financial-transaction query now finds **zero**
+rows with missing premium or statement month. This resolves the five incomplete
+transactions identified in the earlier assessment, not all financial/reporting
+review items or historical ledger completeness. No production mutations were
+performed by the assistant.
+
+## Five incomplete financial transactions: reviewed correction prepared
+
+User confirmed transaction 490 / term 340 belongs to statement month 2025-11;
+ordinary editing correctly rejects this superseded term. User already handled
+644 (now 2026-04, term version 5) and 640 (no longer present in the fresh query).
+User conditionally approved removal of REIs 796 / term 172 and 984 / term 64
+if dependency inspection supports it.
+
+Read-only inspection found no statement or coverage-log dependencies and no
+paid/reconciled transaction history on the affected terms. Removed REIs carry
+NULL premium and zero agent commission; their terms contain NBS/PCH history,
+not cancellation events whose state removal would undo. Dependencies are six
+zero allocations, zero earned ledger row 95 for 796, and zero legacy calculation
+2828 (same term and transaction, also identified by allocation migration
+provenance). All are snapshotted for the audit before deletion.
+
+Prepared [user-run historical repair](repair_reviewed_financial_transactions.sql).
+It verifies exact versions/current pointers and dependency scope, corrects only
+490's month, removes the two approved artifacts and their zero dependencies,
+refreshes the three affected historical-term caches, advances their counters
+and writes six audit records. Current renewal pointers and monetary/lifecycle
+fields remain unchanged. The cache for term 340 also had an obsolete
+`2025-11-18` month for 491, whereas canonical transaction 491 already holds
+`2025-11`; cache refresh resolves that stale representation without changing 491.
+
+Synthetic PostgreSQL checks passed: correction, FK cleanup, six audits, cache
+rebuild, unchanged current pointer, replay rejection, and atomic rejection of
+paid history, coverage dependencies, changed term version or nonzero allocations.
+No historical-edit safeguard was removed. Production application remains pending;
+the assistant performed no production mutations.
+
+## Ledger usage reassessment (2026-11-03, after Account cleanup)
+
+The user questioned whether BillingLedger is an operational accounting source.
+Direct tracing of the current workspace supports a narrower classification:
+**partially integrated accounting infrastructure, not the source of the traced
+active earnings/Account Financials displays**. Deployed-code parity and actual
+endpoint traffic were not verified.
+
+- Active Account Financials mounts `ClientFinancialsTab.vue`, calls
+  `/accounts/<code>/financials`, and aggregates `PolicyTransaction` premium and
+  actual commission (gross fallback), not BillingLedger.
+- Dashboard earnings reads PolicyTransaction. Traced analytics earnings uses
+  transaction actual commission; other analytics reads agent allocations.
+  Their totals do not depend on filling the missing ledger accruals.
+- Current PrimeVue Commissions page is a `coming soon` placeholder. The Admin
+  link to `/commissions?tab=statements` does not provide a functioning statement
+  screen in that page.
+- Ledger AR/trust/earned-vs-received/remittance reporting helpers have no
+  application callers found. Manual `record_payment` has a test caller but no
+  application caller found.
+- Ledger is nevertheless not dead code: issue, lifecycle actions and transaction
+  creation/editing write entries; recalculation refreshes existing entries.
+  History guards read ledger payment/reconciliation state before permitting
+  edits/deletes/reversion. Flask-Admin registers ledger and statement views.
+- Registered `/statements` backend routes and reconciliation service exist;
+  finalization creates COMMISSION_RECEIVED entries. The separate analytics
+  transaction reconciliation checkmark updates transaction fields directly,
+  without posting a ledger cash entry.
+
+Accordingly, the earlier 637 missing accruals and other ledger exceptions are
+**current-rule ledger completeness findings**, not proof that current earnings
+reports are wrong or that money is missing. Do not treat historical ledger
+backfill as an Account cleanup/release prerequisite without adopting that
+accounting subsystem. Preserve existing rows and financial-history protections;
+do not remove or bulk populate them merely because the dedicated UI is unfinished.
+If accounting is adopted later, settle source/cutover rules and reconcile then.
+Missing transaction premium/month and inconsistent transaction/allocation values
+remain independent operational-data concerns deserving their own review.
+
+## Default-only address clearing verified (approximately 14:50 local)
+
+The user approved clearing the eight ON-only defaults rather than copying
+partial addresses into Members. Prepared and synthetic-PostgreSQL-tested
+[user-run SQL](clear_default_account_provinces.sql), including successful clears,
+eight audits, version increments, unrelated-record preservation, replay rejection
+and atomic rejection of changed addresses or versions.
+
+After user execution, fresh read-only checks confirmed all eight Accounts still
+exist, all five address fields are NULL, each counter advanced by exactly one,
+and eight distinct matching repair audits record the expected counter changes.
+The full Account/source comparison now reports zero address differences
+(empty strings normalized to NULL). This verifies consistency, not complete or
+externally verified mailing addresses; those eight records remain without a
+known address. The assistant performed no production mutations.
+
+## Address backfill committed and verified (approximately 14:47 local)
+
+Fresh read-only verification confirmed 14 distinct Member repair audits and
+14 distinct Account aggregate audits. All 14 current Member address lists match
+their audited new values and corresponding Account address fields. All audited
+Member and Account counters increment by exactly one, with current counters at
+least their repaired values. Account, Member and Policy-term nonpositive-counter
+counts remain zero.
+
+No full Account addresses remain missing on their defining Members, and no
+populated Account/source address conflicts remain in the comparison. The only
+eight remaining address candidates are incomplete province-only Account values
+against empty Member address lists; they were intentionally excluded. This
+supersedes the pending-backfill status below. No production mutations were
+performed by the assistant.
+
+## Address backfill approved and prepared (approximately 14:44 local)
+
+User corrected the two populated formatting differences; fresh checks confirmed
+both Account/source addresses agree, leaving 14 full Account addresses absent
+from their source Members and eight province-only cases. The user reviewed and
+approved copying the 14 recorded Account addresses to their defining Members.
+Each target Member has one active Account link; household co-insureds are not
+targets.
+
+Prepared [guarded user-run SQL](backfill_member_addresses.sql), with exact
+Account/Member IDs, versions, address values, empty-list and primary-link checks.
+It populates primary mailing addresses, advances both aggregate counters and
+records 14 Member plus 14 Account audits. Account address values remain unchanged;
+eight province-only cases are excluded. Replay or changed scope aborts.
+
+Synthetic local PostgreSQL validation passed: 14 backfills, 28 audits, counter
+increments, Account address/co-insured preservation, replay rejection, and
+atomic rejection of changed addresses, existing Member addresses, changed
+versions, shared Members or changed primary links. Production application has
+not yet been verified; the assistant performed no production mutations.
+
+## Name normalization committed and verified (approximately 14:33 local)
+
+After recovery from the user's failed/incomplete PSQL input, a fresh read-only
+connection confirmed zero remaining Member-derived Account name differences.
+There are exactly 72 repair audits for 72 distinct Accounts; all current names
+match their audited new values, all audited counters advance by exactly one,
+and all current counters are at least their repaired values. Account and
+Policy-term nonpositive-counter counts remain zero. This supersedes the
+earlier uncommitted-name status below. No production writes were performed by
+the assistant. Address review and the previously recorded local cleanup-script
+test failures remain separate outstanding items.
+
 ## Post-application verification (approximately 14:23 local)
 
 The user reported running the name repair, but fresh read-only checks on
