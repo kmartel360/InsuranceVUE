@@ -1,0 +1,82 @@
+import { afterEach, expect, it, vi } from "vite-plus/test";
+import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
+import { defineComponent } from "vue";
+import ClientQuotesTab from "./ClientQuotesTab.vue";
+
+const mocks = vi.hoisted(() => ({ delete: vi.fn(), toast: vi.fn() }));
+vi.mock("@/services/policiesApi", () => ({ policiesApi: { delete: mocks.delete } }));
+vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
+vi.mock("vue-router", () => ({ useRouter: () => ({}) }));
+vi.mock("@/stores/tabs", () => ({ useTabStore: () => ({}) }));
+
+let wrapper: VueWrapper | undefined;
+afterEach(() => {
+  wrapper?.unmount();
+  vi.resetAllMocks();
+});
+
+async function openDelete(version: number | undefined = 2) {
+  wrapper = shallowMount(ClientQuotesTab, {
+    props: { quotes: [], customerCode: "123456" },
+    global: {
+      stubs: {
+        Dialog: defineComponent({
+          props: ["visible"],
+          template: "<div v-if='visible'><slot /><slot name='footer' /></div>",
+        }),
+        Button: defineComponent({
+          props: ["label"],
+          emits: ["click"],
+          template: "<button @click='$emit(\"click\")'>{{ label }}</button>",
+        }),
+        DataTable: true,
+        Column: true,
+      },
+    },
+  });
+  // Script-setup bindings are exposed to the render context, not the public instance.
+  const vm = wrapper.vm as typeof wrapper.vm & {
+    onOpenDeleteConfirm: (quote: { id: number; policy_number: string; version?: number }) => void;
+  };
+  vm.onOpenDeleteConfirm({
+    id: 643, policy_number: "QUOTE-643", ...(version == null ? {} : { version }),
+  });
+  await flushPromises();
+  return wrapper;
+}
+
+it("deletes with the loaded version and reloads only after success", async () => {
+  mocks.delete.mockResolvedValue(undefined);
+  const component = await openDelete();
+  await component.findAll("button").find((button) => button.text() === "Delete")!.trigger("click");
+  await flushPromises();
+  expect(mocks.delete).toHaveBeenCalledWith(643, 2);
+  expect(component.emitted("reload")).toHaveLength(1);
+  expect(component.text()).not.toContain("This cannot be undone.");
+});
+
+it("retains confirmation on a conflict without fetching a new version or retrying", async () => {
+  mocks.delete.mockRejectedValue({
+    response: { status: 409, data: { message: "Reload and review before retrying." } },
+  });
+  const component = await openDelete();
+  await component.findAll("button").find((button) => button.text() === "Delete")!.trigger("click");
+  await flushPromises();
+  expect(mocks.delete).toHaveBeenCalledTimes(1);
+  expect(component.emitted("reload")).toBeUndefined();
+  expect(component.text()).toContain("This cannot be undone.");
+  expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({
+    severity: "error", detail: "Reload and review before retrying.",
+  }));
+});
+
+it("reports an invalid loaded version without submitting a deletion", async () => {
+  const component = await openDelete(0);
+  await component.findAll("button").find((button) => button.text() === "Delete")!.trigger("click");
+  await flushPromises();
+  expect(mocks.delete).not.toHaveBeenCalled();
+  expect(component.emitted("reload")).toBeUndefined();
+  expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({
+    detail: "The loaded quote has no valid version. Reload and review before deleting.",
+  }));
+});

@@ -2,7 +2,6 @@
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
-import { api } from "@/services/api";
 import { type Policy, type Client, type AccountMember } from "@/services/clientsApi";
 import { policiesApi } from "@/services/policiesApi";
 import EditQuoteDialog from "@/components/policies/EditQuoteDialog.vue";
@@ -203,7 +202,11 @@ async function onDeleteQuote() {
   if (!deletingQuote.value) return;
   deleteLoading.value = true;
   try {
-    await api.delete(`/policies/${deletingQuote.value.id}`);
+    const quote = deletingQuote.value;
+    if (quote.version == null || !Number.isInteger(quote.version) || quote.version < 1) {
+      throw new Error("The loaded quote has no valid version. Reload and review before deleting.");
+    }
+    await policiesApi.delete(quote.id, quote.version);
     showDeleteConfirm.value = false;
     toast.add({ severity: "success", summary: "Deleted", detail: "Quote deleted.", life: 3000 });
     emit("reload");
@@ -213,7 +216,10 @@ async function onDeleteQuote() {
     toast.add({
       severity: "error",
       summary: "Delete Failed",
-      detail: resp?.error ?? resp?.message ?? "Failed to delete quote.",
+      detail:
+        resp?.message ??
+        resp?.error ??
+        (err instanceof Error ? err.message : "Failed to delete quote."),
       life: 5000,
     });
   } finally {

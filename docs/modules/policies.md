@@ -48,6 +48,12 @@ stale versions return 409 without applying the command. The frontend preserves
 unsaved input on conflict and requires explicit reload/review; it never retries
 automatically.
 
+Quote deletion in the Account Quotes tab sends the loaded term version through
+`policiesApi.delete`. A missing/invalid loaded version is reported without a
+request; failed deletion retains the confirmation and never fetches a fresh
+version to retry automatically. Legacy nonpositive term counters require a
+separate audited data repair, not bypassing required-version validation.
+
 **DB table:** `policy_transactions`
 **ORM class:** `models.PolicyTransaction`
 

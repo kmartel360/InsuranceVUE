@@ -2,6 +2,21 @@
 
 ## Latest DR-14 verification
 
+Subsequent migration-catalog review (approximately 12:57 local time): all 26
+DR-14 constraints are now installed and validated on their expected public
+tables. Their catalog definitions match the local migration's predicates.
+Member `_version` is present and no `marketing%` public tables remain. The local
+Alembic head is `dr14_domain_constraints_001`, but `testuser` lacks SELECT on
+`public.alembic_version`, so the recorded remote revision is not yet verified.
+These observations supersede the earlier constraint-absence finding below.
+No migration or database mutation was performed by this assistant.
+
+After the DBA granted version-table SELECT, a fresh read-only query confirmed
+exactly one recorded remote revision: `dr14_domain_constraints_001`, matching
+the local head. Together with the installed/validated constraint inspection,
+this verifies the recorded migration head and checked DR-14 schema surfaces;
+it is not a full remote ORM/schema-drift comparison or financial clearance.
+
 Following the user's contact cleanup and Policy deletion/recreation, all 26 exact
 DR-14 migration preflight predicates were rerun together in one read-only
 statement on `Remote_dev_18` / `insurance_db` as `testuser` on 2026-11-03

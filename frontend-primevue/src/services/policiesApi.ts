@@ -76,6 +76,10 @@ export interface PolicyCreatePayload {
 // ─── API ──────────────────────────────────────────────────────────────────────
 
 export const policiesApi = {
+  delete(id: number, version: number): Promise<void> {
+    return api.delete(`/policies/${id}`, { data: { version } }).then(() => undefined);
+  },
+
   /** Fetches policy pages and preserves the existing array return contract. */
   list(
     params: {

@@ -1,11 +1,17 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { policiesApi } from "./policiesApi";
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() }));
 vi.mock("@/services/api", () => ({
-  api: { get: mocks.get, put: mocks.put, post: mocks.post },
+  api: { get: mocks.get, put: mocks.put, post: mocks.post, delete: mocks.delete },
 }));
 afterEach(() => vi.resetAllMocks());
+
+it("sends the loaded aggregate version when deleting a quote", async () => {
+  mocks.delete.mockResolvedValue({ status: 204 });
+  expect(await policiesApi.delete(643, 2)).toBeUndefined();
+  expect(mocks.delete).toHaveBeenCalledWith("/policies/643", { data: { version: 2 } });
+});
 
 it("unwraps the event-update command response", async () => {
   const event = { id: 12, premium: "100" };
