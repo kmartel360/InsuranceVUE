@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 
 from flask import Blueprint, current_app, g, jsonify, request
+from google.auth.exceptions import RefreshError
 
 from app.services.google import oauth_service
 from app.services.google.oauth_service import GoogleReauthRequired
@@ -29,6 +30,12 @@ logger = logging.getLogger(__name__)
 google_calendar_api_bp = Blueprint(
     'google_calendar_api', __name__, url_prefix='/google-calendar'
 )
+
+
+@google_calendar_api_bp.errorhandler(GoogleReauthRequired)
+def handle_google_reauth(exc):
+    return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': str(exc)}), 403
+
 
 # OAuth helpers (state token, auth URL, token refresh) live in
 # app.services.google.oauth_service — shared with google_contacts.py.
@@ -148,6 +155,8 @@ def list_events():
             })
 
         return jsonify({'success': True, 'data': fc_events})
+    except RefreshError as exc:
+        oauth_service.handle_refresh_error(user, exc)
     except Exception as exc:
         logger.exception('Failed to fetch Google Calendar events for user %s', user.id)
         return jsonify({'success': False, 'error': str(exc)}), 500
@@ -208,6 +217,8 @@ def create_event():
         created = service.events().insert(calendarId='primary', body=event_body).execute()
 
         return jsonify({'success': True, 'data': {'gcal_id': created['id'], 'html_link': created.get('htmlLink')}})
+    except RefreshError as exc:
+        oauth_service.handle_refresh_error(user, exc)
     except Exception as exc:
         logger.exception('Failed to create Google Calendar event for user %s', user.id)
         return jsonify({'success': False, 'error': str(exc)}), 500

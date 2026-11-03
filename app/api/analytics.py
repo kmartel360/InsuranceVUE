@@ -677,6 +677,12 @@ def toggle_transaction_reconciled(event_id):
     reconciled = bool(data.get('reconciled', True))
 
     current_user = getattr(g, 'current_user', None)
+    from app.services.policy.history_service import lock_transaction, PolicyHistoryError
+    try:
+        lock_transaction(event)
+    except PolicyHistoryError as exc:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(exc)}), 400
     event.reconciled = reconciled
     event.reconciled_at = datetime.utcnow() if reconciled else None
     event.reconciled_by = (current_user.id if current_user else None) if reconciled else None
@@ -1125,4 +1131,3 @@ def get_commission_trend():
         })
 
     return jsonify({'success': True, 'data': result})
-

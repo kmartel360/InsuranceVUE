@@ -235,6 +235,11 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from "vue";
 import { api } from "@/services/api";
+import {
+  policiesApi,
+  type PolicyUpdatePayload,
+  type PolicyIssuePayload,
+} from "@/services/policiesApi";
 import { activitiesApi, type ActivityPriority } from "@/services/activitiesApi";
 import type { Policy } from "@/services/clientsApi";
 import Dialog from "primevue/dialog";
@@ -497,6 +502,8 @@ function validate(): string | null {
   if (!f.start_date) return "Start date is required.";
   if (!f.expiry_date) return "Expiry date is required.";
   if (f.expiry_date <= f.start_date) return "Expiry date must be after start date.";
+  if (f.premium == null)
+    return "Premium is required to issue. Enter $0 for a confirmed zero amount.";
   if (!f.transaction_date) return "Transaction date is required.";
   if (!f.statement_month) return "Statement month is required.";
   if (!/^\d{4}-\d{2}$/.test(f.statement_month)) return "Statement month must be YYYY-MM format.";
@@ -523,22 +530,22 @@ async function submit() {
     const f = form.value;
 
     // 1. Save any edits to the quote first
-    const updatePayload: Record<string, any> = {
+    const updatePayload: PolicyUpdatePayload = {
+      version: props.quote.version,
       policy_number: f.policy_number.trim(),
       billing_type: f.billing_type,
       insurance_company_id: f.insurance_company_id,
       line_of_business_id: f.line_of_business_id,
       start_date: f.start_date,
       expiry_date: f.expiry_date,
-      premium: f.premium ?? 0,
+      premium: f.premium,
+      commission_agreement_id: f.commission_agreement_id,
     };
-    if (f.commission_agreement_id != null) {
-      updatePayload.commission_agreement_id = f.commission_agreement_id;
-    }
-    await api.put(`/policies/${props.quote.id}`, updatePayload);
+    const updatedQuote = await policiesApi.update(props.quote.id, updatePayload);
 
     // 2. Issue the policy
-    const issuePayload: Record<string, any> = {
+    const issuePayload: PolicyIssuePayload = {
+      version: updatedQuote.version,
       transaction_date: f.transaction_date,
       statement_month: f.statement_month.slice(0, 7),
     };
@@ -548,7 +555,7 @@ async function submit() {
     if (f.notes.trim()) {
       issuePayload.notes = f.notes.trim();
     }
-    await api.post(`/policies/${props.quote.id}/issue`, issuePayload);
+    await policiesApi.issue(props.quote.id, issuePayload);
 
     // Log activity if requested
     if (logActivity.value && props.clientCustomerCode) {

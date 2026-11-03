@@ -391,17 +391,27 @@
           <DataTable v-else :value="member.policy_roles" size="small" striped-rows>
             <Column header="Policy #" style="width: 140px">
               <template #body="{ data }: { data: MemberPolicyRole }">
-                <span class="text-sm font-semibold text-surface-900">{{ data.policy_number }}</span>
+                <RouterLink
+                  v-if="data.auto_policy_id"
+                  :to="`/auto-policies/${data.auto_policy_id}`"
+                  class="text-sm font-semibold text-primary hover:underline"
+                  >{{ data.policy_number }}</RouterLink
+                >
+                <span v-else class="text-sm font-semibold text-surface-900">{{
+                  data.policy_number
+                }}</span>
               </template>
             </Column>
             <Column header="Client" style="min-width: 160px">
               <template #body="{ data }: { data: MemberPolicyRole }">
                 <RouterLink
+                  v-if="data.customer_code"
                   :to="`/accounts/${data.customer_code}`"
                   class="text-sm text-primary hover:underline"
                 >
                   {{ data.client_name ?? data.customer_code }}
                 </RouterLink>
+                <span v-else class="text-sm text-surface-500">No linked account</span>
               </template>
             </Column>
             <Column header="Line of Business" style="min-width: 140px">
@@ -428,7 +438,7 @@
             <Column header="Status" style="width: 100px">
               <template #body="{ data }: { data: MemberPolicyRole }">
                 <Tag
-                  :value="data.is_active ? 'Active' : 'Inactive'"
+                  :value="data.removed_date ? 'Removed' : data.is_active ? 'Active' : 'Inactive'"
                   :severity="data.is_active ? 'success' : 'secondary'"
                   class="text-xs!"
                 />
@@ -519,7 +529,7 @@ async function deleteMember() {
   if (!member.value) return;
   deleting.value = true;
   try {
-    await membersApi.delete(member.value.id);
+    await membersApi.delete(member.value.id, member.value.version);
     toast.add({ severity: "success", summary: "Member deleted", life: 3000 });
     router.push("/members");
   } catch (err: unknown) {

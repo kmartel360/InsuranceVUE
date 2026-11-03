@@ -401,6 +401,7 @@ import { useConfirm } from "primevue/useconfirm";
 import Avatar from "primevue/avatar";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
+import { isGoogleReauthError } from "@/utils/googleReauth";
 import { fmtDate } from "@/utils/datetime";
 import GoogleContactSyncDialog from "@/components/contacts/GoogleContactSyncDialog.vue";
 import GoogleContactLinkDialog from "@/components/contacts/GoogleContactLinkDialog.vue";
@@ -559,25 +560,13 @@ async function syncContacts() {
     });
     await Promise.all([loadContacts(1), loadCounts()]);
   } catch (err: unknown) {
-    const errData = (err as { response?: { data?: { error?: string; message?: string } } })
-      ?.response?.data;
-    if (errData?.error === "REAUTH_REQUIRED") {
-      toast.add({
-        severity: "warn",
-        summary: "Google Re-authorization Required",
-        detail:
-          errData?.message ||
-          "Please disconnect and reconnect your Google account to grant Contacts access.",
-        life: 10000,
-      });
-    } else {
-      toast.add({
-        severity: "error",
-        summary: "Sync Failed",
-        detail: "Could not sync Google Contacts",
-        life: 4000,
-      });
-    }
+    if (isGoogleReauthError(err)) return;
+    toast.add({
+      severity: "error",
+      summary: "Sync Failed",
+      detail: "Could not sync Google Contacts",
+      life: 4000,
+    });
   } finally {
     syncing.value = false;
   }

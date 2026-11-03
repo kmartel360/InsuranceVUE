@@ -92,7 +92,31 @@ htmlcov/
 
 # Documentation builds
 docs/_build/
-tests/
+tests/*
+!tests/conftest.py
+!tests/auth_support.py
+!tests/db_support.py
+!tests/check_migrations.py
+!tests/test_database_safety.py
+!tests/test_database_fixtures.py
+!tests/README.md
+!tests/schema_fingerprint.sql
+!tests/schema_baseline.py
+!tests/test_schema_baseline.py
+!tests/test_schema_reconciliation.py
+!tests/test_domain_safety.py
+!tests/test_merge_safety.py
+!tests/test_financial_history.py
+!tests/test_policy_projection.py
+!tests/test_transaction_confirmation.py
+!tests/test_renewal_snapshots.py
+!tests/test_member_integrity.py
+!tests/test_optimistic_concurrency.py
+!tests/test_policy.py
+!tests/test_review_probes.py
+!tests/test_google_reauth.py
+!tests/test_dr19_atomic_commands.py
+!tests/test_account_contact_repair.py
 androidapp/
 backend-rust/target/
 
@@ -113,6 +137,7 @@ scripts/*
 # time (COPY . . won't include gitignored files even though .dockerignore
 # doesn't exclude scripts/ — must be explicitly un-ignored and committed).
 !scripts/run_migrations.py
+!scripts/repair_account_contacts.py
 test scripts/
 
 # Local handoff / migration docs — may contain credentials or machine-specific info

@@ -159,14 +159,17 @@ async function save() {
   const c = props.client;
   saving.value = true;
   try {
+    let version = c.version;
     // Converting a prospect to a client goes through the dedicated convert endpoint
     // (keeps parity with the Prospects page conversion flow); everything else is a
     // plain client update, including flipping a client to prospect.
     if (c.is_prospect && !form.value.is_prospect) {
-      await prospectsApi.convert(c.customer_code);
+      const converted = await prospectsApi.convert(c.customer_code, version);
+      version = converted.version;
     }
 
-    const payload: Partial<Client> = {
+    const payload: Partial<Omit<Client, "version">> & { version: number } = {
+      version,
       active: form.value.active,
       notes: form.value.notes.trim() || null,
       brokerage_id: form.value.brokerage_id,
@@ -386,7 +389,7 @@ onMounted(loadBrokerData);
               <div>
                 <p class="text-sm font-semibold text-surface-900 m-0">Do Not Solicit</p>
                 <p class="text-xs text-surface-400 m-0 mt-0.5">
-                  Excluded from marketing automations
+                  Excluded from non-service outreach
                 </p>
               </div>
               <ToggleSwitch v-model="form.do_not_solicit" inputId="drawer-client-dns" />

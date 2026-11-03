@@ -119,7 +119,7 @@ def get_renewals():
                 else float(policy.commission_rate) if policy.commission_rate is not None
                 else None
             )
-            premium = float(policy.latest_premium or policy.premium or 0)
+            premium = float(policy.latest_premium if policy.latest_premium is not None else policy.premium if policy.premium is not None else 0)
             term['commission_rate'] = rate
 
             # 'At-risk commission' is the producer's (agent's) actual earned share,

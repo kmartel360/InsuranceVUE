@@ -211,6 +211,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from "vue";
 import { api } from "@/services/api";
+import { policiesApi, type PolicyCreatePayload } from "@/services/policiesApi";
 import type { Client, AccountMember } from "@/services/clientsApi";
 import Dialog from "primevue/dialog";
 import Select from "primevue/select";
@@ -259,7 +260,6 @@ const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   success: [];
   error: [message: string];
-  "insured-warning": [message: string];
 }>();
 
 // Direct Bill = insurer collects premium from client and remits commission to broker
@@ -462,7 +462,7 @@ async function submit() {
   try {
     const f = form.value;
 
-    const payload: Record<string, any> = {
+    const payload: PolicyCreatePayload = {
       client_customer_code: props.client.customer_code,
       policy_number: f.policy_number.trim(),
       billing_type: f.billing_type,
@@ -470,21 +470,14 @@ async function submit() {
       line_of_business_id: f.line_of_business_id,
       start_date: f.start_date,
       expiry_date: f.expiry_date,
-      premium: f.premium ?? 0,
+      premium: f.premium,
+      ...(selectedMemberIds.value.length
+        ? { named_insured_ids: selectedMemberIds.value }
+        : {}),
     };
     if (f.commission_agreement_id) payload.commission_agreement_id = f.commission_agreement_id;
 
-    const resp = await api.post(`/policies`, payload);
-    const policyId: number | undefined = resp.data?.id;
-    if (policyId !== undefined && selectedMemberIds.value.length > 0) {
-      const insuredsResp = await api.put(`/policies/${policyId}/insureds`, {
-        member_ids: selectedMemberIds.value,
-      });
-      const failed: unknown[] = insuredsResp.data?.failed ?? [];
-      if (failed.length > 0) {
-        emit("insured-warning", `${failed.length} named insured(s) could not be added.`);
-      }
-    }
+    await policiesApi.create(payload);
     emit("success");
     close();
   } catch (err: unknown) {

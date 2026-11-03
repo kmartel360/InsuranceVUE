@@ -1,7 +1,7 @@
 <template>
   <Dialog
     v-model:visible="errorState.visible"
-    header="Request Failed"
+    :header="errorState.status === 409 ? 'Record Changed' : 'Request Failed'"
     :style="{ width: '560px', maxWidth: '95vw' }"
     modal
     :draggable="false"
@@ -9,7 +9,9 @@
     <template #header>
       <div class="flex items-center gap-2">
         <i class="pi pi-exclamation-circle text-red-500 text-lg" />
-        <span class="text-base font-semibold text-surface-900">Request Failed</span>
+        <span class="text-base font-semibold text-surface-900">
+          {{ errorState.status === 409 ? "Record Changed" : "Request Failed" }}
+        </span>
         <Tag
           v-if="errorState.status"
           :value="String(errorState.status)"
@@ -20,6 +22,14 @@
     </template>
 
     <div class="space-y-3 pt-1">
+      <div
+        v-if="errorState.status === 409"
+        class="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+        role="status"
+      >
+        Your unsaved form input is preserved. Dismiss this message, reload the latest record, and
+        review it before applying your changes again.
+      </div>
       <div v-if="errorState.url">
         <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-1">URL</p>
         <p

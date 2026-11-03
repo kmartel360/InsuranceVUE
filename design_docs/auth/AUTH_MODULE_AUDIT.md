@@ -18,6 +18,22 @@ issuance/verification, global `load_user_from_token` middleware,
 
 ---
 
+## Google integration reconnection
+
+Calendar and Contacts credentials use the stored access-token expiry when deciding
+whether to refresh; legacy credentials without an expiry are refreshed before use.
+An expired/revoked refresh token returns HTTP 403 with `error: REAUTH_REQUIRED`,
+not an application-session 401 or an unhandled 500. Calendar also handles revocation
+during an API request. Transient Google failures remain errors rather than clearing
+the connection or asking the user to authorize again.
+
+The PrimeVue API interceptor presents a single **Reconnect your Google account**
+dialog for Google `REAUTH_REQUIRED` / `INSUFFICIENT_SCOPE` responses. Users can
+reconnect via the existing Calendar/Contacts OAuth flow, open
+`/account-settings?tab=integrations`, or dismiss the prompt. Their InsureManager
+session is preserved. Calendar stops automatic sync attempts after a reauthorization
+failure; Contacts does not duplicate the prompt with a warning toast.
+
 ## Phase 1 checklist (from CODE_AUDIT_PLAN.md)
 
 - [x] **Confirm every mutating route that should require auth actually checks it.**

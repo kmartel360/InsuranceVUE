@@ -15,13 +15,24 @@ from flask import jsonify, request
 from app.extensions import db
 from app.utils.audit import get_operator
 from . import api_bp
-from .schemas import AccountSchema, PolicySchema
+from .schemas import AccountSchema, PolicyListSchema, PolicySchema
 from marshmallow import ValidationError
 import models
+from sqlalchemy.orm.exc import StaleDataError
+from app.utils.core.optimistic_locking import (
+    VersionMismatchError,
+    check_version,
+    database_version_conflict,
+    required_version,
+    version_conflict_response,
+)
+from app.utils.query_optimization import (
+    load_commercial_coverage_flags, optimize_policy_query,
+)
 
 _client_schema = AccountSchema()
 _policy_schema = PolicySchema()
-_policies_schema = PolicySchema(many=True)
+_policies_schema = PolicyListSchema(many=True, include_client=True)
 
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -56,11 +67,33 @@ def _assigned_user_name(client):
 
 def _prospect_quotes_query(customer_code):
     """Unissued PolicyTerm rows for this prospect — i.e. open quotes."""
-    return (
+    query = (
         models.PolicyTerm.query
         .filter_by(client_customer_code=customer_code, issued_at=None)
         .order_by(models.PolicyTerm.start_date.asc().nullslast())
     )
+    return optimize_policy_query(query, include_client=True)
+
+
+def _prospect_quotes_for_accounts(accounts):
+    customer_codes = [client.customer_code for client in accounts]
+    if not customer_codes:
+        return {}
+    quotes = optimize_policy_query(
+        models.PolicyTerm.query.filter(
+            models.PolicyTerm.client_customer_code.in_(customer_codes),
+            models.PolicyTerm.issued_at.is_(None),
+        ).order_by(
+            models.PolicyTerm.start_date.asc().nullslast(),
+            models.PolicyTerm.id.asc(),
+        ),
+        include_client=True,
+    ).all()
+    load_commercial_coverage_flags(quotes)
+    grouped = {code: [] for code in customer_codes}
+    for quote in quotes:
+        grouped[quote.client_customer_code].append(quote)
+    return grouped
 
 
 def _lines_of_business_interest(quotes):
@@ -68,8 +101,10 @@ def _lines_of_business_interest(quotes):
     return sorted({q.line_of_business_rel.name for q in quotes if q.line_of_business_rel})
 
 
-def _serialize_client_for_prospect_payload(client):
-    quotes = _prospect_quotes_query(client.customer_code).all()
+def _serialize_client_for_prospect_payload(client, quotes=None):
+    if quotes is None:
+        quotes = _prospect_quotes_query(client.customer_code).all()
+        load_commercial_coverage_flags(quotes)
     return {
         'id': client.customer_code,
         'customer_code': client.customer_code,
@@ -154,9 +189,15 @@ def list_prospects():
 
         if page:
             pagination = q.paginate(page=page, per_page=per_page, error_out=False)
+            quotes_by_code = _prospect_quotes_for_accounts(pagination.items)
             return jsonify({
                 'success': True,
-                'data': [_serialize_client_for_prospect_payload(item) for item in pagination.items],
+                'data': [
+                    _serialize_client_for_prospect_payload(
+                        item, quotes_by_code[item.customer_code],
+                    )
+                    for item in pagination.items
+                ],
                 'meta': {
                     'page': page,
                     'per_page': per_page,
@@ -166,7 +207,16 @@ def list_prospects():
             })
 
         prospects = q.limit(per_page).all()
-        return jsonify({'success': True, 'data': [_serialize_client_for_prospect_payload(item) for item in prospects]})
+        quotes_by_code = _prospect_quotes_for_accounts(prospects)
+        return jsonify({
+            'success': True,
+            'data': [
+                _serialize_client_for_prospect_payload(
+                    item, quotes_by_code[item.customer_code],
+                )
+                for item in prospects
+            ],
+        })
 
     except Exception as exc:
         return jsonify({'success': False, 'error': 'Server error', 'message': str(exc)}), 500
@@ -330,6 +380,17 @@ def convert_prospect(prospect_id):
         return _client_not_found()
 
     try:
+        body = request.get_json(silent=True) or {}
+        expected_version = required_version(body)
+        client = (
+            models.Account.query.filter_by(customer_code=client.customer_code)
+            .with_for_update()
+            .populate_existing()
+            .first()
+        )
+        if not client or not client.is_prospect:
+            return _client_not_found()
+        check_version(client, expected_version)
         client.is_prospect = False
         client.lifecycle_status = 'client'
         client.prospect_stage = 'converted'
@@ -339,9 +400,18 @@ def convert_prospect(prospect_id):
             'success': True,
             'message': 'Prospect successfully converted to client.',
             'customer_code': client.customer_code,
+            'version': client.version,
             'data': _serialize_client_for_prospect_payload(client),
         }), 201
 
+    except ValidationError as exc:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': exc.messages}), 422
+    except VersionMismatchError as exc:
+        db.session.rollback()
+        return version_conflict_response(exc)
+    except StaleDataError:
+        return database_version_conflict()
     except Exception as exc:
         db.session.rollback()
         return jsonify({'success': False, 'error': 'Server error', 'message': str(exc)}), 500

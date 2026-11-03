@@ -467,11 +467,17 @@ async function commitWithBind() {
 
     const linkedId = policy.value?.linked_policy_id;
     if (linkedId) {
+      const policyVersion = mainPolicy.value?.version;
+      if (policyVersion == null) {
+        toast.add({ severity: "error", summary: "Reload the policy before binding this change.", life: 4000 });
+        return;
+      }
       const statementMonth = bindStatementMonth.value
         ? toIso(bindStatementMonth.value).slice(0, 7)
         : toIso(effectiveDate.value!).slice(0, 7);
       const result = await policiesApi.action(linkedId, {
         action: "policy_change",
+        version: policyVersion,
         start_date: toIso(effectiveDate.value!),
         premium: bindPremium.value,
         statement_month: statementMonth,

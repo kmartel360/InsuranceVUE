@@ -3,10 +3,13 @@ from flask import request, jsonify, abort
 from marshmallow import ValidationError
 from app.extensions import db
 from app.api.home_policy import home_policy_bp
-from app.api.schemas import HomePolicyCreateSchema, HomePolicyUpdateSchema
+from app.api.schemas import HomePolicyCreateSchema, HomePolicyUpdateSchema, PolicyInsuredReplacementSchema
 from app.api.utils import apply_home_policy_visibility, home_policy_in_scope, policy_in_scope, scoped_to
 from app.auth import get_current_user
-from app.utils.optimistic_locking import check_version, increment_version, VersionMismatchError
+from app.utils.optimistic_locking import (
+    check_version, increment_version, required_version, version_conflict_response,
+    VersionMismatchError,
+)
 import models
 
 _create_schema = HomePolicyCreateSchema()
@@ -150,7 +153,7 @@ def convert_legacy_policy(policy_id):
             insurance_company_id=policy_term.insurance_company_id,
             start_date=policy_term.start_date,
             expiry_date=policy_term.expiry_date,
-            premium=policy_term.latest_premium or policy_term.premium,
+            premium=policy_term.latest_premium if policy_term.latest_premium is not None else policy_term.premium,
             client_customer_code=policy_term.client_customer_code,
             linked_policy_id=policy_term.id,
             policy_status="active" if policy_term.issued_at is not None else "quote",
@@ -300,15 +303,63 @@ def bind_quote(policy):
     Mirrors app/api/auto_policy/policies.py:bind_quote exactly.
     """
     home_p = policy
+    data = request.get_json() or {}
+    try:
+        expected_version = required_version(data)
+        if home_p.linked_policy_id:
+            main_policy = (
+                models.PolicyTerm.query.filter_by(id=home_p.linked_policy_id)
+                .populate_existing().with_for_update().first_or_404()
+            )
+            from app.services.policy import history_service
+            history_service.lock_term(main_policy)
+            check_version(main_policy, expected_version)
+            home_p = (
+                models.HomePolicy.query.filter_by(id=home_p.id)
+                .populate_existing().with_for_update().first_or_404()
+            )
+            if home_p.linked_policy_id != main_policy.id:
+                db.session.rollback()
+                return jsonify({
+                    "success": False, "error": "Policy changed",
+                    "message": "Reload the quote before binding.",
+                }), 409
+        else:
+            home_p = (
+                models.HomePolicy.query.filter_by(id=home_p.id)
+                .populate_existing().with_for_update().first_or_404()
+            )
+            if home_p.linked_policy_id:
+                db.session.rollback()
+                return jsonify({
+                    "success": False, "error": "Policy changed",
+                    "message": "Reload the quote before binding.",
+                }), 409
+            check_version(home_p, expected_version)
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({"success": False, "error": "Validation failed", "details": err.messages}), 422
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+
     if home_p.policy_status != "quote":
         return jsonify({"success": False, "error": "Policy is not a quote"}), 400
 
-    data = request.get_json() or {}
     current_user = get_current_user()
+    insured_ids = None
+    if "named_insured_ids" in data:
+        try:
+            insured_ids = PolicyInsuredReplacementSchema().load({
+                "member_ids": data["named_insured_ids"],
+            })["member_ids"]
+        except ValidationError as err:
+            return jsonify({"success": False, "error": "Validation failed", "details": err.messages}), 422
 
-    main_policy = None
-    if home_p.linked_policy_id:
-        main_policy = models.PolicyTerm.query.get(home_p.linked_policy_id)
+    main_policy = (
+        models.PolicyTerm.query.get(home_p.linked_policy_id)
+        if home_p.linked_policy_id else None
+    )
 
     if not main_policy:
         branch_id = _resolve_branch_id(current_user)
@@ -352,16 +403,16 @@ def bind_quote(policy):
             main_policy.latest_premium = data["premium"]
         db.session.flush()
 
-    # Named insureds: full-replace when the payload includes the key at all, to match
-    # the canonical PUT /policies/<id>/insureds semantics (not add-only).
-    if "named_insured_ids" in data:
-        named_insured_ids = data.get("named_insured_ids") or []
-        models.PolicyInsured.query.filter_by(policy_id=main_policy.id).delete(synchronize_session=False)
-        for mid in named_insured_ids:
-            db.session.add(models.PolicyInsured(
-                policy_id=main_policy.id, member_id=mid, role="named_insured"
-            ))
-        db.session.flush()
+    if insured_ids is not None:
+        from app.services.policy.policy_insured_service import replace_policy_insureds
+        try:
+            replace_policy_insureds(main_policy, insured_ids)
+        except ValidationError as err:
+            db.session.rollback()
+            return jsonify({"success": False, "error": "Validation failed", "details": err.messages}), 422
+        except Exception:
+            db.session.rollback()
+            raise
 
     from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
     try:
@@ -375,4 +426,3 @@ def bind_quote(policy):
     db.session.commit()
 
     return jsonify({"success": True, "data": _serialize_policy(home_p, include_detail=True)})
-

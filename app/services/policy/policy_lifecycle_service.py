@@ -24,6 +24,7 @@ import re
 from datetime import datetime, date, timezone
 from decimal import Decimal
 from typing import Optional, Tuple
+from marshmallow import ValidationError
 
 import models
 from app.extensions import db
@@ -35,6 +36,8 @@ from app.services import ledger_service
 # is safe because `from __future__ import annotations` defers all annotation
 # evaluation and models is already fully imported by the time the app starts.
 from app.api.schemas import PolicySchema
+from app.services.policy import history_service
+from app.services.policy.renewal_snapshot_service import ADDRESS_FIELDS, copy_coverage
 
 logger = logging.getLogger(__name__)
 
@@ -83,11 +86,27 @@ class PolicyLifecycleService:
         """
         if policy.issued_at is not None:
             raise PolicyLifecycleError('Policy is already issued')
+        if policy.premium is None:
+            raise PolicyLifecycleError('A known premium is required to issue a policy; zero is valid.')
+        try:
+            history_service.require_mutable_term(policy)
+            _uid = history_service.writing_user(policy)
+        except history_service.PolicyHistoryError as exc:
+            raise PolicyLifecycleError(str(exc)) from exc
 
         raw_tx_date = body.get('transaction_date')
         raw_stmt_month = body.get('statement_month')
         body_agreement_id = body.get('commission_agreement_id')
         body_notes = body.get('notes')
+        from app.services.policy.policy_edit_service import validate_context
+        try:
+            validate_context(policy, {
+                'insurance_company_id': policy.insurance_company_id,
+                'line_of_business_id': policy.line_of_business_id,
+                'commission_agreement_id': body_agreement_id if body_agreement_id is not None else policy.commission_agreement_id,
+            }, current_user)
+        except ValidationError as exc:
+            raise PolicyLifecycleError(f'Invalid policy context: {exc.messages}') from exc
 
         # Parse transaction_date
         tx_date = None
@@ -102,7 +121,7 @@ class PolicyLifecycleService:
         # Validate statement_month
         stmt_month = None
         if raw_stmt_month:
-            if not re.match(r'^\d{4}-\d{2}$', str(raw_stmt_month)):
+            if not re.match(r'^\d{4}-(0[1-9]|1[0-2])$', str(raw_stmt_month)):
                 raise PolicyLifecycleError(
                     'Invalid statement_month format, expected YYYY-MM'
                 )
@@ -131,8 +150,10 @@ class PolicyLifecycleService:
             if auto_policy and auto_policy.policy_status != 'active':
                 auto_policy.policy_status = 'active'
                 db.session.flush()
-
-        _uid = current_user.id if current_user else policy.writing_user_id
+        if policy.home_policy_id:
+            home_policy = models.HomePolicy.query.get(policy.home_policy_id)
+            if home_policy:
+                home_policy.policy_status = 'active'
 
         # Find the pre-existing NBS transaction (created when quote was saved)
         nbs_event = models.PolicyTransaction.query.filter_by(
@@ -142,9 +163,15 @@ class PolicyLifecycleService:
         if nbs_event:
             # Sync current policy values into the NBS transaction
             nbs_event.premium = policy.premium
+            nbs_event.policy_number = policy.policy_number
+            nbs_event.start_date = policy.start_date
+            nbs_event.expiry_date = policy.expiry_date
             nbs_event.commission_agreement_id = policy.commission_agreement_id
             nbs_event.insurance_company_id = policy.insurance_company_id
             nbs_event.line_of_business_id = policy.line_of_business_id
+            nbs_event.writing_user_id = policy.writing_user_id
+            nbs_event.branch_id = policy.branch_id
+            nbs_event.processed_by_user_id = current_user.id if current_user else None
             if tx_date:
                 nbs_event.transaction_date = tx_date
             if stmt_month:
@@ -154,7 +181,9 @@ class PolicyLifecycleService:
 
             db.session.flush()
 
-            if policy.commission_agreement_id:
+            from app.services.policy.confirmation_service import confirmation_status, is_financially_ready, clear_finances
+            nbs_event.status = confirmation_status(policy, nbs_event)
+            if is_financially_ready(policy, nbs_event):
                 try:
                     CommissionCalculator.calculate_for_transaction(
                         transaction=nbs_event, user_id=_uid, commit=False
@@ -163,11 +192,15 @@ class PolicyLifecycleService:
                     raise PolicyLifecycleError(
                         f'Commission calculation failed: {ce}'
                     )
+            else:
+                clear_finances(nbs_event)
 
             policy.actual_commission = sum(
                 (e.actual_commission or Decimal('0')) for e in policy.transactions
             )
-            ledger_service.write_transaction_entries(policy, nbs_event)
+            ledger_service.write_transaction_entries(
+                policy, nbs_event, created_by=current_user.id if current_user else None,
+            )
 
         else:
             # Quote was created without an NBS transaction — create one now at issue time
@@ -177,10 +210,10 @@ class PolicyLifecycleService:
                 'start_date': policy.start_date or _today,
                 'expiry_date': policy.expiry_date,
                 'transaction_date': tx_date or _today,
-                'premium': float(policy.premium or 0),
+                'premium': policy.premium,
                 'commission_rate': float(policy.commission_rate or 0),
                 'commission_agreement_id': policy.commission_agreement_id,
-                'statement_month': stmt_month or _today.strftime('%Y-%m'),
+                'statement_month': stmt_month,
                 'line_of_business_id': policy.line_of_business_id,
                 'insurance_company_id': policy.insurance_company_id,
             }
@@ -201,8 +234,11 @@ class PolicyLifecycleService:
             policy.actual_commission = sum(
                 (e.actual_commission or Decimal('0')) for e in policy.transactions
             )
-            ledger_service.write_transaction_entries(policy, nbs_event)
+            ledger_service.write_transaction_entries(
+                policy, nbs_event, created_by=current_user.id if current_user else None,
+            )
 
+        PolicyEventHandler().rebuild_policy_state(policy)
         return policy
 
     # ── Revert to quote ─────────────────────────────────────────────────────
@@ -223,6 +259,10 @@ class PolicyLifecycleService:
                 the initial NBS, the policy has already been renewed, or the
                 transaction has already been reconciled against a statement.
         """
+        try:
+            history_service.require_mutable_term(policy)
+        except history_service.PolicyHistoryError as exc:
+            raise PolicyLifecycleError(str(exc)) from exc
         if policy.issued_at is None:
             raise PolicyLifecycleError('Policy is already a quote')
 
@@ -261,12 +301,14 @@ class PolicyLifecycleService:
         # Undo the commission calculation — cascade-deletes CommissionAllocation rows
         # by deleting the NBS PolicyTransaction itself. Ledger/statement FK references
         # to it are cleared first so the delete doesn't violate any FK constraint.
-        models.BillingLedger.query.filter_by(
-            policy_event_id=nbs_event.id
-        ).update({'policy_event_id': None}, synchronize_session=False)
-        models.StatementItem.query.filter_by(
-            policy_event_id=nbs_event.id
-        ).update({'policy_event_id': None}, synchronize_session=False)
+        before = {
+            "term": history_service.row_snapshot(policy),
+            "transaction": history_service.row_snapshot(nbs_event),
+            "allocations": [history_service.row_snapshot(row) for row in nbs_event.allocations],
+            "ledger": [history_service.row_snapshot(row) for row in nbs_event.ledger_entries],
+        }
+        before["coverage_links"] = history_service.detach_coverage_events([nbs_event.id])
+        history_service.delete_transaction_ledger(nbs_event)
         db.session.delete(nbs_event)
 
         # Undo the ledger entries written by issue()'s write_transaction_entries() call.
@@ -282,7 +324,13 @@ class PolicyLifecycleService:
             auto_policy = models.AutoPolicy.query.get(policy.auto_policy_id)
             if auto_policy and auto_policy.policy_status != 'quote':
                 auto_policy.policy_status = 'quote'
+        if policy.home_policy_id:
+            home_policy = models.HomePolicy.query.get(policy.home_policy_id)
+            if home_policy:
+                home_policy.policy_status = 'quote'
 
+        history_service.audit_history("revert", "policy", policy.id, before)
+        PolicyEventHandler().rebuild_policy_state(policy)
         db.session.flush()
         return policy
 
@@ -310,6 +358,10 @@ class PolicyLifecycleService:
         Raises:
             :class:`PolicyLifecycleError`: Validation failure or missing required fields.
         """
+        try:
+            history_service.require_current_term(policy)
+        except history_service.PolicyHistoryError as exc:
+            raise PolicyLifecycleError(str(exc)) from exc
         if policy.issued_at is None:
             raise PolicyLifecycleError(
                 'Cannot perform actions on an unissued policy (quote). Issue the policy first.'
@@ -345,19 +397,13 @@ class PolicyLifecycleService:
         transaction_type = action_map[action]
 
         start_date = data.get('start_date')
-        statement_month = data.get('statement_month')
 
         # Field validation
         if action == 'renewal' and not start_date:
             raise PolicyLifecycleError('start_date is required for renewal')
-        if action == 'policy_change' and not statement_month:
-            raise PolicyLifecycleError('statement_month is required for policy change')
         if action in ('cancel', 'reinstate') and not start_date:
             raise PolicyLifecycleError(f'start_date is required for {action}')
-        # Premium can be null for policy_change (e.g. a minor endorsement awaiting
-        # insurer confirmation, or address changes that may carry no premium impact
-        # at all) — statement_month is still required so it slots into month-end
-        # reconciliation, where a null premium can be checked against the statement.
+        # Unknown financial inputs remain pending until both premium and month exist.
         if action == 'renewal' and data.get('premium') is None:
             raise PolicyLifecycleError('premium is required for renewal')
 
@@ -422,13 +468,7 @@ class PolicyLifecycleService:
         # Resolve branch_id for the new term: User.branch_id → UCA fallback.
         # This lookup only runs for renewals so it does not add unnecessary queries
         # on cancellations, endorsements, etc.
-        resolved_branch_id = current_user.branch_id if current_user else None
-        if not resolved_branch_id and current_user:
-            _uca = models.UserCommissionAgreement.query.filter_by(
-                user_id=current_user.id, is_active=True
-            ).order_by(models.UserCommissionAgreement.id.desc()).first()
-            if _uca:
-                resolved_branch_id = _uca.branch_id
+        resolved_branch_id = policy.branch_id
 
         start_date = data['start_date']
         start_date_obj = (
@@ -472,17 +512,13 @@ class PolicyLifecycleService:
                 'start_date': start_date_obj,
                 'expiry_date': expiry_date_obj,
                 'premium': data.get('premium'),
-                'latest_premium': data.get('premium'),
                 'commission_rate': commission_rate,
-                'is_renewal': True,
-                'is_active': True,
-                'policy_status': 'active',
-                'term_type': 'RWL',
                 'branch_id': policy.branch_id or resolved_branch_id,
-                'writing_user_id': current_user_id or policy.writing_user_id,
+                'writing_user_id': policy.writing_user_id,
                 'servicing_user_id': policy.servicing_user_id,
                 'billing_type': policy.billing_type or 'company_bill',
                 'commission_agreement_id': resolved_agreement_id,
+                **{field: getattr(policy, field) for field in ADDRESS_FIELDS},
             },
             session=db.session,
         )
@@ -503,93 +539,17 @@ class PolicyLifecycleService:
 
         models.Policy.attach_renewal_term(policy, new_policy)  # adds+flushes new_policy.id too
 
-        # Copy v2 commercial coverage (+ locations) to new term
-        old_coverage_v2 = models.CommercialPolicyCoverage.query.filter_by(policy_id=policy.id).first()
-        if old_coverage_v2:
-            new_coverage_v2 = models.CommercialPolicyCoverage(
-                policy_id=new_policy.id,
-                client_customer_code=old_coverage_v2.client_customer_code,
-                status=old_coverage_v2.status,
-                application_type_id=old_coverage_v2.application_type_id,
-                description_of_operations=old_coverage_v2.description_of_operations,
-                construction_type=old_coverage_v2.construction_type,
-                year_built=old_coverage_v2.year_built,
-                square_footage=old_coverage_v2.square_footage,
-                number_of_employees=old_coverage_v2.number_of_employees,
-                occupancy_type=old_coverage_v2.occupancy_type,
-                sprinklered=old_coverage_v2.sprinklered,
-                coverage_data=old_coverage_v2.coverage_data,
-                attached_specialty_steps=old_coverage_v2.attached_specialty_steps,
-                insurance_company_id=old_coverage_v2.insurance_company_id,
-            )
-            db.session.add(new_coverage_v2)
-            db.session.flush()  # materialise new_coverage_v2.id for the locations' FK
-
-            old_locations = models.CommercialPolicyCoverageLocation.query.filter_by(
-                coverage_id=old_coverage_v2.id
-            ).order_by(models.CommercialPolicyCoverageLocation.order_position).all()
-            for loc in old_locations:
-                db.session.add(models.CommercialPolicyCoverageLocation(
-                    coverage_id=new_coverage_v2.id,
-                    order_position=loc.order_position,
-                    address_line1=loc.address_line1,
-                    city=loc.city,
-                    province=loc.province,
-                    postal_code=loc.postal_code,
-                    broad_form_all_risk=loc.broad_form_all_risk,
-                    named_perils=loc.named_perils,
-                    actual_cash_value=loc.actual_cash_value,
-                    replacement_cost=loc.replacement_cost,
-                    delete_same_site_clause=loc.delete_same_site_clause,
-                    sewer_backup=loc.sewer_backup,
-                    flood=loc.flood,
-                    earthquake=loc.earthquake,
-                    blanket_coverage=loc.blanket_coverage,
-                    stated_amount_waiver=loc.stated_amount_waiver,
-                    bylaws=loc.bylaws,
-                    extension_endorsement=loc.extension_endorsement,
-                    building_coverage=loc.building_coverage,
-                    building_deductible=loc.building_deductible,
-                    building_coinsurance=loc.building_coinsurance,
-                    building_limit=loc.building_limit,
-                    contents_coverage=loc.contents_coverage,
-                    contents_deductible=loc.contents_deductible,
-                    equipment_limit=loc.equipment_limit,
-                    tenants_improvements_limit=loc.tenants_improvements_limit,
-                    stock_acv_limit=loc.stock_acv_limit,
-                    customers_goods_limit=loc.customers_goods_limit,
-                    contents_total=loc.contents_total,
-                    condo_coverage=loc.condo_coverage,
-                    condo_a_deductible=loc.condo_a_deductible,
-                    condo_a_limit=loc.condo_a_limit,
-                    condo_b_deductible=loc.condo_b_deductible,
-                    condo_b_limit=loc.condo_b_limit,
-                    condo_c_deductible=loc.condo_c_deductible,
-                    condo_c_limit=loc.condo_c_limit,
-                    edp_coverage=loc.edp_coverage,
-                    edp_deductible=loc.edp_deductible,
-                    edp_limit=loc.edp_limit,
-                    off_premises_laptops=loc.off_premises_laptops,
-                    number_of_laptops=loc.number_of_laptops,
-                    laptop_value=loc.laptop_value,
-                    sign_floater=loc.sign_floater,
-                    sign_floater_deductible=loc.sign_floater_deductible,
-                    sign_floater_limit=loc.sign_floater_limit,
-                ))
-
+        copy_coverage(policy, new_policy)
 
         # Copy named insureds to the new term.
         # Prefer the explicit selection from the action payload; fall back to copying
         # from the old term so that insureds are never silently lost on renewal.
         named_insured_ids = data.get('named_insured_ids')
         if named_insured_ids is not None:
-            # Use the IDs the user selected in the dialog
-            for mid in named_insured_ids:
-                db.session.add(models.PolicyInsured(
-                    policy_id=new_policy.id,
-                    member_id=mid,
-                    role='named_insured',
-                ))
+            from app.api.schemas import PolicyInsuredReplacementSchema
+            from app.services.policy.policy_insured_service import replace_policy_insureds
+            selection = PolicyInsuredReplacementSchema().load({"member_ids": named_insured_ids})
+            replace_policy_insureds(new_policy, selection["member_ids"])
         else:
             # Fall back: copy from old term
             for pi in (policy.policy_insureds or []):
@@ -613,6 +573,11 @@ class PolicyLifecycleService:
             raise PolicyLifecycleError(f'Commission calculation failed: {ce}')
         if ledger_service.should_write_ledger_entries(new_policy, event):
             ledger_service.write_transaction_entries(new_policy, event)
+        handler.rebuild_policy_state(policy)
+        history_service.audit_history(
+            "renew", "policy", new_policy.id, {"source_term_id": policy.id},
+            auto_policy_id=new_policy.auto_policy_id, home_policy_id=new_policy.home_policy_id,
+        )
         return new_policy, event
 
     # ── Hard delete ────────────────────────────────────────────────────────
@@ -638,96 +603,15 @@ class PolicyLifecycleService:
         if not policy:
             raise PolicyLifecycleError(f'Policy {policy_id} not found', status_code=404)
 
-        events = models.PolicyTransaction.query.filter_by(policy_id=policy_id).all()
-        event_ids = [e.id for e in events]
-
-        alloc_count  = models.CommissionAllocation.query.filter(
-            models.CommissionAllocation.transaction_id.in_(event_ids)
-        ).count() if event_ids else 0
-        ledger_count = models.BillingLedger.query.filter_by(policy_id=policy_id).count()
-
-        # Look for a prior term in the same identity chain marked 'renewed'
-        identity = policy.identity
-        prior_term = None
-        if policy.policy_id:
-            prior_term = (
-                models.PolicyTerm.query
-                .filter(
-                    models.PolicyTerm.policy_id == policy.policy_id,
-                    models.PolicyTerm.id != policy_id,
-                    models.PolicyTerm.policy_status == 'renewed',
-                )
-                .order_by(models.PolicyTerm.start_date.desc())
-                .first()
-            )
-
         try:
-            # 1. NULL statement-item references to these events and this policy
-            if event_ids:
-                models.StatementItem.query.filter(
-                    models.StatementItem.policy_event_id.in_(event_ids)
-                ).update({'policy_event_id': None}, synchronize_session=False)
-            models.StatementItem.query.filter(
-                models.StatementItem.policy_id == policy_id
-            ).update({'policy_id': None}, synchronize_session=False)
-
-            # 2. Delete PolicyTransaction rows (cascade-deletes CommissionAllocations)
-            if event_ids:
-                models.PolicyTransaction.query.filter(
-                    models.PolicyTransaction.id.in_(event_ids)
-                ).delete(synchronize_session=False)
-
-            # 3. Delete ledger entries and activities
-            models.BillingLedger.query.filter_by(
-                policy_id=policy_id
-            ).delete(synchronize_session=False)
-            models.ClientActivity.query.filter_by(
-                related_policy_id=policy_id
-            ).delete(synchronize_session=False)
-
-            # 4. Delete the policy itself (its transactions were already deleted above)
-            db.session.delete(policy)
-
-            # 5. Restore prior term if found, and keep the identity invariant intact
-            prior_term_info = None
-            if prior_term:
-                prior_term.policy_status = 'active'
-                prior_term.is_active = True
-                db.session.add(prior_term)
-                if identity:
-                    identity.current_term_id = prior_term.id
-                    identity.refresh_cache_from_term(prior_term)
-                prior_term_info = {
-                    'id': prior_term.id,
-                    'policy_number': prior_term.policy_number,
-                    'term_type': prior_term.term_type,
-                    'start_date': (
-                        prior_term.start_date.isoformat()
-                        if prior_term.start_date else None
-                    ),
-                }
-            elif identity and not models.PolicyTerm.query.filter(
-                models.PolicyTerm.policy_id == policy.policy_id,
-                models.PolicyTerm.id != policy_id,
-            ).first():
-                # No other term left in the chain — the identity is now orphaned.
-                db.session.delete(identity)
-
+            result = history_service.delete_term(policy)
             db.session.commit()
-
+        except history_service.PolicyHistoryError as exc:
+            db.session.rollback()
+            raise PolicyLifecycleError(str(exc)) from exc
         except Exception as exc:
             db.session.rollback()
             logger.exception('hard_delete failed for policy %s', policy_id)
             raise PolicyLifecycleError(f'Delete failed: {exc}', status_code=500)
 
-        return {
-            'deleted': {
-                'policy_id': policy_id,
-                'policy_number': policy.policy_number,
-                'term_type': policy.term_type,
-                'events': len(event_ids),
-                'commission_allocations': alloc_count,
-                'ledger_entries': ledger_count,
-            },
-            'prior_term_restored': prior_term_info,
-        }
+        return result

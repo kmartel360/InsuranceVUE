@@ -139,6 +139,7 @@ export const COMMON_ENDORSEMENTS: {
 ];
 
 export interface BindQuotePayload {
+  version: number;
   insurance_company_id?: number | null | undefined;
   line_of_business_id?: number | null | undefined;
   commission_agreement_id?: number | null | undefined;
@@ -180,6 +181,19 @@ export interface CommitHomeChangePayload {
   premium_change?: number | null | undefined;
   premium_type?: string | null | undefined;
   premium_notes?: string | null | undefined;
+}
+
+export interface BindHomePolicyChangePayload {
+  change: CommitHomeChangePayload;
+  policy_action: {
+    action: "policy_change";
+    version: number;
+    start_date: string;
+    premium: number | null;
+    statement_month: string;
+    commission_rate?: number | null;
+    notes?: string | null;
+  };
 }
 
 async function listPolicies(params?: {
@@ -238,6 +252,14 @@ async function commitChange(
   payload: CommitHomeChangePayload,
 ): Promise<HomePolicyChangeLog> {
   const { data } = await api.post(`/home-policy/${policyId}/changes/commit`, payload);
+  return data.data;
+}
+
+async function bindChange(
+  policyId: number,
+  payload: BindHomePolicyChangePayload,
+): Promise<HomePolicyChangeLog> {
+  const { data } = await api.post(`/home-policy/${policyId}/changes/bind`, payload);
   return data.data;
 }
 
@@ -323,6 +345,7 @@ export const homeApi = {
   updateDetail,
   startChange,
   commitChange,
+  bindChange,
   listChanges,
   getChange,
   recordTransaction,

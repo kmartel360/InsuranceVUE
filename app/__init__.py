@@ -412,7 +412,4 @@ def create_app(config_object=Config):
             return exc
         return _jsonify({'success': False, 'error': str(exc)}), 500
 
-    from .scheduler import init_scheduler
-    init_scheduler(app)
-
     return app

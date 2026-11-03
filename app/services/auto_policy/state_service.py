@@ -395,6 +395,8 @@ class AutoPolicyStateService:
     def commit_change(policy_id: int, after_state: dict, effective_date: date,
                       notes: str = None, requested_by: str = None,
                       generate_document: bool = True) -> "models.AutoChangeLog":
+        from app.services.policy.history_service import lock_coverage_policy
+        lock_coverage_policy(db.session.get(models.AutoPolicy, policy_id))
         before_state = AutoPolicyStateService.snapshot(policy_id)
 
         # Created (and flushed for its id) before apply_state so new/superseded/removed
@@ -469,4 +471,3 @@ class AutoPolicyStateService:
         log_row = models.AutoChangeLog.query.get(change_log_id)
         if log_row:
             db.session.delete(log_row)
-

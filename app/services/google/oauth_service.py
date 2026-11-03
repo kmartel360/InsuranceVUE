@@ -24,9 +24,11 @@ from __future__ import annotations
 import logging
 import secrets
 from datetime import datetime, timezone
+from typing import NoReturn
 
 import jwt
 from flask import current_app
+from google.auth.exceptions import RefreshError
 
 from app.extensions import db
 from app.services.google.logging_setup import get_google_auth_logger
@@ -197,6 +199,26 @@ def clear_tokens(user: models.User) -> None:
         db.session.commit()
     except Exception:
         db.session.rollback()
+        logger.exception('Failed to clear Google credentials for user %s', user.id)
+        raise
+
+
+def handle_refresh_error(user: models.User, exc: RefreshError) -> NoReturn:
+    """Translate permanent Google authorization failures, preserving transient errors."""
+    logger.warning('Google token refresh failed for user %s: %s', user.id, exc)
+    err_str = str(exc)
+    if 'invalid_grant' in err_str or 'Token has been expired or revoked' in err_str:
+        clear_tokens(user)
+        raise GoogleReauthRequired(
+            'Your Google connection has expired or been revoked. '
+            'Reconnect Google to resume Calendar and Contacts sync.'
+        ) from exc
+    if 'invalid_scope' in err_str:
+        raise GoogleReauthRequired(
+            'Your Google connection needs additional permissions. '
+            'Reconnect Google to grant Calendar and Contacts access.'
+        ) from exc
+    raise exc
 
 
 def get_credentials(user: models.User):
@@ -220,9 +242,10 @@ def get_credentials(user: models.User):
         client_id=current_app.config['GOOGLE_CLIENT_ID'],
         client_secret=current_app.config['GOOGLE_CLIENT_SECRET'],
         scopes=CALENDAR_CONTACTS_SCOPES,
+        expiry=user.google_calendar_token_expiry,
     )
 
-    if creds.valid:
+    if creds.expiry is not None and creds.valid:
         return creds
 
     try:
@@ -231,25 +254,5 @@ def get_credentials(user: models.User):
         user.google_calendar_token_expiry = creds.expiry
         db.session.commit()
         return creds
-    except Exception as exc:
-        err_str = str(exc)
-        logger.warning('Google token refresh failed for user %s: %s', user.id, exc)
-        get_google_auth_logger().exception(
-            'get_credentials: token refresh FAILED for user %s', user.id,
-        )
-
-        if 'invalid_scope' in err_str:
-            raise GoogleReauthRequired(
-                'Your Google account needs to be reconnected to grant Contacts access. '
-                'Please go to Account Settings, disconnect your Google account, then reconnect it.'
-            ) from exc
-
-        if 'invalid_grant' in err_str or 'Token has been expired or revoked' in err_str:
-            # Refresh token is permanently revoked — clear it so the user is prompted to reconnect
-            clear_tokens(user)
-            raise GoogleReauthRequired(
-                'Your Google account connection has expired or been revoked. '
-                'Please go to Account Settings, disconnect your Google account, then reconnect it.'
-            ) from exc
-
-        return None
+    except RefreshError as exc:
+        handle_refresh_error(user, exc)

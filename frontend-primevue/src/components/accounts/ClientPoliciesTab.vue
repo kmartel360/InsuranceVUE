@@ -5,7 +5,6 @@ import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import Menu from "primevue/menu";
 import type { MenuItem } from "primevue/menuitem";
-import { api } from "@/services/api";
 import type { Client, Policy, PolicyEvent, AccountMember } from "@/services/clientsApi";
 import { useTabStore } from "@/stores/tabs";
 import NewPolicyDialog from "@/components/policies/NewPolicyDialog.vue";
@@ -348,7 +347,7 @@ function onRevertToQuote(p: Policy) {
 }
 async function doRevertToQuote(p: Policy) {
   try {
-    await policiesApi.revertToQuote(p.id);
+    await policiesApi.revertToQuote(p.id, p.version);
     toast.add({
       severity: "success",
       summary: "Reverted",
@@ -388,10 +387,6 @@ function onNewPolicySuccess() {
 
 function onNewPolicyError(msg: string) {
   toast.add({ severity: "error", summary: "Error", detail: msg, life: 5000 });
-}
-
-function onInsuredWarning(msg: string) {
-  toast.add({ severity: "warn", summary: "Named Insureds", detail: msg, life: 6000 });
 }
 
 function onActionSuccess() {
@@ -443,7 +438,8 @@ function onDeleteEvent(ev: PolicyEvent) {
 
 async function doDeleteEvent(ev: PolicyEvent) {
   try {
-    const { data } = await api.delete(`/policy-events/${ev.id}`);
+    if (ev.policy_version == null) throw new Error("Policy version unavailable; reload before deleting.");
+    const data = await policiesApi.deleteEvent(ev.id, ev.policy_version);
     if (data?.policy_deleted) {
       toast.add({
         severity: "success",
@@ -1026,7 +1022,6 @@ defineExpose({ openNewPolicy, openShortRate });
       :members="accountMembers"
       @success="onNewPolicySuccess"
       @error="onNewPolicyError"
-      @insured-warning="onInsuredWarning"
     />
     <PolicyActionDialog
       v-model="showActionDialog"
@@ -1049,7 +1044,6 @@ defineExpose({ openNewPolicy, openShortRate });
       :members="accountMembers"
       @success="onEditEventSuccess"
       @error="onEditEventError"
-      @insured-warning="onInsuredWarning"
     />
     <GenerateDocumentDialog
       v-model="showGenerateDialog"

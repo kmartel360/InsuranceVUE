@@ -1,0 +1,25 @@
+name: insurance-disposable-tests
+
+services:
+  test-db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: insurance_test
+      POSTGRES_USER: insurance_test
+      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:?Generate .env.test-db as described in docs/testing-postgres.md}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports:
+      - "127.0.0.1:6432:5432"
+    # PostgreSQL 18 stores its version-specific PGDATA under this parent.
+    # Mount the parent to avoid the image's anonymous persistent volume.
+    tmpfs:
+      - /var/lib/postgresql:size=512m
+    shm_size: 128m
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U insurance_test -d insurance_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    restart: "no"

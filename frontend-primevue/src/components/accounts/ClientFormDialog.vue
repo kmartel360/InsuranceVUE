@@ -103,7 +103,12 @@
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
           Company / Entity Name <span class="text-red-500">*</span>
         </label>
-        <InputText v-model="entityName" class="w-full" placeholder="ABC Corp Ltd." />
+        <InputText
+          v-model="entityName"
+          class="w-full"
+          placeholder="ABC Corp Ltd."
+          maxlength="128"
+        />
       </div>
 
       <!-- Search vs create toggle -->
@@ -212,13 +217,13 @@
               <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
                 First Name <span class="text-red-500">*</span>
               </label>
-              <InputText v-model="newMember.first_name" class="w-full" />
+              <InputText v-model="newMember.first_name" class="w-full" maxlength="64" />
             </div>
             <div class="space-y-1">
               <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                 >Last Name</label
               >
-              <InputText v-model="newMember.last_name" class="w-full" />
+              <InputText v-model="newMember.last_name" class="w-full" maxlength="64" />
             </div>
           </div>
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -280,7 +285,7 @@
           >
           <div v-for="(p, i) in newMember.phones" :key="i" class="flex gap-2 mb-2">
             <Select v-model="p.type" :options="phoneTypes" class="w-28" />
-            <InputText v-model="p.number" placeholder="Number" class="flex-1" />
+            <InputText v-model="p.number" placeholder="Number" class="flex-1" maxlength="64" />
             <Button
               icon="pi pi-times"
               text
@@ -306,7 +311,13 @@
           >
           <div v-for="(e, i) in newMember.emails" :key="i" class="flex gap-2 mb-2">
             <Select v-model="e.type" :options="emailTypes" class="w-28" />
-            <InputText v-model="e.email" placeholder="Email" type="email" class="flex-1" />
+            <InputText
+              v-model="e.email"
+              placeholder="Email"
+              type="email"
+              class="flex-1"
+              maxlength="254"
+            />
             <Button
               icon="pi pi-times"
               text
@@ -463,13 +474,23 @@
                   <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                     >First Name</label
                   >
-                  <InputText v-model="addMemberDraft.first_name" class="w-full" size="small" />
+                  <InputText
+                    v-model="addMemberDraft.first_name"
+                    class="w-full"
+                    size="small"
+                    maxlength="64"
+                  />
                 </div>
                 <div class="space-y-1">
                   <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                     >Last Name</label
                   >
-                  <InputText v-model="addMemberDraft.last_name" class="w-full" size="small" />
+                  <InputText
+                    v-model="addMemberDraft.last_name"
+                    class="w-full"
+                    size="small"
+                    maxlength="64"
+                  />
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-2">
@@ -551,7 +572,13 @@
                 >
                 <div v-for="(p, i) in addMemberDraft.phones" :key="i" class="flex gap-2 mb-1">
                   <Select v-model="p.type" :options="phoneTypes" class="w-24" />
-                  <InputText v-model="p.number" placeholder="Number" class="flex-1" size="small" />
+                  <InputText
+                    v-model="p.number"
+                    placeholder="Number"
+                    class="flex-1"
+                    size="small"
+                    maxlength="64"
+                  />
                   <Button
                     icon="pi pi-times"
                     text
@@ -582,6 +609,7 @@
                     type="email"
                     class="flex-1"
                     size="small"
+                    maxlength="254"
                   />
                   <Button
                     icon="pi pi-times"
@@ -623,6 +651,38 @@
 
     <!-- STEP 3 - Account details -->
     <div v-else-if="step === 3" class="space-y-4">
+      <div v-if="!auth.user?.branch_id" class="space-y-1">
+        <label
+          for="new-account-branch"
+          class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+        >
+          Owning Branch
+        </label>
+        <Select
+          v-model="form.branch_id"
+          inputId="new-account-branch"
+          :options="ownershipBranches"
+          optionLabel="name"
+          optionValue="id"
+          :loading="branchesLoading"
+          placeholder="Select a branch"
+          class="w-full"
+          filter
+        />
+        <p class="text-sm text-surface-500 m-0">
+          Your profile has no default branch. Select the branch that will own this account.
+        </p>
+        <div v-if="branchesError" role="alert" class="flex items-center gap-2">
+          <span class="text-sm text-red-600">{{ branchesError }}</span>
+          <Button
+            label="Retry"
+            severity="secondary"
+            text
+            size="small"
+            @click="loadOwnershipBranches"
+          />
+        </div>
+      </div>
       <!-- Code -->
       <div class="space-y-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
@@ -773,12 +833,15 @@ import {
   clientsApi,
   type Client,
   type AccountMember,
+  type AccountMemberCreateCommand,
   type MemberSearchResult,
   type PhoneEntry,
   type EmailEntry,
 } from "@/services/clientsApi";
 import AddressAutocomplete from "@/components/ui/AddressAutocomplete.vue";
 import { buildCommercialMemberPayload } from "./clientFormPayload";
+import { useAuthStore } from "@/stores/auth";
+import { branchesApi, type Branch } from "@/services/organizationsApi";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -793,6 +856,26 @@ const emit = defineEmits<{
 }>();
 
 const toast = useToast();
+const auth = useAuthStore();
+const ownershipBranches = ref<Branch[]>([]);
+const branchesLoading = ref(false);
+const branchesError = ref("");
+
+async function loadOwnershipBranches() {
+  branchesLoading.value = true;
+  branchesError.value = "";
+  try {
+    ownershipBranches.value = (await branchesApi.list({ is_active: true })).branches;
+    if (!ownershipBranches.value.length) {
+      branchesError.value =
+        "No active branches are available. Ask an administrator to configure one.";
+    }
+  } catch {
+    branchesError.value = "Could not load branches. Retry before creating the account.";
+  } finally {
+    branchesLoading.value = false;
+  }
+}
 const saving = ref(false);
 const step = ref(1);
 const codeError = ref("");
@@ -800,6 +883,7 @@ const codeLoading = ref(false);
 
 // Step 1 - form
 interface FormData {
+  branch_id: number | null;
   customer_code: string;
   customer_type: "personal" | "commercial";
   active: boolean;
@@ -809,6 +893,7 @@ interface FormData {
 }
 function blankForm(): FormData {
   return {
+    branch_id: auth.user?.branch_id ?? null,
     customer_code: "",
     customer_type: "personal",
     active: true,
@@ -1097,6 +1182,7 @@ watch(
       step.value = 1;
       codeError.value = "";
       form.value = blankForm();
+      if (!auth.user?.branch_id) void loadOwnershipBranches();
       form.value.is_prospect = props.defaultIsProspect ?? false;
       entityName.value = "";
       memberMode.value = "search";
@@ -1125,6 +1211,10 @@ async function submit() {
     codeError.value = "Customer code must be exactly 6 digits.";
     return;
   }
+  if (!f.branch_id) {
+    codeError.value = "Select an owning branch before creating the account.";
+    return;
+  }
 
   saving.value = true;
   try {
@@ -1140,26 +1230,40 @@ async function submit() {
       displayName = ln ? `${ln}, ${fn}` : fn;
     }
 
-    // 1. Create Client record (contact data lives on members; _sync_client_address syncs it back)
-    const saved = await clientsApi.create({
-      customer_code: f.customer_code,
-      customer_type: f.customer_type,
-      name: displayName || f.customer_code,
-      notes: f.notes || null,
-      active: f.active,
-      is_prospect: f.is_prospect,
-      lifecycle_status: f.is_prospect ? "new" : "client",
-      source: f.is_prospect ? f.source : null,
-    } as Parameters<typeof clientsApi.create>[0]);
+    if (displayName.length > 128) {
+      toast.add({
+        severity: "error",
+        summary: "Account name is too long",
+        detail: "Account names must be 128 characters or fewer.",
+        life: 5000,
+      });
+      return;
+    }
 
-    // 2. Create member(s)
+    const normalizePhones = (phones: PhoneEntry[]) =>
+      phones
+        .filter((phone) => phone.number.trim())
+        .map((phone) => ({
+          ...phone,
+          type: phone.type.trim(),
+          number: phone.number.trim(),
+        }));
+    const normalizeEmails = (emails: EmailEntry[]) =>
+      emails
+        .filter((email) => email.email.trim())
+        .map((email) => ({
+          ...email,
+          type: email.type.trim(),
+          email: email.email.trim(),
+        }));
+
+    const members: AccountMemberCreateCommand[] = [];
     if (f.customer_type === "commercial") {
-      await clientsApi.createMember(
-        saved.customer_code,
+      members.push(
         buildCommercialMemberPayload({
           companyName: entityName.value,
-          phones: newMember.value.phones,
-          emails: newMember.value.emails,
+          phones: normalizePhones(newMember.value.phones),
+          emails: normalizeEmails(newMember.value.emails),
           address1: newMember.value.address1,
           address2: newMember.value.address2,
           city: newMember.value.city,
@@ -1171,7 +1275,7 @@ async function submit() {
       );
     } else if (memberMode.value === "search" && selectedExistingMember.value) {
       const src = selectedExistingMember.value;
-      await clientsApi.createMember(saved.customer_code, {
+      members.push({
         member_id: src.id,
         member_type: "insured",
         relationship: repAccount(src)?.relationship ?? null,
@@ -1193,15 +1297,15 @@ async function submit() {
           ]
         : [];
 
-      await clientsApi.createMember(saved.customer_code, {
+      members.push({
         member_type: "insured",
         company_name: null,
         relationship: newMember.value.relationship ?? "primary",
         first_name: newMember.value.first_name.trim() || null,
         last_name: newMember.value.last_name.trim() || null,
         dob: newMember.value.dob ? (newMember.value.dob as Date).toISOString().slice(0, 10) : null,
-        phones: newMember.value.phones,
-        emails: newMember.value.emails,
+        phones: normalizePhones(newMember.value.phones),
+        emails: normalizeEmails(newMember.value.emails),
         addresses: memberAddressEntry,
         is_primary: true,
         notes: f.notes.trim() || null,
@@ -1211,7 +1315,7 @@ async function submit() {
       for (const am of additionalMembers.value) {
         if (am.mode === "search" && am.selected) {
           const src = am.selected;
-          await clientsApi.createMember(saved.customer_code, {
+          members.push({
             member_id: src.id,
             member_type: "insured",
             relationship: am.relationship ?? "spouse",
@@ -1231,15 +1335,15 @@ async function submit() {
                 },
               ]
             : [];
-          await clientsApi.createMember(saved.customer_code, {
+          members.push({
             member_type: "insured",
             company_name: null,
             relationship: am.relationship ?? "spouse",
             first_name: am.first_name.trim() || null,
             last_name: am.last_name.trim() || null,
             dob: am.dob ? (am.dob as Date).toISOString().slice(0, 10) : null,
-            phones: am.phones,
-            emails: am.emails,
+            phones: normalizePhones(am.phones),
+            emails: normalizeEmails(am.emails),
             addresses: amAddr,
             is_primary: false,
             notes: null,
@@ -1247,6 +1351,19 @@ async function submit() {
         }
       }
     }
+
+    const saved = await clientsApi.create({
+      customer_code: f.customer_code,
+      branch_id: f.branch_id,
+      customer_type: f.customer_type,
+      name: displayName || f.customer_code,
+      notes: f.notes || null,
+      active: f.active,
+      is_prospect: f.is_prospect,
+      lifecycle_status: f.is_prospect ? "new" : "client",
+      source: f.is_prospect ? f.source : null,
+      members,
+    });
 
     visible.value = false;
     toast.add({

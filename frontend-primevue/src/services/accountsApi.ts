@@ -5,11 +5,13 @@ import { api } from "@/services/api";
 export interface PhoneEntry {
   type: string;
   number: string;
+  is_primary?: boolean;
 }
 
 export interface EmailEntry {
   type: string;
   email: string;
+  is_primary?: boolean;
 }
 
 export interface AddressEntry {
@@ -27,9 +29,11 @@ export interface AddressEntry {
 export interface PolicyEvent {
   id: number;
   policy_id: number;
+  policy_version: number | null;
   policy_number: string | null;
   transaction_type: string | null;
   transaction_category: string | null;
+  status?: "pending" | "confirmed" | "paid";
   start_date: string | null;
   expiry_date: string | null;
   transaction_date: string | null;
@@ -46,6 +50,7 @@ export interface PolicyEvent {
 
 export interface AccountMember {
   id: number;
+  version: number;
   /** Customer code of the account this member record was fetched/linked through. */
   customer_code: string;
   member_type: "insured" | "contact" | "entity";
@@ -64,6 +69,7 @@ export interface AccountMember {
   updated_at: string;
   link_id?: number;
   account_count?: number;
+  account_version?: number;
 }
 
 export type AccountMemberProfilePayload = Partial<
@@ -87,6 +93,10 @@ export type AccountMemberLinkPayload = {
 };
 
 export type CreateMemberPayload =
+  | ({ member_id: number } & AccountMemberLinkPayload & { account_version: number })
+  | (AccountMemberProfilePayload & AccountMemberLinkPayload & { account_version: number });
+
+export type AccountMemberCreateCommand =
   | ({ member_id: number } & AccountMemberLinkPayload)
   | (AccountMemberProfilePayload & AccountMemberLinkPayload);
 
@@ -115,9 +125,12 @@ export interface MemberDetailAccount extends MemberSearchResultAccount {
 }
 
 export interface MemberPolicyRole {
-  policy_id: number;
+  policy_id: number | null;
+  policy_kind: "policy_term" | "auto_policy";
+  auto_policy_id: number | null;
+  removed_date: string | null;
   policy_number: string;
-  customer_code: string;
+  customer_code: string | null;
   client_name: string | null;
   line_of_business: string | null;
   role_type: "insured" | "driver";
@@ -156,6 +169,36 @@ export interface MergePreview {
   survivor_has_auto_profile: boolean;
   duplicate_has_google_contact: boolean;
   survivor_has_google_contact: boolean;
+  contact_merge: {
+    field: MergeContactField;
+    entries: Record<string, unknown>[];
+    primary_indices: number[];
+    requires_primary_choice: boolean;
+  }[];
+  preview_token: string;
+}
+
+export type MergeContactField = "phones" | "emails" | "addresses";
+export type MergePrimaryChoices = Partial<Record<MergeContactField, number>>;
+
+export interface AccountMergePreview {
+  target_customer_code: string;
+  target_name: string;
+  other_customer_code: string;
+  other_name: string;
+  target_version: number;
+  source_version: number;
+  policies_count: number;
+  events_count: number;
+  activities_count: number;
+  preview_token: string;
+  records: { kind: string; count: number; ids_sample: number[] }[];
+  member_links_count: number;
+  member_links_duplicate_count: number;
+  member_links_ended_ids: number[];
+  member_links_demoted_ids: number[];
+  google_links_count: number;
+  google_links_coalesced_ids: number[];
 }
 
 export type MergeOverrides = Partial<
@@ -239,6 +282,10 @@ export interface Policy {
   commission_rate: string | null;
   actual_commission: string | null;
   commission_agreement_id: number | null;
+  branch_id?: number | null;
+  writing_user_id?: number | null;
+  servicing_user_id?: number | null;
+  renewal_status?: string;
   mailing_same_as_account?: boolean;
   mailing_address1?: string | null;
   mailing_address2?: string | null;
@@ -307,7 +354,14 @@ export type Client = Account;
 
 export interface AccountListItem extends Pick<
   Account,
-  "customer_code" | "customer_type" | "name" | "primary_phone" | "primary_email" | "city" | "province" | "active"
+  | "customer_code"
+  | "customer_type"
+  | "name"
+  | "primary_phone"
+  | "primary_email"
+  | "city"
+  | "province"
+  | "active"
 > {}
 
 /** @deprecated renamed to AccountListItem */
@@ -351,8 +405,8 @@ export interface FinancialTransaction {
   type: string | null;
   lob: string | null;
   insurer: string | null;
-  premium: number;
-  commission: number;
+  premium: number | null;
+  commission: number | null;
   statement_month: string | null;
 }
 
@@ -391,6 +445,30 @@ export interface ImportedQuotePreview {
 // ─── API ──────────────────────────────────────────────────────────────────────
 
 export const accountsApi = {
+  mergePreview(targetCode: string, sourceCode: string): Promise<AccountMergePreview> {
+    return api
+      .post<{ preview: AccountMergePreview }>(`/accounts/${targetCode}/merge/${sourceCode}`, {
+        dry_run: true,
+      })
+      .then((r) => r.data.preview);
+  },
+
+  merge(
+    targetCode: string,
+    sourceCode: string,
+    previewToken: string,
+    targetVersion: number,
+    sourceVersion: number,
+  ): Promise<void> {
+    return api
+      .post(`/accounts/${targetCode}/merge/${sourceCode}`, {
+        preview_token: previewToken,
+        target_version: targetVersion,
+        source_version: sourceVersion,
+      })
+      .then(() => undefined);
+  },
+
   list(
     params: { page?: number; per_page?: number; search?: string; active?: boolean } = {},
   ): Promise<AccountsPage> {
@@ -409,13 +487,18 @@ export const accountsApi = {
 
   update(
     customerCode: string,
-    data: Partial<Account> & { phones?: PhoneEntry[]; emails?: EmailEntry[] },
+    data: Partial<Account> & { version: number; phones?: PhoneEntry[]; emails?: EmailEntry[] },
   ): Promise<Account> {
     return api.put<Account>(`/accounts/${customerCode}`, data).then((r) => r.data);
   },
 
   create(
-    data: Partial<Account> & { customer_code: string; phones: PhoneEntry[]; emails: EmailEntry[] },
+    data: Partial<Account> & {
+      customer_code: string;
+      phones?: PhoneEntry[];
+      emails?: EmailEntry[];
+      members?: AccountMemberCreateCommand[];
+    },
   ): Promise<Account> {
     return api.post<Account>("/accounts", data).then((r) => r.data);
   },

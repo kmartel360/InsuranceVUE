@@ -122,9 +122,12 @@ class HomePolicyStateService:
         return detail
 
     @staticmethod
-    def commit_change(home_policy_id: int, after_state: dict, effective_date: date,
-                       notes: str = None, requested_by: str = None,
-                       generate_document: bool = True) -> "models.HomePolicyChangeLog":
+    def stage_change(home_policy_id: int, after_state: dict, effective_date: date,
+                     notes: str = None, requested_by: str = None,
+                     premium_change=None, premium_type=None,
+                     premium_notes=None) -> "models.HomePolicyChangeLog":
+        from app.services.policy.history_service import lock_coverage_policy
+        lock_coverage_policy(db.session.get(models.HomePolicy, home_policy_id))
         before_state = HomePolicyStateService.snapshot(home_policy_id)
         HomePolicyStateService.apply_state(home_policy_id, after_state)
         summary = HomePolicyStateService.diff(before_state, after_state)
@@ -137,11 +140,17 @@ class HomePolicyStateService:
             change_summary=summary,
             notes=notes,
             requested_by=requested_by,
+            premium_change=premium_change,
+            premium_type=premium_type,
+            premium_notes=premium_notes,
         )
         db.session.add(change_log)
-        db.session.commit()
+        db.session.flush()
+        return change_log
 
-        if generate_document and summary:
+    @staticmethod
+    def generate_change_document(change_log: "models.HomePolicyChangeLog") -> None:
+        if change_log.change_summary:
             try:
                 from app.services.home_policy.change_doc_service import HomeChangeDocumentService
                 HomeChangeDocumentService.generate(change_log.id)
@@ -152,6 +161,24 @@ class HomePolicyStateService:
                 # failure only ever showing up in the server log.
                 change_log.document_generation_error = str(e)
 
+    @staticmethod
+    def commit_change(home_policy_id: int, after_state: dict, effective_date: date,
+                      notes: str = None, requested_by: str = None,
+                      generate_document: bool = True, premium_change=None,
+                      premium_type=None, premium_notes=None) -> "models.HomePolicyChangeLog":
+        change_log = HomePolicyStateService.stage_change(
+            home_policy_id=home_policy_id,
+            after_state=after_state,
+            effective_date=effective_date,
+            notes=notes,
+            requested_by=requested_by,
+            premium_change=premium_change,
+            premium_type=premium_type,
+            premium_notes=premium_notes,
+        )
+        db.session.commit()
+        if generate_document and change_log.change_summary:
+            HomePolicyStateService.generate_change_document(change_log)
         return change_log
 
     @staticmethod
@@ -176,7 +203,10 @@ class HomePolicyStateService:
         log_row = models.HomePolicyChangeLog.query.get(change_log_id)
         if not log_row:
             return
-        before = log_row.before_state or {}
+        if log_row.before_state is None:
+            db.session.delete(log_row)
+            return
+        before = log_row.before_state
         if before.get("policy_type") is None:
             # before_state means no HomePolicyDetail row existed yet — this change log
             # created the row from scratch, so undo removes it rather than nulling out

@@ -1,6 +1,99 @@
-from marshmallow import Schema, fields, validate, validates_schema, ValidationError as MarshmallowValidationError, pre_load, EXCLUDE
+from decimal import Decimal
+from datetime import date
+import re
+
+from marshmallow import Schema, fields, validate, validates_schema, ValidationError as MarshmallowValidationError, pre_load, post_dump, EXCLUDE, INCLUDE, RAISE
 from app.extensions import ma
 import models
+
+
+_STATEMENT_MONTH_PATTERN = r"^[0-9]{4}-(0[1-9]|1[0-2])$"
+_VALID_TX_TYPES = set(models.PolicyTransaction.TRANSACTION_TYPES)
+
+
+class PhoneEntrySchema(Schema):
+    type = fields.String(required=True, validate=validate.Length(min=1, max=64))
+    number = fields.String(required=True, validate=validate.Length(min=1, max=64))
+    is_primary = fields.Boolean()
+
+
+class EmailEntrySchema(Schema):
+    type = fields.String(required=True, validate=validate.Length(min=1, max=64))
+    email = fields.Email(required=True, validate=validate.Length(max=254))
+    is_primary = fields.Boolean()
+
+
+class AddressEntrySchema(Schema):
+    type = fields.String(required=True, validate=validate.OneOf(["mailing", "home", "billing", "other"]))
+    is_primary = fields.Boolean()
+    address1 = fields.String(allow_none=True, validate=validate.Length(max=256))
+    address2 = fields.String(allow_none=True, validate=validate.Length(max=256))
+    city = fields.String(allow_none=True, validate=validate.Length(max=128))
+    province = fields.String(allow_none=True, validate=validate.Length(max=64))
+    postal_code = fields.String(allow_none=True, validate=validate.Length(max=32))
+
+
+class _CompleteNested(fields.Nested):
+    def _deserialize(self, value, attr, data, partial=None, **kwargs):
+        return super()._deserialize(value, attr, data, partial=False, **kwargs)
+
+
+def _validate_finite_decimal(value):
+    if not value.is_finite():
+        raise MarshmallowValidationError("Must be a finite decimal value.")
+
+
+def _normalize_transaction_types(data, **kwargs):
+    if not isinstance(data, dict) or not isinstance(data.get("transaction_types"), str):
+        return data
+    normalized = dict(data)
+    normalized["transaction_types"] = ",".join(
+        token.strip().upper() for token in normalized["transaction_types"].split(",")
+    )
+    return normalized
+
+
+def _validate_transaction_types(raw):
+    if not raw:
+        return
+    types = [token.strip() for token in raw.split(",")]
+    invalid = set(types) - _VALID_TX_TYPES
+    if invalid:
+        raise MarshmallowValidationError(
+            f"Unknown transaction type(s): {', '.join(sorted(invalid))}"
+        )
+    if len(types) != len(set(types)):
+        raise MarshmallowValidationError("Transaction types must not contain duplicates.")
+
+
+def _normalize_statement_month(data, **kwargs):
+    if not isinstance(data, dict):
+        return data
+    raw = data.get("statement_month")
+    if raw is None:
+        return data
+    normalized = dict(data)
+    if isinstance(raw, date):
+        normalized["statement_month"] = raw.isoformat()[:7]
+        return normalized
+    if isinstance(raw, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}", raw):
+        if not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", raw):
+            raise MarshmallowValidationError({
+                "statement_month": ["Must be a valid calendar month (YYYY-MM)."]
+            })
+        normalized["statement_month"] = raw
+        return normalized
+    if isinstance(raw, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", raw):
+        try:
+            normalized["statement_month"] = date.fromisoformat(raw).isoformat()[:7]
+            return normalized
+        except ValueError as err:
+            raise MarshmallowValidationError({
+                "statement_month": ["Must be a valid date (YYYY-MM-DD)."]
+            }) from err
+    raise MarshmallowValidationError({
+        "statement_month": ["Must be a valid month (YYYY-MM) or date (YYYY-MM-DD)."]
+    })
 
 
 
@@ -36,15 +129,22 @@ class AccountMemberSchema(ma.SQLAlchemySchema):
         load_instance = True
 
     id            = ma.auto_field(dump_only=True)
+    version       = fields.Integer(dump_only=True, attribute='_version')
     member_type   = fields.Method('get_member_type', dump_only=True)
     relationship  = ma.auto_field(dump_only=True)    # deprecated — see AccountMemberLink.relationship
     company_name  = ma.auto_field(validate=validate.Length(max=128))
     first_name    = ma.auto_field(validate=validate.Length(max=64))
     last_name     = ma.auto_field(validate=validate.Length(max=64))
     dob           = ma.auto_field()
-    phones        = fields.Raw(load_default=list)
-    emails        = fields.Raw(load_default=list)
-    addresses     = fields.Raw(load_default=list)
+    phones        = fields.List(
+        _CompleteNested(PhoneEntrySchema), allow_none=True, load_default=list
+    )
+    emails        = fields.List(
+        _CompleteNested(EmailEntrySchema), allow_none=True, load_default=list
+    )
+    addresses     = fields.List(
+        _CompleteNested(AddressEntrySchema), allow_none=True, load_default=list
+    )
     is_primary    = ma.auto_field(dump_only=True)    # deprecated — see AccountMemberLink.is_primary
     notes         = ma.auto_field()
     google_contact_id = ma.auto_field(dump_only=True)
@@ -76,6 +176,65 @@ class AccountMemberLinkSchema(ma.SQLAlchemySchema):
     updated_at    = ma.auto_field(dump_only=True)
 
 
+class MemberProfileUpdateSchema(AccountMemberSchema):
+    class Meta(AccountMemberSchema.Meta):
+        load_instance = False
+
+
+class MemberLinkUpdateSchema(AccountMemberLinkSchema):
+    class Meta(AccountMemberLinkSchema.Meta):
+        load_instance = False
+
+
+class MemberLinkCreationSchema(MemberLinkUpdateSchema):
+    member_id = fields.Integer(strict=True, allow_none=True, validate=validate.Range(min=1))
+
+
+class AccountMemberCreateCommandSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    member_id = fields.Integer(strict=True, allow_none=True, validate=validate.Range(min=1))
+    member_type = fields.String(
+        required=True, validate=validate.OneOf(['insured', 'contact', 'entity']),
+    )
+    relationship = fields.String(allow_none=True, validate=validate.Length(max=64))
+    is_primary = fields.Boolean(load_default=False)
+    company_name = fields.String(allow_none=True, validate=validate.Length(max=128))
+    first_name = fields.String(allow_none=True, validate=validate.Length(max=64))
+    last_name = fields.String(allow_none=True, validate=validate.Length(max=64))
+    dob = fields.Date(allow_none=True)
+    phones = fields.List(_CompleteNested(PhoneEntrySchema), allow_none=True)
+    emails = fields.List(_CompleteNested(EmailEntrySchema), allow_none=True)
+    addresses = fields.List(_CompleteNested(AddressEntrySchema), allow_none=True)
+    notes = fields.String(allow_none=True)
+
+
+class AccountMergeSchema(Schema):
+    dry_run = fields.Boolean(load_default=False)
+    preview_token = fields.String(validate=validate.Regexp(r"^[0-9a-f]{64}$"))
+    target_version = fields.Integer(strict=True, validate=validate.Range(min=1))
+    source_version = fields.Integer(strict=True, validate=validate.Range(min=1))
+
+
+class MemberMergeSchema(Schema):
+    duplicate_id = fields.Integer(strict=True, required=True, validate=validate.Range(min=1))
+    survivor_version = fields.Integer(strict=True, required=True, validate=validate.Range(min=1))
+    duplicate_version = fields.Integer(strict=True, required=True, validate=validate.Range(min=1))
+    overrides = fields.Nested(
+        AccountMemberSchema(
+            only=("company_name", "first_name", "last_name", "dob", "notes"), load_instance=False,
+        ),
+        load_default=dict,
+    )
+    primary_choices = fields.Dict(
+        keys=fields.String(validate=validate.OneOf(["phones", "emails", "addresses"])),
+        values=fields.Integer(strict=True, validate=validate.Range(min=0)),
+        load_default=dict,
+    )
+    preview_token = fields.String(validate=validate.Regexp(r"^[0-9a-f]{64}$"))
+
+
 class PolicyInsuredSchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.PolicyInsured
@@ -90,6 +249,27 @@ class PolicyInsuredSchema(ma.SQLAlchemySchema):
     member    = fields.Nested(AccountMemberSchema, dump_only=True)
 
 
+class PolicyInsuredReplacementSchema(Schema):
+    version = fields.Integer(strict=True, validate=validate.Range(min=1))
+    member_ids = fields.List(
+        fields.Integer(strict=True, validate=validate.Range(min=1)), required=True,
+    )
+
+    @validates_schema
+    def validate_unique_members(self, data, **kwargs):
+        member_ids = data["member_ids"]
+        if len(member_ids) != len(set(member_ids)):
+            raise MarshmallowValidationError({
+                "member_ids": ["Member IDs must be unique."]
+            })
+
+    @validates_schema
+    def validate_unique_members(self, data, **kwargs):
+        ids = data["member_ids"]
+        if len(ids) != len(set(ids)):
+            raise MarshmallowValidationError("Member IDs must be unique.", field_name="member_ids")
+
+
 class AccountSchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.Account
@@ -100,12 +280,12 @@ class AccountSchema(ma.SQLAlchemySchema):
 
     customer_code = ma.auto_field(required=True, validate=validate.Length(equal=6))
     customer_type = ma.auto_field(validate=validate.OneOf(['personal', 'commercial']))
-    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=128))
     contact = ma.auto_field()
     
     # JSON array fields (sole source of truth for phone/email contact info)
-    phones = fields.Raw()  # JSON array: [{"type":"primary","number":"555-1234"}]
-    emails = fields.Raw()  # JSON array: [{"type":"primary","email":"test@example.com"}]
+    phones = fields.List(_CompleteNested(PhoneEntrySchema), allow_none=True)
+    emails = fields.List(_CompleteNested(EmailEntrySchema), allow_none=True)
     
     # Helper properties for easy access
     primary_phone = fields.String(dump_only=True)
@@ -125,21 +305,23 @@ class AccountSchema(ma.SQLAlchemySchema):
     converted_from_prospect_id = ma.auto_field()
     do_not_solicit = ma.auto_field()
     follow_up_date = ma.auto_field()
-    estimated_annual_premium = ma.auto_field()
+    estimated_annual_premium = ma.auto_field(
+        validate=[_validate_finite_decimal, validate.Range(min=0)]
+    )
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
 
     # Broker ownership
-    brokerage_id    = ma.auto_field()
-    branch_id       = ma.auto_field()
-    writing_user_id = ma.auto_field()
+    brokerage_id    = fields.Integer(strict=True, allow_none=True, validate=validate.Range(min=1))
+    branch_id       = fields.Integer(strict=True, allow_none=True, validate=validate.Range(min=1))
+    writing_user_id = fields.Integer(strict=True, allow_none=True, validate=validate.Range(min=1))
 
     # Optional nested relationships - only included when explicitly requested via 'only' parameter
     # NOTE: 'policies' here is deliberately mapped to the `policy_terms` model
     # attribute (one row per term) to preserve the existing API contract —
     # `Account.policies` itself is now the identity-level (one row per
     # renewal chain) relationship after the Policy/PolicyTerm rename.
-    policies = fields.Nested('PolicySchema', many=True, dump_only=True, attribute='policy_terms')
+    policies = fields.Method('get_policies', dump_only=True)
     account_members = fields.Nested('AccountMemberSchema', many=True, dump_only=True)
     
     # Calculated fields - only computed when requested
@@ -153,11 +335,26 @@ class AccountSchema(ma.SQLAlchemySchema):
         if not hasattr(obj, 'policy_terms') or not obj.policy_terms:
             return 0.0
         total = sum(
-            float(p.latest_premium or p.premium or 0)
+            float(p.latest_premium if p.latest_premium is not None else p.premium if p.premium is not None else 0)
             for p in obj.policy_terms
             if p.is_active and p.issued_at is not None
         )
         return round(total, 2)
+
+    def __init__(self, *args, include_events=False, **kwargs):
+        self.include_policy_events = include_events
+        super().__init__(*args, **kwargs)
+
+    def get_policies(self, obj):
+        terms = getattr(obj, 'policy_terms', None)
+        if terms is None:
+            return None
+        from app.utils.query_optimization import load_commercial_coverage_flags
+
+        load_commercial_coverage_flags(terms)
+        return PolicyListSchema(
+            many=True, include_events=self.include_policy_events,
+        ).dump(terms)
     
     def format_total_premium(self, obj):
         """Format total premium as currency"""
@@ -181,34 +378,50 @@ class AccountSchema(ma.SQLAlchemySchema):
         return f"${total:,.2f}"
 
 
+class AccountUpdateInputSchema(AccountSchema):
+    class Meta(AccountSchema.Meta):
+        load_instance = False
+
+
+class AccountCreateSchema(AccountSchema):
+    class Meta(AccountSchema.Meta):
+        load_instance = False
+
+    members = fields.List(
+        fields.Nested(AccountMemberCreateCommandSchema), load_default=list,
+    )
+
+
 class PolicySchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.PolicyTerm
         load_instance = True
-        unknown = EXCLUDE
+        unknown = RAISE
 
     id = ma.auto_field(dump_only=True)
     version = fields.Integer(dump_only=True, attribute='_version')
     client_customer_code = ma.auto_field(required=True, validate=validate.Length(equal=6))
-    policy_number = ma.auto_field(required=True, validate=validate.Length(min=1, max=50))
+    policy_number = ma.auto_field(required=True, validate=validate.Length(min=1, max=64))
     line_of_business_id = ma.auto_field()
     line_of_business = fields.Method('get_line_of_business', dump_only=True)
     start_date = ma.auto_field(required=True)
     expiry_date = ma.auto_field()
-    is_renewal = ma.auto_field()
-    term_type = ma.auto_field()
-    premium = ma.auto_field()
-    latest_premium = ma.auto_field()
-    is_active = ma.auto_field()
-    commission_rate = ma.auto_field()
-    last_statement_date = ma.auto_field()
-    policy_status = ma.auto_field()
-    renewal_status = ma.auto_field()
-    cancellation_date = ma.auto_field()
+    is_renewal = ma.auto_field(dump_only=True)
+    term_type = ma.auto_field(dump_only=True)
+    premium = ma.auto_field(validate=_validate_finite_decimal)
+    latest_premium = ma.auto_field(dump_only=True)
+    is_active = ma.auto_field(dump_only=True)
+    commission_rate = ma.auto_field(
+        validate=[_validate_finite_decimal, validate.Range(min=0, max=1)]
+    )
+    last_statement_date = ma.auto_field(dump_only=True)
+    policy_status = ma.auto_field(dump_only=True)
+    renewal_status = ma.auto_field(validate=validate.OneOf(['pending', 'contacted', 'quoted', 'renewed', 'lost', 'non_renewed']))
+    cancellation_date = ma.auto_field(dump_only=True)
     issued_at = ma.auto_field(dump_only=True)
     insurance_company_id = ma.auto_field()
     insurance_company = fields.Method('get_insurance_company', dump_only=True)
-    actual_commission = ma.auto_field()
+    actual_commission = ma.auto_field(dump_only=True)
     has_commercial_coverage = fields.Method('get_has_commercial_coverage', dump_only=True)
     lob_coverage_type = fields.Method('get_lob_coverage_type', dump_only=True)
     coverage_template_id = fields.Method('get_coverage_template_id', dump_only=True)
@@ -220,7 +433,7 @@ class PolicySchema(ma.SQLAlchemySchema):
     writing_user_id = ma.auto_field()
     servicing_user_id = ma.auto_field()
     commission_agreement_id = ma.auto_field()
-    billing_type = ma.auto_field()
+    billing_type = ma.auto_field(validate=validate.OneOf(['company_bill', 'agency_bill']))
 
     # Mailing / risk address (Policy Information tab)
     mailing_same_as_account = ma.auto_field()
@@ -248,6 +461,15 @@ class PolicySchema(ma.SQLAlchemySchema):
     policy_insureds         = fields.Nested('PolicyInsuredSchema', many=True, dump_only=True)
     named_insureds_display  = fields.Method('get_named_insureds_display', dump_only=True)
     client_name             = fields.Method('get_client_name', dump_only=True)
+
+    @validates_schema
+    def validate_term_dates(self, data, **kwargs):
+        start = data.get("start_date")
+        expiry = data.get("expiry_date")
+        if start is not None and expiry is not None and expiry <= start:
+            raise MarshmallowValidationError({
+                "expiry_date": ["Expiry must be after the effective date."]
+            })
 
     def get_client_name(self, obj):
         """Client name — only populated when the query eager-loads client_rel
@@ -304,6 +526,74 @@ class PolicySchema(ma.SQLAlchemySchema):
         return None
 
 
+class PolicyListSchema(PolicySchema):
+    """Policy list projection with optional relationships loaded only on request."""
+
+    events = fields.Method('get_events', dump_only=True)
+
+    def __init__(self, *args, include_events=False, include_client=False, **kwargs):
+        self.include_events = include_events
+        self.include_client = include_client
+        super().__init__(*args, **kwargs)
+
+    def get_events(self, obj):
+        if not self.include_events:
+            return None
+        return PolicyEventSchema(many=True).dump(obj.transactions)
+
+    def get_client_name(self, obj):
+        if not self.include_client:
+            return None
+        return obj.account_rel.name if obj.account_rel else None
+
+    @post_dump
+    def omit_unrequested_includes(self, data, **kwargs):
+        if not self.include_events:
+            data.pop('events', None)
+        if not self.include_client:
+            data.pop('client_name', None)
+        return data
+
+
+class PolicyCreateSchema(PolicySchema):
+    class Meta(PolicySchema.Meta):
+        load_instance = False
+
+    named_insured_ids = fields.List(
+        fields.Integer(strict=True, validate=validate.Range(min=1)),
+        allow_none=True,
+        load_default=None,
+    )
+
+    @validates_schema
+    def validate_unique_named_insureds(self, data, **kwargs):
+        member_ids = data.get("named_insured_ids")
+        if member_ids is not None and len(member_ids) != len(set(member_ids)):
+            raise MarshmallowValidationError({
+                "named_insured_ids": ["Member IDs must be unique."]
+            })
+
+
+class PolicyUpdateSchema(PolicySchema):
+    """Validated command inputs, never a dump/round-trip model mutation."""
+    class Meta:
+        model = models.PolicyTerm
+        load_instance = False
+        unknown = RAISE
+        fields = (
+            'version', 'policy_number', 'line_of_business_id', 'insurance_company_id',
+            'start_date', 'expiry_date', 'premium', 'commission_rate',
+            'commission_agreement_id', 'billing_type', 'branch_id', 'writing_user_id',
+            'servicing_user_id', 'renewal_status',
+            'mailing_same_as_account', 'mailing_address1', 'mailing_address2',
+            'mailing_city', 'mailing_province', 'mailing_postal_code',
+            'risk_same_as_mailing', 'risk_address1', 'risk_address2', 'risk_city',
+            'risk_province', 'risk_postal_code',
+        )
+
+    version = fields.Integer(validate=validate.Range(min=1))
+
+
 class PolicyEventSchema(ma.SQLAlchemySchema):
     """Serializes PolicyTransaction rows. Named PolicyEventSchema for backward
     compatibility with existing import sites / the `/policy-events` API contract
@@ -313,17 +603,22 @@ class PolicyEventSchema(ma.SQLAlchemySchema):
         load_instance = True
 
     id = ma.auto_field(dump_only=True)
+    policy_version = fields.Method('get_policy_version', dump_only=True)
     policy_id = ma.auto_field(required=True)
     client_customer_code = ma.auto_field()
     policy_number = ma.auto_field()
     transaction_type = ma.auto_field()
     transaction_category = ma.auto_field(dump_only=True)
+    status = ma.auto_field(dump_only=True)
+
+    def get_policy_version(self, obj):
+        return obj.policy.version if obj.policy is not None else None
     start_date = ma.auto_field()
     expiry_date = ma.auto_field()
     transaction_date = ma.auto_field()
-    premium = ma.auto_field()
-    commission_rate = ma.auto_field()
-    actual_commission = ma.auto_field()
+    premium = ma.auto_field(validate=_validate_finite_decimal)
+    commission_rate = ma.auto_field(dump_only=True)
+    actual_commission = ma.auto_field(dump_only=True)
     statement_month = ma.auto_field()
     commission_agreement_id = ma.auto_field()
     line_of_business_id = ma.auto_field()
@@ -333,6 +628,116 @@ class PolicyEventSchema(ma.SQLAlchemySchema):
     notes = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
+
+
+class TransactionFinancialInputsSchema(Schema):
+    premium = fields.Decimal(allow_none=True, validate=_validate_finite_decimal)
+    commission_rate = fields.Decimal(
+        allow_none=True,
+        validate=[_validate_finite_decimal, validate.Range(min=0, max=1)],
+    )
+    actual_commission = fields.Decimal(allow_none=True, validate=_validate_finite_decimal)
+    statement_month = fields.String(
+        allow_none=True, validate=validate.Regexp(_STATEMENT_MONTH_PATTERN),
+    )
+
+    @pre_load
+    def normalize_statement_month(self, data, **kwargs):
+        return _normalize_statement_month(data)
+
+
+class PolicyEventCreateSchema(Schema):
+    class Meta:
+        unknown = INCLUDE
+
+    transaction_type = fields.String(
+        required=True, validate=validate.OneOf(models.PolicyTransaction.TRANSACTION_TYPES)
+    )
+    start_date = fields.Date(required=True)
+    expiry_date = fields.Date(allow_none=True)
+    transaction_date = fields.Date(allow_none=True)
+    policy_id = fields.Integer(strict=True, validate=validate.Range(min=1))
+    client_customer_code = fields.String(validate=validate.Length(equal=6))
+    policy_number = fields.String(validate=validate.Length(min=1, max=64))
+    insurance_company_id = fields.Integer(strict=True, validate=validate.Range(min=1))
+    line_of_business_id = fields.Integer(strict=True, validate=validate.Range(min=1))
+    premium = fields.Decimal(allow_none=True, validate=_validate_finite_decimal)
+    commission_rate = fields.Decimal(
+        allow_none=True,
+        validate=[_validate_finite_decimal, validate.Range(min=0, max=1)],
+    )
+    actual_commission = fields.Decimal(allow_none=True, validate=_validate_finite_decimal)
+    statement_month = fields.String(
+        allow_none=True, validate=validate.Regexp(_STATEMENT_MONTH_PATTERN)
+    )
+    version = fields.Integer(strict=True, validate=validate.Range(min=1))
+
+    @pre_load
+    def normalize_inputs(self, data, **kwargs):
+        normalized = _normalize_statement_month(data)
+        if isinstance(normalized, dict) and isinstance(normalized.get("transaction_type"), str):
+            normalized = dict(normalized)
+            normalized["transaction_type"] = normalized["transaction_type"].upper()
+        return normalized
+
+    @validates_schema
+    def validate_event_dates(self, data, **kwargs):
+        tx_type = data.get("transaction_type")
+        if tx_type == "NBS":
+            required = (
+                "client_customer_code", "policy_number", "insurance_company_id",
+                "line_of_business_id", "expiry_date",
+            )
+        else:
+            required = ("policy_id",)
+        missing = [field for field in required if data.get(field) is None]
+        if missing:
+            raise MarshmallowValidationError({
+                field: ["Missing required field for this transaction type."]
+                for field in missing
+            })
+        start = data.get("start_date")
+        expiry = data.get("expiry_date")
+        if start is not None and expiry is not None and expiry <= start:
+            raise MarshmallowValidationError({
+                "expiry_date": ["Expiry must be after the effective date."]
+            })
+
+
+class PolicyEventUpdateSchema(PolicyEventSchema):
+    class Meta:
+        model = models.PolicyTransaction
+        load_instance = False
+        unknown = RAISE
+        fields = (
+            'version', 'policy_number', 'start_date', 'expiry_date', 'transaction_date',
+            'premium', 'statement_month', 'commission_agreement_id', 'notes', 'member_ids',
+        )
+
+    policy_number = fields.String(validate=validate.Length(min=1, max=64))
+    version = fields.Integer(strict=True, validate=validate.Range(min=1))
+    member_ids = fields.List(
+        fields.Integer(strict=True, validate=validate.Range(min=1)),
+        allow_none=True,
+    )
+    start_date = fields.Date(allow_none=False)
+    statement_month = fields.String(
+        allow_none=True, validate=validate.Regexp(_STATEMENT_MONTH_PATTERN),
+    )
+
+    @validates_schema
+    def validate_event_dates(self, data, **kwargs):
+        start = data.get("start_date")
+        expiry = data.get("expiry_date")
+        if start is not None and expiry is not None and expiry <= start:
+            raise MarshmallowValidationError({
+                "expiry_date": ["Expiry must be after the effective date."]
+            })
+        member_ids = data.get("member_ids")
+        if member_ids is not None and len(member_ids) != len(set(member_ids)):
+            raise MarshmallowValidationError({
+                "member_ids": ["Member IDs must be unique."]
+            })
 
 
 class InsuranceCompanySchema(ma.SQLAlchemySchema):
@@ -348,8 +753,8 @@ class InsuranceCompanySchema(ma.SQLAlchemySchema):
     province = ma.auto_field(validate=validate.Length(max=2))
     postal_code = ma.auto_field()
     phone = ma.auto_field()  # Legacy field
-    phones = fields.Raw()  # JSON array: [{"type":"office","number":"555-1234"}]
-    emails = fields.Raw()  # JSON array: [{"type":"general","email":"info@company.com"}]
+    phones = fields.List(_CompleteNested(PhoneEntrySchema), allow_none=True)
+    emails = fields.List(_CompleteNested(EmailEntrySchema), allow_none=True)
     created_at = ma.auto_field(dump_only=True)
     google_contact_id = ma.auto_field(dump_only=True)
 
@@ -853,6 +1258,7 @@ class LiabilityCoverageSchema(Schema):
     limit = fields.Int(validate=validate.OneOf([
         200000, 300000, 500000, 1000000, 2000000, 5000000
     ]))
+    version = fields.Integer(strict=True, required=True, validate=validate.Range(min=1))
     premium = fields.Float(allow_none=True)
 
 
@@ -1078,6 +1484,13 @@ class ActivityParamsSchema(Schema):
     follow_up_date = fields.Date(allow_none=True)
 
 
+class CommercialCoverageTermLinkSchema(Schema):
+    class Meta:
+        unknown = EXCLUDE
+
+    policy_id = fields.Integer(strict=True, allow_none=True, validate=validate.Range(min=1))
+
+
 class PolicyActionSchema(Schema):
     """Schema for policy action requests"""
     class Meta:
@@ -1086,18 +1499,39 @@ class PolicyActionSchema(Schema):
     action = fields.String(required=True, validate=validate.OneOf([
         'renewal', 'policy_change', 'cancel', 'reinstate', 'non_renew', 'lapse'
     ]))
+    version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
     start_date = fields.Date(allow_none=True)
-    premium = fields.Decimal(as_string=True, allow_none=True)
-    commission_rate = fields.Decimal(as_string=True, allow_none=True)
+    premium = fields.Decimal(
+        as_string=True, allow_none=True, validate=_validate_finite_decimal
+    )
+    commission_rate = fields.Decimal(
+        as_string=True,
+        allow_none=True,
+        validate=[_validate_finite_decimal, validate.Range(min=0, max=1)],
+    )
     commission_agreement_id = fields.Integer(allow_none=True)
-    statement_month = fields.String(validate=validate.Regexp(r'^\d{4}-\d{2}$'), allow_none=True)
+    statement_month = fields.String(
+        validate=validate.Regexp(_STATEMENT_MONTH_PATTERN), allow_none=True
+    )
     transaction_date = fields.Date(allow_none=True)
     expiry_date = fields.Date(allow_none=True)
     notes = fields.String(allow_none=True)
     activity = fields.Nested(ActivityParamsSchema, allow_none=True)
     # List of AccountMember IDs to set as named insureds on the (new) policy term.
     # Used on renewal to carry forward the insured selection; ignored for other actions.
-    named_insured_ids = fields.List(fields.Integer(), load_default=None, allow_none=True)
+    named_insured_ids = fields.List(
+        fields.Integer(strict=True, validate=validate.Range(min=1)),
+        load_default=None, allow_none=True,
+    )
+
+    @validates_schema
+    def validate_action_dates(self, data, **kwargs):
+        start = data.get("start_date")
+        expiry = data.get("expiry_date")
+        if start is not None and expiry is not None and expiry <= start:
+            raise MarshmallowValidationError({
+                "expiry_date": ["Expiry must be after the effective date."]
+            })
 
 
 # ============================================================================
@@ -1483,6 +1917,24 @@ class CommissionStructureSchema(ma.SQLAlchemySchema):
     updated_at = ma.auto_field(dump_only=True)
     created_by = ma.auto_field(dump_only=True)
 
+    @validates_schema
+    def validate_split_and_dates(self, data, **kwargs):
+        percentages = (
+            data.get("brokerage_percentage"),
+            data.get("branch_percentage"),
+            data.get("user_percentage"),
+        )
+        if all(value is not None for value in percentages) and sum(percentages) != Decimal("100.00"):
+            raise MarshmallowValidationError({
+                "_schema": ["Commission percentages must sum exactly to 100."]
+            })
+        effective = data.get("effective_date")
+        end = data.get("end_date")
+        if effective is not None and end is not None and end < effective:
+            raise MarshmallowValidationError({
+                "end_date": ["end_date must be on or after effective_date."]
+            })
+
 
 class CommissionCalculationSchema(ma.SQLAlchemySchema):
     """Schema for CommissionCalculation model - audit record of commission calculation"""
@@ -1495,7 +1947,9 @@ class CommissionCalculationSchema(ma.SQLAlchemySchema):
     policy_id = ma.auto_field(required=True)
     commission_structure_id = ma.auto_field()
     premium = ma.auto_field(required=True)
-    commission_rate = ma.auto_field(required=True)
+    commission_rate = ma.auto_field(
+        required=True, validate=[_validate_finite_decimal, validate.Range(min=0, max=1)]
+    )
     total_commission = ma.auto_field(required=True)
     brokerage_amount = ma.auto_field(required=True)
     branch_amount = ma.auto_field(required=True)
@@ -1517,7 +1971,9 @@ class CommissionCompanyAgreementSchema(ma.SQLAlchemySchema):
     line_of_business_id = ma.auto_field(required=True)
     label = ma.auto_field(validate=validate.Length(max=100))
     transaction_types = ma.auto_field(validate=validate.Length(max=100))
-    commission_rate = ma.auto_field(required=True, validate=validate.Range(min=0, max=1))
+    commission_rate = ma.auto_field(
+        required=True, validate=[_validate_finite_decimal, validate.Range(min=0, max=1)]
+    )
     criteria = fields.Raw()
     commission_structure_id = ma.auto_field()
     effective_date = ma.auto_field(required=True)
@@ -1527,6 +1983,15 @@ class CommissionCompanyAgreementSchema(ma.SQLAlchemySchema):
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
     created_by = ma.auto_field(dump_only=True)
+
+    @validates_schema
+    def validate_agreement_dates(self, data, **kwargs):
+        effective = data.get("effective_date")
+        end = data.get("end_date")
+        if effective is not None and end is not None and end < effective:
+            raise MarshmallowValidationError({
+                "end_date": ["end_date must be on or after effective_date."]
+            })
 
 
 class BrokerageBranchAgreementSchema(ma.SQLAlchemySchema):
@@ -1547,6 +2012,15 @@ class BrokerageBranchAgreementSchema(ma.SQLAlchemySchema):
     notes = ma.auto_field(validate=validate.Length(max=512))
     created_at = ma.auto_field(dump_only=True)
     created_by = ma.auto_field(dump_only=True)
+
+    @validates_schema
+    def validate_agreement_dates(self, data, **kwargs):
+        effective = data.get("effective_date")
+        end = data.get("end_date")
+        if effective is not None and end is not None and end < effective:
+            raise MarshmallowValidationError({
+                "end_date": ["end_date must be on or after effective_date."]
+            })
 
     def get_branch_percentage(self, obj):
         if obj.brokerage_percentage is not None:
@@ -1573,6 +2047,15 @@ class UserCommissionAgreementSchema(ma.SQLAlchemySchema):
     created_at = ma.auto_field(dump_only=True)
     created_by = ma.auto_field(dump_only=True)
 
+    @validates_schema
+    def validate_agreement_dates(self, data, **kwargs):
+        effective = data.get("effective_date")
+        end = data.get("end_date")
+        if effective is not None and end is not None and end < effective:
+            raise MarshmallowValidationError({
+                "end_date": ["end_date must be on or after effective_date."]
+            })
+
 
 # ============================================================================
 # BILLING / STATEMENTS SCHEMAS
@@ -1594,7 +2077,7 @@ class BillingLedgerSchema(ma.SQLAlchemySchema):
     ]))
     amount = ma.auto_field(required=True)
     entry_date = ma.auto_field(required=True)
-    statement_month = ma.auto_field(validate=validate.Regexp(r'^\d{4}-\d{2}$'))
+    statement_month = ma.auto_field(validate=validate.Regexp(_STATEMENT_MONTH_PATTERN))
     reconciled = ma.auto_field()
     notes = ma.auto_field(validate=validate.Length(max=512))
     created_at = ma.auto_field(dump_only=True)
@@ -1634,7 +2117,7 @@ class InsurerStatementSchema(ma.SQLAlchemySchema):
     insurance_company_id = ma.auto_field(required=True)
     statement_month = ma.auto_field(
         required=True,
-        validate=validate.Regexp(r'^\d{4}-\d{2}$', error='Must be YYYY-MM format')
+        validate=validate.Regexp(_STATEMENT_MONTH_PATTERN, error='Must be a valid YYYY-MM month')
     )
     statement_date = ma.auto_field()
     reported_premium = ma.auto_field()
@@ -1692,13 +2175,12 @@ class TaxBracketSchema(ma.SQLAlchemySchema):
 # Commission input schemas (plain Schema — not model-bound)
 # ---------------------------------------------------------------------------
 
-_VALID_TX_TYPES = {'NBS', 'RWL', 'PCH', 'XLC', 'REI', 'RII', 'END', 'CNC', 'CHG'}
-
-
 class CommissionAgreementInputSchema(Schema):
     insurance_company_id = fields.Int(required=True)
     line_of_business_id  = fields.Int(required=True)
-    commission_rate      = fields.Decimal(required=True, validate=validate.Range(min=0, max=1))
+    commission_rate      = fields.Decimal(
+        required=True, validate=[_validate_finite_decimal, validate.Range(min=0, max=1)]
+    )
     effective_date       = fields.Date(required=True)
     label                = fields.Str(load_default=None, validate=validate.Length(max=100))
     transaction_types    = fields.Str(load_default=None, validate=validate.Length(max=100))
@@ -1715,19 +2197,21 @@ class CommissionAgreementInputSchema(Schema):
 
     @validates_schema
     def validate_tx_types(self, data, **kwargs):
-        raw = data.get('transaction_types')
-        if raw:
-            types = {t.strip().upper() for t in raw.split(',')}
-            invalid = types - _VALID_TX_TYPES
-            if invalid:
-                raise MarshmallowValidationError(
-                    {'transaction_types': [f"Unknown transaction type(s): {', '.join(sorted(invalid))}"]}
-                )
+        try:
+            _validate_transaction_types(data.get("transaction_types"))
+        except MarshmallowValidationError as err:
+            raise MarshmallowValidationError({"transaction_types": [str(err)]}) from err
+
+    @pre_load
+    def normalize_transaction_types(self, data, **kwargs):
+        return _normalize_transaction_types(data)
 
 
 class CommissionAgreementUpdateSchema(Schema):
     """All fields optional — only provided fields are updated."""
-    commission_rate   = fields.Decimal(validate=validate.Range(min=0, max=1))
+    commission_rate   = fields.Decimal(
+        validate=[_validate_finite_decimal, validate.Range(min=0, max=1)]
+    )
     line_of_business_id = fields.Int()
     effective_date    = fields.Date()
     end_date          = fields.Date(allow_none=True)
@@ -1739,14 +2223,23 @@ class CommissionAgreementUpdateSchema(Schema):
 
     @validates_schema
     def validate_tx_types(self, data, **kwargs):
-        raw = data.get('transaction_types')
-        if raw:
-            types = {t.strip().upper() for t in raw.split(',')}
-            invalid = types - _VALID_TX_TYPES
-            if invalid:
-                raise MarshmallowValidationError(
-                    {'transaction_types': [f"Unknown transaction type(s): {', '.join(sorted(invalid))}"]}
-                )
+        try:
+            _validate_transaction_types(data.get("transaction_types"))
+        except MarshmallowValidationError as err:
+            raise MarshmallowValidationError({"transaction_types": [str(err)]}) from err
+
+    @validates_schema
+    def validate_agreement_dates(self, data, **kwargs):
+        effective = data.get("effective_date")
+        end = data.get("end_date")
+        if effective is not None and end is not None and end < effective:
+            raise MarshmallowValidationError({
+                "end_date": ["end_date must be on or after effective_date."]
+            })
+
+    @pre_load
+    def normalize_transaction_types(self, data, **kwargs):
+        return _normalize_transaction_types(data)
 
 
 class EndAgreementSchema(Schema):
@@ -1767,9 +2260,15 @@ class CommissionStructureInputSchema(Schema):
     code                 = fields.Str(required=True, validate=validate.Length(min=1, max=50))
     name                 = fields.Str(required=True, validate=validate.Length(min=1, max=255))
     description          = fields.Str(load_default=None)
-    brokerage_percentage = fields.Decimal(required=True, validate=validate.Range(min=0, max=100))
-    branch_percentage    = fields.Decimal(required=True, validate=validate.Range(min=0, max=100))
-    user_percentage      = fields.Decimal(required=True, validate=validate.Range(min=0, max=100))
+    brokerage_percentage = fields.Decimal(
+        required=True, validate=[_validate_finite_decimal, validate.Range(min=0, max=100)]
+    )
+    branch_percentage    = fields.Decimal(
+        required=True, validate=[_validate_finite_decimal, validate.Range(min=0, max=100)]
+    )
+    user_percentage      = fields.Decimal(
+        required=True, validate=[_validate_finite_decimal, validate.Range(min=0, max=100)]
+    )
     transaction_types    = fields.Str(load_default=None, validate=validate.Length(max=100))
     effective_date       = fields.Date(load_default=None)
     end_date             = fields.Date(load_default=None)
@@ -1786,9 +2285,9 @@ class CommissionStructureInputSchema(Schema):
             + data.get('branch_percentage', 0)
             + data.get('user_percentage', 0)
         )
-        if abs(total - 100) > 0.01:
+        if total != Decimal("100.00"):
             raise MarshmallowValidationError(
-                {'_schema': [f'brokerage + branch + user percentages must sum to 100 (got {total}).']})
+                {'_schema': [f'brokerage + branch + user percentages must sum exactly to 100 (got {total}).']})
 
     @validates_schema
     def validate_dates(self, data, **kwargs):
@@ -1796,20 +2295,57 @@ class CommissionStructureInputSchema(Schema):
             if data['end_date'] < data['effective_date']:
                 raise MarshmallowValidationError({'end_date': ['end_date must be on or after effective_date.']})
 
+    @validates_schema
+    def validate_tx_types(self, data, **kwargs):
+        try:
+            _validate_transaction_types(data.get("transaction_types"))
+        except MarshmallowValidationError as err:
+            raise MarshmallowValidationError({"transaction_types": [str(err)]}) from err
+
+    @pre_load
+    def normalize_transaction_types(self, data, **kwargs):
+        return _normalize_transaction_types(data)
+
 
 class CommissionStructureUpdateSchema(Schema):
     """All fields optional — only provided fields are updated."""
     name                 = fields.Str(validate=validate.Length(min=1, max=255))
     description          = fields.Str(allow_none=True)
-    brokerage_percentage = fields.Decimal(validate=validate.Range(min=0, max=100))
-    branch_percentage    = fields.Decimal(validate=validate.Range(min=0, max=100))
-    user_percentage      = fields.Decimal(validate=validate.Range(min=0, max=100))
+    brokerage_percentage = fields.Decimal(
+        validate=[_validate_finite_decimal, validate.Range(min=0, max=100)]
+    )
+    branch_percentage    = fields.Decimal(
+        validate=[_validate_finite_decimal, validate.Range(min=0, max=100)]
+    )
+    user_percentage      = fields.Decimal(
+        validate=[_validate_finite_decimal, validate.Range(min=0, max=100)]
+    )
     transaction_types    = fields.Str(allow_none=True, validate=validate.Length(max=100))
     effective_date       = fields.Date(allow_none=True)
     end_date             = fields.Date(allow_none=True)
     is_active            = fields.Bool()
     is_default           = fields.Bool()
     notes                = fields.Str(allow_none=True)
+
+    @validates_schema
+    def validate_dates(self, data, **kwargs):
+        effective = data.get("effective_date")
+        end = data.get("end_date")
+        if effective is not None and end is not None and end < effective:
+            raise MarshmallowValidationError({
+                "end_date": ["end_date must be on or after effective_date."]
+            })
+
+    @validates_schema
+    def validate_tx_types(self, data, **kwargs):
+        try:
+            _validate_transaction_types(data.get("transaction_types"))
+        except MarshmallowValidationError as err:
+            raise MarshmallowValidationError({"transaction_types": [str(err)]}) from err
+
+    @pre_load
+    def normalize_transaction_types(self, data, **kwargs):
+        return _normalize_transaction_types(data)
 
 
 class PreviewCalculationSchema(Schema):
@@ -2068,9 +2604,10 @@ class RunAllSchema(Schema):
 class InsurerStatementInputSchema(Schema):
     insurance_company_id = fields.Int(required=True)
     # YYYY-MM format
-    statement_month      = fields.Str(required=True,
-                                      validate=validate.Regexp(r'^\d{4}-\d{2}$',
-                                                               error='Format must be YYYY-MM.'))
+    statement_month      = fields.Str(
+        required=True,
+        validate=validate.Regexp(_STATEMENT_MONTH_PATTERN, error='Must be a valid YYYY-MM month.'),
+    )
     statement_date       = fields.Date(load_default=None, allow_none=True)
     reported_premium     = fields.Decimal(load_default=None, allow_none=True)
     reported_commission  = fields.Decimal(load_default=None, allow_none=True)
@@ -2121,6 +2658,21 @@ class ChangeLogCommitSchema(Schema):
     premium_change    = fields.Decimal(load_default=None, allow_none=True)
     premium_type      = fields.Str(load_default=None, allow_none=True)
     premium_notes     = fields.Str(load_default=None, allow_none=True)
+
+
+class HomePolicyChangeBindSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    change = fields.Nested(ChangeLogCommitSchema, required=True)
+    policy_action = fields.Nested(PolicyActionSchema, required=True)
+
+    @validates_schema
+    def validate_policy_change_action(self, data, **kwargs):
+        if data["policy_action"]["action"] != "policy_change":
+            raise MarshmallowValidationError({
+                "policy_action": ["Only a policy_change action can bind a Home policy change."]
+            })
 
 
 class ChangeLogTransactionSchema(Schema):
@@ -2302,5 +2854,3 @@ class SuggestFieldMappingsSchema(Schema):
     def _require_variable_or_variables(self, data, **kwargs):
         if not data.get('variables') and not data.get('variable'):
             raise MarshmallowValidationError("'variable' or 'variables' is required")
-
-

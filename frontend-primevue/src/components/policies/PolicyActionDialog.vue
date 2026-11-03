@@ -106,6 +106,11 @@
         </div>
       </div>
 
+      <p v-if="action === 'renewal'" class="text-sm text-surface-500 m-0 mb-4">
+        Coverage and custom addresses carry forward as independent copies. Auto ratings and
+        per-vehicle quoted premiums are retained as prior-term references, not new renewal quotes.
+      </p>
+
       <div class="flex flex-col gap-4">
         <!-- Effective Date (not for policy_change) -->
         <div v-if="action !== 'policy_change'" class="flex flex-col gap-1">
@@ -132,7 +137,7 @@
         <!-- Premium -->
         <div v-if="requiresPremium" class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-            {{ premiumLabel }}{{ action !== "cancel" ? " *" : "" }}
+            {{ premiumLabel }}{{ action === "renewal" ? " *" : "" }}
           </label>
           <InputNumber
             v-model="form.premium"
@@ -143,7 +148,8 @@
             class="w-full"
           />
           <p v-if="action === 'policy_change'" class="text-xs text-surface-400 m-0 mt-0.5">
-            Positive for increase, negative for decrease
+            Positive for increase, negative for decrease. Leave blank if unknown; $0 is a confirmed
+            zero change. Commission waits for premium and statement month.
           </p>
           <p v-else-if="action === 'cancel'" class="text-xs text-surface-400 m-0 mt-0.5">
             Return premium must be 0 or negative (e.g. −$500.00 for a pro-rated refund)
@@ -189,7 +195,7 @@
         <div v-if="!isEndOfTerm" class="grid grid-cols-2 gap-4">
           <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-              Statement Month{{ action === "policy_change" ? " *" : "" }}
+              Statement Month
             </label>
             <DatePicker
               v-model="statementMonthDate"
@@ -307,6 +313,7 @@ import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import DatePicker from "primevue/datepicker";
 import { api } from "@/services/api";
+import { policiesApi } from "@/services/policiesApi";
 import { activitiesApi, type ActivityType, type ActivityPriority } from "@/services/activitiesApi";
 import type { Policy, AccountMember } from "@/services/clientsApi";
 import { statementMonthToDate, dateToStatementMonth } from "@/utils/statementMonth";
@@ -345,6 +352,7 @@ const props = withDefaults(
 );
 
 const selectedMemberIds = ref<number[]>([]);
+const insuredSelectionChanged = ref(false);
 
 // Entity first, then insured, then contacts (contacts can be named on commercial policies, e.g. owner on commercial auto)
 const sortedMembers = computed(() => [
@@ -354,6 +362,7 @@ const sortedMembers = computed(() => [
 ]);
 
 function toggleMember(id: number) {
+  insuredSelectionChanged.value = true;
   const idx = selectedMemberIds.value.indexOf(id);
   if (idx === -1) selectedMemberIds.value.push(id);
   else selectedMemberIds.value.splice(idx, 1);
@@ -547,7 +556,9 @@ watch(
       expiry_date,
       premium:
         props.action === "renewal"
-          ? Number(props.policy.latest_premium ?? props.policy.premium) || null
+          ? (props.policy.latest_premium ?? props.policy.premium) != null
+            ? Number(props.policy.latest_premium ?? props.policy.premium)
+            : null
           : null,
       commission_agreement_id: props.policy.commission_agreement_id ?? null,
       commission_rate: null,
@@ -558,6 +569,7 @@ watch(
 
     // Pre-populate named insureds from existing policy_insureds
     selectedMemberIds.value = (props.policy.policy_insureds ?? []).map((pi) => pi.member_id);
+    insuredSelectionChanged.value = false;
 
     // Reset activity fields
     logActivity.value = false;
@@ -628,9 +640,14 @@ async function submit() {
   loading.value = true;
   try {
     const f = form.value;
-    const payload: Record<string, any> = { action: props.action };
+    const payload: Parameters<typeof policiesApi.action>[1] = {
+      action: props.action,
+      version: props.policy.version,
+    };
 
-    if (selectedMemberIds.value.length > 0) payload.named_insured_ids = selectedMemberIds.value;
+    if (props.action === "renewal" && insuredSelectionChanged.value) {
+      payload.named_insured_ids = [...selectedMemberIds.value];
+    }
 
     if (f.start_date) payload.start_date = f.start_date;
     if (f.expiry_date) payload.expiry_date = f.expiry_date;
@@ -640,7 +657,7 @@ async function submit() {
     if (f.transaction_date) payload.transaction_date = f.transaction_date;
     if (f.notes?.trim()) payload.notes = f.notes.trim();
 
-    await api.post(`/policies/${props.policy.id}/actions`, payload);
+    await policiesApi.action(props.policy.id, payload);
 
     // Log activity if requested
     if (logActivity.value && props.clientCustomerCode) {

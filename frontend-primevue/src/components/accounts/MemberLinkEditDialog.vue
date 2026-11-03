@@ -122,12 +122,24 @@ const relationshipTypeOptions = computed(() =>
 
 async function save() {
   if (!props.member) return;
+  const accountVersion = props.member.account_version;
+  if (accountVersion == null) {
+    toast.add({
+      severity: "error",
+      summary: "Account version unavailable",
+      detail: "Reload the account before changing this member's role.",
+      life: 4000,
+    });
+    return;
+  }
   saving.value = true;
   try {
     const result = await membersApi.updateOnAccount(props.customerCode, props.member.id, {
       member_type: form.value.member_type,
       relationship: form.value.member_type === "entity" ? null : form.value.relationship || null,
       is_primary: form.value.member_type === "entity" ? false : form.value.is_primary,
+    }, {
+      account_version: accountVersion,
     });
     toast.add({ severity: "success", summary: "Saved", detail: "Role updated", life: 2500 });
     emit("saved", result);

@@ -58,6 +58,7 @@
 
     <!-- Global error dialog -->
     <ApiErrorDialog />
+    <GoogleReauthDialog />
 
     <!-- Global confirm dialog -->
     <ConfirmDialog />
@@ -70,6 +71,7 @@ import { useRoute } from "vue-router";
 import Toast from "primevue/toast";
 import ConfirmDialog from "primevue/confirmdialog";
 import ApiErrorDialog from "@/components/ApiErrorDialog.vue";
+import GoogleReauthDialog from "@/components/GoogleReauthDialog.vue";
 import AppSidebar from "@/components/layout/AppSidebar.vue";
 import AppHeader from "@/components/layout/AppHeader.vue";
 import AppTabBar from "@/components/layout/AppTabBar.vue";

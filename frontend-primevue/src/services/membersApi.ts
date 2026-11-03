@@ -5,6 +5,7 @@ import type {
   CreateMemberPayload,
   UpdateMemberPayload,
   MergeOverrides,
+  MergePrimaryChoices,
   MemberSearchResult,
   MemberDetail,
   MergePreview,
@@ -28,6 +29,8 @@ export type {
   MergeFieldDiff,
   MergePreview,
   MergeOverrides,
+  MergeContactField,
+  MergePrimaryChoices,
   MergeCandidate,
   MemberRelationshipType,
   AuditMemberRow,
@@ -89,7 +92,7 @@ export const membersApi = {
    * Update global Member profile fields (not account-scoped).
    * Use from the standalone Members page.
    */
-  update(memberId: number, payload: AccountMemberProfilePayload): Promise<AccountMember> {
+  update(memberId: number, payload: AccountMemberProfilePayload & { version: number }): Promise<AccountMember> {
     return api
       .put<{ success: boolean; data: AccountMember }>(`/members/${memberId}`, payload)
       .then((r) => r.data.data);
@@ -109,18 +112,26 @@ export const membersApi = {
     survivorId: number,
     duplicateId: number,
     overrides?: MergeOverrides,
+    primaryChoices?: MergePrimaryChoices,
+    previewToken?: string,
+    survivorVersion?: number,
+    duplicateVersion?: number,
   ): Promise<AccountMember> {
     return api
       .post<{ success: boolean; data: AccountMember }>(`/members/${survivorId}/merge`, {
         duplicate_id: duplicateId,
         overrides,
+        primary_choices: primaryChoices,
+        preview_token: previewToken,
+        survivor_version: survivorVersion,
+        duplicate_version: duplicateVersion,
       })
       .then((r) => r.data.data);
   },
 
   /** Permanently delete a global Member record (irreversible). */
-  delete(memberId: number): Promise<void> {
-    return api.delete(`/members/${memberId}`).then(() => undefined);
+  delete(memberId: number, version: number): Promise<void> {
+    return api.delete(`/members/${memberId}`, { data: { version } }).then(() => undefined);
   },
 
   /** Link an existing member or create a new one on this account. */
@@ -135,18 +146,21 @@ export const membersApi = {
     customerCode: string,
     memberId: number,
     payload: UpdateMemberPayload,
+    versions: { member_version?: number; account_version?: number } = {},
   ): Promise<AccountMember> {
     return api
       .put<{ success: boolean; data: AccountMember }>(
         `/accounts/${customerCode}/members/${memberId}`,
-        payload,
+        { ...payload, ...versions },
       )
       .then((r) => r.data.data);
   },
 
   /** Soft-delete the account link (remove from this account's contacts). */
-  unlinkFromAccount(customerCode: string, memberId: number): Promise<void> {
-    return api.delete(`/accounts/${customerCode}/members/${memberId}`).then(() => undefined);
+  unlinkFromAccount(customerCode: string, memberId: number, accountVersion: number): Promise<void> {
+    return api
+      .delete(`/accounts/${customerCode}/members/${memberId}`, { data: { account_version: accountVersion } })
+      .then(() => undefined);
   },
 
   listRelationshipTypes(activeOnly = true): Promise<MemberRelationshipType[]> {

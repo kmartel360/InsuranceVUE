@@ -8,11 +8,11 @@
   <div v-else class="flex flex-col gap-5 max-w-3xl">
     <div
       v-if="locked"
-      class="rounded-lg border border-surface-200 bg-surface-50 px-4 py-2.5 text-xs text-surface-500 flex items-center gap-2"
+      class="rounded-lg border border-surface-200 bg-surface-50 px-4 py-2.5 text-sm text-surface-700 flex items-center gap-2"
     >
       <i class="pi pi-lock" />
-      Policy Number, Billing Type, Insurance Company, Start/Expiry Date and Premium are locked —
-      this policy has already been issued.
+      Billing type, insurer, dates, premium and writing assignment are locked after issue. Policy
+      number, addresses and named insureds remain editable.
     </div>
 
     <!-- Named Insureds -->
@@ -78,12 +78,7 @@
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
           >Policy Number</label
         >
-        <InputText
-          v-model="form.policy_number"
-          class="w-full"
-          :disabled="readonly || locked"
-          v-tooltip.top="locked ? 'Locked after issue' : ''"
-        />
+        <InputText v-model="form.policy_number" class="w-full" :disabled="readonly" />
       </div>
       <div class="flex flex-col gap-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
@@ -118,6 +113,13 @@
         :disabled="readonly || locked"
         v-tooltip.top="locked ? 'Locked after issue' : ''"
       />
+      <p
+        v-if="!locked && form.insurance_company_id !== policy.insurance_company_id"
+        class="text-sm text-surface-500 m-0"
+      >
+        Changing the insurer clears this quote's commission agreement. Select a matching agreement
+        before issue.
+      </p>
     </div>
 
     <div class="grid grid-cols-2 gap-4">
@@ -277,7 +279,7 @@ import InputNumber from "primevue/inputnumber";
 import DatePicker from "primevue/datepicker";
 import Checkbox from "primevue/checkbox";
 import Tag from "primevue/tag";
-import { policiesApi, type Policy } from "@/services/policiesApi";
+import { policiesApi, type Policy, type PolicyUpdatePayload } from "@/services/policiesApi";
 import { insuranceCompaniesApi, type InsuranceCompany } from "@/services/insuranceCompaniesApi";
 import { commissionsApi } from "@/services/commissionsApi";
 import type { Account, AccountMember } from "@/services/accountsApi";
@@ -451,7 +453,8 @@ async function save() {
   if (!props.policy) return;
   saving.value = true;
   try {
-    const payload: Record<string, unknown> = {
+    const payload: PolicyUpdatePayload = {
+      policy_number: form.value.policy_number,
       mailing_same_as_account: form.value.mailing_same_as_account,
       mailing_address1: form.value.mailing_same_as_account ? null : form.value.mailing_address1,
       mailing_address2: form.value.mailing_same_as_account ? null : form.value.mailing_address2,
@@ -469,16 +472,23 @@ async function save() {
       version: props.policy.version,
     };
     if (!locked.value) {
-      payload.policy_number = form.value.policy_number;
       payload.billing_type = form.value.billing_type;
       payload.insurance_company_id = form.value.insurance_company_id;
+      if (form.value.insurance_company_id !== props.policy.insurance_company_id) {
+        payload.commission_agreement_id = null;
+        payload.commission_rate = null;
+      }
       payload.start_date = form.value.start_date;
       payload.expiry_date = form.value.expiry_date;
       payload.premium = form.value.premium;
     }
 
-    await policiesApi.update(props.policy.id, payload as Partial<Policy> & { version: number });
-    const insuredsResult = await policiesApi.setInsureds(props.policy.id, selectedMemberIds.value);
+    const updatedPolicy = await policiesApi.update(props.policy.id, payload);
+    const insuredsResult = await policiesApi.setInsureds(
+      props.policy.id,
+      selectedMemberIds.value,
+      updatedPolicy.version,
+    );
     if (insuredsResult.failed.length > 0) {
       toast.add({
         severity: "warn",

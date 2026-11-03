@@ -1,0 +1,257 @@
+# Production data assessment - 2026-11-03
+
+## Latest DR-14 verification
+
+Following the user's contact cleanup and Policy deletion/recreation, all 26 exact
+DR-14 migration preflight predicates were rerun together in one read-only
+statement on `Remote_dev_18` / `insurance_db` as `testuser` on 2026-11-03
+(approximately 12:39 local time). **All 26 passed, with zero violating rows.**
+The previously failing contact-container and chronology checks are resolved.
+The initial findings below are retained as historical assessment evidence.
+No migration was applied by this verification. This certifies the current
+DR-14 data predicates only, not the full migration chain, installed constraints,
+schema parity, financial reconciliation, or overall release readiness.
+
+## Scope and decision
+
+Authorized read-only assessment of the production database identified by the
+user as the `Remote_dev_18` profile, database `insurance_db`, role `testuser`.
+No production writes, migrations, repairs, recalculations, or deployment were
+performed. The initial data blocked DR-14; the latest verification above
+supersedes that initial preflight result.
+
+Access verification initially found SELECT on the 30 explicitly granted tables, no
+superuser/role-management privileges, and no effective public-table
+INSERT/UPDATE/DELETE/TRUNCATE/TRIGGER or schema CREATE privileges. The query tool
+reported `transaction_read_only = on`. Its session reported default read-only
+off, statement timeout around nine minutes, and lock timeout zero, not the
+requested role defaults. Do not assume those defaults constrain tool sessions.
+The DBA subsequently granted ledger SELECT; a new connection confirmed read-only
+execution and no ledger write privileges before the follow-up queries.
+Queries used aggregate counts and bounded technical-ID samples; no customer
+names, Account codes, addresses, contact values, or credentials are recorded.
+
+These are separate live SELECT statements, not one repeatable-read snapshot.
+Counts may change with normal application activity. Identity of the production
+target relies on the user's confirmation, not the profile's development name.
+
+## Population
+
+| Table | Rows |
+|---|---:|
+| Account | 255 |
+| Member | 299 |
+| Account-member link | 314 |
+| Policy identity | 398 |
+| Policy term | 667 |
+| Policy transaction | 901 |
+| Commission allocation | 2,655 |
+| Legacy commission calculation | 850 |
+| Statement item | 0 |
+| Home change log | 0 |
+| Billing ledger | 262 |
+
+Empty statement-item and Home-change tables mean their integrity checks provide
+no evidence about behavior with populated production history.
+
+## DR-14 migration preflight
+
+Executed the exact `WHERE NOT (expression)` predicates from
+[the migration](../migrations/versions/dr14_domain_constraints_001.py).
+This preserves PostgreSQL's NULL/check-constraint semantics.
+
+All **26 predicates were assessed: 22 passed and four failed**. The ledger
+statement-month predicate passed after the additional SELECT grant.
+
+| Failed constraint | Violating rows | Classification |
+|---|---:|---|
+| `ck_account_phones_array` | 3 | Stored JSON `null`, not SQL NULL or an array |
+| `ck_account_emails_array` | 3 | Stored JSON `null`, not SQL NULL or an array |
+| `ck_policy_term_expiry_after_start` | 1 | Expiry precedes start; term ID 729 |
+| `ck_policy_transactions_expiry_after_start` | 1 | Expiry precedes start; transaction ID 974 |
+
+The contact violations affect three distinct Accounts, not six. The invalid
+transaction belongs to the invalid term. Neither date violation is equal-date.
+Do not swap dates or invent replacements without checking source evidence.
+
+Later targeted recheck: transaction 974 now expires `2027-01-06` and passes
+chronology; term 729 still expires `2026-01-06` and fails chronology against its
+`2026-07-06` start. The counts above describe the initial assessment, not a
+fresh full preflight. No correction was performed by this assistant.
+
+Latest recheck after the user's next correction: neither original term 729 nor
+transaction 974 exists in the queried tables. Both full chronology preflight
+predicates now return zero violations. This verifies removal of the date
+blockers, not corrected dates on those original records or downstream deletion
+integrity; no replacement record was identified. Contact and other preflight
+predicates were not rerun in this targeted check.
+
+The other assessed predicates passed: Member/insurer contact containers, term
+commission rate, commission structure percentages/dates, company agreement
+rate/dates, branch and user agreement types/percentages/dates, and transaction
+types/statuses/rates/statement months plus insurer statement months.
+
+The deployed catalog contains none of the 26 DR-14 constraint names. Its only
+`ck_`-prefixed public constraint is `ck_commission_structure_total_100`.
+This is constraint-presence evidence, not proof of the complete Alembic revision.
+
+Array-entry checks found no non-object entries, invalid required phone/email
+string shapes or lengths, invalid type string shapes/lengths, or non-boolean
+explicit primary flags. Member addresses had no unsupported address types,
+invalid field shapes/lengths, or multiple explicit contact primaries.
+Full Marshmallow email syntax, unknown-key validation, coercion behavior, and
+Google fallback contacts were not exhaustively assessed.
+
+## Ownership and identity integrity
+
+| Check | Findings |
+|---|---:|
+| Term Account differs from identity Account | 0 |
+| Transaction Account missing | 26 |
+| Non-null transaction Account differs from term Account | 2 |
+| Null current-term pointers | 2 |
+| Empty Policy identities | 2 |
+| Current pointer selects another chain | 0 |
+| Selected-term identity cache mismatch | 0 |
+| Chains with multiple `is_active = true` terms | 0 |
+| Accounts missing brokerage/branch/writer | 12 |
+| Account brokerage differs from assigned branch's brokerage | 0 |
+| Ambiguous active primary groups per Account/member type | 1 |
+| Duplicate active links per Account/Member | 0 |
+| Policy insured without any active or ended owning-Account link | 0 |
+
+All 12 incomplete Account assignments are missing all three assignment fields.
+Do not infer a writer from the operator. Null pointers and empty identities have
+the same count, but these counts alone do not prove they are the same identities.
+The active-term query uses the stored flag, not date-effective coverage.
+Ended insured links remain valid historical evidence.
+
+## Account projections
+
+Compared stored fields with the selection/order in
+[Member projection service](../app/services/member_service.py): active defining
+links, primary then ID ordering, first Commercial entity, ordered personal
+insured names, and first primary Member address with first-address fallback.
+
+| Check | Findings |
+|---|---:|
+| Accounts with defining links | 254 |
+| Defining links without a usable projected name | 0 |
+| Stored name differs from derived name | 77 |
+| Derived names longer than 128 characters | 0 |
+| Accounts with a selected address-source link | 249 |
+| Stored address differs from selected Member address | 34 |
+
+These are candidates for an approved projection repair, not automatic changes.
+The SQL uses space trimming rather than Python's broader whitespace stripping.
+Resolve the ambiguous primary group before adopting its derived address.
+Account phone/email independence is not treated as a projection defect.
+
+## Financial/history checks
+
+All 901 transactions currently have status `confirmed`. The 16 NRW/LAP rows
+correctly have no allocations and may have null financial inputs; they are
+nonfinancial and were excluded from financial-readiness anomalies.
+
+Of 885 financial transactions:
+
+- All have three allocation rows; no duplicate recipient groups were found.
+- Three REI transactions have unknown premium; two also have unknown gross
+  commission. Confirm their intended financial state using source evidence.
+- Statement month is missing on one NBS, one REI, and one RWL.
+- Five distinct financial transactions lack premium and/or statement month.
+- None of these financial transactions belongs to a term lacking `issued_at`.
+
+No orphan allocations, orphan linked legacy calculations, legacy calculation
+term mismatches, user allocations differing from the transaction writer, or
+allocation-sum/gross differences greater than two cents were found.
+The gross comparison excludes unknown gross commission and is not full ledger
+or cash reconciliation. It does not certify agreement validity or historical
+writer transfers.
+
+### Billing-ledger follow-up
+
+The 262 ledger rows are all `COMMISSION_EARNED`; none is reconciled. There are
+no recorded cash-entry types and no reconciled transactions. Statement items are
+also empty, so this database cannot demonstrate cash/statement reconciliation.
+
+Using the readiness and amount rules in
+[the ledger service](../app/services/policy/ledger_service.py):
+
+| Check | Findings |
+|---|---:|
+| Issued, nondeleted financial transactions with premium and valid statement month | 880 |
+| Ready agency-bill transactions | 0 |
+| Expected transaction-linked commission accruals | 880 |
+| Ready transactions missing their linked accrual | 637 |
+| Recorded ready accrual amounts differing by more than two cents | 9 |
+| Duplicate linked transaction/entry-type groups | 0 |
+| Eventless commission accruals | 18 |
+| Terms containing eventless commission accruals | 6 |
+| Linked ledger entries outside current financial readiness | 1 |
+| Ledger/transaction statement-month mismatches | 0 |
+| Ledger/transaction date mismatches | 0 |
+| Ledger insurer differs from transaction/term fallback insurer | 0 |
+| Missing term/transaction references or transaction-term mismatch | 0 |
+| Ledger entries attached to soft-deleted transactions | 0 |
+
+Expected commission uses known `gross_commission`, otherwise premium times the
+commission rate rounded to cents, matching the current service. The nine amount
+differences exclude missing entries and use a two-cent review tolerance, not an
+approved accounting tolerance. The 18 eventless rows are accruals, not cash.
+They may be historical imports or detached postings; provenance must be reviewed.
+They are not automatically credited against missing transaction-linked accruals.
+No inference about missing cash receipts can be made from empty cash tables/types.
+
+Historical imports and earlier posting rules may explain some missing entries;
+these counts do not authorize creating 637 postings, changing nine amounts, or
+attaching 18 rows by guesswork. Source statements, period boundaries, opening
+balances and audit provenance must establish the correct accounting treatment.
+
+## Renewal and coverage candidates
+
+Business clarification after assessment: the user confirmed that most policies
+intentionally have no recorded vehicles/drivers. Edit Assets populates coverage
+and assets progressively when needed. Empty asset lists are expected, not
+integrity defects or release blockers. The shell comparisons below are triage
+candidates for possible loss/broken relationships, not mandatory backfill counts.
+
+Of 547 renewal-flagged terms, 271 have an adjacent sequence predecessor available
+for comparison. The other 276 have no such predecessor; historical imports may
+explain this and coverage retention cannot be certified for them. No renewal
+sequence is null and no duplicate chain/sequence group was found.
+
+Among the 271 comparable renewals:
+
+- 33 have no Auto shell although their predecessor has one; 32 are selected
+  current terms.
+- One has no Home shell although its predecessor has one; it is selected current.
+- None lacks commercial coverage when its predecessor has commercial coverage.
+
+These are retention candidates, not proof that missing historical fields can be
+reconstructed. Compare source policy evidence and the approved per-LOB renewal
+matrix before repair. Presence checks do not certify every coverage field,
+vehicle, driver, location, or coverage snapshot.
+
+No blank explicitly independent mailing/risk address lines were found on
+renewal terms. No nonreciprocal term/Auto or term/Home shell links were found.
+Home change-link checks returned zero on an empty change-log table.
+
+## Remaining work and safe sequence
+
+1. Ledger access and the 26th preflight predicate are now verified. All 26
+   predicates were assessed, with the original four failures still unresolved.
+2. Obtain source evidence for missing/different/eventless accruals and establish
+   an approved historical reconciliation scope before any financial repair.
+3. Review source evidence and approve a separate repair plan for the known
+   migration blockers, conflicting ownership, ambiguous primaries, incomplete
+   financial confirmations, assignments, projection drift, and renewal gaps.
+   Preview repairs with aggregate versions and preserve accounting/audit history.
+4. Validate any approved repair on a suitable disposable copy first, then rerun
+   all preflight predicates on production immediately before migration.
+5. Perform DR-15 query-plan and p50/p95 endpoint benchmarking separately.
+   This assessment ran no EXPLAIN ANALYZE, repeated load tests, or endpoint
+   benchmarks and establishes no production latency target.
+
+This report is an initial production assessment with explicit access and scope
+limitations, not a clean bill of health or authorization to mutate production.

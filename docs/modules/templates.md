@@ -7,6 +7,13 @@ The system provides two distinct but related template systems:
 
 This document covers both.
 
+Schema maintenance note (2026-11-02): the forward migration
+[schema_index_names_001](../../migrations/versions/schema_index_names_001.py)
+renames legacy `commapp_*` index names on `coverage_templates`,
+`template_sections`, and `template_section_components` to match their current
+table names. It preserves index definitions, uniqueness, and data; no template
+workflow or API contract changes.
+
 ---
 
 ## Part 1 — Client Document Templates

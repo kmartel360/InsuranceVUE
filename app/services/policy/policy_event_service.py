@@ -63,7 +63,7 @@ class PolicyEventService:
     # Fields required for every event type.
     # expiry_date is intentionally excluded — it is only meaningful for NBS/RWL
     # and is optional for endorsements, cancellations, and reinstatements.
-    _BASE_REQUIRED = ['transaction_type', 'start_date', 'premium', 'statement_month']
+    _BASE_REQUIRED = ['transaction_type', 'start_date']
 
     # Extra fields required only for NBS (creates a brand-new policy).
     _NBS_REQUIRED = [
@@ -167,19 +167,19 @@ class PolicyEventService:
                 'line_of_business_id': data['line_of_business_id'],
                 'start_date': start_date,
                 'expiry_date': expiry_date,
-                'premium': data['premium'],
-                'latest_premium': data['premium'],
+                'premium': data.get('premium'),
                 'commission_rate': commission_rate,
                 'commission_agreement_id': commission_agreement_id,
                 'branch_id': branch_id,
                 'writing_user_id': writing_user_id,
-                'is_active': True,
-                'is_renewal': False,
-                'term_type': 'NBS',
-                'policy_status': 'pending',  # unissued quote — issue() sets 'active'
             },
             session=db.session,
         )
+        policy.policy_status = 'pending'
+        policy.term_type = 'NBS'
+        policy.is_renewal = False
+        from app.services.policy.policy_edit_service import validate_context
+        validate_context(policy, {}, current_user, creation=True)
         models.Policy.create_for_new_term(policy)  # adds+flushes policy.id too
 
         event_data: dict = {
@@ -187,10 +187,10 @@ class PolicyEventService:
             'start_date': start_date,
             'expiry_date': expiry_date,
             'transaction_date': transaction_date,
-            'premium': data['premium'],          # pass raw — handler coerces to Decimal
+            'premium': data.get('premium'),
             'commission_rate': data.get('commission_rate'),
             'commission_agreement_id': commission_agreement_id,
-            'statement_month': data['statement_month'],
+            'statement_month': data.get('statement_month'),
             'user_id': current_user.id if current_user else None,
         }
         if 'activity' in data:
@@ -258,10 +258,10 @@ class PolicyEventService:
                     'start_date': start_date,
                     'expiry_date': expiry_date,
                     'transaction_date': transaction_date,
-                    'premium': data['premium'],          # pass raw — handler coerces to Decimal
+                    'premium': data.get('premium'),
                     'commission_rate': data.get('commission_rate'),
                     'commission_agreement_id': data.get('commission_agreement_id'),
-                    'statement_month': data['statement_month'],
+                    'statement_month': data.get('statement_month'),
                     'notes': data.get('notes'),
                     'user_id': current_user.id if current_user else None,
                     'activity_params': data.get('activity'),

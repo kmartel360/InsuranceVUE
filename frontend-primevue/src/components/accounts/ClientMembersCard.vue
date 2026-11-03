@@ -61,7 +61,8 @@ function confirmRemoveMember(m: AccountMember) {
 
 async function removeMember(m: AccountMember) {
   try {
-    await membersApi.unlinkFromAccount(props.customerCode, m.id);
+    if (m.account_version == null) throw new Error("Missing loaded Account version");
+    await membersApi.unlinkFromAccount(props.customerCode, m.id, m.account_version);
     await loadMembers();
     emit("client-changed");
     toast.add({ severity: "success", summary: "Removed from account", life: 3000 });

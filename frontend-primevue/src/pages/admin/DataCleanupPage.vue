@@ -304,7 +304,10 @@ function promptDeleteEvent(policy: any, event: any) {
   confirmKey.value = event.transaction_type;
   confirmInput.value = "";
   pendingAction = async () => {
-    await api.delete(`/policy-events/${event.id}`);
+    if (event.policy_version == null) {
+      throw new Error("Policy version unavailable; reload events before deleting.");
+    }
+    await api.delete(`/policy-events/${event.id}`, { data: { version: event.policy_version } });
     // Remove from local events list
     eventsMap[policy.id] = (eventsMap[policy.id] ?? []).filter((e: any) => e.id !== event.id);
     toast.add({

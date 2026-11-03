@@ -16,8 +16,8 @@ Key columns:
 |---|---|---|
 | `customer_code` | `VARCHAR(6) PK` | Human-readable identifier, brokerage-assigned, exactly 6 digits |
 | `customer_type` | `VARCHAR` | `personal` \| `commercial` \| `prospect` |
-| `name` | `VARCHAR` | Auto-synced from primary member (no separate `first_name`/`last_name`/`company_name` columns on `Account` itself) |
-| `address`, `address1`, `address2`, `city`, `province`, `postal_code` | `VARCHAR` | Auto-synced from primary member |
+| `name` | `VARCHAR` | Derived from active insureds or selected Commercial entity; independent when no defining links exist |
+| `address1`, `address2`, `city`, `province`, `postal_code` | `VARCHAR` | Derived from primary insured/selected entity when a source exists |
 | `phones`, `emails` | `JSONB` | Array of `{type, value}` objects |
 | `writing_user_id` | `FK → User` | Assigned broker |
 | `branch_id` | `FK → Branch` | |
@@ -40,7 +40,7 @@ Related models: `Policy`, `AccountMemberLink`, `Document`, `ClientActivity`, `Co
 | `GET` | `/accounts/search` | Full-text search across name, code, phone, email |
 | `GET` | `/accounts/generate-code` | Generate next available customer code |
 | `GET` | `/accounts/<code>` | Full account detail (includes policies, members) |
-| `POST` | `/accounts` | Create account |
+| `POST` | `/accounts` | Create account, optionally with initial Members |
 | `PUT` | `/accounts/<code>` | Update account (requires `version`) |
 | `DELETE` | `/accounts/<code>` | **Hard delete** (not soft — see `design_docs/accounts/ACCOUNTS_MODULE_AUDIT.md` finding #1); fails with a 500 if the account has any policies, since `Policy.client_customer_code` has no `ondelete` rule |
 | `POST` | `/accounts/<code>/merge/<src>` | Merge `src` account into `code` |
@@ -50,6 +50,26 @@ Related models: `Policy`, `AccountMemberLink`, `Document`, `ClientActivity`, `Co
 | `POST` | `/accounts/<code>/quotes/import` | Create policy from extracted quote data |
 
 **Schema:** `AccountSchema` in `app/api/schemas.py`
+
+### Creation and detail safety (2026-11-02)
+
+- Creation resolves an active owning branch (explicit or creator's default),
+  derives its brokerage, and defaults the writing user to the creator. Explicit
+  assignments must be valid and within the creator's Account scope; other writing
+  users must be active and belong to that branch. Invalid/ambiguous ownership
+  returns 422 without saving the Account. A missing default branch requires an
+  explicit selection, supported by the creation dialog.
+- Duplicate customer-code creation returns 409 without changing the existing row.
+- `GET /accounts/<code>` includes notes, assignment, follow-up date, solicitation
+  preference, estimated premium, and conversion metadata needed for edit round-
+  trips. The list projection remains lightweight.
+- Policy summaries are included only when requested. Their event history is
+  omitted unless `include=events` is also present; list endpoints batch-load
+  commercial-coverage flags and policy relationships rather than querying once
+  per term.
+- Ownership resolution and its operator audit are in the creation transaction.
+  Existing unowned Accounts are not automatically repaired. Generic ownership
+  transfer/update authorization remains a separate review finding.
 
 ---
 
@@ -87,10 +107,75 @@ services/
 
 ## Key Workflows
 
-**Create account:** `ClientFormDialog` → `POST /accounts` → router push to `/accounts/:code`
+**Create account:** `ClientFormDialog` → `POST /accounts` → router push to `/accounts/:code`.
+The request may include a `members` array of Member-creation/link commands; the
+Account, Member profiles, links, projection updates, and audit are committed
+together. A validation or database failure rolls back the full creation.
+Reusing an existing customer code returns 409 and does not create additional
+Members. This avoids the previous follow-up request sequence that could leave a
+partially-created Account (DR-19); it is conflict-safe, but does not yet support
+durable idempotency keys that replay the original success response.
 
-**Name auto-sync:** When the primary member's name changes, `account.py` calls `_sync_client_name()` and `_sync_client_address()` to keep the account record current.
+**Member-derived fields:** Shared profile commands refresh every actively linked
+Account, not only the initiating Account. See the
+[Member projection/link contract](./members.md#projection-and-link-interval-contract-dr-0203).
+Differing direct edits to derived name/address fields return 422; unchanged
+form values remain accepted. Fields without Member sources and Account
+phones/emails remain independently editable. Source field clears and removal of
+the last eligible address source clear prior derived addresses.
 
-**Merge:** Two accounts can be merged — policies, policy events, and activities move to the survivor via bulk SQL update; the source account is then hard-deleted. **Member/contact links (`AccountMemberLink`) are NOT re-pointed** and are lost (cascade-deleted) in the process — see `design_docs/accounts/ACCOUNTS_MODULE_AUDIT.md` finding #2.
+Account PUT validates dictionary input before mutation and locks the Account
+before checking its supplied version. Customer-type changes recompute derived
+fields and increment the Account version once. Validation/projection failure
+explicitly rolls back. Account creation binds its schema to the canonical
+database session explicitly, independent of schema import or prior request order.
+
+The shared version mixin now puts the loaded `_version` in ORM UPDATE/DELETE
+predicates and advances it automatically on changed rows. This prevents stale
+ORM writes even without a request-level check. Counters are opaque; bulk SQL and
+child-only mutations must explicitly enforce and touch their owning aggregate.
+Existing Account edits, deletes, code changes, prospect conversion, merges, and
+Account-member link mutations require the current Account version. A merge
+checks both Accounts. Missing/invalid versions return 422; stale versions return
+409 without mutation. Link creation returns the updated `account_version`, which
+the frontend uses for the next sequential link. The conflict dialog keeps the
+form open with unsaved input; users must explicitly reload/review before
+reapplying, and the client never retries automatically. Mapper conflicts also
+roll back and return 409. Prospect conversion returns the updated Account
+version; the edit drawer uses it for any subsequent update in that save flow.
+
+**Merge:** `POST /accounts/<target>/merge/<source>` transfers the complete Account
+reference graph and deletes the source in **one transaction with its operator
+audit**. Both Accounts must be in scope; self-merge is rejected. The service in
+[`merge_service.py`](../../app/services/merge_service.py) covers policy identities,
+terms, transactions, activities, documents (both tables), referrals (both
+directions), marketing records, Auto/Home shells, commercial coverage, document
+generation references, Google match/candidate strings, and Account link tables.
+
+- `{ "dry_run": true }` returns a preview with counts/sample IDs for every reference
+  category, ended/demoted Member link IDs, Google link coalescing, and a
+  `preview_token`. The UI submits that token on confirmation. A changed preview
+  returns 400 (`Merge preview changed`), not the optimistic-locking 409.
+- Source Member links move intact. If both Accounts actively link the same
+  Member, the source link moves as end-dated history instead of being deleted.
+  The survivor's primary selection wins within each member type; conflicting
+  moved links become non-primary. Original metadata remains in the audit.
+- Duplicate Google-to-Account junctions coalesce into the target junction; original
+  labels and other metadata are audited.
+- The target's independent Account fields are retained; Member-derived name and
+  address fields refresh from the resulting active links. The source Account's complete fields
+  and original affected rows are captured in the merge audit. Policy branch,
+  writing/servicing assignments, financial values, and driver/coverage snapshots
+  are not changed.
+- Document ownership changes, but stored file/PDF paths and physical files do not.
+  No filesystem move is attempted as part of the database transaction.
+- Account locks are acquired in customer-code order, followed by affected-row
+  locks. Audit, deletion, or commit failures roll back every merge mutation.
+
+This repair does not backfill old partial merges or repair unrelated ownership
+mismatches. Customer-code renaming remains a separate, older command.
+Generic field-boundary restrictions remain DR-10 work: merge row locks do not
+give unrelated writers serializable semantics, especially for FK-free legacy
+reference strings.
 
 **Customer code change:** `POST /accounts/<code>/change-code` renames the code and migrates the document directory on disk.

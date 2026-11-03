@@ -321,6 +321,7 @@ async function save() {
   try {
     const isEntity = props.member.member_type === "entity";
     const payload = {
+      version: props.member.version,
       company_name: isEntity ? form.value.company_name.trim() || null : null,
       first_name: isEntity ? null : form.value.first_name.trim() || null,
       last_name: isEntity ? null : form.value.last_name.trim() || null,

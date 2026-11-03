@@ -3,7 +3,7 @@ from marshmallow import ValidationError
 from apifairy import authenticate, body, response, other_responses
 from app.extensions import db
 from . import api_bp
-from .schemas import PolicyEventSchema, PolicySchema
+from .schemas import PolicyEventCreateSchema, PolicyEventSchema, PolicySchema
 from .utils import apply_policy_event_visibility, policy_event_in_scope, policy_in_scope, account_in_scope, scoped_to
 from app.utils.business.event_handler import PolicyEventHandler
 from app.utils.document_service import DocumentService
@@ -11,6 +11,11 @@ from app.services.policy.policy_event_service import PolicyEventService, PolicyE
 from app.auth import get_current_user
 import models
 import logging
+from sqlalchemy.orm.exc import StaleDataError
+from app.utils.core.optimistic_locking import (
+    database_version_conflict, required_version, check_version,
+    version_conflict_response, VersionMismatchError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +91,12 @@ def create_policy_event():
     if not data:
         return jsonify({'error': 'No data provided'}), 400
 
-    tx_type = (data.get('transaction_type') or '').upper()
+    try:
+        data = PolicyEventCreateSchema().load(data)
+    except ValidationError as exc:
+        return jsonify({'error': 'Validation failed', 'details': exc.messages}), 422
+
+    tx_type = data['transaction_type']
     current_user = get_current_user()
 
     if tx_type == 'NBS':
@@ -127,6 +137,13 @@ def create_policy_event():
             }), 201
 
         else:
+            expected_version = required_version(data)
+            from app.services.policy import history_service
+            history_service.require_current_term(existing_policy)
+            check_version(existing_policy, expected_version)
+            from app.services.member_service import touch_policy_term
+            touch_policy_term(existing_policy)
+            data = {key: value for key, value in data.items() if key != 'version'}
             policy, event = PolicyEventService.create_event(data, current_user)
             db.session.commit()
 
@@ -136,12 +153,23 @@ def create_policy_event():
                 'policy': policy_schema.dump(policy),
             }), 201
 
+    except ValidationError as exc:
+        db.session.rollback()
+        return jsonify({'error': 'Validation failed', 'details': exc.messages}), 422
     except PolicyEventError as exc:
         db.session.rollback()
         return jsonify({'error': str(exc)}), exc.status_code
+    except VersionMismatchError as exc:
+        db.session.rollback()
+        return version_conflict_response(exc)
+    except ValidationError as exc:
+        db.session.rollback()
+        return jsonify({'error': 'Validation failed', 'details': exc.messages}), 422
     except ValueError as exc:
         db.session.rollback()
         return jsonify({'error': f'Invalid data format: {exc}'}), 400
+    except StaleDataError:
+        return database_version_conflict()
     except Exception as exc:
         db.session.rollback()
         logger.exception("Unexpected error creating policy event")
@@ -159,14 +187,46 @@ def update_policy_event(event):
         return jsonify({'error': 'No data provided'}), 400
     
     try:
+        from app.services.policy import history_service
+        expected_version = required_version(data)
+        policy = history_service.require_mutable_transaction(event)
+        check_version(policy, expected_version)
+        from app.services.member_service import touch_policy_term
+        touch_policy_term(policy)
+        data = {key: value for key, value in data.items() if key != 'version'}
+        before = {
+            "transaction": history_service.row_snapshot(event),
+            "ledger": [history_service.row_snapshot(row) for row in event.ledger_entries],
+            "allocations": [history_service.row_snapshot(row) for row in event.allocations],
+        }
+        immutable = {
+            "policy_id", "client_customer_code", "transaction_type", "branch_id", "writing_user_id",
+        }
+        changed = [key for key in immutable.intersection(data) if data[key] != getattr(event, key)]
+        if changed:
+            raise history_service.PolicyHistoryError(
+                f"Transaction identity and ownership cannot be changed through an edit: {', '.join(sorted(changed))}."
+            )
+        from .schemas import PolicyEventUpdateSchema
+        values = PolicyEventUpdateSchema().load(data, partial=True)
+        member_ids = values.pop('member_ids', None)
+        from app.services.policy.confirmation_service import validate_edit, confirmation_status, is_financially_ready, clear_finances
+        validate_edit(event, values)
+        if event.transaction_type == 'XLC' and values.get('premium') is not None and values['premium'] > 0:
+            raise ValidationError({'premium': ['Cancellation return premium must be zero or negative.']})
+        start = values.get('start_date', event.start_date)
+        expiry = values.get('expiry_date', event.expiry_date)
+        if start and expiry and expiry <= start:
+            raise ValidationError({'expiry_date': ['Expiry must be after the effective date.']})
+        if 'commission_agreement_id' in values:
+            from app.services.policy.policy_edit_service import validate_context
+            validate_context(event.policy, {'commission_agreement_id': values['commission_agreement_id']}, get_current_user())
         # Track if policy_number changed before loading
         policy_number_changed = 'policy_number' in data
         old_policy_number = event.policy_number
-        old_event_policy_id = event.policy_id
-        try:
-            policy_event_schema.load(data, instance=event, partial=True, session=db.session)
-        except ValidationError as err:
-            return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+        for field, value in values.items():
+            setattr(event, field, value)
+        event.status = confirmation_status(event.policy, event)
         
         # If policy_number was updated, also update it on the parent Policy record
         if policy_number_changed:
@@ -176,10 +236,10 @@ def update_policy_event(event):
         
         db.session.flush()
 
-        # Re-run commission calculator when the event has an agreement tied to it.
+        # Financial confirmation uses the same readiness rule as creation and issue.
         policy = models.PolicyTerm.query.get(event.policy_id)
         _policy_is_issued = getattr(policy, 'issued_at', None) is not None
-        if event.commission_agreement_id and _policy_is_issued:
+        if is_financially_ready(policy, event):
             from app.services.commissions.commission_calculator import CommissionCalculator, CommissionCalculationError
             _uid = policy.writing_user_id if policy else None
             try:
@@ -187,22 +247,25 @@ def update_policy_event(event):
             except CommissionCalculationError as _ce:
                 db.session.rollback()
                 return jsonify({'error': f'Commission recalculation failed: {str(_ce)}'}), 400
+        else:
+            clear_finances(event)
 
         # Refresh ledger entries for this event — delete stale rows and rewrite so
         # the ledger reflects any premium or commission change made in this edit.
         if policy and _policy_is_issued:
             from app.services import ledger_service
-            models.BillingLedger.query.filter_by(
-                policy_event_id=event.id
-            ).delete(synchronize_session=False)
-            db.session.flush()
-            ledger_service.write_transaction_entries(policy, event)
+            if ledger_service.should_write_ledger_entries(policy, event):
+                ledger_service.write_transaction_entries(policy, event)
 
         # Rebuild policy state
         if policy:
             handler = PolicyEventHandler()
             handler.rebuild_policy_state(policy)
         
+        history_service.audit_history("update", "policy_transaction", event.id, before)
+        if member_ids is not None:
+            from app.services.policy.policy_insured_service import replace_policy_insureds
+            replace_policy_insureds(policy, member_ids)
         db.session.commit()
 
         # Rename on-disk policy folder when policy number changed (best-effort).
@@ -232,10 +295,17 @@ def update_policy_event(event):
             'message': 'Event updated successfully',
             'event': policy_event_schema.dump(event)
         }), 200
-        
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
     except ValueError as e:
         db.session.rollback()
         return jsonify({'error': f'Invalid data format: {str(e)}'}), 400
+    except StaleDataError:
+        return database_version_conflict()
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': f'Failed to update event: {str(e)}'}), 500
@@ -250,6 +320,7 @@ def delete_policy_event(event):
     policy_id = event.policy_id
     transaction_type = event.transaction_type.upper() if event.transaction_type else ''
     policy = models.PolicyTerm.query.get(policy_id)
+    body = request.get_json(silent=True) or {}
     
     # Check if this is an NBS or RWL event
     if transaction_type in ['NBS', 'RWL']:
@@ -269,8 +340,25 @@ def delete_policy_event(event):
     # Use handler to properly delete event (and policy if NBS)
     handler = PolicyEventHandler()
     try:
+        expected_version = required_version(body)
+        from app.services.policy import history_service
+        policy = history_service.require_mutable_transaction(event)
+        check_version(policy, expected_version)
+        from app.services.member_service import touch_policy_term
+        touch_policy_term(policy)
         handler.delete_event(event)
         db.session.commit()
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify({'error': 'Delete blocked', 'message': str(exc)}), 400
+    except ValidationError as exc:
+        db.session.rollback()
+        return jsonify({'error': 'Validation failed', 'details': exc.messages}), 422
+    except VersionMismatchError as exc:
+        db.session.rollback()
+        return version_conflict_response(exc)
+    except StaleDataError:
+        return database_version_conflict()
     except Exception as exc:
         db.session.rollback()
         logger.exception('Failed to delete policy event %s', event.id)

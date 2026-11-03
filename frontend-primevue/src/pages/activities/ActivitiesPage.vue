@@ -408,6 +408,7 @@ import ICAL from "ical.js";
 import { api } from "@/services/api";
 import { activitiesApi, type ClientActivity } from "@/services/activitiesApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
+import { isGoogleReauthError } from "@/utils/googleReauth";
 import { fmtDate, fmtDateTime } from "@/utils/datetime";
 import ActivityDialog from "@/components/ActivityDialog.vue";
 
@@ -575,6 +576,13 @@ async function fetchGcalEvents(
     gcalLastSynced.value = new Date();
     successCallback(result.data.data);
   } catch (e) {
+    if (isGoogleReauthError(e)) {
+      gcalConnected.value = false;
+      gcalEmail.value = null;
+      gcalLastSynced.value = null;
+      stopGcalSyncTimer();
+      clearGcalState();
+    }
     failureCallback(e instanceof Error ? e : new Error("Failed to load Google Calendar events"));
   }
 }

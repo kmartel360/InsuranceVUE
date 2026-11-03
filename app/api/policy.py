@@ -1,16 +1,27 @@
 import logging
-from flask import jsonify, request
+from flask import abort, jsonify, request
 from apifairy import authenticate, body, response, other_responses
+from apifairy.exceptions import ValidationError as RequestValidationError
 from app.extensions import db
 from app.utils.pagination import paginate, get_sort_params, apply_sorting
 from app.utils.filters import apply_filters
-from app.utils.query_optimization import optimize_policy_query
-from app.utils.optimistic_locking import check_version, increment_version, VersionMismatchError
+from app.utils.query_optimization import (
+    load_commercial_coverage_flags, optimize_policy_query,
+)
+from app.utils.optimistic_locking import (
+    VersionMismatchError, database_version_conflict, required_version,
+    version_conflict_response, check_version,
+)
+from sqlalchemy.orm.exc import StaleDataError
+from sqlalchemy.exc import IntegrityError
 from app.utils.document_service import DocumentService
 from app.auth import get_current_user
 from models import UserCommissionAgreement
 from . import api_bp
-from .schemas import PolicySchema, PolicyActionSchema
+from .schemas import (
+    PolicyCreateSchema, PolicyListSchema, PolicySchema, PolicyUpdateSchema, PolicyActionSchema,
+    PolicyInsuredReplacementSchema,
+)
 from .utils import apply_policy_visibility, policy_in_scope, account_in_scope, scoped_to
 from marshmallow import ValidationError
 import models
@@ -25,7 +36,7 @@ from app.services.quote_import_service import (
 )
 
 policy_schema = PolicySchema()
-policies_schema = PolicySchema(many=True)
+policy_create_schema = PolicyCreateSchema()
 policy_action_schema = PolicyActionSchema()
 logger = logging.getLogger(__name__)
 
@@ -400,12 +411,12 @@ def import_quote(customer_code):
 @other_responses({500: 'Internal server error'})
 def get_policies():
     """
-    Get all policies with optional pagination, filtering, sorting, and includes.
+    Get a bounded page of policies with optional filtering, sorting, and includes.
     
     Query Parameters:
     - customer_code: Filter by client customer code (simple format)
-    - page: Page number for pagination
-    - limit: Items per page (max 500, default 50)
+    - page: Page number (default 1)
+    - limit/per_page: Items per page (bounded by pagination settings)
     - sort: Sort field (policy_number, start_date, expiry_date, created_at)
     - order: Sort order (asc, desc)
     - include: Comma-separated includes (client, events)
@@ -417,12 +428,14 @@ def get_policies():
     - /policies?filter[is_active_eq]=true&sort=expiry_date&order=asc
     - /policies?include=client,events&page=1&limit=20
     """
-    use_pagination = request.args.get('page') is not None or request.args.get('limit') is not None
-    
     # Parse includes
-    include = (request.args.get('include') or '').lower()
+    include = {
+        item.strip().lower()
+        for item in (request.args.get('include') or '').split(',')
+        if item.strip()
+    }
     include_client = 'client' in include
-    include_events = 'events' in include or 'event' in include
+    include_events = bool({'events', 'event'} & include)
     
     # Get sort parameters
     sort_field, sort_order = get_sort_params(
@@ -452,17 +465,18 @@ def get_policies():
     
     # Apply sorting
     policies_q = apply_sorting(policies_q, models.PolicyTerm, sort_field, sort_order)
-    
-    if use_pagination:
-        pagination_result = paginate(policies_q)
-        # Serialize using schema
-        result = policies_schema.dump(pagination_result.items)
-        response_data = pagination_result.to_dict()
-        response_data['data'] = result
-        return jsonify(response_data)
-    else:
-        policies = policies_q.all()
-        return jsonify(policies_schema.dump(policies))
+    policies_q = policies_q.order_by(models.PolicyTerm.id.asc())
+
+    pagination_result = paginate(policies_q)
+    load_commercial_coverage_flags(pagination_result.items)
+    result = PolicyListSchema(
+        many=True,
+        include_events=include_events,
+        include_client=include_client,
+    ).dump(pagination_result.items)
+    response_data = pagination_result.to_dict()
+    response_data['data'] = result
+    return jsonify(response_data)
 
 
 @api_bp.route('/policies/<int:id>', methods=['GET'])
@@ -475,10 +489,12 @@ def get_policy(policy):
 
 
 @api_bp.route('/policies', methods=['POST'])
-@body(policy_schema)
+@body(policy_create_schema)
 @response(policy_schema, 201)
-def create_policy(policy):
+def create_policy(data):
     """Create a new policy"""
+    named_insured_ids = data.pop('named_insured_ids', None)
+    policy = models.PolicyTerm(**data)
     # Auto-fill branch_id / writing_user_id from the logged-in user when not provided
     current_user = get_current_user()
     if current_user:
@@ -497,13 +513,33 @@ def create_policy(policy):
 
     owning_account = models.Account.query.filter_by(customer_code=policy.client_customer_code).first()
     if not owning_account or not account_in_scope(current_user, owning_account):
-        return jsonify({'error': 'Client not found'}), 404
-
-    # New policies start as quotes (unissued) — mark status clearly so the
-    # nightly expiry job and reporting filters can exclude them.
-    policy.policy_status = 'pending'
-    models.Policy.create_for_new_term(policy)
-    db.session.commit()
+        db.session.rollback()
+        abort(404, description='Client not found')
+    from app.services.policy.policy_edit_service import validate_context
+    try:
+        validate_context(policy, {}, current_user, creation=True)
+        policy.policy_status = 'pending'
+        models.Policy.create_for_new_term(policy)
+        if named_insured_ids is not None:
+            from app.services.policy.policy_insured_service import replace_policy_insureds
+            replace_policy_insureds(policy, named_insured_ids)
+        from app.services.policy.policy_event_handler import PolicyEventHandler
+        PolicyEventHandler().rebuild_policy_state(policy)
+        db.session.commit()
+    except ValidationError as exc:
+        db.session.rollback()
+        raise RequestValidationError(422, exc.messages) from exc
+    except IntegrityError as exc:
+        db.session.rollback()
+        constraint = getattr(getattr(exc.orig, 'diag', None), 'constraint_name', None)
+        if constraint == 'ix_policy_unique_active_policy_number':
+            abort(409, description='Policy number already in use. Choose a different policy number.')
+        logger.exception('Policy creation failed on a database constraint')
+        raise
+    except Exception:
+        db.session.rollback()
+        logger.exception('Failed to create policy quote')
+        raise
     
     # Create directory structure for the new policy
     client = None
@@ -537,55 +573,26 @@ def update_policy(existing_policy):
     data = request.get_json()
     if not data:
         return jsonify({'error': 'No data provided'}), 400
-    
-    # Validate with schema (partial=True allows updating only some fields)
-    errors = policy_schema.validate(data, partial=True)
-    if errors:
-        return jsonify(errors), 400
-
-    # Check version if provided (optimistic locking)
-    if 'version' in data:
-        try:
-            check_version(existing_policy, data['version'])
-        except VersionMismatchError as e:
-            return jsonify({
-                'error': 'Version conflict',
-                'message': 'Policy was modified by another user',
-                'current_version': e.current_version,
-                'provided_version': e.provided_version,
-            }), 409
-
-    # Once a policy is issued, lock commission agreement / company / LOB / dates / premium
-    # to preserve ledger integrity. Named insureds, addresses, policy number, and billing
-    # type remain editable after issue.
-    if existing_policy.issued_at is not None:
-        locked_fields = {
-            'commission_agreement_id', 'insurance_company_id', 'line_of_business_id',
-            'start_date', 'expiry_date', 'premium',
-        }
-        changed_locked = locked_fields.intersection(data.keys())
-        if changed_locked:
-            return jsonify({
-                'error': 'Cannot modify issued policy',
-                'message': f'Fields {sorted(changed_locked)} cannot be changed after a policy has been issued.'
-            }), 400
-
-    # Capture old policy number before any changes — needed for directory rename
     old_policy_number = existing_policy.policy_number
-
-    # Load validated data into the existing instance using Marshmallow
-    policy_schema.load(data, instance=existing_policy, partial=True)
-
-    # Keep the identity's cached display fields in sync if this is the chain's
-    # current term (no-op edits to a historical/renewed term are left alone).
-    if existing_policy.identity and existing_policy.identity.current_term_id == existing_policy.id:
-        existing_policy.identity.refresh_cache_from_term(existing_policy)
-
-    increment_version(existing_policy)
-
+    from app.services.policy import history_service
+    from app.services.policy.policy_edit_service import update_policy as edit_policy
     try:
+        values = PolicyUpdateSchema().load(data, partial=True)
+        values['version'] = required_version(data)
+        edit_policy(existing_policy, values, get_current_user())
         db.session.commit()
-    except Exception as e:
+    except ValidationError as exc:
+        db.session.rollback()
+        return jsonify({'error': 'Validation failed', 'details': exc.messages}), 422
+    except VersionMismatchError as exc:
+        db.session.rollback()
+        return version_conflict_response(exc)
+    except history_service.PolicyHistoryError as exc:
+        db.session.rollback()
+        return jsonify({'error': str(exc)}), 400
+    except StaleDataError:
+        return database_version_conflict()
+    except Exception:
         db.session.rollback()
         logger.exception('Failed to update policy')
         return jsonify({'error': 'An unexpected error occurred'}), 500
@@ -636,10 +643,24 @@ def issue_policy(policy):
     body = request.get_json(silent=True) or {}
 
     try:
+        expected_version = required_version(body)
+        from app.services.policy import history_service
+        history_service.lock_term(policy)
+        check_version(policy, expected_version)
         PolicyLifecycleService.issue(policy, body, get_current_user())
+        from app.services.member_service import touch_policy_term
+        touch_policy_term(policy)
     except PolicyLifecycleError as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), e.status_code
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except StaleDataError:
+        return database_version_conflict()
     except Exception:
         db.session.rollback()
         logger.exception('Failed to issue policy')
@@ -647,6 +668,8 @@ def issue_policy(policy):
 
     try:
         db.session.commit()
+    except StaleDataError:
+        return database_version_conflict()
     except Exception:
         db.session.rollback()
         logger.exception('Failed to issue policy')
@@ -690,10 +713,25 @@ def revert_policy_to_quote(policy):
     from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
 
     try:
+        body = request.get_json(silent=True) or {}
+        expected_version = required_version(body)
+        from app.services.policy import history_service
+        history_service.lock_term(policy)
+        check_version(policy, expected_version)
         PolicyLifecycleService.revert_to_quote(policy)
+        from app.services.member_service import touch_policy_term
+        touch_policy_term(policy)
     except PolicyLifecycleError as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), e.status_code
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except StaleDataError:
+        return database_version_conflict()
     except Exception:
         db.session.rollback()
         logger.exception('Failed to revert policy to quote')
@@ -701,6 +739,8 @@ def revert_policy_to_quote(policy):
 
     try:
         db.session.commit()
+    except StaleDataError:
+        return database_version_conflict()
     except Exception:
         db.session.rollback()
         logger.exception('Failed to revert policy to quote')
@@ -718,45 +758,29 @@ def delete_policy(policy):
     If the deleted policy was the current renewal term, the prior term
     (policy_status='renewed') is reactivated so it isn't orphaned.
     """
-    # Restore the most-recent prior term if this was a renewal. Looked up via
-    # policy_id (stable chain anchor) rather than the policy_number
-    # string, since renewals occasionally reissue a new policy_number.
-    identity = policy.identity
-    identity_to_delete = None
-    if policy.policy_id:
-        prior_term = (
-            models.PolicyTerm.query
-            .filter(
-                models.PolicyTerm.policy_id == policy.policy_id,
-                models.PolicyTerm.id != policy.id,
-                models.PolicyTerm.policy_status == 'renewed',
-            )
-            .order_by(models.PolicyTerm.start_date.desc())
-            .first()
-        )
-        if prior_term:
-            prior_term.is_active = True
-            prior_term.policy_status = 'active'
-            if identity:
-                identity.current_term_id = prior_term.id
-                identity.refresh_cache_from_term(prior_term)
-        elif identity and not models.PolicyTerm.query.filter(
-            models.PolicyTerm.policy_id == policy.policy_id,
-            models.PolicyTerm.id != policy.id,
-        ).first():
-            # Deleting the only term in this chain — the identity would
-            # otherwise be left orphaned with no current term. Deferred until
-            # after the term itself is flushed (see below) so the identity's
-            # row isn't deleted while policy_term.policy_id still points at it
-            # (Policy/PolicyTerm have a mutually-dependent FK pair that the ORM
-            # can't reliably order on its own).
-            identity_to_delete = identity
-
-    db.session.delete(policy)
-    db.session.flush()
-    if identity_to_delete:
-        db.session.delete(identity_to_delete)
-    db.session.commit()
+    from app.services.policy import history_service
+    try:
+        body = request.get_json(silent=True) or {}
+        expected_version = required_version(body)
+        history_service.lock_term(policy)
+        check_version(policy, expected_version)
+        history_service.delete_term(policy)
+        db.session.commit()
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except history_service.PolicyHistoryError as exc:
+        db.session.rollback()
+        return jsonify({'error': str(exc)}), 400
+    except StaleDataError:
+        return database_version_conflict()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Failed to delete policy")
+        return jsonify({'error': 'Failed to delete policy'}), 500
     return '', 204
 
 
@@ -776,6 +800,7 @@ def admin_hard_delete_policy(id):
     try:
         result = PolicyLifecycleService.hard_delete(id)
     except PolicyLifecycleError as e:
+        db.session.rollback()
         return jsonify({'error': str(e)}), e.status_code
 
     return jsonify({'success': True, **result}), 200
@@ -796,41 +821,39 @@ def get_policy_insureds(policy):
 
 
 @api_bp.route('/policies/<int:id>/insureds', methods=['PUT'])
-@other_responses({404: 'Policy not found', 400: 'Invalid request'})
+@other_responses({404: 'Policy not found', 400: 'Invalid request', 422: 'Invalid insured list'})
 @scoped_to(models.PolicyTerm, policy_in_scope, target='policy')
 def update_policy_insureds(policy):
     """Replace the named insured list for a policy (full replace)."""
-    data = request.get_json() or {}
-    member_ids = data.get('member_ids', [])
+    from app.services.policy.policy_insured_service import replace_policy_insureds
 
-    if not isinstance(member_ids, list):
-        return jsonify({'error': 'member_ids must be a list'}), 400
-
-    models.PolicyInsured.query.filter_by(policy_id=policy.id).delete()
-
-    added = 0
-    failed = []
-    for mid in member_ids:
-        if not isinstance(mid, int):
-            failed.append({'member_id': mid, 'error': 'Not a valid member id'})
-            continue
-        # Members are global identities now — a person can be a named insured
-        # on a policy without being a linked Contact of the owning account
-        # (e.g. a driver/insured who isn't otherwise associated with this
-        # account). Just verify the member exists.
-        member = models.AccountMember.query.get(mid)
-        if not member:
-            failed.append({'member_id': mid, 'error': 'Member not found'})
-            continue
-        db.session.add(models.PolicyInsured(
-            policy_id=policy.id,
-            member_id=member.id,
-            role='named_insured',
-        ))
-        added += 1
-
-    db.session.commit()
-    return jsonify({'success': True, 'count': added, 'failed': failed})
+    try:
+        body = request.get_json()
+        data = PolicyInsuredReplacementSchema().load(body)
+        expected_version = required_version(body)
+        from app.services.policy import history_service
+        history_service.lock_term(policy)
+        check_version(policy, expected_version)
+        from app.services.member_service import touch_policy_term
+        touch_policy_term(policy)
+        replace_policy_insureds(policy, data['member_ids'])
+        db.session.commit()
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({
+            'success': False, 'error': 'Validation failed',
+            'message': 'The insured list was not changed.', 'details': err.messages,
+        }), 422
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(exc)}), 400
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except Exception:
+        db.session.rollback()
+        raise
+    return jsonify({'success': True, 'count': len(data['member_ids']), 'failed': []})
 
 
 @api_bp.route('/policies/<int:id>/actions', methods=['POST'])
@@ -854,20 +877,33 @@ def perform_policy_action(policy):
 
     try:
         data = policy_action_schema.load(request.get_json())
+        from app.services.policy import history_service
+        history_service.lock_term(policy)
+        check_version(policy, data['version'])
+        from app.services.member_service import touch_policy_term
+        touch_policy_term(policy)
     except ValidationError as err:
+        db.session.rollback()
         return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
-
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
     try:
         active_policy, event = PolicyLifecycleService.perform_action(
             policy, data, get_current_user()
         )
         db.session.commit()
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
     except PolicyLifecycleError as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), e.status_code
     except ValueError as e:
         db.session.rollback()
         return jsonify({'error': f'Validation error: {str(e)}'}), 400
+    except StaleDataError:
+        return database_version_conflict()
     except Exception:
         db.session.rollback()
         logger.exception('Policy action failed')
@@ -878,7 +914,7 @@ def perform_policy_action(policy):
         'id': event.id,
         'transaction_type': event.transaction_type,
         'start_date': event.start_date.isoformat() if event.start_date else None,
-        'premium': float(event.premium) if event.premium else None,
-        'actual_commission': float(event.actual_commission) if event.actual_commission else None,
+        'premium': float(event.premium) if event.premium is not None else None,
+        'actual_commission': float(event.actual_commission) if event.actual_commission is not None else None,
     }
     return jsonify(policy_data), 200

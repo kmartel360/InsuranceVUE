@@ -9,6 +9,7 @@ from werkzeug.exceptions import HTTPException
 from apifairy.exceptions import ValidationError as ApifairyValidationError
 from decimal import Decimal, InvalidOperation
 from datetime import date, datetime
+from sqlalchemy.orm.exc import StaleDataError
 
 
 # ============================================================================
@@ -17,6 +18,11 @@ from datetime import date, datetime
 
 def register_error_handlers(bp):
     """Register error handlers for a blueprint"""
+
+    @bp.errorhandler(StaleDataError)
+    def handle_database_version_conflict(e):
+        from app.utils.core.optimistic_locking import database_version_conflict
+        return database_version_conflict()
 
     @bp.errorhandler(ApifairyValidationError)
     def handle_apifairy_validation_error(e):

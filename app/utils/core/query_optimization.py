@@ -72,3 +72,28 @@ def optimize_policy_query(query, include_events=False, include_client=False):
     )
 
     return query
+
+
+def load_commercial_coverage_flags(policy_terms):
+    """Load coverage existence for a group of terms in one query."""
+    if not policy_terms:
+        return
+
+    policy_terms = [
+        term for term in policy_terms
+        if '_has_commercial_coverage' not in term.__dict__
+    ]
+    if not policy_terms:
+        return
+
+    from sqlalchemy import select
+    from app.extensions import db
+
+    policy_ids = [term.id for term in policy_terms]
+    covered_ids = set(db.session.execute(
+        select(models.CommercialPolicyCoverage.policy_id)
+        .where(models.CommercialPolicyCoverage.policy_id.in_(policy_ids))
+        .distinct()
+    ).scalars())
+    for term in policy_terms:
+        term._has_commercial_coverage = term.id in covered_ids

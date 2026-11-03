@@ -1,6 +1,7 @@
 """Optimistic locking utilities for concurrent update protection."""
 from flask import jsonify
 from functools import wraps
+from marshmallow import Schema, ValidationError, fields, validate
 
 
 class VersionMismatchError(Exception):
@@ -12,6 +13,33 @@ class VersionMismatchError(Exception):
         super().__init__(
             f"Version mismatch: current={current_version}, provided={provided_version}"
         )
+
+
+def required_version(payload, field='version'):
+    """Parse a strict positive version from a command payload."""
+    schema = Schema.from_dict({
+        field: fields.Integer(
+            strict=True, required=True, validate=validate.Range(min=1),
+        ),
+    })()
+    value = payload.get(field) if isinstance(payload, dict) else None
+    return schema.load({field: value})[field]
+
+
+def require_current_version(entity, payload, field='version'):
+    expected = required_version(payload, field)
+    check_version(entity, expected)
+    return expected
+
+
+def version_conflict_response(error):
+    return jsonify({
+        'success': False,
+        'error': 'Version conflict',
+        'message': 'The record changed. Reload and review before retrying.',
+        'current_version': error.current_version,
+        'provided_version': error.provided_version,
+    }), 409
 
 
 def check_version(entity, expected_version):
@@ -84,3 +112,17 @@ def add_version_to_dict(entity, data_dict):
     if hasattr(entity, 'version'):
         data_dict['version'] = entity.version
     return data_dict
+
+
+def database_version_conflict():
+    """Handle a mapper predicate failure without committing pending mutations."""
+    from flask import current_app
+    from app.extensions import db
+
+    db.session.rollback()
+    current_app.logger.info("Database version conflict; request mutations rolled back")
+    return jsonify({
+        'success': False,
+        'error': 'Version conflict',
+        'message': 'A record changed while this request was saving. Reload and review before retrying.',
+    }), 409

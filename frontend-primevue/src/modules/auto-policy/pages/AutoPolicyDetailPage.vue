@@ -1711,11 +1711,17 @@ async function bindDraft() {
   binding.value = true;
   try {
     if (linkedId) {
-      const statementMonth = draftBindMonth.value
+    const policyVersion = mainPolicy.value?.version;
+    if (policyVersion == null) {
+      toast.add({ severity: "error", summary: "Reload the policy before binding this change.", life: 4000 });
+      return;
+    }
+    const statementMonth = draftBindMonth.value
         ? toIso(draftBindMonth.value).slice(0, 7)
         : toIso(draftBindEffective.value).slice(0, 7);
       const result = await policiesApi.action(linkedId, {
         action: "policy_change",
+        version: policyVersion,
         start_date: toIso(draftBindEffective.value),
         transaction_date: toIso(draftBindEffective.value),
         premium: draftBindPremium.value,
@@ -1820,9 +1826,21 @@ function resetIssueDraft() {
 
 async function issueQuote() {
   if (!policy.value || !issueInsurerId.value || !issueLobId.value) return;
+  const version = policy.value.linked_policy_id
+    ? mainPolicy.value?.version
+    : policy.value.version;
+  if (version == null) {
+    toast.add({
+      severity: "error",
+      summary: "Reload the policy before issuing it.",
+      life: 5000,
+    });
+    return;
+  }
   issuing.value = true;
   try {
     const payload: BindQuotePayload = {
+      version,
       insurance_company_id: issueInsurerId.value,
       line_of_business_id: issueLobId.value,
       billing_type: issueBillingType.value,
@@ -1881,7 +1899,9 @@ function confirmRevertToQuote() {
     accept: async () => {
       reverting.value = true;
       try {
-        await policiesApi.revertToQuote(linkedId);
+        const policyVersion = mainPolicy.value?.version;
+        if (policyVersion == null) throw new Error("Policy version unavailable.");
+        await policiesApi.revertToQuote(linkedId, policyVersion);
         mainPolicy.value = await policiesApi.get(linkedId);
         policy.value = await autoApi.getPolicy(policyId);
         events.value = await policiesApi.listEvents({ policy_id: linkedId, per_page: 50 });

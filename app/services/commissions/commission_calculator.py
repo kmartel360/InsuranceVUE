@@ -95,23 +95,29 @@ class CommissionCalculator:
         Raises CommissionCalculationError on any missing agreement.
         """
         try:
-            policy = transaction.policy
+            from flask import has_request_context
+            from app.auth import get_current_user
+            from app.services.policy import history_service
 
-            if not user_id:
-                user_id = (
-                    transaction.writing_user_id
-                    or policy.writing_user_id
-                    or policy.servicing_user_id
+            policy = history_service.require_mutable_transaction(transaction)
+            from app.services.policy.confirmation_service import is_financially_ready
+            if not is_financially_ready(policy, transaction):
+                raise CommissionCalculationError(
+                    "Commission calculation requires an issued policy, known premium and statement month on a financial transaction."
                 )
-
+            writer_id = transaction.writing_user_id or history_service.writing_user(policy)
+            if user_id is not None and user_id != writer_id:
+                raise CommissionCalculationError(
+                    "The commission recipient must be the assigned writing agent, not the processing operator."
+                )
+            user_id = writer_id
+            transaction.writing_user_id = writer_id
+            operator = get_current_user() if has_request_context() else None
+            actor_id = operator.id if operator else transaction.processed_by_user_id
             branch_id = transaction.branch_id or policy.branch_id
-            if not branch_id and user_id:
-                uca_fallback = UserCommissionAgreement.query.filter_by(
-                    user_id=user_id, is_active=True
-                ).order_by(UserCommissionAgreement.id.desc()).first()
-                if uca_fallback:
-                    branch_id = uca_fallback.branch_id
-                    policy.branch_id = branch_id
+            if not branch_id:
+                raise CommissionCalculationError("Assign the policy's owning branch before calculating commissions.")
+            transaction.branch_id = branch_id
 
             transaction_date = transaction.transaction_date or transaction.start_date or date.today()
 
@@ -137,7 +143,7 @@ class CommissionCalculator:
             )
 
             # 2. Total commission
-            premium = transaction.premium or Decimal('0')
+            premium = transaction.premium
             total_commission = premium * commission_rate
 
             # 3. Three-way split
@@ -178,7 +184,7 @@ class CommissionCalculator:
                     amount=split['brokerage_amount'],
                     allow_chargeback=True,
                     agreement_snapshot=_snapshot,
-                    calculated_by=user_id,
+                    calculated_by=actor_id,
                 ),
                 CommissionAllocation(
                     transaction_id=transaction.id,
@@ -188,7 +194,7 @@ class CommissionCalculator:
                     amount=split['branch_amount'],
                     allow_chargeback=True,
                     agreement_snapshot=_snapshot,
-                    calculated_by=user_id,
+                    calculated_by=actor_id,
                 ),
                 CommissionAllocation(
                     transaction_id=transaction.id,
@@ -198,7 +204,7 @@ class CommissionCalculator:
                     amount=split['user_amount'],
                     allow_chargeback=getattr(uca, 'allow_chargeback', True),
                     agreement_snapshot=_snapshot,
-                    calculated_by=user_id,
+                    calculated_by=actor_id,
                 ),
             ]
             for alloc in allocations:
@@ -212,12 +218,19 @@ class CommissionCalculator:
             # This is the one place the real rate is resolved — keep the displayed
             # column in sync so it can never drift from what was actually applied.
             transaction.commission_rate = commission_rate
-            transaction.processed_by_user_id = user_id
+            transaction.processed_by_user_id = actor_id
             if transaction.status == 'pending':
                 transaction.status = 'confirmed'
             if _explicit_agreement_id and not transaction.commission_agreement_id:
                 transaction.commission_agreement_id = _explicit_agreement_id
 
+            from models import BillingLedger
+            if BillingLedger.query.filter_by(policy_event_id=transaction.id).first():
+                from app.services.policy import ledger_service
+                ledger_service.write_transaction_entries(policy, transaction, created_by=actor_id)
+            from app.services.policy.policy_event_handler import PolicyEventHandler
+            PolicyEventHandler().rebuild_policy_state(policy)
+            db.session.expire(transaction, ['allocations'])
             if commit:
                 db.session.commit()
 

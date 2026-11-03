@@ -39,18 +39,31 @@ Routes (registered under api_bp):
 """
 
 from datetime import date
+import logging
 from flask import Blueprint, jsonify, request
 from marshmallow import ValidationError
+from werkzeug.exceptions import HTTPException
+import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import JSONB, JSONPATH
+from sqlalchemy.orm.exc import StaleDataError
+from app.utils.core.optimistic_locking import (
+    database_version_conflict, required_version, check_version,
+    version_conflict_response, VersionMismatchError,
+)
 from app.extensions import db
 from app.utils.document_service import DocumentService
 import models
-from .schemas import AccountMemberSchema, AccountMemberLinkSchema, MemberRelationshipTypeSchema
+from .schemas import AccountMemberSchema, MemberMergeSchema, MemberRelationshipTypeSchema
+from app.services.merge_service import (
+    lock_member_merge_accounts, member_merge_plan, merge_members, MergePreviewChanged,
+)
+from app.services import member_service
 
 member_bp = Blueprint('account_members', __name__)
+logger = logging.getLogger(__name__)
 
 _member_schema  = AccountMemberSchema()
 _members_schema = AccountMemberSchema(many=True)
-_link_schema    = AccountMemberLinkSchema()
 _mrt_schema     = MemberRelationshipTypeSchema()
 _mrts_schema    = MemberRelationshipTypeSchema(many=True)
 
@@ -69,8 +82,7 @@ def _assert_account_in_scope(client):
         abort(404)
 
 # Scalar profile fields eligible for the merge-preview diff / override
-# mechanism. Array fields (phones/emails/addresses) are intentionally
-# excluded — on merge the survivor's arrays are always kept as-is.
+# mechanism. Contact arrays use a lossless union and separate primary selection.
 _MERGE_SCALAR_FIELDS = ('company_name', 'first_name', 'last_name', 'dob', 'notes')
 
 
@@ -88,13 +100,23 @@ def _active_links_with_members(customer_code: str):
     )
 
 
-def _is_driver_only(m: models.AccountMember) -> bool:
-    """True if this member exists purely to back an AutoDriver link (e.g. an
-    employee/occasional driver picked up from a quote PDF import) — has at
-    least one driver record but no currently-active account link. Computed,
-    not stored (the old is_driver_only column was dropped — see
-    design_docs/members/MEMBER_DRIVER_UNIFICATION_PLAN.md)."""
-    return bool(m.policy_drivers) and not any(l.end_date is None for l in m.account_links)
+def _json_text_path_exists(column, path):
+    return sa.func.coalesce(
+        sa.func.jsonb_path_exists(
+            sa.cast(column, JSONB),
+            sa.cast(sa.literal(path), JSONPATH),
+        ),
+        sa.false(),
+    )
+
+
+def _google_json_text_exists(field, path):
+    return sa.exists(
+        sa.select(1).where(
+            models.GoogleContact.id == models.AccountMember.google_contact_id,
+            _json_text_path_exists(getattr(models.GoogleContact, field), path),
+        )
+    )
 
 
 def _serialize_member(member: models.AccountMember, link: models.AccountMemberLink) -> dict:
@@ -107,6 +129,7 @@ def _serialize_member(member: models.AccountMember, link: models.AccountMemberLi
     data['relationship']   = link.relationship
     data['is_primary']     = link.is_primary
     data['link_id']        = link.id
+    data['account_version'] = link.client.version
     data['account_count']  = sum(1 for l in member.account_links if l.end_date is None)
     return data
 
@@ -124,46 +147,7 @@ def _auto_name(client: models.Account) -> str:
     -------------------
     Name = entity member's company_name (the incorporated/registered name).
     """
-    if client.customer_type == 'commercial':
-        entity_link = (
-            models.AccountMemberLink.query
-            .filter_by(customer_code=client.customer_code, member_type='entity')
-            .filter(models.AccountMemberLink.end_date.is_(None))
-            .order_by(models.AccountMemberLink.is_primary.desc(), models.AccountMemberLink.id)
-            .first()
-        )
-        entity = models.AccountMember.query.get(entity_link.member_id) if entity_link else None
-        if entity and entity.company_name:
-            return entity.company_name.strip()
-        return (client.name or '').strip()
-
-    # Personal / farm: insured links only (contacts are dependents, not account identifiers)
-    links = (
-        models.AccountMemberLink.query
-        .filter_by(customer_code=client.customer_code, member_type='insured')
-        .filter(models.AccountMemberLink.end_date.is_(None))
-        .order_by(models.AccountMemberLink.is_primary.desc(), models.AccountMemberLink.id)
-        .all()
-    )
-    if not links:
-        return (client.name or '').strip()
-
-    members_by_id = {
-        m.id: m for m in models.AccountMember.query.filter(
-            models.AccountMember.id.in_([l.member_id for l in links])
-        ).all()
-    }
-    parts = []
-    for l in links:
-        m = members_by_id.get(l.member_id)
-        if not m:
-            continue
-        fn = (m.first_name or '').strip()
-        ln = (m.last_name or '').strip()
-        full = f"{fn} {ln}".strip() if ln else fn
-        if full:
-            parts.append(full)
-    return ' & '.join(parts) if parts else (client.name or '').strip()
+    return member_service.projection(client)[0]["name"]
 
 
 def _sync_client_name(client: models.Account) -> str | None:
@@ -172,10 +156,7 @@ def _sync_client_name(client: models.Account) -> str | None:
     Returns the old name if it changed, otherwise None.
     """
     old_name = client.name
-    new_name = _auto_name(client)
-    if new_name and new_name != client.name:
-        client.name = new_name
-        client._version = (client._version or 1) + 1
+    member_service.sync_account(client)
     return old_name if client.name != old_name else None
 
 
@@ -233,38 +214,7 @@ def _rename_client_dir_if_changed(customer_code: str, old_name: str | None, new_
 
 def _sync_client_address(client: models.Account) -> None:
     """Mirror the primary member's primary address back to Client flat address fields."""
-    if client.customer_type == 'commercial':
-        link = (
-            models.AccountMemberLink.query
-            .filter_by(customer_code=client.customer_code, member_type='entity')
-            .filter(models.AccountMemberLink.end_date.is_(None))
-            .first()
-        )
-    else:
-        link = (
-            models.AccountMemberLink.query
-            .filter_by(customer_code=client.customer_code, member_type='insured', is_primary=True)
-            .filter(models.AccountMemberLink.end_date.is_(None))
-            .first()
-        )
-    if not link:
-        return
-    source = models.AccountMember.query.get(link.member_id)
-    if not source:
-        return
-    addrs = source.addresses or []
-    addr = next((a for a in addrs if a.get('is_primary')), addrs[0] if addrs else None)
-    if not addr:
-        return
-    if addr.get('address1'):
-        client.address1    = addr['address1']
-    client.address2    = addr.get('address2') or None
-    if addr.get('city'):
-        client.city        = addr['city']
-    if addr.get('province'):
-        client.province    = addr['province']
-    if addr.get('postal_code'):
-        client.postal_code = addr['postal_code']
+    member_service.sync_account(client)
 
 
 # ── Member search (global) ────────────────────────────────────────────────────
@@ -418,6 +368,51 @@ def audit_members():
     elif link_status == 'unlinked':
         query = query.filter(models.AccountMember.google_contact_id.is_(None))
 
+    nonblank_text = ' like_regex ".*[^[:space:]].*"'
+    if missing_phone:
+        has_member_phone = _json_text_path_exists(
+            models.AccountMember.phones, f'$[*] ? (@.number{nonblank_text})'
+        )
+        has_google_phone = _google_json_text_exists(
+            'phone_numbers', f'$[*] ? (@.value{nonblank_text})'
+        )
+        query = query.filter(~sa.or_(has_member_phone, has_google_phone))
+
+    if missing_email:
+        has_member_email = _json_text_path_exists(
+            models.AccountMember.emails, f'$[*] ? (@.email{nonblank_text})'
+        )
+        has_google_email = _google_json_text_exists(
+            'emails', f'$[*] ? (@.value{nonblank_text})'
+        )
+        query = query.filter(~sa.or_(has_member_email, has_google_email))
+
+    if missing_address:
+        address_fields = ('address1', 'address2', 'city', 'province', 'postal_code')
+        has_member_address = sa.or_(*(
+            _json_text_path_exists(
+                models.AccountMember.addresses,
+                f'$[*].{field} ? (@{nonblank_text})',
+            )
+            for field in address_fields
+        ))
+        google_address_fields = (
+            models.GoogleContact.google_address1,
+            models.GoogleContact.google_city,
+            models.GoogleContact.google_province,
+            models.GoogleContact.google_postal_code,
+        )
+        has_google_address = sa.exists(
+            sa.select(1).where(
+                models.GoogleContact.id == models.AccountMember.google_contact_id,
+                sa.or_(*(
+                    sa.func.btrim(sa.func.coalesce(field, '')) != ''
+                    for field in google_address_fields
+                )),
+            )
+        )
+        query = query.filter(~sa.or_(has_member_address, has_google_address))
+
     if missing_dob:
         query = query.filter(models.AccountMember.dob.is_(None))
     if missing_account:
@@ -433,21 +428,37 @@ def audit_members():
         models.AccountMember.last_name, models.AccountMember.first_name, models.AccountMember.company_name
     )
 
-    # phone/email/address live in JSON columns, so these checks can't be
-    # pushed down to SQL — filter in Python once the SQL-side predicates
-    # above have narrowed the candidate set.
-    needs_python_filter = missing_phone or missing_email or missing_address
-    pool = query.all() if needs_python_filter else query.offset((page - 1) * per_page).limit(per_page).all()
+    total = query.count()
+    members = query.offset((page - 1) * per_page).limit(per_page).all()
 
     # Bulk-load linked Google contacts once so phone/email/address checks can
     # fall back to Google's copy of the data when the member's own profile
     # fields are blank (e.g. a contact synced from Google but never manually
     # filled in on the Member record itself).
-    gc_ids = {m.google_contact_id for m in pool if m.google_contact_id}
+    member_ids = [member.id for member in members]
+    gc_ids = {member.google_contact_id for member in members if member.google_contact_id}
     gc_map = (
         {gc.id: gc for gc in models.GoogleContact.query.filter(models.GoogleContact.id.in_(gc_ids)).all()}
         if gc_ids else {}
     )
+    account_counts = dict(
+        db.session.query(
+            models.AccountMemberLink.member_id,
+            sa.func.count(models.AccountMemberLink.id),
+        )
+        .filter(
+            models.AccountMemberLink.member_id.in_(member_ids),
+            models.AccountMemberLink.end_date.is_(None),
+        )
+        .group_by(models.AccountMemberLink.member_id)
+        .all()
+    ) if member_ids else {}
+    driver_member_ids = {
+        row[0] for row in db.session.query(models.AutoDriver.member_id)
+        .filter(models.AutoDriver.member_id.in_(member_ids))
+        .distinct()
+        .all()
+    } if member_ids else set()
 
     def _gc(m):
         return gc_map.get(m.google_contact_id) if m.google_contact_id else None
@@ -476,23 +487,6 @@ def audit_members():
             for f in ('google_address1', 'google_city', 'google_province', 'google_postal_code')
         ))
 
-    if needs_python_filter:
-        def matches(m):
-            if missing_phone and has_phone(m):
-                return False
-            if missing_email and has_email(m):
-                return False
-            if missing_address and has_address(m):
-                return False
-            return True
-
-        matched = [m for m in pool if matches(m)]
-        total = len(matched)
-        members = matched[(page - 1) * per_page: (page - 1) * per_page + per_page]
-    else:
-        total = query.count()
-        members = pool
-
     results = []
     for m in members:
         label = m.company_name or f"{m.first_name or ''} {m.last_name or ''}".strip() or "(unnamed)"
@@ -504,13 +498,13 @@ def audit_members():
             'emails': m.emails or [],
             'addresses': m.addresses or [],
             'created_at': m.created_at.isoformat() if m.created_at else None,
-            'account_count': sum(1 for l in m.account_links if l.end_date is None),
+            'account_count': account_counts.get(m.id, 0),
             'has_google_contact': m.google_contact_id is not None,
             'has_phone': has_phone(m),
             'has_email': has_email(m),
             'has_address': has_address(m),
             'has_dob': m.dob is not None,
-            'is_driver_only': _is_driver_only(m),
+            'is_driver_only': m.id in driver_member_ids and account_counts.get(m.id, 0) == 0,
         })
 
     return jsonify({
@@ -564,6 +558,9 @@ def get_member_detail(member_id: int):
             continue
         policy_roles.append({
             'policy_id': p.id,
+            'policy_kind': 'policy_term',
+            'auto_policy_id': None,
+            'removed_date': None,
             'policy_number': p.policy_number,
             'customer_code': p.client_customer_code,
             'client_name': p.account_rel.name if p.account_rel else None,
@@ -573,18 +570,35 @@ def get_member_detail(member_id: int):
             'is_active': p.is_active,
         })
     for pd_row in member.policy_drivers:
-        p = pd_row.policy
-        if not p:
+        shell = pd_row.policy
+        if not shell:
             continue
+        term = (
+            db.session.get(models.PolicyTerm, shell.linked_policy_id)
+            if shell.linked_policy_id is not None else shell.issued_policy
+        )
+        customer_code = term.client_customer_code if term else shell.client_customer_code
+        account = term.account_rel if term else (
+            db.session.get(models.Account, customer_code) if customer_code else None
+        )
         policy_roles.append({
-            'policy_id': p.id,
-            'policy_number': p.policy_number,
-            'customer_code': p.client_customer_code,
-            'client_name': p.account_rel.name if p.account_rel else None,
-            'line_of_business': p.line_of_business_rel.name if p.line_of_business_rel else None,
+            'policy_id': term.id if term else None,
+            'policy_kind': 'policy_term' if term else 'auto_policy',
+            'auto_policy_id': shell.id,
+            'policy_number': term.policy_number if term else shell.policy_number,
+            'customer_code': customer_code,
+            'client_name': account.name if account else None,
+            'line_of_business': (
+                term.line_of_business_rel.name
+                if term and term.line_of_business_rel else 'Auto'
+            ),
             'role_type': 'driver',
-            'role': pd_row.role,
-            'is_active': p.is_active,
+            'role': pd_row.role or 'driver',
+            'is_active': bool(
+                pd_row.removed_date is None
+                and (term.is_active if term else shell.policy_status == 'active')
+            ),
+            'removed_date': pd_row.removed_date.isoformat() if pd_row.removed_date else None,
         })
     data['policy_roles'] = policy_roles
 
@@ -609,24 +623,23 @@ def update_member_global(member_id: int):
     profile_payload = {k: body[k] for k in _PROFILE_FIELDS if k in body}
 
     try:
-        if profile_payload:
-            _member_schema.load(profile_payload, instance=member, partial=True)
+        expected_version = required_version(body)
+        member = member_service.update_profile(
+            member_id, profile_payload, member_version=expected_version,
+        )
+        db.session.commit()
     except ValidationError as err:
+        db.session.rollback()
         return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
-
-    affected_codes = {l.customer_code for l in member.account_links if l.end_date is None}
-    touched_clients = []
-    for code in affected_codes:
-        client = models.Account.query.get(code)
-        if client:
-            old_name = _sync_client_name(client)
-            _sync_client_address(client)
-            touched_clients.append((client, old_name))
-
-    db.session.commit()
-
-    for client, old_name in touched_clients:
-        _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except StaleDataError:
+        return database_version_conflict()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Member profile update failed")
+        return jsonify({'success': False, 'error': 'Member update failed', 'message': 'No changes were saved.'}), 500
 
     return jsonify({'success': True, 'data': _member_schema.dump(member)})
 
@@ -661,6 +674,10 @@ def merge_preview(survivor_id: int, duplicate_id: int):
 
     survivor  = models.AccountMember.query.get_or_404(survivor_id)
     duplicate = models.AccountMember.query.get_or_404(duplicate_id)
+    try:
+        contact_preview = member_merge_plan(survivor, duplicate)[0]
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
     field_diffs = []
     for f in _MERGE_SCALAR_FIELDS:
@@ -696,6 +713,7 @@ def merge_preview(survivor_id: int, duplicate_id: int):
             })
 
     return jsonify({'success': True, 'data': {
+        **contact_preview,
         'survivor':  _member_schema.dump(survivor),
         'duplicate': _member_schema.dump(duplicate),
         'field_diffs': field_diffs,
@@ -711,101 +729,62 @@ def merge_preview(survivor_id: int, duplicate_id: int):
 
 @member_bp.route('/members/<int:survivor_id>/merge', methods=['POST'])
 def merge_member(survivor_id: int):
-    """Merge a duplicate Member into the survivor:
-      - profile scalar fields: survivor's values are kept unless overridden
-        via `overrides` in the payload (from the preview diff dialog)
-      - phones/emails/addresses: survivor's arrays are kept as-is
-      - account links: repointed to the survivor; if the survivor already has
-        an ACTIVE link to the same account, the duplicate's link is
-        end-dated first (history preserved, no active-link collision)
-      - policy insured/driver roles: repointed to the survivor; dropped if
-        the survivor already holds the same role on that policy
-      - Google Contact link: survivor's is kept if both exist; otherwise the
-        duplicate's is moved over
-      - the duplicate AccountMember row is hard-deleted once empty
-    """
-    body = request.get_json() or {}
-    duplicate_id = body.get('duplicate_id')
-    if not duplicate_id:
-        return jsonify({
-            'success': False, 'error': 'Validation failed',
-            'message': 'duplicate_id is required.',
-        }), 422
-    if int(duplicate_id) == survivor_id:
+    """Merge profiles, contacts and identity references in one audited transaction."""
+    from flask import abort
+
+    try:
+        data = MemberMergeSchema().load(request.get_json())
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+    duplicate_id = data['duplicate_id']
+    if duplicate_id == survivor_id:
         return jsonify({
             'success': False, 'error': 'Invalid merge',
             'message': 'Cannot merge a member with itself.',
         }), 400
-
-    survivor  = models.AccountMember.query.get_or_404(survivor_id)
-    duplicate = models.AccountMember.query.get_or_404(duplicate_id)
-
-    overrides = {
-        k: v for k, v in (body.get('overrides') or {}).items() if k in _MERGE_SCALAR_FIELDS
-    }
-    if overrides:
-        try:
-            _member_schema.load(overrides, instance=survivor, partial=True)
-        except ValidationError as err:
-            return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
-
-    affected_codes: set[str] = set()
-
-    # Account links — reparent via the relationship (not the raw FK column)
-    # so SQLAlchemy's delete-orphan cascade on AccountMember.account_links
-    # correctly treats this as a reassignment rather than an orphan removal.
-    for link in list(duplicate.account_links):
-        if link.end_date is None:
-            conflict = (
-                models.AccountMemberLink.query
-                .filter_by(customer_code=link.customer_code, member_id=survivor.id)
-                .filter(models.AccountMemberLink.end_date.is_(None))
-                .first()
-            )
-            if conflict:
-                link.end_date = date.today()
-        link.member = survivor
-        affected_codes.add(link.customer_code)
-
-    # Policy roles — drop the duplicate's row if the survivor already holds
-    # the same role on that policy (unique constraint on policy_id+member_id).
-    for pi in list(duplicate.policy_insureds):
-        exists = models.PolicyInsured.query.filter_by(policy_id=pi.policy_id, member_id=survivor.id).first()
-        if exists:
-            db.session.delete(pi)
-        else:
-            pi.member = survivor
-
-    # Auto drivers — reassign member_id to the survivor (AutoDriver has no
-    # unique constraint on member_id, so no conflict handling needed).
-    models.AutoDriver.query.filter_by(member_id=duplicate.id).update(
-        {'member_id': survivor.id}
-    )
-
-    # Google Contact link — survivor's wins if both exist.
-    if duplicate.google_contact_id is not None and survivor.google_contact_id is None:
-        survivor.google_contact_id = duplicate.google_contact_id
-        gc = models.GoogleContact.query.get(duplicate.google_contact_id)
-        if gc:
-            gc.matched_member_id = survivor.id
-    duplicate.google_contact_id = None
-
-    # Recompute name/address for every account whose active link changed,
-    # then hard-delete the now-empty duplicate.
-    touched_clients = []
-    for code in affected_codes:
-        client = models.Account.query.get(code)
-        if client:
-            old_name = _sync_client_name(client)
-            _sync_client_address(client)
-            touched_clients.append((client, old_name))
-
-    db.session.delete(duplicate)
-    db.session.commit()
-
-    for client, old_name in touched_clients:
-        _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
-
+    try:
+        locked_codes = lock_member_merge_accounts([survivor_id, duplicate_id])
+        members = models.AccountMember.query.filter(
+            models.AccountMember.id.in_([survivor_id, duplicate_id]),
+        ).order_by(models.AccountMember.id).populate_existing().with_for_update().all()
+        by_id = {row.id: row for row in members}
+        if len(by_id) != 2:
+            db.session.rollback()
+            abort(404)
+        survivor, duplicate = by_id[survivor_id], by_id[duplicate_id]
+        check_version(survivor, data['survivor_version'])
+        check_version(duplicate, data['duplicate_version'])
+        plan = member_merge_plan(survivor, duplicate, lock=True)
+        if any(link.customer_code not in locked_codes for link in plan[2]['account_links']):
+            raise MergePreviewChanged('Member Account links changed. Reload the preview and review it again.')
+        merge_members(
+            survivor, duplicate, plan, data['overrides'], data['primary_choices'], data.get('preview_token'),
+        )
+        db.session.commit()
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({
+            'success': False, 'error': 'Validation failed',
+            'message': 'Review the merge contact selections.', 'details': err.messages,
+        }), 422
+    except MergePreviewChanged as err:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': 'Merge preview changed', 'message': str(err)}), 400
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except HTTPException:
+        db.session.rollback()
+        raise
+    except StaleDataError:
+        return database_version_conflict()
+    except Exception:
+        db.session.rollback()
+        logger.exception('Failed to merge Members')
+        return jsonify({
+            'success': False, 'error': 'Merge failed',
+            'message': 'The Member merge failed. No merge changes were saved.',
+        }), 500
     return jsonify({'success': True, 'data': _member_schema.dump(survivor)})
 
 
@@ -830,6 +809,17 @@ def delete_member_global(member_id: int):
     insured, or account contact. See
     design_docs/members/MEMBER_DRIVER_UNIFICATION_PLAN.md."""
     member = models.AccountMember.query.get_or_404(member_id)
+    body = request.get_json(silent=True) or {}
+    try:
+        expected_version = required_version(body)
+        member = models.AccountMember.query.filter_by(id=member_id).populate_existing().with_for_update().first_or_404()
+        check_version(member, expected_version)
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
 
     account_link_count = len(member.account_links)
     policy_insured_count = len(member.policy_insureds)
@@ -847,7 +837,15 @@ def delete_member_global(member_id: int):
     affected_codes = {l.customer_code for l in member.account_links if l.end_date is None}
 
     db.session.delete(member)
-    db.session.flush()
+    try:
+        db.session.flush()
+        db.session.commit()
+    except StaleDataError:
+        return database_version_conflict()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Global Member deletion failed")
+        return jsonify({'success': False, 'error': 'Member deletion failed'}), 500
 
     touched_clients = []
     for code in affected_codes:
@@ -856,8 +854,6 @@ def delete_member_global(member_id: int):
             old_name = _sync_client_name(client)
             _sync_client_address(client)
             touched_clients.append((client, old_name))
-
-    db.session.commit()
 
     for client, old_name in touched_clients:
         _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
@@ -877,83 +873,36 @@ def list_members(customer_code: str):
 
 @member_bp.route('/accounts/<string:customer_code>/members', methods=['POST'])
 def create_member(customer_code: str):
-    """Link an existing member (pass `member_id`) or create a brand new one
-    and link it to this account. Reactivates a previously soft-deleted link
-    for the same member/account pair instead of duplicating it."""
+    """Link or create a Member, preserving every previously ended interval."""
     client = models.Account.query.get_or_404(customer_code)
     _assert_account_in_scope(client)
     body = request.get_json() or {}
 
     try:
-        link_data = _link_schema.load(
-            {k: body[k] for k in _LINK_FIELDS if k in body}
-        )
-    except ValidationError as err:
-        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
-
-    existing_member_id = body.get('member_id')
-    profile_payload = {k: body[k] for k in _PROFILE_FIELDS if k in body}
-    if existing_member_id and profile_payload:
-        return jsonify({
-            'success': False,
-            'error': 'Conflicting fields',
-            'message': 'Cannot specify both member_id and profile fields (first_name, last_name, etc.). Choose one: link an existing member OR create a new one.',
-        }), 400
-
-    if existing_member_id:
-        member = models.AccountMember.query.get_or_404(existing_member_id)
-        active_link = (
-            models.AccountMemberLink.query
-            .filter_by(customer_code=customer_code, member_id=member.id)
-            .filter(models.AccountMemberLink.end_date.is_(None))
-            .first()
-        )
-        if active_link:
+        account_version = required_version(body, 'account_version')
+        member, link = member_service.create_link(customer_code, body, account_version)
+        if link is None:
+            db.session.rollback()
             return jsonify({
-                'success': False,
-                'error': 'Already linked',
+                'success': False, 'error': 'Already linked',
                 'message': 'This member is already linked to this account.',
             }), 409
-        # Reuse the most recent ended link if one exists, to preserve history
-        link = (
-            models.AccountMemberLink.query
-            .filter_by(customer_code=customer_code, member_id=member.id)
-            .filter(models.AccountMemberLink.end_date.isnot(None))
-            .order_by(models.AccountMemberLink.end_date.desc())
-            .first()
-        )
-        if link:
-            link.end_date = None
-        else:
-            link = models.AccountMemberLink(customer_code=customer_code, member_id=member.id)
-            db.session.add(link)
-    else:
-        try:
-            member = _member_schema.load(profile_payload)
-        except ValidationError as err:
-            return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
-        db.session.add(member)
-        db.session.flush()  # need member.id for the link
-        link = models.AccountMemberLink(customer_code=customer_code, member_id=member.id)
-        db.session.add(link)
-
-    link.member_type  = link_data.member_type
-    link.relationship = link_data.relationship
-    link.is_primary   = bool(link_data.is_primary)
-    db.session.flush()  # ensure link.id/end_date are visible for the demotion query below
-
-    if link.is_primary:
-        models.AccountMemberLink.query.filter(
-            models.AccountMemberLink.customer_code == customer_code,
-            models.AccountMemberLink.member_type   == link.member_type,
-            models.AccountMemberLink.end_date.is_(None),
-            models.AccountMemberLink.id            != link.id,
-        ).update({'is_primary': False})
-
-    old_name = _sync_client_name(client)
-    _sync_client_address(client)
-    db.session.commit()
-    _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
+        db.session.commit()
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except HTTPException:
+        db.session.rollback()
+        raise
+    except StaleDataError:
+        return database_version_conflict()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Member link creation failed")
+        return jsonify({'success': False, 'error': 'Link failed', 'message': 'No changes were saved.'}), 500
     return jsonify({'success': True, 'data': _serialize_member(member, link)}), 201
 
 
@@ -977,25 +926,30 @@ def update_member(customer_code: str, member_id: int):
     link_payload    = {k: body[k] for k in _LINK_FIELDS if k in body}
 
     try:
-        if profile_payload:
-            _member_schema.load(profile_payload, instance=member, partial=True)
-        if link_payload:
-            _link_schema.load(link_payload, instance=link, partial=True)
+        member_version = required_version(body, 'member_version') if profile_payload else None
+        account_version = required_version(body, 'account_version') if link_payload else None
+        if not profile_payload and not link_payload:
+            raise ValidationError({"_schema": ["No Member or relationship changes were provided."]})
+        member = member_service.update_profile(
+            member_id, profile_payload, customer_code, link_payload,
+            member_version=member_version, account_version=account_version,
+        )
+        db.session.commit()
     except ValidationError as err:
+        db.session.rollback()
         return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
-
-    if link.is_primary:
-        models.AccountMemberLink.query.filter(
-            models.AccountMemberLink.customer_code == customer_code,
-            models.AccountMemberLink.member_type   == link.member_type,
-            models.AccountMemberLink.end_date.is_(None),
-            models.AccountMemberLink.id            != link.id,
-        ).update({'is_primary': False})
-
-    old_name = _sync_client_name(client)
-    _sync_client_address(client)
-    db.session.commit()
-    _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
+    except HTTPException:
+        db.session.rollback()
+        raise
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except StaleDataError:
+        return database_version_conflict()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Account Member update failed")
+        return jsonify({'success': False, 'error': 'Member update failed', 'message': 'No changes were saved.'}), 500
     return jsonify({'success': True, 'data': _serialize_member(member, link)})
 
 
@@ -1015,12 +969,26 @@ def delete_member(customer_code: str, member_id: int):
         .first_or_404()
     )
 
-    link.end_date = date.today()
-
-    old_name = _sync_client_name(client)
-    _sync_client_address(client)
-    db.session.commit()
-    _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
+    try:
+        body = request.get_json(silent=True) or {}
+        account_version = required_version(body, 'account_version')
+        member_service.end_link(customer_code, member_id, account_version)
+        db.session.commit()
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+    except HTTPException:
+        db.session.rollback()
+        raise
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except StaleDataError:
+        return database_version_conflict()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Member unlink failed")
+        return jsonify({'success': False, 'error': 'Unlink failed', 'message': 'No changes were saved.'}), 500
     return '', 204
 
 

@@ -1,0 +1,12 @@
+{
+  "head": [
+    "member_version_001"
+  ],
+  "historical_replay": false,
+  "operation_count": 0,
+  "externally_managed_tables": [
+    "sessions"
+  ],
+  "operations": [],
+  "limitations": "Alembic comparison: server defaults, checks, triggers, and data are not certified."
+}

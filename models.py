@@ -12,12 +12,20 @@ from sqlalchemy.orm import validates, backref as sa_backref, declared_attr
 class VersionedMixin:
     """Adds an opaque `_version` counter for optimistic locking.
 
+    ORM updates/deletes predicate on the loaded counter; changed rows advance
+    it automatically. Counters are opaque, not a count of business commands.
+    Bulk SQL writes bypass mapper versioning and need explicit command guards.
+
     Exposes it as a plain `version` property/setter so route and schema code
     never has to touch the underscored column name directly. Mix in via
     ``class Foo(VersionedMixin, db.Model):`` (mixin first so its column
     definition is picked up by the declarative metaclass).
     """
     _version = db.Column(db.Integer, default=1, nullable=False)
+
+    @declared_attr
+    def __mapper_args__(cls):
+        return {"version_id_col": cls._version}
 
     @property
     def version(self):
@@ -604,6 +612,14 @@ class Account(VersionedMixin, db.Model):
 
     __table_args__ = (
         CheckConstraint("length(customer_code) = 6 AND customer_code >= '000000' AND customer_code <= '999999'", name="chk_customer_code_digits"),
+        CheckConstraint(
+            "phones IS NULL OR json_typeof(phones) = 'array'",
+            name="ck_account_phones_array",
+        ),
+        CheckConstraint(
+            "emails IS NULL OR json_typeof(emails) = 'array'",
+            name="ck_account_emails_array",
+        ),
     )
 
     # Legacy alias property
@@ -686,7 +702,7 @@ class MemberRelationshipType(db.Model):
         return f"<MemberRelationshipType {self.code}>"
 
 
-class AccountMember(db.Model):
+class AccountMember(VersionedMixin, db.Model):
     """
     A person (or entity) associated with a client account via AccountMemberLink.
     member_type ('insured' | 'contact' | 'entity') is scoped PER LINK — the
@@ -694,6 +710,20 @@ class AccountMember(db.Model):
     AccountMemberLink.member_type and the primary_member_type property below.
     """
     __tablename__ = 'account_members'
+    __table_args__ = (
+        CheckConstraint(
+            "phones IS NULL OR json_typeof(phones) = 'array'",
+            name="ck_account_members_phones_array",
+        ),
+        CheckConstraint(
+            "emails IS NULL OR json_typeof(emails) = 'array'",
+            name="ck_account_members_emails_array",
+        ),
+        CheckConstraint(
+            "addresses IS NULL OR json_typeof(addresses) = 'array'",
+            name="ck_account_members_addresses_array",
+        ),
+    )
 
     id            = db.Column(db.Integer, primary_key=True)
     relationship  = db.Column(db.String(64),  nullable=True)     # FK code from member_relationship_types
@@ -905,6 +935,26 @@ class PolicyTerm(VersionedMixin, db.Model):
     """Main policy term model. Represents a single insurance policy term
     (NBS or RWL). See `Policy` for the stable per-renewal-chain identity row."""
     __tablename__ = "policy_term"
+    __table_args__ = (
+        CheckConstraint(
+            "expiry_date IS NULL OR expiry_date > start_date",
+            name="ck_policy_term_expiry_after_start",
+        ),
+        CheckConstraint(
+            "commission_rate IS NULL OR commission_rate BETWEEN 0 AND 1",
+            name="ck_policy_term_commission_rate_range",
+        ),
+        db.Index(
+            'ix_policy_unique_active_identity', 'policy_id', unique=True,
+            postgresql_where=db.text('is_active = true'),
+            sqlite_where=db.text('is_active = true'),
+        ),
+        db.Index(
+            'ix_policy_unique_active_policy_number', 'policy_number', unique=True,
+            postgresql_where=db.text('is_active = true'),
+            sqlite_where=db.text('is_active = true'),
+        ),
+    )
     id = db.Column(db.Integer, primary_key=True)
     # Foreign key to client by customer_code (external system - PERMANENT)
     client_customer_code = db.Column(
@@ -1005,6 +1055,9 @@ class PolicyTerm(VersionedMixin, db.Model):
     @property
     def has_commercial_coverage(self):
         """Check if this policy has a v2 CommercialPolicyCoverage record attached"""
+        cached = self.__dict__.get('_has_commercial_coverage')
+        if cached is not None:
+            return cached
         # Use scalar subquery for efficiency (avoids loading the entire relationship)
         from sqlalchemy import exists
         return db.session.query(
@@ -1114,6 +1167,16 @@ class AdditionalInterest(db.Model):
 
 class InsuranceCompany(db.Model):
     __tablename__ = "insurance_company"
+    __table_args__ = (
+        CheckConstraint(
+            "phones IS NULL OR json_typeof(phones) = 'array'",
+            name="ck_insurance_company_phones_array",
+        ),
+        CheckConstraint(
+            "emails IS NULL OR json_typeof(emails) = 'array'",
+            name="ck_insurance_company_emails_array",
+        ),
+    )
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     name = db.Column(db.String(256), nullable=False, unique=True)
     address1 = db.Column(db.String(512))
@@ -1215,10 +1278,13 @@ class CommercialPolicyCoverage(VersionedMixin, db.Model):
     rendered via the 'property_locations' section_type instead of a flat field schema.
     """
     __tablename__ = "commercial_policy_coverage"
+    __table_args__ = (
+        db.UniqueConstraint('policy_id', name='commercial_policy_coverage_policy_id_key'),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     # nullable stub until the Future/Integration phase, mirrors AutoPolicy.linked_policy_id
-    policy_id = db.Column(db.Integer, db.ForeignKey("policy_term.id", ondelete="SET NULL"), nullable=True, unique=True, index=True)
+    policy_id = db.Column(db.Integer, db.ForeignKey("policy_term.id", ondelete="SET NULL"), nullable=True, index=True)
     client_customer_code = db.Column(db.String(6), nullable=True)
     status = db.Column(db.String(20), nullable=False, default="draft")  # draft | confirmed
 
@@ -1362,7 +1428,7 @@ class CommercialCoverageChangeLog(db.Model):
     notes = db.Column(db.Text)
     requested_by = db.Column(db.String(255))
     change_document_id = db.Column(db.Integer, db.ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
-    linked_policy_event_id = db.Column(db.Integer, db.ForeignKey("policy_transactions.id", ondelete="SET NULL"), nullable=True)
+    linked_policy_event_id = db.Column(db.Integer, db.ForeignKey("policy_transactions.id"), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     coverage = db.relationship("CommercialPolicyCoverage", backref=db.backref("change_logs", cascade="all, delete-orphan"))
@@ -2636,6 +2702,22 @@ class Branch(db.Model):
 class CommissionStructure(db.Model):
     """Three-way commission split definition"""
     __tablename__ = 'commission_structures'
+    __table_args__ = (
+        CheckConstraint(
+            "brokerage_percentage + branch_percentage + user_percentage = 100.00",
+            name="ck_commission_structure_total_100",
+        ),
+        CheckConstraint(
+            "brokerage_percentage BETWEEN 0 AND 100 "
+            "AND branch_percentage BETWEEN 0 AND 100 "
+            "AND user_percentage BETWEEN 0 AND 100",
+            name="ck_commission_structure_percentages_range",
+        ),
+        CheckConstraint(
+            "effective_date IS NULL OR end_date IS NULL OR end_date >= effective_date",
+            name="ck_commission_structure_dates",
+        ),
+    )
     
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(255), nullable=False)
@@ -2806,6 +2888,16 @@ class CommissionCalculation(db.Model):
 class CommissionCompanyAgreement(db.Model):
     """Insurance company-specific commission rates"""
     __tablename__ = 'commission_company_agreements'
+    __table_args__ = (
+        CheckConstraint(
+            "commission_rate BETWEEN 0 AND 1",
+            name="ck_commission_company_agreements_rate_range",
+        ),
+        CheckConstraint(
+            "end_date IS NULL OR end_date >= effective_date",
+            name="ck_commission_company_agreements_dates",
+        ),
+    )
     
     id = db.Column(db.Integer, primary_key=True)
     insurance_company_id = db.Column(db.Integer, db.ForeignKey('insurance_company.id', ondelete='CASCADE'), nullable=False)
@@ -2943,6 +3035,20 @@ class BrokerageBranchAgreement(db.Model):
     branch_percentage is implicit = 100 − brokerage_percentage.
     """
     __tablename__ = 'brokerage_branch_agreements'
+    __table_args__ = (
+        CheckConstraint(
+            "transaction_type IN ('NBS', 'RWL')",
+            name="ck_brokerage_branch_agreements_transaction_type",
+        ),
+        CheckConstraint(
+            "brokerage_percentage BETWEEN 0 AND 100",
+            name="ck_brokerage_branch_agreements_percentage_range",
+        ),
+        CheckConstraint(
+            "effective_date IS NULL OR end_date IS NULL OR end_date >= effective_date",
+            name="ck_brokerage_branch_agreements_dates",
+        ),
+    )
 
     TRANSACTION_TYPES = ('NBS', 'RWL')
 
@@ -3013,6 +3119,20 @@ class UserCommissionAgreement(db.Model):
     The branch entity retains: 100% − brokerage% − sum(all user%)  for that event.
     """
     __tablename__ = 'user_commission_agreements'
+    __table_args__ = (
+        CheckConstraint(
+            "transaction_type IN ('NBS', 'RWL')",
+            name="ck_user_commission_agreements_transaction_type",
+        ),
+        CheckConstraint(
+            "user_percentage BETWEEN 0 AND 100",
+            name="ck_user_commission_agreements_percentage_range",
+        ),
+        CheckConstraint(
+            "effective_date IS NULL OR end_date IS NULL OR end_date >= effective_date",
+            name="ck_user_commission_agreements_dates",
+        ),
+    )
 
     id               = db.Column(db.Integer, primary_key=True)
     branch_id        = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='CASCADE'),
@@ -3102,6 +3222,12 @@ class BillingLedger(db.Model):
     Signed amounts: positive = normal, negative = reversal / cancellation.
     """
     __tablename__ = 'billing_ledger'
+    __table_args__ = (
+        CheckConstraint(
+            "statement_month IS NULL OR statement_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'",
+            name="ck_billing_ledger_statement_month",
+        ),
+    )
 
     # Valid entry_type values
     ENTRY_TYPES = (
@@ -3121,7 +3247,7 @@ class BillingLedger(db.Model):
         nullable=False, index=True
     )
     policy_event_id = db.Column(
-        db.Integer, db.ForeignKey('policy_transactions.id', ondelete='SET NULL'),
+        db.Integer, db.ForeignKey('policy_transactions.id'),
         nullable=True, index=True
     )
     insurance_company_id = db.Column(
@@ -3186,10 +3312,35 @@ class PolicyTransaction(ReconciliationMixin, db.Model):
 
     status lifecycle:
       pending   → asset change recorded, premium not yet confirmed from insurer
-      confirmed → premium + statement_date received; commission allocations created
+      confirmed → issued policy + known premium (zero valid) + statement_month;
+                  NRW/LAP confirm without financial inputs or allocations
       paid      → commission paid out to agent (future payroll integration)
     """
     __tablename__ = 'policy_transactions'
+    __table_args__ = (
+        CheckConstraint(
+            "transaction_type IN ('NBS', 'RWL', 'PCH', 'XLC', 'REI', 'RII', "
+            "'REW', 'NRW', 'LAP', 'PAD')",
+            name="ck_policy_transactions_type_supported",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'confirmed', 'paid')",
+            name="ck_policy_transactions_status_supported",
+        ),
+        CheckConstraint(
+            "start_date IS NULL OR expiry_date IS NULL OR expiry_date > start_date",
+            name="ck_policy_transactions_expiry_after_start",
+        ),
+        CheckConstraint(
+            "commission_rate IS NULL OR commission_rate BETWEEN 0 AND 1",
+            name="ck_policy_transactions_commission_rate_range",
+        ),
+        CheckConstraint(
+            "statement_month IS NULL OR statement_month ~ "
+            "'^[0-9]{4}-(0[1-9]|1[0-2])$'",
+            name="ck_policy_transactions_statement_month",
+        ),
+    )
 
     # Transaction type codes mirror legacy PolicyEvent
     TRANSACTION_TYPES = ('NBS', 'RWL', 'PCH', 'XLC', 'REI', 'RII', 'REW', 'NRW', 'LAP', 'PAD')
@@ -3217,7 +3368,7 @@ class PolicyTransaction(ReconciliationMixin, db.Model):
     # Lifecycle status
     status                  = db.Column(db.String(20), nullable=False, default='confirmed', index=True)
     # pending   = asset change recorded, no premium yet
-    # confirmed = premium + statement received, commissions allocated
+    # confirmed = issued + known premium + statement month; NRW/LAP are nonfinancial
     # paid      = agent commission paid out
 
     # Agreement and context
@@ -3420,7 +3571,7 @@ class HomePolicyChangeLog(db.Model):
     premium_type            = db.Column(db.String(20), nullable=True)  # endorsement|discount|surcharge|correction|renewal|new_business
     premium_notes           = db.Column(db.Text, nullable=True)
     change_document_id      = db.Column(db.Integer, db.ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
-    linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_transactions.id', ondelete='SET NULL'), nullable=True)
+    linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_transactions.id'), nullable=True)
     created_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     policy                  = db.relationship('HomePolicy', back_populates='change_logs')
@@ -3599,6 +3750,10 @@ class InsurerStatement(db.Model):
     __table_args__ = (
         db.UniqueConstraint('insurance_company_id', 'statement_month',
                             name='uq_statement_company_month'),
+        CheckConstraint(
+            "statement_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'",
+            name="ck_insurer_statements_statement_month",
+        ),
     )
 
     # Relationships
@@ -3678,7 +3833,7 @@ class StatementItem(db.Model):
 
     # Matched internal records
     policy_id       = db.Column(db.Integer, db.ForeignKey('policy_term.id', ondelete='SET NULL'),      nullable=True, index=True)
-    policy_event_id = db.Column(db.Integer, db.ForeignKey('policy_transactions.id', ondelete='SET NULL'), nullable=True, index=True)
+    policy_event_id = db.Column(db.Integer, db.ForeignKey('policy_transactions.id'), nullable=True, index=True)
 
     match_status      = db.Column(db.String(20), nullable=False, default='unmatched')
     discrepancy_amount = db.Column(db.Numeric(12, 2), nullable=True)
@@ -3719,177 +3874,6 @@ class StatementItem(db.Model):
             'notes': self.notes,
             'created_at': self.created_at.isoformat() if self.created_at else None,
         }
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Marketing Module
-# ─────────────────────────────────────────────────────────────────────────────
-
-class MarketingSegment(db.Model):
-    """Saved audience filter that re-evaluates dynamically at query time."""
-    __tablename__ = 'marketing_segment'
-
-    id          = db.Column(db.Integer, primary_key=True)
-    name        = db.Column(db.String(128), nullable=False)
-    description = db.Column(db.Text, nullable=True)
-    # filters schema: {"rules": [{"field": "customer_type|expiry_days|policy_status|province|lob_id", "op": "eq|neq|lte|gte|in", "value": ...}]}
-    filters     = db.Column(db.JSON, nullable=False, default=dict)
-    is_system   = db.Column(db.Boolean, default=False, nullable=False)
-    created_at  = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at  = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-    def to_dict(self):
-        return {
-            'id':          self.id,
-            'name':        self.name,
-            'description': self.description,
-            'filters':     self.filters or {},
-            'is_system':   self.is_system,
-            'created_at':  self.created_at.isoformat() if self.created_at else None,
-            'updated_at':  self.updated_at.isoformat() if self.updated_at else None,
-        }
-
-
-class MarketingCampaign(db.Model):
-    """One-time email blast sent to a segment."""
-    __tablename__ = 'marketing_campaign'
-
-    id                  = db.Column(db.Integer, primary_key=True)
-    name                = db.Column(db.String(256), nullable=False)
-    segment_id          = db.Column(db.Integer, db.ForeignKey('marketing_segment.id', ondelete='SET NULL'), nullable=True)
-    email_template_id   = db.Column(db.Integer, db.ForeignKey('email_template.id',    ondelete='SET NULL'), nullable=True)
-    subject_override    = db.Column(db.String(256), nullable=True)
-    # status: draft | sending | sent | cancelled
-    status              = db.Column(db.String(20),  nullable=False, default='draft')
-    scheduled_at        = db.Column(db.DateTime, nullable=True)
-    sent_at             = db.Column(db.DateTime, nullable=True)
-    total_recipients    = db.Column(db.Integer, default=0)
-    total_sent          = db.Column(db.Integer, default=0)
-    total_failed        = db.Column(db.Integer, default=0)
-    created_by_user_id  = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
-    created_at          = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at          = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-    segment        = db.relationship('MarketingSegment', foreign_keys=[segment_id])
-    email_template = db.relationship('EmailTemplate',    foreign_keys=[email_template_id])
-
-    def to_dict(self):
-        return {
-            'id':                self.id,
-            'name':              self.name,
-            'segment_id':        self.segment_id,
-            'segment_name':      self.segment.name if self.segment else None,
-            'email_template_id': self.email_template_id,
-            'template_name':     self.email_template.name if self.email_template else None,
-            'subject_override':  self.subject_override,
-            'status':            self.status,
-            'scheduled_at':      self.scheduled_at.isoformat() if self.scheduled_at else None,
-            'sent_at':           self.sent_at.isoformat() if self.sent_at else None,
-            'total_recipients':  self.total_recipients,
-            'total_sent':        self.total_sent,
-            'total_failed':      self.total_failed,
-            'created_at':        self.created_at.isoformat() if self.created_at else None,
-            'updated_at':        self.updated_at.isoformat() if self.updated_at else None,
-        }
-
-
-class MarketingAutomation(db.Model):
-    """Trigger-based recurring email rule (e.g., renewal reminders)."""
-    __tablename__ = 'marketing_automation'
-
-    id                = db.Column(db.Integer, primary_key=True)
-    name              = db.Column(db.String(128), nullable=False)
-    # trigger_type: renewal_reminder | win_back | welcome | custom | birthday | prospect_x_date
-    trigger_type      = db.Column(db.String(32),  nullable=False)
-    # config examples:
-    #   renewal_reminder:  {"days_before": 90}
-    #   win_back:          {"inactive_days": 365}
-    #   birthday:          {"days_before": 0}
-    #   prospect_x_date:   {"days_before": 30, "lob": "home"}  (lob optional substring match;
-    #                       fires on an unissued PolicyTerm's start_date for a prospect)
-    config            = db.Column(db.JSON, nullable=False, default=dict)
-    email_template_id = db.Column(db.Integer, db.ForeignKey('email_template.id',       ondelete='SET NULL'), nullable=True)
-    segment_id        = db.Column(db.Integer, db.ForeignKey('marketing_segment.id',    ondelete='SET NULL'), nullable=True)
-    is_active         = db.Column(db.Boolean, default=True, nullable=False)
-    created_at        = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at        = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-    email_template = db.relationship('EmailTemplate',    foreign_keys=[email_template_id])
-    segment        = db.relationship('MarketingSegment', foreign_keys=[segment_id])
-
-    def to_dict(self):
-        return {
-            'id':                self.id,
-            'name':              self.name,
-            'trigger_type':      self.trigger_type,
-            'config':            self.config or {},
-            'email_template_id': self.email_template_id,
-            'template_name':     self.email_template.name if self.email_template else None,
-            'segment_id':        self.segment_id,
-            'segment_name':      self.segment.name if self.segment else None,
-            'is_active':         self.is_active,
-            'created_at':        self.created_at.isoformat() if self.created_at else None,
-            'updated_at':        self.updated_at.isoformat() if self.updated_at else None,
-        }
-
-
-class MarketingEmailSend(db.Model):
-    """Individual send record — one row per recipient per campaign or automation run."""
-    __tablename__ = 'marketing_email_send'
-
-    id                    = db.Column(db.Integer, primary_key=True)
-    campaign_id           = db.Column(db.Integer, db.ForeignKey('marketing_campaign.id',   ondelete='CASCADE'),  nullable=True, index=True)
-    automation_id         = db.Column(db.Integer, db.ForeignKey('marketing_automation.id', ondelete='SET NULL'), nullable=True, index=True)
-    client_customer_code  = db.Column(db.String(6), db.ForeignKey('account.customer_code',  ondelete='SET NULL'), nullable=True, index=True)
-    email_address         = db.Column(db.String(256), nullable=False)
-    subject               = db.Column(db.String(256), nullable=False)
-    # Rendered email body, persisted so it can be reviewed/copied later — we do not
-    # auto-deliver mail (no Outlook/SMTP integration), the operator copies this
-    # into their own mail client and marks the row as sent.
-    body                  = db.Column(db.Text, nullable=True)
-    # status: pending | sent
-    status                = db.Column(db.String(20), nullable=False, default='pending')
-    error_message         = db.Column(db.Text, nullable=True)
-    sent_at               = db.Column(db.DateTime, nullable=True)
-    sent_by               = db.Column(db.String(256), nullable=True)
-    created_at            = db.Column(db.DateTime, default=datetime.utcnow)
-
-    campaign  = db.relationship('MarketingCampaign',   foreign_keys=[campaign_id],  backref='sends')
-    automation = db.relationship('MarketingAutomation', foreign_keys=[automation_id])
-    client    = db.relationship('Account',             foreign_keys=[client_customer_code])
-
-    def to_dict(self):
-        return {
-            'id':                   self.id,
-            'campaign_id':          self.campaign_id,
-            'automation_id':        self.automation_id,
-            'client_customer_code': self.client_customer_code,
-            'client_name':          self.client.display_name if self.client else None,
-            'email_address':        self.email_address,
-            'subject':              self.subject,
-            'body':                 self.body,
-            'status':               self.status,
-            'error_message':        self.error_message,
-            'sent_at':              self.sent_at.isoformat() if self.sent_at else None,
-            'sent_by':              self.sent_by,
-            'created_at':           self.created_at.isoformat() if self.created_at else None,
-        }
-
-
-class MarketingAutomationLog(db.Model):
-    """Records every automation email fired, to prevent duplicate sends."""
-    __tablename__ = 'marketing_automation_log'
-
-    id                   = db.Column(db.Integer, primary_key=True)
-    automation_id        = db.Column(db.Integer, db.ForeignKey('marketing_automation.id', ondelete='CASCADE'),  nullable=False, index=True)
-    client_customer_code = db.Column(db.String(6), db.ForeignKey('account.customer_code',  ondelete='SET NULL'), nullable=True,  index=True)
-    policy_id            = db.Column(db.Integer, db.ForeignKey('policy_term.id',               ondelete='SET NULL'), nullable=True)
-    trigger_date         = db.Column(db.Date,     nullable=False)
-    email_send_id        = db.Column(db.Integer, db.ForeignKey('marketing_email_send.id', ondelete='SET NULL'), nullable=True)
-    status               = db.Column(db.String(20), nullable=False, default='queued')  # queued | skipped | failed
-    created_at           = db.Column(db.DateTime, default=datetime.utcnow)
-
-    automation = db.relationship('MarketingAutomation', foreign_keys=[automation_id])
 
 
 # =============================================================================
@@ -4073,7 +4057,7 @@ class AutoChangeLog(db.Model):
     premium_notes           = db.Column(db.Text, nullable=True)
     change_document_id      = db.Column(db.Integer, db.ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
     # nullable stub for future integration
-    linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_transactions.id', ondelete='SET NULL'), nullable=True)
+    linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_transactions.id'), nullable=True)
     created_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     policy = db.relationship('AutoPolicy', back_populates='change_logs')

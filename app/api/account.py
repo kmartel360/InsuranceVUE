@@ -1,30 +1,40 @@
-from flask import jsonify, request
+from flask import abort, jsonify, request
 import logging
 logger = logging.getLogger(__name__)
 from apifairy import authenticate, body, response, other_responses
 from marshmallow import ValidationError
+from werkzeug.exceptions import HTTPException
 from app.extensions import db, limiter
 from app.utils.pagination import paginate, get_sort_params, apply_sorting
 from app.utils.filters import apply_filters
-from app.utils.query_optimization import optimize_client_query
-from app.utils.optimistic_locking import check_version, increment_version, VersionMismatchError, add_version_to_dict
-from app.utils.audit import create_audit_log, log_merge
+from app.utils.query_optimization import (
+    load_commercial_coverage_flags, optimize_client_query,
+)
+from app.utils.optimistic_locking import (
+    check_version, increment_version, VersionMismatchError, add_version_to_dict,
+    database_version_conflict, required_version, version_conflict_response,
+)
+from sqlalchemy.orm.exc import StaleDataError
+from app.utils.audit import create_audit_log
 from app.auth import token_auth
 from . import api_bp
-from .schemas import AccountSchema
+from .schemas import AccountCreateSchema, AccountMergeSchema, AccountSchema
+from app.services.merge_service import account_merge_plan, merge_accounts, MergePreviewChanged
 import models
 import json
 from datetime import date
 import sqlalchemy as sa
+from sqlalchemy.exc import IntegrityError
 from app.utils.document_service import DocumentService
 from app.auth import get_current_user
 from .utils import apply_account_visibility, account_in_scope
 
-client_schema = AccountSchema()
+client_schema = AccountSchema(session=db.session)
 clients_schema = AccountSchema(many=True)
+account_create_schema = AccountCreateSchema()
 
 
-def _account_fields_to_include(include_policies=False, include_quotes=False):
+def _account_fields_to_include(include_policies=False, include_quotes=False, include_edit_fields=False):
     """Shared field list for AccountSchema(only=...) — keeps list/detail views in sync."""
     fields = [
         'customer_code', 'name', 'customer_type', 'contact',
@@ -33,6 +43,12 @@ def _account_fields_to_include(include_policies=False, include_quotes=False):
         'active', 'is_prospect', 'lifecycle_status', 'source', 'prospect_stage',
         'created_at', 'updated_at', 'version'
     ]
+    if include_edit_fields:
+        fields.extend([
+            'notes', 'brokerage_id', 'branch_id', 'writing_user_id',
+            'follow_up_date', 'do_not_solicit', 'estimated_annual_premium',
+            'converted_from_prospect_id',
+        ])
     if include_policies:
         fields.append('policies')
         fields.extend(['total_premium', 'total_premium_formatted',
@@ -66,9 +82,13 @@ def get_clients():
     use_pagination = request.args.get('page') is not None or request.args.get('limit') is not None
     
     # Parse include parameter
-    include = (request.args.get('include') or '').lower()
-    include_policies = 'policies' in include or 'policy' in include
-    include_events = 'events' in include or 'event' in include
+    include = {
+        item.strip().lower()
+        for item in (request.args.get('include') or '').split(',')
+        if item.strip()
+    }
+    include_policies = bool({'policies', 'policy'} & include)
+    include_events = bool({'events', 'event'} & include)
     
     # Get sort parameters
     sort_field, sort_order = get_sort_params(
@@ -192,9 +212,16 @@ def get_clients():
     if use_pagination:
         # Paginated response
         pagination_result = paginate(clients_q)
+        if include_policies:
+            load_commercial_coverage_flags([
+                term for client in pagination_result.items
+                for term in client.policy_terms
+            ])
         
         # Serialize with schema - create instance with 'only' parameter
-        schema_instance = AccountSchema(many=True, only=fields_to_include)
+        schema_instance = AccountSchema(
+            many=True, only=fields_to_include, include_events=include_events,
+        )
         result = schema_instance.dump(pagination_result.items)
         
         # Build response with top-level total for easier access
@@ -207,7 +234,13 @@ def get_clients():
     else:
         # Non-paginated response (all results)
         clients = clients_q.all()
-        schema_instance = AccountSchema(many=True, only=fields_to_include)
+        if include_policies:
+            load_commercial_coverage_flags([
+                term for client in clients for term in client.policy_terms
+            ])
+        schema_instance = AccountSchema(
+            many=True, only=fields_to_include, include_events=include_events,
+        )
         result = schema_instance.dump(clients)
         return jsonify({'data': result, 'total': len(result)})
 
@@ -371,42 +404,38 @@ def get_client(customer_code):
     - /clients/123456?include=policies,events
     - /clients/123456?include=quotes
     """
-    from sqlalchemy.orm import joinedload
-    
     # Parse include parameter
-    include_param = (request.args.get('include') or '').lower()
-    include_policies = 'policies' in include_param or 'policy' in include_param
-    include_events = 'events' in include_param or 'event' in include_param
-    include_quotes = 'quotes' in include_param or 'quote' in include_param
-    
-    # Build query with eager loading for requested includes
-    # Note: AccountSchema's "policies" field actually serializes Account.policy_terms
-    # (see schemas.py), not Account.policies (the separate Policy anchor model) — the
-    # eager-load path must match that relationship.
-    query = models.Account.query
-    if include_policies:
-        query = query.options(
-            joinedload(models.Account.policy_terms)
-            .joinedload(models.PolicyTerm.line_of_business_rel),
-            joinedload(models.Account.policy_terms)
-            .joinedload(models.PolicyTerm.insurance_company_rel)
-        )
-        if include_events:
-            query = query.options(
-                joinedload(models.Account.policy_terms)
-                .joinedload(models.PolicyTerm.transactions)
-            )
+    include_param = {
+        item.strip().lower()
+        for item in (request.args.get('include') or '').split(',')
+        if item.strip()
+    }
+    include_policies = bool({'policies', 'policy'} & include_param)
+    include_events = bool({'events', 'event'} & include_param)
+    include_quotes = bool({'quotes', 'quote'} & include_param)
+
+    query = optimize_client_query(
+        models.Account.query,
+        include_policies=include_policies,
+        include_events=include_events,
+    )
     
     client = query.filter_by(customer_code=customer_code).first_or_404()
     if not account_in_scope(get_current_user(), client):
         from flask import abort
         abort(404)
+    if include_policies:
+        load_commercial_coverage_flags(client.policy_terms)
     
     # Build dynamic field list based on includes
-    fields_to_include = _account_fields_to_include(include_policies=include_policies, include_quotes=include_quotes)
+    fields_to_include = _account_fields_to_include(
+        include_policies=include_policies, include_quotes=include_quotes, include_edit_fields=True,
+    )
     
     # Serialize using schema with dynamic field selection - create instance with 'only' parameter
-    schema_instance = AccountSchema(only=fields_to_include)
+    schema_instance = AccountSchema(
+        only=fields_to_include, include_events=include_events,
+    )
     return jsonify(schema_instance.dump(client))
 
 
@@ -419,13 +448,65 @@ def generate_customer_code():
 
 @api_bp.route('/accounts', methods=['POST'])
 @limiter.limit('60 per hour')
-@body(client_schema)
+@body(account_create_schema)
 @response(client_schema, 201)
-@other_responses({400: 'Invalid request data', 409: 'Client already exists', 500: 'Internal server error'})
-def create_client(client):
+@other_responses({400: 'Invalid request data', 409: 'Client already exists', 422: 'Invalid ownership', 500: 'Internal server error'})
+def create_client(data):
     """Create a new client"""
-    db.session.add(client)
-    db.session.commit()
+    from app.services.account_service import assign_creation_ownership
+    from app.services import member_service
+
+    member_commands = data.pop('members', [])
+    customer_code = data.get('customer_code')
+    if db.session.get(models.Account, customer_code) is not None:
+        abort(409, description='Account already exists. Choose a different customer code.')
+    client = models.Account(**data)
+    try:
+        assign_creation_ownership(client, get_current_user())
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({
+            'success': False, 'error': 'Validation failed',
+            'message': ' '.join(message for messages in err.messages.values() for message in messages),
+            'details': err.messages,
+        }), 422
+    try:
+        db.session.add(client)
+        db.session.flush()
+        create_audit_log(
+            db, operation='create', entity_type='account', entity_id=client.customer_code,
+            changes={'ownership': {
+                'branch_id': client.branch_id, 'brokerage_id': client.brokerage_id,
+                'writing_user_id': client.writing_user_id,
+            }},
+        )
+        for index, member_command in enumerate(member_commands):
+            member, link = member_service.create_link(
+                client.customer_code, member_command, client.version,
+            )
+            if link is None:
+                raise ValidationError({
+                    'members': {index: ['This Member is already linked to the new Account.']},
+                })
+            db.session.flush()
+        db.session.commit()
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({
+            'success': False, 'error': 'Validation failed',
+            'message': 'The Account and its initial Members were not saved.',
+            'details': err.messages,
+        }), 422
+    except IntegrityError as err:
+        db.session.rollback()
+        constraint = getattr(getattr(err.orig, 'diag', None), 'constraint_name', None)
+        if constraint == 'account_pkey':
+            abort(409, description='Account already exists. Choose a different customer code.')
+        logger.exception("Account creation failed on a database constraint")
+        raise
+    except Exception:
+        db.session.rollback()
+        raise
     return client
 
 
@@ -448,18 +529,28 @@ def update_client(customer_code):
     request_data = request.get_json() or {}
     if not request_data:
         return jsonify({'error': 'No data provided'}), 400
-    
-    # Check version if provided (optimistic locking)
-    if 'version' in request_data:
-        try:
-            check_version(existing_client, request_data['version'])
-        except VersionMismatchError as e:
-            return {
-                'error': 'Version conflict',
-                'message': 'Client was modified by another user',
-                'current_version': e.current_version,
-                'provided_version': e.provided_version,
-            }, 409
+
+    from app.api.schemas import AccountUpdateInputSchema
+    from app.services.member_service import account_source_member, lock_context, validate_account_edit, sync_account
+    try:
+        expected_version = required_version(request_data)
+        data = AccountUpdateInputSchema().load(
+            {key: value for key, value in request_data.items() if key != 'version'},
+            partial=True, session=db.session,
+        )
+        lock_context(account_codes=[customer_code])
+        check_version(existing_client, expected_version)
+        validate_account_edit(existing_client, data)
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except Exception:
+        db.session.rollback()
+        logger.exception("Account update validation or locking failed")
+        return jsonify({'error': 'Account update failed', 'message': 'No changes were saved.'}), 500
     
     # Capture old name before update for potential directory rename
     old_name = existing_client.name
@@ -478,16 +569,27 @@ def update_client(customer_code):
             if field in ['phones', 'emails'] or old_value != new_value:
                 changes[field] = {'old': old_value, 'new': new_value}
     
-    # Use Marshmallow to update the client instance
+    # Validated dictionaries do not mutate the row on partial validation failure.
     try:
-        client_schema.load(request_data, instance=existing_client, partial=True, session=db.session)
+        with db.session.no_autoflush:
+            had_address_source = account_source_member(existing_client) is not None if 'customer_type' in data else False
+            for field, value in data.items():
+                setattr(existing_client, field, value)
+            if 'customer_type' in data:
+                sync_account(existing_client, clear_missing_address=had_address_source)
+        db.session.commit()
     except ValidationError as err:
+        db.session.rollback()
         return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
-    
-    # Increment version
-    increment_version(existing_client)
-    
-    db.session.commit()
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except StaleDataError:
+        return database_version_conflict()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Account update failed")
+        return jsonify({'error': 'Account update failed', 'message': 'No changes were saved.'}), 500
 
     # If the name changed, rename the client document directory on disk
     new_name = existing_client.name
@@ -538,6 +640,18 @@ def delete_client(customer_code):
     if not account_in_scope(get_current_user(), client):
         from flask import abort
         abort(404)
+    body = request.get_json(silent=True) or {}
+    from app.services.member_service import lock_context
+    try:
+        expected_version = required_version(body)
+        lock_context(account_codes=[customer_code])
+        check_version(client, expected_version)
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
     
     # Log the deactivation
     create_audit_log(
@@ -550,8 +664,9 @@ def delete_client(customer_code):
     
     try:
         client.active = False
-        increment_version(client)
         db.session.commit()
+    except StaleDataError:
+        return database_version_conflict()
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': 'An unexpected error occurred'}), 500
@@ -603,164 +718,65 @@ def create_client_policy(customer_code):
 
 
 @api_bp.route('/accounts/<customer_code>/merge/<other_code>', methods=['POST'])
-@other_responses({404: 'Client not found', 400: 'Invalid merge', 500: 'Merge failed'})
+@other_responses({404: 'Client not found', 400: 'Invalid merge', 422: 'Invalid payload', 500: 'Merge failed'})
 def merge_clients(customer_code, other_code):
-    """
-    Merge one client into another.
-    
-    POST to /clients/<target_code>/merge/<source_code>
-    - Moves all policies, events, activities, and member/contact links from source to target
-    - Deletes the source client
-    - Logs the merge in audit trail
-    
-    Query Parameters:
-    - dry_run=true: Preview the merge without executing
-    
-    Request Body (optional):
-    - dry_run: boolean - Same as query param
-    
-    Returns:
-    - Preview if dry_run=true
-    - Merge result if executed
-    """
-    target = models.Account.query.get_or_404(customer_code)
-    other = models.Account.query.get_or_404(other_code)
-    _current_user = get_current_user()
-    if not (account_in_scope(_current_user, target) and account_in_scope(_current_user, other)):
-        from flask import abort
-        abort(404)
-    
-    # Check for dry_run flag
-    dry_run = False
-    if request.args.get('dry_run') in ('1', 'true', 'True'):
-        dry_run = True
-    
+    """Preview or atomically merge every Account reference into the survivor."""
+    from flask import abort
+
+    if customer_code == other_code:
+        return jsonify({
+            'success': False, 'error': 'Invalid merge', 'message': 'Cannot merge an Account with itself.',
+        }), 400
     try:
-        data = request.get_json(silent=True) or {}
-        if isinstance(data, dict) and data.get('dry_run'):
-            dry_run = True
-    except Exception:
-        pass
-    
-    # Prepare affected records
-    policies = models.PolicyTerm.query.filter_by(client_customer_code=other.customer_code).all()
-    policy_ids = [p.id for p in policies]
-    
-    events = models.PolicyTransaction.query.filter_by(client_customer_code=other.customer_code).all()
-    event_ids = [e.id for e in events]
-    
-    activities = models.ClientActivity.query.filter_by(client_customer_code=other.customer_code).all()
-    activity_ids = [a.id for a in activities]
-    
-    # AccountMemberLink rows for the source account. A link is only "moved"
-    # if the target doesn't already have an active link to the same member —
-    # ux_account_member_links_active forbids two active (customer_code, member_id)
-    # rows, so a link that would collide is dropped instead (the member stays
-    # linked to the merged account via the target's own existing link).
-    member_links = models.AccountMemberLink.query.filter_by(customer_code=other.customer_code).all()
-    target_active_member_ids = {
-        link.member_id for link in models.AccountMemberLink.query.filter_by(
-            customer_code=target.customer_code, end_date=None
-        ).all()
-    }
-    member_link_ids_moved = []
-    member_link_ids_duplicate = []
-    for link in member_links:
-        if link.end_date is None and link.member_id in target_active_member_ids:
-            member_link_ids_duplicate.append(link.id)
-        else:
-            member_link_ids_moved.append(link.id)
-    
-    preview = {
-        'target_customer_code': target.customer_code,
-        'target_name': target.name,
-        'other_customer_code': other.customer_code,
-        'other_name': other.name,
-        'policies_count': len(policy_ids),
-        'policy_ids_sample': policy_ids[:20],
-        'events_count': len(event_ids),
-        'event_ids_sample': event_ids[:50],
-        'activities_count': len(activity_ids),
-        'activity_ids_sample': activity_ids[:20],
-        'member_links_count': len(member_links),
-        'member_links_moved_count': len(member_link_ids_moved),
-        'member_links_duplicate_count': len(member_link_ids_duplicate),
-    }
-    
-    # If dry_run, return preview without modifying DB
-    if dry_run:
-        return jsonify({'dry_run': True, 'preview': preview})
-    
-    # Execute the merge
+        raw_data = request.get_json() if request.data else {}
+        data = AccountMergeSchema().load(raw_data)
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
     try:
-        # Use bulk SQL UPDATE for better performance
-        # Update policies
-        if policy_ids:
-            db.session.execute(
-                db.update(models.PolicyTerm).
-                where(models.PolicyTerm.id.in_(policy_ids)).
-                values(client_customer_code=target.customer_code)
-            )
-        
-        # Update events
-        if event_ids:
-            db.session.execute(
-                db.update(models.PolicyTransaction).
-                where(models.PolicyTransaction.id.in_(event_ids)).
-                values(client_customer_code=target.customer_code)
-            )
-        
-        # Update activities
-        if activity_ids:
-            db.session.execute(
-                db.update(models.ClientActivity).
-                where(models.ClientActivity.id.in_(activity_ids)).
-                values(client_customer_code=target.customer_code)
-            )
-        
-        # Re-point AccountMemberLink rows that don't collide with a link the
-        # target already has; duplicates are left pointing at the source and
-        # are cascade-deleted when it's removed below (the member stays
-        # linked via the target's existing active link).
-        if member_link_ids_moved:
-            db.session.execute(
-                db.update(models.AccountMemberLink).
-                where(models.AccountMemberLink.id.in_(member_link_ids_moved)).
-                values(customer_code=target.customer_code)
-            )
-        
+        accounts = models.Account.query.filter(
+            models.Account.customer_code.in_([customer_code, other_code]),
+        ).order_by(models.Account.customer_code).populate_existing().with_for_update().all()
+        by_code = {row.customer_code: row for row in accounts}
+        user = get_current_user()
+        if len(by_code) != 2 or not all(account_in_scope(user, row) for row in accounts):
+            db.session.rollback()
+            abort(404)
+        target, source = by_code[customer_code], by_code[other_code]
+        plan = account_merge_plan(target, source, lock=True)
+        if data['dry_run'] or request.args.get('dry_run') in ('1', 'true', 'True'):
+            return jsonify({'dry_run': True, 'preview': plan[0]})
+        target_version = required_version(raw_data, 'target_version')
+        source_version = required_version(raw_data, 'source_version')
+        check_version(target, target_version)
+        check_version(source, source_version)
+        preview = merge_accounts(target, source, plan, data.get('preview_token'))
         db.session.commit()
-        
-        # Delete the source client
-        db.session.delete(other)
-        db.session.commit()
-        
-        # Log the merge
-        log_merge(
-            db,
-            target_id=target.customer_code,
-            merged_id=other.customer_code,
-            affected_records={
-                'policies': policy_ids,
-                'events': event_ids,
-                'activities': activity_ids,
-                'member_links_moved': member_link_ids_moved,
-                'member_links_duplicate': member_link_ids_duplicate,
-            },
-            note=f"Merged client {other.customer_code} ({other.name}) into {target.customer_code} ({target.name})"
-        )
-        db.session.commit()
-        
         return jsonify({
             'status': 'merged',
-            'message': f'Merged client {other.customer_code} into {target.customer_code}',
-            'details': preview
+            'message': f'Merged client {other_code} into {customer_code}',
+            'details': preview,
         })
-        
-    except Exception as e:
+    except MergePreviewChanged as err:
         db.session.rollback()
-        logger.exception('Failed to merge clients')
-        return jsonify({'error': 'An unexpected error occurred'}), 500
+        return jsonify({'success': False, 'error': 'Merge preview changed', 'message': str(err)}), 400
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+    except HTTPException:
+        db.session.rollback()
+        raise
+    except StaleDataError:
+        return database_version_conflict()
+    except Exception:
+        db.session.rollback()
+        logger.exception('Failed to merge Accounts')
+        return jsonify({
+            'success': False, 'error': 'Merge failed',
+            'message': 'The Account merge failed. No merge changes were saved.',
+        }), 500
 
 
 @api_bp.route('/accounts/<old_customer_code>/change-code', methods=['POST'])
@@ -806,6 +822,22 @@ def change_customer_code(old_customer_code):
     
     # Get request data
     data = request.get_json() or {}
+    try:
+        expected_version = required_version(data)
+        client = (
+            models.Account.query.filter_by(customer_code=old_customer_code)
+            .with_for_update()
+            .populate_existing()
+            .first_or_404()
+        )
+        check_version(client, expected_version)
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+
     new_customer_code = data.get('new_customer_code')
     
     if not new_customer_code:
@@ -1002,7 +1034,7 @@ def get_client_financials(customer_code):
         if yr not in yearly:
             yearly[yr] = {'year': yr, 'new_biz_commission': 0.0, 'renewal_commission': 0.0,
                           'total_commission': 0.0, 'total_premium': 0.0}
-        comm = float(ev.actual_commission or ev.gross_commission or 0)
+        comm = float(ev.actual_commission if ev.actual_commission is not None else ev.gross_commission if ev.gross_commission is not None else 0)
         prem = float(ev.premium or 0)
         yearly[yr]['total_commission'] += comm
         yearly[yr]['total_premium'] += prem
@@ -1044,7 +1076,7 @@ def get_client_financials(customer_code):
             }
         entry = policy_map[pnum]
         entry['total_premium'] += float(ev.premium or 0)
-        entry['total_commission'] += float(ev.actual_commission or ev.gross_commission or 0)
+        entry['total_commission'] += float(ev.actual_commission if ev.actual_commission is not None else ev.gross_commission if ev.gross_commission is not None else 0)
         ref_date = str(ev.transaction_date or ev.start_date or '')
         if ref_date:
             if entry['first_date'] is None or ref_date < entry['first_date']:
@@ -1061,6 +1093,7 @@ def get_client_financials(customer_code):
     # ── Transaction list ─────────────────────────────────────────────────────
     transactions = []
     for ev in events:
+        commission = ev.actual_commission if ev.actual_commission is not None else ev.gross_commission
         transactions.append({
             'id': ev.id,
             'date': str(ev.transaction_date or ev.start_date or ''),
@@ -1068,13 +1101,13 @@ def get_client_financials(customer_code):
             'type': ev.transaction_type,
             'lob': ev.line_of_business_rel.name if ev.line_of_business_rel else None,
             'insurer': ev.insurance_company_rel.name if ev.insurance_company_rel else None,
-            'premium': round(float(ev.premium or 0), 2),
-            'commission': round(float(ev.actual_commission or ev.gross_commission or 0), 2),
+            'premium': round(float(ev.premium), 2) if ev.premium is not None else None,
+            'commission': round(float(commission), 2) if commission is not None else None,
             'statement_month': ev.statement_month,
         })
 
-    lifetime_commission = round(sum(t['commission'] for t in transactions), 2)
-    lifetime_premium = round(sum(t['premium'] for t in transactions), 2)
+    lifetime_commission = round(sum(t['commission'] for t in transactions if t['commission'] is not None), 2)
+    lifetime_premium = round(sum(t['premium'] for t in transactions if t['premium'] is not None), 2)
 
     return jsonify({
         'success': True,

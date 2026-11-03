@@ -114,36 +114,6 @@ const router = createRouter({
           meta: { title: "Renewals", icon: "pi-calendar" },
         },
         {
-          path: "marketing",
-          name: "marketing",
-          component: () => import("@/pages/marketing/MarketingDashboardPage.vue"),
-          meta: { title: "Marketing", icon: "pi-megaphone" },
-        },
-        {
-          path: "marketing/segments",
-          name: "marketing-segments",
-          component: () => import("@/pages/marketing/SegmentsPage.vue"),
-          meta: { title: "Segments", icon: "pi-users" },
-        },
-        {
-          path: "marketing/campaigns",
-          name: "marketing-campaigns",
-          component: () => import("@/pages/marketing/CampaignsPage.vue"),
-          meta: { title: "Campaigns", icon: "pi-send" },
-        },
-        {
-          path: "marketing/automations",
-          name: "marketing-automations",
-          component: () => import("@/pages/marketing/AutomationsPage.vue"),
-          meta: { title: "Automations", icon: "pi-bolt" },
-        },
-        {
-          path: "marketing/queue",
-          name: "marketing-queue",
-          component: () => import("@/pages/marketing/QueuePage.vue"),
-          meta: { title: "Send Queue", icon: "pi-inbox" },
-        },
-        {
           path: "email-templates",
           name: "email-templates",
           component: () => import("@/pages/email-templates/EmailTemplatesPage.vue"),

@@ -146,9 +146,12 @@ export const prospectsApi = {
    * on the same Client record). No new client is created and quotes are not copied;
    * they already belong to this customer_code and remain as-is after conversion.
    */
-  convert(id: string): Promise<{ customer_code: string }> {
+  convert(id: string, version: number): Promise<{ customer_code: string; version: number }> {
     return api
-      .post<{ success: boolean; customer_code: string }>(`/prospects/${id}/convert`, {})
+      .post<{ success: boolean; customer_code: string; version: number }>(
+        `/prospects/${id}/convert`,
+        { version },
+      )
       .then((r) => r.data);
   },
 
@@ -180,4 +183,3 @@ export const prospectsApi = {
       .then((r) => r.data);
   },
 };
-

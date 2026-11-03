@@ -40,8 +40,12 @@ What percentage of total commission goes to the **brokerage** (vs. the branch) f
 ### UserCommissionAgreement
 What percentage a specific **writing user** earns within their branch's share for a given transaction type.
 
-### CommissionCalculation
-Immutable audit record created for each PolicyEvent that was commissioned.
+### CommissionAllocation (current) / CommissionCalculation (legacy)
+
+The canonical financial record is `PolicyTransaction`; current calculations
+write three `CommissionAllocation` rows (brokerage, branch, agent).
+`CommissionCalculation` is retained legacy data, not the current write target.
+Allocation `calculated_by` is the processing operator, not the commission recipient.
 
 | Column | Notes |
 |---|---|
@@ -144,7 +148,30 @@ services/
 
 **Assign agreement to policy:** Policy dialogs call `commissionsApi.getAgreements({ insurance_company_id, line_of_business_id })` to populate the dropdown, then store `commission_agreement_id` on the policy.
 
-**Calculate commission for an event:** `POST /commissions/calculate` with `policy_event_id` → `CommissionCalculator` resolves rates, writes a `CommissionCalculation` record, and updates `PolicyEvent.actual_commission`.
+**Calculate commission for an event:** `POST /commissions/calculate` with
+`policy_event_id` → `CommissionCalculator.calculate_for_transaction` resolves
+rates, replaces the three allocation rows, and updates transaction amounts.
+Existing eligible accruals and term commission totals refresh in that transaction.
+Writer/branch come from the transaction/term, never the processing operator or
+servicing fallback. `user_id` cannot redirect an established writer's commission.
+The authenticated operator is recorded independently on allocations, transaction,
+and regenerated ledger rows.
+
+Calculation rejects superseded terms and matched/reconciled/paid history,
+including statement-linked or cash-backed ledger entries. `force=true` in bulk
+recalculation does not bypass this protection. Missing writer/branch context is an
+error, not an implicit assignment. Statement matching/reconciliation and payments
+use compatible chain locks; closed discrepancy statements cannot be received twice.
+An explicit paid-history correction workflow remains separate work.
+
+Financial readiness is shared with policy commands: issued policy, known premium
+(including zero), and valid statement month. Unknown or incomplete transactions
+remain pending without allocations/accruals; direct calculation rejects them.
+NRW/LAP are nonfinancial and never allocate. Confirming missing inputs through
+event PUT writes allocations/accruals atomically and repeat requests replace rather
+than duplicate those rows. Clearing confirmed premium/month is rejected.
+Policy issue/renewal requires known premium; issue without a month can remain
+financially pending. See the [policy contract](policies.md#financial-confirmation-and-zero-amounts).
 
 **Bulk recalculate:** `POST /commissions/recalculate` with date range → processes all PolicyEvents in range, skips already-calculated unless `force=true`.
 

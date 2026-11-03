@@ -299,6 +299,7 @@ import ProspectPdfImportDialog from "@/components/prospects/ProspectPdfImportDia
 import XDatesTab from "@/components/prospects/XDatesTab.vue";
 import ClientFormDialog from "@/components/accounts/ClientFormDialog.vue";
 import type { Client } from "@/services/clientsApi";
+import { accountsApi } from "@/services/accountsApi";
 import {
   prospectsApi,
   type Prospect,
@@ -469,7 +470,8 @@ async function doConvert() {
   const p = convertDialog.value.prospect!;
   convertDialog.value.loading = true;
   try {
-    const res = await prospectsApi.convert(p.id);
+    const account = await accountsApi.get(p.id);
+    const res = await prospectsApi.convert(p.id, account.version);
     toast.add({
       severity: "success",
       summary: "Converted!",

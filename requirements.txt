@@ -23,12 +23,12 @@ PyJWT==2.15.1
 Flask-HTTPAuth==4.8.1
 Flask-Limiter==4.1.1
 python-magic==0.4.27
+requests==2.34.2
 
 # Utilities
 python-dotenv==1.2.4
 python-dateutil==2.9.0.post0
 click==8.4.1
-APScheduler==3.11.3
 
 # Document Processing
 docxtpl==0.20.2

@@ -285,6 +285,7 @@
         <MemberEditDrawer
           v-model="showMemberDrawer"
           :customer-code="customerCode"
+          :account-version="client.version"
           :customer-type="client.customer_type"
           :all-members="accountMembers"
           :relationship-types="relationshipTypes"
@@ -717,12 +718,14 @@ function openLinkEdit(member: AccountMember) {
 
 async function onMemberFinderSelect(m: MemberSearchResult) {
   showMemberFinder.value = false;
+  if (!client.value) return;
   const isCommercial = client.value?.customer_type === "commercial";
   try {
     const linked = await clientsApi.createMember(customerCode.value, {
       member_id: m.id,
       member_type: isCommercial ? "contact" : "insured",
       is_primary: false,
+      account_version: client.value.version,
     });
     await refreshClientAndMembers();
     // Open the small role-edit dialog on the freshly-linked member so the
@@ -793,7 +796,7 @@ async function toggleProspectStatus() {
   try {
     if (wasProspect) {
       // Converting a prospect to a client is a pure state flip on the same record.
-      await prospectsApi.convert(client.value.customer_code);
+      await prospectsApi.convert(client.value.customer_code, client.value.version);
     } else {
       await clientsApi.update(client.value.customer_code, {
         is_prospect: true,
@@ -877,6 +880,7 @@ async function submitChangeCode() {
   try {
     const { data } = await api.post(`/accounts/${client.value.customer_code}/change-code`, {
       new_customer_code: trimmed,
+      version: client.value.version,
     });
     showChangeCodeDialog.value = false;
     toast.add({

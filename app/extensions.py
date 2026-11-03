@@ -7,11 +7,21 @@ from flask_session import Session
 from apifairy import APIFairy
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from flask import current_app
 import os
 
 
+def include_migration_object(obj, name, kind, reflected, compare_to):
+    """Leave a session-extension table outside app-owned migrations."""
+    session_table = current_app.config.get("SESSION_SQLALCHEMY_TABLE", "sessions")
+    return not (
+        kind == "table" and reflected and compare_to is None
+        and name == session_table
+    )
+
+
 db = SQLAlchemy()
-migrate = Migrate()
+migrate = Migrate(include_object=include_migration_object)
 ma = Marshmallow()
 
 # CORS is configured inside create_app() so the app factory pattern

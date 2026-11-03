@@ -39,6 +39,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import List, Optional
 
 from app.extensions import db
+from app.services.policy.confirmation_service import NONFINANCIAL_TYPES, is_financially_ready
 
 # Import lazily inside methods to avoid circular imports at module load time
 # (models ← app ← services ← models would be a cycle)
@@ -59,24 +60,18 @@ def _to_decimal(value) -> Decimal:
 
 # Transaction types that never carry a premium impact — ledger entries would
 # be meaningless (zero-amount) noise for these.
-NO_LEDGER_TYPES = {'NRW', 'LAP'}
+NO_LEDGER_TYPES = NONFINANCIAL_TYPES
 
 
 def should_write_ledger_entries(policy, event) -> bool:
     """Canonical rule for whether a (policy, event) pair should get BillingLedger
     entries: the policy must be issued (not a quote), the transaction type must
-    carry a premium impact, and the premium itself must be known.
+    carry a premium impact, and premium and statement month must be known.
 
     Used by every PolicyTransaction creation entry point so the rule lives in
     exactly one place instead of being re-derived (inconsistently) at each call site.
     """
-    if getattr(policy, 'issued_at', None) is None:
-        return False
-    if (getattr(event, 'transaction_type', '') or '').upper() in NO_LEDGER_TYPES:
-        return False
-    if getattr(event, 'premium', None) is None:
-        return False
-    return True
+    return is_financially_ready(policy, event)
 
 
 def write_transaction_entries(policy, event, created_by: Optional[int] = None) -> List:
@@ -96,6 +91,14 @@ def write_transaction_entries(policy, event, created_by: Optional[int] = None) -
     """
     from models import BillingLedger  # local import to avoid circular dep
 
+    if not should_write_ledger_entries(policy, event):
+        return []
+    from app.services.policy import history_service
+    history_service.require_mutable_transaction(event)
+    history_service.delete_transaction_ledger(event)
+
+    if created_by is None:
+        created_by = event.processed_by_user_id
     billing_type = getattr(policy, 'billing_type', None) or 'company_bill'
     tx = (getattr(event, 'transaction_type', '') or '').upper()
 
@@ -194,6 +197,8 @@ def record_payment(policy_id: int, amount: Decimal,
     policy = PolicyTerm.query.get(policy_id)
     if policy is None:
         raise ValueError(f'Policy {policy_id} not found')
+    from app.services.policy.history_service import lock_term
+    lock_term(policy)
 
     entry = BillingLedger(
         policy_id=policy_id,

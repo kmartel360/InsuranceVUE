@@ -9,9 +9,13 @@
   >
     <div class="flex flex-col gap-4 pt-1">
       <Message severity="info" :closable="false" class="text-sm">
-        Updating the policy number applies to <strong>all events</strong> on this policy.
-        Transaction type and commission rate cannot be changed — commission recalculates
-        automatically.
+        Updating the policy number also updates the parent policy, not other transaction snapshots.
+        Transaction type and commission rate cannot be changed.
+      </Message>
+      <Message v-if="!isNonfinancial" severity="info" :closable="false" class="text-sm">
+        Leave unknown premium blank; enter $0 only for a confirmed zero amount. On an issued policy,
+        premium and statement month together confirm the transaction and calculate commissions.
+        Confirmed inputs cannot be cleared.
       </Message>
 
       <!-- Named Insureds (NBS / RWL only) -->
@@ -161,7 +165,7 @@ import DatePicker from "primevue/datepicker";
 import Textarea from "primevue/textarea";
 import Message from "primevue/message";
 import Tag from "primevue/tag";
-import { api } from "@/services/api";
+import { policiesApi, type PolicyEventUpdatePayload } from "@/services/policiesApi";
 import type { PolicyEvent, AccountMember } from "@/services/clientsApi";
 import { statementMonthToDate, dateToStatementMonth } from "@/utils/statementMonth";
 
@@ -175,7 +179,6 @@ interface Emits {
   (e: "update:modelValue", value: boolean): void;
   (e: "success"): void;
   (e: "error", message: string): void;
-  (e: "insured-warning", message: string): void;
 }
 
 interface EventForm {
@@ -201,6 +204,9 @@ const selectedMemberIds = ref<number[]>([]);
 // Only NBS and RWL events are root events — they define the policy's insured list
 const isRootEvent = computed(
   () => props.event?.transaction_type === "NBS" || props.event?.transaction_type === "RWL",
+);
+const isNonfinancial = computed(
+  () => props.event?.transaction_type === "NRW" || props.event?.transaction_type === "LAP",
 );
 
 // Entity first, then insured only — contacts are never named insureds
@@ -262,8 +268,7 @@ watch(
       // Load existing insured assignments for root events
       if (ev.transaction_type === "NBS" || ev.transaction_type === "RWL") {
         try {
-          const resp = await api.get(`/policies/${ev.policy_id}/insureds`);
-          const rows: Array<{ member_id: number }> = resp.data?.data ?? [];
+          const rows = await policiesApi.getInsureds(ev.policy_id);
           selectedMemberIds.value = rows.map((r) => r.member_id);
         } catch {
           selectedMemberIds.value = [];
@@ -292,30 +297,36 @@ async function submit() {
     return;
   }
 
-  // Build payload with only non-empty fields
-  const payload: Record<string, unknown> = {};
+  if (
+    !isNonfinancial.value &&
+    (props.event.status === "confirmed" || props.event.status === "paid") &&
+    (form.value.premium == null || !form.value.statement_month)
+  ) {
+    emit("error", "Confirmed premium and statement month cannot be cleared.");
+    return;
+  }
+
+  const policyVersion = props.event.policy_version;
+  if (policyVersion == null) {
+    emit("error", "The policy version is unavailable. Reload the policy and review your changes.");
+    return;
+  }
+  const payload: PolicyEventUpdatePayload = { version: policyVersion };
+  if (isRootEvent.value) payload.member_ids = selectedMemberIds.value;
   if (form.value.policy_number) payload.policy_number = form.value.policy_number;
   if (form.value.start_date) payload.start_date = form.value.start_date;
   if (form.value.expiry_date) payload.expiry_date = form.value.expiry_date;
-  if (form.value.premium != null) payload.premium = form.value.premium;
-  if (form.value.statement_month) payload.statement_month = form.value.statement_month.slice(0, 7);
+  payload.premium = form.value.premium;
+  payload.statement_month = form.value.statement_month
+    ? form.value.statement_month.slice(0, 7)
+    : null;
   if (form.value.transaction_date) payload.transaction_date = form.value.transaction_date;
   // Always include notes so it can be cleared
   payload.notes = form.value.notes || null;
 
   loading.value = true;
   try {
-    await api.put(`/policy-events/${props.event.id}`, payload);
-    // Update policy insureds for root events
-    if (isRootEvent.value) {
-      const insuredsResp = await api.put(`/policies/${props.event.policy_id}/insureds`, {
-        member_ids: selectedMemberIds.value,
-      });
-      const failed: unknown[] = insuredsResp.data?.failed ?? [];
-      if (failed.length > 0) {
-        emit("insured-warning", `${failed.length} named insured(s) could not be added.`);
-      }
-    }
+    await policiesApi.updateEvent(props.event.id, payload);
     emit("success");
     visible.value = false;
   } catch (err: unknown) {

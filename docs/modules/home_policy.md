@@ -90,6 +90,7 @@ two-key `changes/<log_id>` routes — same pattern as Auto Policy.
 |---|---|---|
 | `POST` | `/home-policy/<id>/changes/start` | Snapshot current state (no write) |
 | `POST` | `/home-policy/<id>/changes/commit` | Apply after-state, diff, persist change log, optionally generate letter |
+| `POST` | `/home-policy/<id>/changes/bind` | Atomically apply a bound-policy change, create its Policy event, and link the change log |
 | `GET` | `/home-policy/<id>/changes` | List change logs |
 | `GET` | `/home-policy/<id>/changes/<log_id>` | Single change log with full before/after state |
 | `DELETE` | `/home-policy/<id>/changes/<log_id>` | Undo (latest-only) |
@@ -141,9 +142,14 @@ dedicated edit pages, which render the same component without `readonly`.
 
 **Policy change (bound policy):**
 `HomePolicyChangePage` → `POST /home-policy/<id>/changes/start` (snapshot) →
-user edits coverage → `POST /home-policy/<id>/changes/commit` → diff computed,
-`HomePolicyChangeLog` persisted, change letter generated via
-`HomeChangeDocumentService`.
+user edits coverage → `POST /home-policy/<id>/changes/bind` with the change and
+versioned `policy_action` → coverage, Policy event, and log linkage commit in
+one transaction. A failure rolls back all three; a stale Policy version returns
+409 and does not apply the command twice. The change letter is generated after
+commit via `HomeChangeDocumentService`; generation failure is returned as a
+warning and does not make the successful policy change appear to have failed.
+The separate `/changes/commit` endpoint remains for workflows that do not bind
+a Policy action in the same request.
 
 **Status mirroring:** Lifecycle actions on the linked `PolicyTerm`
 (cancel/reinstate/renew) call `PolicyEventHandler._sync_home_policy_status()`

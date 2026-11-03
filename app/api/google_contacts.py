@@ -28,6 +28,11 @@ from app.services.google.oauth_service import (
 )
 from .utils import apply_account_visibility, account_in_scope
 import models
+from sqlalchemy.orm.exc import StaleDataError
+from app.utils.core.optimistic_locking import (
+    database_version_conflict, required_version, check_version,
+    version_conflict_response, VersionMismatchError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -954,16 +959,9 @@ def sync_update(contact_id: int):
     # The specific member this contact is linked to (may be None for legacy links)
     member: models.AccountMember | None = contact.matched_member
 
-    # For personal clients without an explicitly linked member, fall back to primary insured
-    if not member and client.customer_type == 'personal':
-        primary_link = (
-            models.AccountMemberLink.query
-            .filter_by(customer_code=client.customer_code, member_type='insured', is_primary=True)
-            .filter(models.AccountMemberLink.end_date.is_(None))
-            .first()
-        )
-        if primary_link:
-            member = models.AccountMember.query.get(primary_link.member_id)
+    from app.services import member_service
+    if not member:
+        member = member_service.account_source_member(client)
 
     body = request.get_json() or {}
     update_app    = body.get('update_app', True)
@@ -975,78 +973,64 @@ def sync_update(contact_id: int):
 
     # ── Update app client ────────────────────────────────────────────────────
     if update_app and app_data:
-        # Update the matched member's personal data
-        if member:
-            for field in ('first_name', 'last_name'):
-                if field in app_data:
-                    setattr(member, field, app_data[field] or None)
-            if 'dob' in app_data:
-                raw_dob = app_data['dob']
-                if raw_dob:
-                    try:
-                        from datetime import date as _date
-                        member.dob = _date.fromisoformat(str(raw_dob))
-                    except (ValueError, TypeError):
-                        pass
-                else:
-                    member.dob = None
-            if 'emails' in app_data:
-                member.emails = [
-                    {'type': e.get('type', 'personal'), 'email': e.get('email', '')}
-                    for e in (app_data['emails'] or []) if e.get('email')
-                ]
-            if 'phones' in app_data:
-                member.phones = [
-                    {'type': p.get('type', 'mobile'), 'number': p.get('number', '')}
-                    for p in (app_data['phones'] or []) if p.get('number')
-                ]
-
-        # Update account-level address and company info on Client
-        for field in ('company_name', 'address1', 'city', 'province', 'postal_code'):
-            if field in app_data:
-                setattr(client, field, app_data[field] or None)
-
-        # Mirror address fields into member.addresses so the sync dialog reads
-        # the updated value next time (it prefers member.addresses over client flat fields)
-        addr_fields = ('address1', 'city', 'province', 'postal_code')
-        if member and any(f in app_data for f in addr_fields):
-            existing = list(member.addresses or [])
-            primary_idx = next((i for i, a in enumerate(existing) if a.get('is_primary')), 0)
-            entry = dict(existing[primary_idx]) if existing else {
-                'type': 'mailing', 'is_primary': True, 'address2': None,
-            }
-            for f in addr_fields:
-                if f in app_data:
-                    entry[f] = app_data[f] or None
-            if existing:
-                existing[primary_idx] = entry
-                member.addresses = existing
+        from marshmallow import ValidationError
+        from app.api.schemas import AccountUpdateInputSchema
+        from app.services import member_service
+        try:
+            if member:
+                member_version = required_version(app_data, 'member_version')
+                member_service.lock_context([member.id])
+                profile = {field: app_data[field] for field in member_service.PROFILE_FIELDS if field in app_data}
+                if any(field in app_data for field in member_service.ADDRESS_FIELDS):
+                    stored = member.addresses if member.addresses is not None else []
+                    if not isinstance(stored, list) or any(not isinstance(entry, dict) for entry in stored):
+                        raise ValidationError({"addresses": ["Stored Member addresses must be a list of objects."]})
+                    existing = list(stored)
+                    primary_idx = next((i for i, entry in enumerate(existing) if entry.get('is_primary')), 0)
+                    entry = dict(existing[primary_idx]) if existing else {
+                        'type': 'mailing', 'is_primary': True,
+                    }
+                    for field in member_service.ADDRESS_FIELDS:
+                        if field in app_data:
+                            entry[field] = app_data[field]
+                    if existing:
+                        existing[primary_idx] = entry
+                    else:
+                        existing.append(entry)
+                    profile["addresses"] = existing
+                member = member_service.update_profile(
+                    member.id, profile, member_version=member_version,
+                )
             else:
-                member.addresses = [entry]
-
-        # Account-level emails/phones only when there's no linked member
-        # (for commercial clients with a linked member, emails/phones live on the member, not the client)
-        if not member:
-            if 'emails' in app_data:
-                client.emails = [
-                    {'type': e.get('type', 'personal'), 'email': e.get('email', '')}
-                    for e in (app_data['emails'] or []) if e.get('email')
-                ]
-            if 'phones' in app_data:
-                client.phones = [
-                    {'type': p.get('type', 'mobile'), 'number': p.get('number', '')}
-                    for p in (app_data['phones'] or []) if p.get('number')
-                ]
-
-        # Rebuild display name from members
-        from .account_members import _auto_name
-        new_name = _auto_name(client)
-        if new_name:
-            client.name = new_name
-
-        # Increment version for optimistic-lock consumers
-        client._version = (client._version or 1) + 1
-        db.session.commit()
+                member_service.lock_context(account_codes=[client.customer_code])
+                account_version = required_version(app_data, 'account_version')
+                check_version(client, account_version)
+                data = AccountUpdateInputSchema().load({
+                    field: app_data[field] for field in (
+                        "name", "contact", "phones", "emails", *member_service.ADDRESS_FIELDS,
+                    ) if field in app_data
+                }, partial=True)
+                member_service.validate_account_edit(client, data)
+                changes = {field: {"old": getattr(client, field), "new": value}
+                           for field, value in data.items() if getattr(client, field) != value}
+                for field, value in data.items():
+                    setattr(client, field, value)
+                if changes:
+                    client._version = (client._version or 1) + 1
+                    member_service.audit_changes("update", "account", client.customer_code, changes)
+            db.session.commit()
+        except ValidationError as exc:
+            db.session.rollback()
+            return jsonify({'success': False, 'error': 'Validation failed', 'details': exc.messages}), 422
+        except VersionMismatchError as exc:
+            db.session.rollback()
+            return version_conflict_response(exc)
+        except StaleDataError:
+            return database_version_conflict()
+        except Exception:
+            db.session.rollback()
+            logger.exception("Google Member profile update failed")
+            return jsonify({'success': False, 'error': 'App update failed', 'message': 'No app changes were saved.'}), 500
         result['app_updated'] = True
         logger.info('sync_update: client %s updated by user %s', client.customer_code, user.id)
 
@@ -1475,4 +1459,3 @@ def create_and_link_company():
                 ),
             }), 403
         return jsonify({'success': False, 'error': str(exc)}), 500
-

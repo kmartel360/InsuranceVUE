@@ -866,23 +866,46 @@ async function commitWithBind() {
   }
   saving.value = true;
   try {
-    if (!(await _doSave())) return;
     const linkedId = mainPolicy.value?.id ?? policy.value?.linked_policy_id;
-    if (linkedId) {
+    if (!linkedId) {
+      if (!(await _doSave())) return;
+    } else {
+      const policyVersion = mainPolicy.value?.version;
+      if (policyVersion == null) {
+        toast.add({ severity: "error", summary: "Reload the policy before binding this change.", life: 4000 });
+        return;
+      }
       const statementMonth = bindStatementMonth.value
         ? toIso(bindStatementMonth.value).slice(0, 7)
         : toIso(effectiveDate.value).slice(0, 7);
-      const { event } = await policiesApi.action(linkedId, {
-        action: "policy_change",
-        start_date: toIso(effectiveDate.value),
-        premium: bindPremium.value,
-        statement_month: statementMonth,
-        commission_rate: bindCommissionRate.value ?? undefined,
-        notes: bindNotes.value || notes.value || undefined,
+      const saved = await homeApi.bindChange(policyId, {
+        change: {
+          after_state: form.value,
+          effective_date: toIso(effectiveDate.value),
+          generate_document: true,
+          notes: notes.value || bindNotes.value || undefined,
+        },
+        policy_action: {
+          action: "policy_change",
+          version: policyVersion,
+          start_date: toIso(effectiveDate.value),
+          premium: bindPremium.value,
+          statement_month: statementMonth,
+          ...(bindCommissionRate.value != null
+            ? { commission_rate: bindCommissionRate.value }
+            : {}),
+          ...((bindNotes.value || notes.value)
+            ? { notes: bindNotes.value || notes.value }
+            : {}),
+        },
       });
-      if (lastChangeLogId.value && event) {
-        await homeApi.patchChangeFinancials(policyId, lastChangeLogId.value, {
-          linked_policy_event_id: event.id,
+      lastChangeLogId.value = saved.id;
+      if (saved.document_generation_error) {
+        toast.add({
+          severity: "warn",
+          summary: "Changes bound, but the change letter failed to generate",
+          detail: saved.document_generation_error,
+          life: 6000,
         });
       }
     }

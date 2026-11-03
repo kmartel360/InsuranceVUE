@@ -709,6 +709,7 @@ async function deleteChange(policyId: number, logId: number): Promise<void> {
 }
 
 export interface BindQuotePayload {
+  version: number;
   insurance_company_id?: number | null | undefined;
   line_of_business_id?: number | null | undefined;
   commission_agreement_id?: number | null | undefined;

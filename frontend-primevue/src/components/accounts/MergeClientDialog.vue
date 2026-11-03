@@ -2,8 +2,10 @@
   <Dialog
     :visible="visible"
     header="Merge Client"
-    :style="{ width: '520px' }"
+    :style="{ width: 'min(96vw, 560px)' }"
     modal
+    :closable="!merging"
+    :close-on-escape="!merging"
     @update:visible="$emit('update:visible', $event)"
     @hide="reset"
   >
@@ -72,22 +74,45 @@
       </div>
 
       <div class="rounded-lg border border-surface-200 divide-y divide-surface-100">
-        <div class="flex items-center justify-between px-4 py-2.5">
-          <span class="text-sm text-surface-700">Policies to move</span>
-          <span class="text-sm font-semibold text-surface-900">{{ preview!.policies_count }}</span>
+        <div
+          v-for="record in preview!.records.filter((item) => item.count > 0)"
+          :key="record.kind"
+          class="flex items-center justify-between gap-3 px-4 py-2.5"
+        >
+          <span class="text-sm text-surface-700">{{ recordLabel(record.kind) }}</span>
+          <span class="text-sm font-semibold text-surface-900">{{ record.count }}</span>
         </div>
-        <div class="flex items-center justify-between px-4 py-2.5">
-          <span class="text-sm text-surface-700">Policy events to move</span>
-          <span class="text-sm font-semibold text-surface-900">{{ preview!.events_count }}</span>
-        </div>
-        <div class="flex items-center justify-between px-4 py-2.5">
-          <span class="text-sm text-surface-700">Activities to move</span>
+        <div class="flex items-center justify-between gap-3 px-4 py-2.5">
+          <span class="text-sm text-surface-700">Member links (including history)</span>
           <span class="text-sm font-semibold text-surface-900">{{
-            preview!.activities_count
+            preview!.member_links_count
+          }}</span>
+        </div>
+        <div class="flex items-center justify-between gap-3 px-4 py-2.5">
+          <span class="text-sm text-surface-700">Google Contact links</span>
+          <span class="text-sm font-semibold text-surface-900">{{
+            preview!.google_links_count
           }}</span>
         </div>
       </div>
 
+      <p class="text-sm text-surface-700 m-0">
+        The target's Account fields and primary selections stay unchanged. Policy branch and
+        writing-agent assignments stay unchanged. Documents keep their existing file locations.
+      </p>
+      <Message
+        v-if="preview!.member_links_ended_ids.length || preview!.member_links_demoted_ids.length"
+        severity="warn"
+        :closable="false"
+      >
+        {{ preview!.member_links_ended_ids.length }} overlapping member link(s) will be retained as
+        ended history. {{ preview!.member_links_demoted_ids.length }} incoming primary link(s) will
+        become non-primary to keep the target's selections.
+      </Message>
+      <p v-if="preview!.google_links_coalesced_ids.length" class="text-sm text-surface-700 m-0">
+        {{ preview!.google_links_coalesced_ids.length }} duplicate Google Contact link(s) will be
+        combined; their original metadata will be recorded in the audit.
+      </p>
       <p v-if="mergeError" class="text-xs text-red-500 m-0">{{ mergeError }}</p>
     </div>
 
@@ -114,6 +139,7 @@
           severity="secondary"
           size="small"
           icon="pi pi-arrow-left"
+          :disabled="merging"
           @click="step = 'search'"
         />
         <Button
@@ -132,7 +158,8 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import AutoComplete from "primevue/autocomplete";
-import { api } from "@/services/api";
+import Message from "primevue/message";
+import { accountsApi, type AccountMergePreview } from "@/services/accountsApi";
 
 const props = defineProps<{
   visible: boolean;
@@ -150,16 +177,6 @@ interface Suggestion {
   value: string;
 }
 
-interface MergePreview {
-  target_customer_code: string;
-  target_name: string;
-  other_customer_code: string;
-  other_name: string;
-  policies_count: number;
-  events_count: number;
-  activities_count: number;
-}
-
 const step = ref<"search" | "preview">("search");
 const sourceSearch = ref<Suggestion | string>("");
 const selectedSourceCode = ref("");
@@ -167,9 +184,29 @@ const suggestions = ref<Suggestion[]>([]);
 const searching = ref(false);
 const searchError = ref("");
 const previewing = ref(false);
-const preview = ref<MergePreview | null>(null);
+const preview = ref<AccountMergePreview | null>(null);
 const mergeError = ref("");
 const merging = ref(false);
+
+function recordLabel(kind: string): string {
+  const labels: Record<string, string> = {
+    policy_identities: "Policy identities",
+    policies: "Policy terms",
+    events: "Policy transactions",
+    activities: "Activities",
+    legacy_documents: "Legacy documents",
+    documents: "Documents",
+    referrals_given: "Referrals given",
+    referrals_converted: "Converted referrals",
+    auto_policies: "Auto policies",
+    home_policies: "Home policies",
+    commercial_coverages: "Commercial coverages",
+    document_generation_logs: "Document generation records",
+    google_matches: "Google Account matches",
+    google_candidates: "Google Account match candidates",
+  };
+  return labels[kind] ?? kind;
+}
 
 function reset() {
   step.value = "search";
@@ -189,13 +226,13 @@ async function searchClients(event: { query: string }) {
   }
   searching.value = true;
   try {
-    const { data } = await api.get("/accounts", { params: { search: q, per_page: 10 } });
-    const clients = data.clients ?? data.data ?? [];
-    suggestions.value = (clients as Array<{ customer_code: string; name: string }>)
+    const data = await accountsApi.list({ search: q, per_page: 10 });
+    suggestions.value = data.clients
       .filter((c) => c.customer_code !== props.targetCode)
       .map((c) => ({ label: `${c.name} (${c.customer_code})`, value: c.customer_code }));
   } catch {
     suggestions.value = [];
+    searchError.value = "Could not search Accounts. Please try again.";
   } finally {
     searching.value = false;
   }
@@ -214,11 +251,7 @@ async function loadPreview() {
   previewing.value = true;
   searchError.value = "";
   try {
-    const { data } = await api.post(
-      `/accounts/${props.targetCode}/merge/${selectedSourceCode.value}`,
-      { dry_run: true },
-    );
-    preview.value = data.preview as MergePreview;
+    preview.value = await accountsApi.mergePreview(props.targetCode, selectedSourceCode.value);
     step.value = "preview";
   } catch (err) {
     const e = err as { response?: { data?: { error?: string } } };
@@ -229,16 +262,23 @@ async function loadPreview() {
 }
 
 async function executeMerge() {
-  if (!selectedSourceCode.value) return;
+  if (!selectedSourceCode.value || !preview.value || merging.value) return;
   merging.value = true;
   mergeError.value = "";
   try {
-    await api.post(`/accounts/${props.targetCode}/merge/${selectedSourceCode.value}`);
+    await accountsApi.merge(
+      props.targetCode,
+      selectedSourceCode.value,
+      preview.value.preview_token,
+      preview.value.target_version,
+      preview.value.source_version,
+    );
     emit("update:visible", false);
     emit("merged");
   } catch (err) {
-    const e = err as { response?: { data?: { error?: string } } };
-    mergeError.value = e.response?.data?.error ?? "Merge failed. Please try again.";
+    const e = err as { response?: { data?: { message?: string; error?: string } } };
+    mergeError.value =
+      e.response?.data?.message ?? e.response?.data?.error ?? "Merge failed. Please try again.";
   } finally {
     merging.value = false;
   }

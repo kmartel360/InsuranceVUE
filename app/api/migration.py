@@ -470,8 +470,8 @@ def policies_by_company():
             "line_of_business_name": lob_name,
             "start_date": p.start_date.isoformat() if p.start_date else None,
             "expiry_date": p.expiry_date.isoformat() if p.expiry_date else None,
-            "premium": float(p.premium) if p.premium else None,
-            "commission_rate": float(p.commission_rate) if p.commission_rate else None,
+            "premium": float(p.premium) if p.premium is not None else None,
+            "commission_rate": float(p.commission_rate) if p.commission_rate is not None else None,
             "commission_agreement_id": p.commission_agreement_id,
             "commission_agreement_label": current_ag.label if current_ag else None,
             "company_agreements": _get_company_agreements(ic_id) if ic_id else [],
@@ -1491,4 +1491,3 @@ def run_all():
         v == 0 for v in results["final_status"].values() if isinstance(v, int)
     )
     return jsonify(results)
-

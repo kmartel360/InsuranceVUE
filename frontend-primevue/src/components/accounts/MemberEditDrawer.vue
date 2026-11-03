@@ -100,6 +100,7 @@ import { membersApi, type AccountMember, type MemberRelationshipType } from "@/s
 const props = defineProps<{
   modelValue: boolean;
   customerCode: string;
+  accountVersion: number;
   customerType: string | null;
   allMembers?: AccountMember[];
   relationshipTypes: MemberRelationshipType[];
@@ -196,6 +197,7 @@ async function save() {
       last_name: isEntity.value ? null : form.value.last_name.trim() || null,
       dob: form.value.dob ? form.value.dob.toISOString().slice(0, 10) : null,
       is_primary: form.value.is_primary,
+      account_version: props.accountVersion,
     };
     const result = await membersApi.linkToAccount(props.customerCode, payload);
     visible.value = false;

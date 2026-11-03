@@ -107,6 +107,30 @@ def add_items(statement_id: int, items: List[dict]) -> List:
 # Auto-matching
 # ---------------------------------------------------------------------------
 
+def _lock_statement(statement_id):
+    from models import InsurerStatement
+    stmt = InsurerStatement.query.filter_by(id=statement_id).with_for_update().first()
+    if stmt is None:
+        raise ValueError(f'Statement {statement_id} not found')
+    db.session.refresh(stmt)
+    if stmt.reconciled_at is not None or stmt.status == 'reconciled':
+        raise ValueError('Cannot modify a closed statement')
+    return stmt
+
+
+def _lock_events(event_ids):
+    from models import PolicyTransaction, PolicyTerm
+    from app.services.policy.history_service import lock_term, lock_transaction
+    events = PolicyTransaction.query.filter(PolicyTransaction.id.in_(event_ids)).all()
+    terms = PolicyTerm.query.filter(
+        PolicyTerm.id.in_({event.policy_id for event in events}),
+    ).order_by(PolicyTerm.policy_id, PolicyTerm.id).all()
+    for term in terms:
+        lock_term(term)
+    for event in sorted(events, key=lambda row: row.id):
+        lock_transaction(event)
+
+
 def auto_match(statement_id: int) -> dict:
     """
     Attempt to automatically match unmatched statement items to PolicyTransaction
@@ -118,16 +142,21 @@ def auto_match(statement_id: int) -> dict:
     """
     from models import StatementItem, InsurerStatement, PolicyTerm, PolicyTransaction
 
-    stmt = InsurerStatement.query.get(statement_id)
-    if not stmt:
-        raise ValueError(f'Statement {statement_id} not found')
+    stmt = _lock_statement(statement_id)
+    # Lock all candidate chains before any item so multi-policy statements use
+    # the same chain -> transaction -> item ordering as manual edits/deletions.
+    candidates = PolicyTransaction.query.join(PolicyTerm).filter(
+        PolicyTerm.insurance_company_id == stmt.insurance_company_id,
+        PolicyTransaction.statement_month == stmt.statement_month,
+    ).all()
+    _lock_events([event.id for event in candidates])
 
     matched = unmatched = discrepancies = 0
 
     items = StatementItem.query.filter_by(
         statement_id=statement_id,
         match_status='unmatched',
-    ).all()
+    ).with_for_update().populate_existing().all()
 
     for item in items:
         # Find a policy by number
@@ -201,8 +230,9 @@ def manual_match_item(item_id: int, policy_event_id: int,
         raise ValueError(f'Statement item {item_id} not found')
     if not event:
         raise ValueError(f'Policy event {policy_event_id} not found')
-    if item.statement.status == 'reconciled':
-        raise ValueError('Cannot modify a reconciled statement')
+    _lock_statement(item.statement_id)
+    _lock_events([event.id, item.policy_event_id])
+    db.session.refresh(item, with_for_update=True)
 
     expected = (_to_decimal(event.premium) * _to_decimal(event.commission_rate)).quantize(
         Decimal('0.01'), rounding=ROUND_HALF_UP
@@ -228,8 +258,9 @@ def unmatch_item(item_id: int) -> 'StatementItem':
     item = StatementItem.query.get(item_id)
     if not item:
         raise ValueError(f'Statement item {item_id} not found')
-    if item.statement.status == 'reconciled':
-        raise ValueError('Cannot modify a reconciled statement')
+    _lock_statement(item.statement_id)
+    _lock_events([item.policy_event_id])
+    db.session.refresh(item, with_for_update=True)
 
     item.policy_id        = None
     item.policy_event_id  = None
@@ -262,13 +293,11 @@ def reconcile_statement(statement_id: int, user_id: int = None,
     """
     from models import InsurerStatement, StatementItem, BillingLedger
 
-    stmt = InsurerStatement.query.get(statement_id)
-    if not stmt:
-        raise ValueError(f'Statement {statement_id} not found')
-    if stmt.status == 'reconciled':
-        raise ValueError('Statement is already reconciled')
+    stmt = _lock_statement(statement_id)
 
     items = StatementItem.query.filter_by(statement_id=statement_id).all()
+    _lock_events([item.policy_event_id for item in items])
+    items = StatementItem.query.filter_by(statement_id=statement_id).with_for_update().populate_existing().all()
     unmatched_items = [i for i in items if i.match_status == 'unmatched']
 
     if unmatched_items and not allow_unmatched:

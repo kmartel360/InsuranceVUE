@@ -163,9 +163,17 @@ def update_structure(structure_id):
                 for f in pct_fields
             }
             total = sum(merged.values())
-            if abs(total - 100) > Decimal('0.01'):
-                return jsonify({'success': False, 'error': f'brokerage + branch + user percentages must sum to 100 (got {total}).'}), 422
+            if total != Decimal('100.00'):
+                return jsonify({'success': False, 'error': f'brokerage + branch + user percentages must sum exactly to 100 (got {total}).'}), 422
             data.update(merged)
+
+        effective_date = data.get('effective_date', structure.effective_date)
+        end_date = data.get('end_date', structure.end_date)
+        if effective_date and end_date and end_date < effective_date:
+            return jsonify({
+                'success': False,
+                'error': 'end_date must be on or after effective_date.',
+            }), 422
 
         for field, value in data.items():
             setattr(structure, field, value)

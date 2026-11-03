@@ -203,6 +203,8 @@ class CommercialCoverageStateService:
     def commit_change(coverage_id: int, after_state: dict, effective_date: date,
                        notes: str = None, requested_by: str = None,
                        generate_document: bool = True) -> "models.CommercialCoverageChangeLog":
+        from app.services.policy.history_service import lock_commercial_coverage
+        lock_commercial_coverage(db.session.get(models.CommercialPolicyCoverage, coverage_id))
         before_state = CommercialCoverageStateService.snapshot(coverage_id)
 
         CommercialCoverageStateService.apply_state(coverage_id, after_state)

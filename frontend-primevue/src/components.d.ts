@@ -51,6 +51,7 @@ declare module 'vue' {
     GlobalSearch: typeof import('./components/ui/GlobalSearch.vue')['default']
     GoogleContactLinkDialog: typeof import('./components/contacts/GoogleContactLinkDialog.vue')['default']
     GoogleContactSyncDialog: typeof import('./components/contacts/GoogleContactSyncDialog.vue')['default']
+    GoogleReauthDialog: typeof import('./components/GoogleReauthDialog.vue')['default']
     IconField: typeof import('primevue/iconfield')['default']
     ImportDocumentsDialog: typeof import('./components/documents/ImportDocumentsDialog.vue')['default']
     InputIcon: typeof import('primevue/inputicon')['default']
@@ -85,11 +86,11 @@ declare module 'vue' {
     Skeleton: typeof import('primevue/skeleton')['default']
     TabPanel: typeof import('primevue/tabpanel')['default']
     Tag: typeof import('primevue/tag')['default']
-    TemplateUploadDialog: typeof import('./components/templates/TemplateUploadDialog.vue')['default']
     TemplateWizardDialog: typeof import('./components/templates/TemplateWizardDialog.vue')['default']
     Textarea: typeof import('primevue/textarea')['default']
     UploadDocumentDialog: typeof import('./components/documents/UploadDocumentDialog.vue')['default']
     VehiclesSection: typeof import('./components/coverage/VehiclesSection.vue')['default']
     VueformSection: typeof import('./components/wizard/VueformSection.vue')['default']
+    XDatesTab: typeof import('./components/prospects/XDatesTab.vue')['default']
   }
 }

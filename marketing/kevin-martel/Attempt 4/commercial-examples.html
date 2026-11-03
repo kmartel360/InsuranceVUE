@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kevin Martel | Commercial Insurance | Attempt 4</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root { --blue: #009ddc; --charcoal: #37383c; --white: #fff; }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 28px; overflow-x: hidden; background: #e8eaec; font-family: "Barlow", sans-serif; }
+      .gallery { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 28px; }
+      .creative { width: 1080px; height: 1350px; overflow: hidden; position: relative; flex: 0 0 1080px; background: var(--white); color: var(--charcoal); transform-origin: top left; }
+      .masthead { height: 175px; padding: 30px 64px; display: flex; justify-content: space-between; align-items: center; gap: 24px; background: var(--white); }
+      .logo { display: block; width: 310px; height: auto; }
+      .broker { text-align: right; font-size: 23px; line-height: 1.4; }
+      .broker strong { display: block; color: var(--charcoal); font-size: 28px; font-weight: 700; }
+      .photo { position: absolute; top: 175px; left: 0; display: block; width: 100%; height: 645px; object-fit: cover; }
+      .photo.roof { object-position: center 54%; }
+      .photo.tools { object-position: center 50%; }
+      .photo.vehicle { object-position: center 52%; }
+      .photo.shop { object-position: center 52%; }
+      .panel { position: absolute; inset: auto 0 0; height: 530px; padding: 43px 64px 32px; border-top: 12px solid var(--blue); background: var(--charcoal); color: var(--white); }
+      h1 { margin: 0; padding-bottom: 12px; max-width: 930px; font-size: 73px; font-weight: 800; line-height: 1.2; }
+      .subhead { margin: 3px 0 23px; max-width: 900px; font-size: 30px; line-height: 1.35; font-weight: 400; }
+      .contact { min-height: 78px; padding: 13px 20px; display: flex; justify-content: space-between; align-items: center; gap: 20px; background: var(--blue); color: var(--white); }
+      .contact-label { font-size: 25px; font-weight: 600; }
+      .phone { flex: 0 0 auto; color: var(--white); font-size: 39px; font-weight: 700; text-decoration: none; }
+      .location { display: flex; justify-content: space-between; gap: 14px; margin: 16px 0 0; font-size: 23px; line-height: 1.4; }
+      .location span:last-child { text-align: right; }
+      .story { height: 1920px; }
+      .story .photo { height: 1100px; }
+      .story .panel { height: 645px; padding: 38px 64px 24px; }
+      .story h1 { max-width: 900px; font-size: 72px; }
+      .story .subhead { max-width: 900px; margin-top: 8px; margin-bottom: 24px; font-size: 31px; }
+      .story .contact { min-height: 88px; padding: 15px 22px; }
+      .story .contact-label { font-size: 27px; }
+      .story .phone { font-size: 42px; }
+      .story .location { margin-top: 18px; font-size: 24px; }
+      @media (max-width: 1120px) { body { padding: 0; } .gallery { display: block; } }
+      @media print {
+        @page { size: 1080px 1350px; margin: 0; }
+        body { padding: 0; background: var(--white); }
+        .gallery { display: block; }
+        .creative { break-after: page; transform: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="gallery">
+      <article class="creative" id="roofing-post" aria-label="Roofing contractor business insurance review">
+        <header class="masthead"><img class="logo" src="../assets/all-risks-logo.png" alt="All-Risks Insurance Brokers Limited" /><div class="broker"><strong>Kevin Martel</strong>Insurance Broker · Milton</div></header>
+        <img class="photo roof" src="../assets/commercial-roofers.jpg" alt="Roofing crew working on a residential roof with fall-protection harnesses" />
+        <section class="panel"><h1>ROOFING WORK<br />CHANGES JOB TO JOB.</h1><p class="subhead">Have your operations or job mix changed? Let’s review what to discuss about your business insurance.</p><div class="contact"><span class="contact-label">Talk commercial insurance</span><a class="phone" href="tel:+19056369534">905-636-9534</a></div><p class="location"><span>Kevin Martel · Milton</span><span>GTA + Kitchener-Waterloo</span></p></section>
+      </article>
+
+      <article class="creative" id="tools-post" aria-label="Contractor tools and equipment insurance question">
+        <header class="masthead"><img class="logo" src="../assets/all-risks-logo.png" alt="All-Risks Insurance Brokers Limited" /><div class="broker"><strong>Kevin Martel</strong>Insurance Broker · Milton</div></header>
+        <img class="photo tools" src="../assets/commercial-tools.jpg" alt="Power drill and tools on a workbench" />
+        <section class="panel"><h1>TOOLS ON SITE.<br />TOOLS IN THE VAN.</h1><p class="subhead">Ask how tools and equipment are treated under your policy, including where they’re used and stored.</p><div class="contact"><span class="contact-label">Talk commercial insurance</span><a class="phone" href="tel:+19056369534">905-636-9534</a></div><p class="location"><span>Kevin Martel · Milton</span><span>GTA + Kitchener-Waterloo</span></p></section>
+      </article>
+
+      <article class="creative" id="vehicle-post" aria-label="Business-use vehicle insurance review">
+        <header class="masthead"><img class="logo" src="../assets/all-risks-logo.png" alt="All-Risks Insurance Brokers Limited" /><div class="broker"><strong>Kevin Martel</strong>Insurance Broker · Milton</div></header>
+        <img class="photo vehicle" src="../assets/commercial-vehicle.jpg" alt="A small work truck travelling through an urban street" />
+        <section class="panel"><h1>USE A VEHICLE<br />FOR WORK?</h1><p class="subhead">How a vehicle is used and who drives it are worth discussing when reviewing business auto needs.</p><div class="contact"><span class="contact-label">Talk commercial insurance</span><a class="phone" href="tel:+19056369534">905-636-9534</a></div><p class="location"><span>Kevin Martel · Milton</span><span>GTA + Kitchener-Waterloo</span></p></section>
+      </article>
+
+      <article class="creative" id="small-business-post" aria-label="Small-business insurance conversation">
+        <header class="masthead"><img class="logo" src="../assets/all-risks-logo.png" alt="All-Risks Insurance Brokers Limited" /><div class="broker"><strong>Kevin Martel</strong>Insurance Broker · Milton</div></header>
+        <img class="photo shop" src="../assets/small-business-owner.jpg" alt="Shopkeeper helping a customer at a counter" />
+        <section class="panel"><h1>BUSINESS<br />GROWING?</h1><p class="subhead">A new location, more staff, or new equipment can be a good time to review your business insurance details.</p><div class="contact"><span class="contact-label">Talk commercial insurance</span><a class="phone" href="tel:+19056369534">905-636-9534</a></div><p class="location"><span>Kevin Martel · Milton</span><span>GTA + Kitchener-Waterloo</span></p></section>
+      </article>
+
+      <article class="creative story" id="commercial-story" aria-label="Commercial insurance story post">
+        <header class="masthead"><img class="logo" src="../assets/all-risks-logo.png" alt="All-Risks Insurance Brokers Limited" /><div class="broker"><strong>Kevin Martel</strong>Insurance Broker · Milton</div></header>
+        <img class="photo roof" src="../assets/commercial-roofers.jpg" alt="Roofing crew working on a residential roof with fall-protection harnesses" />
+        <section class="panel"><h1>ON THE JOB.<br />READY FOR WHAT’S NEXT?</h1><p class="subhead">Let’s talk through your work and the business insurance questions on your mind.</p><div class="contact"><span class="contact-label">Call Kevin</span><a class="phone" href="tel:+19056369534">905-636-9534</a></div><p class="location"><span>Commercial insurance</span><span>Milton · GTA · Kitchener-Waterloo</span></p></section>
+      </article>
+    </main>
+    <script>
+      function fitCreatives() {
+        const scale = Math.min(1, innerWidth / 1080);
+        document.querySelectorAll('.creative').forEach((creative) => {
+          creative.style.transform = `scale(${scale})`;
+          creative.style.marginBottom = innerWidth <= 1120 ? `${-creative.offsetHeight + creative.offsetHeight * scale}px` : '0';
+        });
+      }
+      fitCreatives();
+      addEventListener('resize', fitCreatives);
+    </script>
+  </body>
+</html>

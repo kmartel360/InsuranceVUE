@@ -869,6 +869,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
 import { useToast } from "primevue/usetoast";
+import { isGoogleReauthError } from "@/utils/googleReauth";
 import ProgressSpinner from "primevue/progressspinner";
 import Divider from "primevue/divider";
 import Avatar from "primevue/avatar";
@@ -1265,23 +1266,15 @@ async function linkAndSync(target: "app" | "google" | "both") {
     emit("linked", syncResult.data.data.contact);
     close();
   } catch (err: unknown) {
+    if (isGoogleReauthError(err)) return;
     const errData = (err as { response?: { data?: { error?: string; message?: string } } })
       ?.response?.data;
-    if (errData?.error === "INSUFFICIENT_SCOPE" || errData?.error === "REAUTH_REQUIRED") {
-      toast.add({
-        severity: "warn",
-        summary: "Google Re-authorization Required",
-        detail: "Please disconnect and reconnect your Google account to enable contact write-back.",
-        life: 8000,
-      });
-    } else {
-      toast.add({
-        severity: "error",
-        summary: "Error",
-        detail: errData?.message || "Failed to link/sync contact",
-        life: 4000,
-      });
-    }
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: errData?.message || "Failed to link/sync contact",
+      life: 4000,
+    });
   } finally {
     saving.value = false;
   }

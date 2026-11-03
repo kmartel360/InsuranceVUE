@@ -1,4 +1,5 @@
 import { showApiError } from "@/utils/globalErrorHandler";
+import { googleReauthVisible, isGoogleReauthError } from "@/utils/googleReauth";
 
 import axios, { type AxiosInstance, type AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { Capacitor } from "@capacitor/core";
@@ -100,7 +101,18 @@ type RetryConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 api.interceptors.response.use(
   (res) => res,
   async (error: AxiosError<{ error?: string; message?: string; errors?: unknown }>) => {
+    if (isGoogleReauthError(error)) {
+      googleReauthVisible.value = true;
+      return Promise.reject(error);
+    }
+
     if (error.response?.status === 409) {
+      const url = error.config?.url ?? "";
+      const data = error.response.data as Record<string, unknown> | undefined;
+      const detail =
+        (typeof data?.message === "string" && data.message) ||
+        "This record changed. Your unsaved form input is still open; reload and review the latest record before applying it again.";
+      showApiError(409, url, detail, error.response.data);
       return Promise.reject({ type: "VERSION_CONFLICT", ...error.response.data });
     }
 

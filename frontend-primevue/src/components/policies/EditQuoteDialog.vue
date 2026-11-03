@@ -144,6 +144,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from "vue";
 import { api } from "@/services/api";
+import { policiesApi, type PolicyUpdatePayload } from "@/services/policiesApi";
 import type { Policy } from "@/services/clientsApi";
 import Dialog from "primevue/dialog";
 import Select from "primevue/select";
@@ -380,19 +381,19 @@ async function submit() {
   loading.value = true;
   try {
     const f = form.value;
-    const payload: Record<string, any> = {
+    const payload: PolicyUpdatePayload = {
+      version: props.quote.version,
       policy_number: f.policy_number.trim(),
       billing_type: f.billing_type,
       insurance_company_id: f.insurance_company_id,
       line_of_business_id: f.line_of_business_id,
       start_date: f.start_date,
       expiry_date: f.expiry_date,
-      premium: f.premium ?? 0,
+      premium: f.premium,
+      commission_agreement_id: f.commission_agreement_id,
     };
-    if (f.commission_agreement_id != null)
-      payload.commission_agreement_id = f.commission_agreement_id;
 
-    await api.put(`/policies/${props.quote.id}`, payload);
+    await policiesApi.update(props.quote.id, payload);
     emit("success");
     close();
   } catch (err: unknown) {

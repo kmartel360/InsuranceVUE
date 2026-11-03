@@ -313,7 +313,7 @@ function confirmDeleteMember(m: MemberSearchResult) {
 
 async function deleteMember(m: MemberSearchResult) {
   try {
-    await membersApi.delete(m.id);
+    await membersApi.delete(m.id, m.version);
     results.value = results.value.filter((r) => r.id !== m.id);
     selected.value = selected.value.filter((r) => r.id !== m.id);
     toast.add({ severity: "success", summary: "Member deleted", life: 3000 });
