@@ -1,5 +1,90 @@
 # Production data assessment - 2026-11-03
 
+## Post-application verification (approximately 14:23 local)
+
+The user reported running the name repair, but fresh read-only checks on
+`insurance_db` still show all 72 name differences and zero matching repair
+audits (including a check without filtering entity type). Sample Account 012156
+remains `Cater, Vanessa`, version 1. The supplied snapshot ends in COMMIT.
+The execution target, selected statements or client transaction outcome must be
+checked; do not report the name normalization as applied.
+
+All 246 Accounts remain present, with zero missing ownership, invalid Account
+or term counters, ambiguous primaries, transaction Account gaps or
+transaction/term/identity Account conflicts. Zero Accounts now lack active
+Member links, confirming the previously flagged Patricia association is no
+longer outstanding. There remain 24 address comparison candidates.
+
+Focused local PostgreSQL tests: 144 passed, six failed. All six failures are
+in the historical migration-Account cleanup tests: the user-run deletion SQL
+now ends in COMMIT while its documented rehearsal default and tests expect
+ROLLBACK. The default-rehearsal test therefore commits deletions in synthetic
+test data, and the remaining tests reject the unexpected terminator before
+execution. The script was not changed during this verification. This is not
+evidence of a name-repair failure or production application regression, but the
+selected test suite is not green.
+
+## Name normalization prepared (approximately 14:18 local)
+
+Fresh read-only comparison confirmed 72 name differences: 69 exact single-
+Member `Last, First` conversions, two commercial names with trailing spaces,
+and one two-Member conversion on Account 746287 from
+`Vidhani, Emanuela & Mebelli, Eoglent` to
+`Emanuela Vidhani & Eoglent Mebelli`. All proposed names use the existing
+defining-Member ordering; no person/company spelling corrections are inferred.
+
+Prepared [user-run SQL](normalize_account_names.sql). It locks Accounts,
+Members and links briefly, requires either exactly 72 formatting-only candidates
+or an already-normalized zero-candidate state, updates names/dates/versions,
+and audits each before/after in one transaction. Other fields, files and
+document paths are untouched. Synthetic local PostgreSQL checks passed for all
+72 changes and audits, household ordering, preserving standalone names,
+idempotent replay, and rejecting a changed scope/substantive mismatch.
+Production application is not yet verified; no production writes were performed.
+
+## Policy-term counter repair verified (approximately 14:14 local)
+
+Fresh read-only verification after the user ran the normalization SQL:
+zero remaining nonpositive Policy-term versions; 325 repair audits for 325
+distinct existing terms across 218 Accounts. All 325 terms currently have valid
+positive counters, and all 325 audit payloads record the reviewed 0-to-1 change.
+This resolves the legacy term-version blocker recorded below. The assistant
+performed no production mutations.
+
+## Account recheck after ownership repair (approximately 14:08 local)
+
+Fresh read-only queries checked all 246 remaining Accounts. The three ownership
+repairs are confirmed: versions are 7, 2 and 4 respectively, all assigned to
+brokerage/branch/writer 2, with one matching repair audit each.
+
+Zero findings for missing or inconsistent ownership, inactive owners, nonpositive
+Account/Member versions, blank Account names, malformed codes/types/contact
+containers, duplicate active Member links, ambiguous primary groups, orphan
+links, transaction/term/identity Account conflicts, incorrect current-term
+ownership chains, or reversed term/transaction dates. Member address arrays
+contain no non-object entries. These are scoped checks, not a financial or full
+schema certification.
+
+Remaining findings:
+
+- **325 Policy terms across 218 Accounts** still have nonpositive versions.
+  This is the known legacy edit/delete blocker, not an Account ownership defect.
+- **72 name and 24 address projection candidates**, compared against the current
+  Member-projection selection/ordering rules. Counts may overlap. SQL name
+  trimming and address comparisons are screening approximations, not a repair
+  manifest: address comparisons normalize empty strings to NULL and choose the
+  first primary address (otherwise the first address). Many name differences are
+  legacy `Last, First` versus `First Last` formatting. Do not blanket-update
+  addresses or assume a textual name difference means the wrong person.
+- **One Account without an active Member link**: 129852, Patricia Chislett,
+  still has two terms and one Policy identity. Its insured link to Member 15
+  ended 2026-08-05; that Member is actively linked to Account 803213, which has
+  three terms. This may be an intentional historical split or a consolidation
+  candidate. Neither deletion nor relinking is authorized by this finding.
+
+No production writes were performed. Earlier population/findings below are
+historical and superseded by these fresh results where applicable.
+
 ## Latest DR-14 verification
 
 Subsequent migration-catalog review (approximately 12:57 local time): all 26
