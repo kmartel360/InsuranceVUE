@@ -1,0 +1,135 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import PrimeVue from "primevue/config";
+import ConfirmationService from "primevue/confirmationservice";
+import Button from "primevue/button";
+import SocialContentPage from "./SocialContentPage.vue";
+
+const mocks = vi.hoisted(() => ({
+  listAssets: vi.fn(), listDrafts: vi.fn(), uploadAsset: vi.fn(), importStarterPack: vi.fn(),
+  deleteAsset: vi.fn(), createDraft: vi.fn(), updateDraft: vi.fn(), deleteDraft: vi.fn(),
+  markPublished: vi.fn(), toast: vi.fn(), confirm: vi.fn(),
+}));
+vi.mock("@/services/socialContentApi", () => ({
+  socialContentApi: {
+    listAssets: mocks.listAssets,
+    listDrafts: mocks.listDrafts,
+    uploadAsset: mocks.uploadAsset,
+    importStarterPack: mocks.importStarterPack,
+    deleteAsset: mocks.deleteAsset,
+    createDraft: mocks.createDraft,
+    updateDraft: mocks.updateDraft,
+    deleteDraft: mocks.deleteDraft,
+    markPublished: mocks.markPublished,
+  },
+  socialAssetUrl: (asset: { content_url: string }) => asset.content_url,
+}));
+vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
+vi.mock("primevue/useconfirm", () => ({ useConfirm: () => ({ require: mocks.confirm }) }));
+
+let wrapper: VueWrapper;
+const emptyPage = { data: [], total: 0, page: 1, pages: 0 };
+
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+const componentStubs = {
+  Tabs: { template: "<div><slot /></div>", props: ["value"] },
+  TabList: { template: "<div><slot /></div>" },
+  Tab: { template: "<button type='button'><slot /></button>", props: ["value"] },
+  TabPanels: { template: "<div><slot /></div>" },
+  TabPanel: { template: "<section><slot /></section>", props: ["value"] },
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  mocks.listAssets.mockResolvedValue(emptyPage);
+  mocks.listDrafts.mockResolvedValue(emptyPage);
+  mocks.importStarterPack.mockResolvedValue({ imported: 12, skipped: 0 });
+  mocks.uploadAsset.mockResolvedValue({ id: 2, original_filename: "asset.png" });
+  mocks.createDraft.mockResolvedValue({ id: 3 });
+  mocks.updateDraft.mockResolvedValue({ id: 3 });
+  mocks.deleteDraft.mockResolvedValue(undefined);
+  mocks.deleteAsset.mockResolvedValue(undefined);
+  mocks.markPublished.mockResolvedValue({ id: 3, status: "published" });
+  wrapper = mount(SocialContentPage, {
+    global: { plugins: [PrimeVue, ConfirmationService], stubs: componentStubs },
+  });
+});
+
+afterEach(() => {
+  wrapper?.unmount();
+  vi.unstubAllGlobals();
+});
+
+function button(label: string) {
+  return wrapper.findAllComponents(Button).find((component) => component.props("label") === label)!;
+}
+
+describe("Social Content workspace", () => {
+  it("loads private draft and asset lists and shows the useful empty state", async () => {
+    await flushPromises();
+    expect(mocks.listDrafts).toHaveBeenCalledOnce();
+    expect(mocks.listAssets).toHaveBeenCalledOnce();
+    expect(wrapper.text()).toContain("No posts in this view");
+    expect(wrapper.text()).toContain("Your asset library is empty");
+  });
+
+  it("creates a Facebook post draft without invoking publishing", async () => {
+    await flushPromises();
+    await button("New Post").trigger("click");
+    const title = document.body.querySelector<HTMLInputElement>("#social-post-title")!;
+    title.value = "Roofing operations review";
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+    const caption = document.body.querySelector<HTMLTextAreaElement>("#social-post-caption")!;
+    caption.value = "Questions about your business insurance?";
+    caption.dispatchEvent(new Event("input", { bubbles: true }));
+    await flushPromises();
+    await button("Save Draft").trigger("click");
+    await flushPromises();
+    expect(mocks.createDraft).toHaveBeenCalledWith(expect.objectContaining({
+      title: "Roofing operations review",
+      caption: "Questions about your business insurance?",
+      platforms: ["facebook"],
+      status: "draft",
+    }));
+    expect(mocks.markPublished).not.toHaveBeenCalled();
+  });
+
+  it("imports the Attempt 5 starter assets", async () => {
+    await flushPromises();
+    await button("Import Attempt 5").trigger("click");
+    await flushPromises();
+    expect(mocks.importStarterPack).toHaveBeenCalledOnce();
+    expect(mocks.listAssets).toHaveBeenCalledTimes(2);
+    expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ summary: "Attempt 5 assets imported" }));
+  });
+
+  it("uploads a selected image with its optional alt text", async () => {
+    await flushPromises();
+    await wrapper.find("#social-asset-alt").setValue("A roofing crew on a residential roof");
+    const input = wrapper.find('input[type="file"]');
+    const file = new File([new Uint8Array([1, 2, 3])], "roofing.png", { type: "image/png" });
+    Object.defineProperty(input.element, "files", { value: [file], configurable: true });
+    await input.trigger("change");
+    await flushPromises();
+    expect(mocks.uploadAsset).toHaveBeenCalledWith(file, "A roofing crew on a residential roof");
+    expect(mocks.listAssets).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers the asset library tab", async () => {
+    await flushPromises();
+    expect(wrapper.text()).toContain("Asset Library");
+  });
+});

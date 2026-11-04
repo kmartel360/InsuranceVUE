@@ -42,6 +42,10 @@ api_bp.register_blueprint(places_bp)
 from .account_members import member_bp
 api_bp.register_blueprint(member_bp)
 
+# Social content library and post drafts
+from .social_content import social_content_bp
+api_bp.register_blueprint(social_content_bp)
+
 # Renewals pipeline
 from .renewals import renewals_bp
 api_bp.register_blueprint(renewals_bp)

@@ -11,6 +11,34 @@ _STATEMENT_MONTH_PATTERN = r"^[0-9]{4}-(0[1-9]|1[0-2])$"
 _VALID_TX_TYPES = set(models.PolicyTransaction.TRANSACTION_TYPES)
 
 
+class SocialPostDraftInputSchema(Schema):
+    title = fields.String(required=True, validate=validate.Length(min=1, max=180))
+    caption = fields.String(load_default='', validate=validate.Length(max=5000))
+    platforms = fields.List(
+        fields.String(validate=validate.OneOf(['facebook', 'instagram'])),
+        required=True, validate=validate.Length(min=1, max=2),
+    )
+    asset_id = fields.Integer(allow_none=True, load_default=None)
+    status = fields.String(load_default='draft', validate=validate.OneOf(['draft', 'ready']))
+
+    @pre_load
+    def normalize_title(self, data, **kwargs):
+        if isinstance(data, dict) and isinstance(data.get('title'), str):
+            data = dict(data)
+            data['title'] = data['title'].strip()
+        return data
+
+    @validates_schema
+    def validate_platforms_unique(self, data, **kwargs):
+        platforms = data.get('platforms') or []
+        if len(platforms) != len(set(platforms)):
+            raise MarshmallowValidationError({'platforms': ['Platforms must not contain duplicates.']})
+
+
+class SocialPostPublishSchema(Schema):
+    published_url = fields.Url(allow_none=True, load_default=None, schemes=['http', 'https'])
+
+
 class PhoneEntrySchema(Schema):
     type = fields.String(required=True, validate=validate.Length(min=1, max=64))
     number = fields.String(required=True, validate=validate.Length(min=1, max=64))

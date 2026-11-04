@@ -114,6 +114,12 @@ const router = createRouter({
           meta: { title: "Renewals", icon: "pi-calendar" },
         },
         {
+          path: "social-content",
+          name: "social-content",
+          component: () => import("@/pages/social-content/SocialContentPage.vue"),
+          meta: { title: "Social Content", icon: "pi-images" },
+        },
+        {
           path: "email-templates",
           name: "email-templates",
           component: () => import("@/pages/email-templates/EmailTemplatesPage.vue"),

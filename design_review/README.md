@@ -22,6 +22,11 @@ impact, not observed production incidents.
 
 ### Start here
 
+For the new `development` business-rule discovery, start with the
+[development business contract](./development_business_contract.md).
+It distinguishes confirmed rules from proposals and unresolved decisions; the
+review below remains historical evidence, not approval of the new contract.
+
 1. [Detailed findings and acceptance criteria](./findings.md)
 2. [Current architecture, strengths, and recommended boundaries](./architecture.md)
 3. [Prioritized repair plan and business decisions](./roadmap.md)

@@ -1541,6 +1541,42 @@ class User(db.Model):
         self.password = value
 
 
+class SocialContentAsset(db.Model):
+    __tablename__ = "social_content_assets"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    original_filename = db.Column(db.String(255), nullable=False)
+    storage_key = db.Column(db.String(64), nullable=False, unique=True)
+    mime_type = db.Column(db.String(32), nullable=False)
+    size_bytes = db.Column(db.Integer, nullable=False)
+    width = db.Column(db.Integer, nullable=False)
+    height = db.Column(db.Integer, nullable=False)
+    alt_text = db.Column(db.String(500), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    user = db.relationship("User", foreign_keys=[user_id])
+
+
+class SocialPostDraft(db.Model):
+    __tablename__ = "social_post_drafts"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    asset_id = db.Column(db.Integer, db.ForeignKey("social_content_assets.id", ondelete="SET NULL"), nullable=True, index=True)
+    title = db.Column(db.String(180), nullable=False)
+    caption = db.Column(db.Text, nullable=False, default="")
+    platforms = db.Column(db.JSON, nullable=False, default=list)
+    status = db.Column(db.String(20), nullable=False, default="draft", index=True)
+    published_at = db.Column(db.DateTime, nullable=True)
+    published_url = db.Column(db.String(2048), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    user = db.relationship("User", foreign_keys=[user_id])
+    asset = db.relationship("SocialContentAsset", foreign_keys=[asset_id])
+
+
 class ClientDocument(db.Model):
     __tablename__ = "client_document"
 

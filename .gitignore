@@ -120,6 +120,7 @@ tests/*
 !tests/test_account_contact_repair.py
 !tests/test_migration_account_cleanup.py
 !tests/test_prospect_ownership.py
+!tests/test_social_content.py
 androidapp/
 backend-rust/target/
 
