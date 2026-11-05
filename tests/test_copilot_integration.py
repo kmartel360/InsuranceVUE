@@ -236,14 +236,14 @@ def test_campaign_copy_returns_editable_copy_without_saving_a_post(
     assert db.session.query(models.SocialPostDraft).filter_by(user_id=test_user.id).count() == 0
 
 
-def test_campaign_copy_deadline_returns_controlled_error(monkeypatch):
+def test_campaign_copy_deadline_returns_controlled_error(app, monkeypatch):
     async def timeout_immediately(coroutine, *, timeout):
         coroutine.close()
         assert timeout == 40
         raise TimeoutError
 
     monkeypatch.setattr(campaign_copy_service.asyncio, "wait_for", timeout_immediately)
-    with pytest.raises(github_oauth_service.CopilotIntegrationError, match="timed out"):
+    with app.app_context(), pytest.raises(github_oauth_service.CopilotIntegrationError, match="timed out"):
         campaign_copy_service.generate_campaign_copy(17, {
             "brief": "Review winter risks",
             "audience": "home",
@@ -252,7 +252,7 @@ def test_campaign_copy_deadline_returns_controlled_error(monkeypatch):
         })
 
 
-def test_campaign_copy_uses_isolated_tool_free_copilot_session(monkeypatch):
+def test_campaign_copy_uses_isolated_tool_free_copilot_session(app, monkeypatch):
     response = SimpleNamespace(
         data=SimpleNamespace(content='{"title":"Review your home risks","caption":"Talk with your broker."}')
     )
@@ -279,19 +279,31 @@ def test_campaign_copy_uses_isolated_tool_free_copilot_session(monkeypatch):
 
         async def create_session(self, **kwargs):
             captured["session"] = kwargs
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                captured["token"] = executor.submit(kwargs["github_token_provider"], {}).result()
             return FakeSession()
 
     fake_client = FakeClient()
     monkeypatch.setattr(campaign_copy_service, "CopilotClient", lambda **kwargs: captured.update(client=kwargs) or fake_client)
+    def provide_token(user_id, args):
+        from flask import current_app
+        assert current_app._get_current_object() is app
+        assert user_id == 17
+        return {"kind": "token", "accessToken": "test-only-token", "expiresIn": 3600}
 
-    generated = campaign_copy_service.generate_campaign_copy(17, {
-        "brief": "Invite homeowners to review winter risks",
-        "audience": "home",
-        "platforms": ["facebook"],
-        "tone": "professional",
-    })
+    monkeypatch.setattr(campaign_copy_service, "provide_github_token", provide_token)
+
+    with app.app_context():
+        generated = campaign_copy_service.generate_campaign_copy(17, {
+            "brief": "Invite homeowners to review winter risks",
+            "audience": "home",
+            "platforms": ["facebook"],
+            "tone": "professional",
+        })
 
     assert generated == {"title": "Review your home risks", "caption": "Talk with your broker."}
+    assert captured["token"]["accessToken"] == "test-only-token"
     assert captured["client"]["mode"] == "empty"
     assert captured["client"]["use_logged_in_user"] is False
     assert captured["session"]["available_tools"] == []

@@ -10,6 +10,7 @@ from typing import Any
 from uuid import uuid4
 
 from copilot import CopilotClient
+from flask import current_app
 
 from app.services.copilot.github_oauth_service import (
     CopilotIntegrationError,
@@ -39,6 +40,12 @@ Return only the requested structured fields. Do not include an explanation outsi
 
 
 def generate_campaign_copy(user_id: int, brief: dict[str, Any]) -> dict[str, str]:
+    app = current_app._get_current_object()
+
+    def token_provider(args):
+        with app.app_context():
+            return provide_github_token(user_id, args)
+
     prompt = "\n".join((
         "Create one editable social post draft from this brief.",
         f"Audience: {brief['audience']} insurance clients.",
@@ -60,7 +67,7 @@ def generate_campaign_copy(user_id: int, brief: dict[str, Any]) -> dict[str, str
                     async with await client.create_session(
                         model="auto",
                         session_id=f"campaign-{user_id}-{uuid4().hex}",
-                        github_token_provider=lambda args: provide_github_token(user_id, args),
+                        github_token_provider=token_provider,
                         available_tools=[],
                         system_message={"mode": "append", "content": _SYSTEM_MESSAGE},
                         enable_session_store=False,
@@ -77,6 +84,12 @@ def generate_campaign_copy(user_id: int, brief: dict[str, Any]) -> dict[str, str
             raise
         except asyncio.CancelledError:
             raise
+        except OSError as exc:
+            logger.warning(
+                "Copilot runtime OS failure (%s, errno=%s, path=%s)",
+                type(exc).__name__, exc.errno, exc.filename,
+            )
+            raise CopilotIntegrationError("Copilot runtime could not start. Contact your administrator.") from exc
         except Exception as exc:
             logger.warning("Copilot runtime request failed (%s)", type(exc).__name__)
             raise CopilotIntegrationError("Copilot could not generate campaign copy.") from exc
