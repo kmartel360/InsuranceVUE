@@ -82,6 +82,14 @@ The rewrite rollout is controlled separately from the existing policy workflow:
 - The first live slice is Auto new business, in the existing account Quotes tab.
   Legacy quote controls remain unchanged and continue writing only to legacy
   tables.
+- Rewrite Auto quote creation and editing open full-page workspaces in an app
+  tab, matching the existing Auto new-business layout: Policy Details, Vehicles,
+  Drivers, Coverages, and Review & Submit. Saving returns to the account Quotes
+  tab; review and issue remain explicit account-tab actions. The workspace reads
+  account/member data and writes only through `policyRewriteApi`, never the
+  legacy Auto API.
+- Frontend routes: `/accounts/:customerCode/policy-rewrite/auto-quotes/new`
+  and `/accounts/:customerCode/policy-rewrite/auto-quotes/:quoteId/edit`.
 - Rewrite Auto quote create/edit/review/issue requests are account-scoped and
   version-checked. New quotes require an explicit eligible insurer NBS
   agreement plus exactly one applicable NBS brokerage/branch agreement and

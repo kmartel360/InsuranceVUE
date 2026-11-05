@@ -8,7 +8,7 @@ import SocialContentPage from "./SocialContentPage.vue";
 const mocks = vi.hoisted(() => ({
   listAssets: vi.fn(), listDrafts: vi.fn(), uploadAsset: vi.fn(), importStarterPack: vi.fn(),
   deleteAsset: vi.fn(), createDraft: vi.fn(), updateDraft: vi.fn(), deleteDraft: vi.fn(),
-  markPublished: vi.fn(), toast: vi.fn(), confirm: vi.fn(),
+  markPublished: vi.fn(), generateCampaignCopy: vi.fn(), toast: vi.fn(), confirm: vi.fn(),
 }));
 vi.mock("@/services/socialContentApi", () => ({
   socialContentApi: {
@@ -21,6 +21,7 @@ vi.mock("@/services/socialContentApi", () => ({
     updateDraft: mocks.updateDraft,
     deleteDraft: mocks.deleteDraft,
     markPublished: mocks.markPublished,
+    generateCampaignCopy: mocks.generateCampaignCopy,
   },
   socialAssetUrl: (asset: { content_url: string }) => asset.content_url,
 }));
@@ -63,6 +64,10 @@ beforeEach(() => {
   mocks.deleteDraft.mockResolvedValue(undefined);
   mocks.deleteAsset.mockResolvedValue(undefined);
   mocks.markPublished.mockResolvedValue({ id: 3, status: "published" });
+  mocks.generateCampaignCopy.mockResolvedValue({
+    title: "Protect your home before winter",
+    caption: "Talk with your broker about preparing your home coverage for winter.",
+  });
   wrapper = mount(SocialContentPage, {
     global: { plugins: [PrimeVue, ConfirmationService], stubs: componentStubs },
   });
@@ -105,6 +110,30 @@ describe("Social Content workspace", () => {
       status: "draft",
     }));
     expect(mocks.markPublished).not.toHaveBeenCalled();
+  });
+
+  it("uses Copilot to fill editable post fields without saving automatically", async () => {
+    await flushPromises();
+    await button("New Post").trigger("click");
+    await button("Draft with Copilot").trigger("click");
+    const brief = document.body.querySelector<HTMLTextAreaElement>("#copilot-campaign-brief")!;
+    brief.value = "Encourage homeowners to review seasonal risks";
+    brief.dispatchEvent(new Event("input", { bubbles: true }));
+    await flushPromises();
+    await button("Generate Draft").trigger("click");
+    await flushPromises();
+
+    expect(mocks.generateCampaignCopy).toHaveBeenCalledWith({
+      brief: "Encourage homeowners to review seasonal risks",
+      audience: "home",
+      platforms: ["facebook"],
+      tone: "professional",
+    });
+    expect(document.body.querySelector<HTMLInputElement>("#social-post-title")?.value)
+      .toBe("Protect your home before winter");
+    expect(document.body.querySelector<HTMLTextAreaElement>("#social-post-caption")?.value)
+      .toBe("Talk with your broker about preparing your home coverage for winter.");
+    expect(mocks.createDraft).not.toHaveBeenCalled();
   });
 
   it("imports the Attempt 5 starter assets", async () => {

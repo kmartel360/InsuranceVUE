@@ -1207,8 +1207,9 @@ onMounted(() => {
                 </div>
 
                 <p class="m-0 mt-3 text-xs text-surface-500">
-                  Copilot usage is billed to your GitHub plan. Disconnecting removes the encrypted
-                  credentials from InsureManager. AI content generation is not enabled yet.
+                  Copilot usage is billed to your GitHub plan. Generated posts stay editable until
+                  you save them; nothing is published automatically. Disconnecting removes the
+                  encrypted credentials from InsureManager.
                 </p>
               </template>
             </Card>

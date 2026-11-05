@@ -39,6 +39,36 @@ class SocialPostPublishSchema(Schema):
     published_url = fields.Url(allow_none=True, load_default=None, schemes=['http', 'https'])
 
 
+class CopilotCampaignBriefSchema(Schema):
+    brief = fields.String(required=True, validate=validate.Length(min=4, max=500))
+    audience = fields.String(
+        required=True,
+        validate=validate.OneOf(['home', 'auto', 'commercial', 'general']),
+    )
+    platforms = fields.List(
+        fields.String(validate=validate.OneOf(['facebook', 'instagram'])),
+        required=True,
+        validate=validate.Length(min=1, max=2),
+    )
+    tone = fields.String(
+        load_default='professional',
+        validate=validate.OneOf(['professional', 'friendly', 'educational']),
+    )
+
+    @pre_load
+    def normalize_brief(self, data, **kwargs):
+        if isinstance(data, dict) and isinstance(data.get('brief'), str):
+            data = dict(data)
+            data['brief'] = data['brief'].strip()
+        return data
+
+    @validates_schema
+    def validate_platforms_unique(self, data, **kwargs):
+        platforms = data.get('platforms') or []
+        if len(platforms) != len(set(platforms)):
+            raise MarshmallowValidationError({'platforms': ['Platforms must not contain duplicates.']})
+
+
 class PhoneEntrySchema(Schema):
     type = fields.String(required=True, validate=validate.Length(min=1, max=64))
     number = fields.String(required=True, validate=validate.Length(min=1, max=64))

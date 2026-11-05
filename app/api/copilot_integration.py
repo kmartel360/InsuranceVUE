@@ -9,6 +9,8 @@ from flask import Blueprint, current_app, g, jsonify, redirect, request
 from sqlalchemy import update
 
 from app.extensions import db
+from app.api.schemas import CopilotCampaignBriefSchema
+from app.services.copilot import campaign_copy_service
 from app.services.copilot import github_oauth_service as github_oauth
 from app.utils.audit import create_audit_log
 import models
@@ -47,6 +49,45 @@ def connect_url():
         return jsonify({"error": "GitHub Copilot integration is not configured."}), 503
     state = github_oauth.make_state_token(user.id)
     return jsonify({"auth_url": github_oauth.build_authorization_url(state)})
+
+
+@copilot_integration_bp.post("/campaign-copy")
+def campaign_copy():
+    user = getattr(g, "current_user", None)
+    if not user:
+        return jsonify({"error": "Authentication required"}), 401
+    if not user.github_copilot_access_token:
+        return jsonify({"error": "Connect your GitHub Copilot account to continue."}), 409
+
+    from marshmallow import ValidationError
+
+    try:
+        brief = CopilotCampaignBriefSchema().load(request.get_json(silent=True) or {})
+    except ValidationError as err:
+        return jsonify({"error": "Validation failed", "details": err.messages}), 422
+
+    try:
+        generated = campaign_copy_service.generate_campaign_copy(user.id, brief)
+    except github_oauth.CopilotIntegrationError as exc:
+        message = str(exc)
+        status_code = 409 if message.startswith(("Connect", "Reconnect")) else 502
+        return jsonify({"error": "Copilot request failed", "message": message}), status_code
+    except Exception as exc:
+        logger.warning("Copilot campaign generation failed for user %s (%s)", user.id, type(exc).__name__)
+        return jsonify({
+            "error": "Copilot request failed",
+            "message": "Copilot could not generate campaign copy. Please try again.",
+        }), 502
+
+    create_audit_log(
+        db,
+        operation="generate",
+        entity_type="copilot_campaign_copy",
+        entity_id=user.id,
+        note=f"Generated campaign copy for {brief['audience']} audience on {', '.join(brief['platforms'])}.",
+    )
+    db.session.commit()
+    return jsonify({"success": True, "data": generated})
 
 
 @copilot_integration_bp.get("/callback")

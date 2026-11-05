@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onActivated, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { type Policy, type Client, type AccountMember } from "@/services/clientsApi";
@@ -12,7 +12,6 @@ import { useTabStore } from "@/stores/tabs";
 import { formatDate, formatCurrency } from "@/utils/formatters";
 import { autoApi } from "@/services/autoPolicyApi";
 import { homeApi } from "@/services/homePolicyApi";
-import PolicyRewriteAutoQuoteDialog from "@/components/policies/PolicyRewriteAutoQuoteDialog.vue";
 import {
   policyRewriteApi,
   type PolicyRewriteQuote,
@@ -42,8 +41,6 @@ const generateDocPolicyId = ref<number | null>(null);
 const rewriteQuotes = ref<PolicyRewriteQuote[]>([]);
 const rewriteLoading = ref(false);
 const rewriteLoadError = ref("");
-const showRewriteDialog = ref(false);
-const editingRewriteQuote = ref<PolicyRewriteQuote | null>(null);
 const rewriteActionId = ref<number | null>(null);
 const showRewriteQuotes = computed(
   () => Boolean(props.client?.policy_rewrite_enabled || rewriteQuotes.value.length),
@@ -64,13 +61,21 @@ async function loadRewriteQuotes() {
 }
 
 function openNewRewriteQuote() {
-  editingRewriteQuote.value = null;
-  showRewriteDialog.value = true;
+  tabStore.pendingNewTab = true;
+  router.push({
+    name: "policy-rewrite-auto-quote-new",
+    params: { customerCode: props.customerCode },
+    query: { returnTo: router.currentRoute.value.fullPath },
+  });
 }
 
 function openEditRewriteQuote(quote: PolicyRewriteQuote) {
-  editingRewriteQuote.value = quote;
-  showRewriteDialog.value = true;
+  tabStore.pendingNewTab = true;
+  router.push({
+    name: "policy-rewrite-auto-quote-edit",
+    params: { customerCode: props.customerCode, quoteId: quote.id },
+    query: { returnTo: router.currentRoute.value.fullPath },
+  });
 }
 
 async function reviewRewriteQuote(quote: PolicyRewriteQuote) {
@@ -126,6 +131,15 @@ watch(
   () => void loadRewriteQuotes(),
   { immediate: true },
 );
+
+let firstActivation = true;
+onActivated(() => {
+  if (firstActivation) {
+    firstActivation = false;
+    return;
+  }
+  void loadRewriteQuotes();
+});
 
 function onCoverageV2(q: Policy) {
   tabStore.pendingNewTab = true;
@@ -547,13 +561,6 @@ async function onDeleteQuote() {
       :client="client"
       v-bind="accountMembers ? { members: accountMembers } : {}"
       @success="emit('reload')"
-    />
-    <PolicyRewriteAutoQuoteDialog
-      v-model:visible="showRewriteDialog"
-      :customer-code="customerCode"
-      :members="accountMembers ?? []"
-      :quote="editingRewriteQuote"
-      @saved="loadRewriteQuotes"
     />
     <EditQuoteDialog
       v-if="editingQuote"

@@ -35,6 +35,18 @@ export interface SocialContentPage<T> {
   pages: number;
 }
 
+export interface CopilotCampaignBrief {
+  brief: string;
+  audience: "home" | "auto" | "commercial" | "general";
+  platforms: SocialPlatform[];
+  tone: "professional" | "friendly" | "educational";
+}
+
+export interface CopilotCampaignCopy {
+  title: string;
+  caption: string;
+}
+
 function unwrap<T>(response: { data: { data: T } }): T {
   return response.data.data;
 }
@@ -117,6 +129,12 @@ export const socialContentApi = {
         `/social-content/drafts/${id}/mark-published`,
         { published_url: publishedUrl || null },
       )
+      .then(unwrap);
+  },
+
+  generateCampaignCopy(brief: CopilotCampaignBrief): Promise<CopilotCampaignCopy> {
+    return api
+      .post<{ success: boolean; data: CopilotCampaignCopy }>("/copilot/github/campaign-copy", brief)
       .then(unwrap);
   },
 };

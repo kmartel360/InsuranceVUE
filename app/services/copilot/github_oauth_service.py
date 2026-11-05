@@ -11,6 +11,9 @@ import requests
 from cryptography.fernet import Fernet, InvalidToken
 from flask import current_app
 
+from app.extensions import db
+import models
+
 
 class CopilotIntegrationError(Exception):
     """Raised when GitHub linking is unavailable or its credentials are invalid."""
@@ -96,6 +99,61 @@ def exchange_code(code: str) -> dict:
     if not data.get("access_token") or data.get("error"):
         raise CopilotIntegrationError("GitHub did not return an access token.")
     return data
+
+
+def refresh_access_token(refresh_token: str) -> dict:
+    response = requests.post(
+        "https://github.com/login/oauth/access_token",
+        headers={"Accept": "application/json"},
+        json={
+            "client_id": current_app.config["GITHUB_COPILOT_CLIENT_ID"],
+            "client_secret": current_app.config["GITHUB_COPILOT_CLIENT_SECRET"],
+            "grant_type": "refresh_token",
+            "refresh_token": refresh_token,
+        },
+        timeout=(5, 15),
+    )
+    response.raise_for_status()
+    data = response.json()
+    if not data.get("access_token") or data.get("error"):
+        raise CopilotIntegrationError("GitHub could not refresh the Copilot connection.")
+    return data
+
+
+def provide_github_token(user_id: int, _args) -> dict:
+    """Return a valid token to the SDK, refreshing and re-encrypting when needed."""
+    user = db.session.get(models.User, user_id)
+    if not user or not user.active or not user.github_copilot_access_token:
+        raise CopilotIntegrationError("Connect your GitHub Copilot account to continue.")
+
+    access_token = decrypt_token(user.github_copilot_access_token)
+    expiry = user.github_copilot_access_token_expires_at
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    refresh_soon = expiry is not None and expiry <= now + timedelta(minutes=5)
+    if refresh_soon:
+        refresh_token = decrypt_token(user.github_copilot_refresh_token)
+        if not refresh_token:
+            raise CopilotIntegrationError("Reconnect your GitHub Copilot account to continue.")
+        refreshed = refresh_access_token(refresh_token)
+        access_token = refreshed["access_token"]
+        user.github_copilot_access_token = encrypt_token(access_token)
+        if refreshed.get("refresh_token"):
+            user.github_copilot_refresh_token = encrypt_token(refreshed["refresh_token"])
+        user.github_copilot_access_token_expires_at = expires_at(refreshed, "expires_in")
+        user.github_copilot_refresh_token_expires_at = expires_at(
+            refreshed, "refresh_token_expires_in"
+        ) or user.github_copilot_refresh_token_expires_at
+        db.session.commit()
+        expiry = user.github_copilot_access_token_expires_at
+
+    seconds_remaining = int((expiry - now).total_seconds()) if expiry else 8 * 60 * 60
+    if seconds_remaining <= 0:
+        raise CopilotIntegrationError("Reconnect your GitHub Copilot account to continue.")
+    return {
+        "kind": "token",
+        "accessToken": access_token,
+        "expiresIn": seconds_remaining,
+    }
 
 
 def get_github_user(access_token: str) -> dict:

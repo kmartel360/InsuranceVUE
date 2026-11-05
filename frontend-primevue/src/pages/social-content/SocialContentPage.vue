@@ -179,6 +179,64 @@
     </Dialog>
 
     <Dialog v-model:visible="editorVisible" :header="editingId ? 'Edit Post Draft' : 'New Post Draft'" :style="{ width: 'min(96vw, 760px)' }" modal>
+      <div class="mb-4">
+        <Button
+          :label="copilotBriefOpen ? 'Close Copilot brief' : 'Draft with Copilot'"
+          :icon="copilotBriefOpen ? 'pi pi-times' : 'pi pi-sparkles'"
+          severity="secondary"
+          outlined
+          :disabled="Boolean(editingId)"
+          @click="copilotBriefOpen = !copilotBriefOpen"
+        />
+        <div v-if="copilotBriefOpen" class="mt-3 rounded border border-surface-200 bg-surface-50 p-3">
+          <div class="grid gap-3 md:grid-cols-2">
+            <div class="md:col-span-2">
+              <label for="copilot-campaign-brief" class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">Campaign brief</label>
+              <Textarea
+                id="copilot-campaign-brief"
+                v-model="copilotBrief"
+                class="w-full"
+                rows="3"
+                maxlength="500"
+                placeholder="What should this post encourage people to consider?"
+              />
+              <p class="m-0 mt-1 text-xs text-surface-500">Do not include customer names or private account details.</p>
+            </div>
+            <div>
+              <label for="copilot-campaign-audience" class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">Audience</label>
+              <Select
+                id="copilot-campaign-audience"
+                v-model="copilotAudience"
+                :options="copilotAudienceOptions"
+                option-label="label"
+                option-value="value"
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label for="copilot-campaign-tone" class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">Tone</label>
+              <Select
+                id="copilot-campaign-tone"
+                v-model="copilotTone"
+                :options="copilotToneOptions"
+                option-label="label"
+                option-value="value"
+                class="w-full"
+              />
+            </div>
+          </div>
+          <Message v-if="copilotError" class="mt-3" severity="error" :closable="false">{{ copilotError }}</Message>
+          <div class="mt-3 flex justify-end">
+            <Button
+              label="Generate Draft"
+              icon="pi pi-sparkles"
+              :loading="copilotGenerating"
+              :disabled="copilotBrief.trim().length < 4 || form.platforms.length === 0"
+              @click="generateWithCopilot"
+            />
+          </div>
+        </div>
+      </div>
       <div class="grid gap-5 pt-2 md:grid-cols-[minmax(0,1fr)_220px]">
         <div class="flex flex-col gap-4">
           <div>
@@ -293,6 +351,23 @@ const workflowOptions = [
 const form = reactive<{ title: string; caption: string; platforms: SocialPlatform[]; asset_id: number | null; status: "draft" | "ready" }>({
   title: "", caption: "", platforms: ["facebook"], asset_id: null, status: "draft",
 });
+const copilotBriefOpen = ref(false);
+const copilotBrief = ref("");
+const copilotAudience = ref<"home" | "auto" | "commercial" | "general">("home");
+const copilotTone = ref<"professional" | "friendly" | "educational">("professional");
+const copilotGenerating = ref(false);
+const copilotError = ref("");
+const copilotAudienceOptions = [
+  { label: "Home insurance", value: "home" },
+  { label: "Auto insurance", value: "auto" },
+  { label: "Commercial insurance", value: "commercial" },
+  { label: "General", value: "general" },
+];
+const copilotToneOptions = [
+  { label: "Professional", value: "professional" },
+  { label: "Friendly", value: "friendly" },
+  { label: "Educational", value: "educational" },
+];
 const selectedAsset = computed(() => assets.value.find((asset) => asset.id === form.asset_id) ?? null);
 
 function apiMessage(error: unknown, fallback: string): string {
@@ -328,6 +403,26 @@ function resetForm() {
   Object.assign(form, { title: "", caption: "", platforms: ["facebook"], asset_id: null, status: "draft" });
 }
 function openCreate() { resetForm(); editorVisible.value = true; }
+async function generateWithCopilot() {
+  copilotGenerating.value = true;
+  copilotError.value = "";
+  try {
+    const generated = await socialContentApi.generateCampaignCopy({
+      brief: copilotBrief.value.trim(),
+      audience: copilotAudience.value,
+      platforms: [...form.platforms],
+      tone: copilotTone.value,
+    });
+    form.title = generated.title;
+    form.caption = generated.caption;
+    copilotBriefOpen.value = false;
+    toast.add({ severity: "success", summary: "Draft generated", detail: "Review the copy before saving.", life: 3500 });
+  } catch (error) {
+    copilotError.value = apiMessage(error, "Could not generate copy. Check your Copilot connection and try again.");
+  } finally {
+    copilotGenerating.value = false;
+  }
+}
 function openEdit(draft: SocialPostDraft) {
   editingId.value = draft.id;
   Object.assign(form, { title: draft.title, caption: draft.caption, platforms: [...draft.platforms], asset_id: draft.asset?.id ?? null, status: draft.status === "published" ? "draft" : draft.status });

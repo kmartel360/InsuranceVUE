@@ -1,7 +1,10 @@
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
 
 from cryptography.fernet import Fernet
 
+from app.services.copilot import campaign_copy_service
 from app.services.copilot import github_oauth_service
 import models
 
@@ -19,6 +22,28 @@ def configure_copilot(app, monkeypatch):
         "COPILOT_TOKEN_ENCRYPTION_KEY",
         Fernet.generate_key().decode("ascii"),
     )
+
+
+def connect_test_account(app, client, test_user, monkeypatch):
+    configure_copilot(app, monkeypatch)
+    monkeypatch.setattr(
+        github_oauth_service,
+        "exchange_code",
+        lambda code: {"access_token": "github-access-secret"},
+    )
+    monkeypatch.setattr(
+        github_oauth_service,
+        "get_github_user",
+        lambda access_token: {"id": 45678, "login": "campaign-test"},
+    )
+    with app.app_context():
+        state = github_oauth_service.make_state_token(test_user.id)
+    response = client.get(
+        "/api/copilot/github/callback",
+        query_string={"code": "single-use-code", "state": state},
+    )
+    assert response.status_code == 302
+    assert "copilot_connected=1" in response.headers["Location"]
 
 
 def test_copilot_github_endpoints_require_authentication(client):
@@ -156,3 +181,139 @@ def test_disconnect_clears_all_linked_credentials(
     status = client.get("/api/copilot/github/status", headers=auth_headers)
     assert status.get_json()["connected"] is False, status.get_json()
     assert status.get_json()["username"] is None
+
+
+def test_campaign_copy_requires_a_connected_account_and_valid_brief(
+    app, client, auth_headers, test_user, db, monkeypatch,
+):
+    configure_copilot(app, monkeypatch)
+    response = client.post("/api/copilot/github/campaign-copy", headers=auth_headers, json={})
+    assert response.status_code == 409
+
+    connect_test_account(app, client, test_user, monkeypatch)
+    status = client.get("/api/copilot/github/status", headers=auth_headers)
+    assert status.get_json()["connected"] is True, status.get_json()
+    response = client.post(
+        "/api/copilot/github/campaign-copy",
+        headers=auth_headers,
+        json={
+            "brief": "too short",
+            "audience": "home",
+            "platforms": ["facebook", "facebook"],
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_campaign_copy_returns_editable_copy_without_saving_a_post(
+    app, client, auth_headers, test_user, db, monkeypatch,
+):
+    connect_test_account(app, client, test_user, monkeypatch)
+    monkeypatch.setattr(
+        campaign_copy_service,
+        "generate_campaign_copy",
+        lambda user_id, brief: {
+            "title": "Review your seasonal risks",
+            "caption": "Speak with your broker about changes in your household.",
+        },
+    )
+    response = client.post(
+        "/api/copilot/github/campaign-copy",
+        headers=auth_headers,
+        json={
+            "brief": "Encourage homeowners to review seasonal risks",
+            "audience": "home",
+            "platforms": ["facebook"],
+            "tone": "professional",
+        },
+    )
+    assert response.status_code == 200
+    assert response.get_json()["data"] == {
+        "title": "Review your seasonal risks",
+        "caption": "Speak with your broker about changes in your household.",
+    }
+    assert db.session.query(models.SocialPostDraft).filter_by(user_id=test_user.id).count() == 0
+
+
+def test_campaign_copy_uses_isolated_tool_free_copilot_session(monkeypatch):
+    response = SimpleNamespace(
+        data=SimpleNamespace(content='{"title":"Review your home risks","caption":"Talk with your broker."}')
+    )
+    captured = {}
+
+    class FakeSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def send_and_wait(self, prompt, **kwargs):
+            captured["prompt"] = prompt
+            captured["response_schema"] = kwargs["response_schema"]
+            return response
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def create_session(self, **kwargs):
+            captured["session"] = kwargs
+            return FakeSession()
+
+    fake_client = FakeClient()
+    monkeypatch.setattr(campaign_copy_service, "CopilotClient", lambda **kwargs: captured.update(client=kwargs) or fake_client)
+
+    generated = campaign_copy_service.generate_campaign_copy(17, {
+        "brief": "Invite homeowners to review winter risks",
+        "audience": "home",
+        "platforms": ["facebook"],
+        "tone": "professional",
+    })
+
+    assert generated == {"title": "Review your home risks", "caption": "Talk with your broker."}
+    assert captured["client"]["mode"] == "empty"
+    assert captured["client"]["use_logged_in_user"] is False
+    assert captured["session"]["available_tools"] == []
+    assert captured["session"]["session_id"].startswith("campaign-17-")
+    assert callable(captured["session"]["github_token_provider"])
+    assert captured["session"]["enable_session_store"] is False
+    assert captured["response_schema"]["additionalProperties"] is False
+    assert "winter risks" in captured["prompt"]
+
+
+def test_github_token_provider_refreshes_and_reencrypts_expiring_access_token(
+    app, test_user, db, monkeypatch,
+):
+    configure_copilot(app, monkeypatch)
+    with app.app_context():
+        user = db.session.get(models.User, test_user.id)
+        user.github_copilot_access_token = github_oauth_service.encrypt_token("old-access")
+        user.github_copilot_refresh_token = github_oauth_service.encrypt_token("old-refresh")
+        user.github_copilot_access_token_expires_at = (
+            datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=2)
+        )
+        db.session.commit()
+
+        monkeypatch.setattr(
+            github_oauth_service,
+            "refresh_access_token",
+            lambda refresh_token: {
+                "access_token": "new-access",
+                "refresh_token": "new-refresh",
+                "expires_in": 3600,
+                "refresh_token_expires_in": 7200,
+            },
+        )
+        provided = github_oauth_service.provide_github_token(test_user.id, None)
+
+        assert provided["kind"] == "token"
+        assert provided["accessToken"] == "new-access"
+        assert provided["expiresIn"] > 3000
+        db.session.expire_all()
+        refreshed_user = db.session.get(models.User, test_user.id)
+        assert github_oauth_service.decrypt_token(refreshed_user.github_copilot_access_token) == "new-access"
+        assert github_oauth_service.decrypt_token(refreshed_user.github_copilot_refresh_token) == "new-refresh"

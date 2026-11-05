@@ -7,11 +7,11 @@ queries are scoped to the authenticated user. See `app/api/social_content.py`.
 
 ## GitHub Copilot account connection
 
-Account Settings → Integrations can link a user's GitHub account for future
-Copilot-powered tools. The current integration only links, reports status, and
-disconnects the account; it does not yet invoke the Copilot SDK or generate
-content. Each user must have Copilot access on their GitHub account, and usage
-will be attributed to that account.
+Account Settings → Integrations can link a user's GitHub account. The Social
+Content draft editor can use that account to generate one title and caption from
+a campaign brief; generated text is returned to the editor and is not saved until
+the user reviews and saves it. Nothing is published automatically. Each user must
+have Copilot access on their GitHub account, and usage is attributed to that account.
 
 Create a GitHub OAuth App and set its authorization callback URL to the exact
 value configured in `GITHUB_COPILOT_REDIRECT_URI`. Configure these backend

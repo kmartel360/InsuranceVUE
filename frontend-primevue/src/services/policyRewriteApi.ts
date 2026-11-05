@@ -214,6 +214,13 @@ export const policyRewriteApi = {
     return response.data.data;
   },
 
+  async getAutoQuote(customerCode: string, quoteId: number): Promise<PolicyRewriteQuote> {
+    const response = await api.get<ApiEnvelope<PolicyRewriteQuote>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}`,
+    );
+    return response.data.data;
+  },
+
   async createAutoQuote(
     customerCode: string,
     payload: PolicyRewriteQuoteInput,

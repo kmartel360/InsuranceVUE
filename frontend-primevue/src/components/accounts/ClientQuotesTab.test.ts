@@ -3,11 +3,16 @@ import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { defineComponent } from "vue";
 import ClientQuotesTab from "./ClientQuotesTab.vue";
 
-const mocks = vi.hoisted(() => ({ delete: vi.fn(), toast: vi.fn() }));
+const mocks = vi.hoisted(() => ({ delete: vi.fn(), toast: vi.fn(), push: vi.fn(), listRewrite: vi.fn() }));
 vi.mock("@/services/policiesApi", () => ({ policiesApi: { delete: mocks.delete } }));
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
-vi.mock("vue-router", () => ({ useRouter: () => ({}) }));
+vi.mock("vue-router", () => ({ useRouter: () => ({
+  push: mocks.push, currentRoute: { value: { fullPath: "/accounts/123456?tab=quotes" } },
+}) }));
 vi.mock("@/stores/tabs", () => ({ useTabStore: () => ({}) }));
+vi.mock("@/services/policyRewriteApi", () => ({
+  policyRewriteApi: { listAutoQuotes: mocks.listRewrite },
+}));
 
 let wrapper: VueWrapper | undefined;
 afterEach(() => {
@@ -16,6 +21,7 @@ afterEach(() => {
 });
 
 async function openDelete(version: number | undefined = 2) {
+  mocks.listRewrite.mockResolvedValue([]);
   wrapper = shallowMount(ClientQuotesTab, {
     props: { quotes: [], customerCode: "123456" },
     global: {
@@ -79,4 +85,24 @@ it("reports an invalid loaded version without submitting a deletion", async () =
   expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({
     detail: "The loaded quote has no valid version. Reload and review before deleting.",
   }));
+});
+
+it("opens rewrite quote creation and editing as account-scoped pages", async () => {
+  const component = await openDelete();
+  const vm = component.vm as typeof component.vm & {
+    openNewRewriteQuote: () => void;
+    openEditRewriteQuote: (quote: { id: number }) => void;
+  };
+  vm.openNewRewriteQuote();
+  expect(mocks.push).toHaveBeenCalledWith({
+    name: "policy-rewrite-auto-quote-new",
+    params: { customerCode: "123456" },
+    query: { returnTo: "/accounts/123456?tab=quotes" },
+  });
+  vm.openEditRewriteQuote({ id: 9 });
+  expect(mocks.push).toHaveBeenCalledWith({
+    name: "policy-rewrite-auto-quote-edit",
+    params: { customerCode: "123456", quoteId: 9 },
+    query: { returnTo: "/accounts/123456?tab=quotes" },
+  });
 });
