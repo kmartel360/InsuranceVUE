@@ -7,7 +7,7 @@ api_bp = Blueprint('api', __name__, url_prefix='/api')
 register_error_handlers(api_bp)
 
 # Import all API modules to register routes
-from . import account, policy, policy_event, insurance_company, line_of_business, additional_interests, user, budget, debt, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document, system_settings, activities, prospects, search
+from . import account, policy, policy_rewrite, policy_event, insurance_company, line_of_business, additional_interests, user, budget, debt, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document, system_settings, activities, prospects, search
 
 # Import and register commission system blueprints
 from .organizations import organizations_bp
@@ -45,6 +45,10 @@ api_bp.register_blueprint(member_bp)
 # Social content library and post drafts
 from .social_content import social_content_bp
 api_bp.register_blueprint(social_content_bp)
+
+# GitHub Copilot account connection
+from .copilot_integration import copilot_integration_bp
+api_bp.register_blueprint(copilot_integration_bp)
 
 # Renewals pipeline
 from .renewals import renewals_bp

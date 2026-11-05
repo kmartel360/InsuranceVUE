@@ -64,4 +64,13 @@ class Config:
     GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET', '')
     GOOGLE_REDIRECT_URI  = os.getenv('GOOGLE_REDIRECT_URI', 'http://localhost:5000/auth/google/callback')
 
+    # GitHub Copilot account connection
+    GITHUB_COPILOT_CLIENT_ID = os.getenv('GITHUB_COPILOT_CLIENT_ID', '')
+    GITHUB_COPILOT_CLIENT_SECRET = os.getenv('GITHUB_COPILOT_CLIENT_SECRET', '')
+    GITHUB_COPILOT_REDIRECT_URI = os.getenv(
+        'GITHUB_COPILOT_REDIRECT_URI',
+        'http://localhost:5000/api/copilot/github/callback',
+    )
+    COPILOT_TOKEN_ENCRYPTION_KEY = os.getenv('COPILOT_TOKEN_ENCRYPTION_KEY', '')
+
     FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173').rstrip('/')

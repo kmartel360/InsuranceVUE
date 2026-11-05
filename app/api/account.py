@@ -27,7 +27,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from app.utils.document_service import DocumentService
 from app.auth import get_current_user
-from .utils import apply_account_visibility, account_in_scope
+from .utils import apply_account_visibility, account_in_scope, require_admin
 
 client_schema = AccountSchema(session=db.session)
 clients_schema = AccountSchema(many=True)
@@ -48,6 +48,8 @@ def _account_fields_to_include(include_policies=False, include_quotes=False, inc
             'notes', 'brokerage_id', 'branch_id', 'writing_user_id',
             'follow_up_date', 'do_not_solicit', 'estimated_annual_premium',
             'converted_from_prospect_id',
+            'policy_rewrite_enabled', 'policy_rewrite_available',
+            'policy_rewrite_global_enabled',
         ])
     if include_policies:
         fields.append('policies')
@@ -444,6 +446,85 @@ def get_client(customer_code):
 def generate_customer_code():
     """Generate a unique 6-digit customer code that doesn't already exist."""
     return jsonify({'success': True, 'data': {'customer_code': models.Account.generate_customer_code()}})
+
+
+@api_bp.route('/accounts/<customer_code>/policy-rewrite', methods=['PUT'])
+@limiter.limit('60 per hour')
+def update_account_policy_rewrite_enrollment(customer_code):
+    """Enable or disable pilot enrollment for an account; administrators only."""
+    admin_error = require_admin()
+    if admin_error:
+        return admin_error
+
+    from .schemas import AccountPolicyRewriteEnrollmentSchema
+    from app.services.policy.rewrite_rollout import (
+        is_policy_rewrite_available,
+        is_policy_rewrite_globally_enabled,
+    )
+
+    try:
+        data = AccountPolicyRewriteEnrollmentSchema().load(request.get_json(silent=True) or {})
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
+    account = (
+        models.Account.query.filter_by(customer_code=customer_code)
+        .with_for_update()
+        .first_or_404()
+    )
+
+    try:
+        check_version(account, data['version'])
+        old_value = account.policy_rewrite_enabled
+        if data['enabled'] and not old_value and not is_policy_rewrite_globally_enabled(
+            lock=True
+        ):
+            db.session.rollback()
+            return jsonify({
+                'error': 'Policy rewrite pilot is disabled',
+                'message': 'The global pilot switch must be enabled before enrolling accounts.',
+            }), 409
+        if old_value != data['enabled']:
+            account.policy_rewrite_enabled = data['enabled']
+            create_audit_log(
+                db,
+                operation='update',
+                entity_type='account',
+                entity_id=account.customer_code,
+                changes={
+                    'policy_rewrite_enabled': {
+                        'old': old_value,
+                        'new': data['enabled'],
+                    }
+                },
+                note='Policy rewrite pilot enrollment changed.',
+            )
+            db.session.commit()
+        else:
+            db.session.rollback()
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except StaleDataError:
+        db.session.rollback()
+        return database_version_conflict()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Policy rewrite pilot enrollment update failed")
+        return jsonify({
+            'error': 'Policy rewrite enrollment update failed',
+            'message': 'No changes were saved.',
+        }), 500
+
+    return jsonify({
+        'success': True,
+        'data': {
+            'policy_rewrite_enabled': account.policy_rewrite_enabled,
+            'policy_rewrite_available': is_policy_rewrite_available(account),
+            'policy_rewrite_global_enabled': is_policy_rewrite_globally_enabled(),
+            'version': account.version,
+        },
+    })
 
 
 @api_bp.route('/accounts', methods=['POST'])

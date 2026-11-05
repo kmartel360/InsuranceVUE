@@ -93,7 +93,8 @@ const tabs: TabDef[] = [
     key: "system",
     label: "System",
     icon: "pi-globe",
-    description: "App-wide timezone used for displaying and generating dates/times",
+    description:
+      "App-wide timezone and the global policy rewrite pilot kill switch",
   },
 ];
 

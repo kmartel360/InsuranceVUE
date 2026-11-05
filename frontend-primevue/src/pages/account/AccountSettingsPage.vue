@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { api } from "@/services/api";
 import { googleAuthApi, type GoogleSignInStatus } from "@/services/googleAuthApi";
+import { githubCopilotApi, type GitHubCopilotStatus } from "@/services/githubCopilotApi";
 
 const toast = useToast();
 
@@ -279,6 +280,15 @@ const signInStatus = ref<GoogleSignInStatus>({ linked: false, email: null });
 const signInLoading = ref(false);
 const signInLinking = ref(false);
 const signInUnlinking = ref(false);
+const copilotStatus = ref<GitHubCopilotStatus>({
+  configured: false,
+  connected: false,
+  username: null,
+  connected_at: null,
+});
+const copilotLoading = ref(false);
+const copilotConnecting = ref(false);
+const copilotDisconnecting = ref(false);
 
 const loadGoogleStatus = async () => {
   googleLoading.value = true;
@@ -386,6 +396,59 @@ const unlinkGoogleSignIn = async () => {
   }
 };
 
+const loadCopilotStatus = async () => {
+  copilotLoading.value = true;
+  try {
+    const { data } = await githubCopilotApi.getStatus();
+    copilotStatus.value = data;
+  } catch {
+    // non-fatal
+  } finally {
+    copilotLoading.value = false;
+  }
+};
+
+const connectCopilot = async () => {
+  copilotConnecting.value = true;
+  try {
+    const { data } = await githubCopilotApi.getConnectUrl();
+    window.location.href = data.auth_url;
+  } catch (err) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Connection failed",
+      detail: e.response?.data?.error ?? e.message ?? "Could not start GitHub authorization.",
+      life: 5000,
+    });
+    copilotConnecting.value = false;
+  }
+};
+
+const disconnectCopilot = async () => {
+  copilotDisconnecting.value = true;
+  try {
+    await githubCopilotApi.disconnect();
+    copilotStatus.value = { ...copilotStatus.value, connected: false, username: null, connected_at: null };
+    toast.add({
+      severity: "success",
+      summary: "Disconnected",
+      detail: "GitHub Copilot has been disconnected from your account.",
+      life: 3000,
+    });
+  } catch (err) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Disconnect failed",
+      detail: e.response?.data?.error ?? e.message ?? "Could not disconnect GitHub Copilot.",
+      life: 5000,
+    });
+  } finally {
+    copilotDisconnecting.value = false;
+  }
+};
+
 // Handle redirect back from Google OAuth
 const route = useRoute();
 const handleOAuthRedirect = () => {
@@ -448,12 +511,41 @@ const handleOAuthRedirect = () => {
       life: 6000,
     });
   }
+
+  const copilotConnected = route.query.copilot_connected;
+  const copilotError = route.query.copilot_error as string | undefined;
+  if (copilotConnected) {
+    activeTab.value = "integrations";
+    toast.add({
+      severity: "success",
+      summary: "Connected",
+      detail: "Your GitHub Copilot account has been connected.",
+      life: 4000,
+    });
+    loadCopilotStatus();
+  } else if (copilotError) {
+    activeTab.value = "integrations";
+    const copilotMessages: Record<string, string> = {
+      access_denied: "GitHub authorization was denied.",
+      state_invalid: "The authorization session expired. Please try again.",
+      user_not_found: "Your InsureManager account could not be found.",
+      account_already_linked: "That GitHub account is already connected to another InsureManager user.",
+      connection_failed: "GitHub authorization could not be completed. Please try again.",
+    };
+    toast.add({
+      severity: "error",
+      summary: "GitHub connection failed",
+      detail: copilotMessages[copilotError] ?? "Could not connect GitHub Copilot.",
+      life: 6000,
+    });
+  }
 };
 
 onMounted(() => {
   loadUserData();
   loadGoogleStatus();
   loadSignInStatus();
+  loadCopilotStatus();
   handleOAuthRedirect();
 });
 </script>
@@ -1055,6 +1147,68 @@ onMounted(() => {
                 <p class="text-xs text-surface-400 mt-3">
                   You must already be signed in with your password to link a Google account. Once
                   linked, you can use either your password or Google to sign in.
+                </p>
+              </template>
+            </Card>
+
+            <Card class="mt-4">
+              <template #title>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                  >GitHub Copilot</span
+                >
+              </template>
+              <template #content>
+                <div class="flex flex-wrap items-center justify-between gap-4 py-4">
+                  <div class="flex items-center gap-4">
+                    <div
+                      class="flex h-10 w-10 items-center justify-center rounded-full border border-surface-200 bg-surface-50"
+                    >
+                      <i class="pi pi-github text-xl" />
+                    </div>
+                    <div>
+                      <p class="m-0 text-sm font-semibold text-surface-900">GitHub account</p>
+                      <p class="m-0 mt-0.5 text-xs text-surface-500">
+                        Connect the GitHub account that has your Copilot subscription.
+                      </p>
+                      <div v-if="copilotLoading" class="mt-1">
+                        <Skeleton width="140px" height="14px" />
+                      </div>
+                      <div v-else-if="copilotStatus.connected" class="mt-1 flex items-center gap-1.5">
+                        <i class="pi pi-check-circle text-emerald-600" style="font-size: 0.75rem" />
+                        <span class="text-xs text-emerald-700">Connected as {{ copilotStatus.username }}</span>
+                      </div>
+                      <div v-else class="mt-1 flex items-center gap-1.5">
+                        <i class="pi pi-times-circle text-surface-400" style="font-size: 0.75rem" />
+                        <span class="text-xs text-surface-500">
+                          {{ copilotStatus.configured ? "Not connected" : "Not configured by administrator" }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div v-if="copilotStatus.connected" class="flex items-center gap-2">
+                    <Button
+                      label="Disconnect"
+                      icon="pi pi-times"
+                      severity="danger"
+                      outlined
+                      size="small"
+                      :loading="copilotDisconnecting"
+                      @click="disconnectCopilot"
+                    />
+                  </div>
+                  <Button
+                    v-else-if="copilotStatus.configured && !copilotLoading"
+                    label="Connect GitHub"
+                    icon="pi pi-link"
+                    :loading="copilotConnecting"
+                    @click="connectCopilot"
+                  />
+                </div>
+
+                <p class="m-0 mt-3 text-xs text-surface-500">
+                  Copilot usage is billed to your GitHub plan. Disconnecting removes the encrypted
+                  credentials from InsureManager. AI content generation is not enabled yet.
                 </p>
               </template>
             </Card>

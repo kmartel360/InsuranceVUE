@@ -1,0 +1,258 @@
+"""Business rules for isolated Auto quotes in the policy-rewrite workflow."""
+
+from decimal import Decimal, ROUND_HALF_UP
+
+import models
+from app.services.policy.rewrite_rollout import is_policy_rewrite_globally_enabled
+
+
+CENT = Decimal("0.01")
+
+
+class PolicyRewriteQuoteError(Exception):
+    def __init__(self, message, status_code=422):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def _active_on(agreement, effective_date):
+    return bool(
+        agreement.is_active
+        and (agreement.effective_date is None or agreement.effective_date <= effective_date)
+        and (agreement.end_date is None or agreement.end_date >= effective_date)
+    )
+
+
+def _transaction_type_matches(raw_types):
+    if raw_types is None:
+        return True
+    return "NBS" in {value.strip().upper() for value in raw_types.split(",")}
+
+
+def resolve_commission_basis(account, company_id, line_of_business_id, agreement_id, start_date):
+    """Resolve the exact NBS agreement chain; ambiguous or missing tiers fail closed."""
+    if not account.brokerage_id or not account.branch_id or not account.writing_user_id:
+        raise PolicyRewriteQuoteError(
+            "The account must have a brokerage, branch, and writing agent before an Auto quote can be created."
+        )
+
+    branch = models.Branch.query.filter_by(id=account.branch_id).one_or_none()
+    if not branch or branch.brokerage_id != account.brokerage_id:
+        raise PolicyRewriteQuoteError(
+            "The account branch must belong to its assigned brokerage before an Auto quote can be created."
+        )
+
+    line_of_business = models.LineOfBusiness.query.filter_by(
+        id=line_of_business_id, is_active=True
+    ).one_or_none()
+    if not line_of_business or line_of_business.coverage_type != "auto":
+        raise PolicyRewriteQuoteError("Select an active Auto line of business.")
+
+    company_agreement = models.CommissionCompanyAgreement.query.filter_by(
+        id=agreement_id,
+        insurance_company_id=company_id,
+        line_of_business_id=line_of_business_id,
+    ).one_or_none()
+    if (
+        not company_agreement
+        or not _transaction_type_matches(company_agreement.transaction_types)
+        or company_agreement.effective_date > start_date
+        or (company_agreement.end_date and company_agreement.end_date < start_date)
+    ):
+        raise PolicyRewriteQuoteError(
+            "The selected insurer agreement is not eligible for this Auto NBS term start date."
+        )
+    if company_agreement.criteria:
+        raise PolicyRewriteQuoteError(
+            "The selected insurer agreement has underwriting criteria that this rewrite quote flow cannot yet evaluate."
+        )
+
+    bba_matches = models.BrokerageBranchAgreement.query.filter_by(
+        brokerage_id=account.brokerage_id,
+        branch_id=account.branch_id,
+        transaction_type="NBS",
+        is_active=True,
+    ).all()
+    bba_matches = [row for row in bba_matches if _active_on(row, start_date)]
+    if len(bba_matches) != 1:
+        raise PolicyRewriteQuoteError(
+            "Exactly one active NBS brokerage/branch agreement must apply on the term start date."
+        )
+    brokerage_agreement = bba_matches[0]
+
+    uca_matches = models.UserCommissionAgreement.query.filter_by(
+        branch_id=account.branch_id,
+        user_id=account.writing_user_id,
+        transaction_type="NBS",
+        is_active=True,
+    ).all()
+    uca_matches = [row for row in uca_matches if _active_on(row, start_date)]
+    if len(uca_matches) != 1:
+        raise PolicyRewriteQuoteError(
+            "Exactly one active NBS writing-agent agreement must apply on the term start date."
+        )
+    user_agreement = uca_matches[0]
+
+    brokerage_pct = Decimal(brokerage_agreement.brokerage_percentage)
+    agent_pct = Decimal(user_agreement.user_percentage)
+    branch_pct = Decimal("100") - brokerage_pct - agent_pct
+    if branch_pct < 0:
+        raise PolicyRewriteQuoteError(
+            "The NBS brokerage and writing-agent percentages exceed 100%."
+        )
+
+    return {
+        "company": {
+            "id": company_agreement.id,
+            "name": company_agreement.insurance_company.name,
+            "rate": str(Decimal(company_agreement.commission_rate)),
+            "effective_date": company_agreement.effective_date.isoformat(),
+            "label": company_agreement.label,
+        },
+        "line_of_business": {
+            "id": line_of_business.id,
+            "name": line_of_business.name,
+        },
+        "brokerage": {
+            "agreement_id": brokerage_agreement.id,
+            "id": account.brokerage_id,
+            "percentage": str(brokerage_pct),
+        },
+        "branch": {
+            "id": account.branch_id,
+            "percentage": str(branch_pct),
+        },
+        "agent": {
+            "agreement_id": user_agreement.id,
+            "id": account.writing_user_id,
+            "percentage": str(agent_pct),
+            "allow_chargeback": user_agreement.allow_chargeback,
+        },
+        "transaction_type": "NBS",
+        "effective_date": start_date.isoformat(),
+    }, company_agreement, brokerage_agreement, user_agreement
+
+
+def snapshot_named_insureds(account, member_ids):
+    links = (
+        models.AccountMemberLink.query.filter(
+            models.AccountMemberLink.customer_code == account.customer_code,
+            models.AccountMemberLink.member_id.in_(member_ids),
+            models.AccountMemberLink.end_date.is_(None),
+            models.AccountMemberLink.member_type.in_(["insured", "entity"]),
+        )
+        .join(models.AccountMember)
+        .all()
+    )
+    members = {link.member_id: link.member for link in links}
+    if len(members) != len(member_ids):
+        raise PolicyRewriteQuoteError(
+            "Every named insured must be an active insured or entity linked to this account."
+        )
+
+    snapshots = []
+    for member_id in member_ids:
+        member = members[member_id]
+        snapshots.append({
+            "member_id": member.id,
+            "company_name": member.company_name,
+            "first_name": member.first_name,
+            "last_name": member.last_name,
+            "date_of_birth": member.dob.isoformat() if member.dob else None,
+        })
+    return snapshots
+
+
+def snapshot_auto_drivers(account, auto_contract):
+    member_ids = {driver["member_id"] for driver in auto_contract.get("drivers", [])}
+    if not member_ids:
+        return auto_contract
+    links = (
+        models.AccountMemberLink.query.filter(
+            models.AccountMemberLink.customer_code == account.customer_code,
+            models.AccountMemberLink.member_id.in_(member_ids),
+            models.AccountMemberLink.end_date.is_(None),
+        )
+        .join(models.AccountMember)
+        .all()
+    )
+    members = {link.member_id: link.member for link in links}
+    for driver in auto_contract["drivers"]:
+        member = members[driver["member_id"]]
+        driver["member_snapshot"] = {
+            "company_name": member.company_name,
+            "first_name": member.first_name,
+            "last_name": member.last_name,
+            "date_of_birth": member.dob.isoformat() if member.dob else None,
+        }
+    return auto_contract
+
+
+def validate_auto_contract(account, named_insureds, auto_contract, *, for_review=False):
+    member_ids = {
+        link.member_id
+        for link in models.AccountMemberLink.query.filter_by(
+            customer_code=account.customer_code, end_date=None
+        ).all()
+    }
+    insured_ids = {member["member_id"] for member in named_insureds}
+    vehicles = auto_contract.get("vehicles") or []
+    vehicle_keys = {vehicle["vehicle_key"] for vehicle in vehicles}
+    drivers = auto_contract.get("drivers") or []
+
+    for driver in drivers:
+        if driver["member_id"] not in member_ids:
+            raise PolicyRewriteQuoteError(
+                "Every Auto driver must be an active member linked to this account."
+            )
+        if driver.get("principal_vehicle_key") and (
+            driver["principal_vehicle_key"] not in vehicle_keys
+        ):
+            raise PolicyRewriteQuoteError(
+                "A driver's principal vehicle must be included in the Auto contract."
+            )
+
+    physical_damage = {"collision", "comprehensive", "all_perils", "specified_perils"}
+    for vehicle in vehicles:
+        included = {
+            coverage["coverage_code"]
+            for coverage in vehicle.get("coverages", [])
+            if coverage["state"] == "included"
+        }
+        selected = included.intersection(physical_damage)
+        if "all_perils" in selected and len(selected) > 1:
+            raise PolicyRewriteQuoteError(
+                "All Perils cannot be combined with Collision, Comprehensive, or Specified Perils."
+            )
+        if "comprehensive" in selected and "specified_perils" in selected:
+            raise PolicyRewriteQuoteError(
+                "Comprehensive and Specified Perils cannot both be included."
+            )
+
+    if for_review and not insured_ids:
+        raise PolicyRewriteQuoteError("At least one named insured is required to review an Auto quote.")
+
+
+def require_new_quote_rollout(account):
+    if not account.policy_rewrite_enabled:
+        raise PolicyRewriteQuoteError(
+            "This account is not enrolled in the policy-rewrite pilot.", 403
+        )
+    if not is_policy_rewrite_globally_enabled(lock=True):
+        raise PolicyRewriteQuoteError(
+            "The policy-rewrite pilot is globally disabled for new quotes.", 409
+        )
+
+
+def commission_amounts(premium, basis):
+    gross = (Decimal(premium) * Decimal(basis["company"]["rate"])).quantize(
+        CENT, rounding=ROUND_HALF_UP
+    )
+    brokerage = (gross * Decimal(basis["brokerage"]["percentage"]) / 100).quantize(
+        CENT, rounding=ROUND_HALF_UP
+    )
+    agent = (gross * Decimal(basis["agent"]["percentage"]) / 100).quantize(
+        CENT, rounding=ROUND_HALF_UP
+    )
+    branch = gross - brokerage - agent
+    return gross, brokerage, branch, agent

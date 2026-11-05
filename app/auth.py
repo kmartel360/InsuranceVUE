@@ -740,6 +740,7 @@ PUBLIC_ENDPOINTS = [
     '/api/auth/forgot-password',
     '/api/auth/reset-password',
     '/api/auth/google/login-url',  # Sign in with Google — generates auth URL before any session exists
+    '/api/copilot/github/callback',  # GitHub OAuth callback — state-bound user linking
     '/health',
     '/static',  # Static files
     # NOTE: /admin is NOT a public endpoint — it uses SecureAdminMixin (is_accessible check).

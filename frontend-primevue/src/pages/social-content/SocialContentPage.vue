@@ -117,7 +117,19 @@
                 </template>
                 <Column header="Preview" style="width: 110px">
                   <template #body="{ data }">
-                    <img :src="socialAssetUrl(data)" :alt="data.alt_text || data.original_filename" class="h-20 w-16 rounded border border-surface-200 object-cover" />
+                    <button
+                      type="button"
+                      class="block cursor-zoom-in rounded border-0 bg-transparent p-0"
+                      :aria-label="`Expand ${data.original_filename}`"
+                      title="Expand preview"
+                      @click="openAssetPreview(data)"
+                    >
+                      <img
+                        :src="socialAssetUrl(data)"
+                        :alt="data.alt_text || data.original_filename"
+                        class="h-28 w-20 rounded border border-surface-200 object-contain"
+                      />
+                    </button>
                   </template>
                 </Column>
                 <Column field="original_filename" header="Asset">
@@ -143,6 +155,28 @@
         </TabPanel>
       </TabPanels>
     </Tabs>
+
+    <Dialog
+      v-model:visible="assetPreviewVisible"
+      :header="previewAsset?.original_filename ?? 'Asset Preview'"
+      :style="{ width: 'min(96vw, 960px)' }"
+      modal
+    >
+      <div v-if="previewAsset" class="flex flex-col gap-3">
+        <div class="flex max-h-[78vh] items-center justify-center rounded bg-surface-50 p-2">
+          <img
+            :src="socialAssetUrl(previewAsset)"
+            :alt="previewAsset.alt_text || previewAsset.original_filename"
+            class="social-content-asset-expanded max-h-[72vh] max-w-full object-contain"
+          />
+        </div>
+        <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-surface-700">
+          <span>{{ previewAsset.width }} × {{ previewAsset.height }} px</span>
+          <span>{{ formatBytes(previewAsset.size_bytes) }}</span>
+          <span>{{ previewAsset.alt_text || "No image description" }}</span>
+        </div>
+      </div>
+    </Dialog>
 
     <Dialog v-model:visible="editorVisible" :header="editingId ? 'Edit Post Draft' : 'New Post Draft'" :style="{ width: 'min(96vw, 760px)' }" modal>
       <div class="grid gap-5 pt-2 md:grid-cols-[minmax(0,1fr)_220px]">
@@ -238,6 +272,8 @@ const pageError = ref("");
 const assetError = ref("");
 const fileInput = ref<HTMLInputElement | null>(null);
 const uploadAltText = ref("");
+const assetPreviewVisible = ref(false);
+const previewAsset = ref<SocialContentAsset | null>(null);
 const editorVisible = ref(false);
 const publishVisible = ref(false);
 const editingId = ref<number | null>(null);
@@ -268,6 +304,10 @@ function statusLabel(status: SocialPostStatus): string { return ({ draft: "Draft
 function statusSeverity(status: SocialPostStatus) { return ({ draft: "secondary", ready: "info", published: "success" })[status]; }
 function formatDate(value: string | null) { return value ? new Date(value).toLocaleDateString() : "—"; }
 function formatBytes(bytes: number) { return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`; }
+function openAssetPreview(asset: SocialContentAsset) {
+  previewAsset.value = asset;
+  assetPreviewVisible.value = true;
+}
 
 async function loadDrafts() {
   draftsLoading.value = true;

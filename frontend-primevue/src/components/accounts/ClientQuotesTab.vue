@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { type Policy, type Client, type AccountMember } from "@/services/clientsApi";
@@ -12,6 +12,11 @@ import { useTabStore } from "@/stores/tabs";
 import { formatDate, formatCurrency } from "@/utils/formatters";
 import { autoApi } from "@/services/autoPolicyApi";
 import { homeApi } from "@/services/homePolicyApi";
+import PolicyRewriteAutoQuoteDialog from "@/components/policies/PolicyRewriteAutoQuoteDialog.vue";
+import {
+  policyRewriteApi,
+  type PolicyRewriteQuote,
+} from "@/services/policyRewriteApi";
 
 const props = defineProps<{
   quotes: Policy[];
@@ -34,6 +39,93 @@ const deletingQuote = ref<Policy | null>(null);
 const deleteLoading = ref(false);
 const showGenerateDialog = ref(false);
 const generateDocPolicyId = ref<number | null>(null);
+const rewriteQuotes = ref<PolicyRewriteQuote[]>([]);
+const rewriteLoading = ref(false);
+const rewriteLoadError = ref("");
+const showRewriteDialog = ref(false);
+const editingRewriteQuote = ref<PolicyRewriteQuote | null>(null);
+const rewriteActionId = ref<number | null>(null);
+const showRewriteQuotes = computed(
+  () => Boolean(props.client?.policy_rewrite_enabled || rewriteQuotes.value.length),
+);
+
+async function loadRewriteQuotes() {
+  rewriteLoading.value = true;
+  rewriteLoadError.value = "";
+  try {
+    rewriteQuotes.value = await policyRewriteApi.listAutoQuotes(props.customerCode);
+  } catch (error: unknown) {
+    const response = error as { response?: { data?: { message?: string } } };
+    rewriteLoadError.value =
+      response.response?.data?.message ?? "Could not load policy-rewrite Auto quotes.";
+  } finally {
+    rewriteLoading.value = false;
+  }
+}
+
+function openNewRewriteQuote() {
+  editingRewriteQuote.value = null;
+  showRewriteDialog.value = true;
+}
+
+function openEditRewriteQuote(quote: PolicyRewriteQuote) {
+  editingRewriteQuote.value = quote;
+  showRewriteDialog.value = true;
+}
+
+async function reviewRewriteQuote(quote: PolicyRewriteQuote) {
+  rewriteActionId.value = quote.id;
+  try {
+    await policyRewriteApi.reviewAutoQuote(props.customerCode, quote.id, quote.version);
+    toast.add({
+      severity: "success",
+      summary: "Review saved",
+      detail: "The current Auto contract revision is ready to issue.",
+      life: 3500,
+    });
+    await loadRewriteQuotes();
+  } catch (error: unknown) {
+    const response = error as { response?: { data?: { message?: string } } };
+    toast.add({
+      severity: "error",
+      summary: "Review failed",
+      detail: response.response?.data?.message ?? "Could not review this Auto quote.",
+      life: 5000,
+    });
+  } finally {
+    rewriteActionId.value = null;
+  }
+}
+
+async function issueRewriteQuote(quote: PolicyRewriteQuote) {
+  rewriteActionId.value = quote.id;
+  try {
+    await policyRewriteApi.issueAutoQuote(props.customerCode, quote.id, quote.version);
+    toast.add({
+      severity: "success",
+      summary: "Policy issued",
+      detail: "The rewrite policy and its NBS financial transaction were saved.",
+      life: 4000,
+    });
+    await loadRewriteQuotes();
+  } catch (error: unknown) {
+    const response = error as { response?: { data?: { message?: string } } };
+    toast.add({
+      severity: "error",
+      summary: "Issue failed",
+      detail: response.response?.data?.message ?? "Could not issue this Auto quote.",
+      life: 5000,
+    });
+  } finally {
+    rewriteActionId.value = null;
+  }
+}
+
+watch(
+  () => props.customerCode,
+  () => void loadRewriteQuotes(),
+  { immediate: true },
+);
 
 function onCoverageV2(q: Policy) {
   tabStore.pendingNewTab = true;
@@ -230,9 +322,9 @@ async function onDeleteQuote() {
 
 <template>
   <div>
-    <div class="flex items-center justify-between gap-3 mb-3">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
       <div class="text-sm text-surface-500">Imported quotes appear here as pending policies.</div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <Button
           v-if="client"
           label="New Quote"
@@ -240,8 +332,131 @@ async function onDeleteQuote() {
           size="small"
           @click="showNewQuoteDialog = true"
         />
+        <Button
+          v-if="client?.policy_rewrite_available"
+          label="New Auto Quote (Pilot)"
+          icon="pi pi-plus"
+          size="small"
+          outlined
+          @click="openNewRewriteQuote"
+        />
       </div>
     </div>
+
+    <section v-if="showRewriteQuotes" class="mb-6">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-3">
+        <div>
+          <h3 class="text-base font-semibold text-surface-900 m-0">
+            Policy-rewrite Auto quotes and policies
+          </h3>
+          <p class="text-sm text-surface-500 m-0 mt-0.5">
+            These quotes use the new contract workflow and are not written to legacy policy records.
+          </p>
+        </div>
+      </div>
+      <Message
+        v-if="client?.policy_rewrite_enabled && !client.policy_rewrite_global_enabled"
+        severity="warn"
+        :closable="false"
+        class="mb-3"
+      >
+        The global pilot switch is off. Existing rewrite quotes remain available, but new ones cannot be created.
+      </Message>
+      <Message v-if="rewriteLoadError" severity="error" :closable="false" class="mb-3">
+        {{ rewriteLoadError }}
+      </Message>
+      <DataTable :value="rewriteQuotes" data-key="id" size="small" striped-rows :loading="rewriteLoading">
+        <template #empty>
+          <div class="text-center py-5 text-surface-400 text-sm">
+            No policy-rewrite Auto quotes yet.
+          </div>
+        </template>
+        <Column field="policy_number" header="Policy #" style="min-width: 150px">
+          <template #body="{ data: quote }">
+            <span class="text-sm font-semibold text-surface-900">
+              {{ quote.policy_number || `Auto quote ${quote.id}` }}
+            </span>
+          </template>
+        </Column>
+        <Column header="Term" style="min-width: 190px">
+          <template #body="{ data: quote }">
+            <span class="text-sm text-surface-700">
+              {{ formatDate(quote.start_date) }} – {{ formatDate(quote.expiry_date) }}
+            </span>
+          </template>
+        </Column>
+        <Column field="insurance_company_name" header="Insurer" style="min-width: 140px">
+          <template #body="{ data: quote }">
+            <span class="text-sm text-surface-700">{{ quote.insurance_company_name }}</span>
+          </template>
+        </Column>
+        <Column field="line_of_business_name" header="LOB" style="min-width: 110px">
+          <template #body="{ data: quote }">
+            <span class="text-sm text-surface-700">{{ quote.line_of_business_name }}</span>
+          </template>
+        </Column>
+        <Column header="Premium" style="width: 125px">
+          <template #body="{ data: quote }">
+            <span v-if="quote.premium !== null" class="text-sm font-semibold text-surface-900">
+              {{ formatCurrency(quote.premium) }}
+            </span>
+            <span v-else class="text-surface-300">—</span>
+          </template>
+        </Column>
+        <Column header="Status" style="width: 130px">
+          <template #body="{ data: quote }">
+            <Tag
+              v-if="quote.status === 'issued'"
+              severity="success"
+              :value="quote.transaction?.status === 'pending' ? 'Issued · finance pending' : 'Issued'"
+            />
+            <Tag v-else severity="info" value="Quote" />
+          </template>
+        </Column>
+        <Column header="Actions" style="width: 190px">
+          <template #body="{ data: quote }">
+            <div class="flex items-center gap-1">
+              <template v-if="quote.status === 'quote'">
+                <Button
+                  icon="pi pi-pencil"
+                  aria-label="Edit rewrite quote"
+                  v-tooltip.top="'Edit quote'"
+                  text
+                  rounded
+                  size="small"
+                  :disabled="rewriteActionId === quote.id"
+                  @click="openEditRewriteQuote(quote)"
+                />
+                <Button
+                  icon="pi pi-list-check"
+                  aria-label="Review rewrite quote"
+                  v-tooltip.top="'Review current contract revision'"
+                  text
+                  rounded
+                  size="small"
+                  :loading="rewriteActionId === quote.id"
+                  @click="reviewRewriteQuote(quote)"
+                />
+                <Button
+                  icon="pi pi-check-circle"
+                  aria-label="Issue rewrite quote"
+                  v-tooltip.top="'Issue policy'"
+                  text
+                  rounded
+                  size="small"
+                  severity="success"
+                  :loading="rewriteActionId === quote.id"
+                  @click="issueRewriteQuote(quote)"
+                />
+              </template>
+              <span v-else class="text-xs text-surface-500">
+                NBS {{ quote.transaction?.status ?? "pending" }}
+              </span>
+            </div>
+          </template>
+        </Column>
+      </DataTable>
+    </section>
 
     <DataTable :value="quotes" data-key="id" size="small" striped-rows>
       <template #empty>
@@ -332,6 +547,13 @@ async function onDeleteQuote() {
       :client="client"
       v-bind="accountMembers ? { members: accountMembers } : {}"
       @success="emit('reload')"
+    />
+    <PolicyRewriteAutoQuoteDialog
+      v-model:visible="showRewriteDialog"
+      :customer-code="customerCode"
+      :members="accountMembers ?? []"
+      :quote="editingRewriteQuote"
+      @saved="loadRewriteQuotes"
     />
     <EditQuoteDialog
       v-if="editingQuote"

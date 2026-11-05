@@ -69,14 +69,68 @@ Junction between a policy and its named insureds (members with role `named_insur
 
 ---
 
+## Policy Rewrite Pilot Rollout
+
+The rewrite rollout is controlled separately from the existing policy workflow:
+
+- `account.policy_rewrite_enabled` enrolls an account; it defaults off.
+- The editable `system.policy_rewrite.enabled` setting is the global kill switch.
+- New enrollment and new Auto quotes require both controls to be enabled.
+  Disabling the global switch does not remove existing rewrite quotes or move
+  issued rewrite policies back to the legacy workflow.
+- Enrollment changes are admin-only, version-checked, and audited.
+- The first live slice is Auto new business, in the existing account Quotes tab.
+  Legacy quote controls remain unchanged and continue writing only to legacy
+  tables.
+- Rewrite Auto quote create/edit/review/issue requests are account-scoped and
+  version-checked. New quotes require an explicit eligible insurer NBS
+  agreement plus exactly one applicable NBS brokerage/branch agreement and
+  writing-agent agreement on the term start date. The writing agent is copied
+  from the account owner, never from the operator.
+- Each issued quote gets an immutable contract revision and a separate NBS
+  transaction. Issue requires a policy number and a known premium; zero is
+  valid. Without a statement month the financial transaction remains pending.
+  No rewrite data is dual-written to `policy_term`, `policy_transactions`,
+  `auto_policy`, or their legacy coverage tables.
+- Home, Commercial, renewal, endorsement, cancellation, reinstatement, and
+  migration workflows are not part of this first live slice.
+
+Do not dual-write a policy into both workflows or infer that enrollment migrates
+existing policy terms.
+
+**Rewrite Auto tables:**
+
+- `policy_rewrite_quotes` — versioned account-scoped quote/issued-policy
+  aggregate with Auto contract data and frozen NBS agreement basis.
+- `policy_rewrite_revisions` — immutable review and issue snapshots keyed to
+  the quote version.
+- `policy_rewrite_transactions` — isolated NBS financial record, pending until
+  both premium and statement month are known.
+
+**Rewrite Auto endpoints:**
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/accounts/<code>/policy-rewrite/auto-options?start_date=YYYY-MM-DD` | Eligible insurer agreements for the date |
+| `GET` | `/accounts/<code>/policy-rewrite/auto-quotes` | List rewrite quotes and issued policies |
+| `POST` | `/accounts/<code>/policy-rewrite/auto-quotes` | Create an enrolled account's Auto quote |
+| `GET` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>` | Read one rewrite quote |
+| `PUT` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>` | Update an unissued quote with its version |
+| `POST` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>/review` | Validate and snapshot the current contract version |
+| `POST` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>/issue` | Issue the reviewed quote and create its NBS transaction |
+
+---
+
 ## Backend
 
 **Files:**
 - `app/api/policy.py` — policy CRUD + quote import
+- `app/api/policy_rewrite.py` — isolated Auto rewrite quote lifecycle endpoints
 - `app/api/policy_event.py` — event CRUD
 
 **Services:**
 - `app/services/policy/policy_lifecycle_service.py` — status transitions (issue, cancel, reinstate, renew)
+- `app/services/policy/rewrite_auto_quote_service.py` — pilot gating, strict NBS agreement resolution, and Auto contract validation
 - `app/services/policy/policy_event_service.py` — event creation logic
 - `app/services/policy/policy_event_handler.py` — post-event side-effects (commission recalc)
 - `app/services/policy/policy_edit_service.py` — validated quote inputs and issued metadata edits

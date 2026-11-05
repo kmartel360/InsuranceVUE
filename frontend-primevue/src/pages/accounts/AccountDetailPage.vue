@@ -104,6 +104,43 @@
           </div>
         </Message>
 
+        <Message
+          v-if="client && isAdmin"
+          severity="info"
+          :closable="false"
+          class="policy-rewrite-enrollment"
+        >
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p class="text-sm font-semibold text-surface-900 m-0">
+                Policy rewrite pilot enrollment
+              </p>
+              <p class="text-sm text-surface-500 m-0 mt-1">
+                Enrollment is available only while the global pilot switch is on.
+              </p>
+              <p
+                v-if="!client.policy_rewrite_global_enabled"
+                class="text-xs text-amber-700 m-0 mt-1"
+              >
+                The global pilot switch is off. Existing rewrite policies remain serviceable in
+                their own workflow.
+              </p>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-sm font-semibold text-surface-700">Enable for this account</span>
+              <ToggleSwitch
+                :model-value="client.policy_rewrite_enabled ?? false"
+                :disabled="
+                  policyRewriteSaving ||
+                  (!client.policy_rewrite_global_enabled && !client.policy_rewrite_enabled)
+                "
+                input-id="policy-rewrite-enrollment"
+                @update:model-value="setPolicyRewriteEnrollment"
+              />
+            </div>
+          </div>
+        </Message>
+
         <!-- Info grid -->
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <!-- Members / Contacts card -->
@@ -457,6 +494,9 @@ import TabPanel from "primevue/tabpanel";
 import { formatCurrency } from "@/utils/formatters";
 import { saveRecentClient } from "@/utils/recentClients";
 import { usePageTab } from "@/composables/usePageTab";
+import ToggleSwitch from "primevue/toggleswitch";
+import { accountsApi } from "@/services/accountsApi";
+import { useAuthStore } from "@/stores/auth";
 
 // Internal labelled field component
 const InfoField = defineComponent({
@@ -495,12 +535,19 @@ const InfoField = defineComponent({
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const authStore = useAuthStore();
 const { setTabTitle } = usePageTab();
 
 const client = ref<Client | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const activeTab = ref("policies");
+const policyRewriteSaving = ref(false);
+const isAdmin = computed(
+  () =>
+    authStore.isAdmin ||
+    (authStore.user?.roles ?? []).some((role) => role.name.toLowerCase() === "admin"),
+);
 
 // Stable ref — only updated when on account-detail to prevent mid-navigation remounts of child components
 const customerCode = ref(route.params["id"] as string);
@@ -923,6 +970,48 @@ async function load() {
     error.value = e instanceof Error ? e.message : "Failed to load client";
   } finally {
     loading.value = false;
+  }
+}
+
+async function setPolicyRewriteEnrollment(enabled: boolean) {
+  const account = client.value;
+  if (!account || policyRewriteSaving.value) return;
+
+  policyRewriteSaving.value = true;
+  try {
+    const status = await accountsApi.setPolicyRewriteEnrollment(
+      account.customer_code,
+      enabled,
+      account.version,
+    );
+    account.policy_rewrite_enabled = status.policy_rewrite_enabled;
+    account.policy_rewrite_available = status.policy_rewrite_available;
+    account.version = status.version;
+    toast.add({
+      severity: "success",
+      summary: "Pilot enrollment updated",
+      detail: enabled
+        ? "This account is enrolled for the policy rewrite pilot."
+        : "This account will not start new policies in the rewrite pilot.",
+      life: 3500,
+    });
+  } catch (error: unknown) {
+    const response = (
+      error as { response?: { status?: number; data?: { message?: string } } }
+    )?.response;
+    toast.add({
+      severity: "error",
+      summary: "Could not update pilot enrollment",
+      detail:
+        response?.data?.message ??
+        (response?.status === 409
+          ? "The account changed elsewhere. Review the latest account state and try again."
+          : "No changes were saved."),
+      life: 5000,
+    });
+    if (response?.status === 409) await load();
+  } finally {
+    policyRewriteSaving.value = false;
   }
 }
 

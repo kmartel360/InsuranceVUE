@@ -581,6 +581,9 @@ class Account(VersionedMixin, db.Model):
     postal_code = db.Column(db.String(32))
     notes = db.Column(db.Text, nullable=True)
     active = db.Column(db.Boolean, default=True)
+    policy_rewrite_enabled = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.false()
+    )
     # Prospect / lifecycle fields (used to represent prospects without a separate table)
     is_prospect = db.Column(db.Boolean, nullable=False, default=False, index=True)
     lifecycle_status = db.Column(db.String(32), nullable=True, default='client')
@@ -1514,6 +1517,15 @@ class User(db.Model):
     # different trust model — see app/services/google/oauth_service.py).
     google_sub         = db.Column(db.String(255), unique=True, nullable=True, index=True)
     google_login_email = db.Column(db.String(256), nullable=True)  # display only — lookup is by google_sub
+
+    # GitHub Copilot account connection. Credentials are Fernet-encrypted at rest.
+    github_copilot_access_token = db.Column(db.Text, nullable=True)
+    github_copilot_refresh_token = db.Column(db.Text, nullable=True)
+    github_copilot_access_token_expires_at = db.Column(db.DateTime, nullable=True)
+    github_copilot_refresh_token_expires_at = db.Column(db.DateTime, nullable=True)
+    github_copilot_user_id = db.Column(db.BigInteger, nullable=True, unique=True, index=True)
+    github_copilot_username = db.Column(db.String(39), nullable=True)
+    github_copilot_connected_at = db.Column(db.DateTime, nullable=True)
 
     # One-to-one relationship to PersonalInfo and HomeOfficeSettings
     personal_info = db.relationship(
@@ -3482,6 +3494,190 @@ class CommissionAllocation(db.Model):
 # Replaces: HomeCoverage (JSON blob) with structured relational model.
 # Supports three Ontario residential policy types with carrier-specific endorsements.
 # =============================================================================
+
+class PolicyRewriteQuote(VersionedMixin, db.Model):
+    """A policy quote in the isolated rewrite workflow."""
+    __tablename__ = "policy_rewrite_quotes"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('quote', 'issued')",
+            name="ck_policy_rewrite_quotes_status",
+        ),
+        CheckConstraint(
+            "expiry_date > start_date",
+            name="ck_policy_rewrite_quotes_dates",
+        ),
+        CheckConstraint(
+            "premium IS NULL OR premium >= 0",
+            name="ck_policy_rewrite_quotes_premium_nonnegative",
+        ),
+        CheckConstraint(
+            "statement_month IS NULL OR statement_month ~ "
+            "'^[0-9]{4}-(0[1-9]|1[0-2])$'",
+            name="ck_policy_rewrite_quotes_statement_month",
+        ),
+        CheckConstraint(
+            "billing_type IN ('company_bill', 'agency_bill')",
+            name="ck_policy_rewrite_quotes_billing_type",
+        ),
+        db.Index(
+            "uq_policy_rewrite_quotes_issued_policy_number",
+            "insurance_company_id",
+            "policy_number",
+            unique=True,
+            postgresql_where=db.text("status = 'issued' AND policy_number IS NOT NULL"),
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    client_customer_code = db.Column(
+        db.String(6),
+        db.ForeignKey("account.customer_code", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    status = db.Column(db.String(16), nullable=False, default="quote", server_default="quote")
+    policy_number = db.Column(db.String(64))
+    insurance_company_id = db.Column(
+        db.Integer, db.ForeignKey("insurance_company.id"), nullable=False
+    )
+    line_of_business_id = db.Column(
+        db.Integer, db.ForeignKey("policy_type.id"), nullable=False
+    )
+    commission_agreement_id = db.Column(
+        db.Integer,
+        db.ForeignKey("commission_company_agreements.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    brokerage_branch_agreement_id = db.Column(
+        db.Integer,
+        db.ForeignKey("brokerage_branch_agreements.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    user_commission_agreement_id = db.Column(
+        db.Integer,
+        db.ForeignKey("user_commission_agreements.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    brokerage_id = db.Column(
+        db.Integer, db.ForeignKey("brokerages.id", ondelete="RESTRICT"), nullable=False
+    )
+    branch_id = db.Column(
+        db.Integer, db.ForeignKey("branches.id", ondelete="RESTRICT"), nullable=False
+    )
+    writing_user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    start_date = db.Column(db.Date, nullable=False, index=True)
+    expiry_date = db.Column(db.Date, nullable=False)
+    premium = db.Column(db.Numeric(12, 2))
+    statement_month = db.Column(db.String(7))
+    billing_type = db.Column(db.String(20), nullable=False, default="company_bill")
+    named_insureds = db.Column(db.JSON, nullable=False, default=list)
+    auto_contract = db.Column(db.JSON, nullable=False, default=dict)
+    commission_basis = db.Column(db.JSON, nullable=False)
+    notes = db.Column(db.Text)
+    issued_at = db.Column(db.DateTime)
+    issued_by_user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_by_user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=datetime.utcnow,
+        onupdate=datetime.utcnow,
+    )
+
+    account = db.relationship("Account", foreign_keys=[client_customer_code])
+
+
+class PolicyRewriteRevision(db.Model):
+    """Immutable review or issue snapshot for a rewrite quote."""
+    __tablename__ = "policy_rewrite_revisions"
+    __table_args__ = (
+        CheckConstraint(
+            "revision_type IN ('review', 'issue')",
+            name="ck_policy_rewrite_revisions_type",
+        ),
+        db.UniqueConstraint(
+            "quote_id",
+            "quote_version",
+            "revision_type",
+            name="uq_policy_rewrite_revision_version_type",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    quote_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy_rewrite_quotes.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    quote_version = db.Column(db.Integer, nullable=False)
+    revision_type = db.Column(db.String(16), nullable=False)
+    contract_snapshot = db.Column(db.JSON, nullable=False)
+    created_by_user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class PolicyRewriteTransaction(db.Model):
+    """Financial transaction ledger for a rewrite-path new business term."""
+    __tablename__ = "policy_rewrite_transactions"
+    __table_args__ = (
+        CheckConstraint(
+            "transaction_type = 'NBS'",
+            name="ck_policy_rewrite_transactions_type",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'confirmed')",
+            name="ck_policy_rewrite_transactions_status",
+        ),
+        CheckConstraint(
+            "premium >= 0",
+            name="ck_policy_rewrite_transactions_premium_nonnegative",
+        ),
+        CheckConstraint(
+            "statement_month IS NULL OR statement_month ~ "
+            "'^[0-9]{4}-(0[1-9]|1[0-2])$'",
+            name="ck_policy_rewrite_transactions_statement_month",
+        ),
+        CheckConstraint(
+            "(status = 'pending' AND statement_month IS NULL "
+            "AND gross_commission IS NULL AND brokerage_amount IS NULL "
+            "AND branch_amount IS NULL AND agent_amount IS NULL) OR "
+            "(status = 'confirmed' AND statement_month IS NOT NULL "
+            "AND gross_commission IS NOT NULL AND brokerage_amount IS NOT NULL "
+            "AND branch_amount IS NOT NULL AND agent_amount IS NOT NULL)",
+            name="ck_policy_rewrite_transaction_financial_readiness",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    quote_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy_rewrite_quotes.id", ondelete="RESTRICT"),
+        nullable=False,
+        unique=True,
+    )
+    transaction_type = db.Column(db.String(8), nullable=False, default="NBS")
+    effective_date = db.Column(db.Date, nullable=False)
+    premium = db.Column(db.Numeric(12, 2), nullable=False)
+    statement_month = db.Column(db.String(7))
+    status = db.Column(db.String(16), nullable=False, default="pending")
+    gross_commission = db.Column(db.Numeric(12, 2))
+    brokerage_amount = db.Column(db.Numeric(12, 2))
+    branch_amount = db.Column(db.Numeric(12, 2))
+    agent_amount = db.Column(db.Numeric(12, 2))
+    agreement_snapshot = db.Column(db.JSON, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
 
 class HomePolicy(VersionedMixin, db.Model):
     """

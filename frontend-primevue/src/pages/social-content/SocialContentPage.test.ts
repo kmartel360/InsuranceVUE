@@ -116,6 +116,34 @@ describe("Social Content workspace", () => {
     expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ summary: "Attempt 5 assets imported" }));
   });
 
+  it("opens a full-size, uncropped asset preview with image details", async () => {
+    const asset = {
+      id: 8,
+      original_filename: "attempt-five.png",
+      mime_type: "image/png",
+      size_bytes: 256000,
+      width: 1200,
+      height: 1500,
+      alt_text: "A home protected from a storm",
+      created_at: "2026-10-01T12:00:00Z",
+      content_url: "/api/social-content/assets/8/content",
+    };
+    mocks.listAssets.mockResolvedValue({
+      ...emptyPage,
+      total: 1,
+      data: [asset],
+    });
+    await button("Import Attempt 5").trigger("click");
+    await flushPromises();
+    await wrapper.find('button[aria-label="Expand attempt-five.png"]').trigger("click");
+    await flushPromises();
+
+    const preview = document.body.querySelector<HTMLImageElement>(".social-content-asset-expanded");
+    expect(preview?.getAttribute("src")).toBe("/api/social-content/assets/8/content");
+    expect(preview?.getAttribute("alt")).toBe("A home protected from a storm");
+    expect(document.body.textContent).toContain("1200 × 1500 px");
+  });
+
   it("uploads a selected image with its optional alt text", async () => {
     await flushPromises();
     await wrapper.find("#social-asset-alt").setValue("A roofing crew on a residential roof");

@@ -1,0 +1,158 @@
+from urllib.parse import parse_qs, urlparse
+
+from cryptography.fernet import Fernet
+
+from app.services.copilot import github_oauth_service
+import models
+
+
+def configure_copilot(app, monkeypatch):
+    monkeypatch.setitem(app.config, "GITHUB_COPILOT_CLIENT_ID", "github-client-id")
+    monkeypatch.setitem(app.config, "GITHUB_COPILOT_CLIENT_SECRET", "github-client-secret")
+    monkeypatch.setitem(
+        app.config,
+        "GITHUB_COPILOT_REDIRECT_URI",
+        "https://api.example.test/api/copilot/github/callback",
+    )
+    monkeypatch.setitem(
+        app.config,
+        "COPILOT_TOKEN_ENCRYPTION_KEY",
+        Fernet.generate_key().decode("ascii"),
+    )
+
+
+def test_copilot_github_endpoints_require_authentication(client):
+    assert client.get("/api/copilot/github/status").status_code == 401
+    assert client.get("/api/copilot/github/connect-url").status_code == 401
+    assert client.delete("/api/copilot/github/disconnect").status_code == 401
+
+
+def test_connect_url_contains_user_bound_state_and_configured_callback(
+    app, client, auth_headers, test_user, monkeypatch,
+):
+    configure_copilot(app, monkeypatch)
+    response = client.get("/api/copilot/github/connect-url", headers=auth_headers)
+    assert response.status_code == 200
+
+    authorization_url = response.get_json()["auth_url"]
+    query = parse_qs(urlparse(authorization_url).query)
+    assert urlparse(authorization_url).netloc == "github.com"
+    assert query["client_id"] == ["github-client-id"]
+    assert query["redirect_uri"] == ["https://api.example.test/api/copilot/github/callback"]
+    state = github_oauth_service.verify_state_token(query["state"][0])
+    assert state["user_id"] == test_user.id
+    assert state["purpose"] == "github_copilot_link"
+
+
+def test_callback_encrypts_tokens_and_status_never_returns_credentials(
+    app, client, auth_headers, test_user, db, monkeypatch,
+):
+    configure_copilot(app, monkeypatch)
+    monkeypatch.setattr(
+        github_oauth_service,
+        "exchange_code",
+        lambda code: {
+            "access_token": "github-access-secret",
+            "refresh_token": "github-refresh-secret",
+            "expires_in": 3600,
+            "refresh_token_expires_in": 7200,
+        },
+    )
+    monkeypatch.setattr(
+        github_oauth_service,
+        "get_github_user",
+        lambda access_token: {"id": 12345, "login": "kevin-martel"},
+    )
+    with app.app_context():
+        state = github_oauth_service.make_state_token(test_user.id)
+
+    callback = client.get(
+        "/api/copilot/github/callback",
+        query_string={"code": "single-use-code", "state": state},
+    )
+    assert callback.status_code == 302
+    assert "copilot_connected=1" in callback.headers["Location"]
+
+    with app.app_context():
+        user = db.session.get(models.User, test_user.id)
+        assert user.github_copilot_access_token != "github-access-secret"
+        assert user.github_copilot_refresh_token != "github-refresh-secret"
+        assert github_oauth_service.decrypt_token(user.github_copilot_access_token) == "github-access-secret"
+        assert github_oauth_service.decrypt_token(user.github_copilot_refresh_token) == "github-refresh-secret"
+        assert user.github_copilot_username == "kevin-martel"
+        assert user.github_copilot_access_token_expires_at is not None
+
+    status = client.get("/api/copilot/github/status", headers=auth_headers)
+    assert status.status_code == 200
+    status_data = status.get_json()
+    assert status_data["configured"] is True
+    assert status_data["connected"] is True
+    assert status_data["username"] == "kevin-martel"
+    assert status_data["connected_at"]
+    assert "github-access-secret" not in status.get_data(as_text=True)
+    assert "github-refresh-secret" not in status.get_data(as_text=True)
+
+
+def test_callback_rejects_invalid_state(app, client, monkeypatch):
+    monkeypatch.setitem(app.config, "FRONTEND_URL", "https://app.example.test")
+    response = client.get(
+        "/api/copilot/github/callback",
+        query_string={"code": "single-use-code", "state": "invalid"},
+    )
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith(
+        "/account-settings?tab=integrations&copilot_error=state_invalid"
+    )
+
+
+def test_callback_rejects_github_account_linked_to_another_user(
+    app, client, test_user, make_user, db, monkeypatch,
+):
+    configure_copilot(app, monkeypatch)
+    other_user = make_user(email="copilot-linked@example.test", github_copilot_user_id=12345)
+    monkeypatch.setattr(
+        github_oauth_service,
+        "exchange_code",
+        lambda code: {"access_token": "github-access-secret"},
+    )
+    monkeypatch.setattr(
+        github_oauth_service,
+        "get_github_user",
+        lambda access_token: {"id": 12345, "login": "linked-account"},
+    )
+    with app.app_context():
+        state = github_oauth_service.make_state_token(test_user.id)
+
+    response = client.get(
+        "/api/copilot/github/callback",
+        query_string={"code": "single-use-code", "state": state},
+    )
+    assert response.status_code == 302
+    assert "copilot_error=account_already_linked" in response.headers["Location"]
+    with app.app_context():
+        assert db.session.get(models.User, other_user.id).github_copilot_user_id == 12345
+        assert db.session.get(models.User, test_user.id).github_copilot_user_id is None
+
+
+def test_disconnect_clears_all_linked_credentials(
+    app, client, auth_headers, test_user, db, monkeypatch,
+):
+    configure_copilot(app, monkeypatch)
+    with app.app_context():
+        user = db.session.get(models.User, test_user.id)
+        user.github_copilot_access_token = github_oauth_service.encrypt_token("access")
+        user.github_copilot_refresh_token = github_oauth_service.encrypt_token("refresh")
+        user.github_copilot_username = "kevin-martel"
+        user.github_copilot_user_id = 12345
+        db.session.commit()
+
+    response = client.delete("/api/copilot/github/disconnect", headers=auth_headers)
+    assert response.status_code == 200
+    assert response.get_json() == {"message": "GitHub Copilot account disconnected."}
+    db.session.expire_all()
+    user = db.session.get(models.User, test_user.id)
+    assert user.github_copilot_access_token is None
+    assert user.github_copilot_refresh_token is None
+    status = client.get("/api/copilot/github/status", headers=auth_headers)
+    assert status.get_json()["connected"] is False, status.get_json()
+    assert status.get_json()["username"] is None
