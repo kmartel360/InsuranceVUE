@@ -84,33 +84,50 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   tables.
 - Rewrite Auto quote creation and editing open full-page workspaces in an app
   tab, matching the production Auto tab layout: Policy Information, Drivers,
-  Vehicles, Coverages, and a Review summary. There is no stepper or sequential
+  Vehicles and Coverages. There is no stepper or sequential
   Next/Previous navigation; saving is available from every tab. Saving returns
   to the account Quotes tab; review and issue remain explicit account-tab actions.
   Quote writes use only `policyRewriteApi`, never legacy Auto create/bind APIs.
 - Vehicle and driver tabs reuse the same `VehicleCard` and `DriverCard` as Edit
   Assets / Make a Change, including collapsible cards, purchase/use/commercial
   details, lender lookup, licence information and driving-history tables.
-  Driver identity is selected from linked account members, not edited as a
-  separate person. Substitution and global legacy-driver history lookup are not
-  enabled in this new-business workspace.
-- The coverage tab uses the production `COVERAGE_META` limits/deductibles and
-  endorsement list, with the shared Accident Benefits editor. TPL offers
-  $1M/$2M/$5M; physical damage and DCPD use the production deductible choices,
-  including $0; Loss of Use and OPCF 27 expose their own limit choices. Imported
-  nonstandard amounts remain selectable. The rewrite retains a three-state
-  Status control instead of the legacy binary Active checkbox: opening a draft
-  never invents limits, benefits, or included coverage. Standard Accident
-  Benefits require explicit confirmation; malformed settings are surfaced and
-  preserved for correction. OPCF 44/5A/23A/43/28A, Conviction Protection and
-  Accident Forgiveness use named controls; OPCF 43 includes the month selector.
-  These named endorsements use the existing string-valued endorsement records
-  on TPL (OPCF 43 duration is `months`), not unsupported standalone coverage
-  codes. Explicitly changing ownership to leased or financed selects the
-  corresponding required endorsement, as in production; opening a draft alone
-  does not add it. Missing ownership endorsements are labelled for selection.
-  Existing custom endorsement metadata and coverage notes remain editable.
-  Review displays limits, deductibles and endorsement descriptions.
+  Driver selection uses the production member finder and read-only driving
+  history lookup. Selecting a person outside the account requires explicit
+  confirmation before an immediate, version-checked account link. Ambiguous
+  histories offer a chooser; foreign policy/vehicle/history IDs are not copied.
+  Correcting a driver's name or birth date requires an explicit before/after
+  confirmation to update the shared member profile. Only explicitly corrected
+  fields are sent through the existing version-checked member API; merely
+  opening an older quote snapshot does not change the member. Member corrections
+  save separately, before the quote, and remain saved if the quote save fails.
+  A member conflict stops the quote save, preserves edits and offers an explicit
+  member reload/review, never an automatic retry. Prior successful member
+  corrections are visibly identified if a later operation fails. Existing issued
+  contract snapshots remain unchanged. Other driving details remain contract
+  snapshots. Licence classes are G/G1/G2/M1/M2/M.
+  Substitution remains unavailable for a new-business quote.
+  Extra Trim, Plate, Class Rating and Liability/Collision Star input rows are
+  omitted by user choice; existing/imported values are still preserved.
+- Policy Information uses the actual `PolicyInformationPanel` in controlled
+  draft mode: its Save delegates to the rewrite API, never legacy policy APIs.
+  Mailing/risk flags and every address override persist in `policy_information`.
+  Review resolves account-derived addresses into its immutable snapshot; issue
+  uses that reviewed snapshot even if the account address subsequently changes.
+  The insurer agreement selector is always explicit; Statement month and Quote
+  notes remain available alongside the production policy fields.
+- Coverages reuse the actual production `VehicleCoverageGrid`, not a parallel
+  rewrite-specific editor. Coverage status is binary Active checkboxes.
+  Production initialization applies: mandatory coverages are included/locked,
+  optional coverages unchecked, TPL $2M, DCPD deductible $0, standard Accident
+  Benefits, and the same production limits/deductibles and endorsements.
+  Leased/financed ownership forces OPCF 5A/23A active. OPCF 43 duration is stored
+  in its row's notes. All Perils excludes the individual physical coverages;
+  Comprehensive and Specified Perils are mutually exclusive.
+  Unknown/missing draft or PDF values receive these defaults with an explicit
+  notice, and persist only on Save. Custom numeric amounts and endorsement
+  metadata survive adapters; older nested OPCFs migrate to standalone rows
+  in-memory. Malformed Accident Benefits are preserved, visibly flagged and
+  block saving until explicitly corrected or replaced with standard benefits.
 - The company-bill/agency-bill selector is removed from this workspace. New
   quotes omit this optional API input; edits preserve existing compatibility
   metadata without asking the operator for it.
@@ -118,8 +135,11 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   `POST /auto-policy/parse-quote` endpoint. Choosing a PDF shows a preview;
   applying it replaces draft vehicles (when extracted), drivers, named-insured selection, premium,
   and the effective date when extracted. Nothing is saved by parsing/applying.
-  Missing coverages remain unknown, explicit waived coverages remain excluded,
-  and OPCF 44 is retained as a liability endorsement. Total premium is calculated
+  Missing coverages receive production defaults. Optional waived coverages
+  remain excluded; mandatory rules still apply. OPCF 44 uses its standalone
+  checkbox row. The per-vehicle PDF import also previews before applying, but
+  changes only that vehicle's coverages, rating data and quoted premium.
+  Total premium is calculated
   only when every imported vehicle has a premium; otherwise it stays unknown.
   Expiry is not extracted: a default one-year term follows a changed effective
   date, while a custom expiry is retained for operator review. Carrier matching
@@ -154,7 +174,9 @@ existing policy terms.
 **Rewrite Auto tables:**
 
 - `policy_rewrite_quotes` — versioned account-scoped quote/issued-policy
-  aggregate with Auto contract data and frozen NBS agreement basis.
+  aggregate with Auto contract data, policy-information addresses and frozen
+  NBS agreement basis. Migration `rewrite_quote_ui_001` adds the JSON column;
+  existing records backfill to an empty object (account-derived addresses).
 - `policy_rewrite_revisions` — immutable review and issue snapshots keyed to
   the quote version.
 - `policy_rewrite_transactions` — isolated NBS financial record, pending until

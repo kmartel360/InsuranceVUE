@@ -257,6 +257,28 @@ export interface PolicyInsured {
   member?: AccountMember;
 }
 
+export interface PolicyInformationDraft {
+  policy_number: string;
+  billing_type: string;
+  insurance_company_id: number | null;
+  start_date: string | null;
+  expiry_date: string | null;
+  premium: number | null;
+  named_insured_ids: number[];
+  mailing_same_as_account: boolean;
+  mailing_address1: string | null;
+  mailing_address2: string | null;
+  mailing_city: string | null;
+  mailing_province: string | null;
+  mailing_postal_code: string | null;
+  risk_same_as_mailing: boolean;
+  risk_address1: string | null;
+  risk_address2: string | null;
+  risk_city: string | null;
+  risk_province: string | null;
+  risk_postal_code: string | null;
+}
+
 export interface Policy {
   id: number;
   policy_number: string;

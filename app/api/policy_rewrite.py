@@ -69,6 +69,7 @@ def _serialize_quote(quote, transaction=None):
         "billing_type": quote.billing_type,
         "named_insureds": quote.named_insureds,
         "auto_contract": quote.auto_contract,
+        "policy_information": quote.policy_information,
         "commission_basis": quote.commission_basis,
         "notes": quote.notes,
         "issued_at": quote.issued_at.isoformat() if quote.issued_at else None,
@@ -147,7 +148,7 @@ def _prepare_quote_data(account, data, user_id):
     named_insureds = snapshot_named_insureds(account, data["named_insured_ids"])
     validate_auto_contract(account, named_insureds, data["auto_contract"])
     auto_contract = snapshot_auto_drivers(account, data["auto_contract"])
-    return {
+    result = {
         "insurance_company_id": company.id,
         "line_of_business_id": data["line_of_business_id"],
         "commission_agreement_id": company_agreement.id,
@@ -168,6 +169,9 @@ def _prepare_quote_data(account, data, user_id):
         "notes": data["notes"],
         "created_by_user_id": user_id,
     }
+    if "policy_information" in data:
+        result["policy_information"] = data["policy_information"]
+    return result
 
 
 def _json_safe(value):
@@ -183,6 +187,21 @@ def _json_safe(value):
 
 
 def _contract_snapshot(quote):
+    information = quote.policy_information or {}
+    address_fields = ("address1", "address2", "city", "province", "postal_code")
+    mailing = {
+        field: (
+            getattr(quote.account, field)
+            if information.get("mailing_same_as_account", True)
+            else information.get(f"mailing_{field}")
+        )
+        for field in address_fields
+    }
+    risk = (
+        dict(mailing)
+        if information.get("risk_same_as_mailing", True)
+        else {field: information.get(f"risk_{field}") for field in address_fields}
+    )
     return {
         "quote_id": quote.id,
         "policy_number": quote.policy_number,
@@ -195,6 +214,8 @@ def _contract_snapshot(quote):
         "billing_type": quote.billing_type,
         "named_insureds": quote.named_insureds,
         "auto_contract": quote.auto_contract,
+        "policy_information": information,
+        "resolved_addresses": {"mailing": mailing, "risk": risk},
         "commission_basis": quote.commission_basis,
     }
 
@@ -565,7 +586,7 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
             quote_id=quote.id,
             quote_version=quote.version,
             revision_type="issue",
-            contract_snapshot=_contract_snapshot(quote),
+            contract_snapshot=review.contract_snapshot,
             created_by_user_id=user.id,
         )
         quote.status = "issued"

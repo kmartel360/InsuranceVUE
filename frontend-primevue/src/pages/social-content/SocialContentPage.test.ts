@@ -38,6 +38,7 @@ class ResizeObserverStub {
 }
 
 const componentStubs = {
+  SocialCreativeStudio: true,
   Tabs: { template: "<div><slot /></div>", props: ["value"] },
   TabList: { template: "<div><slot /></div>" },
   Tab: { template: "<button type='button'><slot /></button>", props: ["value"] },

@@ -1,5 +1,13 @@
 import { api } from "@/services/api";
-import { autoApi, type AppliedQuoteResult } from "@/services/autoPolicyApi";
+import {
+  autoApi,
+  COVERAGE_META,
+  defaultCoverages,
+  defaultAccidentBenefits,
+  normalizeCoverages,
+  type AutoVehicleCoverage,
+  type AppliedQuoteResult,
+} from "@/services/autoPolicyApi";
 import type { AccountMember } from "@/services/accountsApi";
 
 export interface PolicyRewriteAgreementOption {
@@ -85,6 +93,8 @@ export interface RewriteAutoLapse {
 
 export interface RewriteAutoDriver {
   member_id: number;
+  first_name?: string | null;
+  last_name?: string | null;
   member_snapshot?: {
     company_name: string | null;
     first_name: string | null;
@@ -98,7 +108,7 @@ export interface RewriteAutoDriver {
   principal_vehicle_key?: string | null;
   licence_number?: string | null;
   licence_province?: string | null;
-  licence_class?: "G" | "G2" | "G1" | "M" | null;
+  licence_class?: "G" | "G2" | "G1" | "M1" | "M2" | "M" | null;
   g1_date?: string | null;
   g2_date?: string | null;
   g_date?: string | null;
@@ -151,7 +161,115 @@ export const REWRITE_AUTO_COVERAGES = [
   ["specified_perils", "Specified Perils"],
   ["loss_of_use", "Loss of use"],
   ["opcf27", "OPCF 27"],
+  ["opcf_44", "OPCF 44 – Family Protection"],
+  ["opcf_5a", "OPCF 5A – Permission to Rent or Lease"],
+  ["opcf_23a", "OPCF 23A – Lienholder Protection"],
+  ["opcf_43", "OPCF 43 – Waiver of Depreciation"],
+  ["opcf_28a", "OPCF 28A – Excluded Driver"],
+  ["conviction_protection", "Conviction Protection"],
+  ["accident_forgiveness", "Accident Forgiveness"],
 ] as const;
+export const REWRITE_LICENCE_CLASSES = ["G", "G1", "G2", "M1", "M2", "M"] as const;
+export function isRewriteLicenceClass(
+  value: string,
+): value is NonNullable<RewriteAutoDriver["licence_class"]> {
+  return REWRITE_LICENCE_CLASSES.some((item) => item === value);
+}
+export type RewritePolicyInformation = Pick<
+  import("@/services/accountsApi").PolicyInformationDraft,
+  | "mailing_same_as_account"
+  | "mailing_address1"
+  | "mailing_address2"
+  | "mailing_city"
+  | "mailing_province"
+  | "mailing_postal_code"
+  | "risk_same_as_mailing"
+  | "risk_address1"
+  | "risk_address2"
+  | "risk_city"
+  | "risk_province"
+  | "risk_postal_code"
+>;
+export function defaultRewritePolicyInformation(): RewritePolicyInformation {
+  return {
+    mailing_same_as_account: true,
+    mailing_address1: null,
+    mailing_address2: null,
+    mailing_city: null,
+    mailing_province: null,
+    mailing_postal_code: null,
+    risk_same_as_mailing: true,
+    risk_address1: null,
+    risk_address2: null,
+    risk_city: null,
+    risk_province: null,
+    risk_postal_code: null,
+  };
+}
+export function rewriteCoveragesFromEditor(
+  coverages: AutoVehicleCoverage[],
+): RewriteAutoCoverage[] {
+  return coverages.map(({ is_waived, id: _id, ...coverage }) => ({
+    ...coverage,
+    endorsements: coverage.endorsements.map((entry) => ({ ...entry })),
+    state: is_waived ? "excluded" : "included",
+  }));
+}
+export function rewriteCoveragesForEditor(
+  coverages: RewriteAutoCoverage[],
+  ownership?: string | null,
+): AutoVehicleCoverage[] {
+  const defaults = defaultCoverages();
+  const result = COVERAGE_META.map((meta) => {
+    const stored = coverages.find((coverage) => coverage.coverage_code === meta.code);
+    const fallback = defaults.find((coverage) => coverage.coverage_code === meta.code)!;
+    return {
+      coverage_code: meta.code,
+      limit_amount:
+        stored?.limit_amount == null ? fallback.limit_amount : Number(stored.limit_amount),
+      deductible: stored?.deductible == null ? fallback.deductible : Number(stored.deductible),
+      is_waived:
+        stored && stored.state !== "unknown" ? stored.state === "excluded" : fallback.is_waived,
+      endorsements: (stored?.endorsements ?? []).map((item) => ({
+        ...item,
+        code: item.code ?? "",
+        label: item.label ?? "",
+      })),
+      notes:
+        meta.code === "accident_benefits"
+          ? rewriteAccidentBenefitsNotes(stored?.notes)
+          : (stored?.notes ?? fallback.notes ?? null),
+    };
+  });
+  // Older rewrite quotes stored named OPCFs on TPL. Move them to the production rows.
+  for (const row of result) {
+    row.endorsements = row.endorsements.filter((entry) => {
+      const code = entry.code.replace(/^opcf_?/i, "").toLowerCase();
+      const target = result.find((candidate) => candidate.coverage_code === `opcf_${code}`);
+      if (!target || target === row) return true;
+      target.is_waived = false;
+      target.endorsements.push(entry);
+      const months = coverages
+        .flatMap((coverage) => coverage.endorsements ?? [])
+        .find((original) => original.code === entry.code)?.months;
+      if (months) target.notes = months;
+      return false;
+    });
+  }
+  return normalizeCoverages(result, ownership);
+}
+function rewriteAccidentBenefitsNotes(notes?: string | null) {
+  if (!notes) return JSON.stringify(defaultAccidentBenefits());
+  try {
+    const parsed: unknown = JSON.parse(notes);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return JSON.stringify({ ...defaultAccidentBenefits(), ...parsed });
+    }
+  } catch {
+    // Keep malformed source data for explicit correction in the shared editor.
+  }
+  return notes;
+}
 const normalizedName = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
 
 export function mapRewriteAutoPdf(
@@ -172,14 +290,8 @@ export function mapRewriteAutoPdf(
       notes: null,
     }));
     for (const coverage of vehicle.coverages) {
-      if (coverage.coverage_code === "opcf44") {
-        if (coverage.is_waived) {
-          throw new Error("An excluded OPCF 44 requires manual entry. No changes were applied.");
-        }
-        coverages[0].endorsements?.push({ code: "44", label: "Family Protection" });
-        continue;
-      }
-      const target = coverages.find((item) => item.coverage_code === coverage.coverage_code);
+      const code = coverage.coverage_code === "opcf44" ? "opcf_44" : coverage.coverage_code;
+      const target = coverages.find((item) => item.coverage_code === code);
       if (!target) {
         throw new Error(
           `Unsupported imported coverage: ${coverage.coverage_code}. No changes were applied.`,
@@ -234,7 +346,7 @@ export function mapRewriteAutoPdf(
         normalizedName(`${member.first_name ?? ""} ${member.last_name ?? ""}`) === name &&
         (!driver.date_of_birth || !member.dob || driver.date_of_birth === member.dob),
     );
-    if (driver.licence_class && !["G", "G1", "G2", "M"].includes(driver.licence_class)) {
+    if (driver.licence_class && !isRewriteLicenceClass(driver.licence_class)) {
       throw new Error(
         `Unsupported licence class for ${name}: ${driver.licence_class}. No changes were applied.`,
       );
@@ -257,13 +369,7 @@ export function mapRewriteAutoPdf(
       marital_status: driver.marital_status,
       licence_number: driver.licence_number,
       licence_province: driver.licence_province,
-      licence_class:
-        licenceClass === "G" ||
-        licenceClass === "G1" ||
-        licenceClass === "G2" ||
-        licenceClass === "M"
-          ? licenceClass
-          : null,
+      licence_class: licenceClass && isRewriteLicenceClass(licenceClass) ? licenceClass : null,
       g_date: driver.g_date,
       g2_date: driver.g2_date,
       g1_date: driver.g1_date,
@@ -332,6 +438,7 @@ export interface PolicyRewriteQuoteInput {
   expiry_date: string;
   named_insured_ids: number[];
   auto_contract: RewriteAutoContract;
+  policy_information?: RewritePolicyInformation;
   policy_number?: string | null;
   premium?: number | string | null;
   statement_month?: string | null;
@@ -353,6 +460,7 @@ export interface PolicyRewriteTransaction {
 }
 
 export interface PolicyRewriteQuote {
+  policy_information?: RewritePolicyInformation;
   id: number;
   version: number;
   client_customer_code: string;

@@ -16,6 +16,7 @@
       <TabList>
         <Tab value="drafts"><i class="pi pi-file-edit mr-2" />Post Drafts</Tab>
         <Tab value="assets"><i class="pi pi-images mr-2" />Asset Library</Tab>
+        <Tab value="branding"><i class="pi pi-palette mr-2" />Branding &amp; Images</Tab>
       </TabList>
       <TabPanels>
         <TabPanel value="drafts">
@@ -152,6 +153,9 @@
               </DataTable>
             </template>
           </Card>
+        </TabPanel>
+        <TabPanel value="branding">
+          <SocialCreativeStudio :assets="assets" @saved="loadAssets" />
         </TabPanel>
       </TabPanels>
     </Tabs>
@@ -313,6 +317,7 @@ import TabPanels from "primevue/tabpanels";
 import Tabs from "primevue/tabs";
 import Tag from "primevue/tag";
 import Textarea from "primevue/textarea";
+import SocialCreativeStudio from "./SocialCreativeStudio.vue";
 import { socialContentApi, socialAssetUrl, type SocialContentAsset, type SocialPostDraft, type SocialPostStatus, type SocialPlatform } from "@/services/socialContentApi";
 
 const toast = useToast();

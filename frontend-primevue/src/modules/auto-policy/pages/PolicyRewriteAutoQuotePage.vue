@@ -88,32 +88,13 @@ onActivated(() => {
 
 <template>
   <div>
-    <div class="flex items-center gap-3 mb-6">
-      <Button
-        icon="pi pi-arrow-left"
-        aria-label="Back to account quotes"
-        text
-        rounded
-        severity="secondary"
-        size="small"
-        :disabled="saving"
-        @click="returnToAccount"
-      />
-      <div>
-        <h2 class="text-2xl font-bold text-surface-900 m-0">
-          {{ quoteId ? "Edit Auto Quote" : "New Auto Quote" }}
-        </h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Ontario OAP-1<span v-if="account"> · {{ account.name }}</span> · Policy rewrite pilot
-        </p>
-      </div>
-    </div>
     <div v-if="loading" class="space-y-4" role="status" aria-label="Loading Auto quote workspace">
       <Skeleton height="3rem" />
       <Skeleton height="22rem" />
     </div>
     <div v-else-if="loadError" class="space-y-4">
       <Message severity="error" :closable="false">{{ loadError }}</Message>
+      <Button label="Back to quotes" severity="secondary" @click="returnToAccount" />
       <Button label="Retry" icon="pi pi-refresh" severity="secondary" @click="load" />
     </div>
     <PolicyRewriteAutoQuoteForm
@@ -126,6 +107,29 @@ onActivated(() => {
       @saved="returnToAccount"
       @cancel="returnToAccount"
       @busy="saving = $event"
-    />
+    >
+      <template #heading>
+        <div class="flex items-center gap-3">
+          <Button
+            icon="pi pi-arrow-left"
+            aria-label="Back to account quotes"
+            text
+            rounded
+            severity="secondary"
+            size="small"
+            :disabled="saving"
+            @click="returnToAccount"
+          />
+          <div>
+            <h2 class="text-2xl font-bold text-surface-900 m-0">
+              {{ quoteId ? "Edit Auto Quote" : "New Auto Quote" }}
+            </h2>
+            <p class="text-sm text-surface-500 m-0 mt-0.5">
+              Ontario OAP-1<span v-if="account"> · {{ account.name }}</span> · Policy rewrite pilot
+            </p>
+          </div>
+        </div>
+      </template>
+    </PolicyRewriteAutoQuoteForm>
   </div>
 </template>

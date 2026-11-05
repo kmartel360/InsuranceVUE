@@ -78,7 +78,6 @@ declare module 'vue' {
     PropertyLocationsSection: typeof import('./components/wizard/PropertyLocationsSection.vue')['default']
     ProspectEmailDialog: typeof import('./components/prospects/ProspectEmailDialog.vue')['default']
     ProspectPdfImportDialog: typeof import('./components/prospects/ProspectPdfImportDialog.vue')['default']
-    RewriteAutoCoverageEditor: typeof import('./components/policies/RewriteAutoCoverageEditor.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SendEmailDialog: typeof import('./components/client/SendEmailDialog.vue')['default']

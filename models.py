@@ -1570,6 +1570,14 @@ class SocialContentAsset(db.Model):
     user = db.relationship("User", foreign_keys=[user_id])
 
 
+class SocialBrandProfile(db.Model):
+    __tablename__ = "social_brand_profiles"
+
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    settings = db.Column(db.JSON, nullable=False, default=dict)
+    logo_asset_id = db.Column(db.Integer, db.ForeignKey("social_content_assets.id", ondelete="SET NULL"), nullable=True)
+
+
 class SocialPostDraft(db.Model):
     __tablename__ = "social_post_drafts"
 
@@ -3575,6 +3583,9 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
     billing_type = db.Column(db.String(20), nullable=False, default="company_bill")
     named_insureds = db.Column(db.JSON, nullable=False, default=list)
     auto_contract = db.Column(db.JSON, nullable=False, default=dict)
+    policy_information = db.Column(
+        db.JSON, nullable=False, default=dict, server_default=db.text("'{}'")
+    )
     commission_basis = db.Column(db.JSON, nullable=False)
     notes = db.Column(db.Text)
     issued_at = db.Column(db.DateTime)

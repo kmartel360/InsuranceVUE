@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import base64
 from io import BytesIO
 import logging
 from pathlib import Path
@@ -14,8 +15,8 @@ from werkzeug.utils import secure_filename
 
 from app.extensions import db
 from app.utils.audit import create_audit_log
-from models import SocialContentAsset, SocialPostDraft
-from .schemas import SocialPostDraftInputSchema, SocialPostPublishSchema
+from models import SocialBrandProfile, SocialContentAsset, SocialPostDraft
+from .schemas import SocialBrandProfileSchema, SocialImageGenerationSchema, SocialPostDraftInputSchema, SocialPostPublishSchema
 from .utils import register_error_handlers
 
 
@@ -127,6 +128,77 @@ def list_assets():
         'page': result.page,
         'pages': result.pages,
     })
+
+
+@social_content_bp.get('/branding')
+def get_branding():
+    profile = db.session.get(SocialBrandProfile, g.current_user.id)
+    settings = SocialBrandProfileSchema().load({})
+    if profile:
+        settings.update(profile.settings)
+        settings['logo_asset_id'] = profile.logo_asset_id
+    return jsonify({'success': True, 'data': settings})
+
+
+@social_content_bp.put('/branding')
+def save_branding():
+    settings, error = _load_payload(SocialBrandProfileSchema(), request.get_json(silent=True) or {})
+    if error:
+        return error
+    logo_id = settings.pop('logo_asset_id')
+    if logo_id is not None and _owned_asset(logo_id, g.current_user.id) is None:
+        return _error('Choose a logo from your own asset library.', 422)
+    profile = db.session.get(SocialBrandProfile, g.current_user.id)
+    if profile is None:
+        profile = SocialBrandProfile(user_id=g.current_user.id)
+        db.session.add(profile)
+    profile.settings = settings
+    profile.logo_asset_id = logo_id
+    create_audit_log(db, operation='update', entity_type='social_brand_profile', entity_id=g.current_user.id)
+    db.session.commit()
+    return jsonify({'success': True, 'data': {**settings, 'logo_asset_id': logo_id}})
+
+
+@social_content_bp.post('/generate-image')
+def generate_social_image():
+    from app.services.copilot import image_generation_service
+    from app.services.copilot.github_oauth_service import CopilotIntegrationError
+
+    payload, error = _load_payload(SocialImageGenerationSchema(), request.get_json(silent=True) or {})
+    if error:
+        return error
+    if not g.current_user.github_copilot_access_token:
+        return _error('Connect your GitHub Copilot account in Account Settings first.', 400)
+    profile = db.session.get(SocialBrandProfile, g.current_user.id)
+    settings = profile.settings if profile and payload['apply_branding'] else None
+    logo_content = None
+    if profile and settings is not None and profile.logo_asset_id:
+        logo = _owned_asset(profile.logo_asset_id, g.current_user.id)
+        if logo:
+            logo_path = Path(current_app.instance_path) / 'social-content' / str(logo.user_id) / logo.storage_key
+            if logo_path.is_file():
+                logo_content = logo_path.read_bytes()
+    try:
+        content = image_generation_service.generate_image(
+            g.current_user.id, payload['prompt'], payload['format'],
+            profile.settings.get('guidelines', '') if profile else '',
+        )
+        if len(content) > _MAX_ASSET_BYTES or _inspect_image(content) is None:
+            return _error('The image service returned an invalid or oversized image.', 502)
+        composed = image_generation_service.compose_branding(content, payload['format'], settings, logo_content)
+    except CopilotIntegrationError as exc:
+        return _error(str(exc), 503)
+    create_audit_log(
+        db, operation='generate', entity_type='social_content_image', entity_id=g.current_user.id,
+        note='Generated an image preview; not saved to the asset library.',
+    )
+    db.session.commit()
+    return jsonify({'success': True, 'data': {
+        'image_base64': base64.b64encode(composed).decode('ascii'),
+        'mime_type': 'image/png',
+        'width': image_generation_service.FORMATS[payload['format']][0],
+        'height': image_generation_service.FORMATS[payload['format']][1],
+    }})
 
 
 @social_content_bp.post('/assets')

@@ -1,5 +1,5 @@
 <template>
-  <div v-if="!policy" class="py-10 text-center text-surface-400 text-sm">
+  <div v-if="!policy && !modelValue" class="py-10 text-center text-surface-400 text-sm">
     <i class="pi pi-exclamation-circle text-2xl mb-2 block" />
     This quote was created without a linked policy record yet. Issue or bind the policy to enable
     Policy Information editing.
@@ -80,7 +80,7 @@
         >
         <InputText v-model="form.policy_number" class="w-full" :disabled="readonly" />
       </div>
-      <div class="flex flex-col gap-1">
+      <div v-if="!hideBilling" class="flex flex-col gap-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
           Billing Type <span class="text-surface-400 font-normal normal-case">(legacy)</span>
         </label>
@@ -114,13 +114,14 @@
         v-tooltip.top="locked ? 'Locked after issue' : ''"
       />
       <p
-        v-if="!locked && form.insurance_company_id !== policy.insurance_company_id"
+        v-if="!modelValue && !locked && form.insurance_company_id !== policy?.insurance_company_id"
         class="text-sm text-surface-500 m-0"
       >
         Changing the insurer clears this quote's commission agreement. Select a matching agreement
         before issue.
       </p>
     </div>
+    <slot name="agreement" />
 
     <div class="grid grid-cols-2 gap-4">
       <div class="flex flex-col gap-1">
@@ -266,6 +267,7 @@
     <div v-if="!readonly">
       <Button label="Save" icon="pi pi-check" :loading="saving" @click="save" />
     </div>
+    <slot />
   </div>
 </template>
 
@@ -282,7 +284,7 @@ import Tag from "primevue/tag";
 import { policiesApi, type Policy, type PolicyUpdatePayload } from "@/services/policiesApi";
 import { insuranceCompaniesApi, type InsuranceCompany } from "@/services/insuranceCompaniesApi";
 import { commissionsApi } from "@/services/commissionsApi";
-import type { Account, AccountMember } from "@/services/accountsApi";
+import type { Account, AccountMember, PolicyInformationDraft } from "@/services/accountsApi";
 
 const props = withDefaults(
   defineProps<{
@@ -291,18 +293,23 @@ const props = withDefaults(
     members?: AccountMember[];
     lineOfBusinessId: number | null;
     readonly?: boolean;
+    modelValue?: PolicyInformationDraft;
+    companyChoices?: { id: number; name: string }[];
+    hideBilling?: boolean;
   }>(),
   { readonly: false },
 );
 
 const emit = defineEmits<{
   saved: [policy: Policy];
+  "update:modelValue": [value: PolicyInformationDraft];
+  "save-draft": [];
 }>();
 
 const toast = useToast();
 const saving = ref(false);
 const loadingCompanies = ref(false);
-const companyOptions = ref<InsuranceCompany[]>([]);
+const companyOptions = ref<{ id: number; name: string }[]>([]);
 const allCompanies = ref<InsuranceCompany[]>([]);
 const selectedMemberIds = ref<number[]>([]);
 
@@ -369,11 +376,36 @@ function fromPolicy(p: Policy | null): FormState {
   };
 }
 
-const form = ref<FormState>(fromPolicy(props.policy));
+const form = ref<FormState>(props.modelValue ? { ...props.modelValue } : fromPolicy(props.policy));
+let syncingFromProps = false;
+watch(
+  () => props.modelValue,
+  (value) => {
+    if (!value) return;
+    const { named_insured_ids, ...fields } = value;
+    syncingFromProps = true;
+    if (JSON.stringify(form.value) !== JSON.stringify(fields)) form.value = { ...fields };
+    if (JSON.stringify(selectedMemberIds.value) !== JSON.stringify(named_insured_ids))
+      selectedMemberIds.value = [...named_insured_ids];
+    syncingFromProps = false;
+  },
+  { immediate: true, deep: true, flush: "sync" },
+);
+watch(
+  [form, selectedMemberIds],
+  () => {
+    if (!props.modelValue || syncingFromProps) return;
+    const value = { ...form.value, named_insured_ids: [...selectedMemberIds.value] };
+    if (JSON.stringify(value) !== JSON.stringify(props.modelValue))
+      emit("update:modelValue", value);
+  },
+  { deep: true, flush: "sync" },
+);
 
 watch(
   () => props.policy?.id,
   () => {
+    if (props.modelValue) return;
     form.value = fromPolicy(props.policy);
     selectedMemberIds.value = (props.policy?.policy_insureds ?? []).map((pi) => pi.member_id);
   },
@@ -393,7 +425,7 @@ const expiryDateObj = computed({
   },
 });
 function toIso(d: Date) {
-  return d.toISOString().slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 const accountAddressDisplay = computed(() => {
@@ -422,6 +454,10 @@ const resolvedMailingDisplay = computed(() => {
 });
 
 async function loadCompanies() {
+  if (props.companyChoices) {
+    companyOptions.value = props.companyChoices;
+    return;
+  }
   loadingCompanies.value = true;
   try {
     allCompanies.value = await insuranceCompaniesApi.list();
@@ -447,9 +483,13 @@ async function loadCompanies() {
   }
 }
 
-watch(() => props.lineOfBusinessId, loadCompanies, { immediate: true });
+watch(() => [props.lineOfBusinessId, props.companyChoices], loadCompanies, { immediate: true });
 
 async function save() {
+  if (props.modelValue) {
+    emit("save-draft");
+    return;
+  }
   if (!props.policy) return;
   saving.value = true;
   try {

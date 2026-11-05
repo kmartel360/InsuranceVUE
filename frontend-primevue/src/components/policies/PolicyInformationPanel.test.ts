@@ -8,6 +8,7 @@ import InputNumber from "primevue/inputnumber";
 import DatePicker from "primevue/datepicker";
 import PolicyInformationPanel from "./PolicyInformationPanel.vue";
 import type { Policy } from "@/services/policiesApi";
+import { defaultRewritePolicyInformation } from "@/services/policyRewriteApi";
 
 const mocks = vi.hoisted(() => ({
   update: vi.fn(),
@@ -95,6 +96,45 @@ async function save(page: VueWrapper) {
 }
 
 describe("Policy edit boundaries", () => {
+  it("supports controlled rewrite drafts without legacy policy, insured, or company requests", async () => {
+    wrapper = mount(PolicyInformationPanel, {
+      props: {
+        policy: null,
+        account: null,
+        lineOfBusinessId: 1,
+        hideBilling: true,
+        companyChoices: [{ id: 2, name: "Eligible insurer" }],
+        modelValue: {
+          ...defaultRewritePolicyInformation(),
+          policy_number: "RW-1",
+          billing_type: "company_bill",
+          insurance_company_id: 2,
+          start_date: "2026-01-01",
+          expiry_date: "2027-01-01",
+          premium: 0,
+          named_insured_ids: [],
+        },
+      },
+      global: { plugins: [PrimeVue], directives: { tooltip: {} } },
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain("Policy Number");
+    expect(wrapper.text()).not.toContain("Billing Type");
+    await wrapper.findComponent(InputText).setValue("RW-EDITED");
+    await flushPromises();
+    expect(wrapper.emitted("update:modelValue")?.at(-1)?.[0]).toMatchObject({
+      policy_number: "RW-EDITED",
+      premium: 0,
+      mailing_same_as_account: true,
+    });
+    await save(wrapper);
+    expect(wrapper.emitted("save-draft")).toHaveLength(1);
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.setInsureds).not.toHaveBeenCalled();
+    expect(mocks.get).not.toHaveBeenCalled();
+    expect(mocks.list).not.toHaveBeenCalled();
+  });
+
   it("allows issued number corrections without sending locked or derived inputs", async () => {
     const page = await open(true);
     const number = page.findComponent(InputText);

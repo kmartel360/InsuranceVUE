@@ -1,5 +1,11 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { policyRewriteApi } from "./policyRewriteApi";
+import {
+  policyRewriteApi,
+  rewriteCoveragesForEditor,
+  rewriteCoveragesFromEditor,
+  type RewriteAutoCoverage,
+} from "./policyRewriteApi";
+import { COVERAGE_META } from "./autoPolicyApi";
 
 const mocks = vi.hoisted(() => ({ post: vi.fn() }));
 vi.mock("@/services/api", () => ({ api: { post: mocks.post } }));
@@ -22,4 +28,59 @@ it("reuses extraction-only Applied PDF import without creating any policy record
   expect(form).toBeInstanceOf(FormData);
   expect(form.get("file")).toBe(file);
   expect(options.headers["Content-Type"]).toBe("multipart/form-data");
+});
+
+it("roundtrips every production coverage including custom amounts, zeros and metadata", () => {
+  const rows: RewriteAutoCoverage[] = COVERAGE_META.map((meta) => ({
+    coverage_code: meta.code,
+    state: "included",
+    limit_amount: "3000123.45",
+    deductible: "0",
+    endorsements: [{ code: "CUSTOM", label: "Keep me", extra: "Preserved" }],
+    notes: meta.code === "accident_benefits" ? '{"income_replacement":"800"}' : "Custom note",
+  }));
+  const output = rewriteCoveragesFromEditor(rewriteCoveragesForEditor(rows, "owned"));
+  expect(output).toHaveLength(COVERAGE_META.length);
+  for (const row of output) {
+    expect(row).toMatchObject({
+      limit_amount: 3000123.45,
+      deductible: 0,
+      state: "included",
+      endorsements: [{ code: "CUSTOM", label: "Keep me", extra: "Preserved" }],
+    });
+    expect(row).not.toHaveProperty("is_waived");
+  }
+  expect(
+    JSON.parse(output.find((row) => row.coverage_code === "accident_benefits")!.notes!),
+  ).toMatchObject({ income_replacement: "800", funeral: "6000" });
+});
+
+it("moves older liability endorsements to production standalone rows without losing metadata", () => {
+  const output = rewriteCoveragesFromEditor(
+    rewriteCoveragesForEditor([
+      {
+        coverage_code: "tpl",
+        state: "included",
+        endorsements: [
+          { code: "OPCF43", label: "Depreciation", months: "48", annotation: "Retain" },
+          { code: "CUSTOM", label: "Custom endorsement" },
+        ],
+      },
+    ]),
+  );
+  expect(output.find((row) => row.coverage_code === "tpl")!.endorsements).toEqual([
+    { code: "CUSTOM", label: "Custom endorsement" },
+  ]);
+  expect(output.find((row) => row.coverage_code === "opcf_43")).toMatchObject({
+    state: "included",
+    notes: "48",
+    endorsements: [{ code: "OPCF43", label: "Depreciation", months: "48", annotation: "Retain" }],
+  });
+});
+
+it("applies mandatory ownership endorsements on load without mutating the source quote", () => {
+  const source: RewriteAutoCoverage[] = [{ coverage_code: "tpl", state: "unknown" }];
+  const output = rewriteCoveragesFromEditor(rewriteCoveragesForEditor(source, "financed"));
+  expect(output.find((row) => row.coverage_code === "opcf_23a")!.state).toBe("included");
+  expect(source).toEqual([{ coverage_code: "tpl", state: "unknown" }]);
 });

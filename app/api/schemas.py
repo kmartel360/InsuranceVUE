@@ -39,6 +39,25 @@ class SocialPostPublishSchema(Schema):
     published_url = fields.Url(allow_none=True, load_default=None, schemes=['http', 'https'])
 
 
+class SocialBrandProfileSchema(Schema):
+    business_name = fields.String(load_default='', validate=validate.Length(max=120))
+    broker_name = fields.String(load_default='', validate=validate.Length(max=120))
+    tagline = fields.String(load_default='', validate=validate.Length(max=180))
+    email = fields.String(load_default='', validate=validate.Length(max=254))
+    phone = fields.String(load_default='', validate=validate.Length(max=50))
+    website = fields.String(load_default='', validate=validate.Length(max=255))
+    primary_color = fields.String(load_default='#152638', validate=validate.Regexp(r'^#[0-9a-fA-F]{6}$'))
+    secondary_color = fields.String(load_default='#009ddc', validate=validate.Regexp(r'^#[0-9a-fA-F]{6}$'))
+    guidelines = fields.String(load_default='', validate=validate.Length(max=1500))
+    logo_asset_id = fields.Integer(allow_none=True, load_default=None, validate=validate.Range(min=1))
+
+
+class SocialImageGenerationSchema(Schema):
+    prompt = fields.String(required=True, validate=validate.Length(min=10, max=1500))
+    format = fields.String(required=True, validate=validate.OneOf(['square', 'portrait']))
+    apply_branding = fields.Boolean(load_default=True)
+
+
 class CopilotCampaignBriefSchema(Schema):
     brief = fields.String(required=True, validate=validate.Length(min=4, max=500))
     audience = fields.String(
@@ -482,6 +501,8 @@ class RewriteAutoCoverageInputSchema(Schema):
             "tpl", "accident_benefits", "dcpd", "uninsured", "collision",
             "comprehensive", "all_perils", "specified_perils", "loss_of_use",
             "opcf27",
+            "opcf_44", "opcf_5a", "opcf_23a", "opcf_43", "opcf_28a",
+            "conviction_protection", "accident_forgiveness",
         ]),
     )
     state = fields.String(
@@ -583,6 +604,8 @@ class RewriteAutoLapseInputSchema(Schema):
 
 class RewriteAutoDriverInputSchema(Schema):
     member_id = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+    first_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
+    last_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
     member_snapshot = fields.Dict(dump_only=True)
     date_of_birth = fields.Date(allow_none=True, load_default=None)
     gender = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=16))
@@ -596,7 +619,7 @@ class RewriteAutoDriverInputSchema(Schema):
     licence_province = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5))
     licence_class = fields.String(
         allow_none=True, load_default=None,
-        validate=validate.OneOf(["G", "G2", "G1", "M"]),
+        validate=validate.OneOf(["G", "G2", "G1", "M1", "M2", "M"]),
     )
     g1_date = fields.Date(allow_none=True, load_default=None)
     g2_date = fields.Date(allow_none=True, load_default=None)
@@ -649,6 +672,24 @@ class RewriteAutoContractInputSchema(Schema):
             })
 
 
+class RewritePolicyInformationInputSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    mailing_same_as_account = fields.Boolean(load_default=True)
+    mailing_address1 = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
+    mailing_address2 = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
+    mailing_city = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
+    mailing_province = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
+    mailing_postal_code = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=32))
+    risk_same_as_mailing = fields.Boolean(load_default=True)
+    risk_address1 = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
+    risk_address2 = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
+    risk_city = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
+    risk_province = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
+    risk_postal_code = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=32))
+
+
 class PolicyRewriteAutoQuoteInputSchema(Schema):
     class Meta:
         unknown = RAISE
@@ -664,6 +705,7 @@ class PolicyRewriteAutoQuoteInputSchema(Schema):
         validate=validate.Length(min=1, max=50),
     )
     auto_contract = fields.Nested(RewriteAutoContractInputSchema, required=True)
+    policy_information = fields.Nested(RewritePolicyInformationInputSchema)
     policy_number = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
     premium = fields.Decimal(
         allow_none=True, load_default=None, places=2, as_string=False,

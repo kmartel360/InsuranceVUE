@@ -1,7 +1,11 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
+from marshmallow import ValidationError
+
 import models
+from app.api.schemas import RewriteAutoDriverInputSchema
 from tests.factories import make_account, make_branch, make_member
 
 
@@ -98,6 +102,106 @@ def _quote_payload(member, company, lob, agreement, **overrides):
     }
     payload.update(overrides)
     return payload
+
+
+@pytest.mark.parametrize("licence_class", ["G", "G1", "G2", "M1", "M2", "M"])
+def test_rewrite_driver_accepts_the_six_editor_licence_classes(licence_class):
+    loaded = RewriteAutoDriverInputSchema().load({
+        "member_id": 1, "licence_class": licence_class,
+    })
+    assert loaded["licence_class"] == licence_class
+
+
+@pytest.mark.parametrize("licence_class", ["A", "B", "C", "D", "E", "F", "Other"])
+def test_rewrite_driver_rejects_unsupported_licence_classes(licence_class):
+    with pytest.raises(ValidationError):
+        RewriteAutoDriverInputSchema().load({
+            "member_id": 1, "licence_class": licence_class,
+        })
+
+
+def test_transplanted_auto_editor_fields_roundtrip_and_issue_the_reviewed_addresses(
+    app, db, make_user, admin_headers
+):
+    account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
+    account.address1 = "10 Account Street"
+    account.city = "Ottawa"
+    account.province = "ON"
+    db.session.commit()
+    client = app.test_client()
+    path = f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes"
+    payload = _quote_payload(member, company, lob, agreement)
+    payload["policy_information"] = {
+        "mailing_same_as_account": True,
+        "mailing_address1": "Retain hidden custom address",
+        "risk_same_as_mailing": False,
+        "risk_address1": "20 Risk Street",
+        "risk_address2": "Unit 3",
+        "risk_city": "Toronto",
+        "risk_province": "ON",
+        "risk_postal_code": "M1M 1M1",
+    }
+    payload["auto_contract"]["drivers"][0].update({
+        "licence_class": "M2", "first_name": "Quote name", "last_name": "Snapshot",
+        "licence_number": "M222", "licence_province": "ON",
+    })
+    payload["auto_contract"]["vehicles"][0]["coverages"] = [
+        {"coverage_code": "tpl", "state": "included", "limit_amount": "3000000"},
+        {"coverage_code": "dcpd", "state": "included", "deductible": 0},
+        *[
+            {
+                "coverage_code": code, "state": "included",
+                "notes": "48" if code == "opcf_43" else None,
+            }
+            for code in (
+                "opcf_44", "opcf_5a", "opcf_23a", "opcf_43", "opcf_28a",
+                "conviction_protection", "accident_forgiveness",
+            )
+        ],
+    ]
+    legacy_counts = (models.PolicyTerm.query.count(), models.AutoPolicy.query.count())
+    created = client.post(path, json=payload, headers=admin_headers)
+    assert created.status_code == 201, created.get_json()
+    quote = created.json["data"]
+    information = quote["policy_information"]
+    assert information["mailing_same_as_account"] is True
+    assert information["risk_address2"] == "Unit 3"
+    assert quote["auto_contract"]["drivers"][0]["first_name"] == "Quote name"
+    assert quote["auto_contract"]["drivers"][0]["licence_class"] == "M2"
+    assert member.first_name != "Quote name"
+    assert quote["auto_contract"]["vehicles"][0]["coverages"][1]["deductible"] == "0.00"
+
+    # Older clients omit the optional address object; their updates must preserve it.
+    del payload["policy_information"]
+    updated = client.put(
+        f"{path}/{quote['id']}", json={**payload, "version": quote["version"]},
+        headers=admin_headers,
+    )
+    assert updated.status_code == 200, updated.get_json()
+    quote = updated.json["data"]
+    assert quote["policy_information"] == information
+    reviewed = client.post(
+        f"{path}/{quote['id']}/review", json={"version": quote["version"]},
+        headers=admin_headers,
+    )
+    assert reviewed.status_code == 200, reviewed.get_json()
+    review = models.PolicyRewriteRevision.query.filter_by(
+        quote_id=quote["id"], revision_type="review",
+    ).one()
+    assert review.contract_snapshot["resolved_addresses"]["mailing"]["address1"] == "10 Account Street"
+    assert review.contract_snapshot["resolved_addresses"]["risk"]["address1"] == "20 Risk Street"
+    account.address1 = "Changed after review"
+    db.session.commit()
+    issued = client.post(
+        f"{path}/{quote['id']}/issue", json={"version": quote["version"]},
+        headers=admin_headers,
+    )
+    assert issued.status_code == 200, issued.get_json()
+    issue = models.PolicyRewriteRevision.query.filter_by(
+        quote_id=quote["id"], revision_type="issue",
+    ).one()
+    assert issue.contract_snapshot == review.contract_snapshot
+    assert (models.PolicyTerm.query.count(), models.AutoPolicy.query.count()) == legacy_counts
 
 
 def test_new_rewrite_quotes_are_gated_by_enrollment_and_global_switch(

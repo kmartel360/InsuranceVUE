@@ -158,3 +158,112 @@ def test_attempt_five_starter_pack_import_is_idempotent(client, auth_headers, db
     assert second.get_json()['data'] == {'imported': 0, 'skipped': 12}
     assert client.get('/api/social-content/assets', headers=auth_headers).get_json()['total'] == 12
     assert all(asset.user_id == test_user.id for asset in db.session.query(models.SocialContentAsset).all())
+
+
+def test_branding_is_private_and_validates_logo_and_colors(client, auth_headers, make_user):
+    response = client.put('/api/social-content/branding', headers=auth_headers, json={
+        'business_name': 'All-Risks', 'broker_name': 'Kevin Martel',
+        'tagline': 'Protect what matters most.', 'primary_color': '#123456',
+    })
+    assert response.status_code == 200
+    assert client.get('/api/social-content/branding', headers=auth_headers).get_json()['data']['business_name'] == 'All-Risks'
+    other_user = make_user(email='brand-other@example.test')
+    other_headers = {'Authorization': f'Bearer {generate_token(other_user)}'}
+    assert client.get('/api/social-content/branding', headers=other_headers).get_json()['data']['business_name'] == ''
+    assert client.put('/api/social-content/branding', headers=auth_headers, json={'primary_color': 'red'}).status_code == 422
+    assert client.put('/api/social-content/branding', headers=other_headers, json={'logo_asset_id': 999999}).status_code == 422
+
+
+def test_branding_logo_must_belong_to_current_user(client, auth_headers, make_user, app, monkeypatch, tmp_path):
+    monkeypatch.setattr(app, 'instance_path', str(tmp_path))
+    asset = client.post('/api/social-content/assets', headers=auth_headers, data={
+        'file': (image_file(), 'logo.png'),
+    }).get_json()['data']
+    other_user = make_user(email='logo-other@example.test')
+    other_headers = {'Authorization': f'Bearer {generate_token(other_user)}'}
+    assert client.put('/api/social-content/branding', headers=other_headers, json={'logo_asset_id': asset['id']}).status_code == 422
+    assert client.put('/api/social-content/branding', headers=auth_headers, json={'logo_asset_id': asset['id']}).status_code == 200
+    assert client.delete(f"/api/social-content/assets/{asset['id']}", headers=auth_headers).status_code == 200
+    assert client.get('/api/social-content/branding', headers=auth_headers).get_json()['data']['logo_asset_id'] is None
+
+
+def test_image_generation_returns_branded_preview_without_saving(
+    client, auth_headers, test_user, app, monkeypatch, db,
+):
+    from tests.test_copilot_integration import connect_test_account
+    from app.services.copilot import image_generation_service
+    connect_test_account(app, client, test_user, monkeypatch)
+    client.put('/api/social-content/branding', headers=auth_headers, json={
+        'business_name': 'All-Risks', 'broker_name': 'Kevin Martel',
+        'tagline': 'Protect what matters most.',
+    })
+    monkeypatch.setattr(image_generation_service, 'generate_image', lambda *args: image_file().getvalue())
+    response = client.post('/api/social-content/generate-image', headers=auth_headers, json={
+        'prompt': 'Ontario home on a clear winter morning', 'format': 'portrait',
+    })
+    assert response.status_code == 200, response.get_json()
+    import base64
+    content = base64.b64decode(response.get_json()['data']['image_base64'])
+    with Image.open(BytesIO(content)) as image:
+        assert image.size == (1080, 1350)
+        assert image.getpixel((0, 1349)) == (21, 38, 56)
+    assert db.session.query(models.SocialContentAsset).count() == 0
+
+
+def test_image_generation_validates_request_and_rejects_bad_provider_bytes(
+    client, auth_headers, test_user, app, monkeypatch,
+):
+    from tests.test_copilot_integration import connect_test_account
+    from app.services.copilot import image_generation_service
+    assert client.post('/api/social-content/generate-image', json={}).status_code == 401
+    assert client.post('/api/social-content/generate-image', headers=auth_headers, json={}).status_code == 422
+    connect_test_account(app, client, test_user, monkeypatch)
+    monkeypatch.setattr(image_generation_service, 'generate_image', lambda *args: b'not an image')
+    response = client.post('/api/social-content/generate-image', headers=auth_headers, json={
+        'prompt': 'Ontario home on a clear winter morning', 'format': 'square',
+    })
+    assert response.status_code == 502
+
+
+def test_image_generation_sdk_is_restricted_and_extracts_local_image(app, monkeypatch):
+    from pathlib import Path
+    from types import SimpleNamespace
+    from app.services.copilot import image_generation_service
+    captured = {}
+
+    class FakeSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def send_and_wait(self, prompt, **kwargs):
+            destination = Path(captured['client']['base_directory']) / 'session-state' / 'test' / 'images'
+            destination.mkdir(parents=True)
+            (destination / 'art.png').write_bytes(image_file().getvalue())
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            captured['client'] = kwargs
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def create_session(self, **kwargs):
+            captured['session'] = kwargs
+            return FakeSession()
+
+    monkeypatch.setattr(image_generation_service, 'CopilotClient', FakeClient)
+    with app.app_context():
+        result = image_generation_service.generate_image(42, 'Ontario home in winter', 'square')
+    assert result == image_file().getvalue()
+    assert captured['client']['mode'] == 'empty'
+    assert captured['session']['available_tools'] == ['image_generation']
+    assert captured['session']['image_generation']['enabled'] is True
+    assert not Path(captured['client']['base_directory']).exists()
+    assert image_generation_service.image_permission(SimpleNamespace(tool_name='bash'), {}).kind == 'reject'
+    assert image_generation_service.image_permission(SimpleNamespace(tool_name='image_generation'), {}).kind == 'approve-once'

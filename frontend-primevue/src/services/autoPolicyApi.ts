@@ -58,6 +58,8 @@ export interface AutoVehicle {
 }
 
 export interface AutoDriver {
+  full_name?: string;
+  removed_date?: string | null;
   id?: number;
   auto_policy_id?: number;
   first_name: string;
@@ -619,7 +621,10 @@ export interface DriverDriftEntry {
 }
 
 /** Other active AutoDriver rows for this member whose identity fields differ from `excludeId`'s current values. */
-async function getDriverDriftForMember(memberId: number, excludeId?: number): Promise<DriverDriftEntry[]> {
+async function getDriverDriftForMember(
+  memberId: number,
+  excludeId?: number,
+): Promise<DriverDriftEntry[]> {
   const { data } = await api.get(`/auto-policy/members/${memberId}/driver-drift`, {
     params: excludeId ? { exclude_id: excludeId } : undefined,
   });

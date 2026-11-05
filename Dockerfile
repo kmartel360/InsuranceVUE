@@ -14,6 +14,7 @@ RUN apt-get update && apt-get install -y \
     default-jre-headless \
     libmagic1 \
     fontconfig \
+    fonts-dejavu-core \
     tesseract-ocr \
     pdftk-java \
     && mkdir -p /usr/share/fonts/custom \

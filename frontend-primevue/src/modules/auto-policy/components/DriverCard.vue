@@ -579,6 +579,7 @@ const props = withDefaults(
     readonlyIdentity?: boolean;
     licenceClasses?: string[];
     genders?: string[];
+    selectMember?: (member: MemberSearchResult) => Promise<void>;
   }>(),
   { allowMemberLookup: true },
 );
@@ -616,6 +617,10 @@ function update<K extends keyof AutoDriver>(key: K, val: AutoDriver[K]) {
  * whatever other policy they were last a driver on, if any. */
 async function onMemberSelected(member: MemberSearchResult) {
   showMemberFinder.value = false;
+  if (props.selectMember) {
+    await props.selectMember(member);
+    return;
+  }
 
   const updated: AutoDriver = {
     ...props.modelValue,

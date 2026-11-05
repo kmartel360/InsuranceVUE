@@ -34,11 +34,11 @@
       </label>
     </div>
 
-    <div v-show="!collapsed" class="p-3">
+    <div v-show="!collapsed" class="p-3 overflow-x-auto">
       <!-- Applied quote bar -->
       <div
         v-if="vehicle.class_rating || vehicle.liability_star || vehicle.quoted_premium != null"
-        class="flex items-center gap-4 mb-3 px-3 py-1.5 bg-surface-50 rounded-lg border border-surface-200 text-xs text-surface-600"
+        class="flex flex-wrap items-center gap-4 mb-3 px-3 py-1.5 bg-surface-50 rounded-lg border border-surface-200 text-xs text-surface-700"
       >
         <template v-if="vehicle.class_rating || vehicle.liability_star">
           <i class="pi pi-star-fill text-amber-500 text-xs" />
@@ -76,7 +76,7 @@
       </div>
 
       <!-- Main coverages -->
-      <div class="border border-surface-200 rounded-lg overflow-hidden mb-4">
+      <div class="border border-surface-200 rounded-lg overflow-hidden mb-4 min-w-[620px]">
         <div
           class="grid grid-cols-[200px_1fr_1fr_80px] gap-0 bg-surface-50 border-b border-surface-200 px-3 py-2"
         >
@@ -106,7 +106,18 @@
               >
             </div>
             <div class="px-3 pb-4">
+              <Message v-if="abNotesError" severity="error" :closable="false" class="mb-3">
+                {{ abNotesError }} The original settings are preserved.
+                <Button
+                  label="Use standard benefits"
+                  severity="secondary"
+                  size="small"
+                  class="ml-2"
+                  @click="updateAbOptions(defaultAccidentBenefits())"
+                />
+              </Message>
               <AccidentBenefitsEditor
+                v-else
                 :model-value="abOptions"
                 @update:model-value="updateAbOptions"
               />
@@ -141,7 +152,7 @@
               <Select
                 v-if="row.meta.limitOptions"
                 :model-value="row.limit_amount"
-                :options="row.meta.limitOptions.map((v) => ({ label: fmtLimit(v), value: v }))"
+                :options="amountOptions(row.meta.limitOptions, row.limit_amount)"
                 option-label="label"
                 option-value="value"
                 input-class="text-right text-sm w-36"
@@ -166,7 +177,7 @@
                 v-if="row.meta.deductibleOptions"
                 :model-value="row.deductible"
                 :options="
-                  row.meta.deductibleOptions.map((v) => ({
+                  amounts(row.meta.deductibleOptions, row.deductible).map((v) => ({
                     label: v === 0 ? '$0' : '$' + v.toLocaleString(),
                     value: v,
                   }))
@@ -195,6 +206,7 @@
                 :input-id="`active-${vehicleIdx}-${idx}`"
                 :model-value="!row.is_waived"
                 :binary="true"
+                :aria-label="row.meta.label"
                 :disabled="row.meta.mandatory"
                 v-tooltip="row.meta.mandatory ? 'Mandatory' : ''"
                 @update:model-value="onToggleCoverage(row.coverage_code, !($event as boolean))"
@@ -205,7 +217,7 @@
       </div>
 
       <!-- Endorsements -->
-      <div class="border border-surface-200 rounded-lg overflow-hidden">
+      <div class="border border-surface-200 rounded-lg overflow-hidden min-w-[620px]">
         <div class="bg-surface-50 border-b border-surface-200 px-3 py-2">
           <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
             >Endorsements</span
@@ -220,6 +232,7 @@
             :input-id="`end-${vehicleIdx}-${row.coverage_code}`"
             :model-value="!row.is_waived"
             :binary="true"
+            :aria-label="row.meta.label"
             :disabled="row.meta.autoRequiredWhen === vehicle.ownership"
             v-tooltip="
               row.meta.autoRequiredWhen === vehicle.ownership
@@ -251,7 +264,7 @@
           <Select
             v-else-if="!row.is_waived && row.meta.limitOptions"
             :model-value="row.limit_amount"
-            :options="row.meta.limitOptions.map((v) => ({ label: fmtLimit(v), value: v }))"
+            :options="amountOptions(row.meta.limitOptions, row.limit_amount)"
             option-label="label"
             option-value="value"
             class="w-36"
@@ -269,6 +282,7 @@ import Button from "primevue/button";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
+import Message from "primevue/message";
 import AccidentBenefitsEditor from "./AccidentBenefitsEditor.vue";
 import {
   COVERAGE_META,
@@ -284,6 +298,7 @@ const props = defineProps<{
   modelValue: AutoVehicleCoverage[];
   vehicle: AutoVehicle;
   vehicleIdx: number;
+  importFile?: (file: File) => Promise<void>;
 }>();
 
 const emit = defineEmits<{
@@ -357,15 +372,28 @@ function fmtLimit(v: number) {
       ? `$${(v / 1000).toLocaleString()}k`
       : `$${v}`;
 }
+function amounts(values: number[], current: number | null) {
+  return [...new Set([...values, ...(current == null ? [] : [current])])].sort((a, b) => a - b);
+}
+function amountOptions(values: number[], current: number | null) {
+  return amounts(values, current).map((value) => ({ label: fmtLimit(value), value }));
+}
 
+const abNotesError = computed(() => {
+  const notes = props.modelValue.find((row) => row.coverage_code === "accident_benefits")?.notes;
+  if (!notes) return "";
+  try {
+    const parsed: unknown = JSON.parse(notes);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return "";
+  } catch {
+    return "Accident Benefits settings are not valid JSON.";
+  }
+  return "Accident Benefits settings must be an object.";
+});
 const abOptions = computed<AccidentBenefitsOptions>(() => {
   const abRow = props.modelValue.find((c) => c.coverage_code === "accident_benefits");
-  if (abRow?.notes) {
-    try {
-      return JSON.parse(abRow.notes);
-    } catch {
-      /* fallthrough */
-    }
+  if (abRow?.notes && !abNotesError.value) {
+    return { ...defaultAccidentBenefits(), ...JSON.parse(abRow.notes) };
   }
   return defaultAccidentBenefits();
 });
@@ -405,6 +433,12 @@ function onToggleCoverage(code: string, waivedValue: boolean) {
       r.coverage_code === "all_perils" ? { ...r, is_waived: true } : r,
     );
   }
+  if (!waivedValue && (code === "comprehensive" || code === "specified_perils")) {
+    const other = code === "comprehensive" ? "specified_perils" : "comprehensive";
+    updated = updated.map((row) =>
+      row.coverage_code === other ? { ...row, is_waived: true } : row,
+    );
+  }
 
   updated = updated.map((r) => (r.coverage_code === code ? { ...r, is_waived: waivedValue } : r));
   emit(
@@ -417,6 +451,10 @@ async function onImportFile(event: Event) {
   const input = event.target as HTMLInputElement;
   if (!input.files?.length) return;
   try {
+    if (props.importFile) {
+      await props.importFile(input.files[0]);
+      return;
+    }
     const result = await autoApi.parseQuote(input.files[0]);
     // pick the matching vehicle by index
     const qv = result.vehicles[props.vehicleIdx] ?? result.vehicles[0];

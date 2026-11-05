@@ -1,26 +1,37 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
-import Card from "primevue/card";
-import DatePicker from "primevue/datepicker";
-import InputNumber from "primevue/inputnumber";
+import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
-import MultiSelect from "primevue/multiselect";
 import Select from "primevue/select";
 import Tab from "primevue/tab";
 import TabList from "primevue/tablist";
 import TabPanel from "primevue/tabpanel";
 import TabPanels from "primevue/tabpanels";
 import Tabs from "primevue/tabs";
-import Tag from "primevue/tag";
 import Textarea from "primevue/textarea";
 import VehicleCard from "@/modules/auto-policy/components/VehicleCard.vue";
 import DriverCard from "@/modules/auto-policy/components/DriverCard.vue";
-import RewriteAutoCoverageEditor from "./RewriteAutoCoverageEditor.vue";
-import { COVERAGE_META, type AutoVehicle, type AutoDriver } from "@/services/autoPolicyApi";
-import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
+import VehicleCoverageGrid from "@/modules/auto-policy/components/VehicleCoverageGrid.vue";
+import PolicyInformationPanel from "./PolicyInformationPanel.vue";
+import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
+import {
+  autoApi,
+  newDriver,
+  newVehicle,
+  type AutoVehicle,
+  type AutoDriver,
+  type AutoVehicleCoverage,
+} from "@/services/autoPolicyApi";
+import {
+  accountsApi,
+  type Account,
+  type AccountMember,
+  type MemberSearchResult,
+  type PolicyInformationDraft,
+} from "@/services/accountsApi";
 import { membersApi } from "@/services/membersApi";
 import {
   policyRewriteApi,
@@ -32,7 +43,12 @@ import {
   type RewriteAutoVehicle,
   mapRewriteAutoPdf,
   type RewriteAutoPdfImport,
-  REWRITE_AUTO_COVERAGES,
+  rewriteCoveragesForEditor,
+  rewriteCoveragesFromEditor,
+  defaultRewritePolicyInformation,
+  type RewritePolicyInformation,
+  REWRITE_LICENCE_CLASSES,
+  isRewriteLicenceClass,
 } from "@/services/policyRewriteApi";
 
 const props = defineProps<{
@@ -54,8 +70,19 @@ const importing = ref(false);
 const linkingDriver = ref<string | null>(null);
 const memberConflict = ref(false);
 const refreshingMembers = ref(false);
+const loadingDriverHistory = ref(false);
+const showIdentityConfirmation = ref(false);
+const identitySaveNotice = ref("");
 const busy = computed(
-  () => saving.value || importing.value || !!linkingDriver.value || refreshingMembers.value,
+  () =>
+    saving.value ||
+    importing.value ||
+    !!linkingDriver.value ||
+    refreshingMembers.value ||
+    loadingDriverHistory.value ||
+    showLinkMember.value ||
+    showCandidateChooser.value ||
+    showIdentityConfirmation.value,
 );
 const localMembers = ref([...props.members]);
 const accountVersion = ref(props.account?.version ?? null);
@@ -69,12 +96,16 @@ const optionError = ref("");
 const agreements = ref<PolicyRewriteAgreementOption[]>([]);
 const agreementId = ref<number | null>(null);
 const formError = ref("");
-const coverageCodes = REWRITE_AUTO_COVERAGES;
-const coverageStates = [
-  { label: "Not yet determined", value: "unknown" },
-  { label: "Included", value: "included" },
-  { label: "Not included", value: "excluded" },
-];
+const coverageNotice = ref("");
+const information = ref<RewritePolicyInformation>(defaultRewritePolicyInformation());
+const companyId = ref<number | null>(null);
+const perVehicleImport = ref<number | null>(null);
+const showDriverFinder = ref(false);
+const candidateDrivers = ref<AutoDriver[]>([]);
+const candidateTarget = ref<RewriteAutoDriver | null>(null);
+const selectedGlobalMember = ref<MemberSearchResult | null>(null);
+const showLinkMember = ref(false);
+let resolveMemberLink: ((value: boolean) => void) | null = null;
 
 type QuoteCoverageForm = Omit<RewriteAutoCoverage, "limit_amount" | "deductible"> & {
   limit_amount: number | null;
@@ -82,8 +113,9 @@ type QuoteCoverageForm = Omit<RewriteAutoCoverage, "limit_amount" | "deductible"
 };
 type QuoteVehicleForm = Omit<
   RewriteAutoVehicle,
-  "coverages" | "purchase_price" | "pleasure_pct" | "business_pct" | "quoted_premium"
+  "year" | "coverages" | "purchase_price" | "pleasure_pct" | "business_pct" | "quoted_premium"
 > & {
+  year: number | null;
   purchase_price: number | null;
   pleasure_pct: number | null;
   business_pct: number | null;
@@ -101,6 +133,25 @@ interface AutoQuoteForm {
   vehicles: QuoteVehicleForm[];
   drivers: RewriteAutoDriver[];
 }
+interface DriverIdentity {
+  first_name: string;
+  last_name: string;
+  dob: string | null;
+}
+interface MemberIdentityChange {
+  memberId: number;
+  memberVersion: number;
+  before: DriverIdentity;
+  after: DriverIdentity;
+  patch: Partial<DriverIdentity>;
+}
+const identityBaselines = new Map<number, DriverIdentity>();
+const identityChanges = ref<MemberIdentityChange[]>([]);
+const identityFields = [
+  { key: "first_name", label: "First name" },
+  { key: "last_name", label: "Last name" },
+  { key: "dob", label: "Birth date" },
+] as const;
 
 function todayLocal() {
   const today = new Date();
@@ -108,7 +159,7 @@ function todayLocal() {
 }
 
 function dateToIso(value: Date | null) {
-  if (!value) return "";
+  if (!value || Number.isNaN(value.getTime())) return "";
   const year = value.getFullYear();
   const month = String(value.getMonth() + 1).padStart(2, "0");
   const day = String(value.getDate()).padStart(2, "0");
@@ -121,11 +172,10 @@ function isoToDate(value: string) {
 }
 
 function emptyVehicle(): QuoteVehicleForm {
+  const { id: _id, added_date: _addedDate, vehicle_uuid, coverages, ...fields } = newVehicle();
   return {
-    vehicle_key: `vehicle-${crypto.randomUUID()}`,
-    year: new Date().getFullYear(),
-    make: "",
-    model: "",
+    ...fields,
+    vehicle_key: `vehicle-${vehicle_uuid}`,
     ownership: "owned",
     purchase_price: null,
     purchase_date: null,
@@ -149,13 +199,10 @@ function emptyVehicle(): QuoteVehicleForm {
     liability_star: null,
     collision_star: null,
     quoted_premium: null,
-    coverages: coverageCodes.map(([coverage_code]) => ({
-      coverage_code,
-      state: "unknown",
-      limit_amount: null,
-      deductible: null,
-      endorsements: [],
-      notes: null,
+    coverages: rewriteCoveragesFromEditor(coverages).map((coverage) => ({
+      ...coverage,
+      limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
+      deductible: coverage.deductible == null ? null : Number(coverage.deductible),
     })),
   };
 }
@@ -179,18 +226,72 @@ function buildInitialForm(): AutoQuoteForm {
     vehicles: [emptyVehicle()],
     drivers: firstMember
       ? [
-          {
+          historyDriver({
+            ...newDriver(),
             member_id: firstMember.id,
-            role: "principal" as const,
-            principal_vehicle_key: "",
-            drivers_training: false,
-          },
+            first_name: firstMember.first_name ?? "",
+            last_name: firstMember.last_name ?? "",
+            date_of_birth: firstMember.dob,
+          }),
         ]
       : [],
   };
 }
 
 const form = reactive<AutoQuoteForm>(buildInitialForm());
+const policyInformationDraft = computed<PolicyInformationDraft>({
+  get: () => ({
+    ...information.value,
+    policy_number: form.policyNumber,
+    billing_type: props.quote?.billing_type ?? "company_bill",
+    insurance_company_id: companyId.value,
+    start_date: dateToIso(form.startDate),
+    expiry_date: dateToIso(form.expiryDate),
+    premium: form.premium,
+    named_insured_ids: [...form.namedInsuredIds],
+  }),
+  set: (value) => {
+    const {
+      policy_number,
+      billing_type: _billingType,
+      insurance_company_id,
+      start_date,
+      expiry_date,
+      premium,
+      named_insured_ids,
+      ...addresses
+    } = value;
+    form.policyNumber = policy_number;
+    form.startDate = start_date ? isoToDate(start_date) : new Date(NaN);
+    form.expiryDate = expiry_date ? isoToDate(expiry_date) : new Date(NaN);
+    form.premium = premium;
+    form.namedInsuredIds = [...named_insured_ids];
+    information.value = addresses;
+    if (companyId.value !== insurance_company_id) {
+      companyId.value = insurance_company_id;
+      agreementId.value = null;
+      const choices = eligibleAgreements.value.filter(
+        (item) => item.insurance_company_id === insurance_company_id,
+      );
+      if (choices.length === 1) agreementId.value = choices[0].id;
+    }
+  },
+});
+const companyChoices = computed(() => {
+  const choices = new Map(
+    agreements.value.map((item) => [
+      item.insurance_company_id,
+      { id: item.insurance_company_id, name: item.insurance_company_name ?? "Unnamed insurer" },
+    ]),
+  );
+  if (props.quote && !choices.has(props.quote.insurance_company_id)) {
+    choices.set(props.quote.insurance_company_id, {
+      id: props.quote.insurance_company_id,
+      name: props.quote.insurance_company_name ?? "Previously selected insurer",
+    });
+  }
+  return [...choices.values()];
+});
 const memberOptions = computed(() =>
   localMembers.value.map((member) => ({
     label:
@@ -201,27 +302,26 @@ const memberOptions = computed(() =>
     memberType: member.member_type,
   })),
 );
-const insuredOptions = computed(() =>
-  memberOptions.value.filter((member) => ["insured", "entity"].includes(member.memberType)),
-);
 const eligibleAgreements = computed(() => agreements.value.filter((item) => item.eligible));
 const selectedAgreement = computed(
   () => agreements.value.find((item) => item.id === agreementId.value) ?? null,
 );
 const agreementOptions = computed(() =>
-  agreements.value.map((item) => ({
-    label: [
-      item.insurance_company_name,
-      item.line_of_business_name,
-      item.label,
-      `${(item.commission_rate * 100).toFixed(2)}%`,
-      item.eligible ? "" : "(not eligible)",
-    ]
-      .filter(Boolean)
-      .join(" · "),
-    value: item.id,
-    disabled: !item.eligible,
-  })),
+  agreements.value
+    .filter((item) => !companyId.value || item.insurance_company_id === companyId.value)
+    .map((item) => ({
+      label: [
+        item.insurance_company_name,
+        item.line_of_business_name,
+        item.label,
+        `${(item.commission_rate * 100).toFixed(2)}%`,
+        item.eligible ? "" : "(not eligible)",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      value: item.id,
+      disabled: !item.eligible,
+    })),
 );
 const vehicleOptions = computed(() =>
   form.vehicles.map((vehicle, index) => ({
@@ -232,13 +332,29 @@ const vehicleOptions = computed(() =>
 );
 
 function vehicleForm(vehicle: RewriteAutoVehicle): QuoteVehicleForm {
+  const normalized = rewriteCoveragesFromEditor(
+    rewriteCoveragesForEditor(vehicle.coverages, vehicle.ownership),
+  );
+  const converted = normalized.some((coverage) => {
+    const stored = vehicle.coverages.find((row) => row.coverage_code === coverage.coverage_code);
+    return (
+      !stored ||
+      stored.state !== coverage.state ||
+      (stored.limit_amount == null && coverage.limit_amount != null) ||
+      (stored.deductible == null && coverage.deductible != null) ||
+      (coverage.coverage_code === "accident_benefits" && stored.notes !== coverage.notes)
+    );
+  });
+  if (converted)
+    coverageNotice.value =
+      "Coverage defaults applied to this draft: mandatory coverages are included with standard benefits and limits; undetermined optional coverages are not included. Review the checkboxes before saving. No changes are persisted until you save.";
   return {
     ...vehicle,
     purchase_price: vehicle.purchase_price == null ? null : Number(vehicle.purchase_price),
     pleasure_pct: vehicle.pleasure_pct == null ? null : Number(vehicle.pleasure_pct),
     business_pct: vehicle.business_pct == null ? null : Number(vehicle.business_pct),
     quoted_premium: vehicle.quoted_premium == null ? null : Number(vehicle.quoted_premium),
-    coverages: vehicle.coverages.map((coverage) => ({
+    coverages: normalized.map((coverage) => ({
       ...coverage,
       endorsements: coverage.endorsements?.map((item) => ({ ...item })) ?? [],
       limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
@@ -252,15 +368,20 @@ async function importPdf(event: Event) {
   if (!(input instanceof HTMLInputElement)) return;
   const file = input.files?.[0];
   if (!file || importing.value || saving.value) return;
+  perVehicleImport.value = null;
+  await parsePdf(file);
+  input.value = "";
+}
+
+async function parsePdf(file: File) {
   importError.value = "";
   importPreview.value = null;
   if (!file.name.toLowerCase().endsWith(".pdf")) {
     importError.value = "Choose an Applied Rating Services PDF file.";
-    input.value = "";
     return;
   }
   importing.value = true;
-  emit("busy", true);
+
   try {
     const result = await policyRewriteApi.parseAutoQuotePdf(file);
     importPreview.value = mapRewriteAutoPdf(result, localMembers.value);
@@ -274,14 +395,44 @@ async function importPdf(event: Event) {
         : "Could not import this PDF. No quote changes were applied.");
   } finally {
     importing.value = false;
-    emit("busy", false);
-    input.value = "";
   }
+}
+
+async function importVehiclePdf(index: number, file: File) {
+  if (busy.value) return;
+  perVehicleImport.value = index;
+  await parsePdf(file);
 }
 
 async function applyPdfImport() {
   const imported = importPreview.value;
   if (!imported) return;
+  if (perVehicleImport.value != null) {
+    const index = perVehicleImport.value;
+    const source = imported.vehicles[index] ?? imported.vehicles[0];
+    const original = form.vehicles[index];
+    if (!source || !original) {
+      importError.value = "No matching vehicle was extracted. The draft is unchanged.";
+      return;
+    }
+    const mapped = vehicleForm(source);
+    form.vehicles[index] = {
+      ...original,
+      class_rating: mapped.class_rating ?? null,
+      liability_star: mapped.liability_star ?? null,
+      collision_star: mapped.collision_star ?? null,
+      quoted_premium: mapped.quoted_premium,
+      coverages: mapped.coverages,
+    };
+    importWarnings.value = [
+      ...imported.warnings,
+      "PDF omissions use production coverage defaults. Review limits and checkboxes.",
+    ];
+    importPreview.value = null;
+    perVehicleImport.value = null;
+    activeTab.value = "coverages";
+    return;
+  }
   const oldStart = dateToIso(form.startDate);
   const defaultExpiry = isoToDate(oldStart);
   defaultExpiry.setFullYear(defaultExpiry.getFullYear() + 1);
@@ -301,12 +452,12 @@ async function applyPdfImport() {
   importWarnings.value = [
     ...imported.warnings,
     "Review the expiry date: the PDF parser does not extract it.",
-    "Coverages absent from the PDF remain not yet determined.",
+    "PDF omissions use production coverage defaults. Review limits and checkboxes.",
   ];
   formError.value = "";
   importPreview.value = null;
   importing.value = true;
-  emit("busy", true);
+
   try {
     agreementId.value = null;
     await loadOptions();
@@ -315,6 +466,7 @@ async function applyPdfImport() {
       (agreement) => carrier && agreement.insurance_company_name?.trim().toLowerCase() === carrier,
     );
     agreementId.value = matches.length === 1 ? matches[0].id : null;
+    companyId.value = matches.length === 1 ? matches[0].insurance_company_id : null;
     if (matches.length !== 1) {
       importWarnings.value.push(
         `Select an eligible insurer agreement for the imported carrier: ${imported.carrier || "not identified"}.`,
@@ -328,7 +480,6 @@ async function applyPdfImport() {
     });
   } finally {
     importing.value = false;
-    emit("busy", false);
   }
 }
 
@@ -357,7 +508,7 @@ async function createImportedMember(key: string) {
   }
   linkingDriver.value = key;
   memberConflict.value = false;
-  emit("busy", true);
+
   try {
     const member = await membersApi.linkToAccount(props.customerCode, {
       first_name: pending.firstName.trim(),
@@ -387,14 +538,13 @@ async function createImportedMember(key: string) {
       "Could not finish creating and linking the member. Review the account before retrying.";
   } finally {
     linkingDriver.value = null;
-    emit("busy", false);
   }
 }
 
 async function reloadMemberContext() {
   if (busy.value) return;
   refreshingMembers.value = true;
-  emit("busy", true);
+
   try {
     const [account, members] = await Promise.all([
       accountsApi.get(props.customerCode),
@@ -417,7 +567,6 @@ async function reloadMemberContext() {
       "Could not reload account members. The draft has been preserved.";
   } finally {
     refreshingMembers.value = false;
-    emit("busy", false);
   }
 }
 
@@ -427,6 +576,8 @@ function resetForm() {
   formError.value = "";
   optionError.value = "";
   agreements.value = [];
+  information.value = { ...defaultRewritePolicyInformation(), ...props.quote?.policy_information };
+  companyId.value = props.quote?.insurance_company_id ?? null;
   if (props.quote) {
     form.startDate = isoToDate(props.quote.start_date);
     form.expiryDate = isoToDate(props.quote.expiry_date);
@@ -444,12 +595,21 @@ function resetForm() {
     }));
     agreementId.value = props.quote.commission_agreement_id;
   }
+  identityBaselines.clear();
+  for (const driver of form.drivers) {
+    identityBaselines.set(driver.member_id, driverIdentity(driver));
+  }
 }
 
 let optionsRequest = 0;
 async function loadOptions() {
-  if (!form.startDate) return;
   const currentRequest = ++optionsRequest;
+  if (!dateToIso(form.startDate)) {
+    agreements.value = [];
+    loadingOptions.value = false;
+    optionError.value = "Enter a valid start date to load insurer agreements.";
+    return;
+  }
   loadingOptions.value = true;
   optionError.value = "";
   try {
@@ -461,6 +621,7 @@ async function loadOptions() {
     agreements.value = result.agreements;
     if (!agreementId.value && eligibleAgreements.value.length === 1) {
       agreementId.value = eligibleAgreements.value[0].id;
+      companyId.value = eligibleAgreements.value[0].insurance_company_id;
     }
   } catch (error: unknown) {
     if (currentRequest !== optionsRequest) return;
@@ -476,25 +637,25 @@ async function loadOptions() {
 function vehicleEditor(vehicle: QuoteVehicleForm): AutoVehicle {
   return {
     ...vehicle,
-    coverages: [],
+    vehicle_uuid: vehicle.vehicle_key,
+    coverages: rewriteCoveragesForEditor(vehicle.coverages, vehicle.ownership),
   };
 }
 
-function coverageDetails(coverage: QuoteCoverageForm) {
-  const money = (value: number) =>
-    value.toLocaleString("en-CA", {
-      style: "currency",
-      currency: "CAD",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    });
-  return [
-    ...(coverage.limit_amount == null ? [] : [`Limit: ${money(coverage.limit_amount)}`]),
-    ...(coverage.deductible == null ? [] : [`Deductible: ${money(coverage.deductible)}`]),
-    ...(coverage.endorsements ?? []).map(
-      (item) => `${item.label || item.code}${item.months ? ` (${item.months} months)` : ""}`,
-    ),
-  ].join(" · ");
+function updateCoverages(index: number, coverages: AutoVehicleCoverage[]) {
+  const vehicle = form.vehicles[index];
+  if (!vehicle) {
+    formError.value = "This vehicle is no longer in the draft.";
+    return;
+  }
+  form.vehicles[index] = {
+    ...vehicle,
+    coverages: rewriteCoveragesFromEditor(coverages).map((coverage) => ({
+      ...coverage,
+      limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
+      deductible: coverage.deductible == null ? null : Number(coverage.deductible),
+    })),
+  };
 }
 
 function updateVehicle(index: number, edited: AutoVehicle) {
@@ -515,38 +676,17 @@ function updateVehicle(index: number, edited: AutoVehicle) {
       "The vehicle editor returned an unsupported ownership, condition, or use class.";
     return;
   }
-  const { coverages: _coverages, ...fields } = edited;
-  const required = COVERAGE_META.find(
-    (meta) => meta.autoRequiredWhen && meta.autoRequiredWhen === ownership,
-  );
-  const coverages = original.coverages.map((coverage) => ({
-    ...coverage,
-    endorsements: coverage.endorsements?.map((item) => ({ ...item })) ?? [],
-  }));
-  if (ownership !== original.ownership && required) {
-    let liability = coverages.find((coverage) => coverage.coverage_code === "tpl");
-    if (!liability) {
-      liability = {
-        coverage_code: "tpl",
-        state: "unknown",
-        limit_amount: null,
-        deductible: null,
-        endorsements: [],
-      };
-      coverages.push(liability);
-    }
-    const code = required.code.replace(/^opcf_?/i, "").toUpperCase();
-    if (
-      !liability.endorsements.some(
-        (item) => item.code?.replace(/^opcf_?/i, "").toUpperCase() === code,
-      )
-    )
-      liability.endorsements.push({ code, label: required.label });
-  }
+  const {
+    id: _id,
+    vehicle_uuid: _vehicleUuid,
+    added_date: _addedDate,
+    coverages: _coverages,
+    ...fields
+  } = edited;
   form.vehicles[index] = {
     ...original,
     ...fields,
-    year: edited.year ?? 0,
+    year: edited.year,
     ownership:
       ownership === "owned" || ownership === "leased" || ownership === "financed"
         ? ownership
@@ -557,7 +697,11 @@ function updateVehicle(index: number, edited: AutoVehicle) {
     pleasure_pct: edited.pleasure_pct ?? null,
     business_pct: edited.business_pct ?? null,
     quoted_premium: edited.quoted_premium ?? null,
-    coverages,
+    coverages: rewriteCoveragesFromEditor(edited.coverages).map((coverage) => ({
+      ...coverage,
+      limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
+      deductible: coverage.deductible == null ? null : Number(coverage.deductible),
+    })),
   };
 }
 
@@ -565,9 +709,39 @@ function driverEditor(driver: RewriteAutoDriver): AutoDriver {
   const member = localMembers.value.find((item) => item.id === driver.member_id);
   return {
     ...driver,
-    first_name: member?.first_name ?? driver.member_snapshot?.first_name ?? "",
-    last_name: member?.last_name ?? driver.member_snapshot?.last_name ?? "",
+    first_name: driver.first_name ?? member?.first_name ?? driver.member_snapshot?.first_name ?? "",
+    last_name: driver.last_name ?? member?.last_name ?? driver.member_snapshot?.last_name ?? "",
   };
+}
+function driverIdentity(driver: RewriteAutoDriver): DriverIdentity {
+  const editor = driverEditor(driver);
+  return {
+    first_name: editor.first_name.trim(),
+    last_name: editor.last_name.trim(),
+    dob: editor.date_of_birth || null,
+  };
+}
+function changedMemberIdentities(): MemberIdentityChange[] {
+  return form.drivers.flatMap((driver) => {
+    const member = localMembers.value.find((item) => item.id === driver.member_id);
+    if (!member) return [];
+    const before: DriverIdentity = {
+      first_name: member.first_name ?? "",
+      last_name: member.last_name ?? "",
+      dob: member.dob,
+    };
+    const after = driverIdentity(driver);
+    const baseline = identityBaselines.get(member.id) ?? before;
+    const patch: Partial<DriverIdentity> = {};
+    if (after.first_name !== baseline.first_name && after.first_name !== before.first_name)
+      patch.first_name = after.first_name;
+    if (after.last_name !== baseline.last_name && after.last_name !== before.last_name)
+      patch.last_name = after.last_name;
+    if (after.dob !== baseline.dob && after.dob !== before.dob) patch.dob = after.dob;
+    return Object.keys(patch).length
+      ? [{ memberId: member.id, memberVersion: member.version, before, after, patch }]
+      : [];
+  });
 }
 
 function updateDriver(index: number, edited: AutoDriver) {
@@ -582,18 +756,18 @@ function updateDriver(index: number, edited: AutoDriver) {
       (member) => member.id === memberId && member.member_type !== "entity",
     ) ||
     (role != null && !["principal", "occasional", "excluded"].includes(role)) ||
-    (licence != null && !["G", "G1", "G2", "M"].includes(licence))
+    (licence != null && !isRewriteLicenceClass(licence))
   ) {
     formError.value = "Select a linked account member and supported driver role and licence class.";
     return;
   }
   const {
-    first_name: _firstName,
-    last_name: _lastName,
     id: _id,
     auto_policy_id: _policyId,
     principal_vehicle_id: _vehicleId,
     added_date: _addedDate,
+    removed_date: _removedDate,
+    full_name: _fullName,
     ...fields
   } = edited;
   form.drivers[index] = {
@@ -601,8 +775,7 @@ function updateDriver(index: number, edited: AutoDriver) {
     ...fields,
     member_id: memberId,
     role: role === "principal" || role === "occasional" || role === "excluded" ? role : null,
-    licence_class:
-      licence === "G" || licence === "G1" || licence === "G2" || licence === "M" ? licence : null,
+    licence_class: licence && isRewriteLicenceClass(licence) ? licence : null,
     convictions:
       edited.convictions?.map(({ id: _id, ...item }) => ({
         ...item,
@@ -634,23 +807,181 @@ function removeVehicle(index: number) {
 }
 
 function addDriver() {
-  const availableMember = localMembers.value.find(
-    (member) =>
-      member.member_type !== "entity" &&
-      !form.drivers.some((driver) => driver.member_id === member.id),
-  );
-  if (!availableMember) {
-    formError.value = "All linked members are already listed as drivers.";
+  showDriverFinder.value = true;
+}
+
+async function ensureLinkedMember(member: MemberSearchResult) {
+  if (member.member_type === "entity") {
+    formError.value = "Select a person, not a company, as the driver.";
+    return false;
+  }
+  if (localMembers.value.some((item) => item.id === member.id)) return true;
+  selectedGlobalMember.value = member;
+  showLinkMember.value = true;
+  return new Promise<boolean>((resolve) => {
+    resolveMemberLink = resolve;
+  });
+}
+function finishMemberLink(value: boolean) {
+  showLinkMember.value = false;
+  resolveMemberLink?.(value);
+  resolveMemberLink = null;
+}
+async function confirmMemberLink() {
+  const member = selectedGlobalMember.value;
+  if (!member || !accountVersion.value) {
+    formError.value = "Reload account members before linking a driver.";
+    finishMemberLink(false);
     return;
   }
-  form.drivers.push({
-    member_id: availableMember.id,
-    role: "occasional",
-    principal_vehicle_key: "",
-    drivers_training: false,
-  });
+  linkingDriver.value = `member-${member.id}`;
+
+  try {
+    const linked = await membersApi.linkToAccount(props.customerCode, {
+      member_id: member.id,
+      member_type: props.account?.customer_type === "commercial" ? "contact" : "insured",
+      is_primary: false,
+      account_version: accountVersion.value,
+    });
+    localMembers.value.push(linked);
+    accountVersion.value = linked.account_version ?? null;
+    if (!accountVersion.value)
+      accountVersion.value = (await accountsApi.get(props.customerCode)).version;
+    finishMemberLink(true);
+    toast.add({
+      severity: "success",
+      summary: "Member linked to account",
+      detail: "This account link is saved immediately. The quote remains unsaved.",
+      life: 5000,
+    });
+  } catch (error: unknown) {
+    const response = error as { response?: { status?: number; data?: { message?: string } } };
+    memberConflict.value = response.response?.status === 409;
+    formError.value =
+      response.response?.data?.message ?? "Could not link the driver to this account.";
+    finishMemberLink(false);
+  } finally {
+    linkingDriver.value = null;
+  }
+}
+function historyDriver(driver: AutoDriver, original?: RewriteAutoDriver): RewriteAutoDriver {
+  const licence = driver.licence_class;
+  if (licence && !isRewriteLicenceClass(licence))
+    throw new Error(`Unsupported licence class "${licence}". Select G, G1, G2, M1, M2 or M.`);
+  const {
+    id: _id,
+    auto_policy_id: _policyId,
+    added_date: _addedDate,
+    removed_date: _removedDate,
+    full_name: _fullName,
+    principal_vehicle_id: _principalId,
+    member_id,
+    role,
+    ...fields
+  } = driver;
+  if (!member_id) throw new Error("The driver must be linked to an account member.");
+  return {
+    ...fields,
+    member_id,
+    licence_class: licence && isRewriteLicenceClass(licence) ? licence : null,
+    role: role === "principal" || role === "occasional" || role === "excluded" ? role : null,
+    principal_vehicle_key: original?.principal_vehicle_key ?? null,
+    convictions:
+      driver.convictions?.map(({ id: _id, ...item }) => ({
+        ...item,
+        conviction_type: item.conviction_type ?? "",
+      })) ?? [],
+    claims:
+      driver.claims?.map(({ id: _id, ...item }) => ({
+        ...item,
+        description: item.description ?? "",
+        at_fault: item.at_fault ?? false,
+      })) ?? [],
+    lapses: driver.lapses?.map(({ id: _id, ...item }) => item) ?? [],
+  };
+}
+async function selectDriverMember(member: MemberSearchResult, index?: number) {
+  showDriverFinder.value = false;
+  if (form.drivers.some((driver, i) => driver.member_id === member.id && i !== index)) {
+    formError.value = "That person is already a driver on this quote.";
+    return;
+  }
+  if (!(await ensureLinkedMember(member))) return;
+  loadingDriverHistory.value = true;
+
+  const original = index == null ? undefined : form.drivers[index];
+  const base: AutoDriver = {
+    ...newDriver(),
+    ...(original ? driverEditor(original) : {}),
+    member_id: member.id,
+    first_name: member.first_name ?? "",
+    last_name: member.last_name ?? "",
+    date_of_birth: member.dob ?? null,
+  };
+  try {
+    const result = await autoApi.getLatestDriverForMember(member.id);
+    const prepared = historyDriver(base, original);
+    if (result.candidates?.length) {
+      candidateDrivers.value = result.candidates;
+      candidateTarget.value = prepared;
+      candidateIndex.value = index ?? null;
+      showCandidateChooser.value = true;
+    } else {
+      const source = result.data;
+      applySelectedDriver(source ? mergeHistory(base, source) : base, index);
+    }
+  } catch (error: unknown) {
+    formError.value =
+      error instanceof Error
+        ? error.message
+        : "Could not load the driver's history. No driver changes were applied. Try selecting the member again.";
+  } finally {
+    loadingDriverHistory.value = false;
+  }
+}
+function mergeHistory(base: AutoDriver, source: AutoDriver): AutoDriver {
+  const {
+    id: _id,
+    auto_policy_id: _policyId,
+    added_date: _date,
+    removed_date: _removedDate,
+    full_name: _fullName,
+    first_name: _firstName,
+    last_name: _lastName,
+    member_id: _memberId,
+    date_of_birth: _dob,
+    principal_vehicle_id: _principalId,
+    ...history
+  } = source;
+  return { ...base, ...history };
+}
+function applySelectedDriver(driver: AutoDriver, index?: number) {
+  const prepared = historyDriver(driver, index == null ? undefined : form.drivers[index]);
+  if (index == null) form.drivers.push(prepared);
+  else form.drivers[index] = prepared;
   formError.value = "";
 }
+const candidateIndex = ref<number | null>(null);
+const showCandidateChooser = ref(false);
+function chooseCandidate(source?: AutoDriver) {
+  const target = candidateTarget.value;
+  if (!target) return;
+  try {
+    const base = driverEditor(target);
+    applySelectedDriver(
+      source ? mergeHistory(base, source) : base,
+      candidateIndex.value ?? undefined,
+    );
+    showCandidateChooser.value = false;
+    candidateTarget.value = null;
+    candidateDrivers.value = [];
+  } catch (error: unknown) {
+    formError.value =
+      error instanceof Error ? error.message : "Could not copy the selected driving history.";
+    showCandidateChooser.value = false;
+  }
+}
+onBeforeUnmount(() => finishMemberLink(false));
 
 function removeDriver(index: number) {
   form.drivers.splice(index, 1);
@@ -666,15 +997,46 @@ function validateForm() {
   }
   if (!form.namedInsuredIds.length) return "Select at least one named insured.";
   if (!form.vehicles.length) return "Add at least one vehicle.";
+  if (Number.isNaN(form.startDate.getTime()) || Number.isNaN(form.expiryDate.getTime()))
+    return "Enter valid effective and expiry dates.";
   if (form.expiryDate <= form.startDate) return "Expiry must be after the effective date.";
+  for (const driver of form.drivers) {
+    if (!localMembers.value.some((member) => member.id === driver.member_id)) {
+      activeTab.value = "drivers";
+      return "Every driver must be linked to an active account member. Reload members and review the driver selection.";
+    }
+    const identity = driverIdentity(driver);
+    if (!identity.first_name || !identity.last_name) {
+      activeTab.value = "drivers";
+      return "Enter the first and last names for every driver.";
+    }
+  }
   for (const vehicle of form.vehicles) {
-    if (!Number.isInteger(vehicle.year) || vehicle.year < 1900 || vehicle.year > 2100) {
+    if (
+      vehicle.year == null ||
+      !Number.isInteger(vehicle.year) ||
+      vehicle.year < 1900 ||
+      vehicle.year > 2100
+    ) {
       activeTab.value = "vehicles";
       return "Enter a valid year for every vehicle.";
     }
     if (!vehicle.make.trim() || !vehicle.model.trim()) {
       activeTab.value = "vehicles";
       return "Enter the make and model for every vehicle.";
+    }
+    const benefits = vehicle.coverages.find(
+      (coverage) => coverage.coverage_code === "accident_benefits",
+    )?.notes;
+    if (benefits) {
+      try {
+        const parsed: unknown = JSON.parse(benefits);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+          throw new Error("Invalid benefits object");
+      } catch {
+        activeTab.value = "coverages";
+        return "Correct the vehicle's Accident Benefits settings before saving. Expand its coverage panel to use standard benefits.";
+      }
     }
   }
   return "";
@@ -690,12 +1052,16 @@ function quotePayload(): PolicyRewriteQuoteInput {
     expiry_date: dateToIso(form.expiryDate),
     named_insured_ids: [...form.namedInsuredIds],
     auto_contract: {
-      vehicles: form.vehicles.map((vehicle) => ({
-        ...vehicle,
-        make: vehicle.make.trim(),
-        model: vehicle.model.trim(),
-        purchase_date: vehicle.purchase_date || null,
-      })),
+      vehicles: form.vehicles.map((vehicle) => {
+        if (vehicle.year == null) throw new Error("Enter a year for every vehicle.");
+        return {
+          ...vehicle,
+          year: vehicle.year,
+          make: vehicle.make.trim(),
+          model: vehicle.model.trim(),
+          purchase_date: vehicle.purchase_date || null,
+        };
+      }),
       drivers: form.drivers.map((driver) => {
         const input = { ...driver };
         delete input.member_snapshot;
@@ -723,6 +1089,7 @@ function quotePayload(): PolicyRewriteQuoteInput {
         return input;
       }),
     },
+    policy_information: { ...information.value },
     policy_number: form.policyNumber.trim() || null,
     premium: form.premium,
     statement_month: form.statementMonth || null,
@@ -735,8 +1102,57 @@ async function save() {
   if (busy.value) return;
   formError.value = validateForm();
   if (formError.value) return;
+  identityChanges.value = changedMemberIdentities();
+  if (identityChanges.value.length) {
+    showIdentityConfirmation.value = true;
+    return;
+  }
+  await persistQuote();
+}
+
+async function confirmIdentityAndSave() {
+  if (saving.value) return;
   saving.value = true;
-  emit("busy", true);
+  const updatedNames: string[] = [];
+  try {
+    for (const change of identityChanges.value) {
+      const updated = await membersApi.updateOnAccount(
+        props.customerCode,
+        change.memberId,
+        change.patch,
+        { member_version: change.memberVersion },
+      );
+      localMembers.value = localMembers.value.map((member) =>
+        member.id === updated.id ? updated : member,
+      );
+      if (updated.account_version != null) accountVersion.value = updated.account_version;
+      const driver = form.drivers.find((item) => item.member_id === updated.id);
+      if (driver) identityBaselines.set(updated.id, driverIdentity(driver));
+      updatedNames.push([updated.first_name, updated.last_name].filter(Boolean).join(" "));
+      identitySaveNotice.value = `Shared member identity saved for ${updatedNames.join(", ")}. These profile corrections remain saved even if the quote cannot be saved. Existing issued contract snapshots are unchanged.`;
+    }
+    showIdentityConfirmation.value = false;
+    await persistQuote();
+  } catch (error: unknown) {
+    const response = error as {
+      response?: { status?: number; data?: { message?: string; details?: unknown } };
+    };
+    memberConflict.value = response.response?.status === 409;
+    const details =
+      response.response?.data?.message ??
+      (response.response?.data?.details
+        ? JSON.stringify(response.response.data.details)
+        : "Could not update the shared member identity.");
+    formError.value = `${details} The quote was not saved. Your draft edits have been preserved.`;
+    showIdentityConfirmation.value = false;
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function persistQuote() {
+  saving.value = true;
+
   try {
     const payload = quotePayload();
     if (props.quote) {
@@ -759,10 +1175,10 @@ async function save() {
     formError.value = response.response?.data?.message ?? "Could not save this Auto quote.";
   } finally {
     saving.value = false;
-    emit("busy", false);
   }
 }
 
+watch(busy, (value) => emit("busy", value));
 onMounted(() => {
   resetForm();
   void loadOptions();
@@ -773,44 +1189,58 @@ watch(
     if (!importing.value) void loadOptions();
   },
 );
+watch(agreementId, () => {
+  if (selectedAgreement.value) companyId.value = selectedAgreement.value.insurance_company_id;
+});
 </script>
 
 <template>
   <div>
-    <Message severity="info" :closable="false" class="mb-4">
-      This quote is stored only in the new policy workflow. It does not create or update a legacy
-      policy.
-    </Message>
+    <Message v-if="coverageNotice" severity="warn" class="mb-4" @close="coverageNotice = ''">{{
+      coverageNotice
+    }}</Message>
+    <Message v-if="identitySaveNotice" severity="info" :closable="false" class="mb-4">{{
+      identitySaveNotice
+    }}</Message>
 
-    <div
-      class="flex flex-wrap items-center gap-3 mb-4 p-3 rounded-lg bg-surface-50 border border-surface-200"
-    >
-      <i class="pi pi-file-pdf text-primary text-lg" aria-hidden="true" />
-      <div class="flex-1 min-w-48">
-        <p class="text-sm font-semibold text-surface-900 m-0">Import from Applied PDF</p>
-        <p class="text-sm text-surface-500 m-0">
-          Preview vehicles, drivers, and coverages before applying them to this draft.
-        </p>
+    <div class="flex flex-wrap items-start justify-between gap-3 mb-6">
+      <slot name="heading" />
+      <div class="flex flex-wrap justify-end items-center gap-2">
+        <input
+          ref="pdfInput"
+          type="file"
+          accept=".pdf,application/pdf"
+          class="hidden"
+          aria-label="Applied quote PDF"
+          :disabled="busy"
+          @change="importPdf"
+        />
+        <Button
+          label="Import from PDF"
+          icon="pi pi-upload"
+          size="small"
+          severity="secondary"
+          outlined
+          :loading="importing"
+          :disabled="busy"
+          @click="pdfInput?.click()"
+        />
+        <Button
+          label="Cancel"
+          severity="secondary"
+          outlined
+          size="small"
+          :disabled="busy"
+          @click="emit('cancel')"
+        />
+        <Button
+          :label="quote ? 'Save changes' : 'Save as Quote'"
+          icon="pi pi-check"
+          :loading="saving"
+          :disabled="busy || loadingOptions || !selectedAgreement?.eligible"
+          @click="save"
+        />
       </div>
-      <input
-        ref="pdfInput"
-        type="file"
-        accept=".pdf,application/pdf"
-        class="hidden"
-        aria-label="Applied quote PDF"
-        :disabled="busy"
-        @change="importPdf"
-      />
-      <Button
-        label="Choose PDF"
-        icon="pi pi-upload"
-        size="small"
-        severity="secondary"
-        outlined
-        :loading="importing"
-        :disabled="busy"
-        @click="pdfInput?.click()"
-      />
     </div>
     <Message v-if="importError" severity="error" :closable="false" class="mb-4">{{
       importError
@@ -824,9 +1254,15 @@ watch(
         {{ importPreview.drivers.length + importPreview.unmatchedDrivers.length }} driver(s)
       </p>
       <p class="text-sm text-surface-700 m-0">
-        Applying replaces the draft's drivers, named-insured selection, and quoted premium. Vehicles
-        are replaced when extracted, and the PDF effective date is used when available. It does not
-        save the quote or create members automatically.
+        <template v-if="perVehicleImport != null"
+          >Applying replaces only the selected vehicle's coverages, rating information and quoted
+          premium. It does not save the quote or change drivers.</template
+        >
+        <template v-else>
+          Applying replaces the draft's drivers, named-insured selection, and quoted premium.
+          Vehicles are replaced when extracted, and the PDF effective date is used when available.
+          It does not save the quote or create members automatically.
+        </template>
       </p>
       <div class="flex flex-wrap gap-2">
         <Button
@@ -876,123 +1312,60 @@ watch(
             <span class="ml-1 text-xs text-surface-400">({{ form.vehicles.length }})</span></Tab
           >
           <Tab value="coverages">Coverages</Tab>
-          <Tab value="review">Review</Tab>
         </TabList>
         <TabPanels>
-          <TabPanel value="policy-information" class="p-0 pt-4">
-            <Card>
-              <template #content>
-                <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                    >
-                      Effective date
-                    </label>
-                    <DatePicker v-model="form.startDate" date-format="yy-mm-dd" class="w-full" />
-                  </div>
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                    >
-                      Expiry date
-                    </label>
-                    <DatePicker v-model="form.expiryDate" date-format="yy-mm-dd" class="w-full" />
-                  </div>
-                  <div class="md:col-span-2">
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                    >
-                      Insurer agreement
-                    </label>
-                    <Select
-                      v-model="agreementId"
-                      :options="agreementOptions"
-                      option-label="label"
-                      option-value="value"
-                      option-disabled="disabled"
-                      placeholder="Select an eligible insurer agreement"
-                      :loading="loadingOptions"
-                      class="w-full"
-                    />
-                    <p v-if="optionError" class="text-sm text-red-700 m-0 mt-1">
-                      {{ optionError }}
-                    </p>
-                    <p
-                      v-else-if="!loadingOptions && !eligibleAgreements.length"
-                      class="text-sm text-amber-700 m-0 mt-1"
-                    >
-                      No insurer agreement is eligible for this date and account. Check the Auto NBS
-                      insurer, brokerage/branch, and writing-agent agreements.
-                    </p>
-                    <p v-else-if="selectedAgreement" class="text-xs text-surface-500 m-0 mt-1">
-                      Term-opening rate:
-                      {{ (selectedAgreement.commission_rate * 100).toFixed(2) }}%. The writing agent
-                      is taken from the account owner.
-                    </p>
-                  </div>
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                    >
-                      Policy number
-                    </label>
-                    <InputText v-model="form.policyNumber" class="w-full" maxlength="64" />
-                  </div>
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                    >
-                      Quoted premium
-                    </label>
-                    <InputNumber
-                      v-model="form.premium"
-                      mode="currency"
-                      currency="CAD"
-                      locale="en-CA"
-                      :min="0"
-                      :min-fraction-digits="2"
-                      :max-fraction-digits="2"
-                      class="w-full"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                    >
-                      Statement month
-                    </label>
-                    <InputText v-model="form.statementMonth" type="month" class="w-full" />
-                    <p class="text-xs text-surface-500 m-0 mt-1">
-                      Optional before issue. Without it, the financial transaction remains pending.
-                    </p>
-                  </div>
-                  <div class="md:col-span-2">
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                    >
-                      Named insureds
-                    </label>
-                    <MultiSelect
-                      v-model="form.namedInsuredIds"
-                      :options="insuredOptions"
-                      option-label="label"
-                      option-value="value"
-                      placeholder="Select named insureds"
-                      class="w-full"
-                    />
-                  </div>
-                  <div class="md:col-span-2">
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                    >
-                      Notes
-                    </label>
-                    <Textarea v-model="form.notes" rows="3" class="w-full" />
-                  </div>
-                </section>
+          <TabPanel value="policy-information" class="pt-4">
+            <PolicyInformationPanel
+              v-model="policyInformationDraft"
+              :policy="null"
+              :account="account ?? null"
+              :members="localMembers"
+              :line-of-business-id="selectedAgreement?.line_of_business_id ?? null"
+              :company-choices="companyChoices"
+              hide-billing
+              @save-draft="save"
+            >
+              <template #agreement>
+                <div class="flex flex-col gap-1">
+                  <label
+                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                    >Insurer agreement</label
+                  >
+                  <Select
+                    v-model="agreementId"
+                    :options="agreementOptions"
+                    option-label="label"
+                    option-value="value"
+                    option-disabled="disabled"
+                    placeholder="Select an eligible insurer agreement"
+                    :loading="loadingOptions"
+                    class="w-full"
+                  />
+                  <p v-if="optionError" class="text-sm text-red-700 m-0">{{ optionError }}</p>
+                  <p
+                    v-else-if="!loadingOptions && !eligibleAgreements.length"
+                    class="text-sm text-amber-700 m-0"
+                  >
+                    No eligible Auto NBS agreement chain applies to this account and date.
+                  </p>
+                </div>
               </template>
-            </Card>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                  >Statement month</label
+                >
+                <InputText v-model="form.statementMonth" type="month" class="w-full" />
+                <p class="text-sm text-surface-500 m-0">
+                  Optional before issue. Without it, the financial transaction remains pending.
+                </p>
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                  >Notes</label
+                >
+                <Textarea v-model="form.notes" rows="3" class="w-full" />
+              </div>
+            </PolicyInformationPanel>
           </TabPanel>
 
           <TabPanel value="vehicles" class="p-0 pt-4">
@@ -1004,40 +1377,10 @@ watch(
                 :index="index"
                 :show-remove="form.vehicles.length > 1"
                 :show-substitute="false"
-                :manage-coverage-requirements="false"
+                :manage-coverage-requirements="true"
                 @update:model-value="updateVehicle(index, $event)"
                 @remove="removeVehicle(index)"
-              >
-                <template #additional-fields>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-3 mt-4">
-                    <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                        >Trim</label
-                      ><InputText v-model="vehicle.trim" fluid />
-                    </div>
-                    <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                        >Plate</label
-                      ><InputText v-model="vehicle.plate" maxlength="15" fluid />
-                    </div>
-                    <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                        >Class rating</label
-                      ><InputText v-model="vehicle.class_rating" maxlength="10" fluid />
-                    </div>
-                    <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                        >Liability star</label
-                      ><InputText v-model="vehicle.liability_star" maxlength="5" fluid />
-                    </div>
-                    <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                        >Collision star</label
-                      ><InputText v-model="vehicle.collision_star" maxlength="5" fluid />
-                    </div>
-                  </div>
-                </template>
-              </VehicleCard>
+              />
             </div>
             <Button
               label="Add Vehicle"
@@ -1050,14 +1393,17 @@ watch(
             />
           </TabPanel>
 
-          <TabPanel value="coverages" class="p-0 pt-4">
+          <TabPanel value="coverages" class="pt-4">
             <div class="space-y-4">
-              <RewriteAutoCoverageEditor
+              <VehicleCoverageGrid
                 v-for="(vehicle, index) in form.vehicles"
                 :key="vehicle.vehicle_key"
-                :vehicle="vehicle"
-                :index="index"
-                @update:vehicle="form.vehicles[index] = vehicleForm($event)"
+                :vehicle="vehicleEditor(vehicle)"
+                :vehicle-idx="index"
+                :model-value="vehicleEditor(vehicle).coverages"
+                :import-file="(file) => importVehiclePdf(index, file)"
+                @update:model-value="updateCoverages(index, $event)"
+                @update:vehicle="updateVehicle(index, $event)"
               />
             </div>
           </TabPanel>
@@ -1148,36 +1494,13 @@ watch(
                 :key="index"
                 :model-value="driverEditor(driver)"
                 :index="index"
-                :readonly-identity="true"
-                :allow-member-lookup="false"
-                :licence-classes="['G', 'G2', 'G1', 'M']"
-                :genders="['Male', 'Female', 'Non-binary']"
+                :readonly-identity="false"
+                :allow-member-lookup="true"
+                :licence-classes="[...REWRITE_LICENCE_CLASSES]"
+                :select-member="(member) => selectDriverMember(member, index)"
                 @update:model-value="updateDriver(index, $event)"
                 @remove="removeDriver(index)"
               >
-                <template #member>
-                  <div class="mb-4">
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                      >Account member</label
-                    >
-                    <Select
-                      v-model="driver.member_id"
-                      :options="
-                        memberOptions.filter(
-                          (member) =>
-                            member.memberType !== 'entity' &&
-                            (member.value === driver.member_id ||
-                              !form.drivers.some((other) => other.member_id === member.value)),
-                        )
-                      "
-                      option-label="label"
-                      option-value="value"
-                      class="w-full"
-                      aria-label="Driver account member"
-                    />
-                  </div>
-                </template>
                 <template #assignment>
                   <div class="mb-4 max-w-sm">
                     <label
@@ -1198,132 +1521,6 @@ watch(
               </DriverCard>
             </section>
           </TabPanel>
-
-          <TabPanel value="review" class="p-0 pt-4">
-            <div class="space-y-4">
-              <Card>
-                <template #title>
-                  <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                    >Policy Details</span
-                  >
-                </template>
-                <template #content>
-                  <dl class="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm m-0">
-                    <div>
-                      <dt class="text-surface-500">Policy number</dt>
-                      <dd class="font-semibold text-surface-900 m-0">
-                        {{ form.policyNumber || "—" }}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt class="text-surface-500">Insurer</dt>
-                      <dd class="text-surface-700 m-0">
-                        {{ selectedAgreement?.insurance_company_name || "—" }}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt class="text-surface-500">Premium</dt>
-                      <dd class="font-semibold text-primary m-0">
-                        {{
-                          form.premium == null
-                            ? "Not yet known"
-                            : form.premium.toLocaleString("en-CA", {
-                                style: "currency",
-                                currency: "CAD",
-                              })
-                        }}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt class="text-surface-500">Effective date</dt>
-                      <dd class="text-surface-700 m-0">{{ dateToIso(form.startDate) }}</dd>
-                    </div>
-                    <div>
-                      <dt class="text-surface-500">Expiry date</dt>
-                      <dd class="text-surface-700 m-0">{{ dateToIso(form.expiryDate) }}</dd>
-                    </div>
-                    <div>
-                      <dt class="text-surface-500">Named insureds</dt>
-                      <dd class="font-semibold text-surface-900 m-0">
-                        {{
-                          insuredOptions
-                            .filter((member) => form.namedInsuredIds.includes(member.value))
-                            .map((member) => member.label)
-                            .join(", ") || "None selected"
-                        }}
-                      </dd>
-                    </div>
-                  </dl>
-                </template>
-              </Card>
-              <Card>
-                <template #title>
-                  <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                    >Vehicles</span
-                  >
-                </template>
-                <template #content>
-                  <div class="space-y-3">
-                    <div
-                      v-for="vehicle in form.vehicles"
-                      :key="vehicle.vehicle_key"
-                      class="border border-surface-200 rounded-lg p-3"
-                    >
-                      <p class="text-sm font-semibold text-surface-900 m-0">
-                        {{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}
-                      </p>
-                      <div class="space-y-2 mt-2">
-                        <div
-                          v-for="coverage in vehicle.coverages"
-                          :key="coverage.coverage_code"
-                          class="flex flex-wrap items-center gap-2"
-                        >
-                          <Tag
-                            :value="`${coverageCodes.find(([code]) => code === coverage.coverage_code)?.[1]}: ${coverageStates.find((state) => state.value === coverage.state)?.label}`"
-                            :severity="coverage.state === 'unknown' ? 'warn' : 'secondary'"
-                          />
-                          <span v-if="coverageDetails(coverage)" class="text-sm text-surface-700">{{
-                            coverageDetails(coverage)
-                          }}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </template>
-              </Card>
-              <Card>
-                <template #title>
-                  <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                    >Drivers</span
-                  >
-                </template>
-                <template #content>
-                  <p v-if="!form.drivers.length" class="text-sm text-surface-500 m-0">
-                    None added.
-                  </p>
-                  <div v-else class="grid gap-2 md:grid-cols-2">
-                    <div
-                      v-for="driver in form.drivers"
-                      :key="driver.member_id"
-                      class="border border-surface-200 rounded-lg p-3"
-                    >
-                      <p class="text-sm font-semibold text-surface-900 m-0">
-                        {{
-                          memberOptions.find((member) => member.value === driver.member_id)?.label
-                        }}
-                      </p>
-                      <p class="text-sm text-surface-500 m-0">
-                        {{ driver.role || "Driver" }} · Licence {{ driver.licence_class || "—" }}
-                      </p>
-                    </div>
-                  </div>
-                </template>
-              </Card>
-              <Message severity="info" :closable="false"
-                >Save this quote, then review and issue it from the account Quotes tab.</Message
-              >
-            </div>
-          </TabPanel>
         </TabPanels>
       </Tabs>
     </fieldset>
@@ -1339,24 +1536,109 @@ watch(
         @click="reloadMemberContext"
       />
     </Message>
-    <div class="flex items-center justify-end gap-3 pt-4 mt-4 border-t border-surface-200">
-      <div class="flex items-center gap-2">
+
+    <MemberFinderDialog
+      v-model="showDriverFinder"
+      title="Add driver"
+      :allow-create="false"
+      @select="selectDriverMember($event)"
+    />
+    <Dialog
+      v-model:visible="showIdentityConfirmation"
+      header="Confirm shared member corrections"
+      modal
+      :closable="!saving"
+      :style="{ width: '640px' }"
+    >
+      <p class="text-sm text-surface-700">
+        These name or birth-date corrections will update the shared member profile used across
+        accounts and policies. Existing issued contract snapshots will not be rewritten.
+      </p>
+      <p class="text-sm text-surface-700">
+        Member corrections are saved first and remain saved if the quote fails to save or you later
+        cancel it.
+      </p>
+      <div v-for="change in identityChanges" :key="change.memberId" class="mb-4">
+        <p class="text-sm font-semibold text-surface-900">
+          {{ change.before.first_name }} {{ change.before.last_name }}
+        </p>
+        <ul class="text-sm text-surface-700 pl-5">
+          <template v-for="field in identityFields" :key="field.key">
+            <li v-if="field.key in change.patch">
+              {{ field.label }}: {{ change.before[field.key] || "Not recorded" }} →
+              {{ change.patch[field.key] || "Not recorded" }}
+            </li>
+          </template>
+        </ul>
+      </div>
+      <template #footer>
         <Button
+          label="Keep editing"
+          severity="secondary"
+          :disabled="saving"
+          @click="showIdentityConfirmation = false"
+        />
+        <Button
+          label="Update members and save quote"
+          icon="pi pi-check"
+          :loading="saving"
+          @click="confirmIdentityAndSave"
+        />
+      </template>
+    </Dialog>
+    <Dialog
+      v-model:visible="showLinkMember"
+      header="Link driver to account"
+      modal
+      :closable="!linkingDriver"
+      :style="{ width: '480px' }"
+      @hide="finishMemberLink(false)"
+    >
+      <p class="text-sm text-surface-700">
+        {{ selectedGlobalMember?.first_name }} {{ selectedGlobalMember?.last_name }} is not linked
+        to this account. Linking saves the account member immediately, even if you later cancel the
+        quote. Their source policies and history are not changed.
+      </p>
+      <template #footer
+        ><Button
           label="Cancel"
           severity="secondary"
-          size="small"
-          :disabled="busy"
-          @click="emit('cancel')"
-        />
+          :disabled="!!linkingDriver"
+          @click="finishMemberLink(false)" /><Button
+          label="Link member and continue"
+          icon="pi pi-link"
+          :loading="!!linkingDriver"
+          @click="confirmMemberLink"
+      /></template>
+    </Dialog>
+    <Dialog
+      v-model:visible="showCandidateChooser"
+      header="Multiple driving histories found"
+      modal
+      :style="{ width: '640px' }"
+    >
+      <p class="text-sm text-surface-500">
+        This person has driver records on file that do not agree. Pick the history to copy, or
+        continue without history.
+      </p>
+      <div class="flex flex-col gap-2">
         <Button
-          :label="quote ? 'Save changes' : 'Save as Quote'"
-          icon="pi pi-bookmark"
-          size="small"
-          :loading="saving"
-          :disabled="loadingOptions || !selectedAgreement?.eligible || busy"
-          @click="save"
+          v-for="candidate in candidateDrivers"
+          :key="candidate.id ?? candidate.auto_policy_id ?? candidate.licence_number ?? ''"
+          :label="
+            'Policy #' +
+            (candidate.auto_policy_id ?? '—') +
+            ' · Licence ' +
+            (candidate.licence_number ?? '—')
+          "
+          severity="secondary"
+          outlined
+          @click="chooseCandidate(candidate)"
         />
       </div>
-    </div>
+      <template #footer
+        ><Button label="Continue without history" severity="secondary" @click="chooseCandidate()"
+      /></template>
+    </Dialog>
   </div>
 </template>

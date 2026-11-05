@@ -47,6 +47,26 @@ export interface CopilotCampaignCopy {
   caption: string;
 }
 
+export interface SocialBrandProfile {
+  business_name: string;
+  broker_name: string;
+  tagline: string;
+  email: string;
+  phone: string;
+  website: string;
+  primary_color: string;
+  secondary_color: string;
+  guidelines: string;
+  logo_asset_id: number | null;
+}
+
+export interface GeneratedSocialImage {
+  image_base64: string;
+  mime_type: string;
+  width: number;
+  height: number;
+}
+
 function unwrap<T>(response: { data: { data: T } }): T {
   return response.data.data;
 }
@@ -57,6 +77,18 @@ export function socialAssetUrl(asset: SocialContentAsset): string {
 }
 
 export const socialContentApi = {
+  getBranding(): Promise<SocialBrandProfile> {
+    return api.get<{ data: SocialBrandProfile }>("/social-content/branding").then(unwrap);
+  },
+
+  saveBranding(profile: SocialBrandProfile): Promise<SocialBrandProfile> {
+    return api.put<{ data: SocialBrandProfile }>("/social-content/branding", profile).then(unwrap);
+  },
+
+  generateImage(payload: { prompt: string; format: "square" | "portrait"; apply_branding: boolean }): Promise<GeneratedSocialImage> {
+    return api.post<{ data: GeneratedSocialImage }>("/social-content/generate-image", payload).then(unwrap);
+  },
+
   listAssets(page = 1, perPage = 50): Promise<SocialContentPage<SocialContentAsset>> {
     return api
       .get<SocialContentPage<SocialContentAsset>>("/social-content/assets", {
