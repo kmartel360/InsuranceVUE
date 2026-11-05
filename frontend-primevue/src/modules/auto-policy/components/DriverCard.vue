@@ -25,6 +25,7 @@
         </span>
         <div class="flex items-center gap-1" @click.stop>
           <Button
+            v-if="allowMemberLookup !== false"
             icon="pi pi-search"
             text
             rounded
@@ -47,13 +48,15 @@
     <template #content>
       <div v-show="!collapsed">
         <!-- Identity -->
-        <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
+        <slot name="member" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
           <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
               >First Name *</label
             >
             <InputText
               :model-value="driver.first_name"
+              :readonly="readonlyIdentity"
               placeholder="Jane"
               fluid
               @update:model-value="update('first_name', $event as string)"
@@ -65,6 +68,7 @@
             >
             <InputText
               :model-value="driver.last_name"
+              :readonly="readonlyIdentity"
               placeholder="Doe"
               fluid
               @update:model-value="update('last_name', $event as string)"
@@ -87,7 +91,7 @@
             >
             <Select
               :model-value="driver.gender"
-              :options="GENDERS"
+              :options="genders ?? GENDERS"
               placeholder="Select"
               show-clear
               fluid
@@ -175,7 +179,7 @@
             >
             <Select
               :model-value="driver.licence_class"
-              :options="LICENCE_CLASSES"
+              :options="licenceClasses ?? LICENCE_CLASSES"
               placeholder="G"
               fluid
               @update:model-value="update('licence_class', $event)"
@@ -252,6 +256,7 @@
             >
           </div>
         </div>
+        <slot name="assignment" />
 
         <!-- Insurance history -->
         <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3 mb-4">
@@ -526,8 +531,8 @@
     :style="{ width: '640px' }"
   >
     <p class="text-sm text-surface-500 mb-3">
-      This person has driver records on file that don't agree with each other. Pick the one to
-      pull history from — or close this to link with no pre-fill.
+      This person has driver records on file that don't agree with each other. Pick the one to pull
+      history from — or close this to link with no pre-fill.
     </p>
     <div class="flex flex-col gap-2">
       <div
@@ -537,12 +542,12 @@
         @click="chooseCandidate(c)"
       >
         <div class="text-sm font-semibold text-surface-900">
-          Policy #{{ c.auto_policy_id ?? '—' }} — updated
-          {{ c.added_date ?? 'unknown date' }}
+          Policy #{{ c.auto_policy_id ?? "—" }} — updated
+          {{ c.added_date ?? "unknown date" }}
         </div>
         <div class="text-xs text-surface-500">
-          Licence: {{ c.licence_number ?? '—' }} ({{ c.licence_province ?? '—' }}) · DOB:
-          {{ c.date_of_birth ?? '—' }}
+          Licence: {{ c.licence_number ?? "—" }} ({{ c.licence_province ?? "—" }}) · DOB:
+          {{ c.date_of_birth ?? "—" }}
         </div>
       </div>
     </div>
@@ -565,11 +570,18 @@ import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import type { MemberSearchResult } from "@/services/accountsApi";
 import { autoApi, type AutoDriver } from "@/services/autoPolicyApi";
 
-const props = defineProps<{
-  modelValue: AutoDriver;
-  index: number;
-  vehicles?: Array<{ id?: number; year: number | null; make: string; model: string }>;
-}>();
+const props = withDefaults(
+  defineProps<{
+    modelValue: AutoDriver;
+    index: number;
+    vehicles?: Array<{ id?: number; year: number | null; make: string; model: string }>;
+    allowMemberLookup?: boolean;
+    readonlyIdentity?: boolean;
+    licenceClasses?: string[];
+    genders?: string[];
+  }>(),
+  { allowMemberLookup: true },
+);
 const emit = defineEmits<{
   "update:modelValue": [d: AutoDriver];
   remove: [];

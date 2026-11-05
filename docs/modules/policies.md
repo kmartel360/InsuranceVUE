@@ -88,6 +88,29 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   Next/Previous navigation; saving is available from every tab. Saving returns
   to the account Quotes tab; review and issue remain explicit account-tab actions.
   Quote writes use only `policyRewriteApi`, never legacy Auto create/bind APIs.
+- Vehicle and driver tabs reuse the same `VehicleCard` and `DriverCard` as Edit
+  Assets / Make a Change, including collapsible cards, purchase/use/commercial
+  details, lender lookup, licence information and driving-history tables.
+  Driver identity is selected from linked account members, not edited as a
+  separate person. Substitution and global legacy-driver history lookup are not
+  enabled in this new-business workspace.
+- The coverage tab uses the production `COVERAGE_META` limits/deductibles and
+  endorsement list, with the shared Accident Benefits editor. TPL offers
+  $1M/$2M/$5M; physical damage and DCPD use the production deductible choices,
+  including $0; Loss of Use and OPCF 27 expose their own limit choices. Imported
+  nonstandard amounts remain selectable. The rewrite retains a three-state
+  Status control instead of the legacy binary Active checkbox: opening a draft
+  never invents limits, benefits, or included coverage. Standard Accident
+  Benefits require explicit confirmation; malformed settings are surfaced and
+  preserved for correction. OPCF 44/5A/23A/43/28A, Conviction Protection and
+  Accident Forgiveness use named controls; OPCF 43 includes the month selector.
+  These named endorsements use the existing string-valued endorsement records
+  on TPL (OPCF 43 duration is `months`), not unsupported standalone coverage
+  codes. Explicitly changing ownership to leased or financed selects the
+  corresponding required endorsement, as in production; opening a draft alone
+  does not add it. Missing ownership endorsements are labelled for selection.
+  Existing custom endorsement metadata and coverage notes remain editable.
+  Review displays limits, deductibles and endorsement descriptions.
 - The company-bill/agency-bill selector is removed from this workspace. New
   quotes omit this optional API input; edits preserve existing compatibility
   metadata without asking the operator for it.

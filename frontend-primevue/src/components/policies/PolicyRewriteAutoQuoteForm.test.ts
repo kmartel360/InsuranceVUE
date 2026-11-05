@@ -5,6 +5,10 @@ import Button from "primevue/button";
 import Tab from "primevue/tab";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
+import Tooltip from "primevue/tooltip";
+import VehicleCard from "@/modules/auto-policy/components/VehicleCard.vue";
+import DriverCard from "@/modules/auto-policy/components/DriverCard.vue";
+import RewriteAutoCoverageEditor from "./RewriteAutoCoverageEditor.vue";
 import type { Account, AccountMember } from "@/services/accountsApi";
 import { mapRewriteAutoPdf, type PolicyRewriteQuote } from "@/services/policyRewriteApi";
 import type { AppliedQuoteResult } from "@/services/autoPolicyApi";
@@ -205,7 +209,7 @@ const account: Account = {
 async function open(quote?: PolicyRewriteQuote) {
   wrapper = mount(PolicyRewriteAutoQuoteForm, {
     props: { customerCode: "100001", members: [member], quote: quote ?? null, account },
-    global: { plugins: [PrimeVue], stubs: { teleport: true } },
+    global: { plugins: [PrimeVue], directives: { tooltip: Tooltip }, stubs: { teleport: true } },
   });
   await flushPromises();
 }
@@ -291,6 +295,56 @@ async function uploadPdf(result = pdfResult()) {
 }
 
 describe("Rewrite Auto quote workspace", () => {
+  it("preserves the shared asset cards' legacy defaults", async () => {
+    wrapper = mount(VehicleCard, {
+      props: {
+        modelValue: {
+          year: 2025,
+          make: "Honda",
+          model: "Civic",
+          ownership: "owned",
+          coverages: [
+            {
+              coverage_code: "opcf_5a",
+              is_waived: true,
+              limit_amount: null,
+              deductible: null,
+              endorsements: [],
+            },
+          ],
+        },
+        index: 0,
+      },
+      global: { plugins: [PrimeVue], directives: { tooltip: Tooltip } },
+    });
+    expect(
+      wrapper
+        .findAllComponents(Button)
+        .some((item) => item.props("icon") === "pi pi-arrow-right-arrow-left"),
+    ).toBe(true);
+    wrapper
+      .findAllComponents(Select)
+      .find((item) => item.props("options")?.some((option) => option.value === "leased"))!
+      .vm.$emit("update:modelValue", "leased");
+    await flushPromises();
+    expect(wrapper.emitted("update:modelValue")?.[0]?.[0]).toMatchObject({
+      ownership: "leased",
+      coverages: [{ coverage_code: "opcf_5a", is_waived: false }],
+    });
+    wrapper.unmount();
+    wrapper = mount(DriverCard, {
+      props: { modelValue: { first_name: "Jane", last_name: "Doe" }, index: 0 },
+      global: { plugins: [PrimeVue], directives: { tooltip: Tooltip } },
+    });
+    expect(wrapper.find('input[placeholder="Jane"]').attributes("readonly")).toBeUndefined();
+    expect(
+      wrapper.findAllComponents(Button).some((item) => item.props("icon") === "pi pi-search"),
+    ).toBe(true);
+    expect(
+      wrapper.findAllComponents(Select).some((item) => item.props("options")?.includes("M2")),
+    ).toBe(true);
+  });
+
   it("uses production-style tabs without a stepper, dialog, or billing selector", async () => {
     await open();
     expect(wrapper.findAllComponents(Tab).map((item) => item.text())).toEqual([
@@ -311,7 +365,7 @@ describe("Rewrite Auto quote workspace", () => {
     await tab("drivers");
     expect(wrapper.text()).toContain("Add Driver");
     await tab("coverages");
-    expect(wrapper.text()).toContain("Third-party liability");
+    expect(wrapper.text()).toContain("Third Party Liability");
     await tab("drivers");
     expect(wrapper.text()).toContain("Add Driver");
   });
@@ -357,6 +411,118 @@ describe("Rewrite Auto quote workspace", () => {
       "member_snapshot",
     );
     expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("uses the production asset cards without legacy actions and retains extended fields on save", async () => {
+    const quote = existingQuote();
+    quote.auto_contract.vehicles[0]!.trim = "Touring";
+    quote.auto_contract.vehicles[0]!.plate = "ABC123";
+    quote.auto_contract.vehicles[0]!.coverages[0]!.endorsements = [
+      { code: "CUSTOM", label: "Keep me" },
+    ];
+    await open(quote);
+    await tab("vehicles");
+    const card = wrapper.findComponent(VehicleCard);
+    expect(
+      card
+        .findAllComponents(Button)
+        .some((item) => item.props("icon") === "pi pi-arrow-right-arrow-left"),
+    ).toBe(false);
+    card.vm.$emit("update:modelValue", {
+      ...quote.auto_contract.vehicles[0],
+      ownership: "financed",
+      purchase_price: 35000,
+      purchase_date: "2026-10-01",
+      lienholder_name: "Test lender",
+      lienholder_city: "Ottawa",
+      use_class: 35,
+      is_commercial: true,
+    });
+    await flushPromises();
+    await tab("drivers");
+    const driver = wrapper.findComponent(DriverCard);
+    expect(
+      driver.findAllComponents(Button).some((item) => item.props("icon") === "pi pi-search"),
+    ).toBe(false);
+    expect(driver.find('input[placeholder="Jane"]').attributes("readonly")).toBeDefined();
+    expect(
+      driver.findAllComponents(Select).some((item) => item.props("options")?.includes("M2")),
+    ).toBe(false);
+    driver.vm.$emit("update:modelValue", {
+      ...quote.auto_contract.drivers[0],
+      first_name: "Jane",
+      last_name: "Doe",
+      occupation: "Teacher",
+      retired: false,
+      convictions: [{ id: "local-only", conviction_type: "Speeding", date: "", severity: "Minor" }],
+      claims: [{ id: "claim-local", description: "Glass", date: "", at_fault: false }],
+    });
+    await flushPromises();
+    await click("Save changes");
+    expect(mocks.update, wrapper.text()).toHaveBeenCalledOnce();
+    const payload = mocks.update.mock.calls[0][2];
+    expect(payload.auto_contract.vehicles[0]).toMatchObject({
+      trim: "Touring",
+      plate: "ABC123",
+      ownership: "financed",
+      purchase_price: 35000,
+      purchase_date: "2026-10-01",
+      lienholder_name: "Test lender",
+      lienholder_city: "Ottawa",
+      is_commercial: true,
+      use_class: 35,
+    });
+    expect(payload.auto_contract.vehicles[0].coverages[0].endorsements).toEqual([
+      { code: "CUSTOM", label: "Keep me" },
+      { code: "23A", label: "OPCF 23A – Lienholder Protection" },
+    ]);
+    expect(payload.auto_contract.drivers[0]).toMatchObject({
+      member_id: 2,
+      principal_vehicle_key: "vehicle-one",
+      occupation: "Teacher",
+      convictions: [{ conviction_type: "Speeding", date: null, severity: "Minor" }],
+      claims: [{ description: "Glass", date: null, at_fault: false }],
+    });
+    expect(payload.auto_contract.drivers[0]).not.toHaveProperty("first_name");
+    expect(payload.auto_contract.drivers[0]).not.toHaveProperty("member_snapshot");
+  });
+
+  it("persists coverage limits and endorsements through the coverage editor and review", async () => {
+    await open(existingQuote());
+    await tab("coverages");
+    const editor = wrapper.findComponent(RewriteAutoCoverageEditor);
+    editor.vm.$emit("update:vehicle", {
+      ...existingQuote().auto_contract.vehicles[0],
+      quoted_premium: 0,
+      coverages: [
+        {
+          coverage_code: "tpl",
+          state: "included",
+          limit_amount: 5000000,
+          deductible: null,
+          endorsements: [{ code: "43", label: "Waiver of Depreciation", months: "48" }],
+        },
+        { coverage_code: "dcpd", state: "included", limit_amount: null, deductible: 0 },
+      ],
+    });
+    await flushPromises();
+    await tab("review");
+    expect(wrapper.text()).toContain("Limit: $5,000,000");
+    expect(wrapper.text()).toContain("Deductible: $0");
+    expect(wrapper.text()).toContain("Waiver of Depreciation (48 months)");
+    await click("Save changes");
+    expect(mocks.update.mock.calls[0][2].auto_contract.vehicles[0]).toMatchObject({
+      quoted_premium: 0,
+      coverages: [
+        {
+          coverage_code: "tpl",
+          state: "included",
+          limit_amount: 5000000,
+          endorsements: [{ code: "43", label: "Waiver of Depreciation", months: "48" }],
+        },
+        { coverage_code: "dcpd", state: "included", deductible: 0 },
+      ],
+    });
   });
 
   it("retains unsaved edits and the loaded version after a conflict", async () => {

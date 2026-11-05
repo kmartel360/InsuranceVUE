@@ -22,6 +22,7 @@
         </span>
         <div class="flex items-center gap-1" @click.stop>
           <Button
+            v-if="showSubstitute !== false"
             icon="pi pi-arrow-right-arrow-left"
             text
             rounded
@@ -67,6 +68,7 @@
             >
             <InputText
               :model-value="props.modelValue.make"
+              aria-label="Vehicle make"
               placeholder="Honda"
               fluid
               @update:model-value="update('make', $event as string)"
@@ -78,6 +80,7 @@
             >
             <InputText
               :model-value="props.modelValue.model"
+              aria-label="Vehicle model"
               placeholder="Civic"
               fluid
               @update:model-value="update('model', $event as string)"
@@ -162,6 +165,7 @@
             />
           </div>
         </div>
+        <slot name="additional-fields" />
 
         <!-- Use -->
         <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
@@ -374,11 +378,25 @@ import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import AutoComplete from "primevue/autocomplete";
 import DatePicker from "primevue/datepicker";
-import { api } from "@/services/api";
+import { additionalInterestsApi } from "@/services/contactsApi";
+import { useToast } from "primevue/usetoast";
 import type { AutoVehicle } from "@/services/autoPolicyApi";
 import { COVERAGE_META } from "@/services/autoPolicyApi";
 
-const props = defineProps<{ modelValue: AutoVehicle; index: number; showRemove?: boolean }>();
+const props = withDefaults(
+  defineProps<{
+    modelValue: AutoVehicle;
+    index: number;
+    showRemove?: boolean;
+    showSubstitute?: boolean;
+    manageCoverageRequirements?: boolean;
+  }>(),
+  {
+    showRemove: true,
+    showSubstitute: true,
+    manageCoverageRequirements: true,
+  },
+);
 const emit = defineEmits<{
   "update:modelValue": [v: AutoVehicle];
   remove: [];
@@ -386,6 +404,7 @@ const emit = defineEmits<{
 }>();
 
 const uid = Math.random().toString(36).slice(2, 8);
+const toast = useToast();
 const showLienholder = ref(!!props.modelValue.lienholder_name);
 // Collapse vehicles that already have an identity by default — keep brand-new,
 // still-blank entries expanded so the agent can fill them in right away.
@@ -407,12 +426,18 @@ const lienholderQuery = computed(() => props.modelValue.lienholder_name ?? "");
 
 async function searchLienholders(event: { query: string }) {
   try {
-    const res = await api.get("/additional-interests", {
-      params: { search: event.query, per_page: 20 },
-    });
-    lienholderSuggestions.value = res.data.data ?? res.data;
-  } catch {
+    const result = await additionalInterestsApi.list({ search: event.query, per_page: 20 });
+    lienholderSuggestions.value = result.data;
+  } catch (error: unknown) {
     lienholderSuggestions.value = [];
+    const response = error as { response?: { data?: { message?: string } } };
+    toast.add({
+      severity: "error",
+      summary: "Could not load lenders or lessors",
+      detail:
+        response.response?.data?.message ?? "Try the search again or enter the name manually.",
+      life: 5000,
+    });
   }
 }
 
@@ -485,7 +510,7 @@ function update<K extends keyof AutoVehicle>(key: K, val: AutoVehicle[K]) {
 
 function onOwnershipChange(val: string) {
   const updated = { ...props.modelValue, ownership: val };
-  if (updated.coverages) {
+  if (props.manageCoverageRequirements !== false && updated.coverages) {
     updated.coverages = updated.coverages.map((c) => {
       const meta = COVERAGE_META.find((m) => m.code === c.coverage_code);
       if (meta?.autoRequiredWhen === val) return { ...c, is_waived: false };

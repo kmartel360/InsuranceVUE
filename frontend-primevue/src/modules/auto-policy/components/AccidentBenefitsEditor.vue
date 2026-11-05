@@ -195,7 +195,9 @@ const local = reactive<AccidentBenefitsOptions>({ ...props.modelValue });
 
 watch(
   () => props.modelValue,
-  (val) => Object.assign(local, val),
+  (val) => {
+    if (JSON.stringify(local) !== JSON.stringify(val)) Object.assign(local, val);
+  },
 );
 watch(
   () => local.caregiver,
@@ -209,7 +211,14 @@ watch(
     if (val === "none") local.housekeeping_condition = null;
   },
 );
-watch(local, (val) => emits("update:modelValue", { ...val }), { deep: true });
+watch(
+  local,
+  (val) => {
+    if (JSON.stringify(val) !== JSON.stringify(props.modelValue))
+      emits("update:modelValue", { ...val });
+  },
+  { deep: true },
+);
 
 const medRehabOpts = [
   { label: "None (no increase)", value: "none" },

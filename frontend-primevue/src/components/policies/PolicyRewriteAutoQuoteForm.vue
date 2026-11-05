@@ -3,7 +3,6 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
 import Card from "primevue/card";
-import Checkbox from "primevue/checkbox";
 import DatePicker from "primevue/datepicker";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
@@ -17,6 +16,10 @@ import TabPanels from "primevue/tabpanels";
 import Tabs from "primevue/tabs";
 import Tag from "primevue/tag";
 import Textarea from "primevue/textarea";
+import VehicleCard from "@/modules/auto-policy/components/VehicleCard.vue";
+import DriverCard from "@/modules/auto-policy/components/DriverCard.vue";
+import RewriteAutoCoverageEditor from "./RewriteAutoCoverageEditor.vue";
+import { COVERAGE_META, type AutoVehicle, type AutoDriver } from "@/services/autoPolicyApi";
 import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
 import { membersApi } from "@/services/membersApi";
 import {
@@ -164,7 +167,7 @@ function buildInitialForm(): AutoQuoteForm {
   const firstInsured = localMembers.value.find((member) =>
     ["insured", "entity"].includes(member.member_type),
   );
-  const firstMember = localMembers.value[0];
+  const firstMember = localMembers.value.find((member) => member.member_type !== "entity");
   return {
     startDate: start,
     expiryDate: expiry,
@@ -470,25 +473,149 @@ async function loadOptions() {
   }
 }
 
-function setCoverageState(vehicle: QuoteVehicleForm, code: string, state: string) {
-  const coverage = vehicle.coverages.find((item) => item.coverage_code === code);
-  if (!coverage) return;
-  coverage.state = state as "unknown" | "included" | "excluded";
-  if (state !== "included") return;
-  if (code === "all_perils") {
-    for (const other of ["collision", "comprehensive", "specified_perils"]) {
-      setCoverageState(vehicle, other, "excluded");
-    }
-  } else if (["collision", "comprehensive", "specified_perils"].includes(code)) {
-    setCoverageState(vehicle, "all_perils", "excluded");
-    if (code === "comprehensive") setCoverageState(vehicle, "specified_perils", "excluded");
-    if (code === "specified_perils") setCoverageState(vehicle, "comprehensive", "excluded");
-  }
+function vehicleEditor(vehicle: QuoteVehicleForm): AutoVehicle {
+  return {
+    ...vehicle,
+    coverages: [],
+  };
 }
 
-function addEndorsement(coverage: QuoteCoverageForm) {
-  coverage.endorsements ??= [];
-  coverage.endorsements.push({ code: "", label: "" });
+function coverageDetails(coverage: QuoteCoverageForm) {
+  const money = (value: number) =>
+    value.toLocaleString("en-CA", {
+      style: "currency",
+      currency: "CAD",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    });
+  return [
+    ...(coverage.limit_amount == null ? [] : [`Limit: ${money(coverage.limit_amount)}`]),
+    ...(coverage.deductible == null ? [] : [`Deductible: ${money(coverage.deductible)}`]),
+    ...(coverage.endorsements ?? []).map(
+      (item) => `${item.label || item.code}${item.months ? ` (${item.months} months)` : ""}`,
+    ),
+  ].join(" · ");
+}
+
+function updateVehicle(index: number, edited: AutoVehicle) {
+  const original = form.vehicles[index];
+  if (!original) {
+    formError.value = "This vehicle is no longer in the draft. Review the vehicle list.";
+    return;
+  }
+  const ownership = edited.ownership;
+  const condition = edited.purchase_condition;
+  const useClass = edited.use_class;
+  if (
+    (ownership != null && !["owned", "leased", "financed"].includes(ownership)) ||
+    (condition != null && !["new", "used"].includes(condition)) ||
+    (useClass != null && ![35, 36, 44].includes(useClass))
+  ) {
+    formError.value =
+      "The vehicle editor returned an unsupported ownership, condition, or use class.";
+    return;
+  }
+  const { coverages: _coverages, ...fields } = edited;
+  const required = COVERAGE_META.find(
+    (meta) => meta.autoRequiredWhen && meta.autoRequiredWhen === ownership,
+  );
+  const coverages = original.coverages.map((coverage) => ({
+    ...coverage,
+    endorsements: coverage.endorsements?.map((item) => ({ ...item })) ?? [],
+  }));
+  if (ownership !== original.ownership && required) {
+    let liability = coverages.find((coverage) => coverage.coverage_code === "tpl");
+    if (!liability) {
+      liability = {
+        coverage_code: "tpl",
+        state: "unknown",
+        limit_amount: null,
+        deductible: null,
+        endorsements: [],
+      };
+      coverages.push(liability);
+    }
+    const code = required.code.replace(/^opcf_?/i, "").toUpperCase();
+    if (
+      !liability.endorsements.some(
+        (item) => item.code?.replace(/^opcf_?/i, "").toUpperCase() === code,
+      )
+    )
+      liability.endorsements.push({ code, label: required.label });
+  }
+  form.vehicles[index] = {
+    ...original,
+    ...fields,
+    year: edited.year ?? 0,
+    ownership:
+      ownership === "owned" || ownership === "leased" || ownership === "financed"
+        ? ownership
+        : null,
+    purchase_condition: condition === "new" || condition === "used" ? condition : null,
+    use_class: useClass === 35 || useClass === 36 || useClass === 44 ? useClass : null,
+    purchase_price: edited.purchase_price ?? null,
+    pleasure_pct: edited.pleasure_pct ?? null,
+    business_pct: edited.business_pct ?? null,
+    quoted_premium: edited.quoted_premium ?? null,
+    coverages,
+  };
+}
+
+function driverEditor(driver: RewriteAutoDriver): AutoDriver {
+  const member = localMembers.value.find((item) => item.id === driver.member_id);
+  return {
+    ...driver,
+    first_name: member?.first_name ?? driver.member_snapshot?.first_name ?? "",
+    last_name: member?.last_name ?? driver.member_snapshot?.last_name ?? "",
+  };
+}
+
+function updateDriver(index: number, edited: AutoDriver) {
+  const original = form.drivers[index];
+  const memberId = edited.member_id;
+  const role = edited.role;
+  const licence = edited.licence_class;
+  if (
+    !original ||
+    !memberId ||
+    !localMembers.value.some(
+      (member) => member.id === memberId && member.member_type !== "entity",
+    ) ||
+    (role != null && !["principal", "occasional", "excluded"].includes(role)) ||
+    (licence != null && !["G", "G1", "G2", "M"].includes(licence))
+  ) {
+    formError.value = "Select a linked account member and supported driver role and licence class.";
+    return;
+  }
+  const {
+    first_name: _firstName,
+    last_name: _lastName,
+    id: _id,
+    auto_policy_id: _policyId,
+    principal_vehicle_id: _vehicleId,
+    added_date: _addedDate,
+    ...fields
+  } = edited;
+  form.drivers[index] = {
+    ...original,
+    ...fields,
+    member_id: memberId,
+    role: role === "principal" || role === "occasional" || role === "excluded" ? role : null,
+    licence_class:
+      licence === "G" || licence === "G1" || licence === "G2" || licence === "M" ? licence : null,
+    convictions:
+      edited.convictions?.map(({ id: _id, ...item }) => ({
+        ...item,
+        conviction_type: item.conviction_type ?? "",
+      })) ?? [],
+    claims:
+      edited.claims?.map(({ id: _id, ...item }) => ({
+        ...item,
+        description: item.description ?? "",
+        at_fault: item.at_fault ?? false,
+      })) ?? [],
+    lapses: edited.lapses?.map(({ id: _id, ...item }) => item) ?? [],
+  };
 }
 
 function addVehicle() {
@@ -508,7 +635,9 @@ function removeVehicle(index: number) {
 
 function addDriver() {
   const availableMember = localMembers.value.find(
-    (member) => !form.drivers.some((driver) => driver.member_id === member.id),
+    (member) =>
+      member.member_type !== "entity" &&
+      !form.drivers.some((driver) => driver.member_id === member.id),
   );
   if (!availableMember) {
     formError.value = "All linked members are already listed as drivers.";
@@ -525,26 +654,6 @@ function addDriver() {
 
 function removeDriver(index: number) {
   form.drivers.splice(index, 1);
-}
-
-function addConviction(driver: RewriteAutoDriver) {
-  driver.convictions ??= [];
-  driver.convictions.push({ conviction_type: "", date: null, severity: null });
-}
-
-function addClaim(driver: RewriteAutoDriver) {
-  driver.claims ??= [];
-  driver.claims.push({ description: "", date: null, at_fault: false });
-}
-
-function addLapse(driver: RewriteAutoDriver) {
-  driver.lapses ??= [];
-  driver.lapses.push({
-    date: null,
-    duration_months: null,
-    description: null,
-    reinstate_date: null,
-  });
 }
 
 function validateForm() {
@@ -887,424 +996,69 @@ watch(
           </TabPanel>
 
           <TabPanel value="vehicles" class="p-0 pt-4">
-            <section class="space-y-4">
-              <div class="flex items-center justify-between gap-3 mb-3">
-                <h3 class="text-sm font-semibold text-surface-900 m-0">Vehicles</h3>
-                <Button
-                  label="Add Vehicle"
-                  icon="pi pi-plus"
-                  size="small"
-                  severity="secondary"
-                  outlined
-                  @click="addVehicle"
-                />
-              </div>
-              <Card v-for="(vehicle, vehicleIndex) in form.vehicles" :key="vehicle.vehicle_key">
-                <template #title>
-                  <div class="flex items-center justify-between gap-3 mb-3">
-                    <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                      >Vehicle {{ vehicleIndex + 1 }}</span
-                    >
-                    <Button
-                      v-if="form.vehicles.length > 1"
-                      icon="pi pi-trash"
-                      aria-label="Remove vehicle"
-                      text
-                      rounded
-                      size="small"
-                      severity="danger"
-                      @click="removeVehicle(vehicleIndex)"
-                    />
-                  </div>
-                </template>
-                <template #content>
-                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block">Year</label>
-                      <InputNumber
-                        v-model="vehicle.year"
-                        :use-grouping="false"
-                        :min="1900"
-                        :max="2100"
-                        class="w-full"
-                      />
+            <div class="space-y-4">
+              <VehicleCard
+                v-for="(vehicle, index) in form.vehicles"
+                :key="vehicle.vehicle_key"
+                :model-value="vehicleEditor(vehicle)"
+                :index="index"
+                :show-remove="form.vehicles.length > 1"
+                :show-substitute="false"
+                :manage-coverage-requirements="false"
+                @update:model-value="updateVehicle(index, $event)"
+                @remove="removeVehicle(index)"
+              >
+                <template #additional-fields>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-3 mt-4">
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                        >Trim</label
+                      ><InputText v-model="vehicle.trim" fluid />
                     </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block">Make</label>
-                      <InputText v-model="vehicle.make" aria-label="Vehicle make" class="w-full" />
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                        >Plate</label
+                      ><InputText v-model="vehicle.plate" maxlength="15" fluid />
                     </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block">Model</label>
-                      <InputText
-                        v-model="vehicle.model"
-                        aria-label="Vehicle model"
-                        class="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block">Trim</label>
-                      <InputText v-model="vehicle.trim" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block">VIN</label>
-                      <InputText v-model="vehicle.vin" class="w-full" maxlength="17" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block">Plate</label>
-                      <InputText v-model="vehicle.plate" class="w-full" maxlength="15" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block">Use</label>
-                      <Select
-                        v-model="vehicle.use_code"
-                        :options="[
-                          { label: 'Pleasure', value: 'pleasure' },
-                          { label: 'Commute', value: 'commute' },
-                          { label: 'Business', value: 'business' },
-                          { label: 'Farm', value: 'farm' },
-                        ]"
-                        option-label="label"
-                        option-value="value"
-                        class="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Ownership</label
-                      >
-                      <Select
-                        v-model="vehicle.ownership"
-                        :options="[
-                          { label: 'Owned', value: 'owned' },
-                          { label: 'Leased', value: 'leased' },
-                          { label: 'Financed', value: 'financed' },
-                        ]"
-                        option-label="label"
-                        option-value="value"
-                        class="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Annual KM</label
-                      >
-                      <InputNumber v-model="vehicle.annual_km" :min="0" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >One-way commute KM</label
-                      >
-                      <InputNumber v-model="vehicle.km_one_way" :min="0" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Purchase price</label
-                      >
-                      <InputNumber
-                        v-model="vehicle.purchase_price"
-                        mode="currency"
-                        currency="CAD"
-                        locale="en-CA"
-                        :min="0"
-                        class="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Purchase date</label
-                      >
-                      <InputText v-model="vehicle.purchase_date" type="date" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Condition at purchase</label
-                      >
-                      <Select
-                        v-model="vehicle.purchase_condition"
-                        :options="[
-                          { label: 'New', value: 'new' },
-                          { label: 'Used', value: 'used' },
-                        ]"
-                        option-label="label"
-                        option-value="value"
-                        show-clear
-                        class="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >KM at purchase</label
-                      >
-                      <InputNumber v-model="vehicle.km_at_purchase" :min="0" class="w-full" />
-                    </div>
-                    <div class="sm:col-span-2 md:col-span-4">
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Lienholder</label
-                      >
-                      <InputText v-model="vehicle.lienholder_name" class="w-full" />
-                    </div>
-                    <div class="sm:col-span-2 md:col-span-4">
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Lienholder address</label
-                      >
-                      <InputText v-model="vehicle.lienholder_address" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Lienholder city</label
-                      >
-                      <InputText v-model="vehicle.lienholder_city" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Province</label
-                      >
-                      <InputText
-                        v-model="vehicle.lienholder_province"
-                        maxlength="50"
-                        class="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Postal code</label
-                      >
-                      <InputText
-                        v-model="vehicle.lienholder_postal"
-                        maxlength="10"
-                        class="w-full"
-                      />
-                    </div>
-                  </div>
-                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 mt-4">
-                    <div class="flex items-center gap-2">
-                      <Checkbox
-                        v-model="vehicle.is_commercial"
-                        binary
-                        :input-id="`commercial-${vehicle.vehicle_key}`"
-                      />
-                      <label
-                        :for="`commercial-${vehicle.vehicle_key}`"
-                        class="text-sm text-surface-700 cursor-pointer"
-                      >
-                        Commercial vehicle
-                      </label>
-                    </div>
-                    <template v-if="vehicle.is_commercial">
-                      <div>
-                        <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                          >Use class</label
-                        >
-                        <Select
-                          v-model="vehicle.use_class"
-                          :options="[
-                            { label: '35', value: 35 },
-                            { label: '36', value: 36 },
-                            { label: '44', value: 44 },
-                          ]"
-                          option-label="label"
-                          option-value="value"
-                          show-clear
-                          class="w-full"
-                        />
-                      </div>
-                      <div>
-                        <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                          >Business use %</label
-                        >
-                        <InputNumber
-                          v-model="vehicle.business_pct"
-                          :min="0"
-                          :max="100"
-                          suffix="%"
-                          class="w-full"
-                        />
-                      </div>
-                      <div>
-                        <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                          >Pleasure use %</label
-                        >
-                        <InputNumber
-                          v-model="vehicle.pleasure_pct"
-                          :min="0"
-                          :max="100"
-                          suffix="%"
-                          class="w-full"
-                        />
-                      </div>
-                      <div>
-                        <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                          >Normal radius KM</label
-                        >
-                        <InputNumber v-model="vehicle.normal_radius" :min="0" class="w-full" />
-                      </div>
-                      <div>
-                        <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                          >Maximum radius KM</label
-                        >
-                        <InputNumber v-model="vehicle.max_radius" :min="0" class="w-full" />
-                      </div>
-                      <div>
-                        <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                          >GVW KG</label
-                        >
-                        <InputNumber v-model="vehicle.gvw" :min="0" class="w-full" />
-                      </div>
-                    </template>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                         >Class rating</label
-                      >
-                      <InputText v-model="vehicle.class_rating" maxlength="10" class="w-full" />
+                      ><InputText v-model="vehicle.class_rating" maxlength="10" fluid />
                     </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                         >Liability star</label
-                      >
-                      <InputText v-model="vehicle.liability_star" maxlength="5" class="w-full" />
+                      ><InputText v-model="vehicle.liability_star" maxlength="5" fluid />
                     </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                         >Collision star</label
-                      >
-                      <InputText v-model="vehicle.collision_star" maxlength="5" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Vehicle quoted premium</label
-                      >
-                      <InputNumber
-                        v-model="vehicle.quoted_premium"
-                        mode="currency"
-                        currency="CAD"
-                        locale="en-CA"
-                        :min="0"
-                        class="w-full"
-                      />
+                      ><InputText v-model="vehicle.collision_star" maxlength="5" fluid />
                     </div>
                   </div>
                 </template>
-              </Card>
-            </section>
+              </VehicleCard>
+            </div>
+            <Button
+              label="Add Vehicle"
+              icon="pi pi-plus"
+              severity="secondary"
+              outlined
+              size="small"
+              class="mt-4"
+              @click="addVehicle"
+            />
           </TabPanel>
 
           <TabPanel value="coverages" class="p-0 pt-4">
-            <div class="space-y-8">
-              <Card v-for="(vehicle, vehicleIndex) in form.vehicles" :key="vehicle.vehicle_key">
-                <template #title>
-                  <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
-                    Vehicle {{ vehicleIndex + 1 }}
-                    <span class="text-xs text-surface-400 font-normal ml-2">
-                      {{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}
-                    </span>
-                  </span>
-                </template>
-                <template #content>
-                  <div>
-                    <div
-                      class="hidden sm:grid sm:grid-cols-[minmax(8rem,1fr)_minmax(10rem,1.2fr)_minmax(7rem,0.8fr)_minmax(7rem,0.8fr)] gap-2 pb-2 border-b border-surface-200"
-                    >
-                      <span class="text-xs font-semibold text-surface-500">Coverage</span>
-                      <span class="text-xs font-semibold text-surface-500">Status</span>
-                      <span class="text-xs font-semibold text-surface-500">Limit</span>
-                      <span class="text-xs font-semibold text-surface-500">Deductible</span>
-                    </div>
-                    <div
-                      v-for="coverage in vehicle.coverages"
-                      :key="coverage.coverage_code"
-                      class="grid grid-cols-2 sm:grid-cols-[minmax(8rem,1fr)_minmax(10rem,1.2fr)_minmax(7rem,0.8fr)_minmax(7rem,0.8fr)] items-center gap-2 py-2 border-b border-surface-100 last:border-0"
-                    >
-                      <span class="text-xs text-surface-700 col-span-2 sm:col-span-1">
-                        {{ coverageCodes.find(([code]) => code === coverage.coverage_code)?.[1] }}
-                      </span>
-                      <div class="col-span-2 sm:col-span-1">
-                        <span class="text-xs font-semibold text-surface-500 mb-1 block sm:hidden"
-                          >Status</span
-                        >
-                        <Select
-                          :model-value="coverage.state"
-                          :options="coverageStates"
-                          option-label="label"
-                          option-value="value"
-                          size="small"
-                          class="w-full"
-                          @update:model-value="
-                            setCoverageState(vehicle, coverage.coverage_code, $event)
-                          "
-                        />
-                      </div>
-                      <div>
-                        <span class="text-xs font-semibold text-surface-500 mb-1 block sm:hidden"
-                          >Limit</span
-                        >
-                        <InputNumber
-                          v-if="coverage.state === 'included'"
-                          v-model="coverage.limit_amount"
-                          :min="0"
-                          size="small"
-                          fluid
-                          placeholder="—"
-                          :aria-label="`${coverage.coverage_code} limit`"
-                        />
-                        <span v-else class="text-center text-surface-300">—</span>
-                      </div>
-                      <div>
-                        <span class="text-xs font-semibold text-surface-500 mb-1 block sm:hidden"
-                          >Deductible</span
-                        >
-                        <InputNumber
-                          v-if="coverage.state === 'included'"
-                          v-model="coverage.deductible"
-                          :min="0"
-                          size="small"
-                          fluid
-                          placeholder="—"
-                          :aria-label="`${coverage.coverage_code} deductible`"
-                        />
-                        <span v-else class="text-center text-surface-300">—</span>
-                      </div>
-                      <div
-                        v-if="coverage.state === 'included'"
-                        class="col-span-2 sm:col-span-4 grid grid-cols-1 sm:grid-cols-[1fr_2fr_auto] gap-2"
-                      >
-                        <InputText
-                          v-model="coverage.notes"
-                          placeholder="Coverage notes"
-                          aria-label="Coverage notes"
-                        />
-                        <div class="space-y-2">
-                          <div
-                            v-for="(endorsement, index) in coverage.endorsements ?? []"
-                            :key="`endorsement-${index}`"
-                            class="grid grid-cols-1 sm:grid-cols-[1fr_2fr_auto] gap-2"
-                          >
-                            <InputText v-model="endorsement.code" placeholder="Endorsement code" />
-                            <InputText
-                              v-model="endorsement.label"
-                              placeholder="Endorsement description"
-                            />
-                            <Button
-                              icon="pi pi-trash"
-                              aria-label="Remove endorsement"
-                              text
-                              rounded
-                              severity="danger"
-                              @click="coverage.endorsements?.splice(index, 1)"
-                            />
-                          </div>
-                        </div>
-                        <Button
-                          label="Add endorsement"
-                          icon="pi pi-plus"
-                          text
-                          size="small"
-                          @click="addEndorsement(coverage)"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </template>
-              </Card>
+            <div class="space-y-4">
+              <RewriteAutoCoverageEditor
+                v-for="(vehicle, index) in form.vehicles"
+                :key="vehicle.vehicle_key"
+                :vehicle="vehicle"
+                :index="index"
+                @update:vehicle="form.vehicles[index] = vehicleForm($event)"
+              />
             </div>
           </TabPanel>
 
@@ -1389,327 +1143,59 @@ watch(
               <div v-if="!form.drivers.length" class="text-sm text-surface-500 py-2">
                 No linked drivers have been added to this draft.
               </div>
-              <Card
-                v-for="(driver, driverIndex) in form.drivers"
-                :key="`${driver.member_id}-${driverIndex}`"
+              <DriverCard
+                v-for="(driver, index) in form.drivers"
+                :key="index"
+                :model-value="driverEditor(driver)"
+                :index="index"
+                :readonly-identity="true"
+                :allow-member-lookup="false"
+                :licence-classes="['G', 'G2', 'G1', 'M']"
+                :genders="['Male', 'Female', 'Non-binary']"
+                @update:model-value="updateDriver(index, $event)"
+                @remove="removeDriver(index)"
               >
-                <template #title>
-                  <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
-                    Driver {{ driverIndex + 1 }}
-                    <span class="text-xs text-surface-400 font-normal ml-2">
-                      {{ memberOptions.find((member) => member.value === driver.member_id)?.label }}
-                    </span>
-                  </span>
-                </template>
-                <template #content>
-                  <div
-                    class="grid grid-cols-1 gap-3 sm:grid-cols-[1.4fr_1fr_1.2fr_auto] items-end mb-4"
-                  >
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Account member</label
-                      >
-                      <Select
-                        v-model="driver.member_id"
-                        :options="memberOptions"
-                        option-label="label"
-                        option-value="value"
-                        class="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Driver role</label
-                      >
-                      <Select
-                        v-model="driver.role"
-                        :options="[
-                          { label: 'Principal', value: 'principal' },
-                          { label: 'Occasional', value: 'occasional' },
-                          { label: 'Excluded', value: 'excluded' },
-                        ]"
-                        option-label="label"
-                        option-value="value"
-                        class="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Principal vehicle</label
-                      >
-                      <Select
-                        v-model="driver.principal_vehicle_key"
-                        :options="vehicleOptions"
-                        option-label="label"
-                        option-value="value"
-                        show-clear
-                        class="w-full"
-                      />
-                    </div>
-                    <Button
-                      icon="pi pi-trash"
-                      aria-label="Remove driver"
-                      text
-                      rounded
-                      severity="danger"
-                      @click="removeDriver(driverIndex)"
+                <template #member>
+                  <div class="mb-4">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      >Account member</label
+                    >
+                    <Select
+                      v-model="driver.member_id"
+                      :options="
+                        memberOptions.filter(
+                          (member) =>
+                            member.memberType !== 'entity' &&
+                            (member.value === driver.member_id ||
+                              !form.drivers.some((other) => other.member_id === member.value)),
+                        )
+                      "
+                      option-label="label"
+                      option-value="value"
+                      class="w-full"
+                      aria-label="Driver account member"
                     />
                   </div>
-                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Date of birth</label
-                      >
-                      <InputText v-model="driver.date_of_birth" type="date" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Gender</label
-                      >
-                      <InputText v-model="driver.gender" maxlength="16" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Marital status</label
-                      >
-                      <InputText v-model="driver.marital_status" maxlength="20" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Licence number</label
-                      >
-                      <InputText v-model="driver.licence_number" maxlength="20" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Licence province</label
-                      >
-                      <InputText v-model="driver.licence_province" maxlength="5" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Licence class</label
-                      >
-                      <Select
-                        v-model="driver.licence_class"
-                        :options="['G', 'G2', 'G1', 'M']"
-                        show-clear
-                        class="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Years licensed</label
-                      >
-                      <InputNumber
-                        v-model="driver.years_licensed"
-                        :min="0"
-                        :max="100"
-                        class="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >G1 date</label
-                      >
-                      <InputText v-model="driver.g1_date" type="date" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >G2 date</label
-                      >
-                      <InputText v-model="driver.g2_date" type="date" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >G date</label
-                      >
-                      <InputText v-model="driver.g_date" type="date" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Relationship</label
-                      >
-                      <InputText v-model="driver.relationship" maxlength="50" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Occupation</label
-                      >
-                      <InputText v-model="driver.occupation" maxlength="100" class="w-full" />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block">
-                        Continuously insured since
-                      </label>
-                      <InputText
-                        v-model="driver.continuously_insured_since"
-                        type="date"
-                        class="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block">
-                        Current company since
-                      </label>
-                      <InputText
-                        v-model="driver.current_company_since"
-                        type="date"
-                        class="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label class="text-xs font-semibold text-surface-500 mb-1 block"
-                        >Current carrier</label
-                      >
-                      <InputText v-model="driver.current_carrier" maxlength="255" class="w-full" />
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <Checkbox
-                        v-model="driver.drivers_training"
-                        binary
-                        :input-id="`training-${driver.member_id}-${driverIndex}`"
-                      />
-                      <label
-                        :for="`training-${driver.member_id}-${driverIndex}`"
-                        class="text-sm text-surface-700 cursor-pointer"
-                      >
-                        Driver training
-                      </label>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <Checkbox
-                        v-model="driver.retired"
-                        binary
-                        :input-id="`retired-${driver.member_id}-${driverIndex}`"
-                      />
-                      <label
-                        :for="`retired-${driver.member_id}-${driverIndex}`"
-                        class="text-sm text-surface-700 cursor-pointer"
-                      >
-                        Retired
-                      </label>
-                    </div>
-                  </div>
-                  <div class="mt-5 space-y-4">
-                    <div>
-                      <div class="flex items-center justify-between gap-2 mb-2">
-                        <span class="text-sm font-semibold text-surface-700">Convictions</span>
-                        <Button
-                          label="Add"
-                          icon="pi pi-plus"
-                          text
-                          size="small"
-                          @click="addConviction(driver)"
-                        />
-                      </div>
-                      <div
-                        v-for="(conviction, index) in driver.convictions ?? []"
-                        :key="`conviction-${index}`"
-                        class="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_1fr_auto] gap-2 mb-2"
-                      >
-                        <InputText
-                          v-model="conviction.date"
-                          type="date"
-                          aria-label="Conviction date"
-                        />
-                        <InputText
-                          v-model="conviction.conviction_type"
-                          placeholder="Conviction type"
-                        />
-                        <InputText v-model="conviction.severity" placeholder="Severity" />
-                        <Button
-                          icon="pi pi-trash"
-                          aria-label="Remove conviction"
-                          text
-                          rounded
-                          severity="danger"
-                          @click="driver.convictions?.splice(index, 1)"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <div class="flex items-center justify-between gap-2 mb-2">
-                        <span class="text-sm font-semibold text-surface-700">Claims</span>
-                        <Button
-                          label="Add"
-                          icon="pi pi-plus"
-                          text
-                          size="small"
-                          @click="addClaim(driver)"
-                        />
-                      </div>
-                      <div
-                        v-for="(claim, index) in driver.claims ?? []"
-                        :key="`claim-${index}`"
-                        class="grid grid-cols-1 sm:grid-cols-[1fr_1.5fr_auto_auto] gap-2 mb-2 items-center"
-                      >
-                        <InputText v-model="claim.date" type="date" aria-label="Claim date" />
-                        <InputText v-model="claim.description" placeholder="Claim description" />
-                        <div class="flex items-center gap-2">
-                          <Checkbox
-                            v-model="claim.at_fault"
-                            binary
-                            :input-id="`claim-at-fault-${driverIndex}-${index}`"
-                          />
-                          <label
-                            :for="`claim-at-fault-${driverIndex}-${index}`"
-                            class="text-xs text-surface-700"
-                          >
-                            At fault
-                          </label>
-                        </div>
-                        <Button
-                          icon="pi pi-trash"
-                          aria-label="Remove claim"
-                          text
-                          rounded
-                          severity="danger"
-                          @click="driver.claims?.splice(index, 1)"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <div class="flex items-center justify-between gap-2 mb-2">
-                        <span class="text-sm font-semibold text-surface-700">Insurance lapses</span>
-                        <Button
-                          label="Add"
-                          icon="pi pi-plus"
-                          text
-                          size="small"
-                          @click="addLapse(driver)"
-                        />
-                      </div>
-                      <div
-                        v-for="(lapse, index) in driver.lapses ?? []"
-                        :key="`lapse-${index}`"
-                        class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.3fr_1fr_auto] gap-2 mb-2"
-                      >
-                        <InputText v-model="lapse.date" type="date" aria-label="Lapse date" />
-                        <InputNumber
-                          v-model="lapse.duration_months"
-                          :min="0"
-                          placeholder="Months"
-                        />
-                        <InputText v-model="lapse.description" placeholder="Description" />
-                        <InputText
-                          v-model="lapse.reinstate_date"
-                          type="date"
-                          aria-label="Reinstatement date"
-                        />
-                        <Button
-                          icon="pi pi-trash"
-                          aria-label="Remove lapse"
-                          text
-                          rounded
-                          severity="danger"
-                          @click="driver.lapses?.splice(index, 1)"
-                        />
-                      </div>
-                    </div>
+                </template>
+                <template #assignment>
+                  <div class="mb-4 max-w-sm">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      >Principal vehicle</label
+                    >
+                    <Select
+                      v-model="driver.principal_vehicle_key"
+                      :options="vehicleOptions"
+                      option-label="label"
+                      option-value="value"
+                      show-clear
+                      class="w-full"
+                      aria-label="Principal vehicle"
+                    />
                   </div>
                 </template>
-              </Card>
+              </DriverCard>
             </section>
           </TabPanel>
 
@@ -1786,13 +1272,20 @@ watch(
                       <p class="text-sm font-semibold text-surface-900 m-0">
                         {{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}
                       </p>
-                      <div class="flex flex-wrap gap-1 mt-2">
-                        <Tag
+                      <div class="space-y-2 mt-2">
+                        <div
                           v-for="coverage in vehicle.coverages"
                           :key="coverage.coverage_code"
-                          :value="`${coverageCodes.find(([code]) => code === coverage.coverage_code)?.[1]}: ${coverageStates.find((state) => state.value === coverage.state)?.label}`"
-                          :severity="coverage.state === 'unknown' ? 'warn' : 'secondary'"
-                        />
+                          class="flex flex-wrap items-center gap-2"
+                        >
+                          <Tag
+                            :value="`${coverageCodes.find(([code]) => code === coverage.coverage_code)?.[1]}: ${coverageStates.find((state) => state.value === coverage.state)?.label}`"
+                            :severity="coverage.state === 'unknown' ? 'warn' : 'secondary'"
+                          />
+                          <span v-if="coverageDetails(coverage)" class="text-sm text-surface-700">{{
+                            coverageDetails(coverage)
+                          }}</span>
+                        </div>
                       </div>
                     </div>
                   </div>

@@ -33,9 +33,11 @@ export const additionalInterestsApi = {
    * Optionally pass `search` to filter server-side (if supported),
    * or filter client-side after fetching with a large per_page.
    */
-  async list(params: { page?: number; per_page?: number } = {}): Promise<AdditionalInterestsPage> {
+  async list(
+    params: { page?: number; per_page?: number; search?: string } = {},
+  ): Promise<AdditionalInterestsPage> {
     const res = await api.get("/additional-interests", {
-      params: { page: params.page ?? 1, per_page: params.per_page ?? 50 },
+      params: { ...params, page: params.page ?? 1, per_page: params.per_page ?? 50 },
     });
     return res.data as AdditionalInterestsPage;
   },
