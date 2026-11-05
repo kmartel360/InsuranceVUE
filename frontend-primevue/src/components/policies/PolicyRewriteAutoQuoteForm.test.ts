@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Button from "primevue/button";
-import Step from "primevue/step";
+import Tab from "primevue/tab";
 import InputNumber from "primevue/inputnumber";
-import type { AccountMember } from "@/services/accountsApi";
-import type { PolicyRewriteQuote } from "@/services/policyRewriteApi";
+import Select from "primevue/select";
+import type { Account, AccountMember } from "@/services/accountsApi";
+import { mapRewriteAutoPdf, type PolicyRewriteQuote } from "@/services/policyRewriteApi";
+import type { AppliedQuoteResult } from "@/services/autoPolicyApi";
 import PolicyRewriteAutoQuoteForm from "./PolicyRewriteAutoQuoteForm.vue";
 
 const mocks = vi.hoisted(() => ({
@@ -13,13 +15,25 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   toast: vi.fn(),
+  parsePdf: vi.fn(),
+  linkMember: vi.fn(),
+  getAccount: vi.fn(),
+  listMembers: vi.fn(),
 }));
-vi.mock("@/services/policyRewriteApi", () => ({
+vi.mock("@/services/policyRewriteApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/policyRewriteApi")>()),
   policyRewriteApi: {
     autoOptions: mocks.options,
     createAutoQuote: mocks.create,
     updateAutoQuote: mocks.update,
+    parseAutoQuotePdf: mocks.parsePdf,
   },
+}));
+vi.mock("@/services/membersApi", () => ({
+  membersApi: { linkToAccount: mocks.linkMember, listForAccount: mocks.listMembers },
+}));
+vi.mock("@/services/accountsApi", () => ({
+  accountsApi: { get: mocks.getAccount },
 }));
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
 
@@ -154,9 +168,43 @@ afterEach(() => {
   vi.resetAllMocks();
   vi.unstubAllGlobals();
 });
+const account: Account = {
+  customer_code: "100001",
+  customer_type: "personal",
+  name: "Jane Doe",
+  contact: null,
+  phones: [],
+  emails: [],
+  primary_phone: null,
+  primary_email: null,
+  address1: null,
+  address2: null,
+  city: null,
+  province: null,
+  postal_code: null,
+  notes: null,
+  active: true,
+  brokerage_id: 1,
+  branch_id: 2,
+  writing_user_id: 3,
+  is_prospect: false,
+  lifecycle_status: null,
+  source: null,
+  prospect_stage: null,
+  do_not_solicit: false,
+  follow_up_date: null,
+  estimated_annual_premium: null,
+  created_at: null,
+  updated_at: null,
+  version: 3,
+  total_premium: null,
+  total_premium_formatted: null,
+  total_commission: null,
+  total_commission_formatted: null,
+};
 async function open(quote?: PolicyRewriteQuote) {
   wrapper = mount(PolicyRewriteAutoQuoteForm, {
-    props: { customerCode: "100001", members: [member], quote: quote ?? null },
+    props: { customerCode: "100001", members: [member], quote: quote ?? null, account },
     global: { plugins: [PrimeVue], stubs: { teleport: true } },
   });
   await flushPromises();
@@ -168,42 +216,112 @@ async function click(label: string) {
     .trigger("click");
   await flushPromises();
 }
-async function step(value: string) {
+async function tab(value: string) {
   await wrapper
-    .findAllComponents(Step)
+    .findAllComponents(Tab)
     .find((item) => item.props("value") === value)!
-    .find("button")
     .trigger("click");
   await flushPromises();
 }
 
+function pdfResult(): AppliedQuoteResult {
+  return {
+    insured_name: "Jane Doe",
+    carrier: "Test insurer",
+    effective_date: "2026-12-01",
+    vehicles: [
+      {
+        year: 2025,
+        make: "Toyota",
+        model: "Camry",
+        trim: "SE",
+        vin: "12345678901234567",
+        use_code: "commute",
+        annual_km: 15000,
+        class_rating: "1",
+        liability_star: "6",
+        collision_star: "6",
+        vehicle_premium: 1200,
+        coverages: [
+          {
+            coverage_code: "tpl",
+            limit_amount: 2000000,
+            deductible: 0,
+            is_waived: false,
+            endorsements: [],
+          },
+          {
+            coverage_code: "accident_benefits",
+            is_waived: false,
+            endorsements: [],
+            notes: '{"income_replacement":"600"}',
+          },
+          { coverage_code: "collision", deductible: 1000, is_waived: true, endorsements: [] },
+          { coverage_code: "opcf44", is_waived: false, endorsements: [] },
+        ],
+        driver_roles: [{ name: "Jane Doe", role: "principal" }],
+      },
+    ],
+    drivers: [
+      {
+        first_name: "Jane",
+        last_name: "Doe",
+        date_of_birth: "1990-02-01",
+        gender: "female",
+        marital_status: null,
+        licence_number: "G1234",
+        licence_province: "ON",
+        licence_class: "G",
+        g_date: "2010-03-01",
+        g2_date: null,
+        g1_date: null,
+        role: "principal",
+      },
+    ],
+  };
+}
+async function uploadPdf(result = pdfResult()) {
+  mocks.parsePdf.mockResolvedValue(result);
+  const file = new File(["test quote"], "quote.pdf", { type: "application/pdf" });
+  const input = wrapper.find<HTMLInputElement>('input[type="file"]');
+  Object.defineProperty(input.element, "files", { configurable: true, value: [file] });
+  await input.trigger("change");
+  await flushPromises();
+  return file;
+}
+
 describe("Rewrite Auto quote workspace", () => {
-  it("uses the existing five-step Auto layout without a dialog", async () => {
+  it("uses production-style tabs without a stepper, dialog, or billing selector", async () => {
     await open();
-    expect(wrapper.findAllComponents(Step).map((item) => item.text())).toEqual([
-      "0Policy Details",
-      "1Vehicles",
-      "2Drivers",
-      "3Coverages",
-      "4Review & Submit",
+    expect(wrapper.findAllComponents(Tab).map((item) => item.text())).toEqual([
+      "Policy Information",
+      "Drivers (1)",
+      "Vehicles (1)",
+      "Coverages",
+      "Review",
     ]);
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
-    await click("Next");
+    expect(wrapper.findAllComponents(Button).map((item) => item.props("label"))).not.toContain(
+      "Next",
+    );
+    expect(wrapper.text()).not.toContain("Company bill");
+    expect(wrapper.text()).not.toContain("Agency bill");
+    await tab("vehicles");
     expect(wrapper.text()).toContain("Add Vehicle");
-    await click("Next");
+    await tab("drivers");
     expect(wrapper.text()).toContain("Add Driver");
-    await click("Next");
+    await tab("coverages");
     expect(wrapper.text()).toContain("Third-party liability");
-    await click("Previous");
+    await tab("drivers");
     expect(wrapper.text()).toContain("Add Driver");
   });
 
-  it("preserves inputs across steps and creates only a rewrite quote", async () => {
+  it("preserves inputs across tabs and creates a rewrite quote without billing input", async () => {
     await open();
-    await step("1");
+    await tab("vehicles");
     await wrapper.find('input[aria-label="Vehicle make"]').setValue("Honda");
     await wrapper.find('input[aria-label="Vehicle model"]').setValue("Civic");
-    await step("4");
+    await tab("review");
     expect(wrapper.text()).toContain("Honda Civic");
     await click("Save as Quote");
     expect(mocks.create).toHaveBeenCalledWith(
@@ -217,14 +335,15 @@ describe("Rewrite Auto quote workspace", () => {
       }),
     );
     expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.create.mock.calls[0][1]).not.toHaveProperty("billing_type");
     expect(wrapper.emitted("saved")).toHaveLength(1);
   });
 
   it("updates with the loaded version and excludes server-only member snapshots", async () => {
     await open(existingQuote());
-    await step("0");
+    await tab("policy-information");
     await wrapper.findAllComponents(InputNumber)[0].setValue(0);
-    await step("4");
+    await tab("review");
     await click("Save changes");
     expect(mocks.update).toHaveBeenCalledWith(
       "100001",
@@ -245,11 +364,211 @@ describe("Rewrite Auto quote workspace", () => {
       response: { data: { message: "Reload and review this quote." } },
     });
     await open(existingQuote());
-    await step("4");
+    await tab("review");
     await click("Save changes");
     expect(wrapper.text()).toContain("Reload and review this quote.");
     expect(wrapper.text()).toContain("Honda Civic");
     expect(wrapper.emitted("saved")).toBeUndefined();
     expect(mocks.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("previews the PDF without saving, then populates dates, coverage states and matched drivers", async () => {
+    await open(existingQuote());
+    const file = await uploadPdf();
+    expect(mocks.parsePdf).toHaveBeenCalledWith(file);
+    expect(wrapper.text()).toContain("PDF import preview");
+    await tab("review");
+    expect(wrapper.text()).toContain("Honda Civic");
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.linkMember).not.toHaveBeenCalled();
+    await click("Apply PDF import");
+    expect(wrapper.text()).toContain("Toyota Camry");
+    await click("Save changes");
+    const payload = mocks.update.mock.calls[0][2];
+    expect(payload).toEqual(
+      expect.objectContaining({
+        start_date: "2026-12-01",
+        expiry_date: "2027-12-01",
+        premium: 1200,
+        named_insured_ids: [2],
+        commission_agreement_id: 5,
+        version: 7,
+      }),
+    );
+    const vehicle = payload.auto_contract.vehicles[0];
+    expect(vehicle.coverages).toContainEqual(
+      expect.objectContaining({
+        coverage_code: "tpl",
+        state: "included",
+        deductible: 0,
+        endorsements: [{ code: "44", label: "Family Protection" }],
+      }),
+    );
+    expect(vehicle.coverages).toContainEqual(
+      expect.objectContaining({ coverage_code: "collision", state: "excluded" }),
+    );
+    expect(vehicle.coverages).toContainEqual(
+      expect.objectContaining({ coverage_code: "comprehensive", state: "unknown" }),
+    );
+    expect(vehicle.coverages).toContainEqual(
+      expect.objectContaining({
+        coverage_code: "accident_benefits",
+        notes: '{"income_replacement":"600"}',
+      }),
+    );
+    expect(payload.auto_contract.drivers).toEqual([
+      expect.objectContaining({
+        member_id: 2,
+        licence_number: "G1234",
+        principal_vehicle_key: vehicle.vehicle_key,
+      }),
+    ]);
+  });
+
+  it("keeps all unmatched driver details until explicit account-member creation", async () => {
+    await open();
+    const result = pdfResult();
+    result.drivers[0].first_name = "Alex";
+    result.drivers[0].date_of_birth = "1992-03-04";
+    result.vehicles[0].driver_roles[0].name = "Alex Doe";
+    await uploadPdf(result);
+    await click("Apply PDF import");
+    await click("Save as Quote");
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("Imported driver: Alex Doe");
+    expect(mocks.linkMember).not.toHaveBeenCalled();
+    mocks.linkMember.mockResolvedValue({
+      ...member,
+      id: 8,
+      first_name: "Alex",
+      account_version: 4,
+    });
+    await click("Create and link member");
+    expect(mocks.linkMember).toHaveBeenCalledWith("100001", {
+      first_name: "Alex",
+      last_name: "Doe",
+      dob: "1992-03-04",
+      member_type: "insured",
+      is_primary: false,
+      account_version: 3,
+    });
+    await click("Save as Quote");
+    expect(mocks.create.mock.calls[0][1].auto_contract.drivers).toEqual([
+      expect.objectContaining({
+        member_id: 8,
+        licence_number: "G1234",
+        date_of_birth: "1992-03-04",
+      }),
+    ]);
+  });
+
+  it("can explicitly link an unmatched imported driver to an existing account member without creating one", async () => {
+    await open();
+    const result = pdfResult();
+    result.drivers[0].first_name = "J.";
+    await uploadPdf(result);
+    await click("Apply PDF import");
+    await tab("drivers");
+    wrapper
+      .findAllComponents(Select)
+      .find((select) => select.props("placeholder") === "Select an account member")!
+      .vm.$emit("update:modelValue", 2);
+    await flushPromises();
+    await click("Link driver");
+    await click("Save as Quote");
+    expect(mocks.linkMember).not.toHaveBeenCalled();
+    expect(mocks.create.mock.calls[0][1].auto_contract.drivers[0].member_id).toBe(2);
+  });
+
+  it("preserves unmatched drivers and does not retry member creation after a version conflict", async () => {
+    await open();
+    const result = pdfResult();
+    result.drivers[0].first_name = "Alex";
+    await uploadPdf(result);
+    await click("Apply PDF import");
+    await tab("drivers");
+    mocks.linkMember.mockRejectedValue({
+      response: { status: 409, data: { message: "Account version conflict. Reload and review." } },
+    });
+    await click("Create and link member");
+    expect(mocks.linkMember).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).toContain("Account version conflict. Reload and review.");
+    expect(wrapper.text()).toContain("Imported driver: Alex Doe");
+    expect(mocks.create).not.toHaveBeenCalled();
+    mocks.getAccount.mockRejectedValueOnce({
+      response: { data: { message: "Account temporarily unavailable." } },
+    });
+    mocks.listMembers.mockResolvedValue([member]);
+    await click("Reload account members");
+    expect(wrapper.text()).toContain("Account temporarily unavailable.");
+    expect(wrapper.text()).toContain("Imported driver: Alex Doe");
+    expect(mocks.linkMember).toHaveBeenCalledTimes(1);
+    mocks.getAccount.mockResolvedValue({ ...account, version: 5 });
+    await click("Reload account members");
+    expect(mocks.linkMember).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).toContain("Imported driver: Alex Doe");
+    mocks.linkMember.mockResolvedValue({
+      ...member,
+      id: 8,
+      first_name: "Alex",
+      account_version: 6,
+    });
+    await click("Create and link member");
+    expect(mocks.linkMember.mock.calls[1][1].account_version).toBe(5);
+    expect(wrapper.text()).not.toContain("Imported driver: Alex Doe");
+  });
+
+  it("leaves the draft unchanged and shows the parser's error when PDF extraction fails", async () => {
+    await open(existingQuote());
+    const input = wrapper.find<HTMLInputElement>('input[type="file"]');
+    Object.defineProperty(input.element, "files", { value: [new File(["bad"], "bad.pdf")] });
+    mocks.parsePdf.mockRejectedValue({
+      response: { data: { error: "Could not recognize this PDF." } },
+    });
+    await input.trigger("change");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Could not recognize this PDF.");
+    expect(wrapper.text()).not.toContain("PDF import preview");
+    await tab("review");
+    expect(wrapper.text()).toContain("Honda Civic");
+    expect(input.element.value).toBe("");
+  });
+
+  it("keeps the existing hidden billing value on edits without asking for it", async () => {
+    const quote = existingQuote();
+    quote.billing_type = "agency_bill";
+    await open(quote);
+    await click("Save changes");
+    expect(mocks.update.mock.calls[0][2].billing_type).toBe("agency_bill");
+    expect(wrapper.text()).not.toContain("Agency bill");
+  });
+});
+
+describe("Rewrite PDF contract mapping", () => {
+  it("does not mistake the first vehicle premium for a multi-vehicle total", () => {
+    const result = pdfResult();
+    result.vehicles.push({ ...result.vehicles[0], vehicle_premium: null });
+    expect(mapRewriteAutoPdf(result, [member]).premium).toBeNull();
+    result.vehicles[1].vehicle_premium = 800;
+    expect(mapRewriteAutoPdf(result, [member]).premium).toBe(2000);
+    result.vehicles.forEach((vehicle) => (vehicle.vehicle_premium = 0));
+    expect(mapRewriteAutoPdf(result, [member]).premium).toBe(0);
+  });
+
+  it("does not auto-link ambiguous names or conflicting birth dates", () => {
+    const result = pdfResult();
+    expect(mapRewriteAutoPdf(result, [member, { ...member, id: 3 }]).unmatchedDrivers).toHaveLength(
+      1,
+    );
+    expect(
+      mapRewriteAutoPdf(result, [{ ...member, dob: "1991-01-01" }]).unmatchedDrivers,
+    ).toHaveLength(1);
+  });
+
+  it("rejects unrecognized coverage instead of silently losing contract data", () => {
+    const result = pdfResult();
+    result.vehicles[0].coverages[0].coverage_code = "unsupported";
+    expect(() => mapRewriteAutoPdf(result, [member])).toThrow("Unsupported imported coverage");
   });
 });

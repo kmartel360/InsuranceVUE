@@ -83,11 +83,33 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   Legacy quote controls remain unchanged and continue writing only to legacy
   tables.
 - Rewrite Auto quote creation and editing open full-page workspaces in an app
-  tab, matching the existing Auto new-business layout: Policy Details, Vehicles,
-  Drivers, Coverages, and Review & Submit. Saving returns to the account Quotes
-  tab; review and issue remain explicit account-tab actions. The workspace reads
-  account/member data and writes only through `policyRewriteApi`, never the
-  legacy Auto API.
+  tab, matching the production Auto tab layout: Policy Information, Drivers,
+  Vehicles, Coverages, and a Review summary. There is no stepper or sequential
+  Next/Previous navigation; saving is available from every tab. Saving returns
+  to the account Quotes tab; review and issue remain explicit account-tab actions.
+  Quote writes use only `policyRewriteApi`, never legacy Auto create/bind APIs.
+- The company-bill/agency-bill selector is removed from this workspace. New
+  quotes omit this optional API input; edits preserve existing compatibility
+  metadata without asking the operator for it.
+- Applied PDF import reuses the existing **extraction-only**
+  `POST /auto-policy/parse-quote` endpoint. Choosing a PDF shows a preview;
+  applying it replaces draft vehicles (when extracted), drivers, named-insured selection, premium,
+  and the effective date when extracted. Nothing is saved by parsing/applying.
+  Missing coverages remain unknown, explicit waived coverages remain excluded,
+  and OPCF 44 is retained as a liability endorsement. Total premium is calculated
+  only when every imported vehicle has a premium; otherwise it stays unknown.
+  Expiry is not extracted: a default one-year term follows a changed effective
+  date, while a custom expiry is retained for operator review. Carrier matching
+  never substitutes an ineligible or ambiguous agreement.
+- Imported drivers match unique account members by normalized name and
+  compatible DOB. Unmatched or ambiguous drivers remain visible and block saving
+  until the operator explicitly links an account member or creates and links a
+  new one. Member creation uses the existing version-checked member API and
+  saves immediately, independently of the unsaved quote; it is never automatic.
+  Account-version conflicts preserve the draft and offer an explicit member-list
+  reload before the operator reviews and retries; creation is never auto-retried.
+  Imported coverage/driver data stays on the draft and is not written to legacy
+  Auto tables.
 - Frontend routes: `/accounts/:customerCode/policy-rewrite/auto-quotes/new`
   and `/accounts/:customerCode/policy-rewrite/auto-quotes/:quoteId/edit`.
 - Rewrite Auto quote create/edit/review/issue requests are account-scoped and

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import tempfile
 from typing import Any
 from uuid import uuid4
@@ -14,6 +15,8 @@ from app.services.copilot.github_oauth_service import (
     CopilotIntegrationError,
     provide_github_token,
 )
+
+logger = logging.getLogger(__name__)
 
 _CAMPAIGN_COPY_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -72,7 +75,10 @@ def generate_campaign_copy(user_id: int, brief: dict[str, Any]) -> dict[str, str
                         )
         except CopilotIntegrationError:
             raise
+        except asyncio.CancelledError:
+            raise
         except Exception as exc:
+            logger.warning("Copilot runtime request failed (%s)", type(exc).__name__)
             raise CopilotIntegrationError("Copilot could not generate campaign copy.") from exc
 
         content = getattr(getattr(response, "data", None), "content", None)
@@ -92,4 +98,12 @@ def generate_campaign_copy(user_id: int, brief: dict[str, Any]) -> dict[str, str
             raise CopilotIntegrationError("Copilot returned an invalid campaign caption.")
         return {"title": title.strip(), "caption": caption.strip()}
 
-    return asyncio.run(run())
+    async def bounded_run():
+        try:
+            return await asyncio.wait_for(run(), timeout=40)
+        except TimeoutError:
+            raise CopilotIntegrationError(
+                "Copilot generation timed out. Please try again."
+            ) from None
+
+    return asyncio.run(bounded_run())

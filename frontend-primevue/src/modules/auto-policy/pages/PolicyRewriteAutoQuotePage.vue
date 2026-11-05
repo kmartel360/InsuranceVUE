@@ -122,6 +122,7 @@ onActivated(() => {
       :customer-code="customerCode"
       :members="members"
       :quote="quote"
+      :account="account"
       @saved="returnToAccount"
       @cancel="returnToAccount"
       @busy="saving = $event"

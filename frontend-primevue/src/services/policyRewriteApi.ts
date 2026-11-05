@@ -1,4 +1,6 @@
 import { api } from "@/services/api";
+import { autoApi, type AppliedQuoteResult } from "@/services/autoPolicyApi";
+import type { AccountMember } from "@/services/accountsApi";
 
 export interface PolicyRewriteAgreementOption {
   id: number;
@@ -118,6 +120,210 @@ export interface RewriteAutoContract {
   drivers: RewriteAutoDriver[];
 }
 
+export interface RewriteAutoImportedDriver {
+  key: string;
+  firstName: string;
+  lastName: string;
+  memberId: number | null;
+  details: Omit<RewriteAutoDriver, "member_id">;
+}
+
+export interface RewriteAutoPdfImport {
+  insuredName: string | null;
+  carrier: string | null;
+  effectiveDate: string | null;
+  namedInsuredIds: number[];
+  premium: number | null;
+  vehicles: RewriteAutoVehicle[];
+  drivers: RewriteAutoDriver[];
+  unmatchedDrivers: RewriteAutoImportedDriver[];
+  warnings: string[];
+}
+
+export const REWRITE_AUTO_COVERAGES = [
+  ["tpl", "Third-party liability"],
+  ["accident_benefits", "Accident benefits"],
+  ["dcpd", "Direct compensation property damage"],
+  ["uninsured", "Uninsured automobile"],
+  ["collision", "Collision"],
+  ["comprehensive", "Comprehensive"],
+  ["all_perils", "All Perils"],
+  ["specified_perils", "Specified Perils"],
+  ["loss_of_use", "Loss of use"],
+  ["opcf27", "OPCF 27"],
+] as const;
+const normalizedName = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+
+export function mapRewriteAutoPdf(
+  result: AppliedQuoteResult,
+  members: AccountMember[],
+): RewriteAutoPdfImport {
+  if (!result.vehicles.length && !result.drivers.length) {
+    throw new Error("No vehicles or drivers were found. Use an Applied Rating Services quote PDF.");
+  }
+  const warnings: string[] = [];
+  const vehicles = result.vehicles.map((vehicle) => {
+    const coverages: RewriteAutoCoverage[] = REWRITE_AUTO_COVERAGES.map(([coverage_code]) => ({
+      coverage_code,
+      state: "unknown",
+      limit_amount: null,
+      deductible: null,
+      endorsements: [],
+      notes: null,
+    }));
+    for (const coverage of vehicle.coverages) {
+      if (coverage.coverage_code === "opcf44") {
+        if (coverage.is_waived) {
+          throw new Error("An excluded OPCF 44 requires manual entry. No changes were applied.");
+        }
+        coverages[0].endorsements?.push({ code: "44", label: "Family Protection" });
+        continue;
+      }
+      const target = coverages.find((item) => item.coverage_code === coverage.coverage_code);
+      if (!target) {
+        throw new Error(
+          `Unsupported imported coverage: ${coverage.coverage_code}. No changes were applied.`,
+        );
+      }
+      target.state = coverage.is_waived ? "excluded" : "included";
+      target.limit_amount = coverage.limit_amount ?? null;
+      target.deductible = coverage.deductible ?? null;
+      target.notes = coverage.notes ?? null;
+      for (const endorsement of coverage.endorsements ?? []) {
+        if (
+          typeof endorsement !== "object" ||
+          endorsement === null ||
+          Object.values(endorsement).some((value) => typeof value !== "string")
+        ) {
+          throw new Error(
+            "An imported endorsement has an unsupported format. No changes were applied.",
+          );
+        }
+        target.endorsements ??= [];
+        target.endorsements.push(
+          Object.fromEntries(
+            Object.entries(endorsement).map(([key, value]) => [key, String(value)]),
+          ),
+        );
+      }
+    }
+    return {
+      vehicle_key: `vehicle-${crypto.randomUUID()}`,
+      year: vehicle.year ?? 0,
+      make: vehicle.make ?? "",
+      model: vehicle.model ?? "",
+      trim: vehicle.trim,
+      vin: vehicle.vin,
+      use_code: vehicle.use_code,
+      annual_km: vehicle.annual_km,
+      class_rating: vehicle.class_rating,
+      liability_star: vehicle.liability_star,
+      collision_star: vehicle.collision_star,
+      quoted_premium: vehicle.vehicle_premium,
+      coverages,
+    };
+  });
+  const drivers: RewriteAutoDriver[] = [];
+  const unmatchedDrivers: RewriteAutoImportedDriver[] = [];
+  const usedMembers = new Set<number>();
+  for (const driver of result.drivers) {
+    const name = normalizedName(`${driver.first_name} ${driver.last_name}`);
+    const matches = members.filter(
+      (member) =>
+        member.member_type !== "entity" &&
+        normalizedName(`${member.first_name ?? ""} ${member.last_name ?? ""}`) === name &&
+        (!driver.date_of_birth || !member.dob || driver.date_of_birth === member.dob),
+    );
+    if (driver.licence_class && !["G", "G1", "G2", "M"].includes(driver.licence_class)) {
+      throw new Error(
+        `Unsupported licence class for ${name}: ${driver.licence_class}. No changes were applied.`,
+      );
+    }
+    const role =
+      driver.role === "principal" || driver.role === "excluded" || driver.role === "occasional"
+        ? driver.role
+        : null;
+    const principalVehicles = result.vehicles.flatMap((vehicle, index) =>
+      vehicle.driver_roles.some(
+        (entry) => normalizedName(entry.name) === name && entry.role === "principal",
+      )
+        ? [vehicles[index].vehicle_key]
+        : [],
+    );
+    const licenceClass = driver.licence_class;
+    const details: Omit<RewriteAutoDriver, "member_id"> = {
+      date_of_birth: driver.date_of_birth,
+      gender: driver.gender,
+      marital_status: driver.marital_status,
+      licence_number: driver.licence_number,
+      licence_province: driver.licence_province,
+      licence_class:
+        licenceClass === "G" ||
+        licenceClass === "G1" ||
+        licenceClass === "G2" ||
+        licenceClass === "M"
+          ? licenceClass
+          : null,
+      g_date: driver.g_date,
+      g2_date: driver.g2_date,
+      g1_date: driver.g1_date,
+      role,
+      principal_vehicle_key: principalVehicles.length === 1 ? principalVehicles[0] : null,
+    };
+    if (matches.length === 1 && !usedMembers.has(matches[0].id)) {
+      drivers.push({ ...details, member_id: matches[0].id });
+      usedMembers.add(matches[0].id);
+    } else {
+      unmatchedDrivers.push({
+        key: crypto.randomUUID(),
+        firstName: driver.first_name,
+        lastName: driver.last_name,
+        memberId: null,
+        details,
+      });
+    }
+  }
+  const insuredName = result.insured_name;
+  const insuredMatches = insuredName
+    ? members.filter(
+        (member) =>
+          ["insured", "entity"].includes(member.member_type) &&
+          normalizedName(
+            member.company_name || `${member.first_name ?? ""} ${member.last_name ?? ""}`,
+          ) === normalizedName(insuredName),
+      )
+    : [];
+  if (result.insured_name && insuredMatches.length !== 1) {
+    warnings.push(
+      `Confirm named insureds: PDF applicant "${result.insured_name}" does not uniquely match an insured account member.`,
+    );
+  }
+  if (drivers.some((driver) => driver.role === "principal" && !driver.principal_vehicle_key)) {
+    warnings.push(
+      "Select a principal vehicle for each principal driver without a unique vehicle assignment.",
+    );
+  }
+  const premium =
+    vehicles.length > 0 && result.vehicles.every((vehicle) => vehicle.vehicle_premium != null)
+      ? Math.round(
+          result.vehicles.reduce((sum, vehicle) => sum + vehicle.vehicle_premium!, 0) * 100,
+        ) / 100
+      : null;
+  if (premium == null)
+    warnings.push("A total premium could not be determined. Confirm the quoted premium manually.");
+  return {
+    insuredName: result.insured_name,
+    carrier: result.carrier,
+    effectiveDate: result.effective_date,
+    namedInsuredIds: insuredMatches.length === 1 ? [insuredMatches[0].id] : [],
+    premium,
+    vehicles,
+    drivers,
+    unmatchedDrivers,
+    warnings,
+  };
+}
+
 export interface PolicyRewriteQuoteInput {
   insurance_company_id: number;
   line_of_business_id: number;
@@ -199,6 +405,10 @@ export interface PolicyRewriteQuote {
 type ApiEnvelope<T> = { success: boolean; data: T };
 
 export const policyRewriteApi = {
+  // The existing endpoint only extracts PDF data; it does not create legacy records.
+  parseAutoQuotePdf(file: File): Promise<AppliedQuoteResult> {
+    return autoApi.parseQuote(file);
+  },
   async autoOptions(customerCode: string, startDate: string): Promise<PolicyRewriteAutoOptions> {
     const response = await api.get<ApiEnvelope<PolicyRewriteAutoOptions>>(
       `/accounts/${customerCode}/policy-rewrite/auto-options`,
@@ -244,15 +454,10 @@ export const policyRewriteApi = {
     return response.data.data;
   },
 
-  async reviewAutoQuote(
-    customerCode: string,
-    quoteId: number,
-    version: number,
-  ): Promise<void> {
-    await api.post(
-      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/review`,
-      { version },
-    );
+  async reviewAutoQuote(customerCode: string, quoteId: number, version: number): Promise<void> {
+    await api.post(`/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/review`, {
+      version,
+    });
   },
 
   async issueAutoQuote(

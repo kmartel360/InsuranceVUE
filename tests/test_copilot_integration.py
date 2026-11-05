@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
 
 from cryptography.fernet import Fernet
+import pytest
 
 from app.services.copilot import campaign_copy_service
 from app.services.copilot import github_oauth_service
@@ -233,6 +234,22 @@ def test_campaign_copy_returns_editable_copy_without_saving_a_post(
         "caption": "Speak with your broker about changes in your household.",
     }
     assert db.session.query(models.SocialPostDraft).filter_by(user_id=test_user.id).count() == 0
+
+
+def test_campaign_copy_deadline_returns_controlled_error(monkeypatch):
+    async def timeout_immediately(coroutine, *, timeout):
+        coroutine.close()
+        assert timeout == 40
+        raise TimeoutError
+
+    monkeypatch.setattr(campaign_copy_service.asyncio, "wait_for", timeout_immediately)
+    with pytest.raises(github_oauth_service.CopilotIntegrationError, match="timed out"):
+        campaign_copy_service.generate_campaign_copy(17, {
+            "brief": "Review winter risks",
+            "audience": "home",
+            "platforms": ["facebook"],
+            "tone": "professional",
+        })
 
 
 def test_campaign_copy_uses_isolated_tool_free_copilot_session(monkeypatch):

@@ -121,7 +121,7 @@
       <!-- Empty state -->
       <template #empty>
         <div class="text-sm text-surface-400 px-3 py-2">
-          {{ query.length >= 2 ? "No results found" : "Type to search…" }}
+          {{ (query?.length ?? 0) >= 2 ? "No results found" : "Type to search…" }}
         </div>
       </template>
     </AutoComplete>
@@ -198,7 +198,7 @@ interface SearchResponse {
 // ── Component state ────────────────────────────────────────────────────────
 
 const router = useRouter();
-const query = ref("");
+const query = ref<string | null>("");
 const groupedResults = ref<ResultGroup[]>([]);
 const loading = ref(false);
 const acRef = ref<InstanceType<typeof AutoComplete> | null>(null);
@@ -216,7 +216,7 @@ function clear() {
 // ── Show recent clients when focused with empty query ──────────────────────
 
 function onFocus() {
-  if (query.value.length >= 2) return;
+  if ((query.value?.length ?? 0) >= 2) return;
   const recent = getRecentClients();
   if (!recent.length) {
     groupedResults.value = [];
