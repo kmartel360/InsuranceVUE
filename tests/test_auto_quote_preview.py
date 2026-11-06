@@ -84,13 +84,18 @@ def test_rated_carrier_overrides_entered_values_and_never_uses_broker_defaults(m
     assert row(preview, "loss_of_use")["limit_amount"] == 1500
     assert row(preview, "opcf27")["limit_amount"] == 75000
     assert row(preview, "collision")["is_waived"] is True
-    assert row(preview, "opcf_43")["is_unrecorded"] is True
+    for code in ("opcf_5a", "opcf_23a", "opcf_43", "opcf48"):
+        assert row(preview, code)["is_waived"] is True
+        assert "is_unrecorded" not in row(preview, code)
     assert row(preview, "accident_forgiveness")["is_waived"] is True
     benefits = json.loads(row(preview, "accident_benefits")["notes"])
     assert benefits["death_benefit"] == "50k_20k"
     assert benefits["caregiver_condition"] == "impairment"
     assert benefits["income_replacement"] == "1000"
-    assert "non_earner" not in benefits
+    assert benefits["dependant_care"] == "none"
+    assert benefits["housekeeping"] == "none"
+    assert benefits["med_rehab_upgrade"] == "none"
+    assert benefits["non_earner"] == "none"
 
 
 def test_only_first_detailed_carrier_is_selected_not_comparison_summary(monkeypatch):
@@ -103,11 +108,12 @@ def test_only_first_detailed_carrier_is_selected_not_comparison_summary(monkeypa
     assert any("Multiple detailed carrier" in warning for warning in preview["warnings"])
 
 
-def test_missing_detail_leaves_vehicle_premium_and_absent_selections_unknown(monkeypatch):
+def test_missing_detail_keeps_premium_unknown_but_declines_absent_optional_coverages(monkeypatch):
     preview = build(monkeypatch, [ENTERED + "\nEffective Date: 11/05/2026"])
     assert preview["premium"] is None
     assert preview["vehicles"][0]["vehicle_premium"] is None
-    assert row(preview, "collision")["is_unrecorded"] is True
+    assert row(preview, "collision")["is_waived"] is True
+    assert "is_unrecorded" not in row(preview, "collision")
     assert preview["warnings"]
 
 
@@ -160,14 +166,15 @@ def test_continuation_benefits_belong_to_previous_vehicle(monkeypatch):
     assert benefits["housekeeping_condition"] == "impairment"
 
 
-def test_production_adapter_omits_unknown_rows_without_backfilling_mandatory_values(monkeypatch):
+def test_production_adapter_preserves_declined_optional_rows_without_defaults(monkeypatch):
     preview = build(monkeypatch, [ENTERED, DETAIL])
     preview["vehicles"][0]["business_km"] = None
     assets = map_auto_extracted_to_assets({"auto_quote_preview": preview})
     assert [v["business_km"] for v in assets["vehicles"]] == [0]
     assert assets["vehicles"][0]["quoted_premium"] == 1200
     assert assets["vehicles"][0]["business_km"] == 0
-    assert not any(row["coverage_code"] == "opcf_43" for row in assets["vehicles"][0]["coverages"])
+    opcf43 = next(row for row in assets["vehicles"][0]["coverages"] if row["coverage_code"] == "opcf_43")
+    assert opcf43["is_waived"] is True
     assert not any("is_unrecorded" in row for row in assets["vehicles"][0]["coverages"])
 
 
@@ -200,10 +207,11 @@ def test_vehicle_number_alone_cannot_attach_the_wrong_carrier_vehicle(monkeypatc
     assert any("identity does not match" in warning for warning in preview["warnings"])
 
 
-def test_partial_table_is_not_evidence_of_a_decline(monkeypatch):
+def test_partial_table_declines_absent_optional_coverages(monkeypatch):
     preview = build(monkeypatch, [ENTERED, DETAIL.replace("Class/Liability/Collision 01/4/4", "")])
-    assert row(preview, "collision")["is_unrecorded"] is True
-    assert any("incomplete carrier" in warning for warning in preview["warnings"])
+    assert row(preview, "collision")["is_waived"] is True
+    assert "is_unrecorded" not in row(preview, "collision")
+    assert any("verify coverage selections" in warning for warning in preview["warnings"])
 
 
 def test_amounts_do_not_consume_the_next_line_or_a_word_starting_with_m():

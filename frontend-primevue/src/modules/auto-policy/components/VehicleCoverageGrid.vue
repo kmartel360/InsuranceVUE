@@ -319,17 +319,6 @@
           >
             {{ row.meta.label }}
           </label>
-          <label
-            v-if="catalogue && row.coverage_code === 'opcf_44'"
-            class="flex items-center gap-2 text-sm text-surface-700"
-          >
-            <Checkbox
-              :model-value="familyProtectionFollowsLiability(row)"
-              binary
-              @update:model-value="setFamilyLimitBasis($event === true)"
-            />
-            Follow liability limit
-          </label>
           <!-- OPCF 43 months -->
           <Select
             v-if="!row.is_waived && row.meta.monthsOptions"
@@ -702,29 +691,6 @@ function updateRow(code: string, field: keyof AutoVehicleCoverage, value: unknow
     updated.map(({ meta: _meta, ...c }) => c),
   );
 }
-function setFamilyLimitBasis(follows: boolean) {
-  const rows = [...props.modelValue];
-  if (props.catalogue && !rows.some((row) => row.coverage_code === "opcf_44")) {
-    const family = newCatalogueCoverages(props.catalogue).find(
-      (row) => row.coverage_code === "opcf_44",
-    );
-    if (family) rows.push(family);
-  }
-  const updated = rows.map((row) =>
-    row.coverage_code === "opcf_44"
-      ? {
-          ...row,
-          notes: familyProtectionNotes(row.notes, follows),
-          limit_amount: follows
-            ? (props.modelValue.find((entry) => entry.coverage_code === "tpl")?.limit_amount ??
-              null)
-            : row.limit_amount,
-        }
-      : row,
-  );
-  emit("update:modelValue", updated);
-}
-
 function onToggleCoverage(code: string, waivedValue: boolean) {
   if (props.catalogue) {
     emit(

@@ -513,6 +513,104 @@ class AccountCreateSchema(AccountSchema):
     )
 
 
+class ProspectAutoQuoteMemberCommandSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    key = fields.String(required=True, validate=validate.Regexp(r"^[A-Za-z0-9_-]{1,64}$"))
+    member_id = fields.Integer(strict=True, allow_none=True, load_default=None, validate=validate.Range(min=1))
+    first_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
+    last_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
+    dob = fields.Date(allow_none=True, load_default=None)
+    relationship = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
+
+    @validates_schema
+    def validate_identity_source(self, data, **kwargs):
+        if data.get("member_id") is not None:
+            if any(data.get(field) for field in ("first_name", "last_name", "dob")):
+                raise MarshmallowValidationError({
+                    "member_id": ["Choose an existing Member or provide a new profile, not both."]
+                })
+        elif not (data.get("first_name") or data.get("last_name")):
+            raise MarshmallowValidationError({
+                "first_name": ["Enter a name or select an existing Member."]
+            })
+
+
+class ProspectAutoQuoteIntakeSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    existing_customer_code = fields.String(
+        allow_none=True, load_default=None, validate=validate.Regexp(r"^[0-9]{6}$"),
+    )
+    account_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
+    members = fields.List(
+        fields.Nested(ProspectAutoQuoteMemberCommandSchema),
+        required=True, validate=validate.Length(min=1, max=50),
+    )
+    named_insured_key = fields.String(required=True, validate=validate.Regexp(r"^[A-Za-z0-9_-]{1,64}$"))
+    driver_member_keys = fields.List(
+        fields.String(validate=validate.Regexp(r"^[A-Za-z0-9_-]{1,64}$")),
+        load_default=list, validate=validate.Length(max=50),
+    )
+    extracted = fields.Dict(required=True, keys=fields.String(), values=fields.Raw())
+    start_date = fields.Date(allow_none=True, load_default=None)
+    expiry_date = fields.Date(allow_none=True, load_default=None)
+    premium = fields.Decimal(
+        allow_none=True, load_default=None, places=2, as_string=False,
+        validate=[_validate_finite_decimal, validate.Range(min=0)],
+    )
+    insurer_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=255))
+    insurance_company_id = fields.Integer(
+        strict=True, allow_none=True, load_default=None, validate=validate.Range(min=1),
+    )
+    line_of_business_id = fields.Integer(
+        strict=True, allow_none=True, load_default=None, validate=validate.Range(min=1),
+    )
+
+    @validates_schema
+    def validate_import_references(self, data, **kwargs):
+        members = data.get("members") or []
+        keys = [member["key"] for member in members]
+        if len(keys) != len(set(keys)):
+            raise MarshmallowValidationError({"members": ["Member keys must be unique."]})
+
+        by_key = {member["key"]: member for member in members}
+        insured_key = data.get("named_insured_key")
+        driver_keys = data.get("driver_member_keys") or []
+        if insured_key not in by_key:
+            raise MarshmallowValidationError({
+                "named_insured_key": ["Select a Member for the named insured."]
+            })
+        if any(key not in by_key for key in driver_keys):
+            raise MarshmallowValidationError({
+                "driver_member_keys": ["Every imported driver must resolve to a Member."]
+            })
+        if len(driver_keys) != len(set(driver_keys)):
+            raise MarshmallowValidationError({
+                "driver_member_keys": ["Each imported driver must resolve to a distinct Member."]
+            })
+        if len({member["member_id"] for member in members if member.get("member_id") is not None}) != sum(
+            member.get("member_id") is not None for member in members
+        ):
+            raise MarshmallowValidationError({
+                "members": ["A Member cannot be selected more than once."]
+            })
+        if set(keys) != {insured_key, *driver_keys}:
+            raise MarshmallowValidationError({
+                "members": ["Remove people who are not the named insured or an imported driver."]
+            })
+        if not data.get("existing_customer_code") and not (data.get("account_name") or "").strip():
+            raise MarshmallowValidationError({
+                "account_name": ["An account name is required when creating a prospect."]
+            })
+        if data.get("start_date") and data.get("expiry_date") and data["expiry_date"] <= data["start_date"]:
+            raise MarshmallowValidationError({
+                "expiry_date": ["Expiry must be after the effective date."]
+            })
+
+
 class AccountPolicyRewriteEnrollmentSchema(Schema):
     class Meta:
         unknown = RAISE

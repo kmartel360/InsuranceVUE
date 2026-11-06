@@ -1,0 +1,891 @@
+<template>
+  <div class="mx-auto max-w-6xl p-4 md:p-6">
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <RouterLink
+          to="/prospects"
+          class="mb-3 inline-flex items-center gap-2 text-sm text-primary hover:underline"
+        >
+          <i class="pi pi-arrow-left" /> Prospects
+        </RouterLink>
+        <h2 class="text-2xl font-bold text-surface-900 m-0">Import an Auto quote</h2>
+        <p class="text-sm text-surface-500 m-0 mt-1">
+          Create or select an account, resolve the named insured and drivers, then save the quote.
+        </p>
+      </div>
+    </div>
+
+    <Message v-if="errorMessage" severity="error" :closable="false" class="mb-5">
+      {{ errorMessage }}
+    </Message>
+
+    <section v-if="!extracted" class="max-w-3xl">
+      <label
+        for="auto-quote-pdf"
+        class="rounded-xl border-2 border-dashed p-8 text-center transition-colors"
+        :class="
+          isDragging
+            ? 'border-primary bg-primary/5'
+            : 'border-surface-300 bg-surface-50 hover:border-primary/50'
+        "
+        @dragover.prevent="isDragging = true"
+        @dragleave.prevent="isDragging = false"
+        @drop.prevent="onDrop"
+      >
+        <input
+          ref="fileInput"
+          id="auto-quote-pdf"
+          type="file"
+          accept=".pdf,application/pdf"
+          class="hidden"
+          @change="onFileInput"
+        />
+        <i
+          class="pi mb-3 block text-4xl"
+          :class="isDragging ? 'pi-cloud-upload text-primary' : 'pi-file-pdf text-surface-400'"
+        />
+        <p class="m-0 text-sm font-semibold text-surface-800">
+          {{ isDragging ? "Drop the PDF to continue" : "Choose an Applied Systems Auto quote PDF" }}
+        </p>
+        <p class="m-0 mt-1 text-sm text-surface-600">or drag and drop it here</p>
+        <p class="m-0 mt-4 text-xs text-surface-500">
+          Only Auto quote PDFs are supported in this workflow.
+        </p>
+      </label>
+      <div
+        v-if="parsing"
+        class="mt-4 flex items-center justify-center gap-2 text-sm text-surface-600"
+      >
+        <i class="pi pi-spin pi-spinner" /> Reading quote details…
+      </div>
+    </section>
+
+    <div v-else class="space-y-6">
+      <Message v-if="extracted.warnings?.length" severity="warn" :closable="false">
+        <p class="mb-2 mt-0 font-semibold">Review the extracted information carefully.</p>
+        <ul class="m-0 list-disc space-y-1 pl-5">
+          <li v-for="warning in extracted.warnings" :key="warning">{{ warning }}</li>
+        </ul>
+      </Message>
+
+      <section class="rounded-xl border border-surface-200 bg-white p-4 md:p-6">
+        <div class="mb-4">
+          <h3 class="m-0 text-base font-semibold text-surface-900">Account</h3>
+          <p class="m-0 mt-1 text-sm text-surface-600">
+            Search before creating a new prospect to avoid duplicate accounts.
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-3 sm:flex-row">
+          <InputText
+            v-model="accountQuery"
+            aria-label="Search accounts"
+            class="w-full"
+            placeholder="Search by account name, phone, email, or customer code"
+            @keydown.enter.prevent="searchAccounts"
+          />
+          <Button
+            label="Search accounts"
+            icon="pi pi-search"
+            severity="secondary"
+            outlined
+            :loading="accountSearchLoading"
+            :disabled="accountQuery.trim().length < 2"
+            class="shrink-0"
+            @click="searchAccounts"
+          />
+        </div>
+        <p v-if="accountSearchError" class="mb-0 mt-2 text-sm text-red-700" role="alert">
+          {{ accountSearchError }}
+        </p>
+
+        <div
+          v-if="accountResults.length"
+          class="mt-4 divide-y divide-surface-200 rounded-lg border border-surface-200"
+        >
+          <button
+            v-for="account in accountResults"
+            :key="account.customer_code"
+            type="button"
+            class="flex w-full items-start justify-between gap-4 p-3 text-left hover:bg-surface-50"
+            :class="selectedAccount?.customer_code === account.customer_code ? 'bg-primary/5' : ''"
+            @click="selectAccount(account)"
+          >
+            <span class="min-w-0">
+              <span class="block truncate text-sm font-semibold text-surface-900">{{
+                account.name
+              }}</span>
+              <span class="mt-0.5 block text-sm text-surface-600">
+                {{ account.customer_code }}<span v-if="account.city"> · {{ account.city }}</span>
+                <span v-if="account.phone"> · {{ account.phone }}</span>
+              </span>
+            </span>
+            <i
+              class="pi mt-1 shrink-0"
+              :class="
+                selectedAccount?.customer_code === account.customer_code
+                  ? 'pi-check-circle text-primary'
+                  : 'pi-angle-right text-surface-400'
+              "
+            />
+          </button>
+        </div>
+        <p
+          v-else-if="accountSearchDone && !accountSearchError"
+          class="mb-0 mt-3 text-sm text-surface-600"
+        >
+          No matching accounts found. You can create a new prospect below.
+        </p>
+
+        <div v-if="accountMode === 'unselected'" class="mt-4">
+          <Button
+            label="Create a new prospect"
+            icon="pi pi-user-plus"
+            severity="secondary"
+            outlined
+            @click="accountMode = 'new'"
+          />
+        </div>
+        <div class="mt-5 border-t border-surface-200 pt-4">
+          <div
+            v-if="accountMode === 'existing' && selectedAccount"
+            class="flex flex-wrap items-center justify-between gap-3"
+          >
+            <div>
+              <p class="m-0 text-xs font-semibold uppercase tracking-wide text-surface-500">
+                Selected account
+              </p>
+              <p class="m-0 mt-1 text-sm font-semibold text-surface-900">
+                {{ selectedAccount.name }}
+                <span class="font-normal text-surface-600"
+                  >({{ selectedAccount.customer_code }})</span
+                >
+              </p>
+            </div>
+            <Button
+              label="Use a new prospect instead"
+              severity="secondary"
+              text
+              @click="switchToNewProspect"
+            />
+          </div>
+          <div v-else-if="accountMode === 'new'" class="max-w-xl">
+            <label
+              for="prospect-account-name"
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
+            >
+              New prospect name
+            </label>
+            <InputText
+              v-model="accountName"
+              id="prospect-account-name"
+              class="w-full"
+              placeholder="Name from the quote"
+              autocomplete="organization"
+            />
+            <p class="mb-0 mt-1 text-xs text-surface-600">
+              The prospect and quote will be created together when you save.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="rounded-xl border border-surface-200 bg-white p-4 md:p-6">
+        <div class="mb-4">
+          <h3 class="m-0 text-base font-semibold text-surface-900">Named insured and drivers</h3>
+          <p class="m-0 mt-1 text-sm text-surface-600">
+            Link each person to an existing Member or create a new Member. Every driver must be
+            resolved.
+          </p>
+        </div>
+
+        <div class="space-y-4">
+          <article
+            v-for="person in people"
+            :key="person.key"
+            class="rounded-lg border border-surface-200 p-4"
+          >
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h4 class="m-0 text-sm font-semibold text-surface-900">
+                    {{ personTitle(person) }}
+                  </h4>
+                  <Tag v-if="person.isNamedInsured" severity="info" value="Named insured" />
+                  <Tag
+                    v-if="person.driverIndexes.length"
+                    severity="secondary"
+                    :value="driverLabel(person)"
+                  />
+                  <Tag
+                    v-if="person.mode === 'existing' || person.mode === 'new'"
+                    :severity="person.mode === 'existing' ? 'success' : 'info'"
+                    :value="person.mode === 'existing' ? 'Existing Member' : 'New Member'"
+                  />
+                </div>
+                <p class="m-0 mt-1 text-sm text-surface-600">
+                  {{
+                    person.mode === "existing"
+                      ? memberDisplayName(person.selectedMember!)
+                      : extractedName(person)
+                  }}
+                  <span v-if="person.dob" class="ml-1">· DOB {{ person.dob }}</span>
+                </p>
+              </div>
+              <Button
+                v-if="person.mode !== 'unresolved'"
+                label="Change resolution"
+                severity="secondary"
+                text
+                size="small"
+                @click="resetPerson(person)"
+              />
+            </div>
+
+            <div v-if="person.mode === 'unresolved'" class="mt-4">
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <InputText
+                  v-model="person.searchQuery"
+                  :aria-label="`Search Members for ${personTitle(person)}`"
+                  class="w-full"
+                  placeholder="Search Members by name, email, or phone"
+                  @keydown.enter.prevent="searchMembers(person)"
+                />
+                <Button
+                  label="Find Member"
+                  icon="pi pi-search"
+                  severity="secondary"
+                  outlined
+                  :loading="person.searching"
+                  :disabled="person.searchQuery.trim().length < 2"
+                  class="shrink-0"
+                  @click="searchMembers(person)"
+                />
+                <Button
+                  label="Create new"
+                  icon="pi pi-user-plus"
+                  severity="secondary"
+                  outlined
+                  class="shrink-0"
+                  @click="startNewMember(person)"
+                />
+              </div>
+              <p v-if="person.searchError" class="mb-0 mt-2 text-sm text-red-700" role="alert">
+                {{ person.searchError }}
+              </p>
+              <div
+                v-if="person.matches.length"
+                class="mt-3 divide-y divide-surface-200 rounded-lg border border-surface-200"
+              >
+                <button
+                  v-for="member in person.matches"
+                  :key="member.id"
+                  type="button"
+                  class="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-surface-50"
+                  @click="selectMember(person, member)"
+                >
+                  <span>
+                    <span class="block text-sm font-semibold text-surface-900">{{
+                      memberDisplayName(member)
+                    }}</span>
+                    <span class="mt-0.5 block text-xs text-surface-600">
+                      {{ member.member_type
+                      }}<span v-if="member.dob"> · DOB {{ member.dob }}</span> ·
+                      {{ member.accounts.length }} linked account{{
+                        member.accounts.length === 1 ? "" : "s"
+                      }}
+                    </span>
+                  </span>
+                  <i class="pi pi-angle-right text-surface-400" />
+                </button>
+              </div>
+              <p
+                v-else-if="person.searchDone && !person.searchError"
+                class="mb-0 mt-2 text-sm text-surface-600"
+              >
+                No matching Members found. Create a new Member if this person is not already in the
+                system.
+              </p>
+            </div>
+
+            <div v-else-if="person.mode === 'new'" class="mt-4 grid gap-3 sm:grid-cols-3">
+              <div>
+                <label
+                  :for="`${person.key}-first-name`"
+                  class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
+                  >First name</label
+                >
+                <InputText
+                  :id="`${person.key}-first-name`"
+                  v-model="person.firstName"
+                  class="w-full"
+                  autocomplete="given-name"
+                />
+              </div>
+              <div>
+                <label
+                  :for="`${person.key}-last-name`"
+                  class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
+                  >Last name</label
+                >
+                <InputText
+                  :id="`${person.key}-last-name`"
+                  v-model="person.lastName"
+                  class="w-full"
+                  autocomplete="family-name"
+                />
+              </div>
+              <div>
+                <label
+                  :for="`${person.key}-dob`"
+                  class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
+                  >Date of birth</label
+                >
+                <InputText
+                  :id="`${person.key}-dob`"
+                  v-model="person.dob"
+                  type="date"
+                  class="w-full"
+                />
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="rounded-xl border border-surface-200 bg-white p-4 md:p-6">
+        <div class="mb-4">
+          <h3 class="m-0 text-base font-semibold text-surface-900">Auto quote details</h3>
+          <p class="m-0 mt-1 text-sm text-surface-600">
+            Confirm the dates, premium, and insurer before creating the quote.
+          </p>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label
+              for="auto-quote-effective-date"
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
+              >Effective date</label
+            >
+            <InputText
+              id="auto-quote-effective-date"
+              v-model="startDate"
+              type="date"
+              class="w-full"
+            />
+          </div>
+          <div>
+            <label
+              for="auto-quote-expiry-date"
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
+              >Expiry date</label
+            >
+            <InputText
+              id="auto-quote-expiry-date"
+              v-model="expiryDate"
+              type="date"
+              class="w-full"
+            />
+          </div>
+          <div>
+            <label
+              for="auto-quote-premium"
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
+              >Annual premium</label
+            >
+            <InputText
+              id="auto-quote-premium"
+              v-model="premium"
+              type="number"
+              min="0"
+              step="0.01"
+              class="w-full"
+            />
+          </div>
+          <div>
+            <label
+              for="auto-quote-insurer"
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
+              >Insurer</label
+            >
+            <InputText id="auto-quote-insurer" v-model="insurerName" class="w-full" />
+          </div>
+        </div>
+
+        <details class="mt-5 border-t border-surface-200 pt-4">
+          <summary class="cursor-pointer text-sm font-semibold text-primary">
+            Review imported vehicles, drivers, and coverages
+          </summary>
+          <div class="mt-4 space-y-4">
+            <div
+              v-for="(vehicle, index) in extracted.vehicles"
+              :key="index"
+              class="rounded-lg bg-surface-50 p-4"
+            >
+              <p class="m-0 text-sm font-semibold text-surface-900">
+                {{
+                  [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ") ||
+                  `Vehicle ${index + 1}`
+                }}
+                <span v-if="vehicle.vin" class="font-normal text-surface-600"
+                  >· VIN {{ vehicle.vin }}</span
+                >
+              </p>
+              <p v-if="vehicle.coverages.length" class="m-0 mt-2 text-sm text-surface-700">
+                {{ vehicle.coverages.map((coverage) => coverage.coverage_code).join(", ") }}
+              </p>
+            </div>
+            <p v-if="!extracted.vehicles.length" class="m-0 text-sm text-surface-600">
+              No vehicles were extracted. The quote can still be saved, but review the PDF before
+              proceeding.
+            </p>
+          </div>
+        </details>
+      </section>
+
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 border-t border-surface-200 pt-4"
+      >
+        <Button
+          label="Choose a different PDF"
+          icon="pi pi-file-import"
+          severity="secondary"
+          text
+          :disabled="saving"
+          @click="resetIntake"
+        />
+        <div class="flex flex-wrap items-center gap-3">
+          <p v-if="!canSave" class="m-0 text-sm text-surface-600">
+            Select an account and resolve every person to continue.
+          </p>
+          <Button
+            :label="
+              accountMode === 'existing' ? 'Create quote on account' : 'Create prospect and quote'
+            "
+            icon="pi pi-check"
+            :loading="saving"
+            :disabled="!canSave"
+            @click="saveIntake"
+          />
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
+import { useToast } from "primevue/usetoast";
+import Button from "primevue/button";
+import InputText from "primevue/inputtext";
+import Message from "primevue/message";
+import Tag from "primevue/tag";
+import { autoApi, type AppliedQuoteResult } from "@/services/autoPolicyApi";
+import {
+  accountsApi,
+  type AccountSearchResult,
+  type MemberSearchResult,
+} from "@/services/accountsApi";
+import { membersApi } from "@/services/membersApi";
+import { prospectsApi } from "@/services/prospectsApi";
+
+interface PersonResolution {
+  key: string;
+  firstName: string;
+  lastName: string;
+  dob: string;
+  relationship: string | null;
+  isNamedInsured: boolean;
+  driverIndexes: number[];
+  mode: "unresolved" | "existing" | "new";
+  selectedMember: MemberSearchResult | null;
+  searchQuery: string;
+  matches: MemberSearchResult[];
+  searching: boolean;
+  searchDone: boolean;
+  searchError: string;
+}
+
+const router = useRouter();
+const toast = useToast();
+const fileInput = ref<HTMLInputElement | null>(null);
+const parsing = ref(false);
+const saving = ref(false);
+const isDragging = ref(false);
+const errorMessage = ref("");
+const extracted = ref<AppliedQuoteResult | null>(null);
+const people = ref<PersonResolution[]>([]);
+const accountQuery = ref("");
+const accountName = ref("");
+const accountResults = ref<AccountSearchResult[]>([]);
+const accountSearchLoading = ref(false);
+const accountSearchDone = ref(false);
+const accountSearchError = ref("");
+const selectedAccount = ref<AccountSearchResult | null>(null);
+const accountMode = ref<"unselected" | "existing" | "new">("unselected");
+const startDate = ref("");
+const expiryDate = ref("");
+const premium = ref("");
+const insurerName = ref("");
+
+const canSave = computed(() => {
+  if (!extracted.value || saving.value) return false;
+  if (accountMode.value === "unselected") return false;
+  if (accountMode.value === "existing" && !selectedAccount.value) return false;
+  if (accountMode.value === "new" && !accountName.value.trim()) return false;
+  if (!people.value.length || people.value.some((person) => person.mode === "unresolved"))
+    return false;
+  if (
+    people.value.some(
+      (person) => person.mode === "new" && !person.firstName.trim() && !person.lastName.trim(),
+    )
+  )
+    return false;
+  if (!startDate.value || !expiryDate.value || expiryDate.value <= startDate.value) return false;
+  if (
+    premium.value !== "" &&
+    (!Number.isFinite(Number(premium.value)) || Number(premium.value) < 0)
+  ) {
+    return false;
+  }
+  return true;
+});
+
+function localDateString(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function defaultExpiryDate(start: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(start);
+  if (!match) return "";
+  const year = Number(match[1]) + 1;
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const lastDay = new Date(year, month, 0).getDate();
+  return `${year}-${match[2]}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
+}
+
+function personFromName(name: string | null | undefined): { firstName: string; lastName: string } {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  return { firstName: parts[0] ?? "", lastName: parts.slice(1).join(" ") };
+}
+
+function normalizeName(firstName: string, lastName: string): string {
+  return `${firstName} ${lastName}`.trim().toLocaleLowerCase().replace(/\s+/g, " ");
+}
+
+function makePerson(
+  key: string,
+  firstName: string,
+  lastName: string,
+  dob: string | null,
+  isNamedInsured: boolean,
+  driverIndex?: number,
+  relationship?: string | null,
+): PersonResolution {
+  const displayName = `${firstName} ${lastName}`.trim();
+  return {
+    key,
+    firstName,
+    lastName,
+    dob: dob ?? "",
+    relationship: relationship ?? null,
+    isNamedInsured,
+    driverIndexes: driverIndex === undefined ? [] : [driverIndex],
+    mode: "unresolved",
+    selectedMember: null,
+    searchQuery: displayName,
+    matches: [],
+    searching: false,
+    searchDone: false,
+    searchError: "",
+  };
+}
+
+function buildPeople(quote: AppliedQuoteResult): PersonResolution[] {
+  const insuredParts = personFromName(quote.insured_name);
+  const named = makePerson("person_0", insuredParts.firstName, insuredParts.lastName, null, true);
+  const resolvedPeople = [named];
+
+  quote.drivers.forEach((driver, driverIndex) => {
+    const sameAsNamed =
+      normalizeName(driver.first_name, driver.last_name) ===
+      normalizeName(named.firstName, named.lastName);
+    const compatibleDob = !driver.date_of_birth || !named.dob || driver.date_of_birth === named.dob;
+    if (sameAsNamed && compatibleDob && !named.driverIndexes.length) {
+      named.driverIndexes.push(driverIndex);
+      named.relationship = driver.relationship ?? null;
+      if (driver.date_of_birth) named.dob = driver.date_of_birth;
+      return;
+    }
+
+    const key = `person_${resolvedPeople.length}`;
+    resolvedPeople.push(
+      makePerson(
+        key,
+        driver.first_name,
+        driver.last_name,
+        driver.date_of_birth,
+        false,
+        driverIndex,
+        driver.relationship,
+      ),
+    );
+  });
+  return resolvedPeople;
+}
+
+async function acceptFile(file: File | undefined) {
+  if (!file) return;
+  errorMessage.value = "";
+  if (file.type !== "application/pdf" && !file.name.toLocaleLowerCase().endsWith(".pdf")) {
+    errorMessage.value = "Choose a PDF file to import an Auto quote.";
+    return;
+  }
+
+  parsing.value = true;
+  try {
+    const quote = await autoApi.parseQuote(file);
+    extracted.value = quote;
+    people.value = buildPeople(quote);
+    accountQuery.value = quote.insured_name ?? "";
+    accountName.value = quote.insured_name ?? "";
+    startDate.value = quote.effective_date || localDateString(new Date());
+    expiryDate.value = quote.expiry_date || defaultExpiryDate(startDate.value);
+    premium.value = quote.premium == null ? "" : String(quote.premium);
+    insurerName.value = quote.carrier ?? "";
+    await searchAccounts();
+  } catch (error) {
+    errorMessage.value = errorText(
+      error,
+      "The PDF could not be read. Confirm it is a supported Auto quote and try again.",
+    );
+  } finally {
+    parsing.value = false;
+    if (fileInput.value) fileInput.value.value = "";
+  }
+}
+
+function onFileInput(event: Event) {
+  const input = event.target as HTMLInputElement;
+  void acceptFile(input.files?.[0]);
+}
+
+function onDrop(event: DragEvent) {
+  isDragging.value = false;
+  void acceptFile(event.dataTransfer?.files[0]);
+}
+
+async function searchAccounts() {
+  const query = accountQuery.value.trim();
+  accountSearchError.value = "";
+  if (query.length < 2) {
+    accountResults.value = [];
+    accountSearchDone.value = false;
+    return;
+  }
+  accountSearchLoading.value = true;
+  accountSearchDone.value = false;
+  try {
+    accountResults.value = await accountsApi.search(query, 10);
+    accountSearchDone.value = true;
+  } catch (error) {
+    accountResults.value = [];
+    accountSearchError.value = errorText(error, "Accounts could not be searched. Try again.");
+  } finally {
+    accountSearchLoading.value = false;
+  }
+}
+
+function selectAccount(account: AccountSearchResult) {
+  selectedAccount.value = account;
+  accountMode.value = "existing";
+}
+
+function switchToNewProspect() {
+  selectedAccount.value = null;
+  accountMode.value = "new";
+}
+
+async function searchMembers(person: PersonResolution) {
+  const query = person.searchQuery.trim();
+  person.searchError = "";
+  if (query.length < 2) return;
+  person.searching = true;
+  person.searchDone = false;
+  try {
+    const results = await membersApi.search({ q: query, limit: 20 });
+    person.matches = results.filter((member) => {
+      if (member.member_type === "entity") return false;
+      return !people.value.some(
+        (other) =>
+          other.key !== person.key &&
+          other.mode === "existing" &&
+          other.selectedMember?.id === member.id,
+      );
+    });
+    person.searchDone = true;
+  } catch (error) {
+    person.matches = [];
+    person.searchError = errorText(error, "Members could not be searched. Try again.");
+  } finally {
+    person.searching = false;
+  }
+}
+
+function selectMember(person: PersonResolution, member: MemberSearchResult) {
+  const alreadySelected = people.value.some(
+    (other) =>
+      other.key !== person.key &&
+      other.mode === "existing" &&
+      other.selectedMember?.id === member.id,
+  );
+  if (alreadySelected) {
+    person.searchError = "This Member is already assigned to another person in the quote.";
+    return;
+  }
+  person.mode = "existing";
+  person.selectedMember = member;
+  person.matches = [];
+  person.searchError = "";
+}
+
+function startNewMember(person: PersonResolution) {
+  person.mode = "new";
+  person.selectedMember = null;
+  person.matches = [];
+  person.searchError = "";
+}
+
+function resetPerson(person: PersonResolution) {
+  person.mode = "unresolved";
+  person.selectedMember = null;
+  person.matches = [];
+  person.searchDone = false;
+  person.searchError = "";
+}
+
+function memberDisplayName(member: MemberSearchResult): string {
+  return [member.first_name, member.last_name].filter(Boolean).join(" ") || "Unnamed member";
+}
+
+function extractedName(person: PersonResolution): string {
+  return `${person.firstName} ${person.lastName}`.trim() || "Name not detected";
+}
+
+function personTitle(person: PersonResolution): string {
+  return person.driverIndexes.length > 0 && person.isNamedInsured
+    ? "Named insured and driver"
+    : person.isNamedInsured
+      ? "Named insured"
+      : `Driver ${person.driverIndexes[0] + 1}`;
+}
+
+function driverLabel(person: PersonResolution): string {
+  return person.driverIndexes.map((index) => `Driver ${index + 1}`).join(", ");
+}
+
+function errorText(error: unknown, fallback: string): string {
+  if (typeof error === "object" && error !== null && "response" in error) {
+    const response = (
+      error as {
+        response?: {
+          data?: {
+            message?: string;
+            error?: string;
+            details?: Record<string, unknown>;
+          };
+        };
+      }
+    ).response;
+    const data = response?.data;
+    const detailMessages = Object.entries(data?.details ?? {}).flatMap(([field, messages]) =>
+      Array.isArray(messages)
+        ? messages
+            .filter((message): message is string => typeof message === "string")
+            .map((message) => `${field}: ${message}`)
+        : [],
+    );
+    const message = data?.message ?? data?.error;
+    if (message) return [message, ...detailMessages].join(" ");
+  }
+  if (
+    error instanceof Error &&
+    !(typeof error === "object" && error !== null && "response" in error)
+  ) {
+    return error.message;
+  }
+  return fallback;
+}
+
+async function saveIntake() {
+  if (!extracted.value || !canSave.value) return;
+  errorMessage.value = "";
+  saving.value = true;
+  try {
+    const driverPersonKeys = extracted.value.drivers.map(
+      (_, index) => people.value.find((person) => person.driverIndexes.includes(index))?.key ?? "",
+    );
+    if (driverPersonKeys.some((key) => !key)) {
+      throw new Error("Every imported driver must resolve to a Member before saving.");
+    }
+
+    const result = await prospectsApi.importAutoQuote({
+      existing_customer_code:
+        accountMode.value === "existing" ? (selectedAccount.value?.customer_code ?? null) : null,
+      account_name: accountMode.value === "new" ? accountName.value.trim() : null,
+      members: people.value.map((person) =>
+        person.mode === "existing"
+          ? {
+              key: person.key,
+              member_id: person.selectedMember!.id,
+              relationship: person.relationship,
+            }
+          : {
+              key: person.key,
+              first_name: person.firstName.trim(),
+              last_name: person.lastName.trim(),
+              dob: person.dob || null,
+              relationship: person.relationship,
+            },
+      ),
+      named_insured_key: people.value.find((person) => person.isNamedInsured)?.key ?? "",
+      driver_member_keys: driverPersonKeys,
+      extracted: extracted.value,
+      start_date: startDate.value,
+      expiry_date: expiryDate.value,
+      premium: premium.value === "" ? null : Number(premium.value),
+      insurer_name: insurerName.value.trim() || null,
+    });
+    toast.add({
+      severity: "success",
+      summary: "Auto quote created",
+      detail: `${result.account_name} · ${result.policy.policy_number}`,
+      life: 5000,
+    });
+    await router.push(`/accounts/${result.customer_code}`);
+  } catch (error) {
+    errorMessage.value = errorText(
+      error,
+      "The prospect and quote could not be saved. No records were created.",
+    );
+  } finally {
+    saving.value = false;
+  }
+}
+
+function resetIntake() {
+  extracted.value = null;
+  people.value = [];
+  selectedAccount.value = null;
+  accountMode.value = "unselected";
+  accountResults.value = [];
+  accountSearchDone.value = false;
+  accountSearchError.value = "";
+  errorMessage.value = "";
+}
+</script>

@@ -41,7 +41,38 @@ def _first_amount(text, pattern):
     return _amount(match.group(1)) if match else None
 
 
-def _coverage_rows(text, *, rated, warnings):
+_BENEFIT_NONE_VALUES = {
+    "additional_catastrophic": {"med_rehab_catastrophic": False},
+    "income_replacement": {"income_replacement": "none"},
+    "non_earner": {"non_earner": "none"},
+    "caregiver": {"caregiver": "none", "caregiver_condition": None},
+    "housekeeping": {"housekeeping": "none", "housekeeping_condition": None},
+    "dependant_care": {"dependant_care": "none"},
+    "death": {"death_benefit": "none"},
+    "funeral": {"funeral": "none"},
+    "lost_education": {"lost_education": "none"},
+    "visitors_expenses": {"visitors_expenses": False},
+    "personal_items": {"personal_items": False},
+    "indexation": {"indexation": False},
+}
+
+
+def _unselected_benefit_defaults(catalogue):
+    """Map omitted optional benefits to none without overriding required benefits."""
+    defaults = {
+        "med_rehab_upgrade": "none",
+    }
+    if catalogue:
+        for benefit in catalogue["benefits"]:
+            if not benefit["required"]:
+                defaults.update(_BENEFIT_NONE_VALUES.get(benefit["code"], {}))
+    else:
+        for values in _BENEFIT_NONE_VALUES.values():
+            defaults.update(values)
+    return defaults
+
+
+def _coverage_rows(text, *, rated, warnings, catalogue=None):
     # Continuations may break a benefit label across lines.
     text = re.sub(r"\n(?:Rehabilitation,\s*and Attendant Care|etc\.)", " ", text)
     rows = {}
@@ -84,7 +115,7 @@ def _coverage_rows(text, *, rated, warnings):
     if duration:
         put("opcf_43", notes=duration.group(1))
 
-    ab = {}
+    ab = _unselected_benefit_defaults(catalogue)
     for field, pattern, allowed in [
         ("income_replacement", r"^(?:-\s*)?Income Replacement", {400: "400", 600: "600", 800: "800", 1000: "1000"}),
         ("non_earner", r"^(?:-\s*)?Non-Earner", {185: "185"}),
@@ -133,7 +164,7 @@ def _coverage_rows(text, *, rated, warnings):
             elif "impairment" in detail:
                 ab[field + "_condition"] = "impairment"
     if re.search(r"^Accident Benefits\b", text, re.M | re.I) or ab:
-        put("accident_benefits", notes=json.dumps(ab) if ab else None)
+        put("accident_benefits", notes=json.dumps(ab))
     if rated:
         # A complete carrier coverage table is evidence that unlisted physical
         # damage is not selected. Other omitted fields are not defaulted.
@@ -231,14 +262,33 @@ def build_auto_quote_preview(extracted, pdf_path):
                 warnings.append(f"Vehicle {number}: no matching rated detail; entered coverages need review.")
             complete_table = bool(rated and re.search(r"Class/Liability/Collision", rated) and re.search(r"^Total Premium", rated, re.M))
             if rated and not complete_table:
-                warnings.append(f"Vehicle {number}: incomplete carrier coverage table; absent selections remain unrecorded.")
-            coverages = _coverage_rows(rated or entered, rated=complete_table, warnings=warnings)
+                warnings.append(f"Vehicle {number}: incomplete carrier coverage table; verify coverage selections against the quote.")
+            coverages = _coverage_rows(
+                rated or entered, rated=complete_table, warnings=warnings, catalogue=catalogue,
+            )
             if catalogue:
                 present = {row["coverage_code"] for row in coverages}
-                coverages += [{
-                    "coverage_code": definition["code"], "limit_amount": None, "deductible": None,
-                    "is_waived": True, "is_unrecorded": True, "endorsements": [], "notes": None,
-                } for definition in catalogue["coverages"] if definition["code"] not in present]
+                for definition in catalogue["coverages"]:
+                    code = definition["code"]
+                    if code in present:
+                        continue
+                    if code == "accident_benefits":
+                        coverages.append({
+                            "coverage_code": code, "limit_amount": None, "deductible": None,
+                            "is_waived": False, "endorsements": [],
+                            "notes": json.dumps(_unselected_benefit_defaults(catalogue)),
+                        })
+                    elif code == "dcpd" or definition["required"]:
+                        coverages.append({
+                            "coverage_code": code, "limit_amount": None, "deductible": None,
+                            "is_waived": True, "is_unrecorded": True,
+                            "endorsements": [], "notes": None,
+                        })
+                    else:
+                        coverages.append({
+                            "coverage_code": code, "limit_amount": None, "deductible": None,
+                            "is_waived": True, "endorsements": [], "notes": None,
+                        })
             rating = re.search(r"Class/Liability/Collision\s+([\w]+)/([\w]+)/([\w]+)", rated or "")
             premiums = re.findall(r"^Total Premium\s+\$([\d,.]+)", rated or "", re.M)
             roles = re.findall(r"^(.+?)\s*\((Prn|Sec|Occ|Exc)\)\s*$", entered, re.M | re.I)

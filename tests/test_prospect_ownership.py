@@ -1,10 +1,13 @@
 """Prospect-backed Accounts must use the normal Account ownership contract."""
 
 import json
+from datetime import date
 
 import pytest
+from marshmallow import ValidationError
 
 import models
+from app.api.schemas import ProspectAutoQuoteIntakeSchema
 from tests.auth_support import established_session_headers as headers_for
 from tests.factories import make_account, make_branch
 
@@ -166,3 +169,103 @@ def test_prospect_rejects_conflicting_writer_aliases(client, db, make_user):
     })
     assert response.status_code == 422, response.get_json()
     assert db.session.query(models.Account).count() == 0
+
+
+def _auto_quote_intake_payload(**overrides):
+    payload = {
+        "account_name": "Jordan Lee",
+        "members": [
+            {"key": "named", "first_name": "Jordan", "last_name": "Lee"},
+            {
+                "key": "driver",
+                "first_name": "Alex",
+                "last_name": "Lee",
+                "dob": "1990-04-03",
+                "relationship": "spouse",
+            },
+        ],
+        "named_insured_key": "named",
+        "driver_member_keys": ["driver"],
+        "extracted": {
+            "insured_name": "Jordan Lee",
+            "effective_date": "2024-02-29",
+            "carrier": "Intake Test Carrier",
+            "vehicles": [],
+            "drivers": [{
+                "first_name": "Alex",
+                "last_name": "Lee",
+                "date_of_birth": "1990-04-03",
+                "relationship": "spouse",
+            }],
+            "premium": 1200,
+        },
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_auto_quote_intake_schema_rejects_unresolved_driver():
+    with pytest.raises(ValidationError, match="Remove people"):
+        ProspectAutoQuoteIntakeSchema().load(
+            _auto_quote_intake_payload(driver_member_keys=[]),
+        )
+
+
+def test_auto_quote_intake_creates_prospect_members_quote_and_driver_links(
+    client, db, test_user,
+):
+    response = client.post(
+        "/api/prospects/import-auto-quote",
+        headers=headers_for(test_user),
+        json=_auto_quote_intake_payload(),
+    )
+
+    assert response.status_code == 201, response.get_json()
+    result = response.get_json()["data"]
+    account = db.session.get(models.Account, result["customer_code"])
+    policy = db.session.get(models.PolicyTerm, result["policy"]["id"])
+    members = models.AccountMember.query.order_by(models.AccountMember.id).all()
+    driver = models.AutoDriver.query.one()
+
+    assert account.is_prospect is True
+    assert account.name == "Jordan Lee"
+    assert policy.expiry_date == date(2025, 2, 28)
+    assert policy.issued_at is None
+    assert policy.auto_policy_id == result["auto_policy_id"]
+    assert models.PolicyInsured.query.one().member_id == members[0].id
+    assert driver.member_id == members[1].id
+    assert {link.member_id for link in models.AccountMemberLink.query.all()} == {
+        member.id for member in members
+    }
+
+
+def test_auto_quote_intake_rolls_back_when_insurer_is_invalid(client, db, test_user):
+    response = client.post(
+        "/api/prospects/import-auto-quote",
+        headers=headers_for(test_user),
+        json=_auto_quote_intake_payload(insurance_company_id=999999),
+    )
+
+    assert response.status_code == 422, response.get_json()
+    assert db.session.query(models.Account).count() == 0
+    assert db.session.query(models.AccountMember).count() == 0
+    assert db.session.query(models.PolicyTerm).count() == 0
+    assert db.session.query(models.AutoPolicy).count() == 0
+
+
+def test_auto_quote_intake_rejects_account_that_is_no_longer_available(
+    client, db, test_user,
+):
+    response = client.post(
+        "/api/prospects/import-auto-quote",
+        headers=headers_for(test_user),
+        json=_auto_quote_intake_payload(
+            existing_customer_code="999999",
+            account_name=None,
+        ),
+    )
+
+    assert response.status_code == 404, response.get_json()
+    assert db.session.query(models.Account).count() == 0
+    assert db.session.query(models.AccountMember).count() == 0
+    assert db.session.query(models.PolicyTerm).count() == 0

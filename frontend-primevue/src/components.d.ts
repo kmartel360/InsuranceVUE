@@ -77,7 +77,6 @@ declare module 'vue' {
     ProgressSpinner: typeof import('primevue/progressspinner')['default']
     PropertyLocationsSection: typeof import('./components/wizard/PropertyLocationsSection.vue')['default']
     ProspectEmailDialog: typeof import('./components/prospects/ProspectEmailDialog.vue')['default']
-    ProspectPdfImportDialog: typeof import('./components/prospects/ProspectPdfImportDialog.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SendEmailDialog: typeof import('./components/client/SendEmailDialog.vue')['default']

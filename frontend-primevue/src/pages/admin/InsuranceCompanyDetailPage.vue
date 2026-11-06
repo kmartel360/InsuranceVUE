@@ -48,6 +48,9 @@
           <Tab v-if="isAdmin" value="short-rate">
             <i class="pi pi-table mr-2" />Short Rate Tables
           </Tab>
+          <Tab v-if="isAdmin" value="auto-offerings">
+            <i class="pi pi-car mr-2" />Auto Offerings
+          </Tab>
         </TabList>
 
         <TabPanels>
@@ -361,6 +364,13 @@
               <ShortRateTablesPanel :insuranceCompanyId="companyId" :lobOptions="lobOptions" />
             </div>
           </TabPanel>
+
+          <!-- ─── Auto Offerings Prototype Tab ──────────────────────────── -->
+          <TabPanel v-if="isAdmin" value="auto-offerings">
+            <div class="mt-4">
+              <AutoCarrierOfferingMatrixPanel :company-id="companyId" />
+            </div>
+          </TabPanel>
         </TabPanels>
       </Tabs>
     </template>
@@ -652,6 +662,7 @@ import {
 import PhoneEmailEditor from "@/components/ui/PhoneEmailEditor.vue";
 import { useAuthStore } from "@/stores/auth";
 import ShortRateTablesPanel from "@/components/insurance/ShortRateTablesPanel.vue";
+import AutoCarrierOfferingMatrixPanel from "./AutoCarrierOfferingMatrixPanel.vue";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
 import { fmtDateShort } from "@/utils/datetime";

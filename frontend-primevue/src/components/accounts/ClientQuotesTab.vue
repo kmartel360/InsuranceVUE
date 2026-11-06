@@ -69,6 +69,16 @@ function openNewRewriteQuote() {
   });
 }
 
+function openNewPolicyQuote(lineOfBusinessId: number) {
+  showNewQuoteDialog.value = false;
+  tabStore.pendingNewTab = true;
+  router.push({
+    name: "policy-quote-new",
+    params: { customerCode: props.customerCode, lineOfBusinessId },
+    query: { returnTo: router.currentRoute.value.fullPath },
+  });
+}
+
 function openEditRewriteQuote(quote: PolicyRewriteQuote) {
   tabStore.pendingNewTab = true;
   router.push({
@@ -139,6 +149,7 @@ onActivated(() => {
     return;
   }
   void loadRewriteQuotes();
+  emit("reload");
 });
 
 function onCoverageV2(q: Policy) {
@@ -559,8 +570,7 @@ async function onDeleteQuote() {
       v-if="client"
       v-model="showNewQuoteDialog"
       :client="client"
-      v-bind="accountMembers ? { members: accountMembers } : {}"
-      @success="emit('reload')"
+      @select-lob="openNewPolicyQuote"
     />
     <EditQuoteDialog
       v-if="editingQuote"

@@ -72,10 +72,30 @@ const router = createRouter({
           meta: { title: "Prospects", icon: "pi-user-plus" },
         },
         {
+          path: "prospects/import-auto-quote",
+          name: "prospect-auto-quote-intake",
+          component: () => import("@/pages/prospects/ProspectAutoQuoteIntakePage.vue"),
+          meta: { title: "Import Auto Quote", icon: "pi-file-import" },
+        },
+        {
           path: "accounts/:id",
           name: "account-detail",
           component: () => import("@/pages/accounts/AccountDetailPage.vue"),
           meta: { title: "Account Detail", icon: "pi-user" },
+        },
+        {
+          path: "accounts/:customerCode/quotes/new/:lineOfBusinessId",
+          name: "policy-quote-new",
+          component: () => import("@/pages/accounts/NewPolicyQuotePage.vue"),
+          props: true,
+          meta: { title: "New Quote", icon: "pi-file-edit" },
+        },
+        {
+          path: "accounts/:customerCode/quotes/new/:lineOfBusinessId",
+          name: "policy-quote-new",
+          component: () => import("@/pages/accounts/NewPolicyQuotePage.vue"),
+          props: true,
+          meta: { title: "New Quote", icon: "pi-file-edit" },
         },
         {
           path: "contacts",

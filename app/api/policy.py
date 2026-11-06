@@ -20,7 +20,7 @@ from models import UserCommissionAgreement
 from . import api_bp
 from .schemas import (
     PolicyCreateSchema, PolicyListSchema, PolicySchema, PolicyUpdateSchema, PolicyActionSchema,
-    PolicyInsuredReplacementSchema,
+    PolicyInsuredReplacementSchema, ProspectAutoQuoteIntakeSchema,
 )
 from .utils import apply_policy_visibility, policy_in_scope, account_in_scope, scoped_to
 from marshmallow import ValidationError
@@ -39,6 +39,7 @@ policy_schema = PolicySchema()
 policy_create_schema = PolicyCreateSchema()
 policy_action_schema = PolicyActionSchema()
 logger = logging.getLogger(__name__)
+prospect_auto_quote_intake_schema = ProspectAutoQuoteIntakeSchema()
 
 
 def _resolve_policy_user_context():
@@ -409,6 +410,276 @@ def import_quote(customer_code):
             'premium': payload.get('premium'),
         },
     })
+
+
+@api_bp.route('/prospects/import-auto-quote', methods=['POST'])
+def create_prospect_from_auto_quote():
+    """Atomically create/link a prospect's members and import an Auto quote."""
+    from app.auth import get_current_user
+    from app.services.account_service import assign_creation_ownership
+    from app.services import member_service
+    from app.services.auto_policy.state_service import AutoPolicyStateService
+    from app.utils.audit import create_audit_log
+
+    try:
+        data = prospect_auto_quote_intake_schema.load(request.get_json(silent=True) or {})
+    except ValidationError as err:
+        return jsonify({
+            'success': False, 'error': 'Validation failed',
+            'message': 'Review the account, member, and quote details.',
+            'details': err.messages,
+        }), 422
+
+    extracted = data['extracted']
+    if not isinstance(extracted.get('vehicles'), list) or not isinstance(extracted.get('drivers'), list):
+        return jsonify({
+            'success': False, 'error': 'Invalid Auto quote data',
+            'message': 'The parsed quote must include vehicle and driver lists.',
+        }), 422
+    if len(extracted['drivers']) != len(data['driver_member_keys']):
+        return jsonify({
+            'success': False, 'error': 'Member resolution incomplete',
+            'message': 'Resolve every imported driver to a member before saving.',
+        }), 422
+
+    try:
+        if data['existing_customer_code']:
+            client = models.Account.query.filter_by(
+                customer_code=data['existing_customer_code']
+            ).with_for_update().one_or_none()
+            if not client or not account_in_scope(get_current_user(), client):
+                db.session.rollback()
+                return jsonify({
+                    'success': False, 'error': 'Account not found',
+                    'message': 'The selected account is no longer available.',
+                }), 404
+        else:
+            client = models.Account(
+                customer_code=models.Account.generate_customer_code(),
+                customer_type='personal',
+                name=data['account_name'].strip(),
+                phones=[],
+                emails=[],
+                is_prospect=True,
+                lifecycle_status='new',
+                prospect_stage='new',
+                source='other',
+            )
+            assign_creation_ownership(client, get_current_user())
+            db.session.add(client)
+            db.session.flush()
+            create_audit_log(
+                db, operation='create', entity_type='account',
+                entity_id=client.customer_code,
+                changes={'ownership': {
+                    'branch_id': client.branch_id,
+                    'brokerage_id': client.brokerage_id,
+                    'writing_user_id': client.writing_user_id,
+                }},
+                note='Created through Auto quote PDF intake.',
+            )
+
+        member_commands = {member['key']: member for member in data['members']}
+        resolved_members = {}
+        named_insured_key = data['named_insured_key']
+        for key, command in member_commands.items():
+            member_type = 'insured' if key == named_insured_key else 'contact'
+            link_command = {
+                'member_type': member_type,
+                'relationship': command.get('relationship'),
+                'is_primary': key == named_insured_key,
+            }
+            if command.get('member_id') is not None:
+                link_command['member_id'] = command['member_id']
+            else:
+                link_command.update({
+                    field: command.get(field)
+                    for field in ('first_name', 'last_name', 'dob')
+                    if command.get(field) is not None
+                })
+
+            member, link = member_service.create_link(
+                client.customer_code, link_command, client.version,
+            )
+            if link is None and key == named_insured_key:
+                active_link = models.AccountMemberLink.query.filter_by(
+                    customer_code=client.customer_code,
+                    member_id=member.id,
+                    end_date=None,
+                ).one()
+                if active_link.member_type != 'insured' or not active_link.is_primary:
+                    member_service.update_profile(
+                        member.id,
+                        {},
+                        customer_code=client.customer_code,
+                        link_payload={'member_type': 'insured', 'is_primary': True},
+                        member_version=member.version,
+                        account_version=client.version,
+                    )
+            resolved_members[key] = member
+
+        start_date = (
+            data['start_date']
+            or _parse_iso_date(extracted.get('effective_date'))
+            or date.today()
+        )
+        try:
+            default_expiry_date = start_date.replace(year=start_date.year + 1)
+        except ValueError:
+            default_expiry_date = start_date.replace(year=start_date.year + 1, day=28)
+        expiry_date = (
+            data['expiry_date']
+            or _parse_iso_date(extracted.get('expiry_date'))
+            or default_expiry_date
+        )
+        if expiry_date <= start_date:
+            raise ValidationError({
+                'expiry_date': ['Expiry must be after the effective date.']
+            })
+
+        quote_extracted = {
+            **extracted,
+            'effective_date': start_date.isoformat(),
+            'expiry_date': expiry_date.isoformat(),
+            'carrier': data.get('insurer_name') or extracted.get('carrier'),
+            'premium': (
+                float(data['premium'])
+                if data.get('premium') is not None
+                else extracted.get('premium')
+            ),
+        }
+        normalized_extracted = {
+            **quote_extracted,
+            'auto_quote_preview': quote_extracted,
+        }
+        policy_number = _build_policy_number(client.customer_code, 'auto')
+        quote_payload = build_quote_policy_payload(
+            extracted=normalized_extracted,
+            quote_type='auto',
+            customer_code=client.customer_code,
+            policy_number=policy_number,
+            start_date=start_date.isoformat(),
+            expiry_date=expiry_date.isoformat(),
+        )
+        company = (
+            models.InsuranceCompany.query.filter_by(id=data['insurance_company_id']).one_or_none()
+            if data.get('insurance_company_id') is not None
+            else _resolve_quote_insurance_company(quote_extracted.get('carrier'))
+        )
+        if data.get('insurance_company_id') is not None and company is None:
+            raise ValidationError({
+                'insurance_company_id': ['The selected insurer no longer exists.']
+            })
+
+        line_of_business = (
+            models.LineOfBusiness.query.filter_by(id=data['line_of_business_id']).one_or_none()
+            if data.get('line_of_business_id') is not None
+            else _resolve_quote_line_of_business('auto')
+        )
+        if line_of_business and line_of_business.coverage_type != 'auto':
+            raise ValidationError({
+                'line_of_business_id': ['Select an Auto line of business.']
+            })
+
+        branch_id, writing_user_id = _resolve_policy_user_context()
+        policy = models.PolicyTerm(
+            client_customer_code=client.customer_code,
+            policy_number=policy_number,
+            premium=quote_payload.get('premium'),
+            latest_premium=quote_payload.get('premium'),
+            policy_status='pending',
+            issued_at=None,
+            branch_id=branch_id,
+            writing_user_id=writing_user_id,
+            line_of_business_id=line_of_business.id if line_of_business else None,
+            insurance_company_id=company.id if company else None,
+            start_date=start_date,
+            expiry_date=expiry_date,
+        )
+        models.Policy.create_for_new_term(policy)
+        named_insured = resolved_members[named_insured_key]
+        db.session.add(models.PolicyInsured(
+            policy_id=policy.id,
+            member_id=named_insured.id,
+            role='named_insured',
+        ))
+
+        auto_policy = models.AutoPolicy(
+            policy_number=policy.policy_number,
+            insured_name=client.name,
+            insurer_name=quote_extracted.get('carrier'),
+            insurance_company_id=policy.insurance_company_id,
+            start_date=policy.start_date,
+            expiry_date=policy.expiry_date,
+            premium=policy.premium,
+            client_customer_code=client.customer_code,
+            linked_policy_id=policy.id,
+            policy_status='quote',
+            branch_id=branch_id,
+        )
+        db.session.add(auto_policy)
+        db.session.flush()
+        policy.auto_policy_id = auto_policy.id
+
+        after_state = map_auto_extracted_to_assets(normalized_extracted)
+        for driver, member_key in zip(after_state['drivers'], data['driver_member_keys']):
+            driver['member_id'] = resolved_members[member_key].id
+        AutoPolicyStateService.apply_state(
+            auto_policy.id, after_state, effective_date=start_date,
+        )
+        create_audit_log(
+            db, operation='create', entity_type='policy_term',
+            entity_id=policy.id,
+            changes={
+                'quote_type': 'auto',
+                'policy_number': policy.policy_number,
+                'customer_code': client.customer_code,
+                'auto_policy_id': auto_policy.id,
+            },
+            note='Auto quote created from PDF with Account and Member resolution.',
+        )
+        db.session.commit()
+    except ValidationError as err:
+        db.session.rollback()
+        return jsonify({
+            'success': False, 'error': 'Validation failed',
+            'message': 'The prospect and Auto quote were not saved.',
+            'details': err.messages,
+        }), 422
+    except ValueError as err:
+        db.session.rollback()
+        return jsonify({
+            'success': False, 'error': 'Invalid Auto quote data',
+            'message': str(err),
+        }), 422
+    except IntegrityError:
+        db.session.rollback()
+        logger.exception('Atomic prospect Auto quote creation failed on a database constraint')
+        return jsonify({
+            'success': False, 'error': 'Quote creation conflict',
+            'message': 'The prospect, member links, and Auto quote were not saved. Retry the import.',
+        }), 409
+
+    try:
+        DocumentService.create_policy_directory(
+            client_customer_code=client.customer_code,
+            client_name=client.name or client.customer_code,
+            policy_number=policy.policy_number,
+        )
+    except Exception as exc:
+        logger.warning('Could not create policy directory for imported quote %s: %s', policy.id, exc)
+
+    return jsonify({
+        'success': True,
+        'data': {
+            'customer_code': client.customer_code,
+            'account_name': client.name,
+            'policy': policy_schema.dump(policy),
+            'auto_policy_id': auto_policy.id,
+            'quote_type': 'auto',
+            'premium': float(policy.premium) if policy.premium is not None else None,
+        },
+    }), 201
 
 
 @api_bp.route('/policies', methods=['GET'])

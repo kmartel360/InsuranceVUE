@@ -14,7 +14,7 @@
           icon="pi pi-file-import"
           severity="secondary"
           outlined
-          @click="showPdfImport = true"
+          @click="router.push({ name: 'prospect-auto-quote-intake' })"
         />
         <Button label="New Prospect" icon="pi pi-plus" @click="showNewProspectDialog = true" />
       </div>
@@ -100,140 +100,140 @@
 
           <!-- Table -->
           <DataTable v-else :value="prospects" size="small" row-hover striped-rows>
-      <!-- Name -->
-      <Column header="Name">
-        <template #body="{ data }: { data: Prospect }">
-          <RouterLink
-            :to="`/accounts/${data.customer_code}`"
-            class="text-sm font-semibold text-primary hover:underline"
-          >
-            {{ data.display_name }}
-          </RouterLink>
-          <div class="text-xs text-surface-500 mt-0.5">
-            {{ data.customer_type === "commercial" ? "Commercial" : "Personal" }}
-          </div>
-        </template>
-      </Column>
+            <!-- Name -->
+            <Column header="Name">
+              <template #body="{ data }: { data: Prospect }">
+                <RouterLink
+                  :to="`/accounts/${data.customer_code}`"
+                  class="text-sm font-semibold text-primary hover:underline"
+                >
+                  {{ data.display_name }}
+                </RouterLink>
+                <div class="text-xs text-surface-500 mt-0.5">
+                  {{ data.customer_type === "commercial" ? "Commercial" : "Personal" }}
+                </div>
+              </template>
+            </Column>
 
-      <!-- Contact -->
-      <Column header="Contact">
-        <template #body="{ data }: { data: Prospect }">
-          <div class="text-sm text-surface-700">
-            {{ primaryEmail(data) || primaryPhone(data) || "—" }}
-          </div>
-        </template>
-      </Column>
+            <!-- Contact -->
+            <Column header="Contact">
+              <template #body="{ data }: { data: Prospect }">
+                <div class="text-sm text-surface-700">
+                  {{ primaryEmail(data) || primaryPhone(data) || "—" }}
+                </div>
+              </template>
+            </Column>
 
-      <!-- Source -->
-      <Column header="Source">
-        <template #body="{ data }: { data: Prospect }">
-          <span class="text-sm text-surface-500">{{ sourceLabel(data.source) }}</span>
-        </template>
-      </Column>
+            <!-- Source -->
+            <Column header="Source">
+              <template #body="{ data }: { data: Prospect }">
+                <span class="text-sm text-surface-500">{{ sourceLabel(data.source) }}</span>
+              </template>
+            </Column>
 
-      <!-- Status -->
-      <Column header="Status">
-        <template #body="{ data }: { data: Prospect }">
-          <Tag :severity="statusSeverity(data.status)" :value="statusLabel(data.status)" />
-        </template>
-      </Column>
+            <!-- Status -->
+            <Column header="Status">
+              <template #body="{ data }: { data: Prospect }">
+                <Tag :severity="statusSeverity(data.status)" :value="statusLabel(data.status)" />
+              </template>
+            </Column>
 
-      <!-- Assigned to -->
-      <Column header="Assigned To">
-        <template #body="{ data }: { data: Prospect }">
-          <span class="text-sm text-surface-700">{{ data.assigned_user_name || "—" }}</span>
-        </template>
-      </Column>
+            <!-- Assigned to -->
+            <Column header="Assigned To">
+              <template #body="{ data }: { data: Prospect }">
+                <span class="text-sm text-surface-700">{{ data.assigned_user_name || "—" }}</span>
+              </template>
+            </Column>
 
-      <!-- LOBs / Quotes -->
-      <Column header="Quotes" style="width: 130px">
-        <template #body="{ data }: { data: Prospect }">
-          <div v-if="data.quotes && data.quotes.length" class="flex flex-wrap gap-1">
-            <span
-              v-for="q in data.quotes"
-              :key="q.id"
-              class="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-surface-100 text-surface-600"
-              >{{ q.line_of_business ?? "—" }}</span
-            >
-          </div>
-          <span v-else class="text-surface-300">—</span>
-        </template>
-      </Column>
+            <!-- LOBs / Quotes -->
+            <Column header="Quotes" style="width: 130px">
+              <template #body="{ data }: { data: Prospect }">
+                <div v-if="data.quotes && data.quotes.length" class="flex flex-wrap gap-1">
+                  <span
+                    v-for="q in data.quotes"
+                    :key="q.id"
+                    class="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-surface-100 text-surface-600"
+                    >{{ q.line_of_business ?? "—" }}</span
+                  >
+                </div>
+                <span v-else class="text-surface-300">—</span>
+              </template>
+            </Column>
 
-      <!-- Earliest X-date -->
-      <Column header="X-Date" style="width: 120px">
-        <template #body="{ data }: { data: Prospect }">
-          <template v-if="earliestXDate(data)">
-            <span
-              class="text-sm"
-              :class="
-                daysUntilXDate(data) !== null && daysUntilXDate(data)! <= 30
-                  ? 'text-orange-600 font-semibold'
-                  : 'text-surface-700'
-              "
-              >{{ earliestXDate(data) }}</span
-            >
-            <div v-if="daysUntilXDate(data) !== null" class="text-[10px] text-surface-400">
-              {{ daysUntilXDate(data) }}d remaining
-            </div>
-          </template>
-          <span v-else class="text-surface-300">—</span>
-        </template>
-      </Column>
+            <!-- Earliest X-date -->
+            <Column header="X-Date" style="width: 120px">
+              <template #body="{ data }: { data: Prospect }">
+                <template v-if="earliestXDate(data)">
+                  <span
+                    class="text-sm"
+                    :class="
+                      daysUntilXDate(data) !== null && daysUntilXDate(data)! <= 30
+                        ? 'text-orange-600 font-semibold'
+                        : 'text-surface-700'
+                    "
+                    >{{ earliestXDate(data) }}</span
+                  >
+                  <div v-if="daysUntilXDate(data) !== null" class="text-[10px] text-surface-400">
+                    {{ daysUntilXDate(data) }}d remaining
+                  </div>
+                </template>
+                <span v-else class="text-surface-300">—</span>
+              </template>
+            </Column>
 
-      <!-- Follow-up -->
-      <Column header="Follow-up">
-        <template #body="{ data }: { data: Prospect }">
-          <span
-            v-if="data.follow_up_date"
-            class="text-sm"
-            :class="
-              isPast(data.follow_up_date) && data.status !== 'won' && data.status !== 'lost'
-                ? 'text-red-600 font-semibold'
-                : 'text-surface-700'
-            "
-          >
-            {{ formatDate(data.follow_up_date) }}
-          </span>
-          <span v-else class="text-surface-300">—</span>
-        </template>
-      </Column>
+            <!-- Follow-up -->
+            <Column header="Follow-up">
+              <template #body="{ data }: { data: Prospect }">
+                <span
+                  v-if="data.follow_up_date"
+                  class="text-sm"
+                  :class="
+                    isPast(data.follow_up_date) && data.status !== 'won' && data.status !== 'lost'
+                      ? 'text-red-600 font-semibold'
+                      : 'text-surface-700'
+                  "
+                >
+                  {{ formatDate(data.follow_up_date) }}
+                </span>
+                <span v-else class="text-surface-300">—</span>
+              </template>
+            </Column>
 
-      <!-- Actions -->
-      <Column header="" style="width: 100px">
-        <template #body="{ data }: { data: Prospect }">
-          <div class="flex items-center gap-1">
-            <Button
-              icon="pi pi-pencil"
-              text
-              rounded
-              size="small"
-              v-tooltip.top="'View / Edit'"
-              @click="router.push(`/accounts/${data.customer_code}`)"
-            />
-            <Button
-              v-if="data.status !== 'won' && data.status !== 'lost'"
-              icon="pi pi-arrow-right-arrow-left"
-              text
-              rounded
-              size="small"
-              severity="success"
-              v-tooltip.top="'Convert to client'"
-              @click="confirmConvert(data)"
-            />
-            <Button
-              icon="pi pi-trash"
-              text
-              rounded
-              size="small"
-              severity="danger"
-              v-tooltip.top="'Delete'"
-              @click="confirmDelete(data)"
-            />
-          </div>
-        </template>
-      </Column>
-    </DataTable>
+            <!-- Actions -->
+            <Column header="" style="width: 100px">
+              <template #body="{ data }: { data: Prospect }">
+                <div class="flex items-center gap-1">
+                  <Button
+                    icon="pi pi-pencil"
+                    text
+                    rounded
+                    size="small"
+                    v-tooltip.top="'View / Edit'"
+                    @click="router.push(`/accounts/${data.customer_code}`)"
+                  />
+                  <Button
+                    v-if="data.status !== 'won' && data.status !== 'lost'"
+                    icon="pi pi-arrow-right-arrow-left"
+                    text
+                    rounded
+                    size="small"
+                    severity="success"
+                    v-tooltip.top="'Convert to client'"
+                    @click="confirmConvert(data)"
+                  />
+                  <Button
+                    icon="pi pi-trash"
+                    text
+                    rounded
+                    size="small"
+                    severity="danger"
+                    v-tooltip.top="'Delete'"
+                    @click="confirmDelete(data)"
+                  />
+                </div>
+              </template>
+            </Column>
+          </DataTable>
         </TabPanel>
 
         <TabPanel value="x-dates">
@@ -267,8 +267,6 @@
       </template>
     </Dialog>
 
-    <ProspectPdfImportDialog v-model="showPdfImport" @hide="loadProspects" />
-
     <ClientFormDialog
       v-model="showNewProspectDialog"
       :initial-data="null"
@@ -295,7 +293,6 @@ import TabList from "primevue/tablist";
 import Tab from "primevue/tab";
 import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
-import ProspectPdfImportDialog from "@/components/prospects/ProspectPdfImportDialog.vue";
 import XDatesTab from "@/components/prospects/XDatesTab.vue";
 import ClientFormDialog from "@/components/accounts/ClientFormDialog.vue";
 import type { Client } from "@/services/clientsApi";
@@ -319,7 +316,6 @@ const prospects = ref<Prospect[]>([]);
 const search = ref("");
 const filterSource = ref<ProspectSource | null>(null);
 const activeStatus = ref<ProspectStatus | null>(null);
-const showPdfImport = ref(false);
 const showNewProspectDialog = ref(false);
 const activeTab = ref<"prospects" | "x-dates">(route.query.tab === "x-dates" ? "x-dates" : "prospects");
 

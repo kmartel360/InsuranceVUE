@@ -158,8 +158,9 @@ describe("catalogue-aware coverage grid", () => {
     expect(emitted().find((row) => row.coverage_code === "opcf_44")!.limit_amount).toBe(1000000);
   });
 
-  it("follows liability only when that basis was explicitly recorded", async () => {
+  it("follows liability by default without a user-facing follow-limit checkbox", async () => {
     open();
+    expect(wrapper.text()).not.toContain("Follow liability limit");
     wrapper
       .findAllComponents(Select)
       .find((select) => select.props("modelValue") === 2000000)!

@@ -129,7 +129,7 @@
           Vehicles
           <span class="ml-1 text-xs text-surface-400">({{ policy.vehicles?.length ?? 0 }})</span>
         </Tab>
-        <Tab v-if="!locked" value="coverages">Coverages</Tab>
+        <Tab v-if="!locked && policy.policy_status !== 'quote'" value="coverages">Coverages</Tab>
       </TabList>
 
       <TabPanels>
@@ -478,8 +478,8 @@
             </Column>
 
             <template #expansion="{ data }">
-              <!-- Locked (issued) policies: legacy combined Vehicle + Coverage layout -->
-              <div v-if="locked" class="px-4 py-4 bg-surface-50 sm:px-6 sm:py-5">
+              <!-- Issued policies and quotes use the same combined vehicle + coverage view. -->
+              <div v-if="locked || policy.policy_status === 'quote'" class="px-4 py-4 bg-surface-50 sm:px-6 sm:py-5">
                 <div class="grid gap-6 xl:grid-cols-2">
                   <!-- LEFT: Vehicle Details + Commercial Details + Lienholder -->
                   <div class="flex flex-col gap-5">
@@ -819,7 +819,7 @@
                 </div>
               </div>
 
-              <!-- Quotes (not yet issued): vehicle-only view — see the Coverages tab for coverage details -->
+              <!-- Other unlocked legacy states retain the vehicle-only fallback. -->
               <div v-else class="px-4 py-4 bg-surface-50 sm:px-6 sm:py-5">
                 <div class="flex flex-col gap-5">
                   <div>
@@ -980,8 +980,8 @@
           </DataTable>
         </TabPanel>
 
-        <!-- Coverages (quotes only — issued policies show coverages merged into the Vehicles tab) -->
-        <TabPanel v-if="!locked" value="coverages" class="pt-4">
+        <!-- Legacy coverage summary for unlocked non-quote states. -->
+        <TabPanel v-if="!locked && policy.policy_status !== 'quote'" value="coverages" class="pt-4">
           <div v-if="!policy.vehicles?.length" class="text-center py-10 text-surface-400 text-sm">
             No vehicles on this policy.
           </div>

@@ -1,5 +1,6 @@
 import { api } from "@/services/api";
 import type { Policy } from "@/services/accountsApi";
+import type { AppliedQuoteResult } from "@/services/autoPolicyApi";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -90,6 +91,39 @@ export interface ProspectInput {
   assigned_user_id?: number | null;
 }
 
+export interface ProspectAutoQuoteMemberCommand {
+  key: string;
+  member_id?: number;
+  first_name?: string;
+  last_name?: string;
+  dob?: string | null;
+  relationship?: string | null;
+}
+
+export interface ProspectAutoQuoteIntakePayload {
+  existing_customer_code?: string | null;
+  account_name?: string | null;
+  members: ProspectAutoQuoteMemberCommand[];
+  named_insured_key: string;
+  driver_member_keys: string[];
+  extracted: AppliedQuoteResult;
+  start_date?: string | null;
+  expiry_date?: string | null;
+  premium?: number | null;
+  insurer_name?: string | null;
+  insurance_company_id?: number | null;
+  line_of_business_id?: number | null;
+}
+
+export interface ProspectAutoQuoteIntakeResult {
+  customer_code: string;
+  account_name: string;
+  policy: Policy;
+  auto_policy_id: number;
+  quote_type: "auto";
+  premium: number | null;
+}
+
 export interface ProspectsListResponse {
   success: boolean;
   data: Prospect[];
@@ -104,6 +138,15 @@ export interface ProspectsListResponse {
 // ─── API ──────────────────────────────────────────────────────────────────────
 
 export const prospectsApi = {
+  importAutoQuote(payload: ProspectAutoQuoteIntakePayload): Promise<ProspectAutoQuoteIntakeResult> {
+    return api
+      .post<{ success: boolean; data: ProspectAutoQuoteIntakeResult }>(
+        "/prospects/import-auto-quote",
+        payload,
+      )
+      .then((r) => r.data.data);
+  },
+
   list(
     params: {
       status?: ProspectStatus;

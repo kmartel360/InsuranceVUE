@@ -569,6 +569,7 @@ claims calculator.
 | `PUT` | `/policies/<id>/insureds` | Replace named insured list |
 | `POST` | `/accounts/<code>/quotes/import-pdf` | Extract quote from PDF |
 | `POST` | `/accounts/<code>/quotes/import` | Create policy from extracted quote |
+| `POST` | `/prospects/import-auto-quote` | Atomically create a prospect's Auto quote, Member links, and Auto policy state |
 
 ### Policy event endpoints
 

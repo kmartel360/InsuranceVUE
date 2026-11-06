@@ -475,9 +475,28 @@ export interface ImportedQuotePreview {
   mapped_detail?: Record<string, unknown>;
 }
 
+export interface AccountSearchResult {
+  customer_code: string;
+  customer_type: string | null;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  city: string | null;
+  province: string | null;
+  matching_policy: string | null;
+}
+
 // ─── API ──────────────────────────────────────────────────────────────────────
 
 export const accountsApi = {
+  search(query: string, limit = 10): Promise<AccountSearchResult[]> {
+    return api
+      .get<AccountSearchResult[]>("/accounts/search", {
+        params: { q: query, limit },
+      })
+      .then((r) => r.data);
+  },
+
   mergePreview(targetCode: string, sourceCode: string): Promise<AccountMergePreview> {
     return api
       .post<{ preview: AccountMergePreview }>(`/accounts/${targetCode}/merge/${sourceCode}`, {

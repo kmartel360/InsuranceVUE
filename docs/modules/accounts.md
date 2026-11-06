@@ -48,6 +48,7 @@ Related models: `Policy`, `AccountMemberLink`, `Document`, `ClientActivity`, `Co
 | `GET` | `/accounts/<code>/financials` | Premium/commission roll-up totals |
 | `POST` | `/accounts/<code>/quotes/import-pdf` | Extract quote data from uploaded PDF |
 | `POST` | `/accounts/<code>/quotes/import` | Create policy from extracted quote data |
+| `POST` | `/prospects/import-auto-quote` | Atomically create/link an Auto quote's prospect, Members, and policy records |
 
 **Schema:** `AccountSchema` in `app/api/schemas.py`
 
@@ -115,6 +116,10 @@ components/accounts/
   MemberLinkEditDialog.vue    — edit member↔account link (role, type)
   clientFormPayload.ts        — shared form-to-payload transformer
 
+pages/prospects/
+  ProspectsPage.vue                 — prospect pipeline and Auto PDF import entry point
+  ProspectAutoQuoteIntakePage.vue   — account and Member resolution for Auto quote PDFs
+
 services/
   accountsApi.ts  — all types (Account, Policy, PolicyEvent, PolicyInsured,
                     AccountMember, and all member types) + account API functions
@@ -134,6 +139,16 @@ Reusing an existing customer code returns 409 and does not create additional
 Members. This avoids the previous follow-up request sequence that could leave a
 partially-created Account (DR-19); it is conflict-safe, but does not yet support
 durable idempotency keys that replay the original success response.
+
+**Auto quote PDF intake:** The Prospects page's Import PDF action opens the
+Auto-only intake. It parses the PDF with `POST /auto-policy/parse-quote`, searches
+for an existing Account, and requires an explicit existing-or-new Member choice
+for the named insured and each driver. Saving calls
+`POST /prospects/import-auto-quote`; when no Account is selected it creates a
+personal prospect, then writes Member links, the unissued PolicyTerm, AutoPolicy
+state, named-insured association, and audit records in one database transaction.
+Validation or database failure rolls back the complete database operation.
+Home quote intake is not part of this flow.
 
 **Member-derived fields:** Shared profile commands refresh every actively linked
 Account, not only the initiating Account. See the

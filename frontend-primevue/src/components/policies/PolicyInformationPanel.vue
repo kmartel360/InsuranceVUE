@@ -265,7 +265,12 @@
     </div>
 
     <div v-if="!readonly">
-      <Button label="Save" icon="pi pi-check" :loading="saving" @click="save" />
+      <Button
+        :label="saveLabel ?? 'Save'"
+        icon="pi pi-check"
+        :loading="saving || saveLoading"
+        @click="save"
+      />
     </div>
     <slot />
   </div>
@@ -296,6 +301,8 @@ const props = withDefaults(
     modelValue?: PolicyInformationDraft;
     companyChoices?: { id: number; name: string }[];
     hideBilling?: boolean;
+    saveLabel?: string;
+    saveLoading?: boolean;
   }>(),
   { readonly: false },
 );

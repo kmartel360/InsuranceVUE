@@ -374,19 +374,14 @@ function onEditEvent(ev: PolicyEvent) {
   showEditEventDialog.value = true;
 }
 
-function onNewPolicySuccess() {
+function openNewPolicyQuote(lineOfBusinessId: number) {
   showNewPolicyDialog.value = false;
-  toast.add({
-    severity: "success",
-    summary: "Quote Saved",
-    detail: "New policy quote created. Issue it when ready.",
-    life: 4000,
+  tabStore.pendingNewTab = true;
+  router.push({
+    name: "policy-quote-new",
+    params: { customerCode: props.customerCode, lineOfBusinessId },
+    query: { returnTo: `/accounts/${encodeURIComponent(props.customerCode)}?tab=quotes` },
   });
-  emit("reload");
-}
-
-function onNewPolicyError(msg: string) {
-  toast.add({ severity: "error", summary: "Error", detail: msg, life: 5000 });
 }
 
 function onActionSuccess() {
@@ -1019,9 +1014,7 @@ defineExpose({ openNewPolicy, openShortRate });
       v-if="client"
       v-model="showNewPolicyDialog"
       :client="client"
-      :members="accountMembers"
-      @success="onNewPolicySuccess"
-      @error="onNewPolicyError"
+      @select-lob="openNewPolicyQuote"
     />
     <PolicyActionDialog
       v-model="showActionDialog"
