@@ -11,10 +11,15 @@ import type {
 } from "@/services/policyRewriteApi";
 import routes from "../router";
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), push: vi.fn(), title: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  get: vi.fn(),
+  push: vi.fn(),
+  title: vi.fn(),
+  finalize: vi.fn(),
+}));
 vi.mock("@/services/policyRewriteApi", async (original) => ({
   ...(await original<typeof import("@/services/policyRewriteApi")>()),
-  policyRewriteApi: { getAutoRevisions: mocks.get },
+  policyRewriteApi: { getAutoRevisions: mocks.get, finalizeAutoFinancials: mocks.finalize },
 }));
 vi.mock("@/stores/tabs", () => ({ useTabStore: () => ({ setTitle: mocks.title }) }));
 vi.mock("vue-router", () => ({
@@ -183,9 +188,9 @@ describe("Rewrite saved contract detail", () => {
       "unknown, not zero",
     ])
       expect(wrapper.text()).toContain(text);
-    expect(wrapper.findAll("input").filter((input) => !input.attributes("readonly"))).toHaveLength(
-      0,
-    );
+    expect(
+      wrapper.findAll("input:not([type=month])").filter((input) => !input.attributes("readonly")),
+    ).toHaveLength(0);
     expect(wrapper.text()).not.toContain('{"dependant_care"');
     const businessKm = wrapper.findAll("dt").find((item) => item.text() === "Business kilometres");
     expect(businessKm?.element.nextElementSibling?.textContent?.trim()).toBe("0");
@@ -346,6 +351,113 @@ describe("Rewrite saved contract detail", () => {
     expect(wrapper.text()).not.toContain("Finance pending");
     expect(wrapper.text()).toContain("confirmed");
     expect(wrapper.text()).toContain("2026-12");
+    expect(wrapper.find("form").exists()).toBe(false);
+    expect(wrapper.text()).toContain("Statement month and commission amounts are read-only");
+    expect(mocks.finalize).not.toHaveBeenCalled();
+  });
+
+  it("finalizes with the loaded version without changing the saved revision or fetching live data", async () => {
+    const data = fixture();
+    const transaction = {
+      ...data.transaction!,
+      status: "confirmed" as const,
+      statement_month: "2026-11",
+      gross_commission: 0,
+      brokerage_amount: 0,
+      branch_amount: 0,
+      agent_amount: 0,
+    };
+    mocks.finalize.mockResolvedValue({ quote_id: 9, version: 6, transaction });
+    await open();
+    wrapper.findComponent(Select).vm.$emit("update:modelValue", 11);
+    await flushPromises();
+    const before = structuredClone(data.revisions);
+    const button = wrapper
+      .findAllComponents(Button)
+      .find((item) => item.props("label") === "Finalize financials")!;
+    expect(button.attributes("disabled")).toBeDefined();
+    await wrapper.find("input[type=month]").setValue("2026-11");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+    expect(mocks.finalize).toHaveBeenCalledExactlyOnceWith("123456", 9, {
+      version: 5,
+      statement_month: "2026-11",
+    });
+    expect(wrapper.text()).toContain("Financials finalized. The issued contract is unchanged.");
+    expect(wrapper.text()).not.toContain("Finance pending");
+    expect(wrapper.find("form").exists()).toBe(false);
+    expect(wrapper.findComponent(Select).props("modelValue")).toBe(11);
+    expect(data.revisions).toEqual(before);
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("retains the month after a failure and allows an explicit same-version retry", async () => {
+    mocks.finalize.mockRejectedValue({
+      response: { status: 500, data: { message: "Financial calculation failed." } },
+    });
+    await open();
+    await wrapper.find("input[type=month]").setValue("2026-11");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Financial calculation failed.");
+    expect(wrapper.find<HTMLInputElement>("input[type=month]").element.value).toBe("2026-11");
+    expect(wrapper.find("input[type=month]").attributes("disabled")).toBeUndefined();
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+    expect(mocks.finalize).toHaveBeenCalledTimes(2);
+    expect(mocks.finalize.mock.calls[1][2]).toEqual({ version: 5, statement_month: "2026-11" });
+  });
+
+  it("blocks retries after a conflict until an explicit reload and review", async () => {
+    mocks.finalize.mockRejectedValue({
+      response: {
+        status: 409,
+        data: { message: "The record changed. Reload and review before retrying." },
+      },
+    });
+    await open();
+    await wrapper.find("input[type=month]").setValue("2026-11");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.find("input[type=month]").attributes("disabled")).toBeDefined();
+    expect(wrapper.find<HTMLInputElement>("input[type=month]").element.value).toBe("2026-11");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+    expect(mocks.finalize).toHaveBeenCalledTimes(1);
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+    mocks.get.mockResolvedValue({ ...fixture(), version: 6 });
+    await wrapper
+      .findAllComponents(Button)
+      .find((item) => item.props("label") === "Reload and review")!
+      .trigger("click");
+    await flushPromises();
+    expect(mocks.get).toHaveBeenCalledTimes(2);
+    expect(wrapper.find<HTMLInputElement>("input[type=month]").element.value).toBe("");
+    expect(mocks.finalize).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a missing month without a request", async () => {
+    await open();
+    await wrapper.find("form").trigger("submit");
+    expect(wrapper.text()).toContain("Enter a statement month in YYYY-MM format.");
+    expect(mocks.finalize).not.toHaveBeenCalled();
+  });
+
+  it("prevents duplicate submissions while finalization is in progress", async () => {
+    mocks.finalize.mockReturnValue(new Promise(() => {}));
+    await open();
+    await wrapper.find("input[type=month]").setValue("2026-11");
+    await wrapper.find("form").trigger("submit");
+    await wrapper.find("form").trigger("submit");
+    expect(mocks.finalize).toHaveBeenCalledTimes(1);
+    expect(wrapper.find("input[type=month]").attributes("disabled")).toBeDefined();
+    expect(
+      wrapper
+        .findAllComponents(Button)
+        .find((item) => item.props("label") === "Finalize financials")!
+        .props("loading"),
+    ).toBe(true);
   });
 
   it("provides an explicit empty review state and back navigation", async () => {
@@ -364,6 +476,7 @@ describe("Rewrite saved contract detail", () => {
     await open();
     expect(wrapper.text()).toContain("The issued snapshot is missing");
     expect(wrapper.text()).toContain("The issued financial transaction is missing");
+    expect(wrapper.find("form").exists()).toBe(false);
   });
 
   it("shows a read error and supports explicit retry without an empty policy", async () => {

@@ -54,293 +54,295 @@
           <h4 v-if="compact" class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">
             Driver Details
           </h4>
-          <!-- Identity -->
-          <slot name="member" />
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >First Name *</label
-              >
-              <InputText
-                :model-value="driver.first_name"
-                :readonly="readonlyIdentity"
-                placeholder="Jane"
-                fluid
-                @update:model-value="update('first_name', $event as string)"
-              />
+          <div class="driver-details-fields">
+            <!-- Identity -->
+            <slot name="member" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >First Name *</label
+                >
+                <InputText
+                  :model-value="driver.first_name"
+                  :readonly="readonlyIdentity"
+                  placeholder="Jane"
+                  fluid
+                  @update:model-value="update('first_name', $event as string)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Last Name *</label
+                >
+                <InputText
+                  :model-value="driver.last_name"
+                  :readonly="readonlyIdentity"
+                  placeholder="Doe"
+                  fluid
+                  @update:model-value="update('last_name', $event as string)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Date of Birth</label
+                >
+                <InputText
+                  :model-value="driver.date_of_birth ?? ''"
+                  type="date"
+                  fluid
+                  @update:model-value="update('date_of_birth', $event || null)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Gender</label
+                >
+                <Select
+                  :model-value="driver.gender"
+                  :options="genders ?? GENDERS"
+                  placeholder="Select"
+                  show-clear
+                  fluid
+                  @update:model-value="update('gender', $event)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Marital Status</label
+                >
+                <Select
+                  :model-value="driver.marital_status"
+                  :options="MARITAL_STATUSES"
+                  placeholder="Select"
+                  show-clear
+                  fluid
+                  @update:model-value="update('marital_status', $event)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Relationship</label
+                >
+                <Select
+                  :model-value="driver.relationship"
+                  :options="RELATIONSHIPS"
+                  placeholder="Select"
+                  show-clear
+                  fluid
+                  @update:model-value="update('relationship', $event)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Occupation</label
+                >
+                <InputText
+                  :model-value="driver.occupation ?? ''"
+                  placeholder="e.g. Teacher"
+                  fluid
+                  @update:model-value="update('occupation', $event || null)"
+                />
+              </div>
+              <div class="flex items-center gap-2 pt-5">
+                <Checkbox
+                  :input-id="`retired-${uid}`"
+                  :model-value="driver.retired ?? false"
+                  binary
+                  @update:model-value="update('retired', $event)"
+                />
+                <label :for="`retired-${uid}`" class="text-sm text-surface-700 cursor-pointer"
+                  >Retired</label
+                >
+              </div>
             </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Last Name *</label
-              >
-              <InputText
-                :model-value="driver.last_name"
-                :readonly="readonlyIdentity"
-                placeholder="Doe"
-                fluid
-                @update:model-value="update('last_name', $event as string)"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Date of Birth</label
-              >
-              <InputText
-                :model-value="driver.date_of_birth ?? ''"
-                type="date"
-                fluid
-                @update:model-value="update('date_of_birth', $event || null)"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Gender</label
-              >
-              <Select
-                :model-value="driver.gender"
-                :options="genders ?? GENDERS"
-                placeholder="Select"
-                show-clear
-                fluid
-                @update:model-value="update('gender', $event)"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Marital Status</label
-              >
-              <Select
-                :model-value="driver.marital_status"
-                :options="MARITAL_STATUSES"
-                placeholder="Select"
-                show-clear
-                fluid
-                @update:model-value="update('marital_status', $event)"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Relationship</label
-              >
-              <Select
-                :model-value="driver.relationship"
-                :options="RELATIONSHIPS"
-                placeholder="Select"
-                show-clear
-                fluid
-                @update:model-value="update('relationship', $event)"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Occupation</label
-              >
-              <InputText
-                :model-value="driver.occupation ?? ''"
-                placeholder="e.g. Teacher"
-                fluid
-                @update:model-value="update('occupation', $event || null)"
-              />
-            </div>
-            <div class="flex items-center gap-2 pt-5">
-              <Checkbox
-                :input-id="`retired-${uid}`"
-                :model-value="driver.retired ?? false"
-                binary
-                @update:model-value="update('retired', $event)"
-              />
-              <label :for="`retired-${uid}`" class="text-sm text-surface-700 cursor-pointer"
-                >Retired</label
-              >
-            </div>
-          </div>
 
-          <!-- Licence -->
-          <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Licence #</label
+            <!-- Licence -->
+            <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Licence #</label
+                >
+                <InputText
+                  :model-value="driver.licence_number ?? ''"
+                  placeholder="A1234-56789-01234"
+                  fluid
+                  @update:model-value="update('licence_number', $event || null)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Province</label
+                >
+                <Select
+                  :model-value="driver.licence_province"
+                  :options="PROVINCES"
+                  placeholder="ON"
+                  fluid
+                  @update:model-value="update('licence_province', $event)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Licence Class</label
+                >
+                <Select
+                  :model-value="driver.licence_class"
+                  :options="licenceClasses ?? LICENCE_CLASSES"
+                  placeholder="G"
+                  fluid
+                  @update:model-value="update('licence_class', $event)"
+                />
+              </div>
+              <div
+                v-if="driver.vehicle_assignments == null && driver.role"
+                class="flex flex-col gap-1"
               >
-              <InputText
-                :model-value="driver.licence_number ?? ''"
-                placeholder="A1234-56789-01234"
-                fluid
-                @update:model-value="update('licence_number', $event || null)"
-              />
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Legacy policy role</label
+                >
+                <span class="text-sm text-surface-700"
+                  >{{ driver.role }} — vehicle roles below are recorded separately.</span
+                >
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >G1 Date</label
+                >
+                <InputText
+                  :model-value="driver.g1_date ?? ''"
+                  type="date"
+                  fluid
+                  @update:model-value="update('g1_date', $event || null)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >G2 Date</label
+                >
+                <InputText
+                  :model-value="driver.g2_date ?? ''"
+                  type="date"
+                  fluid
+                  @update:model-value="update('g2_date', $event || null)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >G Date</label
+                >
+                <InputText
+                  :model-value="driver.g_date ?? ''"
+                  type="date"
+                  fluid
+                  @update:model-value="update('g_date', $event || null)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Years Licensed</label
+                >
+                <InputNumber
+                  :model-value="driver.years_licensed"
+                  :min="0"
+                  placeholder="10"
+                  fluid
+                  @update:model-value="update('years_licensed', $event)"
+                />
+              </div>
+              <div class="flex items-center gap-2 pt-5">
+                <Checkbox
+                  :input-id="`dt-${uid}`"
+                  :model-value="driver.drivers_training ?? false"
+                  binary
+                  @update:model-value="update('drivers_training', $event)"
+                />
+                <label :for="`dt-${uid}`" class="text-sm text-surface-700 cursor-pointer"
+                  >Driver Training</label
+                >
+              </div>
             </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Province</label
+            <slot name="assignment" />
+            <section class="mb-4 space-y-2" aria-label="Vehicle assignments">
+              <h4 class="text-sm font-semibold text-surface-900 m-0">Vehicle assignments</h4>
+              <p class="text-sm text-surface-700 m-0">
+                One role per vehicle. Blank means not recorded.
+              </p>
+              <p v-if="suggestedRole" class="text-sm text-surface-700 m-0">
+                Age at policy effective date suggests {{ suggestedRole }} for a non-principal
+                driver. Select a role to confirm.
+              </p>
+              <div
+                v-for="(vehicle, vehicleIndex) in vehicles ?? []"
+                :key="vehicle.vehicle_uuid ?? vehicleIndex"
+                class="flex flex-col sm:flex-row sm:items-center gap-2"
               >
-              <Select
-                :model-value="driver.licence_province"
-                :options="PROVINCES"
-                placeholder="ON"
-                fluid
-                @update:model-value="update('licence_province', $event)"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Licence Class</label
+                <label
+                  :for="`assignment-${uid}-${vehicleIndex}`"
+                  class="text-sm text-surface-700 flex-1"
+                >
+                  {{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}
+                </label>
+                <Select
+                  :input-id="`assignment-${uid}-${vehicleIndex}`"
+                  :model-value="
+                    assignments.find((entry) => entry.vehicle_key === vehicle.vehicle_uuid)?.role ??
+                    null
+                  "
+                  :options="DRIVER_ROLE_OPTIONS"
+                  option-label="label"
+                  option-value="value"
+                  show-clear
+                  placeholder="Not recorded"
+                  class="w-full sm:w-64"
+                  :disabled="!vehicle.vehicle_uuid"
+                  :aria-label="`Role for vehicle ${vehicleIndex + 1}`"
+                  @update:model-value="assignVehicle(vehicle.vehicle_uuid, $event)"
+                />
+              </div>
+              <p
+                v-if="assignments.some((entry) => entry.role === 'excluded')"
+                class="text-sm text-surface-700 m-0"
               >
-              <Select
-                :model-value="driver.licence_class"
-                :options="licenceClasses ?? LICENCE_CLASSES"
-                placeholder="G"
-                fluid
-                @update:model-value="update('licence_class', $event)"
-              />
-            </div>
-            <div
-              v-if="driver.vehicle_assignments == null && driver.role"
-              class="flex flex-col gap-1"
-            >
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Legacy policy role</label
-              >
-              <span class="text-sm text-surface-700"
-                >{{ driver.role }} — vehicle roles below are recorded separately.</span
-              >
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >G1 Date</label
-              >
-              <InputText
-                :model-value="driver.g1_date ?? ''"
-                type="date"
-                fluid
-                @update:model-value="update('g1_date', $event || null)"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >G2 Date</label
-              >
-              <InputText
-                :model-value="driver.g2_date ?? ''"
-                type="date"
-                fluid
-                @update:model-value="update('g2_date', $event || null)"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >G Date</label
-              >
-              <InputText
-                :model-value="driver.g_date ?? ''"
-                type="date"
-                fluid
-                @update:model-value="update('g_date', $event || null)"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Years Licensed</label
-              >
-              <InputNumber
-                :model-value="driver.years_licensed"
-                :min="0"
-                placeholder="10"
-                fluid
-                @update:model-value="update('years_licensed', $event)"
-              />
-            </div>
-            <div class="flex items-center gap-2 pt-5">
-              <Checkbox
-                :input-id="`dt-${uid}`"
-                :model-value="driver.drivers_training ?? false"
-                binary
-                @update:model-value="update('drivers_training', $event)"
-              />
-              <label :for="`dt-${uid}`" class="text-sm text-surface-700 cursor-pointer"
-                >Driver Training</label
-              >
-            </div>
-          </div>
-          <slot name="assignment" />
-          <section class="mb-4 space-y-2" aria-label="Vehicle assignments">
-            <h4 class="text-sm font-semibold text-surface-900 m-0">Vehicle assignments</h4>
-            <p class="text-sm text-surface-700 m-0">
-              One role per vehicle. Blank means not recorded.
-            </p>
-            <p v-if="suggestedRole" class="text-sm text-surface-700 m-0">
-              Age at policy effective date suggests {{ suggestedRole }} for a non-principal driver.
-              Select a role to confirm.
-            </p>
-            <div
-              v-for="(vehicle, vehicleIndex) in vehicles ?? []"
-              :key="vehicle.vehicle_uuid ?? vehicleIndex"
-              class="flex flex-col sm:flex-row sm:items-center gap-2"
-            >
-              <label
-                :for="`assignment-${uid}-${vehicleIndex}`"
-                class="text-sm text-surface-700 flex-1"
-              >
-                {{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}
-              </label>
-              <Select
-                :input-id="`assignment-${uid}-${vehicleIndex}`"
-                :model-value="
-                  assignments.find((entry) => entry.vehicle_key === vehicle.vehicle_uuid)?.role ??
-                  null
-                "
-                :options="DRIVER_ROLE_OPTIONS"
-                option-label="label"
-                option-value="value"
-                show-clear
-                placeholder="Not recorded"
-                class="w-full sm:w-64"
-                :disabled="!vehicle.vehicle_uuid"
-                :aria-label="`Role for vehicle ${vehicleIndex + 1}`"
-                @update:model-value="assignVehicle(vehicle.vehicle_uuid, $event)"
-              />
-            </div>
-            <p
-              v-if="assignments.some((entry) => entry.role === 'excluded')"
-              class="text-sm text-surface-700 m-0"
-            >
-              OPCF 28A: excluded on the selected automobiles. Form scope also addresses temporary
-              substitutes and newly acquired automobiles.
-            </p>
-          </section>
+                OPCF 28A: excluded on the selected automobiles. Form scope also addresses temporary
+                substitutes and newly acquired automobiles.
+              </p>
+            </section>
 
-          <!-- Insurance history -->
-          <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3 mb-4">
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Continuously Insured Since</label
-              >
-              <InputText
-                :model-value="driver.continuously_insured_since ?? ''"
-                type="date"
-                fluid
-                @update:model-value="update('continuously_insured_since', $event || null)"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Current Carrier</label
-              >
-              <InputText
-                :model-value="driver.current_carrier ?? ''"
-                placeholder="Intact"
-                fluid
-                @update:model-value="update('current_carrier', $event || null)"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >With Current Company Since</label
-              >
-              <InputText
-                :model-value="driver.current_company_since ?? ''"
-                type="date"
-                fluid
-                @update:model-value="update('current_company_since', $event || null)"
-              />
+            <!-- Insurance history -->
+            <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3 mb-4">
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Continuously Insured Since</label
+                >
+                <InputText
+                  :model-value="driver.continuously_insured_since ?? ''"
+                  type="date"
+                  fluid
+                  @update:model-value="update('continuously_insured_since', $event || null)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Current Carrier</label
+                >
+                <InputText
+                  :model-value="driver.current_carrier ?? ''"
+                  placeholder="Intact"
+                  fluid
+                  @update:model-value="update('current_carrier', $event || null)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >With Current Company Since</label
+                >
+                <InputText
+                  :model-value="driver.current_company_since ?? ''"
+                  type="date"
+                  fluid
+                  @update:model-value="update('current_company_since', $event || null)"
+                />
+              </div>
             </div>
           </div>
         </section>
@@ -1024,16 +1026,18 @@ function updateLapse(i: number, field: string, val: unknown) {
   padding: 1rem;
   background: var(--p-surface-50);
 }
-.driver-card-compact .driver-details-pane > .grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  overflow: hidden;
+.driver-card-compact .driver-details-fields {
   border: 1px solid var(--p-surface-200);
   border-radius: 6px;
   background: var(--p-content-background);
 }
-.driver-card-compact .driver-details-pane > .grid > div {
+.driver-card-compact .driver-details-fields > .grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-bottom: 0;
+}
+.driver-card-compact .driver-details-fields > .grid > div {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -1043,10 +1047,10 @@ function updateLapse(i: number, field: string, val: unknown) {
   min-height: 38px;
   border-bottom: 1px solid var(--p-surface-100);
 }
-.driver-card-compact .driver-details-pane > .grid > div:last-child {
+.driver-card-compact .driver-details-fields > .grid:last-child > div:last-child {
   border-bottom: 0;
 }
-.driver-card-compact .driver-details-pane > .grid > div > label {
+.driver-card-compact .driver-details-fields > .grid > div > label {
   flex: 1;
   font-size: 0.8rem;
   text-transform: none;
@@ -1054,15 +1058,20 @@ function updateLapse(i: number, field: string, val: unknown) {
   font-weight: 400;
   color: var(--p-surface-700);
 }
-.driver-card-compact .driver-details-pane > .grid > div > :not(label) {
+.driver-card-compact .driver-details-fields > .grid > div > :not(label) {
   flex: 0 1 58%;
   min-width: 0;
 }
-.driver-card-compact .driver-details-pane > .grid > div:has(> .p-checkbox) {
+.driver-card-compact .driver-details-fields > .grid > div:has(> .p-checkbox) {
   flex-direction: row-reverse;
 }
-.driver-card-compact .driver-details-pane > .grid > div > .p-checkbox {
+.driver-card-compact .driver-details-fields > .grid > div > .p-checkbox {
   flex: 0 0 auto;
+}
+.driver-card-compact .driver-details-fields > section {
+  padding: 0.65rem;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--p-surface-100);
 }
 .driver-card-compact :deep(.p-inputtext),
 .driver-card-compact :deep(.p-select-label) {

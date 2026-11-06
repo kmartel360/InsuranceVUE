@@ -658,6 +658,12 @@ export interface PolicyRewriteRevisionDetail {
   revisions: PolicyRewriteRevision[];
 }
 
+export interface PolicyRewriteFinancialResult {
+  quote_id: number;
+  version: number;
+  transaction: PolicyRewriteTransaction;
+}
+
 type ApiEnvelope<T> = { success: boolean; data: T };
 
 export const policyRewriteApi = {
@@ -734,6 +740,18 @@ export const policyRewriteApi = {
     const response = await api.post<ApiEnvelope<PolicyRewriteQuote>>(
       `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/issue`,
       { version },
+    );
+    return response.data.data;
+  },
+
+  async finalizeAutoFinancials(
+    customerCode: string,
+    quoteId: number,
+    payload: { version: number; statement_month: string },
+  ): Promise<PolicyRewriteFinancialResult> {
+    const response = await api.post<ApiEnvelope<PolicyRewriteFinancialResult>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/finalize-financials`,
+      payload,
     );
     return response.data.data;
   },

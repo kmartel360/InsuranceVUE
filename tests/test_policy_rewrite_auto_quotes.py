@@ -298,6 +298,240 @@ def _quote_payload(member, company, lob, agreement, **overrides):
     return payload
 
 
+def _financial_policy(app, db, make_user, headers, *, premium="6611.00", issue=True):
+    account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
+    agreement.commission_rate = Decimal("0.1250")
+    models.UserCommissionAgreement.query.one().user_percentage = Decimal("65")
+    db.session.commit()
+    client = app.test_client()
+    base = f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes"
+    response = client.post(
+        base,
+        json=_quote_payload(member, company, lob, agreement, premium=premium),
+        headers=headers,
+    )
+    assert response.status_code == 201, response.json
+    quote = response.json["data"]
+    path = f"{base}/{quote['id']}"
+    if issue:
+        assert client.post(
+            f"{path}/review", json={"version": quote["version"]}, headers=headers,
+        ).status_code == 200
+        response = client.post(
+            f"{path}/issue", json={"version": quote["version"]}, headers=headers,
+        )
+        assert response.status_code == 200, response.json
+        quote = response.json["data"]
+    return client, path, quote, account, agreement
+
+
+@pytest.mark.parametrize(("premium", "amounts"), [
+    ("6611.00", (826.38, 82.64, 206.59, 537.15)),
+    ("0.00", (0, 0, 0, 0)),
+    ("0.04", (0.01, 0, 0, 0.01)),
+])
+def test_finalize_rewrite_financials_uses_issued_inputs_and_preserves_contract(
+    app, db, make_user, admin_headers, premium, amounts,
+):
+    client, path, quote, account, agreement = _financial_policy(
+        app, db, make_user, admin_headers, premium=premium,
+    )
+    revisions = client.get(f"{path}/revisions", headers=admin_headers).json["data"]["revisions"]
+    account.policy_rewrite_enabled = False
+    models.SystemSettings.query.filter_by(key="policy_rewrite.enabled").one().set_typed_value(False)
+    agreement.commission_rate = Decimal("0.50")
+    models.UserCommissionAgreement.query.one().user_percentage = Decimal("20")
+    db.session.commit()
+    response = client.post(
+        f"{path}/finalize-financials",
+        json={"version": quote["version"], "statement_month": "2026-11"},
+        headers=admin_headers,
+    )
+    assert response.status_code == 200, response.json
+    result = response.json["data"]
+    assert result["version"] > quote["version"]
+    transaction = result["transaction"]
+    assert transaction["id"] == quote["transaction"]["id"]
+    assert transaction["status"] == "confirmed"
+    assert transaction["premium"] == float(premium)
+    assert transaction["statement_month"] == "2026-11"
+    assert tuple(transaction[key] for key in (
+        "gross_commission", "brokerage_amount", "branch_amount", "agent_amount",
+    )) == amounts
+    after = client.get(f"{path}/revisions", headers=admin_headers).json["data"]
+    assert after["revisions"] == revisions
+    assert after["version"] == result["version"]
+    assert after["transaction"] == transaction
+    current = client.get(path, headers=admin_headers).json["data"]
+    assert current["statement_month"] is None
+    assert current["premium"] == float(premium)
+    assert current["issued_at"] == quote["issued_at"]
+    assert current["auto_contract"] == quote["auto_contract"]
+    assert current["commission_basis"] == quote["commission_basis"]
+    assert models.PolicyRewriteTransaction.query.count() == 1
+    assert models.PolicyTerm.query.count() == models.PolicyTransaction.query.count() == models.AutoPolicy.query.count() == 0
+    audit = models.AuditLog.query.filter_by(
+        entity_type="policy_rewrite_transaction", operation="update",
+    ).one()
+    changes = json.loads(audit.changes)
+    assert changes["previous_version"] == quote["version"]
+    assert changes["version"] == result["version"]
+    assert changes["agreement_snapshot"] == quote["commission_basis"]
+    assert audit.operator != "anonymous"
+
+
+@pytest.mark.parametrize("payload", [
+    {},
+    {"statement_month": "2026-11"},
+    {"version": True, "statement_month": "2026-11"},
+    {"version": "2", "statement_month": "2026-11"},
+    {"version": 0, "statement_month": "2026-11"},
+    {"version": 2},
+    {"version": 2, "statement_month": None},
+    {"version": 2, "statement_month": "2026-13"},
+    {"version": 2, "statement_month": "2026-1"},
+    {"version": 2, "statement_month": "2026-11\n"},
+    {"version": 2, "statement_month": "2026-11", "premium": 100},
+    {"version": 2, "statement_month": "2026-11", "commission_rate": 0.5},
+    [],
+])
+def test_finalize_rewrite_financials_requires_strict_month_and_version_only(
+    app, db, make_user, admin_headers, payload,
+):
+    client, path, quote, _, _ = _financial_policy(app, db, make_user, admin_headers)
+    response = client.post(f"{path}/finalize-financials", json=payload, headers=admin_headers)
+    assert response.status_code == 422, response.json
+    current = client.get(path, headers=admin_headers).json["data"]
+    assert current["version"] == quote["version"]
+    assert current["transaction"]["status"] == "pending"
+
+
+def test_finalize_rewrite_financials_rejects_stale_retry_and_confirmed_corrections(
+    app, db, make_user, admin_headers,
+):
+    client, path, quote, _, _ = _financial_policy(app, db, make_user, admin_headers)
+    payload = {"version": quote["version"], "statement_month": "2026-11"}
+    response = client.post(f"{path}/finalize-financials", json=payload, headers=admin_headers)
+    assert response.status_code == 200
+    current = response.json["data"]
+    stale = client.post(f"{path}/finalize-financials", json=payload, headers=admin_headers)
+    assert stale.status_code == 409
+    assert stale.json["error"] == "Version conflict"
+    payload.update(version=current["version"], statement_month="2026-12")
+    locked = client.post(f"{path}/finalize-financials", json=payload, headers=admin_headers)
+    assert locked.status_code == 409
+    assert "read-only" in locked.json["message"]
+    assert models.PolicyRewriteTransaction.query.one().statement_month == "2026-11"
+    assert models.AuditLog.query.filter_by(
+        entity_type="policy_rewrite_transaction", operation="update",
+    ).count() == 1
+
+
+def test_finalize_rewrite_financials_requires_issued_policy(
+    app, db, make_user, admin_headers,
+):
+    client, path, quote, _, _ = _financial_policy(app, db, make_user, admin_headers, issue=False)
+    response = client.post(
+        f"{path}/finalize-financials",
+        json={"version": quote["version"], "statement_month": "2026-11"},
+        headers=admin_headers,
+    )
+    assert response.status_code == 409
+    assert "Issue this policy" in response.json["message"]
+    assert models.PolicyRewriteTransaction.query.count() == 0
+
+
+@pytest.mark.parametrize("fault", [
+    "missing_transaction", "missing_issue", "mismatched_basis",
+    "mismatched_premium", "mismatched_date", "invalid_saved_rate",
+])
+def test_finalize_rewrite_financials_rejects_incomplete_issued_records(
+    app, db, make_user, admin_headers, fault,
+):
+    client, path, quote, _, _ = _financial_policy(app, db, make_user, admin_headers)
+    if fault == "missing_transaction":
+        db.session.delete(models.PolicyRewriteTransaction.query.one())
+    elif fault == "missing_issue":
+        db.session.delete(models.PolicyRewriteRevision.query.filter_by(revision_type="issue").one())
+    elif fault == "mismatched_basis":
+        transaction = models.PolicyRewriteTransaction.query.one()
+        transaction.agreement_snapshot = {**transaction.agreement_snapshot, "effective_date": "2020-01-01"}
+    elif fault == "mismatched_premium":
+        models.PolicyRewriteTransaction.query.one().premium = Decimal("1.00")
+    elif fault == "mismatched_date":
+        models.PolicyRewriteTransaction.query.one().effective_date = date(2026, 12, 2)
+    else:
+        transaction = models.PolicyRewriteTransaction.query.one()
+        basis = {
+            **transaction.agreement_snapshot,
+            "company": {**transaction.agreement_snapshot["company"], "rate": "NaN"},
+        }
+        transaction.agreement_snapshot = basis
+        issue = models.PolicyRewriteRevision.query.filter_by(revision_type="issue").one()
+        issue.contract_snapshot = {**issue.contract_snapshot, "commission_basis": basis}
+    db.session.commit()
+    response = client.post(
+        f"{path}/finalize-financials",
+        json={"version": quote["version"], "statement_month": "2026-11"},
+        headers=admin_headers,
+    )
+    assert response.status_code == 409
+    assert models.PolicyRewriteQuote.query.one().version == quote["version"]
+    assert models.AuditLog.query.filter_by(
+        entity_type="policy_rewrite_transaction", operation="update",
+    ).count() == 0
+
+
+def test_finalize_rewrite_financials_audit_failure_rolls_back_every_change(
+    app, db, make_user, admin_headers, monkeypatch,
+):
+    from sqlalchemy.exc import IntegrityError
+    import app.api.policy_rewrite as routes
+
+    client, path, quote, _, _ = _financial_policy(app, db, make_user, admin_headers)
+
+    def fail_audit(*args, **kwargs):
+        db.session.flush()
+        raise IntegrityError("audit failure", {}, Exception("test audit failure"))
+
+    monkeypatch.setattr(routes, "create_audit_log", fail_audit)
+    response = client.post(
+        f"{path}/finalize-financials",
+        json={"version": quote["version"], "statement_month": "2026-11"},
+        headers=admin_headers,
+    )
+    assert response.status_code == 409
+    db.session.expire_all()
+    transaction = models.PolicyRewriteTransaction.query.one()
+    assert transaction.status == "pending"
+    assert transaction.statement_month is None
+    assert transaction.gross_commission is None
+    assert transaction.brokerage_amount is None
+    assert transaction.branch_amount is None
+    assert transaction.agent_amount is None
+    assert models.PolicyRewriteQuote.query.one().version == quote["version"]
+
+
+def test_finalize_rewrite_financials_is_authenticated_and_account_scoped(
+    app, db, make_user, admin_headers, auth_headers, test_user,
+):
+    client, path, quote, _, _ = _financial_policy(app, db, make_user, admin_headers)
+    payload = {"version": quote["version"], "statement_month": "2026-11"}
+    test_user.can_view_all_clients = False
+    db.session.commit()
+    assert client.post(f"{path}/finalize-financials", json=payload).status_code == 401
+    assert client.post(
+        f"{path}/finalize-financials", json=payload, headers=auth_headers,
+    ).status_code == 404
+    other = make_account(db)
+    db.session.commit()
+    foreign = f"/api/accounts/{other.customer_code}/policy-rewrite/auto-quotes/{quote['id']}"
+    assert client.post(
+        f"{foreign}/finalize-financials", json=payload, headers=admin_headers,
+    ).status_code == 404
+    assert models.PolicyRewriteTransaction.query.one().status == "pending"
+
+
 @pytest.mark.parametrize("licence_class", ["G", "G1", "G2", "M1", "M2", "M"])
 def test_rewrite_driver_accepts_the_six_editor_licence_classes(licence_class):
     loaded = RewriteAutoDriverInputSchema().load({

@@ -81,6 +81,23 @@ review even if neither workflow's application files changed.
 
 ## Impact log
 
+### Post-issue NBS financial finalization
+
+- **Change:** a rewrite-owned month/version command and issued-contract form
+  finalize the existing pending NBS transaction. Calculations use the issued
+  premium and saved agreement basis; finalization advances the parent version
+  and records a trusted-operator audit atomically. Confirmed rows are read-only.
+- **Shared/legacy impact:** existing account authorization, audit, optimistic
+  locking and HTTP infrastructure are reused. No shared agreement/profile edits,
+  legacy finance writes, schema changes, new revisions or contract changes occur.
+  Rollout switches gate new quotes, not servicing existing issued records.
+- **Decision:** rewrite-only implementation. Financial corrections,
+  reconciliation, payouts and legacy ledger integration remain separate work.
+- **Evidence:** PostgreSQL regressions cover snapshot preservation, changed live
+  rates, explicit zero, cent rounding, rollback, access scope, strict payloads,
+  stale commands and confirmed locking. UI/client tests cover month submission,
+  duplicate prevention, retained failures and explicit conflict reload.
+
 ### Saved rewrite review presentation
 
 - **Change:** the rewrite contract viewer uses stored nested driver identity
@@ -219,6 +236,28 @@ without consulting current profiles or normalizing against a current catalogue.
   checks at 1600px and 390px confirm side-by-side/stacked driver panes and locally
   contained history tables without changing backend records. The existing
   page-header action-row overflow on mobile is outside this layout change.
+
+### Legacy policy information layout and commission agreement selection
+
+- **Change:** the shared `PolicyInformationPanel.vue` adds an explicit agreement
+  selector for saved policies, filters choices by insurer, line of business and
+  start date, and saves the selected agreement and rate together. Its compact
+  layout groups policy fields, insureds and addresses. Standard Auto policy
+  detail, Edit Assets and Make a Change use that layout; the latter also enables
+  compact driver and vehicle editors. The standard New Quote flow retains its
+  existing explicit agreement slot and saves the selected agreement on the Policy.
+- **Relevant boundary:** the rewrite-owned `RewritePolicyInformationPanel.vue`
+  and rewrite quote form remain unchanged. The shared policy/agreement APIs and
+  commission data contracts are unchanged; no schema or data migration.
+- **Other-side impact:** none required. This is a legacy/shared-panel presentation
+  and saved-policy editing change; the rewrite retains its independent agreement
+  selection behavior.
+- **Decision:** no rewrite port; no automatic synchronization of copied panels.
+- **Evidence:** `PolicyInformationPanel.test.ts` covers selection, saved ID/rate,
+  date and insurer changes, stale requests, retry, issued-term locking and compact
+  layout. `NewPolicyQuotePage.test.ts` and `DriverCard.test.ts` also pass. Scoped
+  lint and frontend type-check pass. The Issue Policy bind request preserves the
+  agreement already saved on its linked Policy when no override is sent.
 
 ## Next acceptance milestones
 

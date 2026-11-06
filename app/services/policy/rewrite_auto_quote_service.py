@@ -1,9 +1,10 @@
 """Business rules for isolated Auto quotes in the policy-rewrite workflow."""
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 import models
 from app.services.policy.rewrite_rollout import is_policy_rewrite_globally_enabled
+from app.utils.optimistic_locking import increment_version
 
 
 CENT = Decimal("0.01")
@@ -269,3 +270,59 @@ def commission_amounts(premium, basis):
     )
     branch = gross - brokerage - agent
     return gross, brokerage, branch, agent
+
+
+def finalize_financials(quote, statement_month):
+    """Finalize the existing NBS record under the caller's locked quote/version."""
+    if quote.status != "issued":
+        raise PolicyRewriteQuoteError("Issue this policy before finalizing financials.", 409)
+    transaction = models.PolicyRewriteTransaction.query.filter_by(
+        quote_id=quote.id,
+    ).with_for_update().one_or_none()
+    if transaction is None:
+        raise PolicyRewriteQuoteError("The issued financial transaction is missing.", 409)
+    if transaction.status != "pending":
+        raise PolicyRewriteQuoteError("Financials are already finalized and are read-only.", 409)
+    issue = models.PolicyRewriteRevision.query.filter_by(
+        quote_id=quote.id, revision_type="issue",
+    ).one_or_none()
+    if issue is None:
+        raise PolicyRewriteQuoteError("The issued contract snapshot is missing.", 409)
+
+    try:
+        snapshot = issue.contract_snapshot
+        basis = transaction.agreement_snapshot
+        if (
+            transaction.transaction_type != "NBS"
+            or transaction.premium != Decimal(snapshot["premium"])
+            or transaction.effective_date.isoformat() != snapshot["start_date"]
+            or basis != snapshot["commission_basis"]
+        ):
+            raise PolicyRewriteQuoteError(
+                "The financial transaction does not match the issued contract. Review the stored records before finalizing.",
+                409,
+            )
+        rate = Decimal(basis["company"]["rate"])
+        shares = [Decimal(basis[tier]["percentage"]) for tier in ("brokerage", "branch", "agent")]
+        if (
+            not rate.is_finite() or not 0 <= rate <= 1
+            or any(not share.is_finite() or not 0 <= share <= 100 for share in shares)
+            or sum(shares) != 100
+        ):
+            raise PolicyRewriteQuoteError("The saved commission basis is invalid.", 409)
+        amounts = commission_amounts(transaction.premium, basis)
+    except (InvalidOperation, KeyError, TypeError, ValueError) as exc:
+        raise PolicyRewriteQuoteError(
+            "The saved financial inputs are invalid. Review the stored records before finalizing.", 409,
+        ) from exc
+
+    transaction.statement_month = statement_month
+    (
+        transaction.gross_commission,
+        transaction.brokerage_amount,
+        transaction.branch_amount,
+        transaction.agent_amount,
+    ) = amounts
+    transaction.status = "confirmed"
+    increment_version(quote)
+    return transaction

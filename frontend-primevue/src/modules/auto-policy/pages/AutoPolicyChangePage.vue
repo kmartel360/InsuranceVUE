@@ -51,6 +51,7 @@
         <TabPanel value="policy-information" class="pt-4">
           <PolicyInformationPanel
             ref="policyInfoPanelRef"
+            compact
             :policy="mainPolicy"
             :account="account"
             :members="members"

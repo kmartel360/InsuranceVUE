@@ -8,6 +8,7 @@ import InputNumber from "primevue/inputnumber";
 import DatePicker from "primevue/datepicker";
 import PolicyInformationPanel from "./PolicyInformationPanel.vue";
 import type { Policy } from "@/services/policiesApi";
+import type { CompanyAgreement } from "@/services/commissionsApi";
 import { defaultRewritePolicyInformation } from "@/services/policyRewriteApi";
 
 const mocks = vi.hoisted(() => ({
@@ -16,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   list: vi.fn(),
   toast: vi.fn(),
+  agreements: vi.fn(),
 }));
 vi.mock("@/services/policiesApi", () => ({
   policiesApi: { update: mocks.update, setInsureds: mocks.setInsureds, get: mocks.get },
@@ -24,6 +26,9 @@ vi.mock("@/services/insuranceCompaniesApi", () => ({
   insuranceCompaniesApi: { list: mocks.list },
 }));
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
+vi.mock("@/services/commissionsApi", () => ({
+  commissionsApi: { getAgreements: mocks.agreements },
+}));
 
 let wrapper: VueWrapper | undefined;
 
@@ -58,6 +63,7 @@ function policy(issued: boolean): Policy {
 
 beforeEach(() => {
   mocks.list.mockResolvedValue([]);
+  mocks.agreements.mockResolvedValue([]);
   mocks.setInsureds.mockResolvedValue({ added: [], failed: [] });
   vi.stubGlobal(
     "matchMedia",
@@ -130,6 +136,7 @@ describe("Policy edit boundaries", () => {
     expect(mocks.setInsureds).not.toHaveBeenCalled();
     expect(mocks.get).not.toHaveBeenCalled();
     expect(mocks.list).not.toHaveBeenCalled();
+    expect(mocks.agreements).not.toHaveBeenCalled();
   });
 
   it("allows issued number corrections without sending locked or derived inputs", async () => {
@@ -209,5 +216,203 @@ describe("Policy edit boundaries", () => {
     expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ severity: "error" }));
     expect(mocks.setInsureds).not.toHaveBeenCalled();
     expect(page.emitted("saved")).toBeUndefined();
+  });
+});
+
+const agreementRows: CompanyAgreement[] = [
+  {
+    id: 10,
+    insurance_company_id: 7,
+    line_of_business_id: 2,
+    label: "Standard Auto",
+    commission_rate: 0.1,
+    effective_date: "2025-01-01",
+    created_at: "",
+    updated_at: "",
+  },
+  {
+    id: 11,
+    insurance_company_id: 7,
+    line_of_business_id: 2,
+    label: "Preferred Auto",
+    commission_rate: 0.15,
+    effective_date: "2025-01-01",
+    created_at: "",
+    updated_at: "",
+  },
+  {
+    id: 12,
+    insurance_company_id: 7,
+    line_of_business_id: 2,
+    label: "Expired",
+    commission_rate: 0.2,
+    effective_date: "2024-01-01",
+    end_date: "2025-01-01",
+    created_at: "",
+    updated_at: "",
+  },
+  {
+    id: 13,
+    insurance_company_id: 7,
+    line_of_business_id: 2,
+    label: "Future",
+    commission_rate: 0.2,
+    effective_date: "2027-01-01",
+    created_at: "",
+    updated_at: "",
+  },
+];
+function agreementSelect(page: VueWrapper) {
+  return page
+    .findAllComponents(Select)
+    .find((select) => select.props("inputId") === "policy-agreement")!;
+}
+async function openAgreements(issued = false, wait = true) {
+  const record = {
+    ...policy(issued),
+    insurance_company_id: 7,
+    line_of_business_id: 2,
+    commission_agreement_id: 10,
+  };
+  mocks.update.mockResolvedValue({ ...record, version: 4 });
+  mocks.get.mockResolvedValue(record);
+  wrapper = mount(PolicyInformationPanel, {
+    props: {
+      policy: record,
+      account: null,
+      lineOfBusinessId: 2,
+      companyChoices: [
+        { id: 7, name: "Insurer One" },
+        { id: 8, name: "Insurer Two" },
+      ],
+    },
+    global: { plugins: [PrimeVue], directives: { tooltip: {} } },
+  });
+  if (wait) await flushPromises();
+  return wrapper;
+}
+
+describe("saved-policy insurance agreements", () => {
+  it("keeps compact layout opt-in and groups policy fields, insureds and addresses", async () => {
+    const page = await openAgreements();
+    expect(page.find(".policy-information-compact").exists()).toBe(false);
+    await page.setProps({ compact: true });
+    expect(page.find(".policy-information-compact").exists()).toBe(true);
+    expect(page.find(".policy-details-fields").text()).toContain("Insurance Agreement");
+    expect(page.find(".policy-details-fields").text()).toContain("Premium");
+    expect(page.find(".policy-people-pane").text()).toContain("Named Insureds");
+    expect(page.find(".policy-address-fields").text()).toContain("Mailing address same as account");
+    expect(page.find(".policy-address-fields").text()).toContain(
+      "Risk address same as mailing address",
+    );
+    expect(page.emitted("update:modelValue")).toBeUndefined();
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("retains the saved agreement and saves a replacement together with its rate", async () => {
+    mocks.agreements.mockResolvedValue(agreementRows);
+    const page = await openAgreements();
+    const select = agreementSelect(page);
+    expect(select.props("modelValue")).toBe(10);
+    expect(select.props("options")!.map((row: { id: number }) => row.id)).toEqual([10, 11]);
+    expect(mocks.agreements).toHaveBeenCalledWith({
+      insurance_company_id: 7,
+      line_of_business_id: 2,
+    });
+    expect(mocks.update).not.toHaveBeenCalled();
+    select.vm.$emit("update:modelValue", 11);
+    await flushPromises();
+    await save(page);
+    expect(mocks.update).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ commission_agreement_id: 11, commission_rate: 0.15, version: 3 }),
+    );
+  });
+
+  it("clears stale agreement context when the effective date changes", async () => {
+    mocks.agreements.mockResolvedValue(agreementRows);
+    const page = await openAgreements();
+    page.findComponent(DatePicker).vm.$emit("update:modelValue", new Date(2028, 0, 1));
+    await flushPromises();
+    expect(agreementSelect(page).props("modelValue")).toBeNull();
+    await save(page);
+    expect(mocks.update).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        start_date: "2028-01-01",
+        commission_agreement_id: null,
+        commission_rate: null,
+      }),
+    );
+  });
+
+  it("ignores an older insurer response and never carries its agreement to the replacement insurer", async () => {
+    let resolveOld!: (rows: CompanyAgreement[]) => void;
+    const pending = new Promise<CompanyAgreement[]>((resolve) => {
+      resolveOld = resolve;
+    });
+    mocks.agreements.mockImplementation((params: { insurance_company_id?: number }) =>
+      params.insurance_company_id === 7
+        ? pending
+        : Promise.resolve([{ ...agreementRows[0]!, id: 20, insurance_company_id: 8 }]),
+    );
+    const page = await openAgreements(false, false);
+    expect(agreementSelect(page).props("loading")).toBe(true);
+    page.findComponent(Select).vm.$emit("update:modelValue", 8);
+    await flushPromises();
+    resolveOld(agreementRows);
+    await flushPromises();
+    expect(agreementSelect(page).props("modelValue")).toBeNull();
+    expect(
+      agreementSelect(page)
+        .props("options")!
+        .map((row: { id: number }) => row.id),
+    ).toEqual([20]);
+    agreementSelect(page).vm.$emit("update:modelValue", 20);
+    await flushPromises();
+    await save(page);
+    expect(mocks.update).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        insurance_company_id: 8,
+        commission_agreement_id: 20,
+        commission_rate: 0.1,
+      }),
+    );
+  });
+
+  it("blocks saves after loading fails and supports retry without losing the recorded agreement", async () => {
+    mocks.agreements.mockRejectedValueOnce(new Error("Offline")).mockResolvedValue(agreementRows);
+    const page = await openAgreements();
+    expect(page.get('[role="alert"]').text()).toContain("Could not load");
+    expect(
+      page
+        .findAllComponents(Button)
+        .find((button) => button.props("label") === "Save")!
+        .attributes("disabled"),
+    ).toBeDefined();
+    await save(page);
+    expect(mocks.update).not.toHaveBeenCalled();
+    await page
+      .findAllComponents(Button)
+      .find((button) => button.props("label") === "Retry agreements")!
+      .trigger("click");
+    await flushPromises();
+    expect(agreementSelect(page).props("modelValue")).toBe(10);
+    expect(page.find('[role="alert"]').exists()).toBe(false);
+    await save(page);
+    expect(mocks.update.mock.calls[0]![1]).not.toHaveProperty("commission_agreement_id");
+  });
+
+  it("shows a recorded out-of-date agreement without replacing it or changing issued commission context", async () => {
+    mocks.agreements.mockResolvedValue([{ ...agreementRows[0]!, end_date: "2025-01-01" }]);
+    const page = await openAgreements(true);
+    const select = agreementSelect(page);
+    expect(select.props("modelValue")).toBe(10);
+    expect(select.props("disabled")).toBe(true);
+    expect(select.props("options")![0]).toMatchObject({ id: 10, disabled: true });
+    await save(page);
+    expect(mocks.update.mock.calls[0]![1]).not.toHaveProperty("commission_agreement_id");
+    expect(mocks.update.mock.calls[0]![1]).not.toHaveProperty("commission_rate");
   });
 });

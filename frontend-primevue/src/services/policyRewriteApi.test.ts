@@ -11,6 +11,18 @@ const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
 vi.mock("@/services/api", () => ({ api: { post: mocks.post, get: mocks.get } }));
 afterEach(() => vi.resetAllMocks());
 
+it("finalizes only the account-scoped rewrite transaction with month and loaded version", async () => {
+  const result = { quote_id: 9, version: 6, transaction: { status: "confirmed" } };
+  mocks.post.mockResolvedValue({ data: { success: true, data: result } });
+  const payload = { version: 5, statement_month: "2026-11" };
+  expect(await policyRewriteApi.finalizeAutoFinancials("123456", 9, payload)).toEqual(result);
+  expect(mocks.post).toHaveBeenCalledWith(
+    "/accounts/123456/policy-rewrite/auto-quotes/9/finalize-financials",
+    payload,
+  );
+  expect(mocks.get).not.toHaveBeenCalled();
+});
+
 it("reads stored revisions from the account-scoped rewrite endpoint", async () => {
   const detail = { quote_id: 9, status: "issued", revisions: [] };
   mocks.get.mockResolvedValue({ data: { success: true, data: detail } });

@@ -17,6 +17,7 @@ from app.extensions import db
 from app.services.policy.rewrite_auto_quote_service import (
     PolicyRewriteQuoteError,
     commission_amounts,
+    finalize_financials,
     require_new_quote_rollout,
     resolve_commission_basis,
     snapshot_auto_drivers,
@@ -34,6 +35,7 @@ from . import api_bp
 from .policy_rewrite_schemas import (
     PolicyRewriteAutoQuoteInputSchema,
     PolicyRewriteAutoQuoteUpdateSchema,
+    PolicyRewriteFinancialFinalizeSchema,
     RewriteAutoCoverageCatalogueQuerySchema,
     RewriteAutoDriverHistoryQuerySchema,
 )
@@ -740,4 +742,64 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
     return jsonify({
         "success": True,
         "data": _serialize_quote(quote, transaction),
+    })
+
+
+@api_bp.route(
+    "/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>/finalize-financials",
+    methods=["POST"],
+)
+def finalize_policy_rewrite_financials(customer_code, quote_id):
+    account, user = _account_for_user(customer_code)
+    if not account:
+        return _error("Account not found.", 404)
+    data = _load_payload(PolicyRewriteFinancialFinalizeSchema(), request.get_json(silent=True))
+    if isinstance(data, tuple):
+        return _error("Financial validation failed.", 422, details=data[1])
+    quote = _quote_for_account(customer_code, quote_id, user)
+    if not quote:
+        return _error("Policy-rewrite quote not found.", 404)
+    try:
+        check_version(quote, data["version"])
+        transaction = finalize_financials(quote, data["statement_month"])
+        create_audit_log(
+            db,
+            operation="update",
+            entity_type="policy_rewrite_transaction",
+            entity_id=transaction.id,
+            changes={
+                "quote_id": quote.id,
+                "previous_version": data["version"],
+                "version": quote.version,
+                "status": {"old": "pending", "new": "confirmed"},
+                "statement_month": {"old": None, "new": transaction.statement_month},
+                "premium": str(transaction.premium),
+                "agreement_snapshot": transaction.agreement_snapshot,
+                **{
+                    field: str(getattr(transaction, field))
+                    for field in ("gross_commission", "brokerage_amount", "branch_amount", "agent_amount")
+                },
+            },
+            note="Policy-rewrite NBS financials finalized using the issued premium and saved agreements.",
+        )
+        db.session.commit()
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except PolicyRewriteQuoteError as err:
+        db.session.rollback()
+        return _error(str(err), err.status_code)
+    except StaleDataError:
+        return database_version_conflict()
+    except IntegrityError:
+        db.session.rollback()
+        logger.exception("Policy-rewrite financial finalization failed on a database constraint")
+        return _error("Financials could not be finalized because of a data conflict.", 409)
+    return jsonify({
+        "success": True,
+        "data": {
+            "quote_id": quote.id,
+            "version": quote.version,
+            "transaction": _serialize_transaction(transaction),
+        },
     })

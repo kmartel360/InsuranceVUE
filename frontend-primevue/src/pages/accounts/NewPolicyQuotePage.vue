@@ -408,6 +408,7 @@ onActivated(() => {
       >
         <template v-if="isAuto" #policy-information>
           <PolicyInformationPanel
+            compact
             v-model="quote"
             :policy="null"
             :account="account"
@@ -441,7 +442,13 @@ onActivated(() => {
                 <Message v-if="optionError" severity="error" :closable="false">{{
                   optionError
                 }}</Message>
-                <Button v-if="optionError" label="Retry agreements" text size="small" @click="loadAgreements" />
+                <Button
+                  v-if="optionError"
+                  label="Retry agreements"
+                  text
+                  size="small"
+                  @click="loadAgreements"
+                />
               </div>
             </template>
           </PolicyInformationPanel>

@@ -311,6 +311,17 @@ class PolicyRewriteAutoQuoteUpdateSchema(PolicyRewriteAutoQuoteInputSchema):
     version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
 
 
+class PolicyRewriteFinancialFinalizeSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+    statement_month = fields.String(
+        required=True,
+        validate=[validate.Length(equal=7), validate.Regexp(_STATEMENT_MONTH_PATTERN)],
+    )
+
+
 class RewriteAutoCoverageCatalogueQuerySchema(Schema):
     effective_date = fields.Date(required=True)
     ownership = fields.String(

@@ -136,6 +136,7 @@
         <!-- Policy Information -->
         <TabPanel value="policy-information" class="pt-4">
           <PolicyInformationPanel
+            compact
             :policy="mainPolicy"
             :account="account"
             :members="members"

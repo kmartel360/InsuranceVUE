@@ -108,6 +108,14 @@ stack below 1280px, and wide history tables scroll within their pane. Other
 driver components remain independent. Data, member linking and save/bind contracts
 are unchanged.
 
+Standard Auto Policy Information uses the shared panel's compact layout in
+Edit Assets, Make a Change and policy detail, grouping Policy Details, Named
+Insureds and Addresses into white field panels. The insurer's commission
+agreement is selectable for the policy's insurer and line of business, and the
+effective date filters eligible agreements. Saving a changed selection stores
+both the agreement ID and its commission rate on the linked Policy; issue/bind
+then uses that saved commission context. Issued terms keep the agreement locked.
+
 ### Rollout Controls
 
 The rewrite rollout is controlled separately from the existing policy workflow:
@@ -242,6 +250,26 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   valid. Without a statement month the financial transaction remains pending.
   No rewrite data is dual-written to `policy_term`, `policy_transactions`,
   `auto_policy`, or their legacy coverage tables.
+- Issued rewrite policies with a pending NBS transaction can finalize financials
+  from **View contract → Issued new-business transaction → Finalize financials**.
+  `POST /accounts/:code/policy-rewrite/auto-quotes/:id/finalize-financials` accepts
+  only a positive integer `version` and a required `YYYY-MM` `statement_month`.
+  The existing account authorization applies; enrollment and the new-quote kill
+  switch do not prevent servicing an issued policy.
+  The command locks the quote and transaction, checks the loaded quote version,
+  verifies the financial record against the issued snapshot, and calculates from
+  the transaction's saved agreement basis and issued premium, including $0.
+  It confirms the same NBS row, advances the quote aggregate version, and audits
+  the operator, month, version, premium, saved basis and rounded amounts in one
+  database transaction. Any calculation/audit failure rolls back the operation.
+  Review/issue revisions, dates, contract premium, and quote-level statement
+  month remain unchanged; the transaction contains the finalized statement month.
+  Confirmed financials are read-only: clearing or correcting the month/premium is
+  not part of this slice. Duplicate/stale commands cannot add financial rows or
+  change a confirmed record. Conflicts preserve input and require explicit
+  reload/review, never an automatic retry. No allocations/accruals are written to
+  legacy commission or ledger tables; this remains the isolated rewrite NBS
+  financial record, not reconciliation or payout processing.
 - Home, Commercial, renewal, endorsement, cancellation, reinstatement, and
   migration workflows are not part of this first live slice.
 

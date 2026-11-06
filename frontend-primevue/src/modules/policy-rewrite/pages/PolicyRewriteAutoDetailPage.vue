@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Message from "primevue/message";
+import InputText from "primevue/inputtext";
 import Select from "primevue/select";
 import Skeleton from "primevue/skeleton";
 import Tag from "primevue/tag";
@@ -24,6 +25,12 @@ const detail = ref<PolicyRewriteRevisionDetail | null>(null);
 const selectedId = ref<number | null>(null);
 const loading = ref(true);
 const error = ref("");
+const statementMonth = ref("");
+const finalizing = ref(false);
+const financialError = ref("");
+const financialSuccess = ref("");
+const financialConflict = ref(false);
+const financialSection = ref<HTMLElement | null>(null);
 const revision = computed(() => detail.value?.revisions.find((row) => row.id === selectedId.value));
 const snapshot = computed(() => revision.value?.contract_snapshot);
 const issuedRevisionMissing = computed(
@@ -104,6 +111,10 @@ async function load() {
   error.value = "";
   detail.value = null;
   selectedId.value = null;
+  statementMonth.value = "";
+  financialError.value = "";
+  financialSuccess.value = "";
+  financialConflict.value = false;
   try {
     const id = Number(props.quoteId);
     if (!Number.isSafeInteger(id) || id < 1) throw new Error("This policy link is invalid.");
@@ -122,6 +133,33 @@ async function load() {
       (cause instanceof Error ? cause.message : "Could not load the saved Auto contract.");
   } finally {
     loading.value = false;
+  }
+}
+async function finalizeFinancials() {
+  if (!detail.value || finalizing.value || financialConflict.value) return;
+  financialError.value = "";
+  financialSuccess.value = "";
+  if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(statementMonth.value)) {
+    financialError.value = "Enter a statement month in YYYY-MM format.";
+    return;
+  }
+  finalizing.value = true;
+  try {
+    const result = await policyRewriteApi.finalizeAutoFinancials(
+      props.customerCode,
+      detail.value.quote_id,
+      { version: detail.value.version, statement_month: statementMonth.value },
+    );
+    detail.value = { ...detail.value, version: result.version, transaction: result.transaction };
+    financialSuccess.value = "Financials finalized. The issued contract is unchanged.";
+  } catch (cause: unknown) {
+    const response = cause as { response?: { status?: number; data?: { message?: string } } };
+    financialConflict.value = response.response?.status === 409;
+    financialError.value =
+      response.response?.data?.message ??
+      "Could not finalize financials. Your entered month is retained.";
+  } finally {
+    finalizing.value = false;
   }
 }
 function back() {
@@ -151,11 +189,25 @@ onMounted(load);
           </p>
         </div>
       </div>
-      <Tag
-        v-if="detail"
-        :value="detail.status === 'issued' ? 'Issued' : 'Quote'"
-        :severity="detail.status === 'issued' ? 'success' : 'info'"
-      />
+      <div v-if="detail" class="flex flex-wrap items-center gap-2">
+        <Tag
+          :value="detail.status === 'issued' ? 'Issued' : 'Quote'"
+          :severity="detail.status === 'issued' ? 'success' : 'info'"
+        />
+        <Tag
+          v-if="detail.status === 'issued' && detail.transaction?.status === 'pending'"
+          value="Finance pending"
+          severity="warn"
+        />
+        <Button
+          v-if="detail.status === 'issued' && snapshot"
+          label="View financials"
+          icon="pi pi-calculator"
+          severity="secondary"
+          outlined
+          @click="financialSection?.focus()"
+        />
+      </div>
     </header>
     <div v-if="loading" class="space-y-4" role="status" aria-label="Loading saved contract">
       <Skeleton height="4rem" /><Skeleton height="22rem" />
@@ -385,6 +437,9 @@ onMounted(load);
         </section>
         <section
           v-if="detail.status === 'issued'"
+          ref="financialSection"
+          tabindex="-1"
+          aria-label="Issued new-business financials"
           class="rounded-xl border border-surface-200 bg-white p-4 md:p-6"
         >
           <h3 class="m-0 mb-2 text-base font-semibold text-surface-900">
@@ -404,6 +459,76 @@ onMounted(load);
               zero.</Message
             >
             <RewriteSnapshotFields :value="{ ...detail.transaction }" />
+            <Message
+              v-if="financialSuccess"
+              severity="success"
+              :closable="false"
+              class="mt-4"
+              role="status"
+              >{{ financialSuccess }}</Message
+            >
+            <Message
+              v-if="financialError"
+              severity="error"
+              :closable="false"
+              class="mt-4"
+              role="alert"
+              >{{ financialError }}</Message
+            >
+            <form
+              v-if="detail.transaction.status === 'pending' && !issuedRevisionMissing"
+              class="mt-5 space-y-3 border-t border-surface-200 pt-4"
+              @submit.prevent="finalizeFinancials"
+            >
+              <h4 class="m-0 text-base font-semibold text-surface-900">Finalize financials</h4>
+              <p id="financial-finalization-help" class="m-0 max-w-prose text-sm text-surface-700">
+                Use the insurer's statement month for this issued NBS transaction. Commissions use
+                its issued premium and saved agreements, not today's rates. The contract stays
+                unchanged, and finalized financials are read-only.
+              </p>
+              <div class="flex flex-wrap items-end gap-3">
+                <div>
+                  <label
+                    for="rewrite-statement-month"
+                    class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+                    >Statement month</label
+                  >
+                  <InputText
+                    id="rewrite-statement-month"
+                    v-model="statementMonth"
+                    type="month"
+                    required
+                    aria-describedby="financial-finalization-help"
+                    :disabled="finalizing || financialConflict"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  label="Finalize financials"
+                  icon="pi pi-check"
+                  :loading="finalizing"
+                  :disabled="!statementMonth || finalizing || financialConflict"
+                />
+              </div>
+              <template v-if="financialConflict">
+                <p class="m-0 text-sm text-surface-700">
+                  Reload and review the current record before another attempt. Reloading discards
+                  the entered month; nothing will be retried automatically.
+                </p>
+                <Button
+                  label="Reload and review"
+                  severity="secondary"
+                  icon="pi pi-refresh"
+                  @click="load"
+                />
+              </template>
+            </form>
+            <p
+              v-else-if="detail.transaction.status === 'confirmed'"
+              class="mb-0 mt-4 text-sm text-surface-700"
+            >
+              Financials finalized. Statement month and commission amounts are read-only.
+            </p>
           </template>
           <Message v-else severity="error" :closable="false"
             >The issued financial transaction is missing.</Message

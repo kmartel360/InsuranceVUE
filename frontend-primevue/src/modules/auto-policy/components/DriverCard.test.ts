@@ -71,6 +71,11 @@ describe("compact standard Auto driver card", () => {
     expect(wrapper.find(".driver-edit-columns").isVisible()).toBe(true);
     expect(details.text()).toContain("First Name");
     expect(details.text()).toContain("Vehicle assignments");
+    const fields = details.find(".driver-details-fields");
+    expect(fields.text()).toContain("First Name");
+    expect(fields.text()).toContain("Vehicle assignments");
+    expect(fields.text()).toContain("With Current Company Since");
+    expect(details.find("h4").element.nextElementSibling).toBe(fields.element);
     expect(details.text()).not.toContain("Convictions");
     expect(
       history

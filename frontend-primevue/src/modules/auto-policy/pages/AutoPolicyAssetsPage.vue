@@ -109,6 +109,7 @@
       <template #policy-information>
         <PolicyInformationPanel
           ref="policyInfoPanelRef"
+          compact
           :policy="mainPolicy"
           :account="account"
           :members="members"
