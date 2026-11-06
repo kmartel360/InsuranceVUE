@@ -91,13 +91,6 @@ const router = createRouter({
           meta: { title: "New Quote", icon: "pi-file-edit" },
         },
         {
-          path: "accounts/:customerCode/quotes/new/:lineOfBusinessId",
-          name: "policy-quote-new",
-          component: () => import("@/pages/accounts/NewPolicyQuotePage.vue"),
-          props: true,
-          meta: { title: "New Quote", icon: "pi-file-edit" },
-        },
-        {
           path: "contacts",
           name: "contacts",
           component: () => import("@/pages/contacts/ContactsPage.vue"),

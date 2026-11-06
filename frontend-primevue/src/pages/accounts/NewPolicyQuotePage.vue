@@ -191,8 +191,10 @@ async function loadAgreements() {
   const lobId = lineOfBusiness.value?.id;
   const effective = quote.value?.start_date;
   agreements.value = [];
+  agreementId.value = null;
+  loadingAgreements.value = false;
+  optionError.value = "";
   if (!companyId || !lobId) {
-    agreementId.value = null;
     return;
   }
   loadingAgreements.value = true;
@@ -211,6 +213,7 @@ async function loadAgreements() {
     );
     agreementId.value = agreements.value.length === 1 ? agreements.value[0]!.id : null;
   } catch (error) {
+    if (requestId !== agreementRequest) return;
     const response = error as { response?: { data?: { message?: string } } };
     optionError.value = response.response?.data?.message ?? "Could not load commission agreements.";
   } finally {
@@ -438,6 +441,7 @@ onActivated(() => {
                 <Message v-if="optionError" severity="error" :closable="false">{{
                   optionError
                 }}</Message>
+                <Button v-if="optionError" label="Retry agreements" text size="small" @click="loadAgreements" />
               </div>
             </template>
           </PolicyInformationPanel>
