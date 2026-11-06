@@ -118,6 +118,7 @@ watch(
         use_code: old.use_code ?? null,
         annual_km: old.annual_km ?? null,
         km_one_way: old.km_one_way ?? null,
+        business_km: old.business_km ?? 0,
         is_commercial: old.is_commercial ?? false,
         use_class: old.use_class ?? null,
         pleasure_pct: old.pleasure_pct ?? null,

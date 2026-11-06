@@ -32,6 +32,7 @@ COVERAGE_LABELS = {
     "opcf_28a":              "OPCF 28A \u2013 Excluded Driver",
     "conviction_protection": "Conviction Protection",
     "accident_forgiveness":  "Accident Forgiveness",
+    "opcf48":               "OPCF 48 \u2013 Offset Tort Deductibles",
 }
 
 TEMPLATE_PURPOSE = "policy_change_letter"
@@ -260,8 +261,13 @@ class AutoChangeDocumentService:
                 detail_line([
                     ("Use", v["use_code"].capitalize() if v.get("use_code") else None),
                     ("Ownership", v["ownership"].capitalize() if v.get("ownership") else None),
-                    ("Annual KM", f"{v['annual_km']:,}" if v.get("annual_km") else None),
+                    ("Annual KM", (
+                        f"{v['annual_km']:,}" if v.get("annual_km") is not None else None
+                    )),
                     ("KM One-Way", v.get("km_one_way")),
+                    ("Business KM (Annual)", (
+                        f"{v['business_km']:,}" if v.get("business_km") is not None else None
+                    )),
                     ("Purchase Price", f"${v['purchase_price']:,.0f}" if v.get("purchase_price") else None),
                 ])
                 if v.get("is_commercial"):
@@ -400,6 +406,16 @@ class AutoChangeDocumentService:
                 ("Duration", f"{l['duration_months']} months" if l.get("duration_months") else None),
                 ("Reinstated", l.get("reinstate_date")),
             ])
+        for suspension in d.get("suspensions") or []:
+            duration = suspension.get("duration_months")
+            detail_line([
+                ("Licence Suspension", suspension.get("description")),
+                ("Date", suspension.get("date")),
+                ("Duration", f"{duration} months" if duration is not None else None),
+                ("Reinstated", suspension.get("reinstate_date")),
+            ])
+        for assignment in d.get("vehicle_assignments") or []:
+            detail_line([("Vehicle", assignment["vehicle_key"]), ("Driver Role", assignment["role"])])
 
     # ── Starter template builder ──────────────────────────────────────────────
 
@@ -626,15 +642,17 @@ class AutoChangeDocumentService:
 
             ab_line("Death Benefit", {
                 "none": "Declined", "20k_10k": "$20,000 / $10,000", "50k_10k": "$50,000 / $10,000",
+                "25k_10k": "$25,000 / $10,000", "50k_20k": "$50,000 / $20,000",
             }.get(ab.get("death_benefit", "20k_10k"), ab.get("death_benefit", "")))
 
             ab_line("Funeral", {
                 "none": "Declined", "6000": "$6,000", "8000": "$8,000",
             }.get(ab.get("funeral", "6000"), ab.get("funeral", "")))
 
-            ab_line("Dependant Care", "$150/week" if ab.get("dependant_care") not in (None, "none") else "Declined")
+            ab_line("Dependant Care", "$75 first + $25 additional dependant (up to $150/week)" if ab.get("dependant_care") not in (None, "none") else "Declined")
             ab_line("Indexation Benefits", "Included" if ab.get("indexation") else "Declined")
-            ab_line("OPCF 48 \u2013 Offset Tort Deductibles", "Included" if ab.get("opcf48") else "Declined")
+            if not any(c["coverage_code"] == "opcf48" for c in v.get("coverages", [])):
+                ab_line("OPCF 48 \u2013 Offset Tort Deductibles", "Included" if ab.get("opcf48") else "Declined")
         else:
             line("Accident Benefits", "Declined")
 
@@ -659,10 +677,12 @@ class AutoChangeDocumentService:
                 line("Specified Perils", ded(cov_map["specified_perils"]) if "specified_perils" in cov_map else "Declined")
 
         # Optional coverages in display order
+        if any(c["coverage_code"] == "opcf48" for c in v.get("coverages", [])):
+            line("OPCF 48 \u2013 Offset Tort Deductibles", "Included" if "opcf48" in cov_map else "Declined")
         for code, label, fmt in [
             ("loss_of_use",           "Loss of Use (OPCF 20)",                      "limit"),
             ("opcf27",                "OPCF 27 \u2013 Non-Owned Auto Liability",     "limit"),
-            ("opcf_44",               "OPCF 44 \u2013 Family Protection",            "included"),
+            ("opcf_44",               "OPCF 44 \u2013 Family Protection",            "limit"),
             ("opcf_5a",               "OPCF 5A \u2013 Permission to Rent or Lease",  "included"),
             ("opcf_43",               "OPCF 43 \u2013 Waiver of Depreciation",       "months"),
             ("conviction_protection", "Conviction Protection",                        "included"),

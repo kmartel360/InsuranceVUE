@@ -189,6 +189,19 @@ def snapshot_auto_drivers(account, auto_contract):
 
 
 def validate_auto_contract(account, named_insureds, auto_contract, *, for_review=False):
+    from app.services.auto_policy.driver_contract import validate_driver_assignments, derive_driver_exclusions
+
+    try:
+        validate_driver_assignments(
+            auto_contract.get("vehicles") or [], auto_contract.get("drivers") or [],
+            vehicle_key="vehicle_key",
+        )
+    except ValueError as exc:
+        raise PolicyRewriteQuoteError(str(exc)) from exc
+    derive_driver_exclusions(
+        auto_contract.get("vehicles") or [], auto_contract.get("drivers") or [],
+        vehicle_key="vehicle_key",
+    )
     member_ids = {
         link.member_id
         for link in models.AccountMemberLink.query.filter_by(
@@ -205,7 +218,7 @@ def validate_auto_contract(account, named_insureds, auto_contract, *, for_review
             raise PolicyRewriteQuoteError(
                 "Every Auto driver must be an active member linked to this account."
             )
-        if driver.get("principal_vehicle_key") and (
+        if driver.get("vehicle_assignments") is None and driver.get("principal_vehicle_key") and (
             driver["principal_vehicle_key"] not in vehicle_keys
         ):
             raise PolicyRewriteQuoteError(

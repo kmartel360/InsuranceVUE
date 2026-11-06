@@ -4,7 +4,7 @@ from flask import request, jsonify, abort
 from marshmallow import ValidationError
 from app.extensions import db
 from app.api.auto_policy import auto_policy_bp
-from app.api.schemas import AutoPolicyCreateSchema, AutoPolicyUpdateSchema, PolicyInsuredReplacementSchema
+from app.api.schemas import AutoPolicyCreateSchema, AutoPolicyUpdateSchema, PolicyInsuredReplacementSchema, AutoCoverageCatalogueQuerySchema
 from app.api.utils import apply_auto_policy_visibility, auto_policy_in_scope, policy_in_scope, scoped_to
 from app.auth import get_current_user
 from app.utils.optimistic_locking import (
@@ -15,6 +15,26 @@ import models
 
 _create_schema = AutoPolicyCreateSchema()
 _update_schema = AutoPolicyUpdateSchema()
+_catalogue_schema = AutoCoverageCatalogueQuerySchema()
+
+
+@auto_policy_bp.route("/coverage-catalogue", methods=["GET"])
+def coverage_catalogue():
+    if get_current_user() is None:
+        return jsonify({
+            "success": False, "error": "Unauthorized", "message": "Authentication required.",
+        }), 401
+    try:
+        query = _catalogue_schema.load(request.args.to_dict())
+    except ValidationError as exc:
+        return jsonify({
+            "success": False, "error": "Validation failed",
+            "message": "Invalid coverage catalogue query.", "details": exc.messages,
+        }), 422
+    from app.services.auto_policy.coverage_catalogue import get_coverage_catalogue
+
+    catalogue = get_coverage_catalogue(query["effective_date"], query["ownership"])
+    return jsonify({"success": True, "data": catalogue})
 
 # Once an AutoPolicy is bound (policy_status != 'quote'), its linked PolicyTerm
 # becomes the lifecycle/financial source of truth (issue/cancel/reinstate/renew
@@ -386,12 +406,12 @@ def parse_quote():
     if not f.filename or not f.filename.lower().endswith(".pdf"):
         return jsonify({"success": False, "error": "File must be a PDF"}), 400
 
-    from app.services.auto_policy.applied_quote_parser import parse_applied_quote
+    from app.services.auto_policy.quote_preview import parse_auto_quote_preview
     tmp = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
     try:
         f.save(tmp.name)
         tmp.close()
-        result = parse_applied_quote(tmp.name)
+        result = parse_auto_quote_preview(tmp.name)
     except ValueError as exc:
         return jsonify({"success": False, "error": str(exc)}), 400
     finally:

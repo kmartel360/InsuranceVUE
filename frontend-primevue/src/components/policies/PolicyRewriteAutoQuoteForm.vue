@@ -15,8 +15,11 @@ import Textarea from "primevue/textarea";
 import VehicleCard from "@/modules/auto-policy/components/VehicleCard.vue";
 import DriverCard from "@/modules/auto-policy/components/DriverCard.vue";
 import VehicleCoverageGrid from "@/modules/auto-policy/components/VehicleCoverageGrid.vue";
+import AutoQuoteImportPreview from "@/modules/auto-policy/components/AutoQuoteImportPreview.vue";
+import type { AutoQuoteImportMode } from "@/services/autoQuoteImport";
 import PolicyInformationPanel from "./PolicyInformationPanel.vue";
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
+import { validateDriverAssignments } from "@/services/autoDriverAssignments";
 import {
   autoApi,
   newDriver,
@@ -24,6 +27,7 @@ import {
   type AutoVehicle,
   type AutoDriver,
   type AutoVehicleCoverage,
+  type AppliedQuoteResult,
 } from "@/services/autoPolicyApi";
 import {
   accountsApi,
@@ -45,11 +49,21 @@ import {
   type RewriteAutoPdfImport,
   rewriteCoveragesForEditor,
   rewriteCoveragesFromEditor,
+  recordedRewriteCoveragesForEditor,
   defaultRewritePolicyInformation,
   type RewritePolicyInformation,
   REWRITE_LICENCE_CLASSES,
   isRewriteLicenceClass,
 } from "@/services/policyRewriteApi";
+import {
+  autoCoverageCatalogueApi,
+  type AutoCoverageCatalogue,
+} from "@/services/autoCoverageCatalogueApi";
+import {
+  newCatalogueCoverages,
+  catalogueCoverageErrors,
+  applyOwnershipCoverageRequirements,
+} from "@/services/autoCoverageCompatibility";
 
 const props = defineProps<{
   customerCode: string;
@@ -88,6 +102,7 @@ const localMembers = ref([...props.members]);
 const accountVersion = ref(props.account?.version ?? null);
 const pdfInput = ref<HTMLInputElement | null>(null);
 const importPreview = ref<RewriteAutoPdfImport | null>(null);
+const sourcePreview = ref<AppliedQuoteResult | null>(null);
 const importError = ref("");
 const importWarnings = ref<string[]>([]);
 const pendingDrivers = ref<RewriteAutoPdfImport["unmatchedDrivers"]>([]);
@@ -97,9 +112,11 @@ const agreements = ref<PolicyRewriteAgreementOption[]>([]);
 const agreementId = ref<number | null>(null);
 const formError = ref("");
 const coverageNotice = ref("");
+const catalogue = ref<AutoCoverageCatalogue | null>(null);
 const information = ref<RewritePolicyInformation>(defaultRewritePolicyInformation());
 const companyId = ref<number | null>(null);
 const perVehicleImport = ref<number | null>(null);
+const sourceVehicleIndex = ref<number | null>(null);
 const showDriverFinder = ref(false);
 const candidateDrivers = ref<AutoDriver[]>([]);
 const candidateTarget = ref<RewriteAutoDriver | null>(null);
@@ -183,6 +200,7 @@ function emptyVehicle(): QuoteVehicleForm {
     km_at_purchase: null,
     annual_km: null,
     km_one_way: null,
+    business_km: 0,
     lienholder_name: null,
     lienholder_address: null,
     lienholder_city: null,
@@ -199,7 +217,9 @@ function emptyVehicle(): QuoteVehicleForm {
     liability_star: null,
     collision_star: null,
     quoted_premium: null,
-    coverages: rewriteCoveragesFromEditor(coverages).map((coverage) => ({
+    coverages: rewriteCoveragesFromEditor(
+      catalogue.value ? newCatalogueCoverages(catalogue.value, "owned") : [],
+    ).map((coverage) => ({
       ...coverage,
       limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
       deductible: coverage.deductible == null ? null : Number(coverage.deductible),
@@ -323,18 +343,11 @@ const agreementOptions = computed(() =>
       disabled: !item.eligible,
     })),
 );
-const vehicleOptions = computed(() =>
-  form.vehicles.map((vehicle, index) => ({
-    label: `${vehicle.year || "Vehicle"} ${vehicle.make || ""} ${vehicle.model || ""}`.trim(),
-    value: vehicle.vehicle_key,
-    index,
-  })),
-);
 
-function vehicleForm(vehicle: RewriteAutoVehicle): QuoteVehicleForm {
-  const normalized = rewriteCoveragesFromEditor(
-    rewriteCoveragesForEditor(vehicle.coverages, vehicle.ownership),
-  );
+function vehicleForm(vehicle: RewriteAutoVehicle, imported = false): QuoteVehicleForm {
+  const normalized = imported
+    ? rewriteCoveragesFromEditor(rewriteCoveragesForEditor(vehicle.coverages, vehicle.ownership))
+    : vehicle.coverages;
   const converted = normalized.some((coverage) => {
     const stored = vehicle.coverages.find((row) => row.coverage_code === coverage.coverage_code);
     return (
@@ -348,6 +361,9 @@ function vehicleForm(vehicle: RewriteAutoVehicle): QuoteVehicleForm {
   if (converted)
     coverageNotice.value =
       "Coverage defaults applied to this draft: mandatory coverages are included with standard benefits and limits; undetermined optional coverages are not included. Review the checkboxes before saving. No changes are persisted until you save.";
+  else if (vehicle.coverages.some((coverage) => coverage.state === "unknown"))
+    coverageNotice.value =
+      "Some coverage selections are unrecorded. Stored values have been preserved; review before saving.";
   return {
     ...vehicle,
     purchase_price: vehicle.purchase_price == null ? null : Number(vehicle.purchase_price),
@@ -376,6 +392,7 @@ async function importPdf(event: Event) {
 async function parsePdf(file: File) {
   importError.value = "";
   importPreview.value = null;
+  sourcePreview.value = null;
   if (!file.name.toLowerCase().endsWith(".pdf")) {
     importError.value = "Choose an Applied Rating Services PDF file.";
     return;
@@ -385,6 +402,14 @@ async function parsePdf(file: File) {
   try {
     const result = await policyRewriteApi.parseAutoQuotePdf(file);
     importPreview.value = mapRewriteAutoPdf(result, localMembers.value);
+    sourcePreview.value = result;
+    if (perVehicleImport.value != null) {
+      const target = form.vehicles[perVehicleImport.value];
+      const matched = result.vehicles.findIndex(
+        (vehicle) => target?.vin && vehicle.vin === target.vin,
+      );
+      sourceVehicleIndex.value = matched >= 0 ? matched : result.vehicles.length === 1 ? 0 : null;
+    }
   } catch (error: unknown) {
     const response = error as { response?: { data?: { message?: string; error?: string } } };
     importError.value =
@@ -404,18 +429,20 @@ async function importVehiclePdf(index: number, file: File) {
   await parsePdf(file);
 }
 
-async function applyPdfImport() {
+async function applyPdfImport(mode: AutoQuoteImportMode = "replace") {
   const imported = importPreview.value;
   if (!imported) return;
+  importError.value = "";
   if (perVehicleImport.value != null) {
     const index = perVehicleImport.value;
-    const source = imported.vehicles[index] ?? imported.vehicles[0];
+    const source =
+      sourceVehicleIndex.value == null ? null : imported.vehicles[sourceVehicleIndex.value];
     const original = form.vehicles[index];
     if (!source || !original) {
-      importError.value = "No matching vehicle was extracted. The draft is unchanged.";
+      importError.value = "Select the source PDF vehicle before applying. The draft is unchanged.";
       return;
     }
-    const mapped = vehicleForm(source);
+    const mapped = vehicleForm(source, sourcePreview.value?.schema_version !== 2);
     form.vehicles[index] = {
       ...original,
       class_rating: mapped.class_rating ?? null,
@@ -426,11 +453,27 @@ async function applyPdfImport() {
     };
     importWarnings.value = [
       ...imported.warnings,
-      "PDF omissions use production coverage defaults. Review limits and checkboxes.",
+      "Missing PDF fields remain unrecorded. Review limits and checkboxes.",
     ];
     importPreview.value = null;
     perVehicleImport.value = null;
     activeTab.value = "coverages";
+    return;
+  }
+  if (mode === "append") {
+    form.vehicles.push(...imported.vehicles.map((vehicle) => vehicleForm(vehicle, false)));
+    const ids = new Set(form.drivers.map((driver) => driver.member_id));
+    const duplicate = imported.drivers.filter((driver) => ids.has(driver.member_id));
+    if (duplicate.length)
+      importWarnings.value.push(
+        "Drivers already on the draft were not duplicated. Review their existing assignments.",
+      );
+    form.drivers.push(...imported.drivers.filter((driver) => !ids.has(driver.member_id)));
+    pendingDrivers.value.push(...imported.unmatchedDrivers);
+    importWarnings.value.push(...imported.warnings);
+    importPreview.value = null;
+    sourcePreview.value = null;
+    activeTab.value = "vehicles";
     return;
   }
   const oldStart = dateToIso(form.startDate);
@@ -444,7 +487,10 @@ async function applyPdfImport() {
       form.expiryDate.setFullYear(form.expiryDate.getFullYear() + 1);
     }
   }
-  if (imported.vehicles.length) form.vehicles = imported.vehicles.map(vehicleForm);
+  if (imported.vehicles.length)
+    form.vehicles = imported.vehicles.map((vehicle) =>
+      vehicleForm(vehicle, sourcePreview.value?.schema_version !== 2),
+    );
   form.drivers = imported.drivers;
   pendingDrivers.value = imported.unmatchedDrivers;
   form.namedInsuredIds = imported.namedInsuredIds;
@@ -452,7 +498,7 @@ async function applyPdfImport() {
   importWarnings.value = [
     ...imported.warnings,
     "Review the expiry date: the PDF parser does not extract it.",
-    "PDF omissions use production coverage defaults. Review limits and checkboxes.",
+    "Missing PDF fields remain unrecorded. Review limits and checkboxes.",
   ];
   formError.value = "";
   importPreview.value = null;
@@ -586,7 +632,7 @@ function resetForm() {
     form.premium = props.quote.premium;
     form.statementMonth = props.quote.statement_month ?? "";
     form.notes = props.quote.notes ?? "";
-    form.vehicles = props.quote.auto_contract.vehicles.map(vehicleForm);
+    form.vehicles = props.quote.auto_contract.vehicles.map((vehicle) => vehicleForm(vehicle));
     form.drivers = props.quote.auto_contract.drivers.map((driver) => ({
       ...driver,
       convictions: driver.convictions?.map((item) => ({ ...item })) ?? [],
@@ -604,6 +650,7 @@ function resetForm() {
 let optionsRequest = 0;
 async function loadOptions() {
   const currentRequest = ++optionsRequest;
+  catalogue.value = null;
   if (!dateToIso(form.startDate)) {
     agreements.value = [];
     loadingOptions.value = false;
@@ -613,11 +660,25 @@ async function loadOptions() {
   loadingOptions.value = true;
   optionError.value = "";
   try {
-    const result = await policyRewriteApi.autoOptions(
-      props.customerCode,
-      dateToIso(form.startDate),
-    );
+    const [result, definitions] = await Promise.all([
+      policyRewriteApi.autoOptions(props.customerCode, dateToIso(form.startDate)),
+      autoCoverageCatalogueApi.get(dateToIso(form.startDate)),
+    ]);
     if (currentRequest !== optionsRequest) return;
+    catalogue.value = definitions;
+    if (!props.quote) {
+      for (const vehicle of form.vehicles) {
+        if (!vehicle.coverages.length) {
+          vehicle.coverages = rewriteCoveragesFromEditor(
+            newCatalogueCoverages(definitions, vehicle.ownership),
+          ).map((coverage) => ({
+            ...coverage,
+            limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
+            deductible: coverage.deductible == null ? null : Number(coverage.deductible),
+          }));
+        }
+      }
+    }
     agreements.value = result.agreements;
     if (!agreementId.value && eligibleAgreements.value.length === 1) {
       agreementId.value = eligibleAgreements.value[0].id;
@@ -627,8 +688,10 @@ async function loadOptions() {
     if (currentRequest !== optionsRequest) return;
     const response = error as { response?: { data?: { message?: string } } };
     optionError.value =
-      response.response?.data?.message ?? "Could not load eligible insurer agreements.";
+      response.response?.data?.message ??
+      "Could not load insurer agreements or the coverage catalogue. Retry before saving.";
     agreements.value = [];
+    catalogue.value = null;
   } finally {
     if (currentRequest === optionsRequest) loadingOptions.value = false;
   }
@@ -638,7 +701,7 @@ function vehicleEditor(vehicle: QuoteVehicleForm): AutoVehicle {
   return {
     ...vehicle,
     vehicle_uuid: vehicle.vehicle_key,
-    coverages: rewriteCoveragesForEditor(vehicle.coverages, vehicle.ownership),
+    coverages: recordedRewriteCoveragesForEditor(vehicle.coverages),
   };
 }
 
@@ -650,7 +713,7 @@ function updateCoverages(index: number, coverages: AutoVehicleCoverage[]) {
   }
   form.vehicles[index] = {
     ...vehicle,
-    coverages: rewriteCoveragesFromEditor(coverages).map((coverage) => ({
+    coverages: rewriteCoveragesFromEditor(coverages, vehicle.coverages).map((coverage) => ({
       ...coverage,
       limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
       deductible: coverage.deductible == null ? null : Number(coverage.deductible),
@@ -697,7 +760,12 @@ function updateVehicle(index: number, edited: AutoVehicle) {
     pleasure_pct: edited.pleasure_pct ?? null,
     business_pct: edited.business_pct ?? null,
     quoted_premium: edited.quoted_premium ?? null,
-    coverages: rewriteCoveragesFromEditor(edited.coverages).map((coverage) => ({
+    coverages: rewriteCoveragesFromEditor(
+      catalogue.value && ownership !== original.ownership
+        ? applyOwnershipCoverageRequirements(edited.coverages, catalogue.value, ownership)
+        : edited.coverages,
+      original.coverages,
+    ).map((coverage) => ({
       ...coverage,
       limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
       deductible: coverage.deductible == null ? null : Number(coverage.deductible),
@@ -709,6 +777,11 @@ function driverEditor(driver: RewriteAutoDriver): AutoDriver {
   const member = localMembers.value.find((item) => item.id === driver.member_id);
   return {
     ...driver,
+    vehicle_assignments:
+      driver.vehicle_assignments ??
+      (driver.principal_vehicle_key && driver.role
+        ? [{ vehicle_key: driver.principal_vehicle_key, role: driver.role }]
+        : null),
     first_name: driver.first_name ?? member?.first_name ?? driver.member_snapshot?.first_name ?? "",
     last_name: driver.last_name ?? member?.last_name ?? driver.member_snapshot?.last_name ?? "",
   };
@@ -755,7 +828,7 @@ function updateDriver(index: number, edited: AutoDriver) {
     !localMembers.value.some(
       (member) => member.id === memberId && member.member_type !== "entity",
     ) ||
-    (role != null && !["principal", "occasional", "excluded"].includes(role)) ||
+    (role != null && !["principal", "secondary", "occasional", "excluded"].includes(role)) ||
     (licence != null && !isRewriteLicenceClass(licence))
   ) {
     formError.value = "Select a linked account member and supported driver role and licence class.";
@@ -774,7 +847,17 @@ function updateDriver(index: number, edited: AutoDriver) {
     ...original,
     ...fields,
     member_id: memberId,
-    role: role === "principal" || role === "occasional" || role === "excluded" ? role : null,
+    role:
+      role === "principal" || role === "secondary" || role === "occasional" || role === "excluded"
+        ? role
+        : null,
+    suspensions: edited.suspensions?.map((entry) => ({ ...entry })) ?? [],
+    principal_vehicle_key:
+      edited.vehicle_assignments == null
+        ? (original.principal_vehicle_key ?? null)
+        : edited.vehicle_assignments.filter((entry) => entry.role === "principal").length === 1
+          ? edited.vehicle_assignments.find((entry) => entry.role === "principal")!.vehicle_key
+          : null,
     licence_class: licence && isRewriteLicenceClass(licence) ? licence : null,
     convictions:
       edited.convictions?.map(({ id: _id, ...item }) => ({
@@ -785,13 +868,17 @@ function updateDriver(index: number, edited: AutoDriver) {
       edited.claims?.map(({ id: _id, ...item }) => ({
         ...item,
         description: item.description ?? "",
-        at_fault: item.at_fault ?? false,
+        at_fault: item.at_fault ?? null,
       })) ?? [],
     lapses: edited.lapses?.map(({ id: _id, ...item }) => item) ?? [],
   };
 }
 
 function addVehicle() {
+  if (!catalogue.value || loadingOptions.value) {
+    formError.value = "Load the coverage catalogue before adding a vehicle.";
+    return;
+  }
   form.vehicles.push(emptyVehicle());
 }
 
@@ -799,6 +886,11 @@ function removeVehicle(index: number) {
   const [removed] = form.vehicles.splice(index, 1);
   if (removed) {
     for (const driver of form.drivers) {
+      if (driver.vehicle_assignments) {
+        driver.vehicle_assignments = driver.vehicle_assignments.filter(
+          (entry) => entry.vehicle_key !== removed.vehicle_key,
+        );
+      }
       if (driver.principal_vehicle_key === removed.vehicle_key) {
         driver.principal_vehicle_key = "";
       }
@@ -875,8 +967,9 @@ function historyDriver(driver: AutoDriver, original?: RewriteAutoDriver): Rewrit
     removed_date: _removedDate,
     full_name: _fullName,
     principal_vehicle_id: _principalId,
+    vehicle_assignments: _otherAssignments,
     member_id,
-    role,
+    role: _role,
     ...fields
   } = driver;
   if (!member_id) throw new Error("The driver must be linked to an account member.");
@@ -884,7 +977,8 @@ function historyDriver(driver: AutoDriver, original?: RewriteAutoDriver): Rewrit
     ...fields,
     member_id,
     licence_class: licence && isRewriteLicenceClass(licence) ? licence : null,
-    role: role === "principal" || role === "occasional" || role === "excluded" ? role : null,
+    role: original?.role ?? null,
+    vehicle_assignments: original?.vehicle_assignments ?? [],
     principal_vehicle_key: original?.principal_vehicle_key ?? null,
     convictions:
       driver.convictions?.map(({ id: _id, ...item }) => ({
@@ -895,7 +989,7 @@ function historyDriver(driver: AutoDriver, original?: RewriteAutoDriver): Rewrit
       driver.claims?.map(({ id: _id, ...item }) => ({
         ...item,
         description: item.description ?? "",
-        at_fault: item.at_fault ?? false,
+        at_fault: item.at_fault ?? null,
       })) ?? [],
     lapses: driver.lapses?.map(({ id: _id, ...item }) => item) ?? [],
   };
@@ -1086,6 +1180,11 @@ function quotePayload(): PolicyRewriteQuoteInput {
           date: item.date || null,
           reinstate_date: item.reinstate_date || null,
         }));
+        input.suspensions = (driver.suspensions ?? []).map((item) => ({
+          ...item,
+          date: item.date || null,
+          reinstate_date: item.reinstate_date || null,
+        }));
         return input;
       }),
     },
@@ -1100,8 +1199,31 @@ function quotePayload(): PolicyRewriteQuoteInput {
 
 async function save() {
   if (busy.value) return;
+  try {
+    validateDriverAssignments(form.vehicles.map(vehicleEditor), form.drivers.map(driverEditor));
+  } catch (error: unknown) {
+    formError.value = error instanceof Error ? error.message : "Invalid driver assignments.";
+    activeTab.value = "drivers";
+    return;
+  }
+  if (!catalogue.value || loadingOptions.value) {
+    formError.value = "Load the coverage catalogue before saving.";
+    return;
+  }
   formError.value = validateForm();
   if (formError.value) return;
+  const errors = form.vehicles.flatMap((vehicle, index) =>
+    catalogueCoverageErrors(
+      recordedRewriteCoveragesForEditor(vehicle.coverages),
+      catalogue.value!,
+      vehicle.ownership,
+    ).map((error) => `Vehicle ${index + 1}: ${error}`),
+  );
+  if (errors.length) {
+    formError.value = errors.join(" ");
+    activeTab.value = "coverages";
+    return;
+  }
   identityChanges.value = changedMemberIdentities();
   if (identityChanges.value.length) {
     showIdentityConfirmation.value = true;
@@ -1245,7 +1367,39 @@ watch(agreementId, () => {
     <Message v-if="importError" severity="error" :closable="false" class="mb-4">{{
       importError
     }}</Message>
-    <div v-if="importPreview" class="border border-surface-200 rounded-lg p-4 mb-4 space-y-3">
+    <AutoQuoteImportPreview
+      v-if="importPreview && sourcePreview?.schema_version === 2"
+      :preview="sourcePreview"
+      :busy="busy"
+      @apply="applyPdfImport"
+      :vehicle-only="perVehicleImport != null"
+      @discard="
+        importPreview = null;
+        sourcePreview = null;
+      "
+    >
+      <template #vehicle-selection>
+        <label
+          v-if="perVehicleImport != null"
+          class="flex flex-col gap-1 text-sm text-surface-700 max-w-md"
+        >
+          Source PDF vehicle
+          <Select
+            v-model="sourceVehicleIndex"
+            :options="
+              sourcePreview.vehicles.map((vehicle, index) => ({
+                label: `${index + 1}. ${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+                value: index,
+              }))
+            "
+            option-label="label"
+            option-value="value"
+            placeholder="Choose source PDF vehicle"
+          />
+        </label>
+      </template>
+    </AutoQuoteImportPreview>
+    <div v-else-if="importPreview" class="border border-surface-200 rounded-lg p-4 mb-4 space-y-3">
       <p class="text-sm font-semibold text-surface-900 m-0">PDF import preview</p>
       <p class="text-sm text-surface-700 m-0">
         {{ importPreview.insuredName || "Applicant not identified" }} ·
@@ -1264,13 +1418,26 @@ watch(agreementId, () => {
           It does not save the quote or create members automatically.
         </template>
       </p>
+      <Select
+        v-if="perVehicleImport != null && sourcePreview"
+        v-model="sourceVehicleIndex"
+        :options="
+          sourcePreview.vehicles.map((vehicle, index) => ({
+            label: `${index + 1}. ${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+            value: index,
+          }))
+        "
+        option-label="label"
+        option-value="value"
+        placeholder="Choose source PDF vehicle"
+      />
       <div class="flex flex-wrap gap-2">
         <Button
           label="Apply PDF import"
           icon="pi pi-check"
           size="small"
           :disabled="busy"
-          @click="applyPdfImport"
+          @click="applyPdfImport()"
         />
         <Button
           label="Discard import"
@@ -1342,6 +1509,14 @@ watch(agreementId, () => {
                     class="w-full"
                   />
                   <p v-if="optionError" class="text-sm text-red-700 m-0">{{ optionError }}</p>
+                  <Button
+                    v-if="optionError"
+                    label="Retry agreements and coverages"
+                    text
+                    size="small"
+                    :loading="loadingOptions"
+                    @click="loadOptions"
+                  />
                   <p
                     v-else-if="!loadingOptions && !eligibleAgreements.length"
                     class="text-sm text-amber-700 m-0"
@@ -1394,13 +1569,19 @@ watch(agreementId, () => {
           </TabPanel>
 
           <TabPanel value="coverages" class="pt-4">
+            <Message v-if="loadingOptions" severity="info" :closable="false" class="mb-4">
+              Loading coverage definitions…
+            </Message>
             <div class="space-y-4">
               <VehicleCoverageGrid
+                v-if="catalogue && !loadingOptions"
                 v-for="(vehicle, index) in form.vehicles"
                 :key="vehicle.vehicle_key"
                 :vehicle="vehicleEditor(vehicle)"
                 :vehicle-idx="index"
+                :drivers="form.drivers.map(driverEditor)"
                 :model-value="vehicleEditor(vehicle).coverages"
+                :catalogue="catalogue"
                 :import-file="(file) => importVehiclePdf(index, file)"
                 @update:model-value="updateCoverages(index, $event)"
                 @update:vehicle="updateVehicle(index, $event)"
@@ -1493,6 +1674,8 @@ watch(agreementId, () => {
                 v-for="(driver, index) in form.drivers"
                 :key="index"
                 :model-value="driverEditor(driver)"
+                :vehicles="form.vehicles.map(vehicleEditor)"
+                :effective-date="dateToIso(form.startDate)"
                 :index="index"
                 :readonly-identity="false"
                 :allow-member-lookup="true"
@@ -1500,25 +1683,7 @@ watch(agreementId, () => {
                 :select-member="(member) => selectDriverMember(member, index)"
                 @update:model-value="updateDriver(index, $event)"
                 @remove="removeDriver(index)"
-              >
-                <template #assignment>
-                  <div class="mb-4 max-w-sm">
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                      >Principal vehicle</label
-                    >
-                    <Select
-                      v-model="driver.principal_vehicle_key"
-                      :options="vehicleOptions"
-                      option-label="label"
-                      option-value="value"
-                      show-clear
-                      class="w-full"
-                      aria-label="Principal vehicle"
-                    />
-                  </div>
-                </template>
-              </DriverCard>
+              />
             </section>
           </TabPanel>
         </TabPanels>

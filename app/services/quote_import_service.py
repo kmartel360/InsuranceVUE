@@ -28,7 +28,9 @@ def build_quote_policy_payload(
     if quoted_annual_premium is None:
         quoted_annual_premium = extracted.get("quoted_annual_premium")
 
-    premium = quoted_total_premium or quoted_annual_premium
+    premium = quoted_total_premium if quoted_total_premium is not None else quoted_annual_premium
+    if quote_type == "auto" and "auto_quote_preview" in extracted:
+        premium = extracted["auto_quote_preview"]["premium"]
 
     payload: Dict[str, Any] = {
         "client_customer_code": customer_code,
@@ -141,10 +143,45 @@ def map_auto_extracted_to_assets(extracted: Dict[str, Any]) -> Dict[str, List[Di
     """Map AppliedSystemsExtractor (auto) output onto AutoVehicle/AutoDriver-shaped
     dicts ready to be merged into an AutoPolicy's vehicles/drivers lists.
 
-    Coverage rows are included only for codes actually found in the PDF — the
-    frontend fills in the remaining mandatory coverage codes (waived) from its
-    own defaults (`defaultCoverages()`) when merging these into the vehicle.
+    Canonical preview imports omit unrecorded rows without applying defaults.
+    The legacy branch remains for previously extracted quote payloads.
     """
+    if "auto_quote_preview" in extracted:
+        preview = extracted["auto_quote_preview"]
+        vehicles = []
+        for source in preview["vehicles"]:
+            vehicle = {
+                key: source.get(key) for key in (
+                    "year", "make", "model", "trim", "vin", "ownership", "purchase_date",
+                    "purchase_condition", "km_at_purchase", "use_code", "annual_km",
+                    "km_one_way", "business_km", "class_rating", "liability_star", "collision_star",
+                )
+            }
+            if vehicle["business_km"] is None:
+                vehicle["business_km"] = 0
+            vehicle["quoted_premium"] = source.get("vehicle_premium")
+            vehicle["coverages"] = [
+                {key: value for key, value in row.items() if key != "is_unrecorded"}
+                for row in source["coverages"] if not row.get("is_unrecorded")
+            ]
+            vehicles.append(vehicle)
+        from app.services.auto_policy.driver_contract import validate_driver_assignments
+        from uuid import uuid4
+
+        for vehicle in vehicles:
+            vehicle["vehicle_uuid"] = str(uuid4())
+        drivers = []
+        for source in preview["drivers"]:
+            driver = {key: value for key, value in source.items() if key != "drivers_training_date"}
+            name = " ".join(f'{source["first_name"]} {source["last_name"]}'.casefold().split())
+            driver["vehicle_assignments"] = [
+                {"vehicle_key": vehicles[index]["vehicle_uuid"], "role": entry["role"]}
+                for index, vehicle in enumerate(preview["vehicles"])
+                for entry in vehicle["driver_roles"] if " ".join(entry["name"].casefold().split()) == name
+            ]
+            drivers.append(driver)
+        validate_driver_assignments(vehicles, drivers)
+        return {"vehicles": vehicles, "drivers": drivers}
     vehicles: List[Dict[str, Any]] = []
     for v in extracted.get("vehicles") or []:
         address_parts = [p for p in (v.get("lienholder_address1"), v.get("lienholder_address2")) if p]
@@ -194,6 +231,7 @@ def map_auto_extracted_to_assets(extracted: Dict[str, Any]) -> Dict[str, List[Di
             "purchase_date": v.get("purchase_date"),
             "purchase_condition": v.get("purchase_condition"),
             "km_at_purchase": v.get("km_at_purchase"),
+            "business_km": v.get("business_km"),
             "lienholder_name": v.get("lienholder_name"),
             "lienholder_address": ", ".join(address_parts) or None,
             "lienholder_city": v.get("lienholder_city"),

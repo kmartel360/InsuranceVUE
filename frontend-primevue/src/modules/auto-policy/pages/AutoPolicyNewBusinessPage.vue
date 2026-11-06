@@ -1,5 +1,15 @@
 <template>
   <div>
+    <Message v-if="catalogueError" severity="error" :closable="false" class="mb-4">
+      {{ catalogueError }}
+      <Button
+        v-if="policy.start_date"
+        label="Retry catalogue"
+        text
+        size="small"
+        @click="retryCatalogue"
+      />
+    </Message>
     <!-- Page header -->
     <div class="flex items-center gap-3 mb-6">
       <Button
@@ -17,6 +27,21 @@
     </div>
 
     <!-- Stepper -->
+    <AutoQuoteImportPreview
+      v-if="importPreview"
+      :preview="importPreview"
+      :busy="saving || importing"
+      @apply="applyPdfImport"
+      @discard="importPreview = null"
+    />
+    <Message
+      v-for="notice in importNotices"
+      :key="notice"
+      severity="warn"
+      :closable="false"
+      class="mb-3"
+      >{{ notice }}</Message
+    >
     <Stepper v-model:value="currentStep" class="w-full">
       <StepList>
         <Step value="0">Policy Details</Step>
@@ -164,6 +189,7 @@
               v-for="(v, i) in vehicles"
               :key="i"
               :model-value="v"
+              :catalogue="catalogue"
               :index="i"
               @update:model-value="vehicles[i] = $event"
               @remove="removeVehicle(i)"
@@ -188,6 +214,7 @@
               :model-value="d"
               :index="i"
               :vehicles="vehicles"
+              :effective-date="policy.start_date"
               @update:model-value="drivers[i] = $event"
               @remove="removeDriver(i)"
             />
@@ -204,16 +231,22 @@
 
         <!-- ── Step 4: Coverages ───────────────────────────────────────── -->
         <StepPanel value="3" class="p-0 pt-6">
+          <Message v-if="loadingCatalogue" severity="info" :closable="false" class="mb-4">
+            Loading coverage definitions…
+          </Message>
           <div v-if="vehicles.length === 0" class="text-center py-10 text-surface-400 text-sm">
             No vehicles added yet. Go back to Step 2.
           </div>
           <div v-else class="space-y-8">
             <VehicleCoverageGrid
+              v-if="catalogue"
               v-for="(v, i) in vehicles"
               :key="i"
               :model-value="v.coverages"
               :vehicle="v"
               :vehicle-idx="i"
+              :drivers="drivers"
+              :catalogue="catalogue"
               @update:model-value="vehicles[i] = { ...vehicles[i], coverages: $event }"
               @update:vehicle="vehicles[i] = $event"
             />
@@ -402,7 +435,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
@@ -422,19 +455,29 @@ import StepPanels from "primevue/steppanels";
 import StepPanel from "primevue/steppanel";
 import VehicleCard from "../components/VehicleCard.vue";
 import DriverCard from "../components/DriverCard.vue";
+import { removeVehicleAssignments } from "@/services/autoDriverAssignments";
 import VehicleCoverageGrid from "../components/VehicleCoverageGrid.vue";
+import AutoQuoteImportPreview from "../components/AutoQuoteImportPreview.vue";
+import {
+  importedAutoVehicles,
+  importedAutoDrivers,
+  type AutoQuoteImportMode,
+} from "@/services/autoQuoteImport";
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import { useAddDriverViaMemberFinder } from "../composables/useAddDriverViaMemberFinder";
+import { useAutoCoverageCatalogue } from "../composables/useAutoCoverageCatalogue";
+import {
+  newCatalogueCoverages,
+  catalogueCoverageErrors,
+} from "@/services/autoCoverageCompatibility";
 import {
   autoApi,
   newVehicle,
   newDriver,
-  normalizeCoverages,
   type AutoPolicyPayload,
   type AutoVehicle,
   type AutoDriver,
   type AppliedQuoteResult,
-  type OpcfEndorsement,
 } from "@/services/autoPolicyApi";
 import { insuranceCompaniesApi, type InsuranceCompany } from "@/services/insuranceCompaniesApi";
 import { commissionsApi } from "@/services/commissionsApi";
@@ -453,6 +496,8 @@ const linkedCustomerCode = route.query.customer_code as string | undefined;
 const currentStep = ref("0");
 const saving = ref(false);
 const importing = ref(false);
+const importPreview = ref<AppliedQuoteResult | null>(null);
+const importNotices = ref<string[]>([]);
 
 // Insurer autocomplete
 const allInsurers = ref<InsuranceCompany[]>([]);
@@ -508,7 +553,20 @@ const policy = ref<
   notes: null,
 });
 
-const vehicles = ref<AutoVehicle[]>([newVehicle()]);
+const {
+  catalogue,
+  loading: loadingCatalogue,
+  error: catalogueError,
+  retry: retryCatalogue,
+} = useAutoCoverageCatalogue(() => policy.value.start_date);
+const initialVehicle = { ...newVehicle(), coverages: [] };
+const vehicles = ref<AutoVehicle[]>([initialVehicle]);
+watch(catalogue, (value) => {
+  if (!value) return;
+  for (const vehicle of vehicles.value)
+    if (vehicle.vehicle_uuid === initialVehicle.vehicle_uuid && !vehicle.coverages.length)
+      vehicle.coverages = newCatalogueCoverages(value, vehicle.ownership);
+});
 const drivers = ref<AutoDriver[]>([newDriver()]);
 
 const STEPS = ["0", "1", "2", "3", "4"];
@@ -532,11 +590,19 @@ const SHORT_LABELS: Record<string, string> = {
 
 const validationErrors = computed<string[]>(() => {
   const errors: string[] = [];
+  if (!catalogue.value)
+    errors.push(catalogueError.value || "Load the coverage catalogue before saving.");
   if (!policy.value.policy_number.trim()) errors.push("Policy number is required.");
   if (!policy.value.insured_name.trim()) errors.push("Insured name is required.");
   if (!policy.value.start_date) errors.push("Effective date is required.");
   if (vehicles.value.length === 0) errors.push("At least one vehicle is required.");
   vehicles.value.forEach((v, i) => {
+    if (catalogue.value)
+      errors.push(
+        ...catalogueCoverageErrors(v.coverages, catalogue.value, v.ownership).map(
+          (error) => `Vehicle ${i + 1}: ${error}`,
+        ),
+      );
     if (!v.year) errors.push(`Vehicle ${i + 1}: year is required.`);
     if (!v.make.trim()) errors.push(`Vehicle ${i + 1}: make is required.`);
     if (!v.model.trim()) errors.push(`Vehicle ${i + 1}: model is required.`);
@@ -563,10 +629,22 @@ function fmtCurrency(n: number) {
 }
 
 function addVehicle() {
-  vehicles.value.push(newVehicle());
+  if (!catalogue.value) {
+    toast.add({
+      severity: "error",
+      summary: "Load the coverage catalogue before adding vehicles",
+      life: 4000,
+    });
+    return;
+  }
+  const vehicle = newVehicle();
+  vehicle.coverages = newCatalogueCoverages(catalogue.value, vehicle.ownership);
+  vehicles.value.push(vehicle);
 }
 
 function removeVehicle(i: number) {
+  const key = vehicles.value[i]?.vehicle_uuid;
+  if (key) drivers.value = removeVehicleAssignments(drivers.value, vehicles.value, key);
   if (vehicles.value.length <= 1) return;
   vehicles.value.splice(i, 1);
 }
@@ -594,93 +672,74 @@ function goPrev() {
 // ─── Submit ───────────────────────────────────────────────────────────────────
 
 async function onImportPolicy(evt: Event) {
-  const file = (evt.target as HTMLInputElement).files?.[0];
+  const input = evt.target as HTMLInputElement;
+  const file = input.files?.[0];
   if (!file) return;
   importing.value = true;
   try {
-    const result: AppliedQuoteResult = await autoApi.parseQuote(file);
-
-    if (result.insured_name && !policy.value.insured_name)
-      policy.value.insured_name = result.insured_name;
-    if (result.effective_date && !policy.value.start_date)
-      policy.value.start_date = result.effective_date;
-
-    // Match carrier to insurance company list
-    if (result.carrier) {
-      const match = allInsurers.value.find(
-        (c) =>
-          c.name.toLowerCase().includes(result.carrier!.toLowerCase()) ||
-          result.carrier!.toLowerCase().includes(c.name.toLowerCase()),
-      );
-      if (match) {
-        selectedInsurer.value = match;
-        policy.value.insurer_name = match.name;
-        policy.value.insurance_company_id = match.id;
-      } else {
-        policy.value.insurer_name = result.carrier;
-      }
-    }
-
-    if (result.vehicles.length) {
-      vehicles.value = result.vehicles.map((v) => ({
-        ...newVehicle(),
-        year: v.year ?? 0,
-        make: v.make ?? "",
-        model: v.model ?? "",
-        trim: v.trim ?? null,
-        vin: v.vin ?? null,
-        use_code: (v.use_code as AutoVehicle["use_code"]) ?? "pleasure",
-        annual_km: v.annual_km ?? null,
-        class_rating: v.class_rating ?? null,
-        liability_star: v.liability_star ?? null,
-        collision_star: v.collision_star ?? null,
-        quoted_premium: v.vehicle_premium ?? null,
-        coverages: normalizeCoverages(
-          v.coverages.length
-            ? v.coverages.map((c) => ({
-                coverage_code: c.coverage_code,
-                limit_amount: c.limit_amount ?? null,
-                deductible: c.deductible ?? null,
-                is_waived: c.is_waived,
-                endorsements: (c.endorsements ?? []) as OpcfEndorsement[],
-                notes: c.notes ?? null,
-              }))
-            : undefined,
-        ),
-      }));
-      if (result.vehicles[0].vehicle_premium != null && policy.value.premium == null)
-        policy.value.premium = result.vehicles[0].vehicle_premium;
-    }
-
-    if (result.drivers.length) {
-      drivers.value = result.drivers.map((d) => ({
-        ...newDriver(),
-        first_name: d.first_name,
-        last_name: d.last_name,
-        date_of_birth: d.date_of_birth ?? null,
-        gender: d.gender ?? null,
-        marital_status: d.marital_status ?? null,
-        licence_number: d.licence_number ?? null,
-        licence_province: d.licence_province ?? "ON",
-        licence_class: d.licence_class ?? null,
-        g_date: d.g_date ?? null,
-        g2_date: d.g2_date ?? null,
-        g1_date: d.g1_date ?? null,
-        role: (d.role as AutoDriver["role"]) ?? "occasional",
-      }));
-    }
-
+    importPreview.value = await autoApi.parseQuote(file);
+  } catch (error: unknown) {
+    const response = error as { response?: { data?: { message?: string; error?: string } } };
     toast.add({
-      severity: "success",
-      summary: "PDF imported",
-      detail: `${result.vehicles.length} vehicle(s), ${result.drivers.length} driver(s)`,
-      life: 4000,
+      severity: "error",
+      summary: "Failed to parse PDF",
+      detail:
+        response.response?.data?.message ??
+        response.response?.data?.error ??
+        "No draft changes were applied.",
+      life: 5000,
     });
-    (evt.target as HTMLInputElement).value = "";
-  } catch {
-    toast.add({ severity: "error", summary: "Failed to parse PDF", life: 4000 });
   } finally {
     importing.value = false;
+    input.value = "";
+  }
+}
+
+function applyPdfImport(mode: AutoQuoteImportMode) {
+  const result = importPreview.value;
+  if (!result) return;
+  try {
+    importNotices.value = [...new Set([...importNotices.value, ...(result.warnings ?? [])])];
+    const importedVehicles = importedAutoVehicles(result);
+    const importedDrivers = importedAutoDrivers(result, importedVehicles);
+    if (mode === "replace") {
+      if (result.insured_name) policy.value.insured_name = result.insured_name;
+      if (result.effective_date) policy.value.start_date = result.effective_date;
+      policy.value.premium = result.premium ?? null;
+      if (result.carrier) {
+        const match = allInsurers.value.find(
+          (c) =>
+            c.name.toLowerCase().includes(result.carrier!.toLowerCase()) ||
+            result.carrier!.toLowerCase().includes(c.name.toLowerCase()),
+        );
+        if (match) {
+          selectedInsurer.value = match;
+          policy.value.insurer_name = match.name;
+          policy.value.insurance_company_id = match.id;
+        } else {
+          policy.value.insurer_name = result.carrier;
+          selectedInsurer.value = result.carrier;
+          policy.value.insurance_company_id = null;
+        }
+      }
+    }
+    vehicles.value =
+      mode === "append" ? [...vehicles.value, ...importedVehicles] : importedVehicles;
+    drivers.value = mode === "append" ? [...drivers.value, ...importedDrivers] : importedDrivers;
+    importPreview.value = null;
+    toast.add({
+      severity: "info",
+      summary: "Draft updated from PDF",
+      detail: "Review selections, expiry date and driver member links before saving.",
+      life: 5000,
+    });
+  } catch (error: unknown) {
+    toast.add({
+      severity: "error",
+      summary: "Import was not applied",
+      detail: error instanceof Error ? error.message : "The imported assets are invalid.",
+      life: 5000,
+    });
   }
 }
 

@@ -1,4 +1,5 @@
 import { api } from "@/services/api";
+import { validateDriverAssignments } from "./autoDriverAssignments";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -14,6 +15,8 @@ export interface AutoVehicleCoverage {
   limit_amount: number | null;
   deductible: number | null;
   is_waived: boolean;
+  /** Editor-only distinction; rewrite adapters strip this from persisted coverage. */
+  is_unrecorded?: boolean;
   endorsements: OpcfEndorsement[];
   notes?: string | null;
 }
@@ -30,6 +33,7 @@ export interface AutoVehicle {
   use_code?: string | null;
   annual_km?: number | null;
   km_one_way?: number | null;
+  business_km?: number | null;
   ownership?: string | null; // owned | leased | financed
   is_commercial?: boolean;
   use_class?: number | null; // 35 | 36 | 44
@@ -57,7 +61,21 @@ export interface AutoVehicle {
   coverages: AutoVehicleCoverage[];
 }
 
+export type AutoDriverRole = "principal" | "secondary" | "occasional" | "excluded";
+export interface AutoDriverAssignment {
+  vehicle_key: string;
+  role: AutoDriverRole;
+}
+export interface AutoDriverSuspension {
+  date?: string | null;
+  description?: string | null;
+  duration_months?: number | null;
+  reinstate_date?: string | null;
+}
+
 export interface AutoDriver {
+  vehicle_assignments?: AutoDriverAssignment[] | null;
+  suspensions?: AutoDriverSuspension[];
   full_name?: string;
   removed_date?: string | null;
   id?: number;
@@ -92,6 +110,7 @@ export interface AutoDriver {
     id?: string;
     date?: string | null;
     conviction_type?: string | null;
+    speed_kmh?: number | null;
     severity?: string | null;
   }>;
   claims?: Array<{
@@ -99,6 +118,9 @@ export interface AutoDriver {
     date?: string | null;
     at_fault?: boolean | null;
     description?: string | null;
+    source_charge?: "Yes" | "No" | null;
+    vehicle_involved?: string | null;
+    payments?: Record<string, number | null>;
   }>;
   lapses?: Array<{
     id?: string;
@@ -194,7 +216,7 @@ export interface AccidentBenefitsOptions {
   housekeeping: "none" | "100";
   housekeeping_condition: "catastrophic_only" | "impairment" | null;
   personal_items: boolean;
-  death_benefit: "none" | "20k_10k" | "50k_10k";
+  death_benefit: "none" | "20k_10k" | "50k_10k" | "25k_10k" | "50k_20k";
   funeral: "none" | "6000" | "8000";
   dependant_care: "none" | "150";
   indexation: boolean;
@@ -255,9 +277,12 @@ export function formatAccidentBenefits(opts: AccidentBenefitsOptions): string[] 
   if (opts.personal_items) lines.push("Damage to Personal Items");
   if (opts.death_benefit === "20k_10k") lines.push("Death Benefit: $20,000 / $10,000");
   if (opts.death_benefit === "50k_10k") lines.push("Death Benefit: $50,000 / $10,000");
+  if (opts.death_benefit === "25k_10k") lines.push("Death Benefit: $25,000 / $10,000");
+  if (opts.death_benefit === "50k_20k") lines.push("Death Benefit: $50,000 / $20,000");
   if (opts.funeral === "6000") lines.push("Funeral Expense: $6,000");
   if (opts.funeral === "8000") lines.push("Funeral Expense: $8,000");
-  if (opts.dependant_care !== "none") lines.push("Dependant Care: $150 / week");
+  if (opts.dependant_care !== "none")
+    lines.push("Dependant Care: $75 first + $25 additional dependant (up to $150 / week)");
   if (opts.indexation) lines.push("Indexation Benefits");
   if (opts.opcf48) lines.push("OPCF 48 — Offset Tort Deductibles");
   return lines;
@@ -445,6 +470,21 @@ export function defaultCoverages(): AutoVehicleCoverage[] {
   }));
 }
 
+export function isCatalogueDcpdDecline(coverage: AutoVehicleCoverage): boolean {
+  if (coverage.coverage_code !== "dcpd" || !coverage.is_waived || !coverage.notes) return false;
+  try {
+    const notes: unknown = JSON.parse(coverage.notes);
+    return (
+      !!notes &&
+      typeof notes === "object" &&
+      "catalogue_dcpd_selection" in notes &&
+      notes.catalogue_dcpd_selection === "declined"
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Backfill required-but-unset coverage fields (e.g. legacy/imported data with
  * no DCPD deductible chosen yet, or a mandatory coverage incorrectly left waived
  * with no limit/deductible) so they always have a sane, editable default. Pass the
@@ -465,7 +505,11 @@ export function normalizeCoverages(
       // Mandatory coverages (TPL, DCPD, Accident Benefits, Uninsured) can never
       // legally be declined, and ownership-required endorsements can't be declined
       // either — force both active regardless of stale/legacy data.
-      is_waived: meta?.mandatory || isAutoRequired ? false : c.is_waived,
+      is_waived: isCatalogueDcpdDecline(c)
+        ? true
+        : meta?.mandatory || isAutoRequired
+          ? false
+          : c.is_waived,
       limit_amount:
         c.coverage_code === "tpl" && c.limit_amount == null ? 1_000_000 : c.limit_amount,
       deductible: c.coverage_code === "dcpd" && c.deductible == null ? 0 : c.deductible,
@@ -485,6 +529,7 @@ export function newVehicle(): AutoVehicle {
     use_code: "pleasure",
     annual_km: null,
     km_one_way: null,
+    business_km: 0,
     ownership: "owned",
     is_commercial: false,
     use_class: null,
@@ -522,8 +567,10 @@ export function newDriver(): AutoDriver {
     g_date: null,
     drivers_training: false,
     years_licensed: null,
-    role: "principal",
+    role: null,
     principal_vehicle_id: null,
+    vehicle_assignments: [],
+    suspensions: [],
     occupation: null,
     relationship: "Self",
     retired: false,
@@ -580,7 +627,10 @@ async function addVehicle(
   policyId: number,
   payload: Omit<AutoVehicle, "id" | "vehicle_uuid" | "removed_date">,
 ): Promise<AutoVehicle> {
-  const { data } = await api.post(`/auto-policy/${policyId}/vehicles`, payload);
+  const { data } = await api.post(`/auto-policy/${policyId}/vehicles`, {
+    ...payload,
+    coverages: recordedCoveragesForSave(payload.coverages),
+  });
   return data.data;
 }
 
@@ -590,7 +640,7 @@ async function replaceCoverages(
   coverages: AutoVehicleCoverage[],
 ): Promise<AutoVehicle> {
   const { data } = await api.put(`/auto-policy/${policyId}/vehicles/${vehicleId}/coverages`, {
-    coverages,
+    coverages: recordedCoveragesForSave(coverages),
   });
   return data.data;
 }
@@ -738,8 +788,21 @@ async function updateAssets(
   vehicles: AutoVehicle[],
   drivers: AutoDriver[],
 ): Promise<AutoPolicy> {
-  const { data } = await api.put(`/auto-policy/${policyId}/assets`, { vehicles, drivers });
+  validateDriverAssignments(vehicles, drivers);
+  const { data } = await api.put(`/auto-policy/${policyId}/assets`, {
+    vehicles: vehicles.map((vehicle) => ({
+      ...vehicle,
+      coverages: recordedCoveragesForSave(vehicle.coverages),
+    })),
+    drivers,
+  });
   return data.data;
+}
+
+function recordedCoveragesForSave(rows: AutoVehicleCoverage[]): AutoVehicleCoverage[] {
+  return rows
+    .filter((row) => !row.is_unrecorded)
+    .map(({ is_unrecorded: _editorOnly, ...row }) => row);
 }
 
 async function regenerateLetter(
@@ -759,11 +822,26 @@ async function createFull(
   vehicles: AutoVehicle[],
   drivers: AutoDriver[],
 ): Promise<AutoPolicy> {
+  validateDriverAssignments(vehicles, drivers);
+  const savedDrivers = drivers.map((driver) => ({
+    ...driver,
+    vehicle_assignments: driver.vehicle_assignments?.map((entry) => ({ ...entry })) ?? null,
+  }));
   const policy = await createPolicy(policyPayload);
   for (const v of vehicles) {
-    await addVehicle(policy.id, v);
+    const saved = await addVehicle(policy.id, v);
+    const key = v.vehicle_uuid;
+    if (!saved.vehicle_uuid)
+      throw new Error("The saved vehicle has no stable reference; drivers were not saved.");
+    const savedKey = saved.vehicle_uuid;
+    for (const driver of savedDrivers) {
+      driver.vehicle_assignments =
+        driver.vehicle_assignments?.map((entry) =>
+          entry.vehicle_key === key ? { ...entry, vehicle_key: savedKey } : entry,
+        ) ?? null;
+    }
   }
-  for (const d of drivers) {
+  for (const d of savedDrivers) {
     await addDriver(policy.id, d);
   }
   return getPolicy(policy.id);
@@ -776,11 +854,24 @@ export interface AppliedQuoteCoverage {
   limit_amount?: number | null;
   deductible?: number | null;
   is_waived: boolean;
+  is_unrecorded?: boolean;
   endorsements: unknown[];
   notes?: string | null;
 }
 
-export interface AppliedQuoteDriver {
+export interface AppliedQuoteDriver extends Pick<
+  AutoDriver,
+  | "occupation"
+  | "retired"
+  | "relationship"
+  | "drivers_training"
+  | "continuously_insured_since"
+  | "current_company_since"
+  | "current_carrier"
+  | "claims"
+  | "convictions"
+  | "lapses"
+> {
   first_name: string;
   last_name: string;
   date_of_birth: string | null;
@@ -792,7 +883,8 @@ export interface AppliedQuoteDriver {
   g_date: string | null;
   g2_date: string | null;
   g1_date: string | null;
-  role: string;
+  role: string | null;
+  suspensions?: AutoDriverSuspension[];
 }
 
 export interface AppliedQuoteVehicle {
@@ -801,7 +893,7 @@ export interface AppliedQuoteVehicle {
   model: string | null;
   trim: string | null;
   vin: string | null;
-  use_code: string;
+  use_code: string | null;
   annual_km: number | null;
   class_rating: string | null;
   liability_star: string | null;
@@ -809,14 +901,28 @@ export interface AppliedQuoteVehicle {
   vehicle_premium: number | null;
   coverages: AppliedQuoteCoverage[];
   driver_roles: Array<{ name: string; role: string }>;
+  km_one_way?: number | null;
+  business_km?: number | null;
+  ownership?: string | null;
+  purchase_date?: string | null;
+  purchase_condition?: string | null;
+  km_at_purchase?: number | null;
+  packages?: string[];
+  source?: "carrier_detail" | "entered";
+  source_vehicle_number?: number;
 }
 
 export interface AppliedQuoteResult {
+  schema_version?: 2;
+  catalogue_version?: string | null;
   insured_name: string | null;
   effective_date: string | null;
   carrier: string | null;
   vehicles: AppliedQuoteVehicle[];
   drivers: AppliedQuoteDriver[];
+  premium?: number | null;
+  expiry_date?: string | null;
+  warnings?: string[];
 }
 
 async function parseQuote(file: File): Promise<AppliedQuoteResult> {

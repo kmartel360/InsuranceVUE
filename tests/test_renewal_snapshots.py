@@ -77,6 +77,7 @@ def add_auto(db, term, member):
     vehicle = models.AutoVehicle(
         auto_policy_id=shell.id, year=2024, make="Honda", model="Civic",
         added_date=date(2026, 1, 1), vin="1" * 17, annual_km=12000,
+        business_km=6000,
         purchase_price=Decimal("30000.01"), pleasure_pct=0, business_pct=100,
         class_rating="01", liability_star="2", collision_star="3", quoted_premium=0,
         created_in_change_log_id=log.id,
@@ -223,6 +224,7 @@ def test_independent_coverage_snapshot(client, db, snapshot_source, kind):
             new_v = copied.vehicles.one()
             equal_fields(old_v, new_v, {
                 "id", "auto_policy_id", "added_date", "created_in_change_log_id", "created_at", "updated_at",
+                "business_km",
             })
             assert new_v.added_date == new.start_date and new_v.created_in_change_log_id is None
             assert len(new_v.coverages) == 1

@@ -456,6 +456,7 @@ export interface PolicyRewriteEnrollment {
 // ─── Quote import ─────────────────────────────────────────────────────────────
 
 export interface ImportedQuotePreview {
+  auto_preview?: import("./autoPolicyApi").AppliedQuoteResult;
   quote_type: "auto" | "home";
   summary: Record<string, unknown>;
   premium: number | null;

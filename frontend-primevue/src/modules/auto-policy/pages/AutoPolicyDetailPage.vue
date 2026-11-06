@@ -276,6 +276,52 @@
                     </div>
                   </div>
                 </div>
+                <section v-if="data.vehicle_assignments?.length">
+                  <h4 class="text-sm font-semibold text-surface-900 m-0 mb-2">
+                    Vehicle assignments
+                  </h4>
+                  <p
+                    v-for="assignment in data.vehicle_assignments"
+                    :key="assignment.vehicle_key"
+                    class="text-surface-700 m-0"
+                  >
+                    {{ assignmentVehicleLabel(assignment.vehicle_key) }} — {{ assignment.role }}
+                    <span v-if="assignment.role === 'excluded'"> (OPCF 28A)</span>
+                  </p>
+                </section>
+                <section v-if="data.suspensions?.length">
+                  <h4 class="text-sm font-semibold text-surface-900 m-0 mb-2">
+                    Licence suspensions
+                  </h4>
+                  <DataTable :value="data.suspensions" size="small" class="text-xs">
+                    <Column header="Reason"
+                      ><template #body="{ data: row }"
+                        ><span class="text-surface-700">{{
+                          row.description ?? "—"
+                        }}</span></template
+                      ></Column
+                    >
+                    <Column header="Start"
+                      ><template #body="{ data: row }"
+                        ><span class="text-surface-700">{{ row.date ?? "—" }}</span></template
+                      ></Column
+                    >
+                    <Column header="Months"
+                      ><template #body="{ data: row }"
+                        ><span class="text-surface-700">{{
+                          row.duration_months ?? "—"
+                        }}</span></template
+                      ></Column
+                    >
+                    <Column header="Reinstatement"
+                      ><template #body="{ data: row }"
+                        ><span class="text-surface-700">{{
+                          row.reinstate_date ?? "—"
+                        }}</span></template
+                      ></Column
+                    >
+                  </DataTable>
+                </section>
                 <!-- Insurance history -->
                 <div
                   v-if="
@@ -464,6 +510,12 @@
                           <span class="text-surface-700">Annual KM</span>
                           <span class="text-surface-700">{{
                             data.annual_km != null ? data.annual_km.toLocaleString() + " km" : "—"
+                          }}</span>
+                        </div>
+                        <div class="flex items-center justify-between px-4 py-2 bg-white">
+                          <span class="text-surface-700">Business KM (Annual)</span>
+                          <span class="text-surface-700">{{
+                            (data.business_km ?? 0).toLocaleString() + " km"
                           }}</span>
                         </div>
                         <div class="flex items-center justify-between px-4 py-2 bg-white">
@@ -795,6 +847,12 @@
                         <span class="text-surface-700">Annual KM</span>
                         <span class="text-surface-700">{{
                           data.annual_km != null ? data.annual_km.toLocaleString() + " km" : "—"
+                        }}</span>
+                      </div>
+                      <div class="flex items-center justify-between px-4 py-2 bg-white">
+                        <span class="text-surface-700">Business KM (Annual)</span>
+                        <span class="text-surface-700">{{
+                          (data.business_km ?? 0).toLocaleString() + " km"
                         }}</span>
                       </div>
                       <div class="flex items-center justify-between px-4 py-2 bg-white">
@@ -1554,6 +1612,10 @@ const confirm = useConfirm();
 const policyId = Number(route.params.id);
 
 const policy = ref<AutoPolicy | null>(null);
+function assignmentVehicleLabel(key: string) {
+  const vehicle = policy.value?.vehicles?.find((row) => row.vehicle_uuid === key);
+  return vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : `Recorded vehicle ${key}`;
+}
 const mainPolicy = ref<Policy | null>(null);
 const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
@@ -1622,9 +1684,10 @@ const boundChangeLogByEventId = computed(() => {
 
 // Single source of truth for coverage labels/order is COVERAGE_META (autoPolicyApi.ts) — avoid a
 // second hand-maintained copy drifting out of sync with it.
-const COVERAGE_LABELS: Record<string, string> = Object.fromEntries(
-  COVERAGE_META.map((m) => [m.code, m.label]),
-);
+const COVERAGE_LABELS: Record<string, string> = Object.fromEntries([
+  ...COVERAGE_META.map((m) => [m.code, m.label]),
+  ["opcf48", "OPCF 48 - Offset Tort Deductibles"],
+]);
 
 const premiumDisplay = computed(() => {
   const p = mainPolicy.value?.latest_premium ?? mainPolicy.value?.premium ?? policy.value?.premium;
@@ -1674,6 +1737,7 @@ const ENDORSEMENT_CODES = [
   "opcf_28a",
   "accident_forgiveness",
   "conviction_protection",
+  "opcf48",
 ];
 
 function fmtCurrency(n: number) {
@@ -1711,12 +1775,16 @@ async function bindDraft() {
   binding.value = true;
   try {
     if (linkedId) {
-    const policyVersion = mainPolicy.value?.version;
-    if (policyVersion == null) {
-      toast.add({ severity: "error", summary: "Reload the policy before binding this change.", life: 4000 });
-      return;
-    }
-    const statementMonth = draftBindMonth.value
+      const policyVersion = mainPolicy.value?.version;
+      if (policyVersion == null) {
+        toast.add({
+          severity: "error",
+          summary: "Reload the policy before binding this change.",
+          life: 4000,
+        });
+        return;
+      }
+      const statementMonth = draftBindMonth.value
         ? toIso(draftBindMonth.value).slice(0, 7)
         : toIso(draftBindEffective.value).slice(0, 7);
       const result = await policiesApi.action(linkedId, {
@@ -1826,9 +1894,7 @@ function resetIssueDraft() {
 
 async function issueQuote() {
   if (!policy.value || !issueInsurerId.value || !issueLobId.value) return;
-  const version = policy.value.linked_policy_id
-    ? mainPolicy.value?.version
-    : policy.value.version;
+  const version = policy.value.linked_policy_id ? mainPolicy.value?.version : policy.value.version;
   if (version == null) {
     toast.add({
       severity: "error",

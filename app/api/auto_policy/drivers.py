@@ -7,6 +7,10 @@ from app.api.schemas import AutoDriverCreateSchema
 from app.api.utils import auto_policy_in_scope, member_in_scope, scoped_to
 from app.auth import get_current_user
 from app.services.auto_policy.state_service import DRIVER_FIELD_LABELS
+from app.services.auto_policy.driver_contract import (
+    stored_driver_details, normalize_driver_details, validate_driver_assignments,
+    legacy_assignment_fields, derive_driver_exclusions,
+)
 import models
 
 _create_schema = AutoDriverCreateSchema()
@@ -14,6 +18,7 @@ _create_schema = AutoDriverCreateSchema()
 
 def _serialize_driver(d):
     return {
+        **stored_driver_details(d),
         "id": d.id,
         "first_name": d.first_name,
         "last_name": d.last_name,
@@ -51,7 +56,7 @@ def _apply_driver_data(d, data):
               "licence_province", "licence_class", "drivers_training", "years_licensed",
               "role", "principal_vehicle_id", "member_id",
               "occupation", "relationship", "retired", "current_carrier",
-              "convictions", "claims", "lapses"):
+              "convictions", "claims", "lapses", "suspensions", "vehicle_assignments"):
         if f in data:
             setattr(d, f, data[f])
     for date_f in ("date_of_birth", "g1_date", "g2_date", "g_date", "added_date",
@@ -148,6 +153,17 @@ def add_driver(policy):
     except ValidationError as err:
         return jsonify({"success": False, "error": "Validation failed", "details": err.messages}), 422
 
+    try:
+        data = normalize_driver_details(data)
+        vehicles = [{"id": vehicle.id, "vehicle_uuid": vehicle.vehicle_uuid}
+                    for vehicle in policy.vehicles.filter_by(removed_date=None).all()]
+        drivers = [_serialize_driver(driver) for driver in policy.drivers.filter_by(removed_date=None).all()]
+        validate_driver_assignments(vehicles, [*drivers, data])
+        if data.get("vehicle_assignments") is not None:
+            data.update(legacy_assignment_fields(data["vehicle_assignments"], vehicles))
+    except ValueError as exc:
+        return jsonify({"success": False, "error": "Invalid driver details", "message": str(exc)}), 422
+
     d = models.AutoDriver(
         auto_policy_id=policy_id,
         first_name=data["first_name"].strip(),
@@ -157,5 +173,23 @@ def add_driver(policy):
     )
     _apply_driver_data(d, data)
     db.session.add(d)
+    if d.vehicle_assignments is not None:
+        db.session.flush()
+        from app.services.auto_policy.state_service import AutoPolicyStateService
+        state = AutoPolicyStateService.snapshot(policy_id)
+        derive_driver_exclusions(state["vehicles"], state["drivers"])
+        for vehicle in state["vehicles"]:
+            derived = next((row for row in vehicle["coverages"] if row["coverage_code"] == "opcf_28a"), None)
+            if derived is not None:
+                current = models.AutoVehicleCoverage.query.filter_by(
+                    auto_vehicle_id=vehicle["id"], coverage_code="opcf_28a",
+                    superseded_in_change_log_id=None,
+                ).one_or_none()
+                if current is None:
+                    current = models.AutoVehicleCoverage(
+                        auto_vehicle_id=vehicle["id"], coverage_code="opcf_28a", endorsements=[],
+                    )
+                    db.session.add(current)
+                current.is_waived = derived["is_waived"]
     db.session.commit()
     return jsonify({"success": True, "data": _serialize_driver(d)}), 201

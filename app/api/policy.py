@@ -112,6 +112,8 @@ def _extract_quote_carrier_name(extracted: dict, quote_type: str):
     quote_type shape (auto uses quoted_premiums[0].carrier, home uses a
     top-level quoted_carrier field)."""
     if quote_type == 'auto':
+        if 'auto_quote_preview' in extracted:
+            return extracted['auto_quote_preview']['carrier']
         quoted_premiums = extracted.get('quoted_premiums') or []
         if quoted_premiums and isinstance(quoted_premiums[0], dict):
             return quoted_premiums[0].get('carrier')
@@ -217,12 +219,12 @@ def import_quote_preview(customer_code):
             file.save(temp_path)
 
         if quote_type == 'auto':
-            from app.services.applied_systems_auto_extractor import AppliedSystemsExtractor
-            extracted = AppliedSystemsExtractor(temp_path).extract_all()
+            from app.services.auto_policy.quote_preview import extract_auto_quote_with_preview
+            extracted = extract_auto_quote_with_preview(temp_path)
             summary = {
                 'vehicles': len(extracted.get('vehicles', []) or []),
                 'drivers': len(extracted.get('drivers', []) or []),
-                'carrier': (extracted.get('quoted_premiums') or [{}])[0].get('carrier') if extracted.get('quoted_premiums') else None,
+                'carrier': extracted['auto_quote_preview']['carrier'],
             }
         else:
             from app.services.applied_systems_home_extractor import AppliedSystemsHomeExtractor
@@ -245,9 +247,7 @@ def import_quote_preview(customer_code):
         insurance_company = _resolve_quote_insurance_company(carrier_name)
         effective_date = None
         if quote_type == 'auto':
-            quoted_premiums = extracted.get('quoted_premiums') or []
-            if quoted_premiums and isinstance(quoted_premiums[0], dict):
-                effective_date = quoted_premiums[0].get('effective_date')
+            effective_date = extracted['auto_quote_preview']['effective_date']
 
         response_data = {
             'quote_type': quote_type,
@@ -270,10 +270,14 @@ def import_quote_preview(customer_code):
             mapped = map_auto_extracted_to_assets(extracted)
             response_data['mapped_vehicles'] = mapped['vehicles']
             response_data['mapped_drivers'] = mapped['drivers']
+            response_data['auto_preview'] = extracted['auto_quote_preview']
+            response_data['premium'] = extracted['auto_quote_preview']['premium']
         else:
             response_data['mapped_detail'] = map_home_extracted_to_detail(extracted)
 
         return jsonify({'success': True, 'data': response_data})
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': 'Invalid quote PDF', 'message': str(exc)}), 422
     except Exception as exc:
         logger.exception('Failed to extract quote PDF for %s', customer_code)
         return jsonify({'success': False, 'error': 'Failed to extract quote data', 'message': str(exc)}), 500

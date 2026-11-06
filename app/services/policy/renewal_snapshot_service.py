@@ -27,7 +27,7 @@ VEHICLE_FIELDS = (
     "vehicle_uuid", "year", "make", "model", "trim", "vin", "plate", "use_code", "annual_km",
     "purchase_price", "purchase_date", "purchase_condition", "km_at_purchase",
     "lienholder_name", "lienholder_address", "lienholder_city", "lienholder_province",
-    "lienholder_postal", "km_one_way", "ownership", "is_commercial", "use_class",
+    "lienholder_postal", "km_one_way", "business_km", "ownership", "is_commercial", "use_class",
     "pleasure_pct", "business_pct", "normal_radius", "max_radius", "gvw", "class_rating",
     "liability_star", "collision_star", "quoted_premium",
 )
@@ -39,7 +39,7 @@ DRIVER_FIELDS = (
     "licence_number", "licence_province", "licence_class", "g1_date", "g2_date", "g_date",
     "drivers_training", "years_licensed", "role", "convictions", "claims", "lapses",
     "occupation", "relationship", "retired", "continuously_insured_since",
-    "current_company_since", "current_carrier",
+    "current_company_since", "current_carrier", "suspensions", "vehicle_assignments",
 )
 
 
@@ -82,6 +82,7 @@ def _new_shell(source, new):
 
 
 def _copy_auto(source, new):
+    from app.services.auto_policy.driver_contract import stored_driver_details, validate_driver_assignments
     shell = _new_shell(source, new)
     new.auto_policy_id = shell.id
     vehicles = {}
@@ -101,9 +102,18 @@ def _copy_auto(source, new):
             db.session.add(models.AutoVehicleCoverage(
                 **_values(coverage, VEHICLE_COVERAGE_FIELDS), auto_vehicle_id=copied.id,
             ))
-    for driver in source.drivers.filter_by(removed_date=None).order_by(
+    drivers = source.drivers.filter_by(removed_date=None).order_by(
         models.AutoDriver.id,
-    ).populate_existing().all():
+    ).populate_existing().all()
+    try:
+        validate_driver_assignments(
+            [{"vehicle_uuid": vehicle.vehicle_uuid}
+             for vehicle in source.vehicles.filter_by(removed_date=None).all()],
+            [stored_driver_details(driver) for driver in drivers],
+        )
+    except ValueError as exc:
+        raise ValidationError({"auto_policy_id": [str(exc)]}) from exc
+    for driver in drivers:
         # A stale principal assignment must not silently cross terms or disappear.
         if driver.principal_vehicle_id is not None and driver.principal_vehicle_id not in vehicles:
             raise ValidationError({

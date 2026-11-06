@@ -71,6 +71,21 @@ Junction between a policy and its named insureds (members with role `named_insur
 
 ## Policy Rewrite Pilot Rollout
 
+### Auto Editor Layout
+
+Legacy **Edit Assets** and **Make a Change** combine the former Vehicles and
+Coverages tabs into **Vehicles & Coverages**. Each vehicle expands once to show
+compact vehicle detail inputs on the left and coverages, endorsements, and
+Accident Benefits on the right. The panes stack on narrower screens. All optional
+coverage rows remain visible. Add/remove/substitute actions, recorded-value
+warnings, catalogue validation, and save/bind behavior are unchanged.
+
+This layout is opt-in through `VehicleCard.compact`, its `coverages` slot, and
+`VehicleCoverageGrid.embedded`. New-business and policy-rewrite quote editors
+retain their separate tabs and default component layouts.
+
+### Rollout Controls
+
 The rewrite rollout is controlled separately from the existing policy workflow:
 
 - `account.policy_rewrite_enabled` enrolls an account; it defaults off.
@@ -170,6 +185,334 @@ The rewrite rollout is controlled separately from the existing policy workflow:
 
 Do not dual-write a policy into both workflows or infer that enrollment migrates
 existing policy terms.
+
+### Shared Ontario Auto coverage catalogue: approved target contract
+
+This section records the agreed catalogue design. Quote-editor integration is
+described below; issued/change editors and PDF parsers retain their earlier behavior.
+The first scope is Ontario personal/private-passenger Auto, shared by production
+and rewrite; commercial products and the carrier coverage matrix are separate.
+
+Definitions must distinguish coverage identity, effective-dated requirements,
+verified option presets, broker defaults, quote selections and PDF aliases.
+Carrier availability, branded protections, packages and eligibility reference
+these definitions rather than redefine them. A preset does not guarantee that
+every carrier offers it.
+
+Common selection and preservation rules:
+
+- Checked means included; unchecked means declined where decline is permitted.
+  Do not add a separate physical-damage decline confirmation or signing workflow.
+- Fresh-quote defaults must not overwrite saved selections, historical records,
+  reviewed/issued snapshots or an explicitly recorded decline.
+- Renewal copies recorded selections rather than applying fresh-quote defaults.
+- Preserve unfamiliar imported amounts and legacy values for explicit review.
+  Missing extraction is not evidence that coverage was declined. Do not silently
+  substitute a default for a value that the PDF explicitly provides.
+- Re-enabling a coverage in the same unsaved draft restores its prior amount.
+- Support pre-July 1, 2026 and July 1, 2026-onward rules. Catalogue version,
+  coverage effective date and recorded selections must remain distinguishable;
+  transition behavior is not just a comparison with today's date.
+
+**Core and physical-damage selections**
+
+| Coverage | Fresh-quote default | Presets / behavior |
+|---|---|---|
+| Third-party liability | Included, $2M | $200K, $500K, $1M, $2M, $3M, $4M, $5M; one combined liability limit, not the sum of PDF BI/PD limits |
+| Accident Benefits | Included | Mandatory medical/rehabilitation/attendant care plus individual effective-dated selections below |
+| DCPD | Included, $0 deductible | $0, $500, $1,000, $1,500, $2,000, $2,500, $5,000; decline records OPCF 49 |
+| Uninsured automobile | Included | No editable limit; distinct from Family Protection |
+| All Perils | Declined | $1,000 starting deductible |
+| Collision | Declined | $1,000 starting deductible |
+| Comprehensive | Declined | $1,000 starting deductible |
+| Specified Perils | Declined | $1,000 starting deductible |
+
+Physical-damage deductible presets are $0, $500, $1,000, $1,500, $2,000,
+$2,500 and $5,000. All Perils clears and disables Collision, Comprehensive and
+Specified Perils; unchecking it releases those controls. Comprehensive and
+Specified Perils are mutually exclusive and disable one another. Collision
+can combine with either. When a switch is permitted, clear incompatible
+selections automatically and retain their prior deductibles.
+
+**OPCF 49 dependency correction (confirmed during source verification):**
+declining DCPD also unchecks and disables Collision, All Perils and OPCF 20
+for that vehicle. Retain the physical-damage deductibles. Re-enabling DCPD
+unlocks Collision/All Perils but does not select them automatically. DCPD's
+deductible is inapplicable while declined. Comprehensive and Specified Perils
+remain separately selectable, subject to carrier availability. No special
+operator-confirmation or supporting-document workflow is required in this phase.
+Disabling OPCF 20 whenever OPCF 49 applies is the agreed broker rule; it must
+not be confused with a claim that all uses of OPCF 20 are prohibited by the form.
+
+**Endorsements and protections**
+
+| Selection | Fresh-quote default | Presets / dependency |
+|---|---|---|
+| OPCF 20 Loss of Use | Included when eligible, $1,500 | $1K, $1.5K, $2K, $2.5K, $3K, $5K; requires any physical-damage coverage and no OPCF 49 |
+| OPCF 27 Non-Owned Automobile | Declined; enabling starts at $50K | $50K, $60K, $75K, $100K; no separate deductible control in the agreed editor |
+| OPCF 44R Family Protection | Included; follows liability | Separate verified limit permitted; retain explicit imported limits |
+| OPCF 5A Permission to Rent or Lease | Included and locked when leased | Ownership-driven broker rule |
+| OPCF 23A Lienholder Protection | Included and locked when financed | Ownership-driven broker rule |
+| OPCF 43 Waiver of Depreciation | Declined | Enabling requires 24, 36, 48 or 60 months; carrier eligibility is separate |
+| OPCF 28A Excluded Driver | Derived from driver exclusions | Vehicle-specific assignments, not an independent checkbox |
+| Accident Forgiveness | Included per vehicle | Manual selection until verified carrier rules exist |
+| Conviction Protection | Included per vehicle | Manual selection until verified carrier rules exist |
+| OPCF 48 | Declined | Separate endorsement selection |
+
+When physical-damage eligibility disappears, uncheck/disable OPCF 20 and retain
+its limit and previous selection. Restore that selection when eligibility
+returns, subject to the OPCF 49 restriction. An eligible fresh draft starts
+with it included.
+
+Driver-to-vehicle assignments must permit the same driver to be principal on
+multiple vehicles. An excluded assignment cannot simultaneously be principal
+or occasional on that vehicle. OPCF 28A identifies affected automobiles and
+also addresses temporary substitutes and newly acquired automobiles; do not
+interpret a per-vehicle application row as the complete legal scope of the form.
+
+**Accident Benefits**
+
+Medical/rehabilitation/attendant care remains included. Both rule periods use
+the base $65K non-catastrophic / $1M catastrophic default, with no optional
+increase. Keep Base / $130K non-catastrophic / $1M all-injuries controls and a
+separate additional-catastrophic checkbox, unchecked by default. Display the
+resulting limits only after the applicable upgrade-combination rules have
+been verified; "no upgrade" never means declined medical coverage.
+
+Post-July 1, 2026 broker defaults and catalogue selections:
+
+| Benefit | Fresh-quote default | Options / meaning |
+|---|---|---|
+| Income Replacement | Included, $400/week | $400, $600, $800, $1,000 |
+| Non-Earner | Included, $185/week | Included or declined |
+| Caregiver | Declined; enabling starts Catastrophic Only | $250 first person + $50 each additional; Catastrophic Only or All Impairments |
+| Housekeeping / Home Maintenance | Declined; enabling starts Catastrophic Only | Up to $100/week; Catastrophic Only or All Impairments |
+| Dependant Care | Declined | Standard option: $75 first dependant + $25 each additional, up to $150/week, subject to eligibility |
+| Death | Included, $25K spouse / $10K each dependant | Increased $50K / $20K; preserve legacy amounts without relabelling them |
+| Funeral | Included, $6,000 | Increased $8,000; separate from Death, no automatic coupling |
+| Lost Education Expenses | Included | Standard benefit; exact limits require source verification |
+| Expenses of Visitors | Included | Standard benefit and applicable conditions |
+| Damage to Personal Items | Included | Standard benefit and applicable conditions |
+| Indexation | Declined | Included or declined |
+
+These are broker presets, not a universal post-reform carrier offering or a
+claims-payment guarantee. Store benefit amounts and conditions without loss,
+using controlled verified selections. Newly entered pre-reform drafts use the
+applicable statutory baseline without optional increases: $400 Income
+Replacement, $185 Non-Earner, catastrophic-only Caregiver/Housekeeping, $25K/$10K
+Death and $6K Funeral; Dependant Care/Indexation remain unselected. Retain
+applicable standard expense benefits and do not expose decline where the
+historical rules require the benefit.
+
+**Source verification (November 5, 2026)**
+
+- [FSRA OPCF 49 form](https://www.fsrao.ca/media/15011/download): expressly
+  excludes Collision or Upset and All Perils for the identified vehicles in
+  addition to the DCPD election. This supersedes the earlier design statement
+  that Collision could remain independently selected with OPCF 49.
+- [FSRA OPCF 28A form](https://www.fsrao.ca/media/6261/download): identifies
+  excluded drivers and affected automobiles, with additional substitute/newly
+  acquired automobile provisions.
+- [FSRA OPCF 44R form](https://www.fsrao.ca/media/28621/download), definition
+  1.7: uses the stated Family Protection limit, otherwise the applicable
+  liability limit. Supports an explicit limit versus following liability.
+- [FSRA 2026 reform fact sheet](https://www.fsrao.ca/media/29826/download):
+  renewals retain coverage/limits unless changed by written agreement;
+  optional-benefit insured-person scope changes July 1 regardless of renewal
+  effective date. Do not use fresh-quote defaults to implement renewal.
+- [FSRA benefit options](https://www.fsrao.ca/consumers/auto-insurance/purchasing-your-policy/customize-your-liability-and-accident-benefits-coverage)
+  and [reform information](https://www.fsrao.ca/industry/auto-insurance/changes-statutory-accident-benefits-coverage-ontario-july-1-2026):
+  distinguish mandatory medical benefits from optional selections and broker
+  defaults. Exact upgrade combinations, historical transition boundaries,
+  expense limits and remaining form dependencies still require verification
+  before becoming executable statutory rules.
+
+#### Catalogue foundation implemented
+
+The read-only `GET /api/auto-policy/coverage-catalogue` endpoint now provides
+the backend-owned definitions to both frontend workflows. Its query requires
+`effective_date=YYYY-MM-DD` and accepts `ownership=owned|leased|financed`
+(default `owned`). Authentication is required; invalid/unknown query fields
+return the standard failure envelope with HTTP 422.
+
+- Service: `app/services/auto_policy/coverage_catalogue.py`.
+- Query validation: `AutoCoverageCatalogueQuerySchema` in `app/api/schemas.py`.
+- Typed frontend client and response contract:
+  `frontend-primevue/src/services/autoCoverageCatalogueApi.ts`.
+- Tests: `tests/test_auto_coverage_catalogue.py` and the adjacent frontend
+  service test. The backend tests exercise the service and real child-blueprint
+  route without connecting to a database.
+
+The response contains schema version 1, an explicit catalogue version,
+coverage effective date, ownership, rule-period boundaries, 18 coverage
+definitions, 13 benefit definitions, structured benefit amounts/conditions,
+fresh-draft selections, declarative dependency rules, preservation policy,
+official source references and outstanding verification items. OPCF 48 is a
+separate endorsement, not duplicated in the benefit definitions.
+
+Historical fresh-draft defaults are supported from **June 1, 2016**, when the
+$65K non-catastrophic medical structure began. Earlier dates are explicitly
+rejected rather than assigned inaccurate modern defaults. The period boundary
+is July 1, 2026; it is chosen from the supplied date, never today's date. This
+does not implement all claim/insured-person transition rules.
+
+Fresh physical-damage selections are declined, so OPCF 20 initially remains
+unchecked; its declared eligible default is included at $1,500. Ownership
+requirements affect only generated fresh-draft selections. Family Protection
+uses `limit_basis=liability` without copying a stale numeric limit.
+
+The API constructs independent responses, does not accept existing assets to
+normalize, performs no database reads/writes, and does not apply defaults to
+saved coverage.
+
+#### Quote-editor integration
+
+The rewrite Auto workspace, production New Business form and production
+Edit Assets **quote** screen load definitions for the explicit effective date.
+Missing dates and load failures block saving/adding fresh vehicles, display an
+error and allow retry. Late responses for an earlier date are ignored. Changing
+the date changes available definitions, not the operator's recorded selections.
+The production Policy Information draft date is exposed to its parent for this
+read-only lookup; no save is needed to choose the correct period.
+
+#### Shared Auto PDF preview
+
+Both `POST /api/auto-policy/parse-quote` and account quote preview
+`POST /api/accounts/<customer_code>/quotes/import-pdf` use
+`app/services/auto_policy/quote_preview.py`. The account response exposes
+`auto_preview` and retains its existing `extracted`/mapped asset contract.
+Canonical preview schema version **2** includes the selected carrier, explicit
+effective date, overall premium, per-vehicle premium/rating/coverage values,
+driver history and review warnings. Parsing and previewing do not save policies,
+account members or drafts.
+
+The first **detailed** carrier quote is selected, not the comparison table's
+first/cheapest carrier. Additional detailed quotes produce a review notice.
+Rated carrier amounts take precedence over entered amounts without mismatch
+notices; split carrier-table continuation pages remain with their vehicle.
+Vehicle number and year/make/model must match before rated values are attached.
+An overall premium is never substituted for an absent vehicle premium or
+inferred from the first vehicle. Explicit zero values are retained.
+
+The catalogue supplies coverage identities, not imported selections/defaults.
+Missing fields are marked unrecorded. Only an identifiable complete rated
+table is evidence that omitted physical-damage coverages are declined.
+Rated Accident Waiver explicitly marked unsupported is declined even if a
+zero-premium row appears. OPCF 20/27 package amounts and source package names,
+corrected death-benefit pairs and impairment conditions are previewed.
+Daily kilometres mean **one-way commute**. Missing licence class, role and
+principal assignment stay blank. A missing claim Charge stays unanswered;
+Charge Yes/No means at-fault/not-at-fault. Claim payments retain blank versus
+zero values and the source charge/vehicle fields. Fault edits update the charge
+flag consistently. Conviction severity and source km/h are retained.
+
+The rewrite workspace and production New Business/Edit Assets quote screens
+stage a shared preview with explicit **append**/**replace** actions and discard.
+Apply changes only local unsaved state; it does not save or link members.
+Append preserves existing policy information, premium and named insureds.
+Edit Assets changes assets only, including in replace mode. Production imports
+omit unrecorded coverage rows on persistence; rewrite quotes retain `unknown`
+states. No imported vehicle is passed through the legacy default normalizer.
+Per-vehicle rewrite imports require an explicit source vehicle when more than
+one was extracted and no VIN match exists. Issued-policy, change and
+substitution coverage grids no longer offer PDF import.
+
+Annual business kilometres are stored on each vehicle, carried through
+production and rewrite quote imports, and copied into renewal snapshots.
+Missing or null values are treated as zero. Imported drivers must still be
+explicitly linked to account members before saving; the importer never
+fabricates member IDs.
+
+Deploy migration `auto_business_km_001` after `auto_driver_assignments_001`.
+It adds a non-null integer column with a zero default.
+
+#### Driver assignments and licence suspensions
+
+Production and rewrite share vehicle-specific driver roles: principal,
+secondary, occasional and excluded. A vehicle allows at most one principal;
+one person can be principal on several vehicles. Multiple secondary and
+occasional drivers are allowed. A blank pairing means **not recorded**, not
+occasional or excluded. A principal is optional even at review and issue.
+Age at the policy effective date suggests secondary at 25+ and occasional
+under 25 for non-principal roles. Suggestions never select, enforce or change
+a saved role when dates or birthdays change.
+
+`AutoDriver.vehicle_assignments` stores `{vehicle_key, role}` entries, using
+the production vehicle's stable `vehicle_uuid`; rewrite uses its `vehicle_key`.
+An explicit empty array clears assignments. Legacy null values retain
+compatibility with an explicit principal-vehicle reference; a global legacy
+role is never expanded across all vehicles. A legacy single-principal column
+is only a compatibility projection, not the source of truth. Removing or
+substituting a vehicle clears its assignments; the replacement starts
+unrecorded and must be reviewed. Other-policy history imports copy driver
+history, including suspensions, but never copy that policy's vehicle roles.
+OPCF 28A is displayed from the excluded drivers on each affected vehicle,
+not selected through an independent endorsement checkbox.
+
+`AutoDriver.suspensions` retains description, start date, optional duration
+months (including zero), and optional reinstatement date. Suspensions remain
+separate from coverage lapses. They produce **no warnings or automatic
+role, coverage, policy-status or eligibility effects**. Reinstatement cannot
+precede a recorded suspension start. Both JSON fields survive state snapshots,
+change history/undo, renewal copying and rewrite review/issue snapshots.
+
+Deploy migration `auto_driver_assignments_001` after `rewrite_quote_ui_001`
+before running the updated backend. It adds two nullable JSON columns without
+backfilling or inferring old choices. No existing development or production
+database is migrated as part of this implementation.
+
+#### Recorded-coverage compatibility
+
+`autoCoverageCompatibility.ts` separates fresh defaults from recorded rows.
+Saved quotes are no longer passed through `normalizeCoverages`; custom amounts,
+declines, opaque notes and unfamiliar coverage rows are retained. The grid
+displays unfamiliar rows for review. Rewrite `unknown` selections remain
+`unknown` when unrelated values are edited, rather than becoming declines.
+The rewrite API accepts the new standalone `opcf48` code. It still rejects
+unknown coverage codes; preserving/displaying a row is not permission to
+silently submit an unsupported code.
+
+The shared grid uses catalogue presets and enforces All Perils exclusions,
+Comprehensive/Specified Perils exclusivity, OPCF 49 restrictions and OPCF 20
+eligibility. Ineligible selections retain their amounts. OPCF 20 records its
+eligible inclusion/decline preference in notes, preserving it across saves and
+reopening. A legacy explicit decline without that metadata remains declined;
+it is not replaced with the fresh-draft eligible default.
+OPCF 43 requires a supported duration. Changing ownership explicitly applies
+the relevant required endorsement; loading an old ownership/coverage mismatch
+does not silently repair it.
+
+Fresh Family Protection selections record their liability-following basis in
+notes (`catalogue_limit_basis`); editing their limit makes it fixed. Existing
+limits are fixed unless the operator explicitly chooses to follow liability.
+Existing notes are preserved when that choice is recorded.
+
+Accident Benefits offers the corrected death-benefit pairs while showing old
+recorded pairs as review-only current values. Historical required benefits
+cannot be newly declined. Editing one benefit preserves untouched/missing
+fields and unknown note keys. Missing detailed benefits require explicit
+configuration; defaults are not silently applied on load. Existing nested
+`opcf48` notes retain their legacy control when there is no standalone row;
+fresh bundles use only the standalone endorsement.
+
+Issued/change/substitution workflows keep their existing metadata/defaults.
+Compatibility guards retain catalogue-recorded OPCF 49 declines through the
+legacy normalizer and prevent editing their prohibited coverages there.
+Additional recorded rows, including standalone OPCF 48, are retained read-only
+by legacy editors instead of being dropped on unrelated changes. The issued
+summary and change-letter output recognize OPCF 48 and the corrected death
+benefit pairs; letters also show an explicit Family Protection limit.
+The shared PDF slice above replaces the previous parser/preview behavior
+for quote imports. Derived driver-exclusion coverage is read-only here until
+the multi-vehicle assignment model is implemented. Carrier availability and
+eligibility, including protection eligibility, remain manual.
+
+Medical base amounts are explicit; upgraded non-catastrophic options and the
+additional catastrophic selection are retained separately. No calculated
+combined upgraded catastrophic limit is returned while combination verification
+is outstanding. Standard expense-benefit amounts are likewise not invented.
+Do not treat these broker presets as a carrier availability decision or a
+claims calculator.
 
 **Rewrite Auto tables:**
 

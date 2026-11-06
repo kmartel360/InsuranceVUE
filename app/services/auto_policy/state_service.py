@@ -9,11 +9,20 @@ commit_change() → atomic: capture before, apply after, diff, persist AutoChang
 import uuid
 import logging
 from datetime import date, datetime
+from marshmallow import ValidationError, fields, validate
 from app.extensions import db
 import models
 from app.services.auto_policy.change_doc_service import COVERAGE_LABELS
+from app.services.auto_policy.driver_contract import (
+    stored_driver_details, normalize_driver_details, validate_driver_assignments,
+    legacy_assignment_fields, derive_driver_exclusions,
+)
 
 log = logging.getLogger(__name__)
+
+_BUSINESS_KM_FIELD = fields.Integer(
+    allow_none=True, validate=validate.Range(min=0)
+)
 
 
 def _fmt_cov_val(field: str, val) -> str:
@@ -35,7 +44,8 @@ def _coverage_changed(existing, new_vals: dict) -> bool:
 VEHICLE_FIELD_LABELS = {
     "year": "Year", "make": "Make", "model": "Model", "trim": "Trim",
     "vin": "VIN", "plate": "Plate Number", "use_code": "Vehicle Use",
-    "annual_km": "Annual KM", "purchase_price": "Purchase Price",
+    "annual_km": "Annual KM", "business_km": "Business KM",
+    "purchase_price": "Purchase Price",
     "lienholder_name": "Lienholder", "lienholder_address": "Lienholder Address",
     "lienholder_postal": "Lienholder Postal",
 }
@@ -78,6 +88,7 @@ class AutoPolicyStateService:
             "vin": v.vin, "plate": v.plate, "use_code": v.use_code,
             "annual_km": v.annual_km,
             "km_one_way": v.km_one_way,
+            "business_km": v.business_km,
             "ownership": v.ownership,
             "is_commercial": v.is_commercial,
             "use_class": v.use_class,
@@ -116,6 +127,7 @@ class AutoPolicyStateService:
     @staticmethod
     def _serialize_driver_snapshot(d) -> dict:
         return {
+            **stored_driver_details(d),
             "id": d.id,
             "member_id": d.member_id,
             "first_name": d.first_name, "last_name": d.last_name,
@@ -167,8 +179,8 @@ class AutoPolicyStateService:
             else:
                 bv = before_vehicles[vuuid]
                 for field, field_label in VEHICLE_FIELD_LABELS.items():
-                    b_val = str(bv.get(field) or "—")
-                    a_val = str(av.get(field) or "—")
+                    b_val = str(bv.get(field) if bv.get(field) is not None else "—")
+                    a_val = str(av.get(field) if av.get(field) is not None else "—")
                     if b_val != a_val:
                         summary.append({"section": label, "field": field_label, "before": b_val, "after": a_val})
                 # diff coverages
@@ -212,6 +224,13 @@ class AutoPolicyStateService:
                     a_val = str(ad.get(field) or "—")
                     if b_val != a_val:
                         summary.append({"section": f"Driver: {full_name}", "field": field_label, "before": b_val, "after": a_val})
+                for field, label in (("suspensions", "Licence Suspensions"),
+                                     ("vehicle_assignments", "Vehicle Assignments")):
+                    old, new = bd.get(field) or [], ad.get(field) or []
+                    if old != new:
+                        summary.append({"section": f"Driver: {full_name}", "field": label,
+                                        "before": str(old) if old else "None recorded",
+                                        "after": str(new) if new else "None recorded"})
         for dk, bd in before_drivers.items():
             if dk not in after_drivers:
                 full_name = f"{bd['first_name']} {bd['last_name']}"
@@ -232,7 +251,7 @@ class AutoPolicyStateService:
                 elif after == "Removed from policy":
                     types.add("driver_remove")
                 else:
-                    types.add("driver_role_change" if field == "Driver Role" else "driver_add")
+                    types.add("driver_role_change" if field in ("Driver Role", "Vehicle Assignments") else "driver_add")
             elif after == "Added to policy":
                 types.add("vehicle_add")
             elif after == "Removed from policy":
@@ -256,6 +275,31 @@ class AutoPolicyStateService:
         """
         after_vehicles = after_state.get("vehicles", [])
         after_drivers = after_state.get("drivers", [])
+        for vehicle in after_vehicles:
+            if not vehicle.get("vehicle_uuid"):
+                vehicle["vehicle_uuid"] = str(uuid.uuid4())
+            if "business_km" in vehicle:
+                try:
+                    value = vehicle["business_km"]
+                    vehicle["business_km"] = _BUSINESS_KM_FIELD.deserialize(
+                        0 if value is None else value
+                    )
+                except ValidationError as exc:
+                    raise ValueError(f"Invalid business_km: {exc.messages}") from exc
+        current_drivers = {
+            driver.id: driver for driver in models.AutoDriver.query.filter_by(
+                auto_policy_id=policy_id, removed_date=None,
+            ).all()
+        }
+        normalized_drivers = []
+        for incoming in after_drivers:
+            existing = current_drivers.get(incoming.get("id"))
+            details = stored_driver_details(existing) if existing else {}
+            normalized_drivers.append(normalize_driver_details({**details, **incoming}))
+        validate_driver_assignments(after_vehicles, normalized_drivers)
+        after_drivers = normalized_drivers
+        after_state["drivers"] = normalized_drivers
+        derive_driver_exclusions(after_vehicles, normalized_drivers)
 
         # ── Vehicles ──────────────────────────────────────────────────────────
         existing_vehicles = {
@@ -280,7 +324,7 @@ class AutoPolicyStateService:
                 db.session.flush()
 
             for f in ("year", "make", "model", "trim", "vin", "plate", "use_code",
-                      "annual_km", "km_one_way", "ownership", "is_commercial",
+                      "annual_km", "km_one_way", "business_km", "ownership", "is_commercial",
                       "use_class", "pleasure_pct", "business_pct",
                       "normal_radius", "max_radius", "gvw",
                       "purchase_price", "purchase_condition", "km_at_purchase",
@@ -376,9 +420,18 @@ class AutoPolicyStateService:
                       "licence_province", "licence_class", "drivers_training", "years_licensed",
                       "role", "principal_vehicle_id", "member_id",
                       "occupation", "relationship", "retired", "current_carrier",
-                      "convictions", "claims", "lapses"):
+                      "convictions", "claims", "lapses", "suspensions", "vehicle_assignments"):
                 if f in dd:
                     setattr(d, f, dd[f])
+            if dd.get("vehicle_assignments") is not None:
+                active_vehicles = [
+                    {"id": vehicle.id, "vehicle_uuid": vehicle.vehicle_uuid}
+                    for vehicle in models.AutoVehicle.query.filter_by(
+                        auto_policy_id=policy_id, removed_date=None,
+                    ).all() if vehicle.vehicle_uuid in seen_uuids
+                ]
+                for field, value in legacy_assignment_fields(dd["vehicle_assignments"], active_vehicles).items():
+                    setattr(d, field, value)
             for date_f in ("date_of_birth", "g1_date", "g2_date", "g_date",
                             "continuously_insured_since", "current_company_since"):
                 if date_f in dd:
@@ -451,6 +504,8 @@ class AutoPolicyStateService:
         most recent change log would corrupt whatever a newer one did on top of it.
         Does not commit; caller controls the transaction.
         """
+        log_row = db.session.get(models.AutoChangeLog, change_log_id)
+        before_drivers = (log_row.before_state or {}).get("drivers", []) if log_row else []
         # Delete everything this log created *first* — restoring a superseded/removed
         # row to "current" while its replacement still exists would collide with the
         # partial unique index (both rows "current" for the same vehicle+code at once).
@@ -468,6 +523,12 @@ class AutoPolicyStateService:
             {"superseded_in_change_log_id": None}, synchronize_session=False
         )
 
-        log_row = models.AutoChangeLog.query.get(change_log_id)
+        for before in before_drivers:
+            driver = db.session.get(models.AutoDriver, before.get("id"))
+            if driver and log_row and driver.auto_policy_id == log_row.auto_policy_id:
+                driver.suspensions = before.get("suspensions") or []
+                driver.vehicle_assignments = before.get("vehicle_assignments")
+                driver.role = before.get("role")
+                driver.principal_vehicle_id = before.get("principal_vehicle_id")
         if log_row:
             db.session.delete(log_row)

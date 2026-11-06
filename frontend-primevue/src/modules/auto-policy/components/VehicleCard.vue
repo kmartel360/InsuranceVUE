@@ -1,5 +1,5 @@
 <template>
-  <Card>
+  <Card :class="{ 'vehicle-card-compact': compact }">
     <template #title>
       <div
         class="flex items-center justify-between cursor-pointer select-none"
@@ -12,14 +12,22 @@
             :class="collapsed ? 'pi pi-chevron-right' : 'pi pi-chevron-down'"
             class="text-xs text-surface-400"
           />
-          Vehicle {{ index + 1 }}
+          <template v-if="compact && props.modelValue.make">
+            {{ props.modelValue.year }} {{ props.modelValue.make }} {{ props.modelValue.model }}
+          </template>
+          <template v-else>Vehicle {{ index + 1 }}</template>
           <span
-            v-if="props.modelValue.year && props.modelValue.make && props.modelValue.model"
+            v-if="!compact && props.modelValue.year && props.modelValue.make && props.modelValue.model"
             class="text-xs text-surface-400 font-normal"
           >
             {{ props.modelValue.year }} {{ props.modelValue.make }} {{ props.modelValue.model }}
           </span>
         </span>
+        <div v-if="compact" class="vehicle-header-summary">
+          <span>{{ props.modelValue.vin || "VIN not recorded" }}</span>
+          <span>{{ USE_CODES.find((option) => option.value === props.modelValue.use_code)?.label || "Use not recorded" }}</span>
+          <span>{{ OWNERSHIP_OPTIONS.find((option) => option.value === props.modelValue.ownership)?.label || "Ownership not recorded" }}</span>
+        </div>
         <div class="flex items-center gap-1" @click.stop>
           <Button
             v-if="showSubstitute !== false"
@@ -45,7 +53,9 @@
       </div>
     </template>
     <template #content>
-      <div v-show="!collapsed">
+      <div v-show="!collapsed" :class="{ 'vehicle-edit-columns': compact }">
+        <section class="vehicle-details-pane min-w-0">
+        <h4 v-if="compact" class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">Vehicle Details</h4>
         <!-- Identity -->
         <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
           <div class="flex flex-col gap-1">
@@ -207,6 +217,20 @@
               @update:model-value="update('km_one_way', $event)"
             />
           </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+              >Business KM (Annual)</label
+            >
+            <InputNumber
+              :model-value="props.modelValue.business_km ?? 0"
+              :use-grouping="true"
+              :min="0"
+              :max-fraction-digits="0"
+              placeholder="5 000"
+              fluid
+              @update:model-value="update('business_km', $event)"
+            />
+          </div>
           <div class="flex items-center gap-2 pt-5">
             <Checkbox
               :input-id="`comm-${uid}`"
@@ -363,6 +387,10 @@
             </p>
           </div>
         </div>
+        </section>
+        <section v-if="$slots.coverages" class="vehicle-coverages-pane min-w-0">
+          <slot name="coverages" />
+        </section>
       </div>
     </template>
   </Card>
@@ -382,6 +410,8 @@ import { additionalInterestsApi } from "@/services/contactsApi";
 import { useToast } from "primevue/usetoast";
 import type { AutoVehicle } from "@/services/autoPolicyApi";
 import { COVERAGE_META } from "@/services/autoPolicyApi";
+import type { AutoCoverageCatalogue } from "@/services/autoCoverageCatalogueApi";
+import { applyOwnershipCoverageRequirements } from "@/services/autoCoverageCompatibility";
 
 const props = withDefaults(
   defineProps<{
@@ -390,11 +420,14 @@ const props = withDefaults(
     showRemove?: boolean;
     showSubstitute?: boolean;
     manageCoverageRequirements?: boolean;
+    compact?: boolean;
+    catalogue?: AutoCoverageCatalogue | null | undefined;
   }>(),
   {
     showRemove: true,
     showSubstitute: true,
     manageCoverageRequirements: true,
+    compact: false,
   },
 );
 const emit = defineEmits<{
@@ -408,7 +441,9 @@ const toast = useToast();
 const showLienholder = ref(!!props.modelValue.lienholder_name);
 // Collapse vehicles that already have an identity by default — keep brand-new,
 // still-blank entries expanded so the agent can fill them in right away.
-const collapsed = ref(!!(props.modelValue.year && props.modelValue.make && props.modelValue.model));
+const collapsed = ref(
+  !props.compact && !!(props.modelValue.year && props.modelValue.make && props.modelValue.model),
+);
 
 interface LienholderOption {
   id: number;
@@ -510,7 +545,9 @@ function update<K extends keyof AutoVehicle>(key: K, val: AutoVehicle[K]) {
 
 function onOwnershipChange(val: string) {
   const updated = { ...props.modelValue, ownership: val };
-  if (props.manageCoverageRequirements !== false && updated.coverages) {
+  if (props.catalogue && props.manageCoverageRequirements !== false) {
+    updated.coverages = applyOwnershipCoverageRequirements(updated.coverages, props.catalogue, val);
+  } else if (props.manageCoverageRequirements !== false && updated.coverages) {
     updated.coverages = updated.coverages.map((c) => {
       const meta = COVERAGE_META.find((m) => m.code === c.coverage_code);
       if (meta?.autoRequiredWhen === val) return { ...c, is_waived: false };
@@ -521,3 +558,93 @@ function onOwnershipChange(val: string) {
   if (val !== "owned") showLienholder.value = true;
 }
 </script>
+
+<style scoped>
+.vehicle-card-compact :deep(.p-card-body) {
+  padding: 0;
+  gap: 0;
+}
+.vehicle-card-compact :deep(.p-card-title) {
+  padding: 0.65rem 0.85rem;
+}
+.vehicle-card-compact :deep(.p-card-title > div) {
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.vehicle-card-compact :deep(.p-card-title > div > span) {
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--p-surface-900);
+}
+.vehicle-header-summary {
+  display: flex;
+  flex: 1 1 25rem;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--p-surface-500);
+}
+.vehicle-edit-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding: 1rem;
+  background: var(--p-surface-50);
+}
+.vehicle-card-compact .vehicle-details-pane > .grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--p-surface-200);
+  border-radius: 6px;
+  background: var(--p-content-background);
+}
+.vehicle-card-compact .vehicle-details-pane > .grid > div {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.4rem 0.65rem;
+  min-height: 38px;
+  border-bottom: 1px solid var(--p-surface-100);
+}
+.vehicle-card-compact .vehicle-details-pane > .grid > div:last-child {
+  border-bottom: 0;
+}
+.vehicle-card-compact .vehicle-details-pane > .grid > div > label {
+  flex: 1;
+  font-size: 0.8rem;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  color: var(--p-surface-700);
+}
+.vehicle-card-compact .vehicle-details-pane > .grid > div > :not(label) {
+  flex: 0 1 58%;
+  min-width: 0;
+}
+.vehicle-card-compact .vehicle-details-pane > .grid > div:has(> .p-checkbox) {
+  flex-direction: row-reverse;
+}
+.vehicle-card-compact .vehicle-details-pane > .grid > div > .p-checkbox {
+  flex: 0 0 auto;
+}
+.vehicle-card-compact :deep(.p-inputtext),
+.vehicle-card-compact :deep(.p-select-label) {
+  padding: 0.3rem 0.45rem;
+  font-size: 0.8rem;
+  min-width: 0;
+}
+.vehicle-card-compact :deep(.p-select-dropdown) {
+  width: 1.8rem;
+}
+@media (min-width: 1280px) {
+  .vehicle-edit-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+</style>

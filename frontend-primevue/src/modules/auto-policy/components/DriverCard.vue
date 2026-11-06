@@ -185,19 +185,13 @@
               @update:model-value="update('licence_class', $event)"
             />
           </div>
-          <div class="flex flex-col gap-1">
+          <div v-if="driver.vehicle_assignments == null && driver.role" class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Role</label
+              >Legacy policy role</label
             >
-            <Select
-              :model-value="driver.role"
-              :options="ROLES"
-              option-label="label"
-              option-value="value"
-              placeholder="Select"
-              fluid
-              @update:model-value="update('role', $event)"
-            />
+            <span class="text-sm text-surface-700"
+              >{{ driver.role }} — vehicle roles below are recorded separately.</span
+            >
           </div>
           <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
@@ -257,6 +251,51 @@
           </div>
         </div>
         <slot name="assignment" />
+        <section class="mb-4 space-y-2" aria-label="Vehicle assignments">
+          <h4 class="text-sm font-semibold text-surface-900 m-0">Vehicle assignments</h4>
+          <p class="text-sm text-surface-700 m-0">
+            One role per vehicle. Blank means not recorded.
+          </p>
+          <p v-if="suggestedRole" class="text-sm text-surface-700 m-0">
+            Age at policy effective date suggests {{ suggestedRole }} for a non-principal driver.
+            Select a role to confirm.
+          </p>
+          <div
+            v-for="(vehicle, vehicleIndex) in vehicles ?? []"
+            :key="vehicle.vehicle_uuid ?? vehicleIndex"
+            class="flex flex-col sm:flex-row sm:items-center gap-2"
+          >
+            <label
+              :for="`assignment-${uid}-${vehicleIndex}`"
+              class="text-sm text-surface-700 flex-1"
+            >
+              {{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}
+            </label>
+            <Select
+              :input-id="`assignment-${uid}-${vehicleIndex}`"
+              :model-value="
+                assignments.find((entry) => entry.vehicle_key === vehicle.vehicle_uuid)?.role ??
+                null
+              "
+              :options="DRIVER_ROLE_OPTIONS"
+              option-label="label"
+              option-value="value"
+              show-clear
+              placeholder="Not recorded"
+              class="w-full sm:w-64"
+              :disabled="!vehicle.vehicle_uuid"
+              :aria-label="`Role for vehicle ${vehicleIndex + 1}`"
+              @update:model-value="assignVehicle(vehicle.vehicle_uuid, $event)"
+            />
+          </div>
+          <p
+            v-if="assignments.some((entry) => entry.role === 'excluded')"
+            class="text-sm text-surface-700 m-0"
+          >
+            OPCF 28A: excluded on the selected automobiles. Form scope also addresses temporary
+            substitutes and newly acquired automobiles.
+          </p>
+        </section>
 
         <!-- Insurance history -->
         <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3 mb-4">
@@ -349,6 +388,17 @@
                 />
               </template>
             </Column>
+            <Column header="km/h (source)" style="width: 100px">
+              <template #body="{ index: i }">
+                <InputNumber
+                  :model-value="driver.convictions![i].speed_kmh ?? null"
+                  :min="0"
+                  fluid
+                  :use-grouping="false"
+                  @update:model-value="updateConviction(i, 'speed_kmh', $event)"
+                />
+              </template>
+            </Column>
             <Column style="width: 48px">
               <template #body="{ index: i }">
                 <Button
@@ -408,11 +458,40 @@
                 />
               </template>
             </Column>
-            <Column header="At Fault" style="width: 90px">
+            <Column header="Vehicle involved" class="min-w-36">
               <template #body="{ index: i }">
-                <Checkbox
-                  :model-value="driver.claims![i].at_fault ?? false"
-                  binary
+                <InputText
+                  :model-value="driver.claims![i].vehicle_involved ?? ''"
+                  fluid
+                  class="text-xs"
+                  @update:model-value="updateClaim(i, 'vehicle_involved', $event || null)"
+                />
+              </template>
+            </Column>
+            <Column header="Payments" class="min-w-36">
+              <template #body="{ index: i }">
+                <div
+                  v-for="(payment, kind) in driver.claims![i].payments ?? {}"
+                  :key="kind"
+                  class="text-surface-700"
+                >
+                  {{ kind }}:
+                  {{ payment == null ? "Not recorded" : `$${payment.toLocaleString("en-CA")}` }}
+                </div>
+                <span v-if="!driver.claims![i].payments" class="text-surface-500"
+                  >Not recorded</span
+                >
+              </template>
+            </Column>
+            <Column header="Fault" style="width: 180px">
+              <template #body="{ index: i }">
+                <Select
+                  :model-value="driver.claims![i].at_fault"
+                  aria-label="Claim fault"
+                  :options="faultOptions"
+                  option-label="label"
+                  option-value="value"
+                  placeholder="Not recorded"
                   @update:model-value="updateClaim(i, 'at_fault', $event)"
                 />
               </template>
@@ -433,6 +512,84 @@
           <p v-else class="text-xs text-surface-400 m-0">None</p>
         </div>
 
+        <section class="mb-4" aria-label="Licence suspensions">
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-sm font-semibold text-surface-900 m-0">Licence suspensions</h4>
+            <Button
+              icon="pi pi-plus"
+              label="Add suspension"
+              size="small"
+              severity="secondary"
+              text
+              @click="addSuspension"
+            />
+          </div>
+          <DataTable
+            v-if="driver.suspensions?.length"
+            :value="driver.suspensions"
+            size="small"
+            class="text-xs"
+          >
+            <Column header="Reason"
+              ><template #body="{ index: i }">
+                <InputText
+                  :model-value="driver.suspensions![i].description ?? ''"
+                  fluid
+                  aria-label="Suspension reason"
+                  @update:model-value="updateSuspension(i, 'description', $event || null)"
+                /> </template
+            ></Column>
+            <Column header="Start date"
+              ><template #body="{ index: i }">
+                <InputText
+                  type="date"
+                  :model-value="driver.suspensions![i].date ?? ''"
+                  fluid
+                  aria-label="Suspension start date"
+                  @update:model-value="updateSuspension(i, 'date', $event || null)"
+                /> </template
+            ></Column>
+            <Column header="Months"
+              ><template #body="{ index: i }">
+                <InputNumber
+                  :model-value="driver.suspensions![i].duration_months ?? null"
+                  :min="0"
+                  :use-grouping="false"
+                  fluid
+                  aria-label="Suspension months"
+                  @update:model-value="updateSuspension(i, 'duration_months', $event)"
+                /> </template
+            ></Column>
+            <Column header="Reinstatement"
+              ><template #body="{ index: i }">
+                <InputText
+                  type="date"
+                  :model-value="driver.suspensions![i].reinstate_date ?? ''"
+                  fluid
+                  aria-label="Suspension reinstatement"
+                  @update:model-value="updateSuspension(i, 'reinstate_date', $event || null)"
+                /> </template
+            ></Column>
+            <Column
+              ><template #body="{ index: i }">
+                <Button
+                  icon="pi pi-times"
+                  text
+                  rounded
+                  severity="danger"
+                  size="small"
+                  aria-label="Remove suspension"
+                  @click="
+                    update(
+                      'suspensions',
+                      driver.suspensions!.filter((_, index) => index !== i),
+                    )
+                  "
+                /> </template
+            ></Column>
+          </DataTable>
+          <p v-else class="text-sm text-surface-700 m-0">No licence suspensions recorded.</p>
+        </section>
         <!-- Lapses -->
         <div>
           <div class="flex items-center justify-between mb-2">
@@ -568,13 +725,25 @@ import Column from "primevue/column";
 import { useToast } from "primevue/usetoast";
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import type { MemberSearchResult } from "@/services/accountsApi";
-import { autoApi, type AutoDriver } from "@/services/autoPolicyApi";
+import {
+  autoApi,
+  type AutoDriver,
+  type AutoDriverRole,
+  type AutoDriverSuspension,
+  type AutoVehicle,
+} from "@/services/autoPolicyApi";
+import {
+  DRIVER_ROLE_OPTIONS,
+  driverAssignments,
+  suggestedDriverRole,
+} from "@/services/autoDriverAssignments";
 
 const props = withDefaults(
   defineProps<{
     modelValue: AutoDriver;
+    effectiveDate?: string | null;
     index: number;
-    vehicles?: Array<{ id?: number; year: number | null; make: string; model: string }>;
+    vehicles?: AutoVehicle[];
     allowMemberLookup?: boolean;
     readonlyIdentity?: boolean;
     licenceClasses?: string[];
@@ -601,12 +770,51 @@ const MARITAL_STATUSES = ["Single", "Married", "Common-law", "Divorced", "Widowe
 const RELATIONSHIPS = ["Self", "Spouse", "Child", "Parent", "Sibling", "Other"];
 const LICENCE_CLASSES = ["G", "G2", "G1", "M", "M2", "A", "B", "C", "D", "E", "F"];
 const PROVINCES = ["ON", "AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "PE", "QC", "SK", "YT"];
-const ROLES = [
-  { value: "principal", label: "Principal Driver" },
-  { value: "occasional", label: "Occasional Driver" },
-  { value: "excluded", label: "Excluded Driver" },
-];
+const assignments = computed(() => driverAssignments(driver.value, props.vehicles ?? []));
+const suggestedRole = computed(() =>
+  suggestedDriverRole(driver.value.date_of_birth, props.effectiveDate),
+);
+function assignVehicle(key: string | undefined, role: AutoDriverRole | null) {
+  if (!key) return;
+  const updated = assignments.value.filter((entry) => entry.vehicle_key !== key);
+  if (role) updated.push({ vehicle_key: key, role });
+  const roles = new Set(updated.map((entry) => entry.role));
+  const principal = updated.filter((entry) => entry.role === "principal");
+  emit("update:modelValue", {
+    ...driver.value,
+    vehicle_assignments: updated,
+    role: roles.size === 1 ? updated[0]!.role : null,
+    principal_vehicle_id:
+      principal.length === 1
+        ? (props.vehicles?.find((vehicle) => vehicle.vehicle_uuid === principal[0]!.vehicle_key)
+            ?.id ?? null)
+        : null,
+  });
+}
+function addSuspension() {
+  update("suspensions", [
+    ...(driver.value.suspensions ?? []),
+    { date: null, description: null, duration_months: null, reinstate_date: null },
+  ]);
+}
+function updateSuspension<K extends keyof AutoDriverSuspension>(
+  index: number,
+  field: K,
+  value: AutoDriverSuspension[K],
+) {
+  update(
+    "suspensions",
+    (driver.value.suspensions ?? []).map((entry, i) =>
+      i === index ? { ...entry, [field]: value } : entry,
+    ),
+  );
+}
 const SEVERITIES = ["Minor", "Major", "Criminal"];
+const faultOptions = [
+  { label: "Not recorded", value: null },
+  { label: "At fault", value: true },
+  { label: "Not at fault", value: false },
+];
 
 function update<K extends keyof AutoDriver>(key: K, val: AutoDriver[K]) {
   emit("update:modelValue", { ...props.modelValue, [key]: val });
@@ -679,8 +887,11 @@ function applyHistory(target: AutoDriver, source: AutoDriver) {
     last_name,
     date_of_birth,
     member_id,
+    vehicle_assignments: _otherAssignments,
+    principal_vehicle_id: _otherPrincipal,
+    role: _otherRole,
     ...history
-  } = source as any;
+  } = source;
   Object.assign(target, history);
 }
 
@@ -732,7 +943,19 @@ function removeClaim(i: number) {
 function updateClaim(i: number, field: string, val: unknown) {
   update(
     "claims",
-    (props.modelValue.claims ?? []).map((c, idx) => (idx === i ? { ...c, [field]: val } : c)),
+    (props.modelValue.claims ?? []).map((c, idx) => {
+      if (idx !== i) return c;
+      return {
+        ...c,
+        [field]: val,
+        ...(field === "at_fault" && c.source_charge !== undefined
+          ? {
+              source_charge:
+                val === true ? ("Yes" as const) : val === false ? ("No" as const) : null,
+            }
+          : {}),
+      };
+    }),
   );
 }
 

@@ -4183,6 +4183,9 @@ class AutoVehicle(db.Model):
     removed_in_change_log_id = db.Column(db.Integer, db.ForeignKey('auto_change_log.id', ondelete='SET NULL'), nullable=True, index=True)
     # ownership / usage
     km_one_way       = db.Column(db.Integer)          # km one-way to work
+    business_km      = db.Column(
+        db.Integer, nullable=False, default=0, server_default=db.text("0")
+    )                                                  # annual business kilometres
     ownership        = db.Column(db.String(20))       # owned | leased | financed
     is_commercial    = db.Column(db.Boolean, nullable=False, default=False)
     use_class        = db.Column(db.Integer)          # 35 | 36 | 44
@@ -4261,6 +4264,8 @@ class AutoDriver(db.Model):
     convictions           = db.Column(db.JSON)   # [{date, conviction_type, severity}]
     claims                = db.Column(db.JSON)   # [{date, at_fault, description}]
     lapses                = db.Column(db.JSON)   # [{date, duration_months, description, reinstate_date}]
+    suspensions           = db.Column(db.JSON)
+    vehicle_assignments   = db.Column(db.JSON)   # [{vehicle_key: vehicle_uuid, role}]; NULL retains legacy semantics
     occupation            = db.Column(db.String(100))
     relationship          = db.Column(db.String(50))  # Self | Spouse | Child | Parent | Other
     retired               = db.Column(db.Boolean, nullable=False, default=False)

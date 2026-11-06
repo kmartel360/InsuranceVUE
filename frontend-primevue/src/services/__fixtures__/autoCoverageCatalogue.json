@@ -1,0 +1,826 @@
+{
+  "schema_version": 1,
+  "catalogue_version": "on-private-passenger-2026-07-v1",
+  "jurisdiction": "ON",
+  "product": "private_passenger_auto",
+  "coverage_effective_date": "2026-11-05",
+  "ownership": "owned",
+  "rule_period": {
+    "id": "2026-07",
+    "start_date": "2026-07-01",
+    "end_date_exclusive": null
+  },
+  "purpose": "new_quote_draft",
+  "editor_rollout": "quote_editors",
+  "coverages": [
+    {
+      "code": "tpl",
+      "label": "Third-party liability",
+      "group": "core",
+      "required": true,
+      "limit_presets": [
+        200000,
+        500000,
+        1000000,
+        2000000,
+        3000000,
+        4000000,
+        5000000
+      ],
+      "deductible_presets": [],
+      "duration_month_presets": [],
+      "aliases": [
+        "Bodily Injury",
+        "Property Damage"
+      ],
+      "new_draft_selection": {
+        "included": true,
+        "limit_amount": 2000000,
+        "limit_basis": "fixed",
+        "deductible": null,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "accident_benefits",
+      "label": "Accident Benefits",
+      "group": "core",
+      "required": true,
+      "limit_presets": [],
+      "deductible_presets": [],
+      "duration_month_presets": [],
+      "aliases": [],
+      "new_draft_selection": {
+        "included": true,
+        "limit_amount": null,
+        "limit_basis": null,
+        "deductible": null,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "dcpd",
+      "label": "Direct Compensation - Property Damage",
+      "group": "core",
+      "required": false,
+      "limit_presets": [],
+      "deductible_presets": [
+        0,
+        500,
+        1000,
+        1500,
+        2000,
+        2500,
+        5000
+      ],
+      "duration_month_presets": [],
+      "aliases": [
+        "Direct Compensation"
+      ],
+      "new_draft_selection": {
+        "included": true,
+        "limit_amount": null,
+        "limit_basis": null,
+        "deductible": 0,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "uninsured",
+      "label": "Uninsured automobile",
+      "group": "core",
+      "required": true,
+      "limit_presets": [],
+      "deductible_presets": [],
+      "duration_month_presets": [],
+      "aliases": [],
+      "new_draft_selection": {
+        "included": true,
+        "limit_amount": null,
+        "limit_basis": null,
+        "deductible": null,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "all_perils",
+      "label": "All Perils",
+      "group": "physical_damage",
+      "required": false,
+      "limit_presets": [],
+      "deductible_presets": [
+        0,
+        500,
+        1000,
+        1500,
+        2000,
+        2500,
+        5000
+      ],
+      "duration_month_presets": [],
+      "aliases": [],
+      "new_draft_selection": {
+        "included": false,
+        "limit_amount": null,
+        "limit_basis": null,
+        "deductible": 1000,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "collision",
+      "label": "Collision",
+      "group": "physical_damage",
+      "required": false,
+      "limit_presets": [],
+      "deductible_presets": [
+        0,
+        500,
+        1000,
+        1500,
+        2000,
+        2500,
+        5000
+      ],
+      "duration_month_presets": [],
+      "aliases": [],
+      "new_draft_selection": {
+        "included": false,
+        "limit_amount": null,
+        "limit_basis": null,
+        "deductible": 1000,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "comprehensive",
+      "label": "Comprehensive",
+      "group": "physical_damage",
+      "required": false,
+      "limit_presets": [],
+      "deductible_presets": [
+        0,
+        500,
+        1000,
+        1500,
+        2000,
+        2500,
+        5000
+      ],
+      "duration_month_presets": [],
+      "aliases": [],
+      "new_draft_selection": {
+        "included": false,
+        "limit_amount": null,
+        "limit_basis": null,
+        "deductible": 1000,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "specified_perils",
+      "label": "Specified Perils",
+      "group": "physical_damage",
+      "required": false,
+      "limit_presets": [],
+      "deductible_presets": [
+        0,
+        500,
+        1000,
+        1500,
+        2000,
+        2500,
+        5000
+      ],
+      "duration_month_presets": [],
+      "aliases": [],
+      "new_draft_selection": {
+        "included": false,
+        "limit_amount": null,
+        "limit_basis": null,
+        "deductible": 1000,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "loss_of_use",
+      "label": "Loss of Use (OPCF 20)",
+      "group": "endorsement",
+      "required": false,
+      "limit_presets": [
+        1000,
+        1500,
+        2000,
+        2500,
+        3000,
+        5000
+      ],
+      "deductible_presets": [],
+      "duration_month_presets": [],
+      "aliases": [
+        "OPCF 20",
+        "#20 Loss of Use"
+      ],
+      "new_draft_selection": {
+        "included": false,
+        "limit_amount": 1500,
+        "limit_basis": "fixed",
+        "deductible": null,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "opcf27",
+      "label": "OPCF 27 - Non-Owned Automobile",
+      "group": "endorsement",
+      "required": false,
+      "limit_presets": [
+        50000,
+        60000,
+        75000,
+        100000
+      ],
+      "deductible_presets": [],
+      "duration_month_presets": [],
+      "aliases": [
+        "OPCF 27",
+        "#27 Liab to Unowned Veh."
+      ],
+      "new_draft_selection": {
+        "included": false,
+        "limit_amount": 50000,
+        "limit_basis": "fixed",
+        "deductible": null,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "opcf_44",
+      "label": "OPCF 44R - Family Protection",
+      "group": "endorsement",
+      "required": false,
+      "limit_presets": [
+        200000,
+        500000,
+        1000000,
+        2000000,
+        3000000,
+        4000000,
+        5000000
+      ],
+      "deductible_presets": [],
+      "duration_month_presets": [],
+      "aliases": [
+        "opcf44",
+        "OPCF 44",
+        "OPCF 44R",
+        "#44 Family Protection"
+      ],
+      "new_draft_selection": {
+        "included": true,
+        "limit_amount": null,
+        "limit_basis": "liability",
+        "deductible": null,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "opcf_5a",
+      "label": "OPCF 5A - Permission to Rent or Lease",
+      "group": "endorsement",
+      "required": false,
+      "limit_presets": [],
+      "deductible_presets": [],
+      "duration_month_presets": [],
+      "aliases": [],
+      "new_draft_selection": {
+        "included": false,
+        "limit_amount": null,
+        "limit_basis": null,
+        "deductible": null,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "opcf_23a",
+      "label": "OPCF 23A - Lienholder Protection",
+      "group": "endorsement",
+      "required": false,
+      "limit_presets": [],
+      "deductible_presets": [],
+      "duration_month_presets": [],
+      "aliases": [],
+      "new_draft_selection": {
+        "included": false,
+        "limit_amount": null,
+        "limit_basis": null,
+        "deductible": null,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "opcf_43",
+      "label": "OPCF 43 - Waiver of Depreciation",
+      "group": "endorsement",
+      "required": false,
+      "limit_presets": [],
+      "deductible_presets": [],
+      "duration_month_presets": [
+        24,
+        36,
+        48,
+        60
+      ],
+      "aliases": [],
+      "new_draft_selection": {
+        "included": false,
+        "limit_amount": null,
+        "limit_basis": null,
+        "deductible": null,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "opcf_28a",
+      "label": "OPCF 28A - Excluded Driver",
+      "group": "endorsement",
+      "required": false,
+      "limit_presets": [],
+      "deductible_presets": [],
+      "duration_month_presets": [],
+      "aliases": [],
+      "new_draft_selection": {
+        "included": false,
+        "limit_amount": null,
+        "limit_basis": null,
+        "deductible": null,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "accident_forgiveness",
+      "label": "Accident Forgiveness",
+      "group": "protection",
+      "required": false,
+      "limit_presets": [],
+      "deductible_presets": [],
+      "duration_month_presets": [],
+      "aliases": [
+        "Accident Waiver",
+        "Forgive & Forget"
+      ],
+      "new_draft_selection": {
+        "included": true,
+        "limit_amount": null,
+        "limit_basis": null,
+        "deductible": null,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "conviction_protection",
+      "label": "Conviction Protection",
+      "group": "protection",
+      "required": false,
+      "limit_presets": [],
+      "deductible_presets": [],
+      "duration_month_presets": [],
+      "aliases": [
+        "Minor Conviction Protection",
+        "Conviction Free"
+      ],
+      "new_draft_selection": {
+        "included": true,
+        "limit_amount": null,
+        "limit_basis": null,
+        "deductible": null,
+        "duration_months": null
+      }
+    },
+    {
+      "code": "opcf48",
+      "label": "OPCF 48 - Offset Tort Deductibles",
+      "group": "endorsement",
+      "required": false,
+      "limit_presets": [],
+      "deductible_presets": [],
+      "duration_month_presets": [],
+      "aliases": [
+        "OPCF 48"
+      ],
+      "new_draft_selection": {
+        "included": false,
+        "limit_amount": null,
+        "limit_basis": null,
+        "deductible": null,
+        "duration_months": null
+      }
+    }
+  ],
+  "benefits": [
+    {
+      "code": "medical_rehab",
+      "label": "Medical, rehabilitation and attendant care",
+      "required": true,
+      "options": [
+        {
+          "code": "base",
+          "label": "Base coverage",
+          "amounts": {
+            "non_catastrophic_limit": 65000,
+            "catastrophic_limit": 1000000
+          },
+          "condition": null
+        },
+        {
+          "code": "130k",
+          "label": "$130,000 non-catastrophic",
+          "amounts": {
+            "non_catastrophic_limit": 130000
+          },
+          "condition": null
+        },
+        {
+          "code": "1m_all_injuries",
+          "label": "$1,000,000 all-injuries option",
+          "amounts": {
+            "non_catastrophic_limit": 1000000
+          },
+          "condition": null
+        }
+      ],
+      "new_draft_selection": {
+        "included": true,
+        "option_code": "base"
+      }
+    },
+    {
+      "code": "additional_catastrophic",
+      "label": "Additional catastrophic upgrade",
+      "required": false,
+      "options": [
+        {
+          "code": "additional_1m",
+          "label": "Additional catastrophic upgrade",
+          "amounts": {
+            "additional_catastrophic_limit": 1000000
+          },
+          "condition": null
+        }
+      ],
+      "new_draft_selection": {
+        "included": false,
+        "option_code": "additional_1m"
+      }
+    },
+    {
+      "code": "income_replacement",
+      "label": "Income Replacement",
+      "required": false,
+      "options": [
+        {
+          "code": "400",
+          "label": "$400/week",
+          "amounts": {
+            "weekly_limit": 400
+          },
+          "condition": null
+        },
+        {
+          "code": "600",
+          "label": "$600/week",
+          "amounts": {
+            "weekly_limit": 600
+          },
+          "condition": null
+        },
+        {
+          "code": "800",
+          "label": "$800/week",
+          "amounts": {
+            "weekly_limit": 800
+          },
+          "condition": null
+        },
+        {
+          "code": "1000",
+          "label": "$1,000/week",
+          "amounts": {
+            "weekly_limit": 1000
+          },
+          "condition": null
+        }
+      ],
+      "new_draft_selection": {
+        "included": true,
+        "option_code": "400"
+      }
+    },
+    {
+      "code": "non_earner",
+      "label": "Non-Earner",
+      "required": false,
+      "options": [
+        {
+          "code": "185",
+          "label": "$185/week",
+          "amounts": {
+            "weekly_limit": 185
+          },
+          "condition": null
+        }
+      ],
+      "new_draft_selection": {
+        "included": true,
+        "option_code": "185"
+      }
+    },
+    {
+      "code": "caregiver",
+      "label": "Caregiver",
+      "required": false,
+      "options": [
+        {
+          "code": "catastrophic_only",
+          "label": "Catastrophic Only",
+          "amounts": {
+            "first_person_weekly_limit": 250,
+            "additional_person_weekly_limit": 50
+          },
+          "condition": "catastrophic_only"
+        },
+        {
+          "code": "impairment",
+          "label": "All Impairments",
+          "amounts": {
+            "first_person_weekly_limit": 250,
+            "additional_person_weekly_limit": 50
+          },
+          "condition": "impairment"
+        }
+      ],
+      "new_draft_selection": {
+        "included": false,
+        "option_code": "catastrophic_only"
+      }
+    },
+    {
+      "code": "housekeeping",
+      "label": "Housekeeping and Home Maintenance",
+      "required": false,
+      "options": [
+        {
+          "code": "catastrophic_only",
+          "label": "Catastrophic Only",
+          "amounts": {
+            "weekly_limit": 100
+          },
+          "condition": "catastrophic_only"
+        },
+        {
+          "code": "impairment",
+          "label": "All Impairments",
+          "amounts": {
+            "weekly_limit": 100
+          },
+          "condition": "impairment"
+        }
+      ],
+      "new_draft_selection": {
+        "included": false,
+        "option_code": "catastrophic_only"
+      }
+    },
+    {
+      "code": "dependant_care",
+      "label": "Dependant Care",
+      "required": false,
+      "options": [
+        {
+          "code": "standard",
+          "label": "Standard dependant-care option",
+          "amounts": {
+            "first_dependant_weekly_limit": 75,
+            "additional_dependant_weekly_limit": 25,
+            "total_weekly_limit": 150
+          },
+          "condition": null
+        }
+      ],
+      "new_draft_selection": {
+        "included": false,
+        "option_code": "standard"
+      }
+    },
+    {
+      "code": "death",
+      "label": "Death benefit",
+      "required": false,
+      "options": [
+        {
+          "code": "25k_10k",
+          "label": "$25,000 spouse / $10,000 each dependant",
+          "amounts": {
+            "spouse_limit": 25000,
+            "each_dependant_limit": 10000
+          },
+          "condition": null
+        },
+        {
+          "code": "50k_20k",
+          "label": "$50,000 spouse / $20,000 each dependant",
+          "amounts": {
+            "spouse_limit": 50000,
+            "each_dependant_limit": 20000
+          },
+          "condition": null
+        }
+      ],
+      "new_draft_selection": {
+        "included": true,
+        "option_code": "25k_10k"
+      }
+    },
+    {
+      "code": "funeral",
+      "label": "Funeral",
+      "required": false,
+      "options": [
+        {
+          "code": "6000",
+          "label": "$6,000",
+          "amounts": {
+            "limit": 6000
+          },
+          "condition": null
+        },
+        {
+          "code": "8000",
+          "label": "$8,000",
+          "amounts": {
+            "limit": 8000
+          },
+          "condition": null
+        }
+      ],
+      "new_draft_selection": {
+        "included": true,
+        "option_code": "6000"
+      }
+    },
+    {
+      "code": "lost_education",
+      "label": "Lost Education Expenses",
+      "required": false,
+      "options": [
+        {
+          "code": "standard",
+          "label": "Standard benefit",
+          "amounts": {},
+          "condition": null
+        }
+      ],
+      "new_draft_selection": {
+        "included": true,
+        "option_code": "standard"
+      }
+    },
+    {
+      "code": "visitors_expenses",
+      "label": "Expenses of Visitors",
+      "required": false,
+      "options": [
+        {
+          "code": "standard",
+          "label": "Standard benefit",
+          "amounts": {},
+          "condition": null
+        }
+      ],
+      "new_draft_selection": {
+        "included": true,
+        "option_code": "standard"
+      }
+    },
+    {
+      "code": "personal_items",
+      "label": "Damage to Personal Items",
+      "required": false,
+      "options": [
+        {
+          "code": "standard",
+          "label": "Standard benefit",
+          "amounts": {},
+          "condition": null
+        }
+      ],
+      "new_draft_selection": {
+        "included": true,
+        "option_code": "standard"
+      }
+    },
+    {
+      "code": "indexation",
+      "label": "Indexation",
+      "required": false,
+      "options": [
+        {
+          "code": "included",
+          "label": "Included",
+          "amounts": {},
+          "condition": null
+        }
+      ],
+      "new_draft_selection": {
+        "included": false,
+        "option_code": "included"
+      }
+    }
+  ],
+  "rules": {
+    "all_perils_excludes": [
+      "collision",
+      "comprehensive",
+      "specified_perils"
+    ],
+    "mutually_exclusive": [
+      [
+        "comprehensive",
+        "specified_perils"
+      ]
+    ],
+    "opcf49": {
+      "trigger": "dcpd_declined",
+      "excludes": [
+        "collision",
+        "all_perils",
+        "loss_of_use"
+      ],
+      "retain_deductibles": true,
+      "restore_physical_damage_automatically": false
+    },
+    "loss_of_use": {
+      "requires_any": [
+        "all_perils",
+        "collision",
+        "comprehensive",
+        "specified_perils"
+      ],
+      "requires_included": [
+        "dcpd"
+      ],
+      "default_when_eligible": true,
+      "restore_previous_selection": true
+    },
+    "ownership_required": {
+      "leased": [
+        "opcf_5a"
+      ],
+      "financed": [
+        "opcf_23a"
+      ]
+    },
+    "duration_required_when_included": [
+      "opcf_43"
+    ],
+    "derived_from_driver_assignments": [
+      "opcf_28a"
+    ],
+    "driver_assignment_roles": [
+      "principal",
+      "occasional",
+      "excluded"
+    ],
+    "multiple_principal_vehicles_per_driver": true,
+    "family_protection_default_limit_basis": "liability"
+  },
+  "preservation": {
+    "apply_defaults_to_existing": false,
+    "renewal_copies_recorded_selections": true,
+    "unknown_imported_values": "preserve_for_review",
+    "missing_extraction_means_declined": false,
+    "legacy_death_options": [
+      "20k_10k",
+      "50k_10k"
+    ],
+    "carrier_availability": "not_determined_by_catalogue"
+  },
+  "verification": {
+    "preset_authority": "broker_catalogue_not_universal_carrier_offering",
+    "pending": [
+      "medical_upgrade_combination_limits",
+      "historical_transition_and_optional_benefit_insured_person_scope",
+      "expense_benefit_limits_and_conditions",
+      "remaining_endorsement_form_dependencies"
+    ],
+    "computed_medical_upgrade_limits": false
+  },
+  "sources": {
+    "benefits": "https://www.fsrao.ca/consumers/auto-insurance/purchasing-your-policy/customize-your-liability-and-accident-benefits-coverage",
+    "reform": "https://www.fsrao.ca/media/29826/download",
+    "medical_amendment": "https://www.ontario.ca/laws/regulation/r15251",
+    "opcf49": "https://www.fsrao.ca/media/15011/download",
+    "opcf28a": "https://www.fsrao.ca/media/6261/download",
+    "opcf44r": "https://www.fsrao.ca/media/28621/download"
+  }
+}

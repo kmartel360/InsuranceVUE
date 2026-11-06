@@ -9,6 +9,7 @@ import {
   type AppliedQuoteResult,
 } from "@/services/autoPolicyApi";
 import type { AccountMember } from "@/services/accountsApi";
+import { DRIVER_ROLE_OPTIONS, validateDriverAssignments } from "./autoDriverAssignments";
 
 export interface PolicyRewriteAgreementOption {
   id: number;
@@ -48,6 +49,7 @@ export interface RewriteAutoVehicle {
   use_code?: string | null;
   annual_km?: number | null;
   km_one_way?: number | null;
+  business_km?: number | null;
   ownership?: "owned" | "leased" | "financed" | null;
   purchase_price?: number | string | null;
   purchase_date?: string | null;
@@ -73,6 +75,7 @@ export interface RewriteAutoVehicle {
 }
 
 export interface RewriteAutoConviction {
+  speed_kmh?: number | null;
   date?: string | null;
   conviction_type: string;
   severity?: string | null;
@@ -80,8 +83,11 @@ export interface RewriteAutoConviction {
 
 export interface RewriteAutoClaim {
   date?: string | null;
-  at_fault: boolean;
+  at_fault: boolean | null;
   description: string;
+  source_charge?: "Yes" | "No" | null;
+  vehicle_involved?: string | null;
+  payments?: Record<string, number | null>;
 }
 
 export interface RewriteAutoLapse {
@@ -92,6 +98,8 @@ export interface RewriteAutoLapse {
 }
 
 export interface RewriteAutoDriver {
+  vehicle_assignments?: import("./autoPolicyApi").AutoDriverAssignment[] | null;
+  suspensions?: import("./autoPolicyApi").AutoDriverSuspension[];
   member_id: number;
   first_name?: string | null;
   last_name?: string | null;
@@ -104,7 +112,7 @@ export interface RewriteAutoDriver {
   date_of_birth?: string | null;
   gender?: string | null;
   marital_status?: string | null;
-  role?: "principal" | "occasional" | "excluded" | null;
+  role?: "principal" | "secondary" | "occasional" | "excluded" | null;
   principal_vehicle_key?: string | null;
   licence_number?: string | null;
   licence_province?: string | null;
@@ -168,6 +176,7 @@ export const REWRITE_AUTO_COVERAGES = [
   ["opcf_28a", "OPCF 28A – Excluded Driver"],
   ["conviction_protection", "Conviction Protection"],
   ["accident_forgiveness", "Accident Forgiveness"],
+  ["opcf48", "OPCF 48 - Offset Tort Deductibles"],
 ] as const;
 export const REWRITE_LICENCE_CLASSES = ["G", "G1", "G2", "M1", "M2", "M"] as const;
 export function isRewriteLicenceClass(
@@ -208,11 +217,39 @@ export function defaultRewritePolicyInformation(): RewritePolicyInformation {
 }
 export function rewriteCoveragesFromEditor(
   coverages: AutoVehicleCoverage[],
+  recorded?: RewriteAutoCoverage[],
 ): RewriteAutoCoverage[] {
-  return coverages.map(({ is_waived, id: _id, ...coverage }) => ({
+  return coverages.map(({ is_waived, is_unrecorded, id: _id, ...coverage }) => ({
     ...coverage,
     endorsements: coverage.endorsements.map((entry) => ({ ...entry })),
-    state: is_waived ? "excluded" : "included",
+    state:
+      is_waived &&
+      (is_unrecorded ||
+        (is_unrecorded !== false &&
+          recorded?.some(
+            (row) => row.coverage_code === coverage.coverage_code && row.state === "unknown",
+          )))
+        ? "unknown"
+        : is_waived
+          ? "excluded"
+          : "included",
+  }));
+}
+export function recordedRewriteCoveragesForEditor(
+  coverages: RewriteAutoCoverage[],
+): AutoVehicleCoverage[] {
+  return coverages.map((row) => ({
+    coverage_code: row.coverage_code,
+    is_waived: row.state !== "included",
+    is_unrecorded: row.state === "unknown",
+    limit_amount: row.limit_amount == null ? null : Number(row.limit_amount),
+    deductible: row.deductible == null ? null : Number(row.deductible),
+    endorsements: (row.endorsements ?? []).map((entry) => ({
+      ...entry,
+      code: entry.code ?? "",
+      label: entry.label ?? "",
+    })),
+    notes: row.notes ?? null,
   }));
 }
 export function rewriteCoveragesForEditor(
@@ -279,8 +316,8 @@ export function mapRewriteAutoPdf(
   if (!result.vehicles.length && !result.drivers.length) {
     throw new Error("No vehicles or drivers were found. Use an Applied Rating Services quote PDF.");
   }
-  const warnings: string[] = [];
-  const vehicles = result.vehicles.map((vehicle) => {
+  const warnings: string[] = [...(result.warnings ?? [])];
+  const vehicles = result.vehicles.map((vehicle): RewriteAutoVehicle => {
     const coverages: RewriteAutoCoverage[] = REWRITE_AUTO_COVERAGES.map(([coverage_code]) => ({
       coverage_code,
       state: "unknown",
@@ -297,7 +334,11 @@ export function mapRewriteAutoPdf(
           `Unsupported imported coverage: ${coverage.coverage_code}. No changes were applied.`,
         );
       }
-      target.state = coverage.is_waived ? "excluded" : "included";
+      target.state = coverage.is_unrecorded
+        ? "unknown"
+        : coverage.is_waived
+          ? "excluded"
+          : "included";
       target.limit_amount = coverage.limit_amount ?? null;
       target.deductible = coverage.deductible ?? null;
       target.notes = coverage.notes ?? null;
@@ -327,6 +368,20 @@ export function mapRewriteAutoPdf(
       trim: vehicle.trim,
       vin: vehicle.vin,
       use_code: vehicle.use_code,
+      km_one_way: vehicle.km_one_way ?? null,
+      business_km: vehicle.business_km ?? 0,
+      ownership:
+        vehicle.ownership === "owned" ||
+        vehicle.ownership === "leased" ||
+        vehicle.ownership === "financed"
+          ? vehicle.ownership
+          : null,
+      purchase_date: vehicle.purchase_date ?? null,
+      purchase_condition:
+        vehicle.purchase_condition === "new" || vehicle.purchase_condition === "used"
+          ? vehicle.purchase_condition
+          : null,
+      km_at_purchase: vehicle.km_at_purchase ?? null,
       annual_km: vehicle.annual_km,
       class_rating: vehicle.class_rating,
       liability_star: vehicle.liability_star,
@@ -352,7 +407,10 @@ export function mapRewriteAutoPdf(
       );
     }
     const role =
-      driver.role === "principal" || driver.role === "excluded" || driver.role === "occasional"
+      driver.role === "principal" ||
+      driver.role === "secondary" ||
+      driver.role === "excluded" ||
+      driver.role === "occasional"
         ? driver.role
         : null;
     const principalVehicles = result.vehicles.flatMap((vehicle, index) =>
@@ -364,6 +422,19 @@ export function mapRewriteAutoPdf(
     );
     const licenceClass = driver.licence_class;
     const details: Omit<RewriteAutoDriver, "member_id"> = {
+      suspensions: driver.suspensions?.map((entry) => ({ ...entry })) ?? [],
+      vehicle_assignments: result.vehicles.flatMap((vehicle, index) =>
+        vehicle.driver_roles
+          .filter((entry) => normalizedName(entry.name) === name)
+          .map((entry) => {
+            const option = DRIVER_ROLE_OPTIONS.find((option) => option.value === entry.role);
+            if (!option)
+              throw new Error(
+                `Unsupported imported driver role: ${entry.role}. No changes were applied.`,
+              );
+            return { vehicle_key: vehicles[index]!.vehicle_key, role: option.value };
+          }),
+      ),
       date_of_birth: driver.date_of_birth,
       gender: driver.gender,
       marital_status: driver.marital_status,
@@ -374,6 +445,35 @@ export function mapRewriteAutoPdf(
       g2_date: driver.g2_date,
       g1_date: driver.g1_date,
       role,
+      occupation: driver.occupation ?? null,
+      relationship: driver.relationship ?? null,
+      drivers_training: driver.drivers_training ?? false,
+      retired: driver.retired ?? false,
+      current_carrier: driver.current_carrier ?? null,
+      current_company_since: driver.current_company_since ?? null,
+      continuously_insured_since: driver.continuously_insured_since ?? null,
+      convictions: (driver.convictions ?? []).map((entry) => ({
+        date: entry.date ?? null,
+        conviction_type: entry.conviction_type ?? "",
+        severity: entry.severity ?? null,
+        ...(entry.speed_kmh !== undefined ? { speed_kmh: entry.speed_kmh } : {}),
+      })),
+      claims: (driver.claims ?? []).map((entry) => ({
+        date: entry.date ?? null,
+        description: entry.description ?? "",
+        at_fault: entry.at_fault ?? null,
+        ...(entry.source_charge !== undefined ? { source_charge: entry.source_charge } : {}),
+        ...(entry.vehicle_involved !== undefined
+          ? { vehicle_involved: entry.vehicle_involved }
+          : {}),
+        ...(entry.payments !== undefined ? { payments: entry.payments } : {}),
+      })),
+      lapses: (driver.lapses ?? []).map((entry) => ({
+        date: entry.date ?? null,
+        description: entry.description ?? "",
+        duration_months: entry.duration_months ?? null,
+        reinstate_date: entry.reinstate_date ?? null,
+      })),
       principal_vehicle_key: principalVehicles.length === 1 ? principalVehicles[0] : null,
     };
     if (matches.length === 1 && !usedMembers.has(matches[0].id)) {
@@ -404,17 +504,18 @@ export function mapRewriteAutoPdf(
       `Confirm named insureds: PDF applicant "${result.insured_name}" does not uniquely match an insured account member.`,
     );
   }
-  if (drivers.some((driver) => driver.role === "principal" && !driver.principal_vehicle_key)) {
-    warnings.push(
-      "Select a principal vehicle for each principal driver without a unique vehicle assignment.",
-    );
-  }
+  validateDriverAssignments(
+    vehicles.map((vehicle) => ({ vehicle_uuid: vehicle.vehicle_key })),
+    [...drivers, ...unmatchedDrivers.map((driver) => driver.details)],
+  );
   const premium =
-    vehicles.length > 0 && result.vehicles.every((vehicle) => vehicle.vehicle_premium != null)
-      ? Math.round(
-          result.vehicles.reduce((sum, vehicle) => sum + vehicle.vehicle_premium!, 0) * 100,
-        ) / 100
-      : null;
+    result.schema_version === 2
+      ? (result.premium ?? null)
+      : vehicles.length > 0 && result.vehicles.every((vehicle) => vehicle.vehicle_premium != null)
+        ? Math.round(
+            result.vehicles.reduce((sum, vehicle) => sum + vehicle.vehicle_premium!, 0) * 100,
+          ) / 100
+        : null;
   if (premium == null)
     warnings.push("A total premium could not be determined. Confirm the quoted premium manually.");
   return {

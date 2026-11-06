@@ -1,0 +1,350 @@
+"""Read-only Applied Auto quote preview shared by production and rewrite.
+
+Entered vehicle data supplies identity/use/history. The first detailed carrier
+printout supplies rated coverage and premiums, never the comparison summary.
+Missing evidence stays unknown; catalogue defaults are not import evidence.
+"""
+
+import json
+import re
+from datetime import date
+from decimal import Decimal
+
+import pdfplumber
+
+from app.services.applied_systems_auto_extractor import (
+    AppliedSystemsExtractor, _parse_date, _parse_vehicle_page,
+)
+from app.services.auto_policy.coverage_catalogue import get_coverage_catalogue
+
+
+_NUMBER = r"\d[\d,]*(?:\.\d+)?(?:[ \t]*[MK]\b)?"
+_DETAIL = re.compile(
+    r"^([\w][\w '&.\-]*)\n[\w\-]+\s*\|\s*"
+    r"(?:New Business|Renewal(?: Business)?|Policy Change|Endorsement)\s*\|\s*"
+    r"Effective Date:\s*(\d{2}/\d{2}/\d{4})", re.M | re.I,
+)
+_VEHICLE_FOOTER = re.compile(r"^(\d+)\s+of\s+\d+\s*\|\s*(\d{4})\s+(.+)$", re.M)
+_SOURCE_VEHICLE = re.compile(r"Vehicle\s+(\d+)\s+of\s+\d+\s*\|", re.I)
+
+
+def _amount(raw):
+    if raw is None:
+        return None
+    value = raw.strip().upper().replace(",", "").replace("$", "").replace(" ", "")
+    multiplier = 1000000 if value.endswith("M") else 1000 if value.endswith("K") else 1
+    return float(Decimal(value.rstrip("MK")) * multiplier)
+
+
+def _first_amount(text, pattern):
+    match = re.search(pattern + rf"[ \t]+\(?({_NUMBER})", text, re.I | re.M)
+    return _amount(match.group(1)) if match else None
+
+
+def _coverage_rows(text, *, rated, warnings):
+    # Continuations may break a benefit label across lines.
+    text = re.sub(r"\n(?:Rehabilitation,\s*and Attendant Care|etc\.)", " ", text)
+    rows = {}
+
+    def put(code, *, limit=None, deductible=None, included=True, notes=None):
+        rows[code] = {
+            "coverage_code": code, "limit_amount": limit, "deductible": deductible,
+            "is_waived": not included, "endorsements": [], "notes": notes,
+        }
+
+    for code, pattern, kind in [
+        ("tpl", r"^Bodily Injury", "limit"),
+        ("dcpd", r"^Direct Compensation(?:\s*-\s*Property Damage)?", "deductible"),
+        ("collision", r"^Collision", "deductible"),
+        ("all_perils", r"^All Perils", "deductible"),
+        ("comprehensive", r"^Comprehensive", "deductible"),
+        ("specified_perils", r"^Specified Perils", "deductible"),
+        ("loss_of_use", r"^#?20\s+Loss of Use", "limit"),
+        ("opcf27", r"^#?27\s+(?:Liab to Unowned Veh\.?|Non-Owned Automobile)", "limit"),
+        ("opcf_44", r"^#?44(?:R)?\s+Family Protection", "limit"),
+    ]:
+        value = _first_amount(text, pattern)
+        if value is not None:
+            put(code, **{kind: value})
+    for code, pattern in [
+        ("uninsured", r"^Uninsured Automobile"),
+        ("opcf_5a", r"^#?(?:OPCF\s*)?5A\b"),
+        ("opcf_23a", r"^#?(?:OPCF\s*)?23A\b"),
+        ("opcf48", r"^#?(?:OPCF\s*)?48\b"),
+        ("accident_forgiveness", r"^(?:Accident Waiver|Forgive\s*&\s*Forget)"),
+        ("conviction_protection", r"^(?:Minor Conviction Protection|Conviction Free)"),
+    ]:
+        if re.search(pattern, text, re.M | re.I):
+            put(code)
+    if re.search(r"Accident Waiver not supported", text, re.I):
+        put("accident_forgiveness", included=False)
+    if re.search(r"(?:OPCF\s*49|DCPD.*(?:Declined|Opt.out))", text, re.I):
+        put("dcpd", included=False, notes=json.dumps({"catalogue_dcpd_selection": "declined"}))
+    duration = re.search(r"^(?:#?43|OPCF 43).*?(\d+)\s*months", text, re.M | re.I)
+    if duration:
+        put("opcf_43", notes=duration.group(1))
+
+    ab = {}
+    for field, pattern, allowed in [
+        ("income_replacement", r"^(?:-\s*)?Income Replacement", {400: "400", 600: "600", 800: "800", 1000: "1000"}),
+        ("non_earner", r"^(?:-\s*)?Non-Earner", {185: "185"}),
+        ("funeral", r"^(?:-\s*)?Funeral", {6000: "6000", 8000: "8000"}),
+        ("lost_education", r"^(?:-\s*)?Lost Education(?:al)? Expenses", {15000: "15k"}),
+        ("dependant_care", r"^(?:-\s*)?Dependant Care", {150: "150"}),
+    ]:
+        value = _first_amount(text, pattern)
+        if value in allowed:
+            ab[field] = allowed[value]
+        elif value is not None:
+            # Keep source amounts in the note object. The controlled editor shows
+            # unfamiliar recorded values instead of coercing them to a preset.
+            ab[field] = str(int(value)) if value.is_integer() else str(value)
+            warnings.append(f"Review unfamiliar {field.replace('_', ' ')} amount: {value:g}.")
+    death = re.search(rf"^(?:-\s*)?Death\s+\(?({_NUMBER})(?:\s*/\s*({_NUMBER}))?", text, re.M | re.I)
+    if death:
+        spouse = _amount(death.group(1))
+        dependant = _amount(death.group(2))
+        if dependant is not None:
+            ab["death_benefit"] = f"{spouse / 1000:g}k_{dependant / 1000:g}k"
+        else:
+            ab["source_death_spouse_amount"] = spouse
+            warnings.append("Death benefit dependant amount is not recorded; confirm the pair.")
+    for field, pattern in [
+        ("visitors_expenses", r"^(?:-\s*)?Expenses of Visitors"),
+        ("personal_items", r"^(?:-\s*)?Damage to (?:Personal Items|Clothing)"),
+        ("indexation", r"^(?:-\s*)?Indexation"),
+        ("med_rehab_catastrophic", r"^(?:-\s*)?(?:Additional )?Catastrophic Impairment"),
+    ]:
+        if re.search(pattern, text, re.M | re.I):
+            ab[field] = True
+    medical = _first_amount(text, r"^(?:-\s*)?Medical,\s*Rehabilitation and Attendant Care")
+    if medical is not None:
+        ab["med_rehab_upgrade"] = {65000: "none", 130000: "130k", 1000000: "1m"}.get(medical, str(medical))
+    for field, label, value in [
+        ("caregiver", "Caregiver", "250_50"),
+        ("housekeeping", r"Housekeeping\s*&?\s*Home Maintenance Expense", "100"),
+    ]:
+        match = re.search(rf"^(?:-\s*)?{label}([^\n]*)(?:\n(\(Impairment\)|\(Catastrophic Only\)))?", text, re.M | re.I)
+        if match:
+            ab[field] = value
+            detail = match.group(0).lower()
+            if "catastrophic only" in detail:
+                ab[field + "_condition"] = "catastrophic_only"
+            elif "impairment" in detail:
+                ab[field + "_condition"] = "impairment"
+    if re.search(r"^Accident Benefits\b", text, re.M | re.I) or ab:
+        put("accident_benefits", notes=json.dumps(ab) if ab else None)
+    if rated:
+        # A complete carrier coverage table is evidence that unlisted physical
+        # damage is not selected. Other omitted fields are not defaulted.
+        for code in ("collision", "all_perils", "comprehensive", "specified_perils"):
+            if code not in rows:
+                put(code, included=False)
+    return list(rows.values())
+
+
+def _column_values(words, labels):
+    """Values immediately above a label row, assigned by actual x positions."""
+    starts = []
+    for label in labels:
+        candidates = [word for word in words if word["text"] == label]
+        if not candidates:
+            return {}
+        starts.append(candidates[0])
+    top = starts[0]["top"]
+    if any(abs(word["top"] - top) > 2 for word in starts):
+        return {}
+    above = [word for word in words if 2 < top - word["top"] < 18]
+    return {
+        label: " ".join(word["text"] for word in above
+                       if start["x0"] - 2 <= word["x0"] <
+                       (starts[index + 1]["x0"] - 2 if index + 1 < len(starts) else float("inf")))
+        for index, (label, start) in enumerate(zip(labels, starts))
+    }
+
+
+def build_auto_quote_preview(extracted, pdf_path):
+    pages = extracted["metadata"]["pages_text"]
+    detailed = [(index, match) for index, text in enumerate(pages) if (match := _DETAIL.search(text))]
+    warnings = []
+    if not extracted["vehicles"] and not extracted["drivers"]:
+        raise ValueError("No vehicles or drivers found. Use an Applied text-layer Auto quote PDF.")
+    if len(detailed) > 1:
+        warnings.append("Multiple detailed carrier quotes found. The first detailed carrier quote is selected; review the carrier.")
+    selected = detailed[0] if detailed else None
+    if not selected:
+        warnings.append("No detailed carrier quote found. Entered coverages are shown; rated selections and premiums need review.")
+    selected_pages = pages[selected[0]:detailed[1][0] if len(detailed) > 1 else len(pages)] if selected else []
+    blocks = {}
+    pending = ""
+    for text in selected_pages:
+        footer = _VEHICLE_FOOTER.search(text)
+        if footer:
+            key = int(footer.group(1))
+            blocks[key] = pending + "\n" + text
+            pending = ""
+        elif blocks and not re.search(r"Class/Liability/Collision", text):
+            key = next(reversed(blocks))
+            blocks[key] += "\n" + text
+        else:
+            pending += "\n" + text
+    if pending:
+        warnings.append("Some carrier detail could not be matched to a vehicle; review the source PDF.")
+    effective = _parse_date(selected[1].group(2)) if selected else None
+    if not effective:
+        for text in pages:
+            match = re.search(r"Effective Date:\s*(\d{2}/\d{2}/\d{4})", text)
+            if match:
+                effective = _parse_date(match.group(1))
+                break
+    catalogue = None
+    if effective and date.fromisoformat(effective) >= date(2016, 6, 1):
+        catalogue = get_coverage_catalogue(date.fromisoformat(effective))
+    else:
+        warnings.append("Confirm a supported effective date before editing imported coverages.")
+    vehicles = []
+    with pdfplumber.open(pdf_path) as pdf:
+        vehicle_pages = [(i, text) for i, text in enumerate(pages) if _SOURCE_VEHICLE.search(text)]
+        for order, (page_index, text) in enumerate(vehicle_pages):
+            number = int(_SOURCE_VEHICLE.search(text).group(1))
+            # Coverages may continue before the next driver header on a page.
+            end = vehicle_pages[order + 1][0] if order + 1 < len(vehicle_pages) else len(pages)
+            entered = text
+            for following in pages[page_index + 1:end]:
+                prefix = re.split(r"Driver\s+\d+\s+of\s+\d+\s*\|", following, maxsplit=1)[0]
+                if re.search(r"Disclaimer|Company 12 Months|Vehicles TOTALS", prefix):
+                    break
+                entered += "\n" + prefix
+                if prefix != following:
+                    break
+            base = _parse_vehicle_page(entered)
+            use = _column_values(pdf.pages[page_index].extract_words(), ["Primary", "Annual", "Business", "Daily"])
+            rated = blocks.get(number)
+            if rated:
+                footer = _VEHICLE_FOOTER.search(rated)
+                expected = f'{base["make"]} {base["model"]}'.casefold()
+                actual = re.sub(r"\s*\(\d+\)\s*$", "", footer.group(3)).casefold() if footer else ""
+                if not footer or int(footer.group(2)) != base["year"] or actual != expected:
+                    warnings.append(f"Vehicle {number}: rated vehicle identity does not match the entered vehicle; rated values were not applied.")
+                    rated = None
+            if selected and not rated:
+                warnings.append(f"Vehicle {number}: no matching rated detail; entered coverages need review.")
+            complete_table = bool(rated and re.search(r"Class/Liability/Collision", rated) and re.search(r"^Total Premium", rated, re.M))
+            if rated and not complete_table:
+                warnings.append(f"Vehicle {number}: incomplete carrier coverage table; absent selections remain unrecorded.")
+            coverages = _coverage_rows(rated or entered, rated=complete_table, warnings=warnings)
+            if catalogue:
+                present = {row["coverage_code"] for row in coverages}
+                coverages += [{
+                    "coverage_code": definition["code"], "limit_amount": None, "deductible": None,
+                    "is_waived": True, "is_unrecorded": True, "endorsements": [], "notes": None,
+                } for definition in catalogue["coverages"] if definition["code"] not in present]
+            rating = re.search(r"Class/Liability/Collision\s+([\w]+)/([\w]+)/([\w]+)", rated or "")
+            premiums = re.findall(r"^Total Premium\s+\$([\d,.]+)", rated or "", re.M)
+            roles = re.findall(r"^(.+?)\s*\((Prn|Sec|Occ|Exc)\)\s*$", entered, re.M | re.I)
+            vehicles.append({
+                **{key: base.get(key) for key in ("year", "make", "model", "vin", "ownership", "purchase_date", "purchase_condition", "km_at_purchase")},
+                "source_vehicle_number": number, "trim": None,
+                "use_code": use.get("Primary", "").lower() or None,
+                "annual_km": int(use["Annual"]) if use.get("Annual", "").isdigit() else None,
+                "km_one_way": int(use["Daily"]) if use.get("Daily", "").isdigit() else None,
+                "business_km": int(use["Business"]) if use.get("Business", "").isdigit() else 0,
+                "class_rating": rating.group(1) if rating else None,
+                "liability_star": rating.group(2) if rating else None,
+                "collision_star": rating.group(3) if rating else None,
+                "vehicle_premium": _amount(premiums[-1]) if premiums else None,
+                "coverages": coverages,
+                "driver_roles": [{"name": name.strip(), "role": {"prn": "principal", "sec": "secondary", "occ": "occasional", "exc": "excluded"}[role.lower()]} for name, role in roles],
+                "source": "carrier_detail" if rated else "entered",
+                "packages": re.findall(r"^.*\bPAK\d+\b.*$", rated or "", re.M),
+            })
+            if not re.search(r"\b(?:Owned|Leased|Financed)\b", entered, re.I):
+                vehicles[-1]["ownership"] = None
+            unsupported = [line.strip() for line in (rated or entered).splitlines()
+                           if re.match(r"^(?:#|OPCF\s*)\d+", line, re.I)
+                           and not re.match(r"^(?:#|OPCF\s*)?(?:5A|20|23A|27|28A|43|44R?|48|49)\b", line, re.I)]
+            if unsupported:
+                warnings.append(f"Vehicle {number}: unrecognized endorsements require manual review: {'; '.join(unsupported)}.")
+        drivers = []
+        for source in extracted["drivers"]:
+            driver = {key: value for key, value in source.items() if key not in ("id", "license_number")}
+            driver.update({"licence_number": source.get("license_number"), "licence_class": None,
+                           "licence_province": None, "role": None, "suspensions": []})
+            name = f'{source["first_name"]} {source["last_name"]}'.casefold()
+            for index, text in enumerate(pages):
+                header = re.search(r"Driver\s+\d+\s+of\s+\d+\s*\|\s*(.+)", text)
+                if not header or header.group(1).strip().casefold() != name:
+                    continue
+                for line in text.splitlines():
+                    match = re.search(r"\b(G1|G2|G|M1|M2|M)\s+\d{2}/\d{2}/\d{4}", line)
+                    if match:
+                        driver["licence_class"] = match.group(1)
+                words = pdf.pages[index].extract_words()
+                number = next((word for word in words if word["text"] == "Number"), None)
+                licence = " ".join(word["text"] for word in words if number and 2 < number["top"] - word["top"] < 18)
+                province = re.search(r"\b(ON|QC|BC|AB|MB|SK|NB|NS|PE|NL|NT|NU|YT)\b", licence)
+                driver["licence_province"] = province.group(1) if province else None
+                suspension = re.search(r"\bSuspensions\n(.*?)(?:\nDisclaimer|$)", text, re.S)
+                if suspension:
+                    for match in re.finditer(r"^(.+?)\s+(\d{2}/\d{2}/\d{4})\s+(\d+)\s+(\d{2}/\d{2}/\d{4})$", suspension.group(1), re.M):
+                        driver["suspensions"].append({"description": match.group(1), "date": _parse_date(match.group(2)), "duration_months": int(match.group(3)), "reinstate_date": _parse_date(match.group(4))})
+                for claim in driver["claims"]:
+                    claim.pop("id", None)
+                    claim["source_charge"] = "Yes" if claim.get("at_fault") is True else "No" if claim.get("at_fault") is False else None
+                    claim["payments"] = {}
+                    vehicle_name = re.search(r"\(([^()]*)\)$", claim.get("description") or "")
+                    claim["vehicle_involved"] = vehicle_name.group(1) if vehicle_name else None
+                    if vehicle_name:
+                        claim["description"] = claim["description"][:vehicle_name.start()].strip()
+                payment_labels = [word for word in words if word["text"] == "TP/BI$"]
+                for claim, label in zip(driver["claims"], payment_labels):
+                    payment_words = [word for word in words if abs(word["top"] - label["top"]) < 2 or 2 < label["top"] - word["top"] < 18]
+                    amounts = _column_values(payment_words, ["TP/BI$", "TP/PD$", "AB$", "Coll$", "Other"])
+                    claim["payments"] = {key: _amount(raw) if raw else None for key, raw in zip(("tp_bi", "tp_pd", "ab", "collision", "other_pd"), amounts.values())}
+                for entry in driver["convictions"]:
+                    entry.pop("id", None)
+                    if entry.get("severity"):
+                        entry["severity"] = entry["severity"].title()
+                    speed = re.search(
+                        rf"^{re.escape(entry.get('conviction_type') or '')}\s+\d{{2}}/\d{{2}}/\d{{4}}\s+(\d+)\s+(?:Minor|Major|Criminal)\s*$",
+                        text, re.M | re.I,
+                    )
+                    if speed:
+                        entry["speed_kmh"] = int(speed.group(1))
+                for entry in driver["lapses"]:
+                    entry.pop("id", None)
+            roles = {entry["role"] for vehicle in vehicles for entry in vehicle["driver_roles"] if entry["name"].casefold() == name}
+            driver["role"] = next(iter(roles)) if len(roles) == 1 else None
+            drivers.append(driver)
+    prospect = extracted.get("prospect_info") or {}
+    first = re.sub(r"^(?:Mr|Mrs|Ms|Miss|Dr)\.?\s+", "", prospect.get("first_name") or "", flags=re.I)
+    last = prospect.get("last_name") or ""
+    if re.match(r"^(?:Mr|Mrs|Ms|Miss|Dr)\.?$", first, re.I):
+        parts = last.split(maxsplit=1)
+        first, last = parts[0] if parts else "", parts[1] if len(parts) > 1 else ""
+    total = re.search(r"^Total Premium\s+\$([\d,.]+)\s*$", selected_pages[0], re.M) if selected_pages else None
+    return {
+        "schema_version": 2, "catalogue_version": catalogue["catalogue_version"] if catalogue else None,
+        "insured_name": " ".join(part for part in (first, last) if part) or None,
+        "effective_date": effective, "expiry_date": None,
+        "carrier": selected[1].group(1).strip() if selected else None,
+        "premium": _amount(total.group(1)) if total else None,
+        "vehicles": vehicles, "drivers": drivers, "warnings": list(dict.fromkeys(warnings)),
+    }
+
+
+def extract_auto_quote_with_preview(pdf_path):
+    from pdfminer.pdfparser import PDFSyntaxError
+    from pdfminer.pdfdocument import PDFPasswordIncorrect
+    from pdfplumber.utils.exceptions import PdfminerException
+
+    try:
+        extracted = AppliedSystemsExtractor(pdf_path).extract_all()
+        extracted["auto_quote_preview"] = build_auto_quote_preview(extracted, pdf_path)
+        return extracted
+    except (PDFSyntaxError, PDFPasswordIncorrect, PdfminerException) as exc:
+        raise ValueError("The PDF is unreadable or password protected. Upload an unlocked text-layer Auto quote PDF.") from exc
+
+
+def parse_auto_quote_preview(pdf_path):
+    return extract_auto_quote_with_preview(pdf_path)["auto_quote_preview"]

@@ -37,6 +37,7 @@ def _serialize_vehicle(v):
         "use_code": v.use_code,
         "annual_km": v.annual_km,
         "km_one_way": v.km_one_way,
+        "business_km": v.business_km,
         "ownership": v.ownership,
         "purchase_price": float(v.purchase_price) if v.purchase_price is not None else None,
         "purchase_date": v.purchase_date.isoformat() if v.purchase_date else None,
@@ -67,13 +68,13 @@ def _serialize_vehicle(v):
 
 def _apply_vehicle_data(v, data):
     for f in ("year", "make", "model", "trim", "vin", "plate", "use_code", "annual_km",
-              "km_one_way", "ownership", "purchase_condition", "km_at_purchase",
+              "km_one_way", "business_km", "ownership", "purchase_condition", "km_at_purchase",
               "lienholder_name", "lienholder_address", "lienholder_city",
               "lienholder_province", "lienholder_postal",
               "is_commercial", "use_class", "pleasure_pct", "business_pct",
               "normal_radius", "max_radius", "gvw"):
         if f in data:
-            setattr(v, f, data[f])
+            setattr(v, f, 0 if f == "business_km" and data[f] is None else data[f])
     if "purchase_price" in data:
         v.purchase_price = data["purchase_price"]
     if "purchase_date" in data:
@@ -94,7 +95,7 @@ def add_vehicle(policy):
     policy_id = policy.id
     data = request.get_json() or {}
     try:
-        _create_schema.load(data)
+        data = {**data, **_create_schema.load(data)}
     except ValidationError as err:
         return jsonify({"success": False, "error": "Validation failed", "details": err.messages}), 422
 

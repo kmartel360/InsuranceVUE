@@ -37,14 +37,13 @@
       <TabList>
         <Tab value="policy-information"> <i class="pi pi-file mr-2" />Policy Information </Tab>
         <Tab value="vehicles">
-          <i class="pi pi-car mr-2" />Vehicles
+          <i class="pi pi-car mr-2" />Vehicles &amp; Coverages
           <span class="ml-1 text-xs text-surface-400">({{ vehicles.length }})</span>
         </Tab>
         <Tab value="drivers">
           <i class="pi pi-user mr-2" />Drivers
           <span class="ml-1 text-xs text-surface-400">({{ drivers.length }})</span>
         </Tab>
-        <Tab value="coverages"> <i class="pi pi-shield mr-2" />Coverages </Tab>
       </TabList>
 
       <TabPanels>
@@ -62,16 +61,32 @@
 
         <!-- Vehicles -->
         <TabPanel value="vehicles" class="pt-4">
+          <p v-if="vehicles.length === 0" class="py-6 text-center text-sm text-surface-500">
+            No vehicles on this policy.
+          </p>
           <div class="space-y-4">
             <VehicleCard
               v-for="(v, i) in vehicles"
               :key="v.vehicle_uuid ?? i"
               :model-value="v"
               :index="i"
+              compact
               @update:model-value="vehicles[i] = $event"
               @remove="removeVehicle(i)"
               @substitute="openSubstitute(i)"
-            />
+            >
+              <template #coverages>
+                <VehicleCoverageGrid
+                  embedded
+                  :model-value="v.coverages"
+                  :vehicle="v"
+                  :vehicle-idx="i"
+                  :drivers="drivers"
+                  @update:model-value="vehicles[i] = { ...vehicles[i], coverages: $event }"
+                  @update:vehicle="vehicles[i] = $event"
+                />
+              </template>
+            </VehicleCard>
             <Button
               icon="pi pi-plus"
               label="Add Vehicle"
@@ -92,6 +107,7 @@
               :model-value="d"
               :index="i"
               :vehicles="vehicles"
+              :effective-date="policy?.start_date ?? null"
               @update:model-value="drivers[i] = $event"
               @remove="removeDriver(i)"
             />
@@ -102,24 +118,6 @@
               outlined
               size="small"
               @click="openAddDriverFinder"
-            />
-          </div>
-        </TabPanel>
-
-        <!-- Coverages -->
-        <TabPanel value="coverages" class="pt-4">
-          <div v-if="vehicles.length === 0" class="text-center py-10 text-surface-400 text-sm">
-            No vehicles on this policy.
-          </div>
-          <div v-else class="space-y-8">
-            <VehicleCoverageGrid
-              v-for="(v, i) in vehicles"
-              :key="v.vehicle_uuid ?? i"
-              :model-value="v.coverages"
-              :vehicle="v"
-              :vehicle-idx="i"
-              @update:model-value="vehicles[i] = { ...vehicles[i], coverages: $event }"
-              @update:vehicle="vehicles[i] = $event"
             />
           </div>
         </TabPanel>
@@ -311,6 +309,7 @@ import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
 import VehicleCard from "../components/VehicleCard.vue";
 import DriverCard from "../components/DriverCard.vue";
+import { removeVehicleAssignments } from "@/services/autoDriverAssignments";
 import VehicleCoverageGrid from "../components/VehicleCoverageGrid.vue";
 import SubstituteVehicleDialog from "../components/SubstituteVehicleDialog.vue";
 import PolicyInformationPanel from "@/components/policies/PolicyInformationPanel.vue";
@@ -369,6 +368,8 @@ function addVehicle() {
   vehicles.value.push(newVehicle());
 }
 function removeVehicle(i: number) {
+  const key = vehicles.value[i]?.vehicle_uuid;
+  if (key) drivers.value = removeVehicleAssignments(drivers.value, vehicles.value, key);
   vehicles.value.splice(i, 1);
 }
 
@@ -384,7 +385,18 @@ function applySubstitution(newV: AutoVehicle) {
   const idx = vehicles.value.findIndex(
     (v) => v.vehicle_uuid === substituteTarget.value?.vehicle_uuid,
   );
-  if (idx !== -1) vehicles.value.splice(idx, 1, newV);
+  if (idx !== -1) {
+    const key = vehicles.value[idx]?.vehicle_uuid;
+    if (key) drivers.value = removeVehicleAssignments(drivers.value, vehicles.value, key);
+    vehicles.value.splice(idx, 1, newV);
+    toast.add({
+      severity: "info",
+      summary: "Review replacement vehicle assignments",
+      detail:
+        "Assignments to the outgoing vehicle were cleared. Assign roles on the replacement vehicle before saving.",
+      life: 6000,
+    });
+  }
   substituteTarget.value = null;
 }
 function removeDriver(i: number) {
@@ -469,7 +481,11 @@ async function commitWithBind() {
     if (linkedId) {
       const policyVersion = mainPolicy.value?.version;
       if (policyVersion == null) {
-        toast.add({ severity: "error", summary: "Reload the policy before binding this change.", life: 4000 });
+        toast.add({
+          severity: "error",
+          summary: "Reload the policy before binding this change.",
+          life: 4000,
+        });
         return;
       }
       const statementMonth = bindStatementMonth.value

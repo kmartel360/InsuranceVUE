@@ -1,6 +1,11 @@
 <template>
-  <div class="border border-surface-200 rounded-lg overflow-hidden">
+  <div
+    :class="
+      embedded ? 'coverage-grid-embedded' : 'border border-surface-200 rounded-lg overflow-hidden'
+    "
+  >
     <div
+      v-if="!embedded"
       class="flex items-center justify-between px-3 py-2.5 bg-surface-50 cursor-pointer select-none"
       @click="collapsed = !collapsed"
     >
@@ -15,7 +20,7 @@
           activeCoverageSummary
         }}</span>
       </h3>
-      <label :for="`pdf-import-${vehicleIdx}`" class="cursor-pointer" @click.stop>
+      <label v-if="importFile" :for="`pdf-import-${vehicleIdx}`" class="cursor-pointer" @click.stop>
         <Button
           label="Import from Applied PDF"
           icon="pi pi-upload"
@@ -34,7 +39,47 @@
       </label>
     </div>
 
-    <div v-show="!collapsed" class="p-3 overflow-x-auto">
+    <div v-show="embedded || !collapsed" :class="embedded ? 'min-w-0' : 'p-3 overflow-x-auto'">
+      <h4 v-if="embedded" class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">
+        Coverages
+      </h4>
+      <p v-if="excludedDrivers.length" class="text-sm text-surface-700 m-0 mb-3">
+        OPCF 28A — excluded from this vehicle: {{ excludedDrivers.join(", ") }}. Managed through
+        driver assignments.
+      </p>
+      <Message
+        v-if="
+          catalogue &&
+          modelValue.some(
+            (row) => row.coverage_code === 'dcpd' && row.is_waived && !row.is_unrecorded,
+          )
+        "
+        severity="info"
+        :closable="false"
+        class="mb-3"
+      >
+        DCPD declined (OPCF 49): Collision, All Perils and OPCF 20 are unavailable. Recorded
+        deductibles are retained.
+      </Message>
+      <Message
+        v-for="error in catalogueErrors"
+        :key="error"
+        severity="warn"
+        :closable="false"
+        class="mb-3"
+      >
+        {{ error }} Existing selections are preserved; review before saving.
+      </Message>
+      <Message v-if="unknownRows.length" severity="warn" :closable="false" class="mb-3">
+        Unrecognized recorded coverages are preserved, not reinterpreted:
+        <ul class="m-0 mt-1 pl-4">
+          <li v-for="row in unknownRows" :key="row.coverage_code">
+            {{ row.coverage_code }} — {{ row.is_waived ? "declined / unrecorded" : "included" }};
+            limit {{ row.limit_amount ?? "not recorded" }}, deductible
+            {{ row.deductible ?? "not recorded" }}.
+          </li>
+        </ul>
+      </Message>
       <!-- Applied quote bar -->
       <div
         v-if="vehicle.class_rating || vehicle.liability_star || vehicle.quoted_premium != null"
@@ -76,7 +121,9 @@
       </div>
 
       <!-- Main coverages -->
-      <div class="border border-surface-200 rounded-lg overflow-hidden mb-4 min-w-[620px]">
+      <div
+        class="coverage-main-table border border-surface-200 rounded-lg overflow-hidden mb-4 min-w-[620px]"
+      >
         <div
           class="grid grid-cols-[200px_1fr_1fr_80px] gap-0 bg-surface-50 border-b border-surface-200 px-3 py-2"
         >
@@ -96,7 +143,12 @@
           >
         </div>
 
-        <template v-for="(row, idx) in mainRows" :key="row.coverage_code">
+        <template
+          v-for="(row, idx) in embedded
+            ? mainRows.filter((item) => item.coverage_code !== 'accident_benefits')
+            : mainRows"
+          :key="row.coverage_code"
+        >
           <!-- Accident Benefits: full-width editor -->
           <div v-if="row.coverage_code === 'accident_benefits'" class="border-b border-surface-100">
             <div class="flex items-center gap-3 px-3 py-2">
@@ -113,13 +165,26 @@
                   severity="secondary"
                   size="small"
                   class="ml-2"
-                  @click="updateAbOptions(defaultAccidentBenefits())"
+                  @click="resetAbOptions"
                 />
+              </Message>
+              <Message v-else-if="catalogue && !abNotes" severity="info" :closable="false">
+                Detailed benefits have not been recorded. No broker defaults have been applied.
+                <Button label="Configure benefits" text size="small" @click="resetAbOptions" />
               </Message>
               <AccidentBenefitsEditor
                 v-else
                 :model-value="abOptions"
+                :catalogue="catalogue"
+                :legacy-opcf48="legacyOpcf48"
+                :standalone-opcf48="modelValue.some((row) => row.coverage_code === 'opcf48')"
+                :recorded-fields="
+                  catalogue && abNotes && !abNotesError
+                    ? Object.keys(JSON.parse(abNotes))
+                    : undefined
+                "
                 @update:model-value="updateAbOptions"
+                @patch="patchAbOptions"
               />
             </div>
           </div>
@@ -139,7 +204,10 @@
                 ]"
                 >{{ row.meta.label }}</span
               >
-              <span v-if="row.meta.mandatory" class="text-xs text-surface-400">Mandatory</span>
+              <span v-if="catalogue && row.is_unrecorded" class="text-xs text-surface-500"
+                >Not recorded — review</span
+              >
+              <span v-else-if="row.meta.mandatory" class="text-xs text-surface-400">Mandatory</span>
               <span
                 v-else-if="isDisabledByAllPerils(row.coverage_code)"
                 class="text-xs text-surface-400"
@@ -174,7 +242,7 @@
             <!-- Deductible -->
             <div class="flex justify-end pr-3">
               <Select
-                v-if="row.meta.deductibleOptions"
+                v-if="row.meta.deductibleOptions && !(catalogue && row.is_waived)"
                 :model-value="row.deductible"
                 :options="
                   amounts(row.meta.deductibleOptions, row.deductible).map((v) => ({
@@ -188,7 +256,7 @@
                 @update:model-value="updateRow(row.coverage_code, 'deductible', $event)"
               />
               <InputNumber
-                v-else-if="row.meta.hasDeductible"
+                v-else-if="row.meta.hasDeductible && !(catalogue && row.is_waived)"
                 :model-value="row.deductible"
                 mode="currency"
                 currency="CAD"
@@ -205,10 +273,11 @@
               <Checkbox
                 :input-id="`active-${vehicleIdx}-${idx}`"
                 :model-value="!row.is_waived"
+                :indeterminate="catalogue != null && row.is_unrecorded"
                 :binary="true"
                 :aria-label="row.meta.label"
-                :disabled="row.meta.mandatory"
-                v-tooltip="row.meta.mandatory ? 'Mandatory' : ''"
+                :disabled="!!disabledReason(row.coverage_code)"
+                v-tooltip="disabledReason(row.coverage_code)"
                 @update:model-value="onToggleCoverage(row.coverage_code, !($event as boolean))"
               />
             </div>
@@ -217,7 +286,9 @@
       </div>
 
       <!-- Endorsements -->
-      <div class="border border-surface-200 rounded-lg overflow-hidden min-w-[620px]">
+      <div
+        class="coverage-endorsements-table border border-surface-200 rounded-lg overflow-hidden min-w-[620px]"
+      >
         <div class="bg-surface-50 border-b border-surface-200 px-3 py-2">
           <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
             >Endorsements</span
@@ -230,22 +301,34 @@
         >
           <Checkbox
             :input-id="`end-${vehicleIdx}-${row.coverage_code}`"
-            :model-value="!row.is_waived"
+            :model-value="
+              row.coverage_code === 'opcf_28a' && drivers
+                ? excludedDrivers.length > 0
+                : !row.is_waived
+            "
+            :indeterminate="catalogue != null && row.is_unrecorded"
             :binary="true"
             :aria-label="row.meta.label"
-            :disabled="row.meta.autoRequiredWhen === vehicle.ownership"
-            v-tooltip="
-              row.meta.autoRequiredWhen === vehicle.ownership
-                ? 'Required for ' + row.meta.autoRequiredWhen + ' vehicles'
-                : ''
-            "
-            @update:model-value="updateRow(row.coverage_code, 'is_waived', !($event as boolean))"
+            :disabled="row.coverage_code === 'opcf_28a' || !!disabledReason(row.coverage_code)"
+            v-tooltip="disabledReason(row.coverage_code)"
+            @update:model-value="onToggleCoverage(row.coverage_code, !($event as boolean))"
           />
           <label
             :for="`end-${vehicleIdx}-${row.coverage_code}`"
             class="text-sm text-surface-700 cursor-pointer flex-1"
           >
             {{ row.meta.label }}
+          </label>
+          <label
+            v-if="catalogue && row.coverage_code === 'opcf_44'"
+            class="flex items-center gap-2 text-sm text-surface-700"
+          >
+            <Checkbox
+              :model-value="familyProtectionFollowsLiability(row)"
+              binary
+              @update:model-value="setFamilyLimitBasis($event === true)"
+            />
+            Follow liability limit
           </label>
           <!-- OPCF 43 months -->
           <Select
@@ -272,6 +355,39 @@
           />
         </div>
       </div>
+      <section
+        v-if="embedded && mainRows.some((row) => row.coverage_code === 'accident_benefits')"
+        class="mt-5"
+      >
+        <h4 class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">Accident Benefits</h4>
+        <Message v-if="abNotesError" severity="error" :closable="false" class="mb-3">
+          {{ abNotesError }} The original settings are preserved.
+          <Button
+            label="Use standard benefits"
+            severity="secondary"
+            size="small"
+            class="ml-2"
+            @click="resetAbOptions"
+          />
+        </Message>
+        <Message v-else-if="catalogue && !abNotes" severity="info" :closable="false">
+          Detailed benefits have not been recorded. No broker defaults have been applied.
+          <Button label="Configure benefits" text size="small" @click="resetAbOptions" />
+        </Message>
+        <AccidentBenefitsEditor
+          v-else
+          compact
+          :model-value="abOptions"
+          :catalogue="catalogue"
+          :legacy-opcf48="legacyOpcf48"
+          :standalone-opcf48="modelValue.some((row) => row.coverage_code === 'opcf48')"
+          :recorded-fields="
+            catalogue && abNotes && !abNotesError ? Object.keys(JSON.parse(abNotes)) : undefined
+          "
+          @update:model-value="updateAbOptions"
+          @patch="patchAbOptions"
+        />
+      </section>
     </div>
   </div>
 </template>
@@ -287,18 +403,36 @@ import AccidentBenefitsEditor from "./AccidentBenefitsEditor.vue";
 import {
   COVERAGE_META,
   defaultAccidentBenefits,
-  autoApi,
+  isCatalogueDcpdDecline,
   type AutoVehicleCoverage,
   type AutoVehicle,
   type AccidentBenefitsOptions,
+  type CoverageMeta,
 } from "@/services/autoPolicyApi";
 import { useToast } from "primevue/usetoast";
+import type { AutoCoverageCatalogue } from "@/services/autoCoverageCatalogueApi";
+import {
+  catalogueMetadata,
+  catalogueCoverageErrors,
+  coverageDisabledReason,
+  toggleCatalogueCoverage,
+  newCatalogueCoverages,
+  catalogueBenefitDefaults,
+  familyProtectionFollowsLiability,
+  familyProtectionNotes,
+  type CoverageToggleMemory,
+} from "@/services/autoCoverageCompatibility";
+import { driverAssignments } from "@/services/autoDriverAssignments";
+import type { AutoDriver } from "@/services/autoPolicyApi";
 
 const props = defineProps<{
   modelValue: AutoVehicleCoverage[];
   vehicle: AutoVehicle;
   vehicleIdx: number;
+  drivers?: AutoDriver[];
   importFile?: (file: File) => Promise<void>;
+  catalogue?: AutoCoverageCatalogue | null | undefined;
+  embedded?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -307,6 +441,16 @@ const emit = defineEmits<{
 }>();
 
 const toast = useToast();
+const excludedDrivers = computed(() =>
+  (props.drivers ?? [])
+    .filter((driver) =>
+      driverAssignments(driver, [props.vehicle]).some(
+        (assignment) =>
+          assignment.vehicle_key === props.vehicle.vehicle_uuid && assignment.role === "excluded",
+      ),
+    )
+    .map((driver) => `${driver.first_name} ${driver.last_name}`.trim()),
+);
 
 const vehicleLabel = computed(() =>
   props.vehicle.year && props.vehicle.make
@@ -324,12 +468,65 @@ const activeCoverageSummary = computed(() => {
 });
 
 type RowData = AutoVehicleCoverage & { meta: (typeof COVERAGE_META)[number] };
+const toggleMemory: CoverageToggleMemory = {};
+const catalogueErrors = computed(() =>
+  props.catalogue
+    ? catalogueCoverageErrors(props.modelValue, props.catalogue, props.vehicle.ownership)
+    : [],
+);
+const metadata = computed<CoverageMeta[]>(() => {
+  if (props.catalogue)
+    return catalogueMetadata(props.catalogue).filter(
+      (row) => row.code !== "opcf48" || !legacyOpcf48.value,
+    );
+  const known = COVERAGE_META.map((meta) =>
+    meta.code === "dcpd" && props.modelValue.some(isCatalogueDcpdDecline)
+      ? { ...meta, mandatory: false }
+      : meta,
+  );
+  return [
+    ...known,
+    ...props.modelValue
+      .filter((row) => !known.some((meta) => meta.code === row.coverage_code))
+      .map((row) => ({
+        code: row.coverage_code,
+        label:
+          row.coverage_code === "opcf48" ? "OPCF 48 - Offset Tort Deductibles" : row.coverage_code,
+        hasLimit: false,
+        hasDeductible: false,
+        mandatory: false,
+        endorsement: true,
+      })),
+  ];
+});
+const unknownRows = computed(() =>
+  props.catalogue
+    ? props.modelValue.filter(
+        (row) =>
+          !props.catalogue!.coverages.some((definition) => definition.code === row.coverage_code),
+      )
+    : [],
+);
 
 const rows = computed<RowData[]>(() =>
-  COVERAGE_META.map((meta) => {
+  metadata.value.map((meta) => {
     const isAutoRequired =
       !!meta.autoRequiredWhen && meta.autoRequiredWhen === props.vehicle.ownership;
     const existing = props.modelValue.find((c) => c.coverage_code === meta.code);
+    if (props.catalogue) {
+      return {
+        ...(existing ?? {
+          coverage_code: meta.code,
+          limit_amount: null,
+          deductible: null,
+          is_waived: true,
+          is_unrecorded: true,
+          endorsements: [],
+          notes: null,
+        }),
+        meta,
+      };
+    }
     if (existing) {
       const deductible =
         meta.code === "dcpd" && existing.deductible == null ? 0 : existing.deductible;
@@ -364,6 +561,22 @@ const allPerilsActive = computed(() => {
 function isDisabledByAllPerils(code: string) {
   return allPerilsActive.value && ["collision", "comprehensive", "specified_perils"].includes(code);
 }
+function disabledReason(code: string) {
+  if (props.catalogue)
+    return coverageDisabledReason(props.modelValue, code, props.catalogue, props.vehicle.ownership);
+  if (
+    props.modelValue.some(isCatalogueDcpdDecline) &&
+    ["dcpd", "collision", "all_perils", "loss_of_use"].includes(code)
+  )
+    return "Recorded OPCF 49 selection; catalogue quote restrictions retained";
+  if (!COVERAGE_META.some((meta) => meta.code === code))
+    return "Recorded coverage retained; editing is not available in this workflow";
+  const meta = COVERAGE_META.find((entry) => entry.code === code);
+  if (meta?.mandatory) return "Mandatory";
+  if (meta?.autoRequiredWhen && meta.autoRequiredWhen === props.vehicle.ownership)
+    return `Required for ${meta.autoRequiredWhen} vehicles`;
+  return "";
+}
 
 function fmtLimit(v: number) {
   return v >= 1_000_000
@@ -390,6 +603,16 @@ const abNotesError = computed(() => {
   }
   return "Accident Benefits settings must be an object.";
 });
+const abNotes = computed(
+  () => props.modelValue.find((row) => row.coverage_code === "accident_benefits")?.notes,
+);
+const legacyOpcf48 = computed(() => {
+  if (!props.catalogue || !abNotes.value || abNotesError.value) return false;
+  return (
+    !props.modelValue.some((row) => row.coverage_code === "opcf48") &&
+    Object.hasOwn(JSON.parse(abNotes.value), "opcf48")
+  );
+});
 const abOptions = computed<AccidentBenefitsOptions>(() => {
   const abRow = props.modelValue.find((c) => c.coverage_code === "accident_benefits");
   if (abRow?.notes && !abNotesError.value) {
@@ -399,21 +622,125 @@ const abOptions = computed<AccidentBenefitsOptions>(() => {
 });
 
 function updateAbOptions(opts: AccidentBenefitsOptions) {
+  if (props.catalogue) {
+    const recorded: Record<string, unknown> =
+      abNotes.value && !abNotesError.value ? JSON.parse(abNotes.value) : {};
+    for (const key of Object.keys(opts) as Array<keyof AccidentBenefitsOptions>) {
+      if (opts[key] !== abOptions.value[key]) recorded[key] = opts[key];
+    }
+    updateRow("accident_benefits", "notes", JSON.stringify(recorded));
+    return;
+  }
   const updated = props.modelValue.map((c) =>
     c.coverage_code === "accident_benefits" ? { ...c, notes: JSON.stringify(opts) } : c,
   );
   emit("update:modelValue", updated);
 }
+function patchAbOptions(patch: Partial<AccidentBenefitsOptions>) {
+  if (!props.catalogue) return;
+  const recorded: Record<string, unknown> =
+    abNotes.value && !abNotesError.value ? JSON.parse(abNotes.value) : {};
+  updateRow("accident_benefits", "notes", JSON.stringify({ ...recorded, ...patch }));
+}
+function resetAbOptions() {
+  const defaults = props.catalogue
+    ? catalogueBenefitDefaults(props.catalogue)
+    : defaultAccidentBenefits();
+  const { opcf48: _legacy, ...benefits } = defaults;
+  const notes = JSON.stringify(props.catalogue && !legacyOpcf48.value ? benefits : defaults);
+  if (props.catalogue) {
+    const updated = props.modelValue.map((row) => ({ ...row }));
+    let target = updated.find((row) => row.coverage_code === "accident_benefits");
+    if (!target) {
+      target = newCatalogueCoverages(props.catalogue).find(
+        (row) => row.coverage_code === "accident_benefits",
+      )!;
+      updated.push(target);
+    }
+    target.notes = notes;
+    target.is_waived = false;
+    target.is_unrecorded = false;
+    emit("update:modelValue", updated);
+  } else updateRow("accident_benefits", "notes", notes);
+}
 
 function updateRow(code: string, field: keyof AutoVehicleCoverage, value: unknown) {
-  const updated = rows.value.map((r) => (r.coverage_code === code ? { ...r, [field]: value } : r));
+  if (props.catalogue) {
+    let updated = props.modelValue.map((row) => ({ ...row }));
+    if (!updated.some((row) => row.coverage_code === code)) {
+      const missing = newCatalogueCoverages(props.catalogue, props.vehicle.ownership).find(
+        (row) => row.coverage_code === code,
+      );
+      if (missing) updated.push({ ...missing, is_waived: true, is_unrecorded: true });
+    }
+    updated = updated.map((row) => (row.coverage_code === code ? { ...row, [field]: value } : row));
+    if (field === "limit_amount") {
+      updated = updated.map((row) => {
+        if (row.coverage_code !== "opcf_44") return row;
+        if (code === "opcf_44") return { ...row, notes: familyProtectionNotes(row.notes, false) };
+        if (code === "tpl" && familyProtectionFollowsLiability(row))
+          return { ...row, limit_amount: typeof value === "number" ? value : null };
+        return row;
+      });
+    }
+    emit("update:modelValue", updated);
+    return;
+  }
+  const updated = rows.value.map((row) => {
+    if (row.coverage_code === code) return { ...row, [field]: value };
+    if (
+      code === "tpl" &&
+      field === "limit_amount" &&
+      row.coverage_code === "opcf_44" &&
+      familyProtectionFollowsLiability(row)
+    )
+      return { ...row, limit_amount: typeof value === "number" ? value : null };
+    return row;
+  });
   emit(
     "update:modelValue",
     updated.map(({ meta: _meta, ...c }) => c),
   );
 }
+function setFamilyLimitBasis(follows: boolean) {
+  const rows = [...props.modelValue];
+  if (props.catalogue && !rows.some((row) => row.coverage_code === "opcf_44")) {
+    const family = newCatalogueCoverages(props.catalogue).find(
+      (row) => row.coverage_code === "opcf_44",
+    );
+    if (family) rows.push(family);
+  }
+  const updated = rows.map((row) =>
+    row.coverage_code === "opcf_44"
+      ? {
+          ...row,
+          notes: familyProtectionNotes(row.notes, follows),
+          limit_amount: follows
+            ? (props.modelValue.find((entry) => entry.coverage_code === "tpl")?.limit_amount ??
+              null)
+            : row.limit_amount,
+        }
+      : row,
+  );
+  emit("update:modelValue", updated);
+}
 
 function onToggleCoverage(code: string, waivedValue: boolean) {
+  if (props.catalogue) {
+    emit(
+      "update:modelValue",
+      toggleCatalogueCoverage(
+        props.modelValue,
+        code,
+        !waivedValue,
+        props.catalogue,
+        props.vehicle.ownership,
+        toggleMemory,
+      ),
+    );
+    return;
+  }
+  if (disabledReason(code)) return;
   let updated = rows.value.map((r) => ({ ...r }));
 
   if (code === "all_perils" && !waivedValue) {
@@ -449,26 +776,9 @@ function onToggleCoverage(code: string, waivedValue: boolean) {
 
 async function onImportFile(event: Event) {
   const input = event.target as HTMLInputElement;
-  if (!input.files?.length) return;
+  if (!input.files?.length || !props.importFile) return;
   try {
-    if (props.importFile) {
-      await props.importFile(input.files[0]);
-      return;
-    }
-    const result = await autoApi.parseQuote(input.files[0]);
-    // pick the matching vehicle by index
-    const qv = result.vehicles[props.vehicleIdx] ?? result.vehicles[0];
-    if (qv?.coverages) emit("update:modelValue", qv.coverages as AutoVehicleCoverage[]);
-    if (qv) {
-      emit("update:vehicle", {
-        ...props.vehicle,
-        class_rating: qv.class_rating,
-        liability_star: qv.liability_star,
-        collision_star: qv.collision_star,
-        quoted_premium: qv.vehicle_premium,
-      });
-    }
-    toast.add({ severity: "success", summary: "Coverage imported", life: 3000 });
+    await props.importFile(input.files[0]);
   } catch {
     toast.add({ severity: "error", summary: "Import failed", life: 3000 });
   } finally {
@@ -476,3 +786,56 @@ async function onImportFile(event: Event) {
   }
 }
 </script>
+
+<style scoped>
+.coverage-grid-embedded .coverage-main-table,
+.coverage-grid-embedded .coverage-endorsements-table {
+  min-width: 0;
+  background: var(--p-content-background);
+}
+.coverage-grid-embedded .coverage-main-table > .grid {
+  grid-template-columns: minmax(110px, 1fr) minmax(75px, 110px) minmax(75px, 105px) 40px;
+  padding: 0.4rem 0.6rem;
+  align-items: center;
+}
+.coverage-grid-embedded .coverage-main-table > .grid > div {
+  min-width: 0;
+  padding-right: 0.35rem;
+}
+.coverage-grid-embedded .coverage-endorsements-table > .flex {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+}
+.coverage-grid-embedded :deep(.p-select),
+.coverage-grid-embedded :deep(.p-inputnumber) {
+  min-width: 0;
+  max-width: 100%;
+}
+.coverage-grid-embedded :deep(.p-select-label),
+.coverage-grid-embedded :deep(.p-inputtext) {
+  min-width: 0;
+  width: 100%;
+  padding: 0.3rem 0.4rem;
+  font-size: 0.8rem;
+}
+.coverage-grid-embedded :deep(.p-select-dropdown) {
+  width: 1.6rem;
+}
+.coverage-grid-embedded :deep(.text-sm) {
+  font-size: 0.8rem;
+}
+.coverage-grid-embedded .opacity-50 {
+  opacity: 1;
+}
+.coverage-grid-embedded .line-through {
+  color: var(--p-surface-500);
+  text-decoration: none;
+}
+@media (max-width: 480px) {
+  .coverage-grid-embedded .coverage-main-table > .grid {
+    grid-template-columns: minmax(90px, 1fr) minmax(65px, 85px) minmax(65px, 85px) 32px;
+    padding-inline: 0.35rem;
+  }
+}
+</style>

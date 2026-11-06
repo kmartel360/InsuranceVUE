@@ -11,6 +11,33 @@ _STATEMENT_MONTH_PATTERN = r"^[0-9]{4}-(0[1-9]|1[0-2])$"
 _VALID_TX_TYPES = set(models.PolicyTransaction.TRANSACTION_TYPES)
 
 
+class AutoCoverageCatalogueQuerySchema(Schema):
+    effective_date = fields.Date(required=True)
+    ownership = fields.String(
+        load_default="owned", validate=validate.OneOf(["owned", "leased", "financed"]),
+    )
+
+    @pre_load
+    def require_iso_date(self, data, **kwargs):
+        value = data.get("effective_date")
+        if value is not None and (
+            not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value)
+        ):
+            raise MarshmallowValidationError({
+                "effective_date": ["Use a calendar date in YYYY-MM-DD format."],
+            })
+        return data
+
+    @validates_schema
+    def validate_supported_period(self, data, **kwargs):
+        from app.services.auto_policy.coverage_catalogue import MINIMUM_EFFECTIVE_DATE
+
+        if data["effective_date"] < MINIMUM_EFFECTIVE_DATE:
+            raise MarshmallowValidationError({
+                "effective_date": ["This catalogue supports June 1, 2016 onward."],
+            })
+
+
 class SocialPostDraftInputSchema(Schema):
     title = fields.String(required=True, validate=validate.Length(min=1, max=180))
     caption = fields.String(load_default='', validate=validate.Length(max=5000))
@@ -502,7 +529,7 @@ class RewriteAutoCoverageInputSchema(Schema):
             "comprehensive", "all_perils", "specified_perils", "loss_of_use",
             "opcf27",
             "opcf_44", "opcf_5a", "opcf_23a", "opcf_43", "opcf_28a",
-            "conviction_protection", "accident_forgiveness",
+            "conviction_protection", "accident_forgiveness", "opcf48",
         ]),
     )
     state = fields.String(
@@ -538,6 +565,9 @@ class RewriteAutoVehicleInputSchema(Schema):
     )
     annual_km = fields.Integer(allow_none=True, load_default=None, validate=validate.Range(min=0))
     km_one_way = fields.Integer(allow_none=True, load_default=None, validate=validate.Range(min=0))
+    business_km = fields.Integer(
+        load_default=0, validate=validate.Range(min=0)
+    )
     ownership = fields.String(
         allow_none=True, load_default=None,
         validate=validate.OneOf(["owned", "leased", "financed"]),
@@ -582,8 +612,15 @@ class RewriteAutoVehicleInputSchema(Schema):
     )
     coverages = fields.List(fields.Nested(RewriteAutoCoverageInputSchema), load_default=list)
 
+    @pre_load
+    def null_business_km_is_zero(self, data, **kwargs):
+        if isinstance(data, dict) and data.get("business_km") is None:
+            data = {**data, "business_km": 0}
+        return data
+
 
 class RewriteAutoConvictionInputSchema(Schema):
+    speed_kmh = fields.Integer(allow_none=True, validate=validate.Range(min=0))
     date = fields.Date(allow_none=True, load_default=None)
     conviction_type = fields.String(required=True, validate=validate.Length(min=1, max=100))
     severity = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=32))
@@ -591,8 +628,14 @@ class RewriteAutoConvictionInputSchema(Schema):
 
 class RewriteAutoClaimInputSchema(Schema):
     date = fields.Date(allow_none=True, load_default=None)
-    at_fault = fields.Boolean(load_default=False)
+    at_fault = fields.Boolean(allow_none=True, load_default=None)
     description = fields.String(required=True, validate=validate.Length(min=1, max=1000))
+    source_charge = fields.String(allow_none=True, validate=validate.OneOf(["Yes", "No"]))
+    vehicle_involved = fields.String(allow_none=True, validate=validate.Length(max=255))
+    payments = fields.Dict(
+        keys=fields.String(validate=validate.OneOf(["tp_bi", "tp_pd", "ab", "collision", "other_pd"])),
+        values=fields.Float(allow_none=True, validate=validate.Range(min=0)),
+    )
 
 
 class RewriteAutoLapseInputSchema(Schema):
@@ -602,7 +645,33 @@ class RewriteAutoLapseInputSchema(Schema):
     reinstate_date = fields.Date(allow_none=True, load_default=None)
 
 
-class RewriteAutoDriverInputSchema(Schema):
+class AutoDriverAssignmentSchema(Schema):
+    vehicle_key = fields.String(required=True, validate=validate.Length(min=1, max=64))
+    role = fields.String(
+        required=True, validate=validate.OneOf(["principal", "secondary", "occasional", "excluded"]),
+    )
+
+
+class AutoDriverSuspensionSchema(Schema):
+    date = fields.Date(allow_none=True, load_default=None)
+    description = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=1000))
+    duration_months = fields.Integer(allow_none=True, load_default=None, validate=validate.Range(min=0))
+    reinstate_date = fields.Date(allow_none=True, load_default=None)
+
+    @validates_schema
+    def validate_dates(self, data, **kwargs):
+        if data.get("date") and data.get("reinstate_date") and data["reinstate_date"] < data["date"]:
+            raise MarshmallowValidationError({"reinstate_date": ["Reinstatement cannot precede suspension."]})
+
+
+class AutoDriverDetailsSchema(Schema):
+    suspensions = fields.List(fields.Nested(AutoDriverSuspensionSchema), validate=validate.Length(max=200))
+    vehicle_assignments = fields.List(
+        fields.Nested(AutoDriverAssignmentSchema), allow_none=True, validate=validate.Length(max=100),
+    )
+
+
+class RewriteAutoDriverInputSchema(AutoDriverDetailsSchema):
     member_id = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
     first_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
     last_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
@@ -612,7 +681,7 @@ class RewriteAutoDriverInputSchema(Schema):
     marital_status = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=20))
     role = fields.String(
         allow_none=True, load_default=None,
-        validate=validate.OneOf(["principal", "occasional", "excluded"]),
+        validate=validate.OneOf(["principal", "secondary", "occasional", "excluded"]),
     )
     principal_vehicle_key = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
     licence_number = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=20))
@@ -3071,7 +3140,7 @@ class AutoPolicyUpdateSchema(Schema):
     client_customer_code  = fields.Str(allow_none=True)
 
 
-class AutoDriverCreateSchema(Schema):
+class AutoDriverCreateSchema(AutoDriverDetailsSchema):
     class Meta:
         unknown = EXCLUDE
     first_name = fields.Str(required=True, validate=validate.Length(min=1))
@@ -3128,6 +3197,15 @@ class AutoVehicleCreateSchema(Schema):
     year  = fields.Int(required=True)
     make  = fields.Str(required=True, validate=validate.Length(min=1))
     model = fields.Str(required=True, validate=validate.Length(min=1))
+    business_km = fields.Integer(
+        load_default=0, validate=validate.Range(min=0)
+    )
+
+    @pre_load
+    def null_business_km_is_zero(self, data, **kwargs):
+        if isinstance(data, dict) and data.get("business_km") is None:
+            data = {**data, "business_km": 0}
+        return data
 
 
 # ---------------------------------------------------------------------------

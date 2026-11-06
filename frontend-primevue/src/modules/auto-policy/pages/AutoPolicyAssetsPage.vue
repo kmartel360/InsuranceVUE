@@ -8,6 +8,15 @@
   </div>
 
   <div v-else>
+    <Message
+      v-if="policy.policy_status === 'quote' && catalogueError"
+      severity="error"
+      :closable="false"
+      class="mb-4"
+    >
+      {{ catalogueError }}
+      <Button label="Retry catalogue" text size="small" @click="retryCatalogue" />
+    </Message>
     <!-- Header -->
     <div class="flex items-start justify-between mb-6">
       <div>
@@ -45,6 +54,7 @@
           @change="onImportFileSelected"
         />
         <Button
+          v-if="policy.policy_status === 'quote'"
           label="Import from PDF"
           icon="pi pi-upload"
           severity="secondary"
@@ -67,6 +77,22 @@
     </div>
 
     <!-- Tabs -->
+    <AutoQuoteImportPreview
+      v-if="importPreview && policy.policy_status === 'quote'"
+      :preview="importPreview"
+      :busy="saving || importing"
+      assets-only
+      @apply="applyPdfImport"
+      @discard="importPreview = null"
+    />
+    <Message
+      v-for="notice in importNotices"
+      :key="notice"
+      severity="warn"
+      :closable="false"
+      class="mb-3"
+      >{{ notice }}</Message
+    >
     <Tabs v-model:value="activeTab">
       <TabList>
         <Tab value="policy-information">Policy Information</Tab>
@@ -75,10 +101,9 @@
           <span class="ml-1 text-xs text-surface-400">({{ drivers.length }})</span>
         </Tab>
         <Tab value="vehicles">
-          Vehicles
+          Vehicles &amp; Coverages
           <span class="ml-1 text-xs text-surface-400">({{ vehicles.length }})</span>
         </Tab>
-        <Tab value="coverages">Coverages</Tab>
       </TabList>
 
       <TabPanels>
@@ -96,15 +121,42 @@
 
         <!-- Vehicles tab -->
         <TabPanel value="vehicles" class="pt-4">
+          <Message
+            v-if="policy.policy_status === 'quote' && loadingCatalogue"
+            severity="info"
+            :closable="false"
+            class="mb-4"
+          >
+            Loading coverage definitions…
+          </Message>
+          <p v-if="vehicles.length === 0" class="py-6 text-center text-sm text-surface-500">
+            No vehicles on this policy. Add a vehicle first.
+          </p>
           <div class="space-y-4">
             <VehicleCard
               v-for="(v, i) in vehicles"
               :key="v.vehicle_uuid ?? i"
               :model-value="v"
+              :catalogue="policy.policy_status === 'quote' ? catalogue : null"
               :index="i"
+              compact
               @update:model-value="vehicles[i] = $event"
               @remove="removeVehicle(i)"
-            />
+            >
+              <template #coverages>
+                <VehicleCoverageGrid
+                  v-if="policy.policy_status !== 'quote' || catalogue"
+                  embedded
+                  :vehicle="v"
+                  :vehicle-idx="i"
+                  :drivers="drivers"
+                  :model-value="v.coverages"
+                  :catalogue="policy.policy_status === 'quote' ? catalogue : null"
+                  @update:model-value="vehicles[i] = { ...vehicles[i], coverages: $event }"
+                  @update:vehicle="vehicles[i] = $event"
+                />
+              </template>
+            </VehicleCard>
           </div>
           <Button
             label="Add Vehicle"
@@ -126,6 +178,7 @@
               :model-value="d"
               :index="i"
               :vehicles="vehicles"
+              :effective-date="policyInfoPanelRef?.draftStartDate ?? policy.start_date"
               @update:model-value="drivers[i] = $event"
               @remove="removeDriver(i)"
             />
@@ -139,24 +192,6 @@
             class="mt-4"
             @click="openAddDriverFinder"
           />
-        </TabPanel>
-
-        <!-- Coverages tab -->
-        <TabPanel value="coverages" class="pt-4">
-          <div v-if="vehicles.length === 0" class="text-center py-10 text-surface-400 text-sm">
-            No vehicles on this policy. Add a vehicle first.
-          </div>
-          <div v-else class="space-y-4">
-            <VehicleCoverageGrid
-              v-for="(v, i) in vehicles"
-              :key="v.vehicle_uuid ?? i"
-              :vehicle="v"
-              :vehicle-idx="i"
-              :model-value="v.coverages"
-              @update:model-value="vehicles[i] = { ...vehicles[i], coverages: $event }"
-              @update:vehicle="vehicles[i] = $event"
-            />
-          </div>
         </TabPanel>
       </TabPanels>
     </Tabs>
@@ -172,6 +207,13 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
+import Message from "primevue/message";
+import { useAutoCoverageCatalogue } from "../composables/useAutoCoverageCatalogue";
+import {
+  copyRecordedCoverages,
+  newCatalogueCoverages,
+  catalogueCoverageErrors,
+} from "@/services/autoCoverageCompatibility";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
@@ -183,18 +225,25 @@ import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
 import VehicleCard from "../components/VehicleCard.vue";
 import DriverCard from "../components/DriverCard.vue";
+import { removeVehicleAssignments } from "@/services/autoDriverAssignments";
 import VehicleCoverageGrid from "../components/VehicleCoverageGrid.vue";
+import AutoQuoteImportPreview from "../components/AutoQuoteImportPreview.vue";
+import {
+  importedAutoVehicles,
+  importedAutoDrivers,
+  type AutoQuoteImportMode,
+} from "@/services/autoQuoteImport";
 import PolicyInformationPanel from "@/components/policies/PolicyInformationPanel.vue";
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import { useAddDriverViaMemberFinder } from "../composables/useAddDriverViaMemberFinder";
 import {
   autoApi,
   newVehicle,
-  newDriver,
   normalizeCoverages,
   type AutoPolicy,
   type AutoVehicle,
   type AutoDriver,
+  type AppliedQuoteResult,
 } from "@/services/autoPolicyApi";
 import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
 import { policiesApi, type Policy } from "@/services/policiesApi";
@@ -213,14 +262,39 @@ const loading = ref(true);
 const saving = ref(false);
 const activeTab = ref("policy-information");
 const policyInfoPanelRef = ref<InstanceType<typeof PolicyInformationPanel> | null>(null);
+const {
+  catalogue,
+  loading: loadingCatalogue,
+  error: catalogueError,
+  retry: retryCatalogue,
+} = useAutoCoverageCatalogue(() =>
+  policy.value?.policy_status === "quote"
+    ? (policyInfoPanelRef.value?.draftStartDate ??
+      mainPolicy.value?.start_date ??
+      policy.value.start_date)
+    : "",
+);
 
 const vehicles = ref<AutoVehicle[]>([]);
 const drivers = ref<AutoDriver[]>([]);
 
 function addVehicle() {
-  vehicles.value.push(newVehicle());
+  if (policy.value?.policy_status === "quote" && !catalogue.value) {
+    toast.add({
+      severity: "error",
+      summary: "Load the coverage catalogue before adding vehicles",
+      life: 4000,
+    });
+    return;
+  }
+  const vehicle = newVehicle();
+  if (catalogue.value)
+    vehicle.coverages = newCatalogueCoverages(catalogue.value, vehicle.ownership);
+  vehicles.value.push(vehicle);
 }
 function removeVehicle(i: number) {
+  const key = vehicles.value[i]?.vehicle_uuid;
+  if (key) drivers.value = removeVehicleAssignments(drivers.value, vehicles.value, key);
   vehicles.value.splice(i, 1);
 }
 const {
@@ -233,6 +307,8 @@ function removeDriver(i: number) {
 }
 
 const importing = ref(false);
+const importPreview = ref<AppliedQuoteResult | null>(null);
+const importNotices = ref<string[]>([]);
 const importFileInput = ref<HTMLInputElement | null>(null);
 
 function onImportFileSelected(event: Event) {
@@ -244,35 +320,17 @@ function onImportFileSelected(event: Event) {
 }
 
 async function importFromPdf(file: File) {
-  const customerCode = policy.value?.client_customer_code;
-  if (!customerCode) {
-    toast.add({ severity: "error", summary: "No client linked to this policy", life: 4000 });
+  if (policy.value?.policy_status !== "quote") {
+    toast.add({
+      severity: "error",
+      summary: "PDF import is available only on unissued quotes",
+      life: 4000,
+    });
     return;
   }
   importing.value = true;
   try {
-    const preview = await accountsApi.importQuotePreview(customerCode, file, "auto");
-    const mappedVehicles = (preview.mapped_vehicles ?? []) as Partial<AutoVehicle>[];
-    const mappedDrivers = (preview.mapped_drivers ?? []) as Partial<AutoDriver>[];
-
-    for (const mv of mappedVehicles) {
-      const base = newVehicle();
-      const coverages = base.coverages.map((dc) => {
-        const found = mv.coverages?.find((c) => c.coverage_code === dc.coverage_code);
-        return found ? { ...dc, ...found } : dc;
-      });
-      vehicles.value.push({ ...base, ...mv, vehicle_uuid: crypto.randomUUID(), coverages });
-    }
-    for (const md of mappedDrivers) {
-      drivers.value.push({ ...newDriver(), ...md });
-    }
-
-    toast.add({
-      severity: "success",
-      summary: "Imported from PDF",
-      detail: `${mappedVehicles.length} vehicle(s), ${mappedDrivers.length} driver(s) added — review and Save.`,
-      life: 5000,
-    });
+    importPreview.value = await autoApi.parseQuote(file);
   } catch (err: unknown) {
     const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response
       ?.data;
@@ -286,8 +344,58 @@ async function importFromPdf(file: File) {
     importing.value = false;
   }
 }
+function applyPdfImport(mode: AutoQuoteImportMode) {
+  if (!importPreview.value || policy.value?.policy_status !== "quote") return;
+  try {
+    const importedVehicles = importedAutoVehicles(importPreview.value);
+    const importedDrivers = importedAutoDrivers(importPreview.value, importedVehicles);
+    importNotices.value = [
+      ...new Set([...importNotices.value, ...(importPreview.value.warnings ?? [])]),
+    ];
+    vehicles.value =
+      mode === "append" ? [...vehicles.value, ...importedVehicles] : importedVehicles;
+    drivers.value = mode === "append" ? [...drivers.value, ...importedDrivers] : importedDrivers;
+    importPreview.value = null;
+    toast.add({
+      severity: "info",
+      summary: "Draft assets updated",
+      detail:
+        "Review drivers and link each imported person to an account member before saving. Existing policy information and premium are unchanged.",
+      life: 6000,
+    });
+  } catch (error: unknown) {
+    toast.add({
+      severity: "error",
+      summary: "Import was not applied",
+      detail: error instanceof Error ? error.message : "The imported assets are invalid.",
+      life: 5000,
+    });
+  }
+}
 
 async function save() {
+  if (policy.value?.policy_status === "quote") {
+    if (!catalogue.value) {
+      toast.add({
+        severity: "error",
+        summary: "Load the coverage catalogue before saving",
+        life: 4000,
+      });
+      return;
+    }
+    const errors = vehicles.value.flatMap((vehicle) =>
+      catalogueCoverageErrors(vehicle.coverages, catalogue.value!, vehicle.ownership),
+    );
+    if (errors.length) {
+      toast.add({
+        severity: "error",
+        summary: "Review coverage selections",
+        detail: errors.join(" "),
+        life: 6000,
+      });
+      return;
+    }
+  }
   saving.value = true;
   try {
     // Named insureds / policy info live on a separate save button — persist them too
@@ -297,7 +405,10 @@ async function save() {
     vehicles.value =
       updated.vehicles?.map((v) => ({
         ...v,
-        coverages: normalizeCoverages(v.coverages, v.ownership),
+        coverages:
+          updated.policy_status === "quote"
+            ? copyRecordedCoverages(v.coverages)
+            : normalizeCoverages(v.coverages, v.ownership),
       })) ?? [];
     drivers.value = updated.drivers ?? [];
     toast.add({ severity: "success", summary: "Assets saved", life: 3000 });
@@ -319,7 +430,10 @@ onMounted(async () => {
     vehicles.value =
       p.vehicles?.map((v) => ({
         ...v,
-        coverages: normalizeCoverages(v.coverages, v.ownership),
+        coverages:
+          p.policy_status === "quote"
+            ? copyRecordedCoverages(v.coverages)
+            : normalizeCoverages(v.coverages, v.ownership),
       })) ?? [];
     drivers.value = p.drivers ?? [];
   } catch {

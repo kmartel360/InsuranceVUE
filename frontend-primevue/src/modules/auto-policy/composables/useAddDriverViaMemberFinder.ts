@@ -30,16 +30,19 @@ export function useAddDriverViaMemberFinder(push: (d: AutoDriver) => void) {
       const { data: latest, candidates } = await autoApi.getLatestDriverForMember(member.id);
       if (latest) {
         const {
-          id,
-          auto_policy_id,
-          added_date,
-          removed_date,
-          first_name,
-          last_name,
-          date_of_birth,
-          member_id,
+          id: _id,
+          auto_policy_id: _policyId,
+          added_date: _addedDate,
+          removed_date: _removedDate,
+          first_name: _firstName,
+          last_name: _lastName,
+          date_of_birth: _dateOfBirth,
+          member_id: _memberId,
+          vehicle_assignments: _otherAssignments,
+          principal_vehicle_id: _otherPrincipal,
+          role: _otherRole,
           ...history
-        } = latest as any;
+        } = latest;
         Object.assign(driver, history);
         toast.add({
           severity: "success",
@@ -52,7 +55,7 @@ export function useAddDriverViaMemberFinder(push: (d: AutoDriver) => void) {
           severity: "info",
           summary: "Driver added",
           detail:
-            "This person has conflicting driving histories on file — use the card's \"Link existing driver\" button to choose one.",
+            'This person has conflicting driving histories on file — use the card\'s "Link existing driver" button to choose one.',
           life: 6000,
         });
       } else {

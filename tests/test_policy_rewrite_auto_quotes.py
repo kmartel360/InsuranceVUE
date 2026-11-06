@@ -144,6 +144,8 @@ def test_transplanted_auto_editor_fields_roundtrip_and_issue_the_reviewed_addres
     payload["auto_contract"]["drivers"][0].update({
         "licence_class": "M2", "first_name": "Quote name", "last_name": "Snapshot",
         "licence_number": "M222", "licence_province": "ON",
+        "suspensions": [{"date": "2025-01-01", "duration_months": 0}],
+        "vehicle_assignments": [{"vehicle_key": "vehicle-1", "role": "secondary"}],
     })
     payload["auto_contract"]["vehicles"][0]["coverages"] = [
         {"coverage_code": "tpl", "state": "included", "limit_amount": "3000000"},
@@ -168,6 +170,10 @@ def test_transplanted_auto_editor_fields_roundtrip_and_issue_the_reviewed_addres
     assert information["risk_address2"] == "Unit 3"
     assert quote["auto_contract"]["drivers"][0]["first_name"] == "Quote name"
     assert quote["auto_contract"]["drivers"][0]["licence_class"] == "M2"
+    assert quote["auto_contract"]["drivers"][0]["suspensions"][0]["duration_months"] == 0
+    assert quote["auto_contract"]["drivers"][0]["vehicle_assignments"] == [{"vehicle_key": "vehicle-1", "role": "secondary"}]
+    assert next(row for row in quote["auto_contract"]["vehicles"][0]["coverages"]
+                if row["coverage_code"] == "opcf_28a")["state"] == "excluded"
     assert member.first_name != "Quote name"
     assert quote["auto_contract"]["vehicles"][0]["coverages"][1]["deductible"] == "0.00"
 

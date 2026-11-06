@@ -552,5 +552,6 @@ async function save() {
   }
 }
 
-defineExpose({ save });
+const draftStartDate = computed(() => form.value.start_date);
+defineExpose({ save, draftStartDate });
 </script>
