@@ -11,6 +11,7 @@ import models
 from app.api.schemas import ProspectAutoQuoteIntakeSchema
 from tests.auth_support import established_session_headers as headers_for
 from tests.factories import make_account, make_branch
+from tests.factories import make_member
 
 
 @pytest.fixture(autouse=True)
@@ -281,6 +282,198 @@ def test_auto_quote_intake_accepts_unknown_parser_fields():
     assert loaded["extracted"]["premium"] is None
 
 
+def _imported_contacts():
+    return {
+        "phones": [{"type": "home", "number": "(416)555-0123"}],
+        "emails": [{"type": "personal", "email": "jordan@example.test"}],
+        "addresses": [{
+            "type": "mailing", "is_primary": True,
+            "address1": "12 Applicant Street", "address2": "Unit 4",
+            "city": "Ottawa", "province": "ON", "postal_code": "K1A 0B1",
+        }],
+    }
+
+
+def test_auto_quote_intake_saves_contacts_on_new_named_member_only(client, db, test_user):
+    payload = _auto_quote_intake_payload()
+    contacts = _imported_contacts()
+    payload["members"][0].update(contacts)
+    response = client.post(
+        "/api/prospects/import-auto-quote", headers=headers_for(test_user), json=payload,
+    )
+    assert response.status_code == 201, response.json
+    member = models.AccountMember.query.filter_by(first_name="Jordan").one()
+    driver = models.AccountMember.query.filter_by(first_name="Alex").one()
+    for field, values in contacts.items():
+        assert getattr(member, field) == values
+        assert getattr(driver, field) == []
+    account = models.Account.query.one()
+    assert account.address1 == contacts["addresses"][0]["address1"]
+    assert account.city == "Ottawa"
+
+
+@pytest.mark.parametrize("changes,field", [
+    ({"phones": [{"number": "4165550123"}]}, "phones"),
+    ({"emails": [{"type": "personal", "email": "not-an-email"}]}, "emails"),
+    ({"addresses": [{"type": "invalid", "address1": "12 Main Street"}]}, "addresses"),
+    ({"merge_contacts": True}, "merge_contacts"),
+])
+def test_auto_quote_intake_rejects_invalid_contact_commands(changes, field):
+    payload = _auto_quote_intake_payload()
+    payload["members"][0].update(changes)
+    with pytest.raises(ValidationError) as error:
+        ProspectAutoQuoteIntakeSchema().load(payload)
+    assert field in error.value.messages["members"][0]
+
+
+def _existing_member_intake(db, **command):
+    account = make_account(db)
+    member = make_member(db, account, first_name="Jordan", is_primary=True, **_imported_contacts())
+    payload = _auto_quote_intake_payload()
+    payload["members"][0] = {
+        "key": "named", "member_id": member.id, **command,
+    }
+    return member, payload
+
+
+def test_auto_quote_intake_existing_member_is_unchanged_without_merge(client, db, test_user):
+    member, payload = _existing_member_intake(db)
+    version = member.version
+    payload["extracted"]["applicant_contact"] = {
+        **_imported_contacts(), "emails": [{"type": "home", "email": "new@example.test"}],
+    }
+    response = client.post(
+        "/api/prospects/import-auto-quote", headers=headers_for(test_user), json=payload,
+    )
+    assert response.status_code == 201, response.json
+    db.session.refresh(member)
+    assert member.version == version
+    assert member.emails == _imported_contacts()["emails"]
+
+
+@pytest.mark.parametrize("options,field", [
+    ({"emails": [{"type": "home", "email": "new@example.test"}]}, "merge_contacts"),
+    ({"merge_contacts": True}, "member_version"),
+    ({"merge_contacts": True, "member_version": 0}, "member_version"),
+])
+def test_existing_contact_merge_requires_consent_and_valid_version(db, options, field):
+    _, payload = _existing_member_intake(db, **options)
+    with pytest.raises(ValidationError) as error:
+        ProspectAutoQuoteIntakeSchema().load(payload)
+    assert field in error.value.messages["members"][0]
+
+
+def test_auto_quote_intake_contact_merge_appends_deduplicates_and_preserves_primaries(
+    client, db, test_user,
+):
+    member, payload = _existing_member_intake(db)
+    original = _imported_contacts()
+    new_address = {**original["addresses"][0], "address1": "25 New Street"}
+    payload["members"][0].update({
+        "merge_contacts": True, "member_version": member.version,
+        "phones": [
+            {"type": "mobile", "number": "+1 416 555 0123", "is_primary": True},
+            {"type": "primary", "number": "6475550124", "is_primary": True},
+        ],
+        "emails": [
+            {"type": "work", "email": "JORDAN@example.test"},
+            {"type": "primary", "email": "new@example.test", "is_primary": True},
+        ],
+        "addresses": [
+            {**original["addresses"][0], "postal_code": "k1a0b1", "type": "home"},
+            new_address,
+        ],
+    })
+    response = client.post(
+        "/api/prospects/import-auto-quote", headers=headers_for(test_user), json=payload,
+    )
+    assert response.status_code == 201, response.json
+    db.session.refresh(member)
+    assert member.phones == [
+        original["phones"][0], {"type": "other", "number": "6475550124", "is_primary": False},
+    ]
+    assert member.emails == [
+        original["emails"][0], {"type": "other", "email": "new@example.test", "is_primary": False},
+    ]
+    assert member.addresses == [
+        original["addresses"][0], {**new_address, "is_primary": False},
+    ]
+    assert member.first_name == "Jordan"
+    assert all(account.address1 == "12 Applicant Street" for account in models.Account.query.all())
+    assert models.AuditLog.query.filter_by(
+        entity_type="member", entity_id=str(member.id), operation="update",
+    ).count() == 1
+
+
+def test_auto_quote_intake_contact_merge_can_fill_an_empty_profile(client, db, test_user):
+    account = make_account(db)
+    member = make_member(db, account, is_primary=True, phones=[], emails=[], addresses=[])
+    payload = _auto_quote_intake_payload()
+    payload["members"][0] = {
+        "key": "named", "member_id": member.id, "member_version": member.version,
+        "merge_contacts": True, **_imported_contacts(),
+    }
+    response = client.post(
+        "/api/prospects/import-auto-quote", headers=headers_for(test_user), json=payload,
+    )
+    assert response.status_code == 201, response.json
+    db.session.refresh(member)
+    assert member.addresses == _imported_contacts()["addresses"]
+    assert all(account.address1 == "12 Applicant Street" for account in models.Account.query.all())
+
+
+@pytest.mark.parametrize("failure", ["stale_member", "invalid_insurer"])
+def test_auto_quote_intake_contact_merge_rolls_back_everything(client, db, test_user, failure):
+    member, payload = _existing_member_intake(db)
+    version = member.version
+    payload["members"][0].update({
+        "merge_contacts": True, "member_version": version,
+        "emails": [{"type": "home", "email": "new@example.test"}],
+    })
+    if failure == "stale_member":
+        member.notes = "Changed after operator review"
+        db.session.commit()
+    else:
+        payload["insurance_company_id"] = 999999
+    expected_version = member.version
+    headers = headers_for(test_user)
+    def domain_audit_count():
+        return models.AuditLog.query.filter(models.AuditLog.entity_type.in_([
+            "member", "account", "client", "policy", "account_projection", "account_member_link",
+        ])).count()
+
+    before_audits = domain_audit_count()
+    response = client.post(
+        "/api/prospects/import-auto-quote", headers=headers, json=payload,
+    )
+    assert response.status_code == (409 if failure == "stale_member" else 422), response.json
+    db.session.refresh(member)
+    assert member.version == expected_version
+    assert member.emails == _imported_contacts()["emails"]
+    assert models.Account.query.count() == 1
+    assert models.AccountMember.query.count() == 1
+    assert models.AccountMemberLink.query.count() == 1
+    assert models.PolicyTerm.query.count() == models.AutoPolicy.query.count() == 0
+    assert domain_audit_count() == before_audits
+
+
+def test_auto_quote_intake_invalid_stored_contacts_return_validation_error(client, db, test_user):
+    member, payload = _existing_member_intake(db)
+    member.phones = [{"type": "home"}]
+    db.session.commit()
+    payload["members"][0].update({
+        "merge_contacts": True, "member_version": member.version,
+        "phones": _imported_contacts()["phones"],
+    })
+    response = client.post(
+        "/api/prospects/import-auto-quote", headers=headers_for(test_user), json=payload,
+    )
+    assert response.status_code == 422, response.json
+    assert "phones" in response.json["details"]
+    assert models.Account.query.count() == 1
+    assert models.PolicyTerm.query.count() == 0
+
+
 def test_auto_quote_intake_creates_one_member_for_named_insured_and_driver(
     client, db, test_user,
 ):
@@ -288,6 +481,7 @@ def test_auto_quote_intake_creates_one_member_for_named_insured_and_driver(
         members=[{
             "key": "named", "first_name": "Jordan", "last_name": "Lee",
             "dob": "1990-04-03", "relationship": "Self",
+            **_imported_contacts(),
         }],
         driver_member_keys=["named"],
     )
@@ -307,6 +501,8 @@ def test_auto_quote_intake_creates_one_member_for_named_insured_and_driver(
     assert models.AutoDriver.query.one().member_id == member.id
     assert models.AccountMemberLink.query.one().member_id == member.id
     assert models.PolicyTerm.query.one().premium is None
+    assert member.phones == _imported_contacts()["phones"]
+    assert member.addresses == _imported_contacts()["addresses"]
 
 
 def test_local_echelon_pdf_creates_prospect_member_and_six_month_quote(
@@ -332,6 +528,7 @@ def test_local_echelon_pdf_creates_prospect_member_and_six_month_quote(
             "key": "named", "first_name": driver["first_name"],
             "last_name": driver["last_name"], "dob": driver["date_of_birth"],
             "relationship": driver["relationship"],
+            **quote["applicant_contact"],
         }],
         driver_member_keys=["named"], extracted=quote,
         start_date=quote["effective_date"], expiry_date=quote["expiry_date"],
@@ -343,6 +540,10 @@ def test_local_echelon_pdf_creates_prospect_member_and_six_month_quote(
     assert response.status_code == 201, response.get_json()
     assert models.Account.query.one().is_prospect is True
     member = models.AccountMember.query.one()
+    assert len(member.addresses) == 1
+    assert member.addresses == quote["applicant_contact"]["addresses"]
+    assert member.phones == member.emails == []
+    assert models.Account.query.one().address1 == member.addresses[0]["address1"]
     assert models.PolicyInsured.query.one().member_id == member.id
     assert models.AutoDriver.query.one().member_id == member.id
     policy = models.PolicyTerm.query.one()

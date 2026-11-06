@@ -3,15 +3,29 @@ import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { defineComponent } from "vue";
 import ClientQuotesTab from "./ClientQuotesTab.vue";
 
-const mocks = vi.hoisted(() => ({ delete: vi.fn(), toast: vi.fn(), push: vi.fn(), listRewrite: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  delete: vi.fn(),
+  toast: vi.fn(),
+  push: vi.fn(),
+  listRewrite: vi.fn(),
+  review: vi.fn(),
+  issue: vi.fn(),
+}));
 vi.mock("@/services/policiesApi", () => ({ policiesApi: { delete: mocks.delete } }));
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
-vi.mock("vue-router", () => ({ useRouter: () => ({
-  push: mocks.push, currentRoute: { value: { fullPath: "/accounts/123456?tab=quotes" } },
-}) }));
+vi.mock("vue-router", () => ({
+  useRouter: () => ({
+    push: mocks.push,
+    currentRoute: { value: { fullPath: "/accounts/123456?tab=quotes" } },
+  }),
+}));
 vi.mock("@/stores/tabs", () => ({ useTabStore: () => ({}) }));
 vi.mock("@/services/policyRewriteApi", () => ({
-  policyRewriteApi: { listAutoQuotes: mocks.listRewrite },
+  policyRewriteApi: {
+    listAutoQuotes: mocks.listRewrite,
+    reviewAutoQuote: mocks.review,
+    issueAutoQuote: mocks.issue,
+  },
 }));
 
 let wrapper: VueWrapper | undefined;
@@ -45,7 +59,9 @@ async function openDelete(version: number | undefined = 2) {
     onOpenDeleteConfirm: (quote: { id: number; policy_number: string; version?: number }) => void;
   };
   vm.onOpenDeleteConfirm({
-    id: 643, policy_number: "QUOTE-643", ...(version == null ? {} : { version }),
+    id: 643,
+    policy_number: "QUOTE-643",
+    ...(version == null ? {} : { version }),
   });
   await flushPromises();
   return wrapper;
@@ -54,7 +70,10 @@ async function openDelete(version: number | undefined = 2) {
 it("deletes with the loaded version and reloads only after success", async () => {
   mocks.delete.mockResolvedValue(undefined);
   const component = await openDelete();
-  await component.findAll("button").find((button) => button.text() === "Delete")!.trigger("click");
+  await component
+    .findAll("button")
+    .find((button) => button.text() === "Delete")!
+    .trigger("click");
   await flushPromises();
   expect(mocks.delete).toHaveBeenCalledWith(643, 2);
   expect(component.emitted("reload")).toHaveLength(1);
@@ -66,25 +85,36 @@ it("retains confirmation on a conflict without fetching a new version or retryin
     response: { status: 409, data: { message: "Reload and review before retrying." } },
   });
   const component = await openDelete();
-  await component.findAll("button").find((button) => button.text() === "Delete")!.trigger("click");
+  await component
+    .findAll("button")
+    .find((button) => button.text() === "Delete")!
+    .trigger("click");
   await flushPromises();
   expect(mocks.delete).toHaveBeenCalledTimes(1);
   expect(component.emitted("reload")).toBeUndefined();
   expect(component.text()).toContain("This cannot be undone.");
-  expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({
-    severity: "error", detail: "Reload and review before retrying.",
-  }));
+  expect(mocks.toast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      severity: "error",
+      detail: "Reload and review before retrying.",
+    }),
+  );
 });
 
 it("reports an invalid loaded version without submitting a deletion", async () => {
   const component = await openDelete(0);
-  await component.findAll("button").find((button) => button.text() === "Delete")!.trigger("click");
+  await component
+    .findAll("button")
+    .find((button) => button.text() === "Delete")!
+    .trigger("click");
   await flushPromises();
   expect(mocks.delete).not.toHaveBeenCalled();
   expect(component.emitted("reload")).toBeUndefined();
-  expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({
-    detail: "The loaded quote has no valid version. Reload and review before deleting.",
-  }));
+  expect(mocks.toast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      detail: "The loaded quote has no valid version. Reload and review before deleting.",
+    }),
+  );
 });
 
 it("opens rewrite quote creation and editing as account-scoped pages", async () => {
@@ -105,4 +135,40 @@ it("opens rewrite quote creation and editing as account-scoped pages", async () 
     params: { customerCode: "123456", quoteId: 9 },
     query: { returnTo: "/accounts/123456?tab=quotes" },
   });
+});
+
+it.each(["review", "issue"] as const)(
+  "opens the saved contract after successful rewrite %s",
+  async (action) => {
+    const component = await openDelete();
+    const vm = component.vm as typeof component.vm & {
+      reviewRewriteQuote: (quote: { id: number; version: number }) => Promise<void>;
+      issueRewriteQuote: (quote: { id: number; version: number }) => Promise<void>;
+    };
+    await vm[action === "review" ? "reviewRewriteQuote" : "issueRewriteQuote"]({
+      id: 9,
+      version: 4,
+    });
+    expect(mocks[action]).toHaveBeenCalledWith("123456", 9, 4);
+    expect(mocks.push).toHaveBeenCalledWith({
+      name: "policy-rewrite-auto-detail",
+      params: { customerCode: "123456", quoteId: 9 },
+    });
+  },
+);
+
+it("does not navigate to a saved contract when issue fails", async () => {
+  const component = await openDelete();
+  mocks.issue.mockRejectedValue({ response: { data: { message: "Review the current version." } } });
+  const vm = component.vm as typeof component.vm & {
+    issueRewriteQuote: (quote: { id: number; version: number }) => Promise<void>;
+  };
+  await vm.issueRewriteQuote({ id: 9, version: 4 });
+  expect(mocks.push).not.toHaveBeenCalled();
+  expect(mocks.toast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      severity: "error",
+      detail: "Review the current version.",
+    }),
+  );
 });

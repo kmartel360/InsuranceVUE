@@ -584,6 +584,7 @@ class Account(VersionedMixin, db.Model):
     policy_rewrite_enabled = db.Column(
         db.Boolean, nullable=False, default=False, server_default=db.false()
     )
+    is_test_data = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     # Prospect / lifecycle fields (used to represent prospects without a separate table)
     is_prospect = db.Column(db.Boolean, nullable=False, default=False, index=True)
     lifecycle_status = db.Column(db.String(32), nullable=True, default='client')
@@ -2305,6 +2306,17 @@ class Document(db.Model):
 # =============================================================================
 # SYSTEM SETTINGS
 # =============================================================================
+
+class TestAccountReset(db.Model):
+    """Durable file cleanup receipt; deliberately survives deletion of its Account."""
+    __tablename__ = "test_account_resets"
+
+    id = db.Column(db.String(36), primary_key=True)
+    customer_code = db.Column(db.String(6), nullable=False, index=True)
+    file_manifest = db.Column(db.JSON, nullable=False)
+    completed_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
 
 class SystemSettings(db.Model):
     """Application-wide configuration settings."""

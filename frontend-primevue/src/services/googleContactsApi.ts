@@ -57,6 +57,8 @@ export interface SyncResult {
 }
 
 export interface SyncUpdateAppData {
+  member_version?: number;
+  account_version?: number;
   first_name: string | null;
   last_name: string | null;
   company_name: string | null;

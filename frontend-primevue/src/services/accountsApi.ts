@@ -363,6 +363,7 @@ export interface Account {
   updated_at: string | null;
   version: number;
   policy_rewrite_enabled?: boolean;
+  is_test_data?: boolean;
   policy_rewrite_available?: boolean;
   policy_rewrite_global_enabled?: boolean;
   total_premium: number | null;

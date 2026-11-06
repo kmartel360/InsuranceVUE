@@ -22,7 +22,7 @@ from .schemas import (
     PolicyCreateSchema, PolicyListSchema, PolicySchema, PolicyUpdateSchema, PolicyActionSchema,
     PolicyInsuredReplacementSchema, ProspectAutoQuoteIntakeSchema,
 )
-from .utils import apply_policy_visibility, policy_in_scope, account_in_scope, scoped_to
+from .utils import apply_policy_visibility, policy_in_scope, account_in_scope, member_in_scope, scoped_to
 from marshmallow import ValidationError
 import models
 from datetime import datetime, date
@@ -34,6 +34,7 @@ from app.services.quote_import_service import (
     build_quote_policy_payload,
     map_home_extracted_to_detail,
     map_auto_extracted_to_assets,
+    append_imported_member_contacts,
 )
 
 policy_schema = PolicySchema()
@@ -498,6 +499,20 @@ def create_prospect_from_auto_quote():
             )
 
         member_commands = {member['key']: member for member in data['members']}
+        existing_ids = [
+            command['member_id'] for command in member_commands.values()
+            if command.get('member_id') is not None
+        ]
+        _, locked_members = member_service.lock_context(existing_ids, [client.customer_code])
+        existing_members = {member.id: member for member in locked_members}
+        for command in member_commands.values():
+            if command.get('member_id') is None:
+                continue
+            member = existing_members.get(command['member_id'])
+            if member is None or not member_in_scope(get_current_user(), member):
+                raise ValidationError({'member_id': ['The selected Member is no longer available.']})
+            if command['merge_contacts']:
+                check_version(member, command['member_version'])
         resolved_members = {}
         named_insured_key = data['named_insured_key']
         for key, command in member_commands.items():
@@ -512,7 +527,7 @@ def create_prospect_from_auto_quote():
             else:
                 link_command.update({
                     field: command.get(field)
-                    for field in ('first_name', 'last_name', 'dob')
+                    for field in ('first_name', 'last_name', 'dob', 'phones', 'emails', 'addresses')
                     if command.get(field) is not None
                 })
 
@@ -534,6 +549,21 @@ def create_prospect_from_auto_quote():
                         member_version=member.version,
                         account_version=client.version,
                     )
+            if command.get('member_id') is not None and command['merge_contacts']:
+                additions = {
+                    field: command[field]
+                    for field in ('phones', 'emails', 'addresses') if field in command
+                }
+                member_service.validate_profile({
+                    field: getattr(member, field) or [] for field in additions
+                })
+                changes = append_imported_member_contacts(member, additions)
+                if changes:
+                    member_service.update_profile(
+                        member.id, changes, member_version=command['member_version'],
+                    )
+            # Address projection may increment the Account version before the next link.
+            db.session.flush()
             resolved_members[key] = member
 
         start_date = (
@@ -657,6 +687,12 @@ def create_prospect_from_auto_quote():
             note='Auto quote created from PDF with Account and Member resolution.',
         )
         db.session.commit()
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except StaleDataError:
+        db.session.rollback()
+        return database_version_conflict()
     except ValidationError as err:
         db.session.rollback()
         return jsonify({

@@ -624,6 +624,7 @@
             severity="secondary"
             outlined
             :loading="saving"
+            :disabled="loading || !clientData"
             @click="save('app')"
           />
           <Button
@@ -632,9 +633,16 @@
             severity="info"
             outlined
             :loading="saving"
+            :disabled="loading || !clientData"
             @click="save('google')"
           />
-          <Button label="Sync Both" icon="pi pi-check" :loading="saving" @click="save('both')" />
+          <Button
+            label="Sync Both"
+            icon="pi pi-check"
+            :loading="saving"
+            :disabled="loading || !clientData"
+            @click="save('both')"
+          />
         </div>
       </div>
     </template>
@@ -652,7 +660,8 @@ import {
   type GoogleContact,
   type SyncUpdatePayload,
 } from "@/services/googleContactsApi";
-import { clientsApi, type Client, type AccountMember } from "@/services/clientsApi";
+import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
+import { membersApi } from "@/services/membersApi";
 
 // ── Props / emits ─────────────────────────────────────────────────────────────
 const props = defineProps<{
@@ -679,7 +688,7 @@ const internalVisible = computed({
 // ── Data ──────────────────────────────────────────────────────────────────────
 const loading = ref(false);
 const saving = ref(false);
-const clientData = ref<Client | null>(null);
+const clientData = ref<Account | null>(null);
 const matchedMember = ref<AccountMember | null>(null);
 
 const isCommercial = computed(() => clientData.value?.customer_type === "commercial");
@@ -762,31 +771,25 @@ async function fetchClientData() {
   matchedMember.value = null;
   try {
     const [client, members] = await Promise.all([
-      clientsApi.get(code),
-      clientsApi.listMembers(code),
+      accountsApi.get(code),
+      membersApi.listForAccount(code),
     ]);
-    clientData.value = client;
-    // For commercial clients, find the specific member linked to this Google contact
     const memberId = props.contact?.matched_member_id;
     if (memberId) {
-      matchedMember.value = members.find((m) => m.id === memberId) ?? null;
+      matchedMember.value =
+        members.find((m) => m.id === memberId) ?? (await membersApi.get(memberId));
+    } else {
+      // Mirror the backend's account_source_member for legacy Account-only links.
+      const sourceMembers = members
+        .filter(
+          (m) => m.member_type === (client.customer_type === "commercial" ? "entity" : "insured"),
+        )
+        .sort((a, b) => a.id - b.id);
+      matchedMember.value =
+        sourceMembers.find((m) => m.is_primary) ??
+        (client.customer_type === "commercial" ? (sourceMembers[0] ?? null) : null);
     }
-    // Fallback by client type
-    if (!matchedMember.value) {
-      if (client.customer_type === "commercial") {
-        // Entity member owns the canonical company contact info
-        matchedMember.value =
-          members.find((m) => m.member_type === "entity") ??
-          members.find((m) => m.is_primary) ??
-          null;
-      } else {
-        // Personal: use primary insured member
-        matchedMember.value =
-          members.find((m) => m.is_primary && m.member_type === "insured") ??
-          members.find((m) => m.member_type === "insured") ??
-          null;
-      }
-    }
+    clientData.value = client;
     populateForms();
   } catch {
     toast.add({
@@ -912,10 +915,22 @@ async function save(target: "app" | "google" | "both") {
   if (!props.contact) return;
   saving.value = true;
   try {
+    const updateApp = target === "app" || target === "both";
+    const version = matchedMember.value ? matchedMember.value.version : clientData.value?.version;
+    if (updateApp && (!Number.isInteger(version) || !version || version < 1)) {
+      throw new Error(
+        "Missing loaded record version. Reopen the sync dialog to reload and review.",
+      );
+    }
     const payload: SyncUpdatePayload = {
-      update_app: target === "app" || target === "both",
+      update_app: updateApp,
       update_google: target === "google" || target === "both",
       app: {
+        ...(updateApp && version !== undefined
+          ? matchedMember.value
+            ? { member_version: version }
+            : { account_version: version }
+          : {}),
         first_name: appForm.value.first_name || null,
         last_name: appForm.value.last_name || null,
         company_name: appForm.value.company_name || null,
@@ -963,7 +978,7 @@ async function save(target: "app" | "google" | "both") {
     toast.add({
       severity: "error",
       summary: "Save Failed",
-      detail: errData?.message || "Failed to sync contact",
+      detail: errData?.message || (err instanceof Error ? err.message : "Failed to sync contact"),
       life: 4000,
     });
   } finally {

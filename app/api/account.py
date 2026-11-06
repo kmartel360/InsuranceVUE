@@ -50,6 +50,7 @@ def _account_fields_to_include(include_policies=False, include_quotes=False, inc
             'converted_from_prospect_id',
             'policy_rewrite_enabled', 'policy_rewrite_available',
             'policy_rewrite_global_enabled',
+            'is_test_data',
         ])
     if include_policies:
         fields.append('policies')

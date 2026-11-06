@@ -23,6 +23,7 @@ Key columns:
 | `branch_id` | `FK → Branch` | |
 | `referral_id` | `FK → Referral` | |
 | `active` | `BOOLEAN` | `True` = active; set `False` to mark inactive (there is no `end_date` column) |
+| `is_test_data` | `BOOLEAN` | Defaults false; dump-only in normal Account commands; explicit admin test designation only |
 | `version` | `INTEGER` | Optimistic locking — always pass current version on PUT |
 
 Related models: `Policy`, `AccountMemberLink`, `Document`, `ClientActivity`, `CommercialApplication`
@@ -42,7 +43,7 @@ Related models: `Policy`, `AccountMemberLink`, `Document`, `ClientActivity`, `Co
 | `GET` | `/accounts/<code>` | Full account detail (includes policies, members) |
 | `POST` | `/accounts` | Create account, optionally with initial Members |
 | `PUT` | `/accounts/<code>` | Update account (requires `version`) |
-| `DELETE` | `/accounts/<code>` | **Hard delete** (not soft — see `design_docs/accounts/ACCOUNTS_MODULE_AUDIT.md` finding #1); fails with a 500 if the account has any policies, since `Policy.client_customer_code` has no `ondelete` rule |
+| `DELETE` | `/accounts/<code>` | Soft deactivate; requires the current Account version and leaves related records intact |
 | `POST` | `/accounts/<code>/merge/<src>` | Merge `src` account into `code` |
 | `POST` | `/accounts/<code>/change-code` | Rename the customer code |
 | `GET` | `/accounts/<code>/financials` | Premium/commission roll-up totals |
@@ -51,6 +52,81 @@ Related models: `Policy`, `AccountMemberLink`, `Document`, `ClientActivity`, `Co
 | `POST` | `/prospects/import-auto-quote` | Atomically create/link an Auto quote's prospect, Members, and policy records |
 
 **Schema:** `AccountSchema` in `app/api/schemas.py`
+
+### Full fake-test-account reset
+
+This is a separate administrator maintenance command, **not** normal Account
+deactivation or a policy lifecycle operation. It intentionally supports deleting
+issued legacy and rewrite test policies to repeat import, review and issue tests.
+Never use it for real customer data.
+
+1. Deploy migration `test_account_reset_001`. It adds `Account.is_test_data`,
+   durable `test_account_resets` cleanup receipts and the disabled-by-default
+   boolean System Setting `testing.account_reset_enabled` (category `system`).
+   No existing Account is designated as test data.
+2. An administrator explicitly enables that setting in System Settings.
+3. Open the Account (including a prospect created by PDF intake), then
+   **Actions > Advanced > Reset test account**.
+4. Type the six-digit Account code to **Mark as fake test data**. This changes
+   only its explicit designation. Normal create/update/import commands cannot
+   set that flag.
+5. Review the separate deletion preview: record counts, file count/bytes and
+   preserved shared Member IDs. Type the code again and select
+   **Permanently delete test account**. Removing the test designation instead
+   also requires the typed code.
+6. Successful deletion returns to Clients and removes Account-scoped open tabs
+   and its browser recent-client entry. Reimport the same fake PDF to start over.
+   Keep the server switch disabled outside controlled testing.
+
+The explicit ownership allowlist removes the Account, account links, legacy
+policy identities/terms/transactions, Auto/Home/commercial detail children,
+rewrite quotes/review and issue revisions/financial transactions, commission
+calculations/allocations/ledger entries, activities, document metadata and
+generation logs. Members are removed only if they have no external references.
+Historical links and other rewrite current/historical JSON snapshots count as
+references. Google-linked Members are preserved; Google contacts, audit logs,
+insurers, agreements, templates, categories and shared configuration are retained.
+
+Unexpected external references, contradictory ownership and shared insurer
+statement/referral links **refuse** the reset instead of silently cascading.
+Legacy Google account-matching references must be unlinked first. The operation
+does not delete insurer statements or modify external Google data.
+
+Only exact Account directories below the configured
+`documents.client_storage_path` are eligible (`<code>` or `<name>_<code>`,
+including old names). Symlinks, external document paths and another record's
+shared storage are refused. Original documents and generated PDF versions are
+included. The preview fingerprint covers record contents and the file manifest;
+changed records/files require an explicit reload and fresh confirmation. The
+deletion transaction takes short database write locks, so concurrent work may
+briefly wait or cause a retryable refusal. There is no automatic conflict retry.
+
+Database deletion and physical files cannot share a transaction. The database
+transaction retains an audit and exact cleanup manifest **before** deleting any
+files. A cleanup failure returns HTTP **202**, explicitly stating that the
+Account is already deleted and files remain pending. Do not repeat deletion or
+reuse its code until cleanup is complete. On the admin Clients page, use
+**Check pending test file cleanup > Retry file cleanup**; receipts survive
+closing the page and deleting the Account. Changed/replaced files require manual
+review and are never silently removed; unknown newly added files prevent an
+empty directory from being removed. Failed database transactions leave files
+untouched.
+
+| Method | Path (relative to `/api`) | Contract |
+|---|---|---|
+| `GET` | `/accounts/<code>/test-reset` | Admin, scoped Account; switch/designation/version and deletion preview when eligible |
+| `PUT` | `/accounts/<code>/test-reset` | Enabled switch, `version`, typed `confirmation_code`, `is_test_data`; audited designation only |
+| `DELETE` | `/accounts/<code>/test-reset` | Enabled switch and test flag, `version`, typed `confirmation_code`, reviewed `preview_token`; full reset |
+| `GET` | `/test-account-resets/pending` | Admin recovery list, available even with the reset switch disabled |
+| `POST` | `/test-account-resets/<id>/cleanup` | Admin and enabled switch; idempotent retry of the existing manifest, not another deletion |
+
+Implementation: `app/services/test_account_reset_service.py`,
+`app/api/test_account_reset.py`, `TestAccountResetDialog.vue`,
+`TestAccountCleanupPanel.vue` and `testAccountResetApi.ts`. Reset request schemas
+live in `app/api/schemas.py`. Automated coverage includes legacy/rewrite issued
+deletion, repeated issue with the same Account code/policy number, shared/historic
+Member protection, Google preservation, document versions, stale previews,
+reference/path refusal, rollback and durable post-commit cleanup recovery.
 
 ### Creation and detail safety (2026-11-02)
 
@@ -171,6 +247,31 @@ without a quote reference. Explicit six-/twelve-month premium labels determine
 the imported expiry (clamped to month end); otherwise the intake retains its
 one-year default. The displayed premium is the term total, not annualized.
 Nested validation failures display their field paths and retain the draft.
+
+The legacy preview includes `applicant_contact` with structured Member phones,
+emails and addresses (including a unit/suite line where present). Extraction
+reads the applicant header, not brokerage/insurer contact details. Contacts are
+prefilled only for the named insured, including when that person is also a
+driver; unrelated drivers do not inherit them. New Members save the reviewed,
+editable contact arrays in the same transaction. Missing contacts remain empty.
+
+Selecting an existing Member leaves their profile unchanged by default.
+Operators can explicitly opt in to adding reviewed contacts after seeing the
+current profile. The command then requires `merge_contacts: true` and a current
+`member_version`. The append-only merge preserves existing values, ordering and
+primary selections, skipping duplicates by normalized phone digits (including
+the NANP country prefix), case-insensitive email and structured address.
+Additional values never replace an existing primary. These are shared Member
+profiles: common Member commands update derived addresses on eligible linked
+Accounts and record the operator in audit; Account phones/emails remain separate.
+Issued policy snapshots are not modified.
+
+A stale profile returns 409 and rolls back the Account, links, contact additions
+and quote together. The UI keeps contact edits but requires an explicit profile
+reload, review and renewed merge consent; it does not automatically retry.
+Invalid new or stored contact entries return field-level validation errors.
+This enhancement is legacy-only; see the
+[rewrite cross-impact review](./policy_rewrite_isolation.md#legacy-prospect-applicant-contact-import).
 
 Parsed carrier names resolve to an existing InsuranceCompany using a unique
 case-insensitive exact match first, then a unique normalized match ignoring

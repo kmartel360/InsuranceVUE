@@ -6,16 +6,19 @@ import Tab from "primevue/tab";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
 import Tooltip from "primevue/tooltip";
-import VehicleCard from "@/modules/auto-policy/components/VehicleCard.vue";
-import DriverCard from "@/modules/auto-policy/components/DriverCard.vue";
-import VehicleCoverageGrid from "@/modules/auto-policy/components/VehicleCoverageGrid.vue";
-import AutoQuoteImportPreview from "@/modules/auto-policy/components/AutoQuoteImportPreview.vue";
-import PolicyInformationPanel from "./PolicyInformationPanel.vue";
+import VehicleCard from "@/modules/policy-rewrite/components/RewriteAutoVehicleCard.vue";
+import DriverCard from "@/modules/policy-rewrite/components/RewriteAutoDriverCard.vue";
+import VehicleCoverageGrid from "@/modules/policy-rewrite/components/RewriteAutoVehicleCoverageGrid.vue";
+import AutoQuoteImportPreview from "@/modules/policy-rewrite/components/RewriteAutoQuoteImportPreview.vue";
+import PolicyInformationPanel from "@/modules/policy-rewrite/components/RewritePolicyInformationPanel.vue";
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import Checkbox from "primevue/checkbox";
 import type { Account, AccountMember } from "@/services/accountsApi";
 import { mapRewriteAutoPdf, type PolicyRewriteQuote } from "@/services/policyRewriteApi";
-import { defaultCoverages, type AppliedQuoteResult } from "@/services/autoPolicyApi";
+import {
+  defaultCoverages,
+  type AppliedQuoteResult,
+} from "@/modules/policy-rewrite/services/autoEditor";
 import PolicyRewriteAutoQuoteForm from "./PolicyRewriteAutoQuoteForm.vue";
 import catalogueFixture from "@/services/__fixtures__/autoCoverageCatalogue.json";
 
@@ -32,7 +35,7 @@ const mocks = vi.hoisted(() => ({
   updateMember: vi.fn(),
   catalogue: vi.fn(),
 }));
-vi.mock("@/services/autoCoverageCatalogueApi", () => ({
+vi.mock("@/modules/policy-rewrite/services/autoCoverageCatalogueApi", () => ({
   autoCoverageCatalogueApi: { get: mocks.catalogue },
 }));
 vi.mock("@/services/policyRewriteApi", async (importOriginal) => ({
@@ -54,9 +57,8 @@ vi.mock("@/services/membersApi", () => ({
 vi.mock("@/services/accountsApi", () => ({
   accountsApi: { get: mocks.getAccount },
 }));
-vi.mock("@/services/autoPolicyApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/services/autoPolicyApi")>()),
-  autoApi: { getLatestDriverForMember: mocks.history },
+vi.mock("@/modules/policy-rewrite/services/autoReferenceApi", () => ({
+  autoReferenceApi: { getLatestDriverForMember: mocks.history },
 }));
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
 
@@ -547,6 +549,7 @@ describe("Rewrite Auto quote workspace", () => {
   it("preserves the draft when the catalogue fails and loads it after an explicit retry", async () => {
     mocks.catalogue.mockRejectedValueOnce(new Error("network"));
     await open(existingQuote());
+    expect(mocks.catalogue).toHaveBeenCalledTimes(1);
     await tab("coverages");
     expect(wrapper.findComponent(VehicleCoverageGrid).exists()).toBe(false);
     expect(mocks.update).not.toHaveBeenCalled();

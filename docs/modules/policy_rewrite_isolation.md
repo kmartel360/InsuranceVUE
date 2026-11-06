@@ -1,0 +1,181 @@
+# Auto lifecycle rewrite: isolation and legacy impact review
+
+## Agreed boundary
+
+Develop legacy Auto and the policy lifecycle rewrite as separate implementations.
+Copy Auto-specific components and rules when needed; do not make one workflow
+import the other's implementation or automatically synchronize their copies.
+Complete the Auto lifecycle before extending the rewrite to other lines of business.
+
+Accounts, members, insurers, commission agreements, authentication, authorization,
+audit, optimistic locking, the database connection, HTTP client, application
+navigation and UI libraries remain shared application infrastructure. Shared data
+is not duplicated. Changes to these contracts still require compatibility review;
+separate lifecycle files do not eliminate shared-data or infrastructure risks.
+
+Prospect PDF intake and standard quote creation remain on the legacy path. Do not
+silently enroll accounts, reroute legacy controls, migrate existing policies, or
+dual-write between the two policy stores.
+
+## Ownership
+
+| Surface | Rewrite owner |
+|---|---|
+| Quote new/edit routes and pages | `frontend-primevue/src/modules/policy-rewrite/` |
+| Vehicle, driver, coverage, benefits and preview components | `frontend-primevue/src/modules/policy-rewrite/components/Rewrite*.vue` |
+| Policy Information editor | `RewritePolicyInformationPanel.vue`: controlled draft only; cannot save legacy policies |
+| Editor data, defaults and normalization | `frontend-primevue/src/modules/policy-rewrite/services/autoEditor.ts` |
+| Assignment and coverage rules | Rewrite module's `autoDriverAssignments.ts` and `autoCoverageCompatibility.ts` |
+| Catalogue and extraction client contracts | Rewrite module's `autoCoverageCatalogueApi.ts` and `autoReferenceApi.ts` |
+| Quote form and command API | `PolicyRewriteAutoQuoteForm.vue` and `services/policyRewriteApi.ts` (rewrite-only files) |
+| Marshmallow validation | `app/api/policy_rewrite_schemas.py`; old imports in `schemas.py` are compatibility re-exports only |
+| Quote/review/issue API and business rules | `app/api/policy_rewrite.py`, `app/services/policy/rewrite_auto_quote_service.py` |
+| PDF extractor, preview, catalogue and source-history mapping | `app/services/policy/rewrite_auto/` |
+| Persistence | `PolicyRewriteQuote`, `PolicyRewriteRevision`, `PolicyRewriteTransaction` in root `models.py` |
+
+Copied component filenames are prefixed to avoid Vue auto-registration collisions
+with legacy components. Legacy editors, parser services and policy mutation APIs
+continue using their original implementations.
+
+### Rewrite-only reference endpoints
+
+All paths below are relative to `/api` and require authentication:
+
+- `GET /policy-rewrite/auto/coverage-catalogue`
+- `POST /policy-rewrite/auto/parse-quote`
+- `GET /policy-rewrite/auto/members/:memberId/driver-history`
+
+Parsing returns an unsaved preview and deletes its temporary file on success or
+failure. Applying that preview changes only the in-memory rewrite draft.
+
+The history endpoint is an intentional **read-only legacy-data bridge**, not a
+legacy lifecycle dependency: it reads existing `AutoDriver` records for an
+authorized member, using rewrite-owned selection and serialization code. It never
+changes those records or imports legacy Auto services. Conflicting histories
+remain explicit choices. Legacy table/column changes must review this bridge.
+It is not a combined history index of rewrite revisions.
+
+Account linking and explicit member corrections still use common member APIs.
+They save independently of a quote and can affect shared member data; issued
+rewrite snapshots remain immutable. The existing confirmation/conflict UX stays
+in place.
+
+## Required cross-impact review
+
+For every future legacy Auto/lifecycle change, append an entry below **in the same
+change**, even when the conclusion is "no rewrite impact." Apply the same review
+to rewrite changes affecting shared contracts.
+
+Each entry must record:
+
+1. Changed files and behavior.
+2. Relevant rewrite copy, shared service, schema, or historical-data bridge.
+3. Whether a change is needed on the other side, and why.
+4. An explicit decision: no action, separately ported fix, or deferred work.
+5. Tests/acceptance evidence for each affected workflow.
+
+Never automatically port a fix merely to keep copies identical. A deliberate
+port must be reviewed and tested against that workflow's own business contract.
+Schema migrations touching shared entities or source-history columns require
+review even if neither workflow's application files changed.
+
+## Impact log
+
+### Establishing the isolation boundary
+
+- **Change:** copied the currently integrated Auto editors, defaults, coverage
+  and assignment helpers, request validation, catalogue and PDF implementation
+  into rewrite-owned files. Moved rewrite pages/routes out of the legacy Auto
+  module without changing public URLs.
+- **Legacy impact:** legacy editors, endpoints, parser and lifecycle persistence
+  remain unchanged. The legacy route registry no longer owns rewrite routes;
+  the application registers the separate registry. Existing schema import paths
+  remain available through compatibility re-exports.
+- **Rewrite impact:** the Policy Information component has no legacy save path.
+  Initialization makes one initial agreement/catalogue request rather than
+  accidentally retrying a failed request through the date watcher.
+- **Shared contracts:** accounts, members, agreements and infrastructure remain
+  shared. Historical driver prefill is a read-only source-data bridge.
+- **Decision:** independent implementations; no legacy behavior port or prospect
+  intake change.
+- **Evidence:** import-boundary tests, copied coverage/assignment/component
+  tests, routed quote tests, source-history and extraction cleanup tests, and
+  existing quote/review/issue/rollout and legacy regression suites.
+
+### Legacy prospect applicant contact import
+
+- **Change:** the legacy extractor and preview in
+  `app/services/applied_systems_auto_extractor.py` and
+  `app/services/auto_policy/quote_preview.py` now expose applicant contacts.
+  `ProspectAutoQuoteIntakePage.vue`, `autoPolicyApi.ts` and `prospectsApi.ts`
+  support reviewing/editing them. The intake schema, `app/api/policy.py` and
+  `quote_import_service.py` persist new profiles or explicitly approved,
+  version-checked, append-only contact additions atomically with the quote.
+- **Relevant boundary:** the rewrite-owned extractor, preview, editor types and
+  quote form remain independent and unchanged. Common Member commands still
+  own validation, audit, locking and linked-Account projections.
+- **Shared-data impact:** a legacy intake can add contacts to a shared Member.
+  Existing values and primaries are preserved; eligible Account addresses may
+  update when the Member previously had none. The rewrite can observe those
+  shared profiles, but reviewed/issued snapshots are not changed. No lifecycle
+  dual-write, enrollment or migration is introduced.
+- **Decision:** no rewrite port. Prospect integration remains a separate future
+  milestone; any later port must use the rewrite's own parser/UI contracts.
+- **Evidence:** synthetic broker/applicant isolation and contact-shape tests;
+  local PDF extraction regressions; new/existing Member persistence, duplicate
+  and primary preservation, stale-version and atomic rollback tests; intake UI
+  review/consent/conflict-reload tests; rewrite import-boundary tests.
+
+### Rewrite immutable contract detail
+
+- **Change:** read-only contract detail is implemented in
+`modules/policy-rewrite/pages/PolicyRewriteAutoDetailPage.vue`, with the scoped
+`GET /accounts/<code>/policy-rewrite/auto-quotes/<id>/revisions` API.
+- **Evidence:** automated acceptance covers create, review, issue and immutable issued reads,
+including changed shared profiles, zero premium, pending/confirmed finance,
+scope and disabled rollout controls. Frontend tests cover snapshot rendering,
+historical selection, account navigation and explicit error states.
+- **Shared impact:** no legacy Auto code, shared Member commands or persistence contracts changed.
+The shared account Quotes tab adds rewrite-only View navigation; successful
+rewrite review/issue opens the saved revision. Legacy actions are unchanged.
+- **Decision:** no legacy port or migration. The viewer reads stored JSON
+without consulting current profiles or normalizing against a current catalogue.
+
+### Explicit fake-test-account reset
+
+- **Change:** shared Account infrastructure adds a disabled-by-default,
+  admin-only maintenance path in `app/api/test_account_reset.py` and
+  `app/services/test_account_reset_service.py`. The Account UI requires an
+  explicit fake-test designation, deletion preview and typed Account code.
+  Migration `test_account_reset_001` adds the designation and durable file
+  cleanup receipts. See [the Account reset contract](accounts.md#full-fake-test-account-reset).
+- **Relevant boundary:** this deliberately deletes owned legacy and rewrite
+  test records, including issued snapshots and financials, to support repeatable
+  tests. It does not import either lifecycle service, mutate surviving contracts,
+  enroll Accounts, reroute intake or dual-write lifecycle data.
+- **Shared impact:** exclusive Members may be deleted; external/historical links,
+  rewrite current/revision JSON references and Google links preserve shared
+  Members. External dependencies block deletion rather than cascading into
+  shared statements/referrals. Audit, Google contacts, insurers, agreements,
+  templates and shared configuration survive. Owned document files use an
+  exact, recoverable manifest after database commit.
+- **Decision:** intentional cross-store deletion only through this separately
+  guarded test maintenance command. Normal deactivation and lifecycle commands
+  remain unchanged. No parser/editor rule is ported.
+- **Evidence:** full legacy issued chains and rewrite review/issue deletion,
+  same-code/same-policy-number repeat tests, external current/historical
+  rewrite Member protection, database rollback, stale preview refusal and
+  file-cleanup recovery tests; frontend designation/confirmation/recovery tests.
+
+## Next acceptance milestones
+
+Isolation is a foundation, not a completed lifecycle rewrite. Continue only
+inside rewrite-owned implementation files, except explicit shared integration:
+
+1. Operator acceptance of the quote, review, issue and issued-view flow.
+2. Effective-dated change drafts, before/after review and atomic binding,
+   starting with add vehicle; unknown premium remains financially pending.
+3. Remaining Auto endorsements, cancellation/rescission/reinstatement, renewal,
+   corrections, reporting and migration acceptance.
+
+Prospect intake integration and additional LOBs remain deferred.

@@ -6,9 +6,39 @@ from marshmallow import Schema, fields, validate, validates_schema, ValidationEr
 from app.extensions import ma
 import models
 
+from .policy_rewrite_schemas import (
+    AccountPolicyRewriteEnrollmentSchema,
+    RewriteAutoCoverageInputSchema,
+    RewriteAutoVehicleInputSchema,
+    RewriteAutoConvictionInputSchema,
+    RewriteAutoClaimInputSchema,
+    RewriteAutoLapseInputSchema,
+    RewriteAutoDriverInputSchema,
+    RewriteAutoContractInputSchema,
+    RewritePolicyInformationInputSchema,
+    PolicyRewriteAutoQuoteInputSchema,
+    PolicyRewriteAutoQuoteUpdateSchema,
+)
+
 
 _STATEMENT_MONTH_PATTERN = r"^[0-9]{4}-(0[1-9]|1[0-2])$"
 _VALID_TX_TYPES = set(models.PolicyTransaction.TRANSACTION_TYPES)
+
+
+class TestAccountCommandSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+    confirmation_code = fields.String(required=True, validate=validate.Regexp(r"^[0-9]{6}$"))
+
+
+class TestAccountMarkSchema(TestAccountCommandSchema):
+    is_test_data = fields.Boolean(required=True)
+
+
+class TestAccountDeleteSchema(TestAccountCommandSchema):
+    preview_token = fields.String(required=True, validate=validate.Regexp(r"^[a-f0-9]{64}$"))
 
 
 class AutoCoverageCatalogueQuerySchema(Schema):
@@ -198,7 +228,6 @@ def _normalize_statement_month(data, **kwargs):
     raise MarshmallowValidationError({
         "statement_month": ["Must be a valid month (YYYY-MM) or date (YYYY-MM-DD)."]
     })
-
 
 
 class MemberRelationshipTypeSchema(ma.SQLAlchemySchema):
@@ -403,6 +432,7 @@ class AccountSchema(ma.SQLAlchemySchema):
     notes = ma.auto_field()
     active = ma.auto_field()
     policy_rewrite_enabled = ma.auto_field(dump_only=True)
+    is_test_data = ma.auto_field(dump_only=True)
     policy_rewrite_available = fields.Method(
         "get_policy_rewrite_available", dump_only=True
     )
@@ -524,6 +554,12 @@ class ProspectAutoQuoteMemberCommandSchema(Schema):
     dob = fields.Date(allow_none=True, load_default=None)
     relationship = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
 
+    phones = fields.List(_CompleteNested(PhoneEntrySchema), validate=validate.Length(max=50))
+    emails = fields.List(_CompleteNested(EmailEntrySchema), validate=validate.Length(max=50))
+    addresses = fields.List(_CompleteNested(AddressEntrySchema), validate=validate.Length(max=50))
+    merge_contacts = fields.Boolean(load_default=False)
+    member_version = fields.Integer(strict=True, validate=validate.Range(min=1))
+
     @validates_schema
     def validate_identity_source(self, data, **kwargs):
         if data.get("member_id") is not None:
@@ -531,9 +567,22 @@ class ProspectAutoQuoteMemberCommandSchema(Schema):
                 raise MarshmallowValidationError({
                     "member_id": ["Choose an existing Member or provide a new profile, not both."]
                 })
+            if data.get("merge_contacts"):
+                if "member_version" not in data:
+                    raise MarshmallowValidationError({
+                        "member_version": ["Reload the Member profile before merging contacts."]
+                    })
+            elif any(field in data for field in ("phones", "emails", "addresses")):
+                raise MarshmallowValidationError({
+                    "merge_contacts": ["Explicitly approve adding contact details to an existing Member."]
+                })
         elif not (data.get("first_name") or data.get("last_name")):
             raise MarshmallowValidationError({
                 "first_name": ["Enter a name or select an existing Member."]
+            })
+        if data.get("member_id") is None and (data.get("merge_contacts") or "member_version" in data):
+            raise MarshmallowValidationError({
+                "merge_contacts": ["Contact merging applies only to an existing Member."]
             })
 
 
@@ -611,138 +660,6 @@ class ProspectAutoQuoteIntakeSchema(Schema):
             })
 
 
-class AccountPolicyRewriteEnrollmentSchema(Schema):
-    class Meta:
-        unknown = RAISE
-
-    enabled = fields.Boolean(required=True)
-    version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
-
-
-class RewriteAutoCoverageInputSchema(Schema):
-    coverage_code = fields.String(
-        required=True,
-        validate=validate.OneOf([
-            "tpl", "accident_benefits", "dcpd", "uninsured", "collision",
-            "comprehensive", "all_perils", "specified_perils", "loss_of_use",
-            "opcf27",
-            "opcf_44", "opcf_5a", "opcf_23a", "opcf_43", "opcf_28a",
-            "conviction_protection", "accident_forgiveness", "opcf48",
-        ]),
-    )
-    state = fields.String(
-        required=True,
-        validate=validate.OneOf(["unknown", "included", "excluded"]),
-    )
-    limit_amount = fields.Decimal(
-        allow_none=True, load_default=None, places=2, as_string=False,
-        validate=[_validate_finite_decimal, validate.Range(min=0)],
-    )
-    deductible = fields.Decimal(
-        allow_none=True, load_default=None, places=2, as_string=False,
-        validate=[_validate_finite_decimal, validate.Range(min=0)],
-    )
-    endorsements = fields.List(
-        fields.Dict(keys=fields.String(), values=fields.String()),
-        load_default=list,
-    )
-    notes = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2000))
-
-
-class RewriteAutoVehicleInputSchema(Schema):
-    vehicle_key = fields.String(required=True, validate=validate.Length(min=1, max=64))
-    year = fields.Integer(required=True, validate=validate.Range(min=1900, max=2100))
-    make = fields.String(required=True, validate=validate.Length(min=1, max=100))
-    model = fields.String(required=True, validate=validate.Length(min=1, max=100))
-    trim = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=100))
-    vin = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=17))
-    plate = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=15))
-    use_code = fields.String(
-        allow_none=True, load_default=None,
-        validate=validate.OneOf(["pleasure", "commute", "business", "farm"]),
-    )
-    annual_km = fields.Integer(allow_none=True, load_default=None, validate=validate.Range(min=0))
-    km_one_way = fields.Integer(allow_none=True, load_default=None, validate=validate.Range(min=0))
-    business_km = fields.Integer(
-        load_default=0, validate=validate.Range(min=0)
-    )
-    ownership = fields.String(
-        allow_none=True, load_default=None,
-        validate=validate.OneOf(["owned", "leased", "financed"]),
-    )
-    purchase_price = fields.Decimal(
-        allow_none=True, load_default=None, places=2, as_string=False,
-        validate=[_validate_finite_decimal, validate.Range(min=0)],
-    )
-    purchase_date = fields.Date(allow_none=True, load_default=None)
-    purchase_condition = fields.String(
-        allow_none=True, load_default=None, validate=validate.OneOf(["new", "used"])
-    )
-    km_at_purchase = fields.Integer(
-        allow_none=True, load_default=None, validate=validate.Range(min=0)
-    )
-    lienholder_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=255))
-    lienholder_address = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=255))
-    lienholder_city = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=100))
-    lienholder_province = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=50))
-    lienholder_postal = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=10))
-    is_commercial = fields.Boolean(load_default=False)
-    use_class = fields.Integer(
-        allow_none=True, load_default=None, validate=validate.OneOf([35, 36, 44])
-    )
-    pleasure_pct = fields.Decimal(
-        allow_none=True, load_default=None, places=2, as_string=False,
-        validate=[_validate_finite_decimal, validate.Range(min=0, max=100)],
-    )
-    business_pct = fields.Decimal(
-        allow_none=True, load_default=None, places=2, as_string=False,
-        validate=[_validate_finite_decimal, validate.Range(min=0, max=100)],
-    )
-    normal_radius = fields.Integer(allow_none=True, load_default=None, validate=validate.Range(min=0))
-    max_radius = fields.Integer(allow_none=True, load_default=None, validate=validate.Range(min=0))
-    gvw = fields.Integer(allow_none=True, load_default=None, validate=validate.Range(min=0))
-    class_rating = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=10))
-    liability_star = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5))
-    collision_star = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5))
-    quoted_premium = fields.Decimal(
-        allow_none=True, load_default=None, places=2, as_string=False,
-        validate=[_validate_finite_decimal, validate.Range(min=0)],
-    )
-    coverages = fields.List(fields.Nested(RewriteAutoCoverageInputSchema), load_default=list)
-
-    @pre_load
-    def null_business_km_is_zero(self, data, **kwargs):
-        if isinstance(data, dict) and data.get("business_km") is None:
-            data = {**data, "business_km": 0}
-        return data
-
-
-class RewriteAutoConvictionInputSchema(Schema):
-    speed_kmh = fields.Integer(allow_none=True, validate=validate.Range(min=0))
-    date = fields.Date(allow_none=True, load_default=None)
-    conviction_type = fields.String(required=True, validate=validate.Length(min=1, max=100))
-    severity = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=32))
-
-
-class RewriteAutoClaimInputSchema(Schema):
-    date = fields.Date(allow_none=True, load_default=None)
-    at_fault = fields.Boolean(allow_none=True, load_default=None)
-    description = fields.String(required=True, validate=validate.Length(min=1, max=1000))
-    source_charge = fields.String(allow_none=True, validate=validate.OneOf(["Yes", "No"]))
-    vehicle_involved = fields.String(allow_none=True, validate=validate.Length(max=255))
-    payments = fields.Dict(
-        keys=fields.String(validate=validate.OneOf(["tp_bi", "tp_pd", "ab", "collision", "other_pd"])),
-        values=fields.Float(allow_none=True, validate=validate.Range(min=0)),
-    )
-
-
-class RewriteAutoLapseInputSchema(Schema):
-    date = fields.Date(allow_none=True, load_default=None)
-    duration_months = fields.Integer(allow_none=True, load_default=None, validate=validate.Range(min=0))
-    description = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=1000))
-    reinstate_date = fields.Date(allow_none=True, load_default=None)
-
-
 class AutoDriverAssignmentSchema(Schema):
     vehicle_key = fields.String(required=True, validate=validate.Length(min=1, max=64))
     role = fields.String(
@@ -767,137 +684,6 @@ class AutoDriverDetailsSchema(Schema):
     vehicle_assignments = fields.List(
         fields.Nested(AutoDriverAssignmentSchema), allow_none=True, validate=validate.Length(max=100),
     )
-
-
-class RewriteAutoDriverInputSchema(AutoDriverDetailsSchema):
-    member_id = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
-    first_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
-    last_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
-    member_snapshot = fields.Dict(dump_only=True)
-    date_of_birth = fields.Date(allow_none=True, load_default=None)
-    gender = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=16))
-    marital_status = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=20))
-    role = fields.String(
-        allow_none=True, load_default=None,
-        validate=validate.OneOf(["principal", "secondary", "occasional", "excluded"]),
-    )
-    principal_vehicle_key = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
-    licence_number = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=20))
-    licence_province = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5))
-    licence_class = fields.String(
-        allow_none=True, load_default=None,
-        validate=validate.OneOf(["G", "G2", "G1", "M1", "M2", "M"]),
-    )
-    g1_date = fields.Date(allow_none=True, load_default=None)
-    g2_date = fields.Date(allow_none=True, load_default=None)
-    g_date = fields.Date(allow_none=True, load_default=None)
-    years_licensed = fields.Integer(allow_none=True, load_default=None, validate=validate.Range(min=0, max=100))
-    drivers_training = fields.Boolean(load_default=False)
-    relationship = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=50))
-    convictions = fields.List(fields.Nested(RewriteAutoConvictionInputSchema), load_default=list)
-    claims = fields.List(fields.Nested(RewriteAutoClaimInputSchema), load_default=list)
-    lapses = fields.List(fields.Nested(RewriteAutoLapseInputSchema), load_default=list)
-    occupation = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=100))
-    retired = fields.Boolean(load_default=False)
-    continuously_insured_since = fields.Date(allow_none=True, load_default=None)
-    current_company_since = fields.Date(allow_none=True, load_default=None)
-    current_carrier = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=255))
-
-
-class RewriteAutoContractInputSchema(Schema):
-    vehicles = fields.List(
-        fields.Nested(RewriteAutoVehicleInputSchema),
-        required=True,
-        validate=validate.Length(min=1, max=100),
-    )
-    drivers = fields.List(
-        fields.Nested(RewriteAutoDriverInputSchema),
-        load_default=list,
-        validate=validate.Length(max=200),
-    )
-
-    @validates_schema
-    def validate_unique_contract_keys(self, data, **kwargs):
-        vehicles = data.get("vehicles") or []
-        keys = [vehicle["vehicle_key"] for vehicle in vehicles]
-        if len(keys) != len(set(keys)):
-            raise MarshmallowValidationError({
-                "vehicles": ["Vehicle keys must be unique within the contract."]
-            })
-        for vehicle in vehicles:
-            coverages = vehicle.get("coverages") or []
-            codes = [coverage["coverage_code"] for coverage in coverages]
-            if len(codes) != len(set(codes)):
-                raise MarshmallowValidationError({
-                    "vehicles": ["Coverage codes must be unique for each vehicle."]
-                })
-        drivers = data.get("drivers") or []
-        driver_ids = [driver["member_id"] for driver in drivers]
-        if len(driver_ids) != len(set(driver_ids)):
-            raise MarshmallowValidationError({
-                "drivers": ["A member can only be listed once as an Auto driver."]
-            })
-
-
-class RewritePolicyInformationInputSchema(Schema):
-    class Meta:
-        unknown = RAISE
-
-    mailing_same_as_account = fields.Boolean(load_default=True)
-    mailing_address1 = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
-    mailing_address2 = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
-    mailing_city = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
-    mailing_province = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
-    mailing_postal_code = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=32))
-    risk_same_as_mailing = fields.Boolean(load_default=True)
-    risk_address1 = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
-    risk_address2 = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
-    risk_city = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
-    risk_province = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
-    risk_postal_code = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=32))
-
-
-class PolicyRewriteAutoQuoteInputSchema(Schema):
-    class Meta:
-        unknown = RAISE
-
-    insurance_company_id = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
-    line_of_business_id = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
-    commission_agreement_id = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
-    start_date = fields.Date(required=True)
-    expiry_date = fields.Date(required=True)
-    named_insured_ids = fields.List(
-        fields.Integer(strict=True, validate=validate.Range(min=1)),
-        required=True,
-        validate=validate.Length(min=1, max=50),
-    )
-    auto_contract = fields.Nested(RewriteAutoContractInputSchema, required=True)
-    policy_information = fields.Nested(RewritePolicyInformationInputSchema)
-    policy_number = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
-    premium = fields.Decimal(
-        allow_none=True, load_default=None, places=2, as_string=False,
-        validate=[_validate_finite_decimal, validate.Range(min=0)],
-    )
-    statement_month = fields.String(
-        allow_none=True, load_default=None, validate=validate.Regexp(_STATEMENT_MONTH_PATTERN)
-    )
-    notes = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=4000))
-
-    @validates_schema
-    def validate_dates_and_ids(self, data, **kwargs):
-        if data.get("start_date") and data.get("expiry_date") <= data["start_date"]:
-            raise MarshmallowValidationError({
-                "expiry_date": ["Expiry must be after the effective date."]
-            })
-        member_ids = data.get("named_insured_ids") or []
-        if len(member_ids) != len(set(member_ids)):
-            raise MarshmallowValidationError({
-                "named_insured_ids": ["Named insureds must not contain duplicates."]
-            })
-
-
-class PolicyRewriteAutoQuoteUpdateSchema(PolicyRewriteAutoQuoteInputSchema):
-    version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
 
 
 class PolicySchema(ma.SQLAlchemySchema):

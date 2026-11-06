@@ -1,15 +1,18 @@
 import { api } from "@/services/api";
 import {
-  autoApi,
   COVERAGE_META,
   defaultCoverages,
   defaultAccidentBenefits,
   normalizeCoverages,
   type AutoVehicleCoverage,
   type AppliedQuoteResult,
-} from "@/services/autoPolicyApi";
+} from "@/modules/policy-rewrite/services/autoEditor";
+import { autoReferenceApi } from "@/modules/policy-rewrite/services/autoReferenceApi";
 import type { AccountMember } from "@/services/accountsApi";
-import { DRIVER_ROLE_OPTIONS, validateDriverAssignments } from "./autoDriverAssignments";
+import {
+  DRIVER_ROLE_OPTIONS,
+  validateDriverAssignments,
+} from "@/modules/policy-rewrite/services/autoDriverAssignments";
 
 export interface PolicyRewriteAgreementOption {
   id: number;
@@ -98,8 +101,10 @@ export interface RewriteAutoLapse {
 }
 
 export interface RewriteAutoDriver {
-  vehicle_assignments?: import("./autoPolicyApi").AutoDriverAssignment[] | null;
-  suspensions?: import("./autoPolicyApi").AutoDriverSuspension[];
+  vehicle_assignments?:
+    | import("@/modules/policy-rewrite/services/autoEditor").AutoDriverAssignment[]
+    | null;
+  suspensions?: import("@/modules/policy-rewrite/services/autoEditor").AutoDriverSuspension[];
   member_id: number;
   first_name?: string | null;
   last_name?: string | null;
@@ -184,21 +189,28 @@ export function isRewriteLicenceClass(
 ): value is NonNullable<RewriteAutoDriver["licence_class"]> {
   return REWRITE_LICENCE_CLASSES.some((item) => item === value);
 }
-export type RewritePolicyInformation = Pick<
-  import("@/services/accountsApi").PolicyInformationDraft,
-  | "mailing_same_as_account"
-  | "mailing_address1"
-  | "mailing_address2"
-  | "mailing_city"
-  | "mailing_province"
-  | "mailing_postal_code"
-  | "risk_same_as_mailing"
-  | "risk_address1"
-  | "risk_address2"
-  | "risk_city"
-  | "risk_province"
-  | "risk_postal_code"
->;
+export interface RewritePolicyInformation {
+  mailing_same_as_account: boolean;
+  mailing_address1: string | null;
+  mailing_address2: string | null;
+  mailing_city: string | null;
+  mailing_province: string | null;
+  mailing_postal_code: string | null;
+  risk_same_as_mailing: boolean;
+  risk_address1: string | null;
+  risk_address2: string | null;
+  risk_city: string | null;
+  risk_province: string | null;
+  risk_postal_code: string | null;
+}
+export interface RewritePolicyInformationDraft extends RewritePolicyInformation {
+  policy_number: string;
+  insurance_company_id: number | null;
+  start_date: string | null;
+  expiry_date: string | null;
+  premium: number | null;
+  named_insured_ids: number[];
+}
 export function defaultRewritePolicyInformation(): RewritePolicyInformation {
   return {
     mailing_same_as_account: true,
@@ -609,12 +621,49 @@ export interface PolicyRewriteQuote {
   transaction: PolicyRewriteTransaction | null;
 }
 
+export interface RewriteContractSnapshot {
+  quote_id: number;
+  policy_number: string | null;
+  insurance_company_id: number;
+  line_of_business_id: number;
+  start_date: string;
+  expiry_date: string;
+  premium: string | null;
+  statement_month: string | null;
+  named_insureds: PolicyRewriteQuote["named_insureds"];
+  auto_contract: RewriteAutoContract;
+  policy_information: Partial<RewritePolicyInformation>;
+  resolved_addresses?: {
+    mailing: Record<string, string | null>;
+    risk: Record<string, string | null>;
+  };
+  commission_basis: PolicyRewriteQuote["commission_basis"];
+}
+
+export interface PolicyRewriteRevision {
+  id: number;
+  quote_version: number;
+  revision_type: "review" | "issue";
+  created_at: string;
+  created_by_user_id: number | null;
+  contract_snapshot: RewriteContractSnapshot;
+}
+
+export interface PolicyRewriteRevisionDetail {
+  quote_id: number;
+  version: number;
+  status: "quote" | "issued";
+  issued_at: string | null;
+  transaction: PolicyRewriteTransaction | null;
+  revisions: PolicyRewriteRevision[];
+}
+
 type ApiEnvelope<T> = { success: boolean; data: T };
 
 export const policyRewriteApi = {
   // The existing endpoint only extracts PDF data; it does not create legacy records.
   parseAutoQuotePdf(file: File): Promise<AppliedQuoteResult> {
-    return autoApi.parseQuote(file);
+    return autoReferenceApi.parseQuote(file);
   },
   async autoOptions(customerCode: string, startDate: string): Promise<PolicyRewriteAutoOptions> {
     const response = await api.get<ApiEnvelope<PolicyRewriteAutoOptions>>(
@@ -634,6 +683,16 @@ export const policyRewriteApi = {
   async getAutoQuote(customerCode: string, quoteId: number): Promise<PolicyRewriteQuote> {
     const response = await api.get<ApiEnvelope<PolicyRewriteQuote>>(
       `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}`,
+    );
+    return response.data.data;
+  },
+
+  async getAutoRevisions(
+    customerCode: string,
+    quoteId: number,
+  ): Promise<PolicyRewriteRevisionDetail> {
+    const response = await api.get<ApiEnvelope<PolicyRewriteRevisionDetail>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/revisions`,
     );
     return response.data.data;
   },

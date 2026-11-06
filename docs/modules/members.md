@@ -171,6 +171,12 @@ versions for the survivor and duplicate, and Account link mutations use the
 Account version. Missing/invalid tokens return 422; stale tokens return 409
 without mutation.
 
+The shared Google Contact sync dialog sends `app.member_version` from its loaded
+Member for app-only and bidirectional updates. Legacy Account-only links use
+`app.account_version` only when there is no source Member. Google-only updates
+do not require an app version. A conflict keeps the dialog and unsaved input open;
+reopen it to reload and review before retrying.
+
 The frontend uses returned tokens and does not retry conflicts. It preserves
 unsaved input and requires the user to reload/review before reapplying. Mapper
 conflicts explicitly roll back and return 409. The migration and rollout were

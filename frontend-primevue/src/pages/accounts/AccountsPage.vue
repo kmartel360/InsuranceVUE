@@ -10,6 +10,8 @@
       />
     </div>
 
+    <TestAccountCleanupPanel v-if="isAdmin" />
+
     <!-- Search bar -->
     <Card class="mb-4">
       <template #content>
@@ -92,13 +94,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useDebounceFn } from "@vueuse/core";
 import { api } from "@/services/api";
 import Button from "primevue/button";
 import ClientFormDialog from "@/components/accounts/ClientFormDialog.vue";
 import { type Client } from "@/services/clientsApi";
+import TestAccountCleanupPanel from "@/components/accounts/TestAccountCleanupPanel.vue";
+import { useAuthStore } from "@/stores/auth";
 
 interface SearchResult {
   customer_code: string;
@@ -110,6 +114,12 @@ interface SearchResult {
 }
 
 const router = useRouter();
+const authStore = useAuthStore();
+const isAdmin = computed(
+  () =>
+    authStore.isAdmin ||
+    (authStore.user?.roles ?? []).some((role) => role.name.toLowerCase() === "admin"),
+);
 
 const clients = ref<SearchResult[]>([]);
 const loading = ref(false);

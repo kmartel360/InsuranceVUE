@@ -122,6 +122,7 @@ tests/*
 !tests/test_account_contact_repair.py
 !tests/test_migration_account_cleanup.py
 !tests/test_prospect_ownership.py
+!tests/test_account_reset.py
 !tests/test_social_content.py
 !tests/test_copilot_integration.py
 !tests/test_policy_rewrite_rollout.py

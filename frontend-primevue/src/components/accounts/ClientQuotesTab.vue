@@ -88,6 +88,14 @@ function openEditRewriteQuote(quote: PolicyRewriteQuote) {
   });
 }
 
+function openRewriteDetail(quote: PolicyRewriteQuote) {
+  tabStore.pendingNewTab = true;
+  return router.push({
+    name: "policy-rewrite-auto-detail",
+    params: { customerCode: props.customerCode, quoteId: quote.id },
+  });
+}
+
 async function reviewRewriteQuote(quote: PolicyRewriteQuote) {
   rewriteActionId.value = quote.id;
   try {
@@ -99,6 +107,7 @@ async function reviewRewriteQuote(quote: PolicyRewriteQuote) {
       life: 3500,
     });
     await loadRewriteQuotes();
+    await openRewriteDetail(quote);
   } catch (error: unknown) {
     const response = error as { response?: { data?: { message?: string } } };
     toast.add({
@@ -123,6 +132,7 @@ async function issueRewriteQuote(quote: PolicyRewriteQuote) {
       life: 4000,
     });
     await loadRewriteQuotes();
+    await openRewriteDetail(quote);
   } catch (error: unknown) {
     const response = error as { response?: { data?: { message?: string } } };
     toast.add({
@@ -398,9 +408,9 @@ async function onDeleteQuote() {
         </template>
         <Column field="policy_number" header="Policy #" style="min-width: 150px">
           <template #body="{ data: quote }">
-            <span class="text-sm font-semibold text-surface-900">
+            <button type="button" class="text-sm font-semibold text-primary hover:underline" @click="openRewriteDetail(quote)">
               {{ quote.policy_number || `Auto quote ${quote.id}` }}
-            </span>
+            </button>
           </template>
         </Column>
         <Column header="Term" style="min-width: 190px">
@@ -441,6 +451,7 @@ async function onDeleteQuote() {
         <Column header="Actions" style="width: 190px">
           <template #body="{ data: quote }">
             <div class="flex items-center gap-1">
+              <Button icon="pi pi-eye" aria-label="View rewrite contract snapshots" text rounded size="small" @click="openRewriteDetail(quote)" />
               <template v-if="quote.status === 'quote'">
                 <Button
                   icon="pi pi-pencil"

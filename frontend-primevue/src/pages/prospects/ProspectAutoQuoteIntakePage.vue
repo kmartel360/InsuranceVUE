@@ -349,6 +349,138 @@
                 />
               </div>
             </div>
+
+            <section
+              v-if="person.mode !== 'unresolved'"
+              class="mt-4 border-t border-surface-200 pt-4"
+            >
+              <h4 class="m-0 text-sm font-semibold text-surface-900">Member contact details</h4>
+              <p v-if="person.isNamedInsured" class="mt-1 text-sm text-surface-700">
+                Applicant details from the PDF are assigned only to the named insured. Review or
+                correct them before saving.
+              </p>
+              <template v-if="person.mode === 'existing' && person.selectedMember">
+                <p class="mb-1 text-sm font-semibold text-surface-900">Currently on file</p>
+                <ul class="mt-1 pl-5 text-sm text-surface-700">
+                  <li v-for="phone in person.selectedMember.phones" :key="phone.number">
+                    {{ phone.type }}: {{ phone.number }}
+                  </li>
+                  <li v-for="email in person.selectedMember.emails" :key="email.email">
+                    {{ email.type }}: {{ email.email }}
+                  </li>
+                  <li v-for="(address, index) in person.selectedMember.addresses" :key="index">
+                    {{ formatAddress(address) }}
+                  </li>
+                </ul>
+                <p v-if="!hasContacts(person.selectedMember)" class="text-sm text-surface-700">
+                  No contact details on file.
+                </p>
+                <div class="my-3 flex items-center gap-2">
+                  <Checkbox
+                    v-model="person.mergeContacts"
+                    binary
+                    :input-id="`${person.key}-merge-contacts`"
+                    :disabled="
+                      person.contactConflict ||
+                      person.reloadingProfile ||
+                      !person.selectedMember.version
+                    "
+                  />
+                  <label :for="`${person.key}-merge-contacts`" class="text-sm text-surface-700">
+                    Add the reviewed contact details to this existing Member when saving
+                  </label>
+                </div>
+                <p class="text-sm text-surface-700">
+                  Existing values and primary selections will be kept. Duplicates are skipped. This
+                  is a shared profile used by all linked accounts.
+                </p>
+                <Message
+                  v-if="person.contactConflict"
+                  severity="warn"
+                  :closable="false"
+                  class="mb-3"
+                >
+                  The Member changed. Reload their profile, review it and opt in again. Your
+                  imported contact edits have been kept; nothing was saved.
+                </Message>
+                <Button
+                  label="Reload Member profile"
+                  icon="pi pi-refresh"
+                  severity="secondary"
+                  text
+                  :loading="person.reloadingProfile"
+                  :disabled="saving"
+                  @click="reloadMemberProfile(person)"
+                />
+                <p v-if="person.profileError" class="text-sm text-red-700" role="alert">
+                  {{ person.profileError }}
+                </p>
+                <div
+                  v-if="!person.mergeContacts && hasContacts(person)"
+                  class="text-sm text-surface-700"
+                >
+                  <p class="mb-1 font-semibold">
+                    Available from the PDF / draft (not selected for merge)
+                  </p>
+                  <ul class="mt-1 pl-5">
+                    <li v-for="phone in person.phones" :key="phone.number">{{ phone.number }}</li>
+                    <li v-for="email in person.emails" :key="email.email">{{ email.email }}</li>
+                    <li v-for="(address, index) in person.addresses" :key="index">
+                      {{ formatAddress(address) }}
+                    </li>
+                  </ul>
+                </div>
+              </template>
+              <div v-if="person.mode === 'new' || person.mergeContacts" class="mt-3 space-y-4">
+                <PhoneEmailEditor v-model:phones="person.phones" v-model:emails="person.emails" />
+                <div>
+                  <div class="flex items-center justify-between gap-2">
+                    <h5 class="m-0 text-sm font-semibold text-surface-900">Mailing addresses</h5>
+                    <Button
+                      label="Add address"
+                      icon="pi pi-plus"
+                      text
+                      size="small"
+                      @click="addAddress(person)"
+                    />
+                  </div>
+                  <p v-if="!person.addresses.length" class="text-sm text-surface-700">
+                    No address imported. Add one if available.
+                  </p>
+                  <div
+                    v-for="(address, index) in person.addresses"
+                    :key="index"
+                    class="mt-3 grid gap-3 sm:grid-cols-2"
+                  >
+                    <div
+                      v-for="field in addressFields"
+                      :key="field.key"
+                      class="flex flex-col gap-1"
+                    >
+                      <label
+                        :for="`${person.key}-address-${index}-${field.key}`"
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                      >
+                        {{ field.label }}
+                      </label>
+                      <InputText
+                        :id="`${person.key}-address-${index}-${field.key}`"
+                        v-model="address[field.key]"
+                        class="w-full"
+                      />
+                    </div>
+                    <Button
+                      label="Remove address"
+                      icon="pi pi-trash"
+                      severity="danger"
+                      text
+                      size="small"
+                      @click="person.addresses.splice(index, 1)"
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
           </article>
         </div>
       </section>
@@ -481,11 +613,16 @@ import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
 import Tag from "primevue/tag";
+import Checkbox from "primevue/checkbox";
+import PhoneEmailEditor from "@/components/ui/PhoneEmailEditor.vue";
 import { autoApi, type AppliedQuoteResult } from "@/services/autoPolicyApi";
 import {
   accountsApi,
   type AccountSearchResult,
   type MemberSearchResult,
+  type AddressEntry,
+  type EmailEntry,
+  type PhoneEntry,
 } from "@/services/accountsApi";
 import { membersApi } from "@/services/membersApi";
 import { prospectsApi } from "@/services/prospectsApi";
@@ -505,6 +642,13 @@ interface PersonResolution {
   searching: boolean;
   searchDone: boolean;
   searchError: string;
+  phones: PhoneEntry[];
+  emails: EmailEntry[];
+  addresses: AddressEntry[];
+  mergeContacts: boolean;
+  contactConflict: boolean;
+  reloadingProfile: boolean;
+  profileError: string;
 }
 
 const router = useRouter();
@@ -539,6 +683,15 @@ const canSave = computed(() => {
   if (
     people.value.some(
       (person) => person.mode === "new" && !person.firstName.trim() && !person.lastName.trim(),
+    )
+  )
+    return false;
+  if (
+    people.value.some(
+      (person) =>
+        person.reloadingProfile ||
+        person.contactConflict ||
+        (person.mergeContacts && !person.selectedMember?.version),
     )
   )
     return false;
@@ -603,12 +756,22 @@ function makePerson(
     searching: false,
     searchDone: false,
     searchError: "",
+    phones: [],
+    emails: [],
+    addresses: [],
+    mergeContacts: false,
+    contactConflict: false,
+    reloadingProfile: false,
+    profileError: "",
   };
 }
 
 function buildPeople(quote: AppliedQuoteResult): PersonResolution[] {
   const insuredParts = personFromName(quote.insured_name);
   const named = makePerson("person_0", insuredParts.firstName, insuredParts.lastName, null, true);
+  named.phones = (quote.applicant_contact?.phones ?? []).map((entry) => ({ ...entry }));
+  named.emails = (quote.applicant_contact?.emails ?? []).map((entry) => ({ ...entry }));
+  named.addresses = (quote.applicant_contact?.addresses ?? []).map((entry) => ({ ...entry }));
   const resolvedPeople = [named];
 
   quote.drivers.forEach((driver, driverIndex) => {
@@ -752,6 +915,9 @@ function selectMember(person: PersonResolution, member: MemberSearchResult) {
   person.selectedMember = member;
   person.matches = [];
   person.searchError = "";
+  person.mergeContacts = false;
+  person.contactConflict = false;
+  person.profileError = "";
 }
 
 function startNewMember(person: PersonResolution) {
@@ -759,6 +925,9 @@ function startNewMember(person: PersonResolution) {
   person.selectedMember = null;
   person.matches = [];
   person.searchError = "";
+  person.mergeContacts = false;
+  person.contactConflict = false;
+  person.profileError = "";
 }
 
 function resetPerson(person: PersonResolution) {
@@ -767,6 +936,61 @@ function resetPerson(person: PersonResolution) {
   person.matches = [];
   person.searchDone = false;
   person.searchError = "";
+  person.mergeContacts = false;
+  person.contactConflict = false;
+  person.profileError = "";
+}
+
+const addressFields = [
+  { key: "address1", label: "Address line 1" },
+  { key: "address2", label: "Address line 2" },
+  { key: "city", label: "City" },
+  { key: "province", label: "Province" },
+  { key: "postal_code", label: "Postal code" },
+] as const;
+
+function hasContacts(value: {
+  phones?: PhoneEntry[] | null;
+  emails?: EmailEntry[] | null;
+  addresses?: AddressEntry[] | null;
+}): boolean {
+  return !!(value.phones?.length || value.emails?.length || value.addresses?.length);
+}
+
+function formatAddress(address: AddressEntry): string {
+  return [address.address1, address.address2, address.city, address.province, address.postal_code]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function addAddress(person: PersonResolution) {
+  person.addresses.push({
+    type: "mailing",
+    is_primary: !person.addresses.length,
+    address1: "",
+    address2: null,
+    city: "",
+    province: "",
+    postal_code: "",
+  });
+}
+
+async function reloadMemberProfile(person: PersonResolution) {
+  const memberId = person.selectedMember?.id;
+  if (memberId == null) return;
+  person.mergeContacts = false;
+  person.reloadingProfile = true;
+  person.profileError = "";
+  try {
+    const member = await membersApi.get(memberId);
+    if (person.selectedMember?.id !== memberId) return;
+    person.selectedMember = member;
+    person.contactConflict = false;
+  } catch (error) {
+    person.profileError = errorText(error, "The Member profile could not be reloaded. Try again.");
+  } finally {
+    person.reloadingProfile = false;
+  }
 }
 
 function memberDisplayName(member: MemberSearchResult): string {
@@ -850,6 +1074,15 @@ async function saveIntake() {
               key: person.key,
               member_id: person.selectedMember!.id,
               relationship: person.relationship,
+              ...(person.mergeContacts
+                ? {
+                    merge_contacts: true,
+                    member_version: person.selectedMember!.version,
+                    phones: person.phones,
+                    emails: person.emails,
+                    addresses: person.addresses,
+                  }
+                : {}),
             }
           : {
               key: person.key,
@@ -857,6 +1090,9 @@ async function saveIntake() {
               last_name: person.lastName.trim(),
               dob: person.dob || null,
               relationship: person.relationship,
+              phones: person.phones,
+              emails: person.emails,
+              addresses: person.addresses,
             },
       ),
       named_insured_key: people.value.find((person) => person.isNamedInsured)?.key ?? "",
@@ -875,6 +1111,14 @@ async function saveIntake() {
     });
     await router.push(`/accounts/${result.customer_code}`);
   } catch (error) {
+    if ((error as { response?: { status?: number } })?.response?.status === 409) {
+      for (const person of people.value) {
+        if (person.mode === "existing" && person.mergeContacts) {
+          person.contactConflict = true;
+          person.mergeContacts = false;
+        }
+      }
+    }
     errorMessage.value = errorText(
       error,
       "The prospect and quote could not be saved. No records were created.",

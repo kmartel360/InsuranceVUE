@@ -712,6 +712,7 @@ def _extract_prospect_info(pages: List[str]) -> Dict:
         "first_name": None,
         "last_name": None,
         "address": None,
+        "address2": None,
         "city": None,
         "province": None,
         "postal_code": None,
@@ -749,8 +750,21 @@ def _extract_prospect_info(pages: List[str]) -> Dict:
                     break
             break
 
+    # Only the applicant header follows the brokerage's Phone/Fax row.
+    # Scanning the whole page can mistake broker/insurer contact data for theirs.
+    fax_i = next(
+        (i for i, line in enumerate(lines) if re.search(r"Fax\s*:", line, re.IGNORECASE)),
+        None,
+    )
+    contact_lines = []
+    if fax_i is not None:
+        for line in lines[fax_i + 1:]:
+            if re.search(r"(?:Policy|Applicant|Co.Applicant)\s+Information", line, re.IGNORECASE):
+                break
+            contact_lines.append(line)
+
     # ── Phones: lines matching "Home/Cell/Mobile/Work: number" ───────────────
-    for line in lines:
+    for line in contact_lines:
         # Brokerage "Phone:" lines have "Fax:" on the same line — skip them
         if re.search(r"Fax\s*:", line, re.IGNORECASE):
             continue
@@ -774,7 +788,7 @@ def _extract_prospect_info(pages: List[str]) -> Dict:
                 info["phones"].append({"type": phone_type, "number": formatted})
 
     # ── Email ─────────────────────────────────────────────────────────────────
-    for line in lines:
+    for line in contact_lines:
         m = re.search(r"\b[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}\b", line)
         if m:
             info["emails"].append({"type": "home", "email": m.group()})
@@ -783,7 +797,7 @@ def _extract_prospect_info(pages: List[str]) -> Dict:
     # Identify the index ranges of applicant phone and email lines
     phone_idx = None
     email_idx = None
-    for i, line in enumerate(lines):
+    for i, line in enumerate(contact_lines):
         if re.search(r"Fax\s*:", line, re.IGNORECASE):
             continue
         if re.match(r"^(Home|Cell|Mobile|Work|Business)\s*:?", line, re.IGNORECASE):
@@ -794,7 +808,7 @@ def _extract_prospect_info(pages: List[str]) -> Dict:
             break
 
     if phone_idx is not None and email_idx is not None and phone_idx < email_idx:
-        addr_lines = lines[phone_idx + 1 : email_idx]
+        addr_lines = contact_lines[phone_idx + 1 : email_idx]
         for addr_line in addr_lines:
             if re.match(r"^\d+\s+.{4,}", addr_line) and not info["address"]:
                 info["address"] = addr_line.strip()
@@ -839,6 +853,15 @@ def _extract_prospect_info(pages: List[str]) -> Dict:
                         info["province"] = cm.group(2).upper()
                         pc = re.sub(r"\s+", "", cm.group(3).upper())
                         info["postal_code"] = f"{pc[:3]} {pc[3:]}" if len(pc) == 6 else pc
+
+    if info["address"]:
+        address_index = next(
+            (i for i, line in enumerate(contact_lines) if line == info["address"]), None,
+        )
+        if address_index is not None and address_index + 1 < len(contact_lines):
+            candidate = contact_lines[address_index + 1]
+            if re.match(r"^(?:Unit|Suite|Apt\.?|Apartment|#)\s*\S+", candidate, re.IGNORECASE):
+                info["address2"] = candidate
 
     return info
 

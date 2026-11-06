@@ -1,4 +1,5 @@
 import { api } from "@/services/api";
+import type { AddressEntry, EmailEntry, PhoneEntry } from "@/services/accountsApi";
 import { validateDriverAssignments } from "./autoDriverAssignments";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -922,6 +923,11 @@ export interface AppliedQuoteResult {
   premium?: number | null;
   expiry_date?: string | null;
   warnings?: string[];
+  applicant_contact?: {
+    phones: PhoneEntry[];
+    emails: EmailEntry[];
+    addresses: AddressEntry[];
+  };
 }
 
 async function parseQuote(file: File): Promise<AppliedQuoteResult> {

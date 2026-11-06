@@ -3,6 +3,7 @@ import { useAuthStore } from "@/stores/auth";
 import commercialAppRoutes from "@/modules/commercial-app/router";
 import documentTemplatesRoutes from "@/modules/document-templates/router";
 import autoPolicyRoutes from "@/modules/auto-policy/router";
+import policyRewriteRoutes from "@/modules/policy-rewrite/router";
 import homePolicyRoutes from "@/modules/home-policy/router";
 import commercialCoverageV2Routes from "@/modules/commercial-coverage-v2/router";
 
@@ -207,6 +208,7 @@ const router = createRouter({
         ...documentTemplatesRoutes,
         ...commercialAppRoutes,
         ...autoPolicyRoutes,
+        ...policyRewriteRoutes,
         ...homePolicyRoutes,
         ...commercialCoverageV2Routes,
         {

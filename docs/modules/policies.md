@@ -70,6 +70,12 @@ Junction between a policy and its named insureds (members with role `named_insur
 
 ## Policy Rewrite Pilot Rollout
 
+**Ownership boundary:** legacy Auto and the rewrite now have separate
+implementations. See [Auto rewrite isolation and legacy impact review](policy_rewrite_isolation.md)
+for file ownership, shared-service boundaries, and the required impact log for
+future legacy changes. Prospect intake and standard legacy quote entry points
+are not being rerouted.
+
 ### Auto Editor Layout
 
 Legacy **Edit Assets** and **Make a Change** combine the former Vehicles and
@@ -110,8 +116,8 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   Next/Previous navigation; saving is available from every tab. Saving returns
   to the account Quotes tab; review and issue remain explicit account-tab actions.
   Quote writes use only `policyRewriteApi`, never legacy Auto create/bind APIs.
-- Vehicle and driver tabs reuse the same `VehicleCard` and `DriverCard` as Edit
-  Assets / Make a Change, including collapsible cards, purchase/use/commercial
+- Vehicle and driver tabs use rewrite-owned copies of `VehicleCard` and
+  `DriverCard`, including collapsible cards, purchase/use/commercial
   details, lender lookup, licence information and driving-history tables.
   Driver selection uses the production member finder and read-only driving
   history lookup. Selecting a person outside the account requires explicit
@@ -130,15 +136,15 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   Substitution remains unavailable for a new-business quote.
   Extra Trim, Plate, Class Rating and Liability/Collision Star input rows are
   omitted by user choice; existing/imported values are still preserved.
-- Policy Information uses the actual `PolicyInformationPanel` in controlled
-  draft mode: its Save delegates to the rewrite API, never legacy policy APIs.
+- Policy Information uses `RewritePolicyInformationPanel` in controlled
+  draft mode only: its Save delegates to the rewrite API, never legacy policy APIs.
   Mailing/risk flags and every address override persist in `policy_information`.
   Review resolves account-derived addresses into its immutable snapshot; issue
   uses that reviewed snapshot even if the account address subsequently changes.
   The insurer agreement selector is always explicit; Statement month and Quote
   notes remain available alongside the production policy fields.
-- Coverages reuse the actual production `VehicleCoverageGrid`, not a parallel
-  rewrite-specific editor. Coverage status is binary Active checkboxes.
+- Coverages use `RewriteAutoVehicleCoverageGrid`, an independent copy of the
+  previously integrated production editor. Coverage status is binary Active checkboxes.
   Production initialization applies: mandatory coverages are included/locked,
   optional coverages unchecked, TPL $2M, DCPD deductible $0, standard Accident
   Benefits, and the same production limits/deductibles and endorsements.
@@ -156,8 +162,10 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   term/quote columns and quote constraint without rewriting historical ledger
   entries, audit data, or reviewed/issued snapshots. Historical migrations and
   the captured schema baseline remain unchanged.
-- Applied PDF import reuses the existing **extraction-only**
-  `POST /auto-policy/parse-quote` endpoint. Choosing a PDF shows a preview;
+- Rewrite Applied PDF import uses its own **extraction-only**
+  `POST /policy-rewrite/auto/parse-quote` endpoint and copied parser services.
+  Legacy and prospect intake retain their existing implementations.
+  Choosing a PDF shows a preview;
   applying it replaces draft vehicles (when extracted), drivers, named-insured selection, premium,
   and the effective date when extracted. Nothing is saved by parsing/applying.
   Missing coverages receive production defaults. Optional waived coverages
@@ -180,6 +188,27 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   Auto tables.
 - Frontend routes: `/accounts/:customerCode/policy-rewrite/auto-quotes/new`
   and `/accounts/:customerCode/policy-rewrite/auto-quotes/:quoteId/edit`.
+  The read-only contract route is
+  `/accounts/:customerCode/policy-rewrite/auto-quotes/:quoteId`.
+- The account Quotes tab's rewrite policy number and View action open stored
+  contract revisions. Successful review or issue opens this same detail page.
+  Issue remains an explicit account-tab action; viewing never reviews, issues,
+  links Members or writes legacy records.
+- Contract detail defaults to the issued revision (latest review for an unissued
+  quote). The selector exposes every saved review/issue with its quote version,
+  timestamp and operator ID. Old reviews are explicitly labelled, including when
+  a newer quote version requires review. Insurer, named insureds, addresses,
+  drivers, assignments, history, vehicles, coverage selections and commission
+  basis come exclusively from the selected snapshot. No live profile/catalogue
+  normalization is applied. Missing historic resolved addresses are reported,
+  not reconstructed from the current Account. Business kilometres null displays
+  as zero; unknown coverage and premium remain distinct from declined and $0.
+- The issued NBS transaction is displayed separately from the contract revision.
+  Pending commission amounts remain unknown until a statement month is recorded;
+  confirmed zero commissions are valid. Issued is a recorded state, not an
+  assertion that a future-dated term is already in force. Missing issued snapshots
+  or transactions produce explicit errors. Reads work independently of account
+  enrollment and the global new-quote switch, subject to normal Account scope.
 - Rewrite Auto quote create/edit/review/issue requests are account-scoped and
   version-checked. New quotes require an explicit eligible insurer NBS
   agreement plus exactly one applicable NBS brokerage/branch agreement and
@@ -200,8 +229,10 @@ existing policy terms.
 
 This section records the agreed catalogue design. Quote-editor integration is
 described below; issued/change editors and PDF parsers retain their earlier behavior.
-The first scope is Ontario personal/private-passenger Auto, shared by production
-and rewrite; commercial products and the carrier coverage matrix are separate.
+The first scope is Ontario personal/private-passenger Auto. Production and
+rewrite began from the same definitions, but now own independent implementations
+under the isolation boundary above. Commercial products and the carrier coverage
+matrix are separate.
 
 Definitions must distinguish coverage identity, effective-dated requirements,
 verified option presets, broker defaults, quote selections and PDF aliases.
@@ -548,6 +579,7 @@ claims calculator.
 | `GET` | `/accounts/<code>/policy-rewrite/auto-quotes` | List rewrite quotes and issued policies |
 | `POST` | `/accounts/<code>/policy-rewrite/auto-quotes` | Create an enrolled account's Auto quote |
 | `GET` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>` | Read one rewrite quote |
+| `GET` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>/revisions` | Read immutable review/issue snapshots and the separate issued NBS transaction |
 | `PUT` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>` | Update an unissued quote with its version |
 | `POST` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>/review` | Validate and snapshot the current contract version |
 | `POST` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>/issue` | Issue the reviewed quote and create its NBS transaction |

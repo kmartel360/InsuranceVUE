@@ -12,33 +12,33 @@ import TabPanel from "primevue/tabpanel";
 import TabPanels from "primevue/tabpanels";
 import Tabs from "primevue/tabs";
 import Textarea from "primevue/textarea";
-import VehicleCard from "@/modules/auto-policy/components/VehicleCard.vue";
-import DriverCard from "@/modules/auto-policy/components/DriverCard.vue";
-import VehicleCoverageGrid from "@/modules/auto-policy/components/VehicleCoverageGrid.vue";
-import AutoQuoteImportPreview from "@/modules/auto-policy/components/AutoQuoteImportPreview.vue";
-import type { AutoQuoteImportMode } from "@/services/autoQuoteImport";
-import PolicyInformationPanel from "./PolicyInformationPanel.vue";
+import VehicleCard from "@/modules/policy-rewrite/components/RewriteAutoVehicleCard.vue";
+import DriverCard from "@/modules/policy-rewrite/components/RewriteAutoDriverCard.vue";
+import VehicleCoverageGrid from "@/modules/policy-rewrite/components/RewriteAutoVehicleCoverageGrid.vue";
+import AutoQuoteImportPreview from "@/modules/policy-rewrite/components/RewriteAutoQuoteImportPreview.vue";
+import type { AutoQuoteImportMode } from "@/modules/policy-rewrite/services/autoEditor";
+import PolicyInformationPanel from "@/modules/policy-rewrite/components/RewritePolicyInformationPanel.vue";
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
-import { validateDriverAssignments } from "@/services/autoDriverAssignments";
+import { validateDriverAssignments } from "@/modules/policy-rewrite/services/autoDriverAssignments";
 import {
-  autoApi,
   newDriver,
   newVehicle,
   type AutoVehicle,
   type AutoDriver,
   type AutoVehicleCoverage,
   type AppliedQuoteResult,
-} from "@/services/autoPolicyApi";
+} from "@/modules/policy-rewrite/services/autoEditor";
+import { autoReferenceApi } from "@/modules/policy-rewrite/services/autoReferenceApi";
 import {
   accountsApi,
   type Account,
   type AccountMember,
   type MemberSearchResult,
-  type PolicyInformationDraft,
 } from "@/services/accountsApi";
 import { membersApi } from "@/services/membersApi";
 import {
   policyRewriteApi,
+  type RewritePolicyInformationDraft,
   type PolicyRewriteAgreementOption,
   type PolicyRewriteQuote,
   type PolicyRewriteQuoteInput,
@@ -58,12 +58,12 @@ import {
 import {
   autoCoverageCatalogueApi,
   type AutoCoverageCatalogue,
-} from "@/services/autoCoverageCatalogueApi";
+} from "@/modules/policy-rewrite/services/autoCoverageCatalogueApi";
 import {
   newCatalogueCoverages,
   catalogueCoverageErrors,
   applyOwnershipCoverageRequirements,
-} from "@/services/autoCoverageCompatibility";
+} from "@/modules/policy-rewrite/services/autoCoverageCompatibility";
 
 const props = defineProps<{
   customerCode: string;
@@ -259,7 +259,7 @@ function buildInitialForm(): AutoQuoteForm {
 }
 
 const form = reactive<AutoQuoteForm>(buildInitialForm());
-const policyInformationDraft = computed<PolicyInformationDraft>({
+const policyInformationDraft = computed<RewritePolicyInformationDraft>({
   get: () => ({
     ...information.value,
     policy_number: form.policyNumber,
@@ -1011,7 +1011,7 @@ async function selectDriverMember(member: MemberSearchResult, index?: number) {
     date_of_birth: member.dob ?? null,
   };
   try {
-    const result = await autoApi.getLatestDriverForMember(member.id);
+    const result = await autoReferenceApi.getLatestDriverForMember(member.id);
     const prepared = historyDriver(base, original);
     if (result.candidates?.length) {
       candidateDrivers.value = result.candidates;
@@ -1298,15 +1298,18 @@ async function persistQuote() {
 }
 
 watch(busy, (value) => emit("busy", value));
+let initialized = false;
 onMounted(() => {
   resetForm();
+  initialized = true;
   void loadOptions();
 });
 watch(
   () => dateToIso(form.startDate),
   () => {
-    if (!importing.value) void loadOptions();
+    if (initialized && !importing.value) void loadOptions();
   },
+  { flush: "sync" },
 );
 watch(agreementId, () => {
   if (selectedAgreement.value) companyId.value = selectedAgreement.value.insurance_company_id;
@@ -1481,10 +1484,8 @@ watch(agreementId, () => {
           <TabPanel value="policy-information" class="pt-4">
             <PolicyInformationPanel
               v-model="policyInformationDraft"
-              :policy="null"
               :account="account ?? null"
               :members="localMembers"
-              :line-of-business-id="selectedAgreement?.line_of_business_id ?? null"
               :company-choices="companyChoices"
               @save-draft="save"
             >

@@ -1,12 +1,206 @@
 from datetime import date
 from decimal import Decimal
+from contextlib import nullcontext
+import io
+import json
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from marshmallow import ValidationError
 
 import models
-from app.api.schemas import RewriteAutoDriverInputSchema
-from tests.factories import make_account, make_branch, make_member
+from app.api.policy_rewrite_schemas import RewriteAutoDriverInputSchema
+from tests.factories import make_account, make_auto_policy, make_branch, make_member
+
+
+def test_rewrite_schemas_do_not_inherit_legacy_driver_validation():
+    from app.api.schemas import AutoDriverDetailsSchema, RewriteAutoDriverInputSchema as compatibility_schema
+    from app.api.policy_rewrite_schemas import RewriteAutoDriverDetailsSchema
+
+    assert compatibility_schema is RewriteAutoDriverInputSchema
+    assert not issubclass(RewriteAutoDriverInputSchema, AutoDriverDetailsSchema)
+    assert issubclass(RewriteAutoDriverInputSchema, RewriteAutoDriverDetailsSchema)
+    loaded = RewriteAutoDriverInputSchema().load({
+        "member_id": 1,
+        "suspensions": [{"date": "2025-01-01", "reinstate_date": "2025-02-01"}],
+        "vehicle_assignments": [{"vehicle_key": "one", "role": "excluded"}],
+    })
+    assert loaded["suspensions"][0]["date"] == date(2025, 1, 1)
+    with pytest.raises(ValidationError):
+        RewriteAutoDriverInputSchema().load({
+            "member_id": 1,
+            "suspensions": [{"date": "2025-02-01", "reinstate_date": "2025-01-01"}],
+        })
+
+
+def test_rewrite_owned_preview_preserves_rated_carrier_and_optional_coverage_rules(monkeypatch):
+    from app.services.policy.rewrite_auto import quote_preview
+
+    pages = [
+        "Vehicle 1 of 1 | Private Passenger - 2020 HONDA CIVIC (123)\n"
+        "Private Passenger 1HGCM82633A004352\nCoverages\nBodily Injury (2,000,000)\n",
+        "Test Carrier\nQ1 | New Business | Effective Date: 11/05/2026\n"
+        "Vehicles TOTALS\nPrivate Passenger - 2020 HONDA CIVIC (123) $1,200\n"
+        "Total Premium $1,200.00\nBodily Injury 2 M 50 50\n"
+        "Direct Compensation 0 20 20\nAccident Benefits 30 30\n"
+        "Uninsured Automobile 1 1\n#44 Family Protection 2 M 5 5\n"
+        "1 of 1 | 2020 HONDA CIVIC (123)\n",
+    ]
+    monkeypatch.setattr(quote_preview.pdfplumber, "open", lambda _: nullcontext(
+        SimpleNamespace(pages=[SimpleNamespace(extract_words=lambda: []) for _ in pages])
+    ))
+    result = quote_preview.build_auto_quote_preview({
+        "vehicles": [{}], "drivers": [], "prospect_info": {},
+        "metadata": {"pages_text": pages},
+    }, "unused.pdf")
+    assert result["carrier"] == "Test Carrier"
+    assert result["premium"] == 1200
+    assert result["effective_date"] == "2026-11-05"
+    coverages = {row["coverage_code"]: row for row in result["vehicles"][0]["coverages"]}
+    assert coverages["collision"]["is_waived"] is True
+    assert coverages["opcf_5a"]["is_waived"] is True
+    assert coverages["opcf_43"]["is_waived"] is True
+    assert coverages["opcf_44"]["limit_amount"] == 2000000
+    benefits = json.loads(coverages["accident_benefits"]["notes"])
+    assert benefits["dependant_care"] == "none"
+    assert benefits["housekeeping"] == "none"
+    assert benefits["med_rehab_upgrade"] == "none"
+
+
+def test_rewrite_reference_services_are_independent():
+    import ast
+    import app.api.policy_rewrite_schemas as schemas
+    from app.services.policy import rewrite_auto
+
+    files = [
+        Path(schemas.__file__),
+        Path(schemas.__file__).with_name("policy_rewrite.py"),
+        *Path(rewrite_auto.__file__).parent.glob("*.py"),
+    ]
+    for path in files:
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.ImportFrom):
+                assert not (node.module or "").startswith((
+                    "app.services.auto_policy", "app.services.applied_systems_auto_extractor",
+                    "app.api.auto_policy", "app.api.schemas",
+                )), path
+
+
+def test_rewrite_reference_endpoints_use_owned_services_and_do_not_create_records(
+    app, db, admin_headers, monkeypatch
+):
+    from app.services.auto_policy import quote_preview as legacy_preview
+    from app.services.policy.rewrite_auto import quote_preview, coverage_catalogue
+    from app.services.auto_policy.coverage_catalogue import get_coverage_catalogue as legacy_catalogue
+
+    assert quote_preview.parse_auto_quote_preview is not legacy_preview.parse_auto_quote_preview
+    assert coverage_catalogue.get_coverage_catalogue is not legacy_catalogue
+    client = app.test_client()
+    parsed = {"schema_version": 2, "vehicles": [], "drivers": [], "carrier": "Test"}
+    captured_paths = []
+
+    def parse(path):
+        captured_paths.append(path)
+        assert Path(path).read_bytes() == b"test pdf"
+        return parsed
+
+    monkeypatch.setattr(quote_preview, "parse_auto_quote_preview", parse)
+    counts = tuple(model.query.count() for model in (
+        models.PolicyRewriteQuote, models.PolicyTerm, models.AutoPolicy,
+    ))
+    response = client.post(
+        "/api/policy-rewrite/auto/parse-quote",
+        data={"file": (io.BytesIO(b"test pdf"), "quote.pdf")},
+        headers=admin_headers,
+    )
+    assert response.status_code == 200
+    assert response.json["data"] == parsed
+    assert captured_paths and not Path(captured_paths[0]).exists()
+    assert counts == tuple(model.query.count() for model in (
+        models.PolicyRewriteQuote, models.PolicyTerm, models.AutoPolicy,
+    ))
+    response = client.get(
+        "/api/policy-rewrite/auto/coverage-catalogue?effective_date=2026-07-01&ownership=leased",
+        headers=admin_headers,
+    )
+    assert response.status_code == 200
+    assert response.json["data"] == coverage_catalogue.get_coverage_catalogue(date(2026, 7, 1), "leased")
+    invalid = client.get(
+        "/api/policy-rewrite/auto/coverage-catalogue?effective_date=2010-01-01",
+        headers=admin_headers,
+    )
+    assert invalid.status_code == 422
+    assert invalid.json["success"] is False
+
+
+def test_rewrite_pdf_error_is_explicit_and_cleans_temporary_file(app, admin_headers, monkeypatch):
+    from app.services.policy.rewrite_auto import quote_preview
+
+    captured_paths = []
+
+    def fail(path):
+        captured_paths.append(path)
+        raise ValueError("No readable Auto quote.")
+
+    monkeypatch.setattr(quote_preview, "parse_auto_quote_preview", fail)
+    response = app.test_client().post(
+        "/api/policy-rewrite/auto/parse-quote",
+        data={"file": (io.BytesIO(b"bad pdf"), "quote.pdf")},
+        headers=admin_headers,
+    )
+    assert response.status_code == 400
+    assert response.json["message"] == "No readable Auto quote."
+    assert captured_paths and not Path(captured_paths[0]).exists()
+
+
+@pytest.mark.parametrize("path", [
+    "/api/policy-rewrite/auto/coverage-catalogue?effective_date=2026-07-01",
+    "/api/policy-rewrite/auto/members/1/driver-history",
+])
+def test_rewrite_reference_reads_require_authentication(app, path):
+    assert app.test_client().get(path).status_code == 401
+
+
+def test_rewrite_member_history_bridge_is_read_only_and_preserves_ambiguity(
+    app, db, admin_headers
+):
+    account = make_account(db)
+    member = make_member(db, account)
+    policy = make_auto_policy(db, client_customer_code=account.customer_code)
+    source = models.AutoDriver(
+        auto_policy_id=policy.id, member_id=member.id,
+        first_name="Jane", last_name="Doe",
+        licence_number="A123", added_date=date(2026, 1, 1),
+        suspensions=[{"date": "2025-01-01", "duration_months": 0}],
+        vehicle_assignments=[],
+    )
+    db.session.add(source)
+    db.session.commit()
+    client = app.test_client()
+    path = f"/api/policy-rewrite/auto/members/{member.id}/driver-history"
+    response = client.get(path, headers=admin_headers)
+    assert response.status_code == 200
+    assert response.json["data"]["licence_number"] == "A123"
+    assert response.json["data"]["suspensions"] == source.suspensions
+    assert response.json["data"]["vehicle_assignments"] == []
+    assert client.get(path + "?exclude_id=invalid", headers=admin_headers).status_code == 422
+    assert client.get(path + f"?exclude_id={source.id}", headers=admin_headers).json["data"] is None
+
+    other = models.AutoDriver(
+        auto_policy_id=policy.id, member_id=member.id,
+        first_name="Jane", last_name="Doe",
+        licence_number="B456", added_date=date(2026, 1, 1),
+    )
+    db.session.add(other)
+    db.session.commit()
+    response = client.get(path, headers=admin_headers)
+    assert response.json["data"] is None
+    assert {row["licence_number"] for row in response.json["candidates"]} == {"A123", "B456"}
+    db.session.refresh(source)
+    assert source.licence_number == "A123"
+    assert models.AutoDriver.query.count() == 2
+    assert models.PolicyRewriteQuote.query.count() == 0
 
 
 def _rewrite_auto_setup(db, make_user, *, enrolled=True):
@@ -237,6 +431,119 @@ def test_new_rewrite_quotes_are_gated_by_enrollment_and_global_switch(
     )
     assert response.status_code == 409
     assert models.PolicyRewriteQuote.query.count() == 0
+
+
+@pytest.mark.parametrize("statement_month", [None, "2026-12"])
+def test_rewrite_quote_review_issue_view_uses_immutable_snapshots(
+    app, db, make_user, admin_headers, statement_month,
+):
+    account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
+    account.address1 = "10 Reviewed Street"
+    db.session.commit()
+    client = app.test_client()
+    base = f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes"
+    created = client.post(base, json=_quote_payload(
+        member, company, lob, agreement, statement_month=statement_month,
+    ), headers=admin_headers)
+    assert created.status_code == 201
+    quote = created.json["data"]
+    path = f"{base}/{quote['id']}"
+    empty = client.get(f"{path}/revisions", headers=admin_headers)
+    assert empty.status_code == 200
+    assert empty.json["data"]["revisions"] == []
+
+    version = quote["version"]
+    assert client.post(f"{path}/review", json={"version": version}, headers=admin_headers).status_code == 200
+    reviewed = client.get(f"{path}/revisions", headers=admin_headers).json["data"]
+    assert len(reviewed["revisions"]) == 1
+    frozen = reviewed["revisions"][0]["contract_snapshot"]
+    assert frozen["resolved_addresses"]["mailing"]["address1"] == "10 Reviewed Street"
+
+    account.address1 = "99 Current Street"
+    member.first_name = "Current profile"
+    company.name = "Current insurer name"
+    db.session.commit()
+    issued = client.post(f"{path}/issue", json={"version": version}, headers=admin_headers)
+    assert issued.status_code == 200, issued.json
+    account.policy_rewrite_enabled = False
+    setting = models.SystemSettings.query.filter_by(key="policy_rewrite.enabled").one()
+    setting.set_typed_value(False)
+    db.session.commit()
+
+    audits_before = models.AuditLog.query.filter_by(entity_type="policy_rewrite_quote").count()
+    result = client.get(f"{path}/revisions", headers=admin_headers)
+    assert result.status_code == 200
+    detail = result.json["data"]
+    assert detail["status"] == "issued"
+    assert detail["issued_at"]
+    assert detail["version"] == issued.json["data"]["version"]
+    assert [row["revision_type"] for row in detail["revisions"]] == ["issue", "review"]
+    assert all(row["quote_version"] == version for row in detail["revisions"])
+    assert all(row["contract_snapshot"] == frozen for row in detail["revisions"])
+    assert all(row["created_by_user_id"] is not None for row in detail["revisions"])
+    transaction = detail["transaction"]
+    assert transaction["premium"] == 0
+    assert transaction["status"] == ("confirmed" if statement_month else "pending")
+    assert transaction["gross_commission"] == (0 if statement_month else None)
+    assert models.PolicyTerm.query.count() == models.AutoPolicy.query.count() == 0
+    assert models.AuditLog.query.filter_by(entity_type="policy_rewrite_quote").count() == audits_before
+
+
+def test_rewrite_revision_reads_are_scoped_and_do_not_create_a_review(
+    app, db, make_user, admin_headers, auth_headers, test_user,
+):
+    account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
+    client = app.test_client()
+    base = f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes"
+    quote = client.post(
+        base, json=_quote_payload(member, company, lob, agreement), headers=admin_headers,
+    ).json["data"]
+    path = f"{base}/{quote['id']}/revisions"
+    assert client.get(path).status_code == 401
+    # The ordinary fixture user has global visibility; remove it for a scope check.
+    test_user.can_view_all_clients = False
+    db.session.commit()
+    assert client.get(path, headers=auth_headers).status_code == 404
+    other = make_account(db)
+    assert client.get(
+        f"/api/accounts/{other.customer_code}/policy-rewrite/auto-quotes/{quote['id']}/revisions",
+        headers=admin_headers,
+    ).status_code == 404
+    assert client.get(f"{base}/999999/revisions", headers=admin_headers).status_code == 404
+    assert models.PolicyRewriteRevision.query.count() == 0
+
+
+def test_rewrite_revision_history_keeps_old_reviews_and_unknown_premium(
+    app, db, make_user, admin_headers,
+):
+    account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
+    client = app.test_client()
+    base = f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes"
+    payload = _quote_payload(member, company, lob, agreement, premium=None)
+    created = client.post(base, json=payload, headers=admin_headers).json["data"]
+    path = f"{base}/{created['id']}"
+    assert client.post(
+        f"{path}/review", json={"version": created["version"]}, headers=admin_headers,
+    ).status_code == 200
+    updated = client.put(
+        path, json={**payload, "version": created["version"], "premium": "1500.00"},
+        headers=admin_headers,
+    ).json["data"]
+    stale = client.get(f"{path}/revisions", headers=admin_headers).json["data"]
+    assert stale["version"] == updated["version"]
+    assert stale["revisions"][0]["quote_version"] == created["version"]
+    assert stale["revisions"][0]["contract_snapshot"]["premium"] is None
+    assert client.post(
+        f"{path}/review", json={"version": updated["version"]}, headers=admin_headers,
+    ).status_code == 200
+    history = client.get(f"{path}/revisions", headers=admin_headers).json["data"]
+    assert [row["quote_version"] for row in history["revisions"]] == [
+        updated["version"], created["version"],
+    ]
+    assert [row["contract_snapshot"]["premium"] for row in history["revisions"]] == [
+        "1500.00", None,
+    ]
+    assert history["transaction"] is None
 
 
 def test_rewrite_auto_quote_review_and_issue_are_isolated_and_pending_without_statement_month(

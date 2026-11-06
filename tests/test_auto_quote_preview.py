@@ -15,6 +15,78 @@ from app.api.schemas import (
     RewriteAutoClaimInputSchema,
     RewriteAutoVehicleInputSchema,
 )
+from app.services.applied_systems_auto_extractor import _extract_prospect_info
+
+
+APPLICANT_HEADER = """Example Brokerage
+99 Broker Road
+Toronto, ON M1M 1M1
+broker@example.test
+Phone: (416)555-0100 Fax: (416)555-0199
+Home: (416)555-0123
+Cell: (647)555-0124
+12 Applicant Street
+Unit 4
+Ottawa, ON K1A 0B1
+applicant@example.test
+Policy Information
+Work: (416)555-0198
+service@insurer.example
+Applicant Information
+Jordan Lee
+Salutation First Name Last Name
+"""
+
+
+def test_applicant_contacts_exclude_broker_and_policy_service_details():
+    info = _extract_prospect_info([APPLICANT_HEADER])
+    assert info["phones"] == [
+        {"type": "home", "number": "(416)555-0123"},
+        {"type": "cell", "number": "(647)555-0124"},
+    ]
+    assert info["emails"] == [{"type": "home", "email": "applicant@example.test"}]
+    assert info["address"] == "12 Applicant Street"
+    assert info["address2"] == "Unit 4"
+    assert info["city"] == "Ottawa"
+    assert info["postal_code"] == "K1A 0B1"
+
+
+def test_applicant_without_phone_or_email_still_has_address():
+    text = APPLICANT_HEADER.replace("Home: (416)555-0123\n", "").replace(
+        "Cell: (647)555-0124\n", ""
+    ).replace("applicant@example.test\n", "")
+    info = _extract_prospect_info([text])
+    assert info["phones"] == info["emails"] == []
+    assert info["address"] == "12 Applicant Street"
+    assert info["city"] == "Ottawa"
+
+
+def test_applicant_contact_preview_uses_member_contact_shape(monkeypatch):
+    class PDF:
+        def __enter__(self):
+            self.pages = []
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+    monkeypatch.setattr(quote_preview.pdfplumber, "open", lambda _: PDF())
+    info = _extract_prospect_info([APPLICANT_HEADER])
+    result = quote_preview.build_auto_quote_preview({
+        "vehicles": [], "drivers": [{
+            "first_name": "Jordan", "last_name": "Lee", "claims": [], "convictions": [], "lapses": [],
+        }],
+        "prospect_info": info, "metadata": {"pages_text": []},
+    }, "unused.pdf")
+    assert result["applicant_contact"] == {
+        "phones": info["phones"], "emails": info["emails"],
+        "addresses": [{
+            "type": "mailing", "is_primary": True,
+            "address1": "12 Applicant Street", "address2": "Unit 4",
+            "city": "Ottawa", "province": "ON", "postal_code": "K1A 0B1",
+        }],
+    }
+    assert "phones" not in result["drivers"][0]
 
 
 ENTERED = """Vehicle 1 of 1 | Private Passenger - 2020 HONDA CIVIC (123)
@@ -302,6 +374,13 @@ def test_local_user_sample_regression_without_committing_private_documents(filen
         pytest.skip("Optional user-provided local PDF is not distributed with the tests.")
     preview = quote_preview.parse_auto_quote_preview(str(path))
     assert preview["schema_version"] == 2
+    contacts = preview["applicant_contact"]
+    assert len(contacts["addresses"]) == 1
+    assert all(contacts["addresses"][0][field] for field in (
+        "address1", "city", "province", "postal_code",
+    ))
+    expected_contact_count = 1 if filename.startswith("dummy") else 0
+    assert len(contacts["phones"]) == len(contacts["emails"]) == expected_contact_count
     assert all(driver["licence_class"] == "G" and driver["licence_province"] == "ON" for driver in preview["drivers"])
     assert preview["insured_name"].split()[0] not in ("Mr", "Mrs", "Ms")
     if filename.startswith("dummy"):

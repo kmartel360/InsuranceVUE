@@ -1,5 +1,5 @@
 import { api } from "@/services/api";
-import type { Policy } from "@/services/accountsApi";
+import type { AddressEntry, EmailEntry, PhoneEntry, Policy } from "@/services/accountsApi";
 import type { AppliedQuoteResult } from "@/services/autoPolicyApi";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -98,6 +98,11 @@ export interface ProspectAutoQuoteMemberCommand {
   last_name?: string;
   dob?: string | null;
   relationship?: string | null;
+  phones?: PhoneEntry[];
+  emails?: EmailEntry[];
+  addresses?: AddressEntry[];
+  merge_contacts?: boolean;
+  member_version?: number;
 }
 
 export interface ProspectAutoQuoteIntakePayload {

@@ -5,13 +5,20 @@ import {
   rewriteCoveragesFromEditor,
   type RewriteAutoCoverage,
 } from "./policyRewriteApi";
-import { COVERAGE_META } from "./autoPolicyApi";
+import { COVERAGE_META } from "@/modules/policy-rewrite/services/autoEditor";
 
-const mocks = vi.hoisted(() => ({ post: vi.fn() }));
-vi.mock("@/services/api", () => ({ api: { post: mocks.post } }));
+const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
+vi.mock("@/services/api", () => ({ api: { post: mocks.post, get: mocks.get } }));
 afterEach(() => vi.resetAllMocks());
 
-it("reuses extraction-only Applied PDF import without creating any policy records", async () => {
+it("reads stored revisions from the account-scoped rewrite endpoint", async () => {
+  const detail = { quote_id: 9, status: "issued", revisions: [] };
+  mocks.get.mockResolvedValue({ data: { success: true, data: detail } });
+  expect(await policyRewriteApi.getAutoRevisions("123456", 9)).toEqual(detail);
+  expect(mocks.get).toHaveBeenCalledWith("/accounts/123456/policy-rewrite/auto-quotes/9/revisions");
+  expect(mocks.post).not.toHaveBeenCalled();
+});
+it("uses rewrite-owned PDF extraction without creating any policy records", async () => {
   const parsed = {
     insured_name: "Jane Doe",
     vehicles: [],
@@ -24,7 +31,7 @@ it("reuses extraction-only Applied PDF import without creating any policy record
   expect(await policyRewriteApi.parseAutoQuotePdf(file)).toEqual(parsed);
   expect(mocks.post).toHaveBeenCalledTimes(1);
   const [path, form, options] = mocks.post.mock.calls[0];
-  expect(path).toBe("/auto-policy/parse-quote");
+  expect(path).toBe("/policy-rewrite/auto/parse-quote");
   expect(form).toBeInstanceOf(FormData);
   expect(form.get("file")).toBe(file);
   expect(options.headers["Content-Type"]).toBe("multipart/form-data");

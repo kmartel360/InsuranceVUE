@@ -1,6 +1,8 @@
 """API for Auto quotes stored in the isolated policy-rewrite workflow."""
 
 import logging
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
@@ -29,8 +31,13 @@ from app.utils.optimistic_locking import (
     version_conflict_response,
 )
 from . import api_bp
-from .schemas import PolicyRewriteAutoQuoteInputSchema, PolicyRewriteAutoQuoteUpdateSchema
-from .utils import account_in_scope
+from .policy_rewrite_schemas import (
+    PolicyRewriteAutoQuoteInputSchema,
+    PolicyRewriteAutoQuoteUpdateSchema,
+    RewriteAutoCoverageCatalogueQuerySchema,
+    RewriteAutoDriverHistoryQuerySchema,
+)
+from .utils import account_in_scope, member_in_scope
 
 
 logger = logging.getLogger(__name__)
@@ -43,6 +50,103 @@ def _error(message, status, *, label="Policy rewrite request failed", details=No
     if details is not None:
         payload["details"] = details
     return jsonify(payload), status
+
+
+@api_bp.route("/policy-rewrite/auto/coverage-catalogue", methods=["GET"])
+def policy_rewrite_auto_coverage_catalogue():
+    if get_current_user() is None:
+        return _error("Authentication required.", 401, label="Unauthorized")
+    try:
+        query = RewriteAutoCoverageCatalogueQuerySchema().load(request.args.to_dict())
+    except ValidationError as exc:
+        return _error(
+            "Invalid coverage catalogue query.", 422,
+            label="Validation failed", details=exc.messages,
+        )
+    from app.services.policy.rewrite_auto.coverage_catalogue import get_coverage_catalogue
+
+    return jsonify({
+        "success": True,
+        "data": get_coverage_catalogue(query["effective_date"], query["ownership"]),
+    })
+
+
+@api_bp.route("/policy-rewrite/auto/parse-quote", methods=["POST"])
+def parse_policy_rewrite_auto_quote():
+    if get_current_user() is None:
+        return _error("Authentication required.", 401, label="Unauthorized")
+    file = request.files.get("file")
+    if file is None:
+        return _error("No file uploaded.", 400)
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        return _error("File must be a PDF.", 400)
+    from app.services.policy.rewrite_auto.quote_preview import parse_auto_quote_preview
+
+    try:
+        with TemporaryDirectory(prefix="rewrite-auto-quote-") as directory:
+            path = Path(directory) / "quote.pdf"
+            file.save(path)
+            result = parse_auto_quote_preview(str(path))
+    except ValueError as exc:
+        return _error(str(exc), 400)
+    return jsonify({"success": True, "data": result})
+
+
+@api_bp.route("/policy-rewrite/auto/members/<int:member_id>/driver-history", methods=["GET"])
+def policy_rewrite_auto_driver_history(member_id):
+    user = get_current_user()
+    if user is None:
+        return _error("Authentication required.", 401, label="Unauthorized")
+    member = models.AccountMember.query.filter_by(id=member_id).one_or_none()
+    if member is None or not member_in_scope(user, member):
+        return _error("Member not found.", 404)
+    try:
+        options = RewriteAutoDriverHistoryQuerySchema().load(request.args.to_dict())
+    except ValidationError as exc:
+        return _error(
+            "Invalid driver history query.", 422,
+            label="Validation failed", details=exc.messages,
+        )
+    from app.services.policy.rewrite_auto.driver_history import (
+        DRIVER_FIELD_LABELS, serialize_source_driver,
+    )
+
+    query = models.AutoDriver.query.filter_by(member_id=member_id)
+    exclude_id = options.get("exclude_id")
+    if exclude_id:
+        query = query.filter(models.AutoDriver.id != exclude_id)
+    candidates = query.order_by(models.AutoDriver.updated_at.desc(), models.AutoDriver.id.desc()).all()
+    if not candidates:
+        return jsonify({"success": True, "data": None})
+    top = candidates[0]
+    disagrees = any(
+        (getattr(candidate, field) or None) != (getattr(top, field) or None)
+        for candidate in candidates[1:]
+        for field in DRIVER_FIELD_LABELS
+    )
+    return jsonify({
+        "success": True,
+        "data": None if disagrees else serialize_source_driver(top),
+        **({"candidates": [serialize_source_driver(row) for row in candidates]} if disagrees else {}),
+    })
+
+
+def _serialize_transaction(transaction):
+    if transaction is None:
+        return None
+    return {
+        "id": transaction.id,
+        "transaction_type": transaction.transaction_type,
+        "effective_date": transaction.effective_date.isoformat(),
+        "premium": float(transaction.premium),
+        "statement_month": transaction.statement_month,
+        "status": transaction.status,
+        **{
+            field: float(getattr(transaction, field))
+            if getattr(transaction, field) is not None else None
+            for field in ("gross_commission", "brokerage_amount", "branch_amount", "agent_amount")
+        },
+    }
 
 
 def _serialize_quote(quote, transaction=None):
@@ -74,33 +178,7 @@ def _serialize_quote(quote, transaction=None):
         "issued_at": quote.issued_at.isoformat() if quote.issued_at else None,
         "created_at": quote.created_at.isoformat() if quote.created_at else None,
         "updated_at": quote.updated_at.isoformat() if quote.updated_at else None,
-        "transaction": (
-            {
-                "id": transaction.id,
-                "transaction_type": transaction.transaction_type,
-                "effective_date": transaction.effective_date.isoformat(),
-                "premium": float(transaction.premium),
-                "statement_month": transaction.statement_month,
-                "status": transaction.status,
-                "gross_commission": (
-                    float(transaction.gross_commission)
-                    if transaction.gross_commission is not None else None
-                ),
-                "brokerage_amount": (
-                    float(transaction.brokerage_amount)
-                    if transaction.brokerage_amount is not None else None
-                ),
-                "branch_amount": (
-                    float(transaction.branch_amount)
-                    if transaction.branch_amount is not None else None
-                ),
-                "agent_amount": (
-                    float(transaction.agent_amount)
-                    if transaction.agent_amount is not None else None
-                ),
-            }
-            if transaction else None
-        ),
+        "transaction": _serialize_transaction(transaction),
     }
 
 
@@ -386,6 +464,48 @@ def get_policy_rewrite_auto_quote(customer_code, quote_id):
         quote_id=quote.id
     ).one_or_none()
     return jsonify({"success": True, "data": _serialize_quote(quote, transaction)})
+
+
+@api_bp.route(
+    "/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>/revisions",
+    methods=["GET"],
+)
+def get_policy_rewrite_auto_revisions(customer_code, quote_id):
+    account, _user = _account_for_user(customer_code)
+    if not account:
+        return _error("Account not found.", 404)
+    quote = models.PolicyRewriteQuote.query.filter_by(
+        id=quote_id, client_customer_code=customer_code,
+    ).one_or_none()
+    if not quote:
+        return _error("Policy-rewrite quote not found.", 404)
+    revisions = models.PolicyRewriteRevision.query.filter_by(
+        quote_id=quote.id,
+    ).order_by(
+        models.PolicyRewriteRevision.created_at.desc(),
+        models.PolicyRewriteRevision.id.desc(),
+    ).all()
+    transaction = models.PolicyRewriteTransaction.query.filter_by(
+        quote_id=quote.id,
+    ).one_or_none()
+    return jsonify({
+        "success": True,
+        "data": {
+            "quote_id": quote.id,
+            "version": quote.version,
+            "status": quote.status,
+            "issued_at": quote.issued_at.isoformat() if quote.issued_at else None,
+            "transaction": _serialize_transaction(transaction),
+            "revisions": [{
+                "id": revision.id,
+                "quote_version": revision.quote_version,
+                "revision_type": revision.revision_type,
+                "created_at": revision.created_at.isoformat(),
+                "created_by_user_id": revision.created_by_user_id,
+                "contract_snapshot": revision.contract_snapshot,
+            } for revision in revisions],
+        },
+    })
 
 
 @api_bp.route(

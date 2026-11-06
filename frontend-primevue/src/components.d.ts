@@ -87,6 +87,8 @@ declare module 'vue' {
     TabPanel: typeof import('primevue/tabpanel')['default']
     Tag: typeof import('primevue/tag')['default']
     TemplateWizardDialog: typeof import('./components/templates/TemplateWizardDialog.vue')['default']
+    TestAccountCleanupPanel: typeof import('./components/accounts/TestAccountCleanupPanel.vue')['default']
+    TestAccountResetDialog: typeof import('./components/accounts/TestAccountResetDialog.vue')['default']
     Textarea: typeof import('primevue/textarea')['default']
     UploadDocumentDialog: typeof import('./components/documents/UploadDocumentDialog.vue')['default']
     VehiclesSection: typeof import('./components/coverage/VehiclesSection.vue')['default']

@@ -454,6 +454,13 @@
             />
           </template>
         </Dialog>
+        <TestAccountResetDialog
+          v-if="isAdmin"
+          v-model="showTestResetDialog"
+          :customer-code="customerCode"
+          @marked="onTestAccountMarked"
+          @reset="onTestAccountReset"
+        />
       </div>
     </PageLoadState>
   </div>
@@ -486,13 +493,19 @@ import ClientActivitiesTab from "@/components/accounts/ClientActivitiesTab.vue";
 import ClientDocumentsTab from "@/components/accounts/ClientDocumentsTab.vue";
 import ClientFinancialsTab from "@/components/accounts/ClientFinancialsTab.vue";
 import MergeClientDialog from "@/components/accounts/MergeClientDialog.vue";
+import TestAccountResetDialog from "@/components/accounts/TestAccountResetDialog.vue";
+import {
+  type TestAccountResetResult,
+  type TestAccountResetState,
+} from "@/services/testAccountResetApi";
+import { useTabStore } from "@/stores/tabs";
 import Tabs from "primevue/tabs";
 import TabList from "primevue/tablist";
 import Tab from "primevue/tab";
 import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
 import { formatCurrency } from "@/utils/formatters";
-import { saveRecentClient } from "@/utils/recentClients";
+import { saveRecentClient, removeRecentClient } from "@/utils/recentClients";
 import { usePageTab } from "@/composables/usePageTab";
 import ToggleSwitch from "primevue/toggleswitch";
 import { accountsApi } from "@/services/accountsApi";
@@ -641,6 +654,7 @@ const newCode = ref("");
 const changeCodeError = ref("");
 
 const showMergeDialog = ref(false);
+const showTestResetDialog = ref(false);
 
 const showDeactivateDialog = ref(false);
 const deactivateLoading = ref(false);
@@ -736,12 +750,65 @@ const actionItems = computed(() => {
           command: () =>
             client.value?.active ? (showDeactivateDialog.value = true) : toggleClientActive(),
         },
+        ...(isAdmin.value
+          ? [
+              {
+                label: "Reset test account",
+                icon: "pi pi-trash",
+                command: () => {
+                  showTestResetDialog.value = true;
+                },
+              },
+            ]
+          : []),
       ],
     },
   ];
 });
 
 // Handlers
+const tabStore = useTabStore();
+
+function onTestAccountMarked(state: Pick<TestAccountResetState, "is_test_data" | "version">) {
+  if (client.value) {
+    client.value.is_test_data = state.is_test_data;
+    client.value.version = state.version;
+  }
+}
+
+async function onTestAccountReset(result: TestAccountResetResult) {
+  const code = customerCode.value;
+  showTestResetDialog.value = false;
+  try {
+    removeRecentClient(code);
+  } catch (cause) {
+    console.warn("Could not remove deleted test account from recent clients", cause);
+    toast.add({
+      severity: "warn",
+      summary: "Recent list could not be updated",
+      detail: "The test account was deleted. Your browser's recent list may still contain it.",
+      life: 6000,
+    });
+  }
+  const accountTabs = tabStore.tabs.filter((tab) =>
+    new RegExp(`^/accounts/${code}(?:/|[?#]|$)`).test(tab.path),
+  );
+  for (const tab of accountTabs) {
+    tabStore.close(tab.key);
+  }
+  toast.add({
+    severity: result.cleanup_pending ? "warn" : "success",
+    summary: result.cleanup_pending
+      ? "Account deleted; file cleanup pending"
+      : "Test account permanently deleted",
+    detail: result.cleanup_pending
+      ? `Reset ${result.reset_id}. Use pending test file cleanup on the Clients page. Do not repeat account deletion.`
+      : "Owned records and files were removed. Shared records and audit history were retained.",
+    life: result.cleanup_pending ? 15000 : 6000,
+  });
+  await router.replace("/accounts");
+}
+
 async function refreshClientAndMembers() {
   await Promise.all([load(), membersCardRef.value?.loadMembers?.()]);
 }
@@ -996,9 +1063,8 @@ async function setPolicyRewriteEnrollment(enabled: boolean) {
       life: 3500,
     });
   } catch (error: unknown) {
-    const response = (
-      error as { response?: { status?: number; data?: { message?: string } } }
-    )?.response;
+    const response = (error as { response?: { status?: number; data?: { message?: string } } })
+      ?.response;
     toast.add({
       severity: "error",
       summary: "Could not update pilot enrollment",
