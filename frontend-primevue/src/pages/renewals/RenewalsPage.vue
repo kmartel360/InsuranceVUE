@@ -479,7 +479,6 @@ function buildPolicy(term: RenewalTerm): Policy {
     is_active: true,
     policy_status: "active",
     cancellation_date: null,
-    billing_type: "",
     commission_rate: term.commission_rate != null ? String(term.commission_rate) : null,
     actual_commission: null,
     commission_agreement_id: term.commission_agreement_id ?? null,

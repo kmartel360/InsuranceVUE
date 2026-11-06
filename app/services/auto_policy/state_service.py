@@ -327,6 +327,7 @@ class AutoPolicyStateService:
                       "annual_km", "km_one_way", "business_km", "ownership", "is_commercial",
                       "use_class", "pleasure_pct", "business_pct",
                       "normal_radius", "max_radius", "gvw",
+                      "class_rating", "liability_star", "collision_star", "quoted_premium",
                       "purchase_price", "purchase_condition", "km_at_purchase",
                       "lienholder_name", "lienholder_address", "lienholder_city",
                       "lienholder_province", "lienholder_postal"):

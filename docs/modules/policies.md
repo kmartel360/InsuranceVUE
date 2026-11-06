@@ -30,7 +30,6 @@ Term columns (the source of truth, not identity-cache fields):
 | `start_date`, `expiry_date` | `DATE` | |
 | `premium` | `NUMERIC` | Original premium |
 | `latest_premium` | `NUMERIC` | Effective-date/ID-ordered transaction projection |
-| `billing_type` | `VARCHAR` | `company_bill` \| `agency_bill` |
 | `commission_rate` | `NUMERIC` | |
 | `commission_agreement_id` | `FK → CommissionCompanyAgreement` | `SET NULL` on agreement delete |
 | `is_renewal` | `BOOLEAN` | |
@@ -83,6 +82,14 @@ warnings, catalogue validation, and save/bind behavior are unchanged.
 This layout is opt-in through `VehicleCard.compact`, its `coverages` slot, and
 `VehicleCoverageGrid.embedded`. New-business and policy-rewrite quote editors
 retain their separate tabs and default component layouts.
+
+Account **New Quote** now selects only LOB in its dialog. For an Auto LOB, the
+destination shares `AutoPolicyWorkspace` with Edit Assets: Policy Information,
+Drivers, and Vehicles & Coverages are available in the same standard Auto shell.
+It uses the standard policy and Auto assets APIs, not rewrite-pilot APIs. New
+draft assets are not saved on navigation. A partial policy/assets save retains
+the policy ID for an explicit asset retry rather than recreating the policy.
+The standalone stepper and the gated rewrite pilot remain separate entry points.
 
 ### Rollout Controls
 
@@ -143,9 +150,12 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   metadata survive adapters; older nested OPCFs migrate to standalone rows
   in-memory. Malformed Accident Benefits are preserved, visibly flagged and
   block saving until explicitly corrected or replaced with standard benefits.
-- The company-bill/agency-bill selector is removed from this workspace. New
-  quotes omit this optional API input; edits preserve existing compatibility
-  metadata without asking the operator for it.
+- Billing type is retired across all policy/quote workspaces, API contracts,
+  and renewal copying. Financially ready legacy transactions generate only
+  `COMMISSION_EARNED` ledger entries. The removal migration drops the obsolete
+  term/quote columns and quote constraint without rewriting historical ledger
+  entries, audit data, or reviewed/issued snapshots. Historical migrations and
+  the captured schema baseline remain unchanged.
 - Applied PDF import reuses the existing **extraction-only**
   `POST /auto-policy/parse-quote` endpoint. Choosing a PDF shows a preview;
   applying it replaces draft vehicles (when extracted), drivers, named-insured selection, premium,
@@ -393,10 +403,15 @@ notices; split carrier-table continuation pages remain with their vehicle.
 Vehicle number and year/make/model must match before rated values are attached.
 An overall premium is never substituted for an absent vehicle premium or
 inferred from the first vehicle. Explicit zero values are retained.
+Carrier headers may omit the quote reference. Currency-prefixed Echelon tables,
+wrapped death-benefit limits, and six-/twelve-month premium terms are supported;
+an explicit term determines expiry without annualizing the premium. Entered
+vehicle/driver pages following carrier detail cannot override rated selections.
+Saving imported state retains vehicle quoted premiums and rating metadata.
 
 The catalogue supplies coverage identities, not imported selections/defaults.
-Missing fields are marked unrecorded. Only an identifiable complete rated
-table is evidence that omitted physical-damage coverages are declined.
+Absent optional coverages and benefit upgrades are not selected; missing required
+coverage evidence stays unrecorded. Existing DCPD/OPCF 49 rules are unchanged.
 Rated Accident Waiver explicitly marked unsupported is declined even if a
 zero-premium row appears. OPCF 20/27 package amounts and source package names,
 corrected death-benefit pairs and impairment conditions are previewed.
@@ -786,14 +801,14 @@ projection and ordered `events_json` cache.
   renewal flags, term origin, latest premium, commission totals, cancellation/
   statement dates, and Account/identity transfers are rejected.
 - Quote edits validate branch scope, active writer/branch compatibility, servicing
-  brokerage, insurer/LOB/agreement context, billing type, and date order. Existing
+  brokerage, insurer/LOB/agreement context, and date order. Existing
   quote NBS inputs and projection are synchronized atomically.
   Deselected agreements are explicitly cleared by quote edit/issue dialogs.
   Changing insurer in the information panel clears stale agreement/rate inputs
   with an explanation; select a matching agreement before issue. Issue validates
   the selected agreement against the insurer/LOB before changing quote state.
 - Issued PUT allows number, addresses, servicing agent, and renewal tracking, not
-  writer/branch, billing, insurer/LOB, dates, or financial inputs. Metadata remains
+  writer/branch, insurer/LOB, dates, or financial inputs. Metadata remains
   editable with reconciled history and leaves posted transaction snapshots intact.
 - Event PUT uses `PolicyEventUpdateSchema`: number, dates, premium, statement month,
   agreement, and notes only. Ownership, type, context, commission rate, and actual

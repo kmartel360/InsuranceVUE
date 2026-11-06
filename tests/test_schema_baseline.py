@@ -109,9 +109,9 @@ def test_migration_only_active_identity_constraint_is_enforced(baseline_engine):
             insert = sa.text(
                 "INSERT INTO public.policy_term "
                 "(client_customer_code, policy_id, policy_number, start_date, is_active, "
-                "policy_status, renewal_status, billing_type, _version) "
+                "policy_status, renewal_status, _version) "
                 "VALUES ('112233', :identity, :number, '2026-01-01', true, "
-                "'active', 'pending', 'company_bill', 1) RETURNING id"
+                "'active', 'pending', 1) RETURNING id"
             )
             term = connection.execute(insert, {"identity": identity, "number": "BASELINE-FIRST"}).scalar_one()
             connection.execute(sa.text(

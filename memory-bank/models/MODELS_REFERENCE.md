@@ -80,7 +80,6 @@ All models: `models.py` (root). All schemas: `app/api/schemas.py`.
 | `actual_commission`       | Numeric(12,2)                            | yes      | —                | agent's commission share                                   |
 | `commission_rate`         | Numeric(5,4)                             | yes      | —                |                                                            |
 | `is_active`               | Boolean                                  | yes      | True             | False = cancelled                                          |
-| `billing_type`            | String(20)                               | no       | `'company_bill'` | `'agency_bill'` or `'company_bill'`                        |
 | `policy_status`           | String(20)                               | no       | `'active'`       | `active\|cancelled\|lapsed\|non_renewed\|expired\|renewed` |
 | `cancellation_date`       | Date                                     | yes      | —                | effective date for XLC                                     |
 | `issued_at`               | DateTime                                 | yes      | NULL             | NULL = quote; set = issued                                 |

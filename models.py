@@ -982,9 +982,6 @@ class PolicyTerm(VersionedMixin, db.Model):
     latest_premium = db.Column(db.Numeric(12, 2))  # Current active premium (after all PCH/RII changes)
     is_active = db.Column(db.Boolean, default=True)  # False if cancelled without reinstatement
     commission_rate = db.Column(db.Numeric(5, 4))
-    # 'agency_bill' = client pays brokerage, brokerage remits net to insurer
-    # 'company_bill' = client pays insurer directly, insurer pays commission to brokerage
-    billing_type = db.Column(db.String(20), nullable=False, default='company_bill')
     # Tracks the last month this policy appeared in a statement reconciliation
     last_statement_date = db.Column(db.Date)
     # Policy lifecycle: active | cancelled | lapsed | non_renewed | expired
@@ -3259,21 +3256,9 @@ class BillingLedger(db.Model):
     """
     Transaction-level financial ledger entries.
 
-    One policy event generates one or more ledger entries depending on
-    the policy's billing_type:
-
-    Agency Bill (client pays brokerage):
-        PREMIUM_RECEIVABLE  – full premium client owes brokerage
-        COMMISSION_EARNED   – brokerage's commission on this transaction
-        REMITTANCE_DUE      – net premium brokerage owes insurer
-
-    Company Bill (client pays insurer directly):
-        COMMISSION_EARNED   – commission receivable from insurer
-
-    Subsequent cash-movement entries (recorded manually / via statement upload):
-        PREMIUM_RECEIVED    – cash in from client (agency bill)
-        REMITTANCE_PAID     – net remitted to insurer (agency bill)
-        COMMISSION_RECEIVED – commission cash received from insurer (company bill)
+    Financially ready policy transactions generate COMMISSION_EARNED entries.
+    Historical premium/remittance entries and subsequent cash movements remain
+    available for reporting and reconciliation.
 
     Signed amounts: positive = normal, negative = reversal / cancellation.
     """
@@ -3524,10 +3509,6 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
             "'^[0-9]{4}-(0[1-9]|1[0-2])$'",
             name="ck_policy_rewrite_quotes_statement_month",
         ),
-        CheckConstraint(
-            "billing_type IN ('company_bill', 'agency_bill')",
-            name="ck_policy_rewrite_quotes_billing_type",
-        ),
         db.Index(
             "uq_policy_rewrite_quotes_issued_policy_number",
             "insurance_company_id",
@@ -3580,7 +3561,6 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
     expiry_date = db.Column(db.Date, nullable=False)
     premium = db.Column(db.Numeric(12, 2))
     statement_month = db.Column(db.String(7))
-    billing_type = db.Column(db.String(20), nullable=False, default="company_bill")
     named_insureds = db.Column(db.JSON, nullable=False, default=list)
     auto_contract = db.Column(db.JSON, nullable=False, default=dict)
     policy_information = db.Column(

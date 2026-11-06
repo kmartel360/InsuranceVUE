@@ -516,7 +516,6 @@ class PolicyLifecycleService:
                 'branch_id': policy.branch_id or resolved_branch_id,
                 'writing_user_id': policy.writing_user_id,
                 'servicing_user_id': policy.servicing_user_id,
-                'billing_type': policy.billing_type or 'company_bill',
                 'commission_agreement_id': resolved_agreement_id,
                 **{field: getattr(policy, field) for field in ADDRESS_FIELDS},
             },

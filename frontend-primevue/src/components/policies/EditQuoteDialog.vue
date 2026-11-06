@@ -8,25 +8,12 @@
     @hide="onHide"
   >
     <div class="flex flex-col gap-4">
-      <!-- Row 1: Policy number + Billing type -->
-      <div class="grid grid-cols-2 gap-4">
+      <div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >Policy Number *</label
           >
           <InputText v-model="form.policy_number" class="w-full" placeholder="e.g. AB-123456" />
-        </div>
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-            >Billing Type</label
-          >
-          <Select
-            v-model="form.billing_type"
-            :options="billingTypeOptions"
-            option-label="label"
-            option-value="value"
-            class="w-full"
-          />
         </div>
       </div>
 
@@ -167,7 +154,6 @@ interface AgreementOption {
 
 interface FormData {
   policy_number: string;
-  billing_type: string;
   insurance_company_id: number | null;
   line_of_business_id: number | null;
   commission_agreement_id: number | null;
@@ -187,11 +173,6 @@ const emit = defineEmits<{
   error: [message: string];
 }>();
 
-const billingTypeOptions = [
-  { label: "Direct Bill (Insurer Collects)", value: "company_bill" },
-  { label: "Agency Bill (We Collect)", value: "agency_bill" },
-];
-
 const loading = ref(false);
 const loadingLookup = ref(false);
 const loadingLobs = ref(false);
@@ -204,7 +185,6 @@ const validationError = ref("");
 
 const form = ref<FormData>({
   policy_number: "",
-  billing_type: "company_bill",
   insurance_company_id: null,
   line_of_business_id: null,
   commission_agreement_id: null,
@@ -237,7 +217,6 @@ watch(
     const q = props.quote;
     form.value = {
       policy_number: q.policy_number,
-      billing_type: q.billing_type ?? "company_bill",
       insurance_company_id: q.insurance_company_id,
       line_of_business_id: q.line_of_business_id,
       commission_agreement_id: q.commission_agreement_id,
@@ -384,7 +363,6 @@ async function submit() {
     const payload: PolicyUpdatePayload = {
       version: props.quote.version,
       policy_number: f.policy_number.trim(),
-      billing_type: f.billing_type,
       insurance_company_id: f.insurance_company_id,
       line_of_business_id: f.line_of_business_id,
       start_date: f.start_date,

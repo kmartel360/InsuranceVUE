@@ -41,7 +41,6 @@ def snapshot_source(client, db, commissioned):
     term, writer, operator, headers = commissioned
     assert issue(client, term, headers).status_code == 200
     term.servicing_user_id = operator.id
-    term.billing_type = "agency_bill"
     term.renewal_status = "contacted"
     term.last_statement_date = date(2026, 12, 1)
     for prefix in ("mailing", "risk"):
@@ -165,7 +164,7 @@ def test_shared_snapshot_and_reset_rules(client, db, snapshot_source):
     new = db.session.get(models.PolicyTerm, response.get_json()["id"])
     for name in (
         "mailing_same_as_account", "risk_same_as_mailing", "writing_user_id",
-        "servicing_user_id", "branch_id", "billing_type", "insurance_company_id", "line_of_business_id",
+        "servicing_user_id", "branch_id", "insurance_company_id", "line_of_business_id",
     ):
         assert getattr(new, name) == getattr(term, name), name
     for prefix in ("mailing", "risk"):

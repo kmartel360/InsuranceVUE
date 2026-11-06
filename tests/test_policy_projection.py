@@ -153,7 +153,7 @@ def test_generic_edit_rejects_derived_or_transfer_fields_without_partial_save(cl
 
 
 @pytest.mark.parametrize("field", [
-    "branch_id", "writing_user_id", "billing_type", "commission_rate",
+    "branch_id", "writing_user_id", "commission_rate",
     "commission_agreement_id", "insurance_company_id", "line_of_business_id",
     "start_date", "expiry_date", "premium",
 ])

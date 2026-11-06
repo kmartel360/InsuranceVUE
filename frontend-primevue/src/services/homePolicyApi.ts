@@ -143,7 +143,6 @@ export interface BindQuotePayload {
   insurance_company_id?: number | null | undefined;
   line_of_business_id?: number | null | undefined;
   commission_agreement_id?: number | null | undefined;
-  billing_type?: string | undefined;
   premium?: number | null | undefined;
   start_date?: string | undefined;
   expiry_date?: string | undefined;

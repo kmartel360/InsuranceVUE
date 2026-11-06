@@ -72,27 +72,12 @@
       </div>
     </div>
 
-    <!-- Policy Number + Billing Type -->
-    <div class="grid grid-cols-2 gap-4">
+    <div>
       <div class="flex flex-col gap-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
           >Policy Number</label
         >
         <InputText v-model="form.policy_number" class="w-full" :disabled="readonly" />
-      </div>
-      <div v-if="!hideBilling" class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-          Billing Type <span class="text-surface-400 font-normal normal-case">(legacy)</span>
-        </label>
-        <Select
-          v-model="form.billing_type"
-          :options="billingTypeOptions"
-          option-label="label"
-          option-value="value"
-          class="w-full"
-          :disabled="readonly || locked"
-          v-tooltip.top="locked ? 'Locked after issue' : ''"
-        />
       </div>
     </div>
 
@@ -300,7 +285,6 @@ const props = withDefaults(
     readonly?: boolean;
     modelValue?: PolicyInformationDraft;
     companyChoices?: { id: number; name: string }[];
-    hideBilling?: boolean;
     saveLabel?: string;
     saveLoading?: boolean;
   }>(),
@@ -334,14 +318,8 @@ function toggleMember(id: number) {
   else selectedMemberIds.value.splice(idx, 1);
 }
 
-const billingTypeOptions = [
-  { label: "Direct Bill (Insurer Collects)", value: "company_bill" },
-  { label: "Agency Bill (We Collect)", value: "agency_bill" },
-];
-
 interface FormState {
   policy_number: string;
-  billing_type: string;
   insurance_company_id: number | null;
   start_date: string | null;
   expiry_date: string | null;
@@ -363,7 +341,6 @@ interface FormState {
 function fromPolicy(p: Policy | null): FormState {
   return {
     policy_number: p?.policy_number ?? "",
-    billing_type: p?.billing_type ?? "company_bill",
     insurance_company_id: p?.insurance_company_id ?? null,
     start_date: p?.start_date ?? null,
     expiry_date: p?.expiry_date ?? null,
@@ -519,7 +496,6 @@ async function save() {
       version: props.policy.version,
     };
     if (!locked.value) {
-      payload.billing_type = form.value.billing_type;
       payload.insurance_company_id = form.value.insurance_company_id;
       if (form.value.insurance_company_id !== props.policy.insurance_company_id) {
         payload.commission_agreement_id = null;

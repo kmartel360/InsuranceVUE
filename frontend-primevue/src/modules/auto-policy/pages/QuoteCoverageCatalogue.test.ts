@@ -54,6 +54,7 @@ const policyPanel = defineComponent({
 const global = {
   renderStubDefaultSlot: true,
   stubs: {
+    AutoPolicyWorkspace: false,
     VehicleCard: false,
     PolicyInformationPanel: policyPanel,
     Card: { template: "<div><slot name='title'/><slot name='content'/><slot/></div>" },

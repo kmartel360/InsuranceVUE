@@ -131,6 +131,20 @@ services/
 
 ## Key Workflows
 
+**Standard New Quote:** the account action opens a dialog containing only the
+Line of Business selector. Selecting Auto opens the standard Auto tabbed workspace
+(Policy Information, Drivers, Vehicles & Coverages), shared with Edit Assets via
+`AutoPolicyWorkspace.vue`. It is not the policy-rewrite pilot and does not change
+pilot enrollment or storage. Insurer, agreement, quote number, dates, premium,
+named insureds, and addresses are completed on Policy Information. Driver and
+vehicle edits stay in memory until Save Quote. Saving uses the existing policies
+API followed by the standard Auto assets API. If assets fail after the policy
+is created, the workspace keeps the created policy ID, locks already-saved policy
+information, and permits an explicit assets retry without creating another quote.
+Returning after save/cancel resets this cached workspace for the next new quote.
+Other LOBs are not interpreted as Auto; their existing quote-information flow is
+unchanged. Billing Type retirement is handled separately, not by this workflow.
+
 **Create account:** `ClientFormDialog` → `POST /accounts` → router push to `/accounts/:code`.
 The request may include a `members` array of Member-creation/link commands; the
 Account, Member profiles, links, projection updates, and audit are committed
@@ -149,6 +163,21 @@ personal prospect, then writes Member links, the unissued PolicyTerm, AutoPolicy
 state, named-insured association, and audit records in one database transaction.
 Validation or database failure rolls back the complete database operation.
 Home quote intake is not part of this flow.
+
+Unknown parser values are accepted as JSON nulls; they do not prevent creating
+a prospect or Member. A named insured matching an imported driver resolves to
+one Member used for both roles. Carrier detail headers support PDFs with or
+without a quote reference. Explicit six-/twelve-month premium labels determine
+the imported expiry (clamped to month end); otherwise the intake retains its
+one-year default. The displayed premium is the term total, not annualized.
+Nested validation failures display their field paths and retain the draft.
+
+Parsed carrier names resolve to an existing InsuranceCompany using a unique
+case-insensitive exact match first, then a unique normalized match ignoring
+trailing legal/insurance suffixes (for example, CAA Insurance Company → CAA,
+JEVCO → Jevco Insurance Company). Ambiguous or partial brand matches are never
+assigned automatically. The same resolver serves account PDF preview/import
+and prospect quote intake; explicit company IDs still take precedence.
 
 **Member-derived fields:** Shared profile commands refresh every actively linked
 Account, not only the initiating Account. See the

@@ -554,7 +554,7 @@ class ProspectAutoQuoteIntakeSchema(Schema):
         fields.String(validate=validate.Regexp(r"^[A-Za-z0-9_-]{1,64}$")),
         load_default=list, validate=validate.Length(max=50),
     )
-    extracted = fields.Dict(required=True, keys=fields.String(), values=fields.Raw())
+    extracted = fields.Dict(required=True, keys=fields.String(), values=fields.Raw(allow_none=True))
     start_date = fields.Date(allow_none=True, load_default=None)
     expiry_date = fields.Date(allow_none=True, load_default=None)
     premium = fields.Decimal(
@@ -881,10 +881,6 @@ class PolicyRewriteAutoQuoteInputSchema(Schema):
     statement_month = fields.String(
         allow_none=True, load_default=None, validate=validate.Regexp(_STATEMENT_MONTH_PATTERN)
     )
-    billing_type = fields.String(
-        load_default="company_bill",
-        validate=validate.OneOf(["company_bill", "agency_bill"]),
-    )
     notes = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=4000))
 
     @validates_schema
@@ -940,12 +936,11 @@ class PolicySchema(ma.SQLAlchemySchema):
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
 
-    # Assignment / billing fields
+    # Assignment fields
     branch_id = ma.auto_field()
     writing_user_id = ma.auto_field()
     servicing_user_id = ma.auto_field()
     commission_agreement_id = ma.auto_field()
-    billing_type = ma.auto_field(validate=validate.OneOf(['company_bill', 'agency_bill']))
 
     # Mailing / risk address (Policy Information tab)
     mailing_same_as_account = ma.auto_field()
@@ -1095,7 +1090,7 @@ class PolicyUpdateSchema(PolicySchema):
         fields = (
             'version', 'policy_number', 'line_of_business_id', 'insurance_company_id',
             'start_date', 'expiry_date', 'premium', 'commission_rate',
-            'commission_agreement_id', 'billing_type', 'branch_id', 'writing_user_id',
+            'commission_agreement_id', 'branch_id', 'writing_user_id',
             'servicing_user_id', 'renewal_status',
             'mailing_same_as_account', 'mailing_address1', 'mailing_address2',
             'mailing_city', 'mailing_province', 'mailing_postal_code',

@@ -347,7 +347,6 @@ def bind_quote(policy):
             latest_premium=premium,
             start_date=start_date,
             expiry_date=expiry_date,
-            billing_type=data.get("billing_type", "company_bill"),
             term_type="NBS",
             branch_id=branch_id,
             writing_user_id=writing_user_id,
@@ -363,7 +362,7 @@ def bind_quote(policy):
         if not auto_p.branch_id and main_policy.branch_id:
             auto_p.branch_id = main_policy.branch_id
         # Update mutable fields from the bind request
-        for field in ("insurance_company_id", "line_of_business_id", "commission_agreement_id", "billing_type"):
+        for field in ("insurance_company_id", "line_of_business_id", "commission_agreement_id"):
             if data.get(field) is not None:
                 setattr(main_policy, field, data[field])
         if data.get("premium") is not None:

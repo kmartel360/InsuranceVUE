@@ -93,108 +93,30 @@
       class="mb-3"
       >{{ notice }}</Message
     >
-    <Tabs v-model:value="activeTab">
-      <TabList>
-        <Tab value="policy-information">Policy Information</Tab>
-        <Tab value="drivers">
-          Drivers
-          <span class="ml-1 text-xs text-surface-400">({{ drivers.length }})</span>
-        </Tab>
-        <Tab value="vehicles">
-          Vehicles &amp; Coverages
-          <span class="ml-1 text-xs text-surface-400">({{ vehicles.length }})</span>
-        </Tab>
-      </TabList>
-
-      <TabPanels>
-        <!-- Policy Information tab -->
-        <TabPanel value="policy-information" class="pt-4">
-          <PolicyInformationPanel
-            ref="policyInfoPanelRef"
-            :policy="mainPolicy"
-            :account="account"
-            :members="members"
-            :line-of-business-id="mainPolicy?.line_of_business_id ?? null"
-            @saved="mainPolicy = $event"
-          />
-        </TabPanel>
-
-        <!-- Vehicles tab -->
-        <TabPanel value="vehicles" class="pt-4">
-          <Message
-            v-if="policy.policy_status === 'quote' && loadingCatalogue"
-            severity="info"
-            :closable="false"
-            class="mb-4"
-          >
-            Loading coverage definitions…
-          </Message>
-          <p v-if="vehicles.length === 0" class="py-6 text-center text-sm text-surface-500">
-            No vehicles on this policy. Add a vehicle first.
-          </p>
-          <div class="space-y-4">
-            <VehicleCard
-              v-for="(v, i) in vehicles"
-              :key="v.vehicle_uuid ?? i"
-              :model-value="v"
-              :catalogue="policy.policy_status === 'quote' ? catalogue : null"
-              :index="i"
-              compact
-              @update:model-value="vehicles[i] = $event"
-              @remove="removeVehicle(i)"
-            >
-              <template #coverages>
-                <VehicleCoverageGrid
-                  v-if="policy.policy_status !== 'quote' || catalogue"
-                  embedded
-                  :vehicle="v"
-                  :vehicle-idx="i"
-                  :drivers="drivers"
-                  :model-value="v.coverages"
-                  :catalogue="policy.policy_status === 'quote' ? catalogue : null"
-                  @update:model-value="vehicles[i] = { ...vehicles[i], coverages: $event }"
-                  @update:vehicle="vehicles[i] = $event"
-                />
-              </template>
-            </VehicleCard>
-          </div>
-          <Button
-            label="Add Vehicle"
-            icon="pi pi-plus"
-            severity="secondary"
-            outlined
-            size="small"
-            class="mt-4"
-            @click="addVehicle"
-          />
-        </TabPanel>
-
-        <!-- Drivers tab -->
-        <TabPanel value="drivers" class="pt-4">
-          <div class="space-y-4">
-            <DriverCard
-              v-for="(d, i) in drivers"
-              :key="d.id ?? i"
-              :model-value="d"
-              :index="i"
-              :vehicles="vehicles"
-              :effective-date="policyInfoPanelRef?.draftStartDate ?? policy.start_date"
-              @update:model-value="drivers[i] = $event"
-              @remove="removeDriver(i)"
-            />
-          </div>
-          <Button
-            label="Add Driver"
-            icon="pi pi-plus"
-            severity="secondary"
-            outlined
-            size="small"
-            class="mt-4"
-            @click="openAddDriverFinder"
-          />
-        </TabPanel>
-      </TabPanels>
-    </Tabs>
+    <AutoPolicyWorkspace
+      v-model:active-tab="activeTab"
+      v-model:vehicles="vehicles"
+      v-model:drivers="drivers"
+      :effective-date="policyInfoPanelRef?.draftStartDate ?? policy.start_date"
+      :catalogue="policy.policy_status === 'quote' ? catalogue : null"
+      :loading-catalogue="policy.policy_status === 'quote' && loadingCatalogue"
+      :coverage-ready="policy.policy_status !== 'quote' || !!catalogue"
+      @add-vehicle="addVehicle"
+      @remove-vehicle="removeVehicle"
+      @add-driver="openAddDriverFinder"
+      @remove-driver="removeDriver"
+    >
+      <template #policy-information>
+        <PolicyInformationPanel
+          ref="policyInfoPanelRef"
+          :policy="mainPolicy"
+          :account="account"
+          :members="members"
+          :line-of-business-id="mainPolicy?.line_of_business_id ?? null"
+          @saved="mainPolicy = $event"
+        />
+      </template>
+    </AutoPolicyWorkspace>
   </div>
 
   <MemberFinderDialog
@@ -218,15 +140,8 @@ import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
 import ProgressSpinner from "primevue/progressspinner";
-import Tabs from "primevue/tabs";
-import TabList from "primevue/tablist";
-import Tab from "primevue/tab";
-import TabPanels from "primevue/tabpanels";
-import TabPanel from "primevue/tabpanel";
-import VehicleCard from "../components/VehicleCard.vue";
-import DriverCard from "../components/DriverCard.vue";
+import AutoPolicyWorkspace from "../components/AutoPolicyWorkspace.vue";
 import { removeVehicleAssignments } from "@/services/autoDriverAssignments";
-import VehicleCoverageGrid from "../components/VehicleCoverageGrid.vue";
 import AutoQuoteImportPreview from "../components/AutoQuoteImportPreview.vue";
 import {
   importedAutoVehicles,

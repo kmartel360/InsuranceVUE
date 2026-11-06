@@ -2,11 +2,12 @@
 
 Entered vehicle data supplies identity/use/history. The first detailed carrier
 printout supplies rated coverage and premiums, never the comparison summary.
-Missing evidence stays unknown; catalogue defaults are not import evidence.
+Absent optional coverages are declined; missing required evidence stays unknown.
 """
 
 import json
 import re
+from calendar import monthrange
 from datetime import date
 from decimal import Decimal
 
@@ -20,7 +21,7 @@ from app.services.auto_policy.coverage_catalogue import get_coverage_catalogue
 
 _NUMBER = r"\d[\d,]*(?:\.\d+)?(?:[ \t]*[MK]\b)?"
 _DETAIL = re.compile(
-    r"^([\w][\w '&.\-]*)\n[\w\-]+\s*\|\s*"
+    r"^([\w][\w '&.\-]*)\n(?:[\w\-]+[ \t]*\|[ \t]*)?"
     r"(?:New Business|Renewal(?: Business)?|Policy Change|Endorsement)\s*\|\s*"
     r"Effective Date:\s*(\d{2}/\d{2}/\d{4})", re.M | re.I,
 )
@@ -37,7 +38,7 @@ def _amount(raw):
 
 
 def _first_amount(text, pattern):
-    match = re.search(pattern + rf"[ \t]+\(?({_NUMBER})", text, re.I | re.M)
+    match = re.search(pattern + rf"[ \t]+\(?\$?({_NUMBER})", text, re.I | re.M)
     return _amount(match.group(1)) if match else None
 
 
@@ -75,6 +76,10 @@ def _unselected_benefit_defaults(catalogue):
 def _coverage_rows(text, *, rated, warnings, catalogue=None):
     # Continuations may break a benefit label across lines.
     text = re.sub(r"\n(?:Rehabilitation,\s*and Attendant Care|etc\.)", " ", text)
+    text = re.sub(
+        rf"(^[ \t]*(?:-\s*)?Death[^\n]*?/[ \t]*)([^\n]*)\n[ \t]*(\$?{_NUMBER})[ \t]*$",
+        r"\1\3 \2", text, flags=re.M | re.I,
+    )
     rows = {}
 
     def put(code, *, limit=None, deductible=None, included=True, notes=None):
@@ -107,8 +112,12 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None):
     ]:
         if re.search(pattern, text, re.M | re.I):
             put(code)
-    if re.search(r"Accident Waiver not supported", text, re.I):
-        put("accident_forgiveness", included=False)
+    for code, label in [
+        ("accident_forgiveness", "Accident Waiver"),
+        ("conviction_protection", "Minor Conviction Protection"),
+    ]:
+        if re.search(rf"{label} not supported|^{label}[ \t]+N/A\b", text, re.M | re.I):
+            put(code, included=False)
     if re.search(r"(?:OPCF\s*49|DCPD.*(?:Declined|Opt.out))", text, re.I):
         put("dcpd", included=False, notes=json.dumps({"catalogue_dcpd_selection": "declined"}))
     duration = re.search(r"^(?:#?43|OPCF 43).*?(\d+)\s*months", text, re.M | re.I)
@@ -131,7 +140,7 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None):
             # unfamiliar recorded values instead of coercing them to a preset.
             ab[field] = str(int(value)) if value.is_integer() else str(value)
             warnings.append(f"Review unfamiliar {field.replace('_', ' ')} amount: {value:g}.")
-    death = re.search(rf"^(?:-\s*)?Death\s+\(?({_NUMBER})(?:\s*/\s*({_NUMBER}))?", text, re.M | re.I)
+    death = re.search(rf"^(?:-\s*)?Death[ \t]+\(?\$?({_NUMBER})(?:[ \t]*/[ \t]*\$?({_NUMBER}))?", text, re.M | re.I)
     if death:
         spouse = _amount(death.group(1))
         dependant = _amount(death.group(2))
@@ -209,6 +218,8 @@ def build_auto_quote_preview(extracted, pdf_path):
     blocks = {}
     pending = ""
     for text in selected_pages:
+        if _SOURCE_VEHICLE.search(text) or re.search(r"Driver\s+\d+\s+of\s+\d+\s*\|", text):
+            continue
         footer = _VEHICLE_FOOTER.search(text)
         if footer:
             key = int(footer.group(1))
@@ -260,7 +271,11 @@ def build_auto_quote_preview(extracted, pdf_path):
                     rated = None
             if selected and not rated:
                 warnings.append(f"Vehicle {number}: no matching rated detail; entered coverages need review.")
-            complete_table = bool(rated and re.search(r"Class/Liability/Collision", rated) and re.search(r"^Total Premium", rated, re.M))
+            complete_table = bool(
+                rated
+                and re.search(r"Class/Liability/Collision|^Coverages\s+Limit/Ded\.", rated, re.M)
+                and re.search(r"^Total Premium", rated, re.M)
+            )
             if rated and not complete_table:
                 warnings.append(f"Vehicle {number}: incomplete carrier coverage table; verify coverage selections against the quote.")
             coverages = _coverage_rows(
@@ -373,10 +388,18 @@ def build_auto_quote_preview(extracted, pdf_path):
         parts = last.split(maxsplit=1)
         first, last = parts[0] if parts else "", parts[1] if len(parts) > 1 else ""
     total = re.search(r"^Total Premium\s+\$([\d,.]+)\s*$", selected_pages[0], re.M) if selected_pages else None
+    expiry = None
+    term = re.search(r"^(6|12) Months? Premium\b", selected_pages[0], re.M | re.I) if selected_pages else None
+    if effective and term:
+        start = date.fromisoformat(effective)
+        month_index = start.year * 12 + start.month - 1 + int(term.group(1))
+        year, month = divmod(month_index, 12)
+        month += 1
+        expiry = date(year, month, min(start.day, monthrange(year, month)[1])).isoformat()
     return {
         "schema_version": 2, "catalogue_version": catalogue["catalogue_version"] if catalogue else None,
         "insured_name": " ".join(part for part in (first, last) if part) or None,
-        "effective_date": effective, "expiry_date": None,
+        "effective_date": effective, "expiry_date": expiry,
         "carrier": selected[1].group(1).strip() if selected else None,
         "premium": _amount(total.group(1)) if total else None,
         "vehicles": vehicles, "drivers": drivers, "warnings": list(dict.fromkeys(warnings)),

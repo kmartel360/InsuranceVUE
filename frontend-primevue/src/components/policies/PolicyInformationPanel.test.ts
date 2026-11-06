@@ -47,7 +47,6 @@ function policy(issued: boolean): Policy {
     is_active: true,
     policy_status: issued ? "active" : "pending",
     cancellation_date: null,
-    billing_type: "company_bill",
     commission_rate: "0.1",
     actual_commission: "100",
     commission_agreement_id: null,
@@ -102,12 +101,10 @@ describe("Policy edit boundaries", () => {
         policy: null,
         account: null,
         lineOfBusinessId: 1,
-        hideBilling: true,
         companyChoices: [{ id: 2, name: "Eligible insurer" }],
         modelValue: {
           ...defaultRewritePolicyInformation(),
           policy_number: "RW-1",
-          billing_type: "company_bill",
           insurance_company_id: 2,
           start_date: "2026-01-01",
           expiry_date: "2027-01-01",
@@ -172,17 +169,18 @@ describe("Policy edit boundaries", () => {
       expect.objectContaining({
         policy_number: "ORIGINAL",
         premium: 1000,
-        billing_type: "company_bill",
         start_date: "2026-01-01",
         expiry_date: "2027-01-01",
       }),
     );
     expect(mocks.update.mock.calls[0]![1]).not.toHaveProperty("latest_premium");
+    expect(mocks.update.mock.calls[0]![1]).not.toHaveProperty("billing_type");
+    expect(page.text()).not.toContain("Billing Type");
   });
 
   it("explicitly clears stale commission context when a quote changes insurer", async () => {
     const page = await open(false);
-    page.findAllComponents(Select)[1]!.vm.$emit("update:modelValue", 42);
+    page.findComponent(Select).vm.$emit("update:modelValue", 42);
     await flushPromises();
     expect(page.text()).toContain("Changing the insurer clears");
     await save(page);

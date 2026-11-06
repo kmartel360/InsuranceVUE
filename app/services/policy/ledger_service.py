@@ -1,32 +1,9 @@
 """
 Billing Ledger Service
 ======================
-Generates and queries BillingLedger entries that track the financial
-flow of every policy transaction.
-
-Billing types
--------------
-agency_bill  – Client pays full premium to brokerage.
-               Brokerage holds the funds in trust and remits
-               (premium − commission) to the insurer.
-
-company_bill – Client pays the insurer directly.
-               Insurer pays commission to brokerage on statement.
-
-Entry types generated automatically on transaction creation:
-
-  agency_bill:
-      PREMIUM_RECEIVABLE  client owes brokerage the full premium
-      COMMISSION_EARNED   brokerage's commission on this transaction
-      REMITTANCE_DUE      net amount brokerage must remit to insurer
-
-  company_bill:
-      COMMISSION_EARNED   commission receivable from insurer
-
-Entry types recorded later (payment / reconciliation):
-      PREMIUM_RECEIVED    agency bill – cash received from client
-      REMITTANCE_PAID     agency bill – remittance sent to insurer
-      COMMISSION_RECEIVED company bill – commission cash from insurer
+Generates commission receivables for financially ready policy transactions.
+Historical premium/remittance entries and manual cash movements remain available
+for reporting and reconciliation.
 
 Signed amounts
 --------------
@@ -82,7 +59,7 @@ def write_transaction_entries(policy, event, created_by: Optional[int] = None) -
     is responsible for committing along with the transaction itself.
 
     Args:
-        policy:      models.PolicyTerm instance (already has billing_type populated)
+        policy:      models.PolicyTerm instance
         event:       models.PolicyTransaction instance (already flushed so it has an id)
         created_by:  user id to stamp on created_by, optional
 
@@ -99,7 +76,6 @@ def write_transaction_entries(policy, event, created_by: Optional[int] = None) -
 
     if created_by is None:
         created_by = event.processed_by_user_id
-    billing_type = getattr(policy, 'billing_type', None) or 'company_bill'
     tx = (getattr(event, 'transaction_type', '') or '').upper()
 
     premium = _to_decimal(event.premium)
@@ -111,8 +87,6 @@ def write_transaction_entries(policy, event, created_by: Optional[int] = None) -
         commission = _to_decimal(event.gross_commission)
     else:
         commission = (premium * commission_rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-
-    net_premium = premium - commission
 
     # Reversals get negative amounts
     multiplier = Decimal('-1') if tx in REVERSAL_TYPES else Decimal('1')
@@ -134,38 +108,14 @@ def write_transaction_entries(policy, event, created_by: Optional[int] = None) -
         created_by=created_by,
     )
 
-    entries: List[BillingLedger] = []
-
-    if billing_type == 'agency_bill':
-        entries = [
-            BillingLedger(
-                **base,
-                entry_type='PREMIUM_RECEIVABLE',
-                amount=premium * multiplier,
-                notes='Full premium receivable from client',
-            ),
-            BillingLedger(
-                **base,
-                entry_type='COMMISSION_EARNED',
-                amount=commission * multiplier,
-                notes=f'Commission at {float(commission_rate * 100):.2f}%',
-            ),
-            BillingLedger(
-                **base,
-                entry_type='REMITTANCE_DUE',
-                amount=net_premium * multiplier,
-                notes='Net premium due to insurer',
-            ),
-        ]
-    else:  # company_bill
-        entries = [
-            BillingLedger(
-                **base,
-                entry_type='COMMISSION_EARNED',
-                amount=commission * multiplier,
-                notes=f'Commission at {float(commission_rate * 100):.2f}% receivable from insurer',
-            ),
-        ]
+    entries = [
+        BillingLedger(
+            **base,
+            entry_type='COMMISSION_EARNED',
+            amount=commission * multiplier,
+            notes=f'Commission at {float(commission_rate * 100):.2f}% receivable from insurer',
+        ),
+    ]
 
     for entry in entries:
         db.session.add(entry)
@@ -220,7 +170,7 @@ def record_payment(policy_id: int, amount: Decimal,
 
 def get_ar_balance(policy_id: int) -> Decimal:
     """
-    Accounts-receivable balance for a single agency-bill policy.
+    Accounts-receivable balance from historical premium entries for a policy.
     = PREMIUM_RECEIVABLE − PREMIUM_RECEIVED  (positive = still owed)
     """
     from models import BillingLedger
@@ -242,7 +192,7 @@ def get_ar_balance(policy_id: int) -> Decimal:
 def get_trust_balance(insurance_company_id: Optional[int] = None) -> Decimal:
     """
     Trust-account balance = PREMIUM_RECEIVED − REMITTANCE_PAID (what we're
-    still holding on behalf of the insurer for agency-bill policies).
+    still holding on behalf of the insurer from historical premium entries).
 
     Pass insurance_company_id to scope to one insurer.
     """
@@ -358,7 +308,7 @@ def backfill_ledger_entries(dry_run: bool = False) -> dict:
 def get_remittance_summary(insurance_company_id: Optional[int] = None) -> dict:
     """
     What we owe the insurer vs what we've already paid.
-    Scoped to agency-bill entries.
+    Scoped to historical premium/remittance entries.
 
     Returns:
         {

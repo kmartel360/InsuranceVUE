@@ -69,7 +69,6 @@ function quote(premium: string | null): Policy {
     is_active: true,
     policy_status: "pending",
     cancellation_date: null,
-    billing_type: "company_bill",
     commission_rate: null,
     actual_commission: null,
     commission_agreement_id: null,
@@ -93,6 +92,8 @@ describe("Quote premium semantics", () => {
     await flushPromises();
     await click(wrapper, "Save Changes");
     expect(mocks.update).toHaveBeenCalledWith(1, expect.objectContaining({ premium: null }));
+    expect(mocks.update.mock.calls[0]![1]).not.toHaveProperty("billing_type");
+    expect(wrapper.text()).not.toContain("Billing Type");
   });
 
   it("requires a known premium before issuing instead of substituting zero", async () => {
@@ -109,6 +110,8 @@ describe("Quote premium semantics", () => {
     await flushPromises();
     await click(wrapper, "Issue Policy");
     expect(mocks.update).toHaveBeenCalledWith(1, expect.objectContaining({ premium: 0 }));
+    expect(mocks.update.mock.calls[0]![1]).not.toHaveProperty("billing_type");
+    expect(wrapper.text()).not.toContain("Billing Type");
     expect(mocks.issue).toHaveBeenCalledWith(
       1,
       expect.objectContaining({ statement_month: expect.any(String) }),

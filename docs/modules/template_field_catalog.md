@@ -58,7 +58,7 @@ below for most policy documents, but it's invisible in the UI.
 
 | Field | Type | Notes |
 |---|---|---|
-| `policy_number`, `policy_status`, `billing_type`, `term_type` | VARCHAR | |
+| `policy_number`, `policy_status`, `term_type` | VARCHAR | |
 | `start_date`, `expiry_date`, `cancellation_date` | DATE | |
 | `premium`, `latest_premium`, `actual_commission`, `commission_rate` | NUMERIC | |
 | `is_active`, `is_renewal`, `renewal_status` | — | |

@@ -61,12 +61,9 @@ def test_nonfinancial_transactions_confirm_without_financial_rows(client, db, co
     assert finances(event) == (0, 0) and event.actual_commission is None
 
 
-@pytest.mark.parametrize("billing", ["company_bill", "agency_bill"])
 @pytest.mark.parametrize("premium", [0, 100, -100])
-def test_pending_confirmation_is_atomic_and_retry_does_not_duplicate(client, db, commissioned, billing, premium):
+def test_pending_confirmation_is_atomic_and_retry_does_not_duplicate(client, db, commissioned, premium):
     term, _, _, headers = commissioned
-    term.billing_type = billing
-    db.session.commit()
     assert issue(client, term, headers).status_code == 200
     event = PolicyEventHandler().create_event(term, {
         "transaction_type": "PCH", "start_date": "2026-02-01",
@@ -82,7 +79,8 @@ def test_pending_confirmation_is_atomic_and_retry_does_not_duplicate(client, db,
         assert response.status_code == 200, response.get_json()
         db.session.expire_all()
         assert event.status == "confirmed"
-        assert finances(event) == (3, 3 if billing == "agency_bill" else 1)
+        assert finances(event) == (3, 1)
+        assert {entry.entry_type for entry in event.ledger_entries} == {"COMMISSION_EARNED"}
         assert event.premium == Decimal(premium)
         assert response.get_json()["event"]["status"] == "confirmed"
         if premium == 0:

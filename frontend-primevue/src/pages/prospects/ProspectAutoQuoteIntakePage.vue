@@ -391,7 +391,7 @@
             <label
               for="auto-quote-premium"
               class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
-              >Annual premium</label
+              >Term premium</label
             >
             <InputText
               id="auto-quote-premium"
@@ -803,15 +803,10 @@ function errorText(error: unknown, fallback: string): string {
       }
     ).response;
     const data = response?.data;
-    const detailMessages = Object.entries(data?.details ?? {}).flatMap(([field, messages]) =>
-      Array.isArray(messages)
-        ? messages
-            .filter((message): message is string => typeof message === "string")
-            .map((message) => `${field}: ${message}`)
-        : [],
-    );
+    const detailMessages = validationMessages(data?.details);
     const message = data?.message ?? data?.error;
-    if (message) return [message, ...detailMessages].join(" ");
+    if (message || detailMessages.length)
+      return [message, ...detailMessages].filter(Boolean).join(" ");
   }
   if (
     error instanceof Error &&
@@ -820,6 +815,17 @@ function errorText(error: unknown, fallback: string): string {
     return error.message;
   }
   return fallback;
+}
+
+function validationMessages(value: unknown, path = ""): string[] {
+  if (typeof value === "string") return [path ? `${path}: ${value}` : value];
+  if (Array.isArray(value)) return value.flatMap((item) => validationMessages(item, path));
+  if (typeof value === "object" && value !== null) {
+    return Object.entries(value).flatMap(([key, item]) =>
+      validationMessages(item, path ? `${path}.${key}` : key),
+    );
+  }
+  return [];
 }
 
 async function saveIntake() {

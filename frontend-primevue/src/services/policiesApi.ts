@@ -8,7 +8,6 @@ export type PolicyUpdatePayload = Partial<
   Pick<
     Policy,
     | "policy_number"
-    | "billing_type"
     | "insurance_company_id"
     | "line_of_business_id"
     | "start_date"
@@ -66,7 +65,6 @@ export interface PolicyCreatePayload {
   start_date?: string | null;
   expiry_date?: string | null;
   premium?: number | null;
-  billing_type?: string;
   commission_rate?: number | null;
   commission_agreement_id?: number | null;
   notes?: string | null;

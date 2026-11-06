@@ -28,6 +28,7 @@ import models
 from datetime import datetime, date
 from decimal import Decimal
 import os
+import re
 import tempfile
 from app.services.quote_import_service import (
     build_quote_policy_payload,
@@ -91,20 +92,37 @@ def _resolve_quote_insurance_company(carrier_name):
     if not carrier_name:
         return None
 
-    company = models.InsuranceCompany.query.filter(
-        models.InsuranceCompany.name.ilike(carrier_name)
-    ).first()
-    if company:
-        return company
+    companies = models.InsuranceCompany.query.options(
+        db.load_only(models.InsuranceCompany.id, models.InsuranceCompany.name),
+    ).all()
+    exact = [
+        company for company in companies
+        if company.name.strip().casefold() == carrier_name.casefold()
+    ]
+    if len(exact) == 1:
+        return exact[0]
+    if len(exact) > 1:
+        logger.warning('Ambiguous exact quote insurer match for %r; manual selection required.', carrier_name)
+        return None
 
-    # Fallback: match on the first significant word (e.g. "Unica Insurance Inc."
-    # -> "Unica") since carrier names on quote PDFs often include suffixes
-    # ("Insurance", "Inc.", etc.) not present in the canonical company name.
-    first_word = carrier_name.split()[0] if carrier_name.split() else None
-    if first_word and len(first_word) >= 3:
-        return models.InsuranceCompany.query.filter(
-            models.InsuranceCompany.name.ilike(f'{first_word}%')
-        ).first()
+    def normalized_name(name):
+        words = re.sub(r"[.,]", "", name.casefold()).split()
+        suffixes = {'insurance', 'company', 'co', 'inc', 'incorporated', 'ltd', 'limited', 'corp', 'corporation'}
+        while words and words[-1] in suffixes:
+            words.pop()
+        return ' '.join(words)
+
+    normalized = normalized_name(carrier_name)
+    if not normalized:
+        return None
+    matches = [
+        company for company in companies
+        if normalized_name(company.name) == normalized
+    ]
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
+        logger.warning('Ambiguous normalized quote insurer match for %r; manual selection required.', carrier_name)
     return None
 
 

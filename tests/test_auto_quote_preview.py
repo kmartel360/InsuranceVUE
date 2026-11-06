@@ -108,6 +108,74 @@ def test_only_first_detailed_carrier_is_selected_not_comparison_summary(monkeypa
     assert any("Multiple detailed carrier" in warning for warning in preview["warnings"])
 
 
+def test_carrier_header_without_quote_reference_supports_six_month_terms(monkeypatch):
+    detail = DETAIL.replace("Test Carrier\nQ1 | ", "Echelon\n")
+    detail = detail.replace("1,200", "6,611").replace(
+        "Vehicles TOTALS\n", "Vehicles TOTALS\n6 Month Premium $6,611.00\n",
+    )
+    preview = build(monkeypatch, [detail, ENTERED])
+    assert preview["carrier"] == "Echelon"
+    assert preview["premium"] == 6611
+    assert preview["effective_date"] == "2026-11-05"
+    assert preview["expiry_date"] == "2027-05-05"
+    assert preview["vehicles"][0]["vehicle_premium"] == 6611
+    assert preview["vehicles"][0]["source"] == "carrier_detail"
+    assert not any("No detailed carrier" in warning for warning in preview["warnings"])
+
+
+@pytest.mark.parametrize("effective,expiry", [
+    ("08/31/2026", "2027-02-28"), ("08/31/2027", "2028-02-29"),
+])
+def test_six_month_expiry_clamps_to_last_day_of_month(monkeypatch, effective, expiry):
+    detail = DETAIL.replace("11/05/2026", effective).replace(
+        "Vehicles TOTALS\n", "Vehicles TOTALS\n6 Month Premium $1,200.00\n",
+    )
+    assert build(monkeypatch, [ENTERED, detail])["expiry_date"] == expiry
+
+
+def test_currency_formatted_carrier_table_preserves_limits_and_wrapped_death_pair(monkeypatch):
+    detail = """Echelon
+New Business | Effective Date: 07/13/2026
+Vehicles TOTALS
+6 Month Premium $6,611.00
+Total Premium $6,611.00
+Operator Principal TOTALS
+Coverages Limit/Ded.
+Bodily Injury $1,000,000 $774 $774
+Direct Compensation $0 Ded. $1,106 $1,106
+Accident Benefits $3,283 $3,283
+#44 Family Protection $1,000,000 $14 $14
+Accident Waiver N/A
+Minor Conviction Protection N/A
+Optional Accident Benefits
+Death $25,000 / $13 $13
+$10,000
+Funeral $6,000 $3 $3
+Income Replacement $400 $611 $611
+Medical, Rehabilitation and Attendant Care $1,000,000 $374 $374
+Total Premium $6,611.00 $6,611.00
+1 of 1 | 2020 HONDA CIVIC (123)
+"""
+    preview = build(monkeypatch, [detail, ENTERED])
+    assert row(preview, "tpl")["limit_amount"] == 1000000
+    assert row(preview, "opcf_44")["limit_amount"] == 1000000
+    assert row(preview, "dcpd")["deductible"] == 0
+    assert row(preview, "accident_forgiveness")["is_waived"] is True
+    assert row(preview, "conviction_protection")["is_waived"] is True
+    benefits = json.loads(row(preview, "accident_benefits")["notes"])
+    assert benefits["death_benefit"] == "25k_10k"
+    assert benefits["funeral"] == "6000"
+    assert benefits["income_replacement"] == "400"
+    assert benefits["med_rehab_upgrade"] == "1m"
+    assert not any("incomplete carrier" in warning or "Death benefit" in warning for warning in preview["warnings"])
+
+
+def test_entered_pages_after_carrier_detail_do_not_select_entered_benefits(monkeypatch):
+    preview = build(monkeypatch, [DETAIL, ENTERED + "\nDependant Care (150)\n"])
+    benefits = json.loads(row(preview, "accident_benefits")["notes"])
+    assert benefits["dependant_care"] == "none"
+
+
 def test_missing_detail_keeps_premium_unknown_but_declines_absent_optional_coverages(monkeypatch):
     preview = build(monkeypatch, [ENTERED + "\nEffective Date: 11/05/2026"])
     assert preview["premium"] is None
@@ -237,6 +305,7 @@ def test_local_user_sample_regression_without_committing_private_documents(filen
     assert all(driver["licence_class"] == "G" and driver["licence_province"] == "ON" for driver in preview["drivers"])
     assert preview["insured_name"].split()[0] not in ("Mr", "Mrs", "Ms")
     if filename.startswith("dummy"):
+        assert preview["carrier"] == "JEVCO"
         assert preview["premium"] == 9299
         assert [v["vehicle_premium"] for v in preview["vehicles"]] == [2907, 6392]
         assert [v["class_rating"] for v in preview["vehicles"]] == ["01", "07"]
@@ -260,6 +329,7 @@ def test_local_user_sample_regression_without_committing_private_documents(filen
         assert not any("suspension" in warning.lower() or "principal vehicle" in warning.lower()
                        for warning in preview["warnings"])
     else:
+        assert preview["carrier"] == "CAA Insurance Company"
         assert [v["business_km"] for v in preview["vehicles"]] == [0]
         assets = map_auto_extracted_to_assets({"auto_quote_preview": preview})
         assert [v["business_km"] for v in assets["vehicles"]] == [0]

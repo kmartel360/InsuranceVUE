@@ -2,6 +2,7 @@
 
 import json
 from datetime import date
+from pathlib import Path
 
 import pytest
 from marshmallow import ValidationError
@@ -10,6 +11,13 @@ import models
 from app.api.schemas import ProspectAutoQuoteIntakeSchema
 from tests.auth_support import established_session_headers as headers_for
 from tests.factories import make_account, make_branch
+
+
+@pytest.fixture(autouse=True)
+def isolate_prospect_document_storage(monkeypatch, tmp_path):
+    from app.utils.documents.file_storage import FileStorageService
+
+    monkeypatch.setattr(FileStorageService, "_get_upload_dir", classmethod(lambda cls: tmp_path))
 
 
 def test_prospect_creation_defaults_to_creator_ownership_and_audits(client, db, make_user):
@@ -209,6 +217,141 @@ def test_auto_quote_intake_schema_rejects_unresolved_driver():
         ProspectAutoQuoteIntakeSchema().load(
             _auto_quote_intake_payload(driver_member_keys=[]),
         )
+
+
+@pytest.mark.parametrize("carrier,company_name", [
+    ("CAA Insurance Company", "CAA"),
+    ("JEVCO", "Jevco Insurance Company"),
+    ("  caa insurance company  ", "CAA Insurance Company"),
+    ("Unica Insurance Inc.", "Unica"),
+])
+def test_quote_carrier_resolves_unique_company_name(db, carrier, company_name):
+    from app.api.policy import _resolve_quote_insurance_company
+
+    company = models.InsuranceCompany(name=company_name)
+    db.session.add(company)
+    db.session.commit()
+    assert _resolve_quote_insurance_company(carrier).id == company.id
+
+
+@pytest.mark.parametrize("carrier,names", [
+    ("CAA", ["CAA Insurance Company", "CAA Insurance Inc."]),
+    ("CAA Insurance Company", ["CAA Insurance Company", "caa insurance company"]),
+    ("Northbridge Insurance", ["Northbridge General Insurance", "Northbridge Personal Insurance"]),
+    ("CAA", ["CAAish Insurance"]),
+    ("CAA%", ["CAA Insurance"]),
+    ("Insurance Company", ["Insurance Inc."]),
+])
+def test_quote_carrier_does_not_guess_ambiguous_or_partial_names(db, carrier, names):
+    from app.api.policy import _resolve_quote_insurance_company
+
+    db.session.add_all(models.InsuranceCompany(name=name) for name in names)
+    db.session.commit()
+    assert _resolve_quote_insurance_company(carrier) is None
+
+
+@pytest.mark.parametrize("carrier,company_name", [
+    ("CAA Insurance Company", "CAA"),
+    ("JEVCO", "Jevco Insurance Company"),
+])
+def test_auto_quote_intake_links_parsed_carrier_to_company(
+    client, db, test_user, carrier, company_name,
+):
+    company = models.InsuranceCompany(name=company_name)
+    db.session.add(company)
+    db.session.commit()
+    payload = _auto_quote_intake_payload()
+    payload["extracted"]["carrier"] = carrier
+    response = client.post(
+        "/api/prospects/import-auto-quote", headers=headers_for(test_user), json=payload,
+    )
+    assert response.status_code == 201, response.get_json()
+    assert models.PolicyTerm.query.one().insurance_company_id == company.id
+    assert models.AutoPolicy.query.one().insurance_company_id == company.id
+
+
+def test_auto_quote_intake_accepts_unknown_parser_fields():
+    payload = _auto_quote_intake_payload()
+    payload["extracted"].update({
+        "expiry_date": None, "carrier": None, "premium": None,
+        "catalogue_version": None,
+    })
+    loaded = ProspectAutoQuoteIntakeSchema().load(payload)
+    assert loaded["extracted"]["expiry_date"] is None
+    assert loaded["extracted"]["premium"] is None
+
+
+def test_auto_quote_intake_creates_one_member_for_named_insured_and_driver(
+    client, db, test_user,
+):
+    payload = _auto_quote_intake_payload(
+        members=[{
+            "key": "named", "first_name": "Jordan", "last_name": "Lee",
+            "dob": "1990-04-03", "relationship": "Self",
+        }],
+        driver_member_keys=["named"],
+    )
+    payload["extracted"].update({
+        "expiry_date": None, "carrier": None, "premium": None,
+        "drivers": [{
+            "first_name": "Jordan", "last_name": "Lee",
+            "date_of_birth": "1990-04-03", "relationship": "Self",
+        }],
+    })
+    response = client.post(
+        "/api/prospects/import-auto-quote", headers=headers_for(test_user), json=payload,
+    )
+    assert response.status_code == 201, response.get_json()
+    member = models.AccountMember.query.one()
+    assert models.PolicyInsured.query.one().member_id == member.id
+    assert models.AutoDriver.query.one().member_id == member.id
+    assert models.AccountMemberLink.query.one().member_id == member.id
+    assert models.PolicyTerm.query.one().premium is None
+
+
+def test_local_echelon_pdf_creates_prospect_member_and_six_month_quote(
+    client, db, test_user,
+):
+    from app.services.auto_policy.quote_preview import parse_auto_quote_preview
+
+    path = Path(__file__).resolve().parents[1] / "Arianna.pdf"
+    if not path.exists():
+        pytest.skip("Optional user-provided local PDF is not distributed with the tests.")
+    quote = parse_auto_quote_preview(str(path))
+    assert len(quote["drivers"]) == 1
+    driver = quote["drivers"][0]
+    assert quote["insured_name"].casefold() == (
+        f'{driver["first_name"]} {driver["last_name"]}'.casefold()
+    )
+    insurer = models.InsuranceCompany(name="Echelon")
+    db.session.add(insurer)
+    db.session.commit()
+    payload = _auto_quote_intake_payload(
+        account_name=quote["insured_name"],
+        members=[{
+            "key": "named", "first_name": driver["first_name"],
+            "last_name": driver["last_name"], "dob": driver["date_of_birth"],
+            "relationship": driver["relationship"],
+        }],
+        driver_member_keys=["named"], extracted=quote,
+        start_date=quote["effective_date"], expiry_date=quote["expiry_date"],
+        premium=quote["premium"], insurer_name=quote["carrier"],
+    )
+    response = client.post(
+        "/api/prospects/import-auto-quote", headers=headers_for(test_user), json=payload,
+    )
+    assert response.status_code == 201, response.get_json()
+    assert models.Account.query.one().is_prospect is True
+    member = models.AccountMember.query.one()
+    assert models.PolicyInsured.query.one().member_id == member.id
+    assert models.AutoDriver.query.one().member_id == member.id
+    policy = models.PolicyTerm.query.one()
+    assert policy.insurance_company_id == insurer.id
+    assert policy.premium == 6611
+    assert policy.start_date == date(2026, 7, 13)
+    assert policy.expiry_date == date(2027, 1, 13)
+    assert policy.issued_at is None
+    assert models.AutoVehicle.query.one().quoted_premium == 6611
 
 
 def test_auto_quote_intake_creates_prospect_members_quote_and_driver_links(

@@ -43,12 +43,13 @@ A future view listing all `PolicyEvent` rows across all statement months where
 No schema changes are required — `PolicyEvent.premium IS NULL` is already a sufficient
 native query; this is purely a new UI/query to build.
 
-## 5. `billing_type` is legacy
+## 5. Billing type retired
 
-`Policy.billing_type` (`company_bill` / `agency_bill`) is exposed in `PolicyInformationPanel.vue`
-labeled "(legacy)" per product direction — the field is kept for backward compatibility but
-is not expected to be the long-term source of truth for billing configuration. Revisit when
-the real billing/statement-reconciliation model is designed.
+The unused billing configuration has been removed from policy terms, rewrite
+quotes, UI, API payloads, and renewals. Commission tracking remains; automatic
+premium receivable/remittance generation is retired. Existing ledger entries
+and reviewed/audit snapshots are preserved. Any future billing feature should
+be designed from actual requirements, not resurrect this unused field.
 
 ## 6. Home policy risk-address duplication (Policy vs. HomePolicyDetail)
 

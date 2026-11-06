@@ -94,6 +94,7 @@ htmlcov/
 docs/_build/
 tests/*
 !tests/conftest.py
+!tests/factories.py
 !tests/auth_support.py
 !tests/db_support.py
 !tests/check_migrations.py
@@ -110,6 +111,7 @@ tests/*
 !tests/test_financial_reporting.py
 !tests/test_policy_projection.py
 !tests/test_transaction_confirmation.py
+!tests/test_billing_type_retirement.py
 !tests/test_renewal_snapshots.py
 !tests/test_member_integrity.py
 !tests/test_optimistic_concurrency.py

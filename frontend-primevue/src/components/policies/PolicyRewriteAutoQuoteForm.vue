@@ -263,7 +263,6 @@ const policyInformationDraft = computed<PolicyInformationDraft>({
   get: () => ({
     ...information.value,
     policy_number: form.policyNumber,
-    billing_type: props.quote?.billing_type ?? "company_bill",
     insurance_company_id: companyId.value,
     start_date: dateToIso(form.startDate),
     expiry_date: dateToIso(form.expiryDate),
@@ -273,7 +272,6 @@ const policyInformationDraft = computed<PolicyInformationDraft>({
   set: (value) => {
     const {
       policy_number,
-      billing_type: _billingType,
       insurance_company_id,
       start_date,
       expiry_date,
@@ -1192,7 +1190,6 @@ function quotePayload(): PolicyRewriteQuoteInput {
     policy_number: form.policyNumber.trim() || null,
     premium: form.premium,
     statement_month: form.statementMonth || null,
-    ...(props.quote ? { billing_type: props.quote.billing_type } : {}),
     notes: form.notes.trim() || null,
   };
 }
@@ -1489,7 +1486,6 @@ watch(agreementId, () => {
               :members="localMembers"
               :line-of-business-id="selectedAgreement?.line_of_business_id ?? null"
               :company-choices="companyChoices"
-              hide-billing
               @save-draft="save"
             >
               <template #agreement>

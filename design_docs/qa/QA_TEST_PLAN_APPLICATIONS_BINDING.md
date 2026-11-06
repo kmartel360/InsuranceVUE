@@ -84,7 +84,7 @@
 
 | # | Steps | Expected Result | Pass/Fail | Notes |
 |---|---|---|---|---|
-| B1.1 | On the quote's application page, click **Bind & Issue Policy**. | A confirmation/detail step (if any) appears for insurer, line of business, commission agreement, billing type, premium, start/expiry dates, named insureds. | | |
+| B1.1 | On the quote's application page, click **Bind & Issue Policy**. | A confirmation/detail step (if any) appears for insurer, line of business, commission agreement, premium, start/expiry dates, named insureds. | | |
 | B1.2 | Fill in all bind fields with valid data, including a commission agreement that has all 3 required tiers configured (insurer agreement, brokerage↔branch, user). Confirm. | Success — policy becomes active/issued; application status flips to "bound"; you're shown the issued policy. | | |
 | B1.3 | Open the Policy record directly. | `policy_status` = `active`, `issued_at` is set, premium/dates/insurer/LOB match what was entered at bind time. | | |
 | B1.4 | Check the policy's commission/ledger data (Commissions tab or statement). | An NBS transaction/event exists with calculated commission amounts — not blank/zero unless genuinely zero. | | |

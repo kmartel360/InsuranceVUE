@@ -259,7 +259,6 @@ export interface PolicyInsured {
 
 export interface PolicyInformationDraft {
   policy_number: string;
-  billing_type: string;
   insurance_company_id: number | null;
   start_date: string | null;
   expiry_date: string | null;
@@ -300,7 +299,6 @@ export interface Policy {
   is_active: boolean;
   policy_status: string;
   cancellation_date: string | null;
-  billing_type: string;
   commission_rate: string | null;
   actual_commission: string | null;
   commission_agreement_id: number | null;

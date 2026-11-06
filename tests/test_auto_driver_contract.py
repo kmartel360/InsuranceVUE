@@ -58,6 +58,24 @@ def test_role_cardinality_and_unknown_pairings():
     assert driver_assignments({"role": "principal", "principal_vehicle_id": 1, "vehicle_assignments": []}, VEHICLES) == []
 
 
+def test_vehicle_quote_metadata_survives_state_save(db):
+    policy, _ = setup_policy(db)
+    state = AutoPolicyStateService.snapshot(policy.id)
+    state["vehicles"][0].update({
+        "class_rating": "01", "liability_star": "4",
+        "collision_star": "3", "quoted_premium": 6611,
+    })
+    AutoPolicyStateService.apply_state(policy.id, state, date(2026, 1, 1))
+    db.session.commit()
+    vehicle = AutoPolicyStateService.snapshot(policy.id)["vehicles"][0]
+    assert {field: vehicle[field] for field in (
+        "class_rating", "liability_star", "collision_star", "quoted_premium",
+    )} == {
+        "class_rating": "01", "liability_star": "4",
+        "collision_star": "3", "quoted_premium": 6611,
+    }
+
+
 @pytest.mark.parametrize("drivers,match", [
     ([{"vehicle_assignments": [assignment("car-one")]}, {"vehicle_assignments": [assignment("car-one")]}], "at most one"),
     ([{"vehicle_assignments": [assignment("car-one"), assignment("car-one", "excluded")]}], "only one role"),

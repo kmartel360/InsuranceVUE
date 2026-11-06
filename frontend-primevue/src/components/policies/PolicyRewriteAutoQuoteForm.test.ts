@@ -111,7 +111,6 @@ function existingQuote(): PolicyRewriteQuote {
     expiry_date: "2027-11-05",
     premium: null,
     statement_month: null,
-    billing_type: "company_bill",
     named_insureds: [
       {
         member_id: 2,
@@ -566,7 +565,6 @@ describe("Rewrite Auto quote workspace", () => {
     const editor = wrapper.findComponent(PolicyInformationPanel);
     editor.vm.$emit("update:modelValue", {
       policy_number: "CUSTOM",
-      billing_type: "company_bill",
       insurance_company_id: 3,
       start_date: "2026-11-05",
       expiry_date: "2027-11-05",
@@ -1369,13 +1367,12 @@ describe("Rewrite Auto quote workspace", () => {
     expect(input.element.value).toBe("");
   });
 
-  it("keeps the existing hidden billing value on edits without asking for it", async () => {
+  it("does not submit obsolete billing metadata when editing a quote", async () => {
     const quote = existingQuote();
-    quote.billing_type = "agency_bill";
     await open(quote);
     await click("Save changes");
-    expect(mocks.update.mock.calls[0][2].billing_type).toBe("agency_bill");
-    expect(wrapper.text()).not.toContain("Agency bill");
+    expect(mocks.update.mock.calls[0][2]).not.toHaveProperty("billing_type");
+    expect(wrapper.text()).not.toContain("Billing Type");
   });
   it("edits per-vehicle roles and suspensions without requiring a principal or changing coverage", async () => {
     const quote = existingQuote();

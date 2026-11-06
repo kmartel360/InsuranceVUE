@@ -254,6 +254,7 @@ def test_rewrite_auto_quote_review_and_issue_are_isolated_and_pending_without_st
     assert created.status_code == 201, created.get_json()
     quote = created.json["data"]
     assert quote["premium"] == 0
+    assert "billing_type" not in quote
     assert quote["writing_user_id"] == account.writing_user_id
     assert quote["commission_basis"]["transaction_type"] == "NBS"
     assert (models.PolicyTerm.query.count(), models.AutoPolicy.query.count()) == legacy_counts
@@ -274,6 +275,11 @@ def test_rewrite_auto_quote_review_and_issue_are_isolated_and_pending_without_st
     assert issued.json["data"]["status"] == "issued"
     assert issued.json["data"]["transaction"]["status"] == "pending"
     assert issued.json["data"]["transaction"]["premium"] == 0
+    assert "billing_type" not in issued.json["data"]
+    assert all(
+        "billing_type" not in revision.contract_snapshot
+        for revision in models.PolicyRewriteRevision.query.filter_by(quote_id=quote["id"])
+    )
     assert models.PolicyRewriteRevision.query.filter_by(
         quote_id=quote["id"], revision_type="issue"
     ).count() == 1

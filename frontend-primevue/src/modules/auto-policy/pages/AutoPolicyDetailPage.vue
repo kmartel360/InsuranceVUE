@@ -1494,21 +1494,6 @@
             class="w-full"
           />
         </div>
-        <div class="flex flex-col gap-1 flex-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-            >Billing Type</label
-          >
-          <Select
-            v-model="issueBillingType"
-            :options="[
-              { label: 'Direct Bill', value: 'company_bill' },
-              { label: 'Agency Bill', value: 'agency_bill' },
-            ]"
-            option-label="label"
-            option-value="value"
-            class="w-full"
-          />
-        </div>
       </div>
 
       <div class="flex gap-4">
@@ -1648,7 +1633,6 @@ const issueLobId = ref<number | null>(null);
 const issueEffective = ref<Date | null>(null);
 const issueExpiry = ref<Date | null>(null);
 const issuePremium = ref<number | null>(null);
-const issueBillingType = ref("company_bill");
 const issueTxnDate = ref<Date | null>(null);
 const issueStmtMonth = ref<Date | null>(null);
 const issueNotes = ref("");
@@ -1886,7 +1870,6 @@ function resetIssueDraft() {
   issueEffective.value = null;
   issueExpiry.value = null;
   issuePremium.value = null;
-  issueBillingType.value = "company_bill";
   issueTxnDate.value = null;
   issueStmtMonth.value = null;
   issueNotes.value = "";
@@ -1909,7 +1892,6 @@ async function issueQuote() {
       version,
       insurance_company_id: issueInsurerId.value,
       line_of_business_id: issueLobId.value,
-      billing_type: issueBillingType.value,
       premium: issuePremium.value ?? undefined,
       start_date: issueEffective.value ? toIso(issueEffective.value) : policy.value.start_date,
       expiry_date: issueExpiry.value

@@ -543,7 +543,6 @@ export interface PolicyRewriteQuoteInput {
   policy_number?: string | null;
   premium?: number | string | null;
   statement_month?: string | null;
-  billing_type?: "company_bill" | "agency_bill";
   notes?: string | null;
 }
 
@@ -581,7 +580,6 @@ export interface PolicyRewriteQuote {
   expiry_date: string;
   premium: number | null;
   statement_month: string | null;
-  billing_type: "company_bill" | "agency_bill";
   named_insureds: Array<{
     member_id: number;
     company_name: string | null;
