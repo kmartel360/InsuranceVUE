@@ -11,6 +11,27 @@ const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
 vi.mock("@/services/api", () => ({ api: { post: mocks.post, get: mocks.get } }));
 afterEach(() => vi.resetAllMocks());
 
+it.each([null, { statement_month: "2026-11" }])(
+  "issues atomically with the explicit financial choice %j",
+  async (financials) => {
+    const result = { id: 9, status: "issued" };
+    mocks.post.mockResolvedValue({ data: { success: true, data: result } });
+    expect(await policyRewriteApi.issueAutoQuote("123456", 9, 4, financials)).toEqual(result);
+    expect(mocks.post).toHaveBeenCalledExactlyOnceWith(
+      "/accounts/123456/policy-rewrite/auto-quotes/9/issue",
+      { version: 4, financials },
+    );
+    expect(mocks.get).not.toHaveBeenCalled();
+  },
+);
+it("preserves version-only issue callers without implicitly choosing pending", async () => {
+  mocks.post.mockResolvedValue({ data: { success: true, data: {} } });
+  await policyRewriteApi.issueAutoQuote("123456", 9, 4);
+  expect(mocks.post).toHaveBeenCalledWith("/accounts/123456/policy-rewrite/auto-quotes/9/issue", {
+    version: 4,
+  });
+});
+
 it("finalizes only the account-scoped rewrite transaction with month and loaded version", async () => {
   const result = { quote_id: 9, version: 6, transaction: { status: "confirmed" } };
   mocks.post.mockResolvedValue({ data: { success: true, data: result } });

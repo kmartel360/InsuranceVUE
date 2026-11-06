@@ -16,10 +16,11 @@ from app.auth import get_current_user
 from app.extensions import db
 from app.services.policy.rewrite_auto_quote_service import (
     PolicyRewriteQuoteError,
-    commission_amounts,
     finalize_financials,
+    financial_summary,
     require_new_quote_rollout,
     resolve_commission_basis,
+    saved_financial_amounts,
     snapshot_auto_drivers,
     snapshot_named_insureds,
     validate_auto_contract,
@@ -35,6 +36,7 @@ from . import api_bp
 from .policy_rewrite_schemas import (
     PolicyRewriteAutoQuoteInputSchema,
     PolicyRewriteAutoQuoteUpdateSchema,
+    PolicyRewriteAutoIssueSchema,
     PolicyRewriteFinancialFinalizeSchema,
     RewriteAutoCoverageCatalogueQuerySchema,
     RewriteAutoDriverHistoryQuerySchema,
@@ -140,7 +142,7 @@ def _serialize_transaction(transaction):
         "id": transaction.id,
         "transaction_type": transaction.transaction_type,
         "effective_date": transaction.effective_date.isoformat(),
-        "premium": float(transaction.premium),
+        "premium": float(transaction.premium) if transaction.premium is not None else None,
         "statement_month": transaction.statement_month,
         "status": transaction.status,
         **{
@@ -151,7 +153,7 @@ def _serialize_transaction(transaction):
     }
 
 
-def _serialize_quote(quote, transaction=None):
+def _serialize_quote(quote, transaction=None, transactions=None):
     return {
         "id": quote.id,
         "version": quote.version,
@@ -181,6 +183,7 @@ def _serialize_quote(quote, transaction=None):
         "created_at": quote.created_at.isoformat() if quote.created_at else None,
         "updated_at": quote.updated_at.isoformat() if quote.updated_at else None,
         "transaction": _serialize_transaction(transaction),
+        **({"financial_summary": financial_summary(transactions)} if transactions is not None else {}),
     }
 
 
@@ -395,15 +398,18 @@ def list_policy_rewrite_auto_quotes(customer_code):
         .order_by(models.PolicyRewriteQuote.updated_at.desc(), models.PolicyRewriteQuote.id.desc())
         .all()
     )
-    transactions = {
-        row.quote_id: row
+    transactions = {quote.id: [] for quote in quotes}
+    if quotes:
         for row in models.PolicyRewriteTransaction.query.filter(
-            models.PolicyRewriteTransaction.quote_id.in_([quote.id for quote in quotes])
-        ).all()
-    } if quotes else {}
+            models.PolicyRewriteTransaction.quote_id.in_([quote.id for quote in quotes]),
+        ).all():
+            transactions[row.quote_id].append(row)
     return jsonify({
         "success": True,
-        "data": [_serialize_quote(quote, transactions.get(quote.id)) for quote in quotes],
+        "data": [
+            _serialize_quote(quote, next((row for row in transactions[quote.id] if row.transaction_type == "NBS"), None), transactions[quote.id])
+            for quote in quotes
+        ],
     })
 
 
@@ -462,10 +468,9 @@ def get_policy_rewrite_auto_quote(customer_code, quote_id):
     ).one_or_none()
     if not quote:
         return _error("Policy-rewrite quote not found.", 404)
-    transaction = models.PolicyRewriteTransaction.query.filter_by(
-        quote_id=quote.id
-    ).one_or_none()
-    return jsonify({"success": True, "data": _serialize_quote(quote, transaction)})
+    transactions = models.PolicyRewriteTransaction.query.filter_by(quote_id=quote.id).all()
+    transaction = next((row for row in transactions if row.transaction_type == "NBS"), None)
+    return jsonify({"success": True, "data": _serialize_quote(quote, transaction, transactions)})
 
 
 @api_bp.route(
@@ -487,8 +492,11 @@ def get_policy_rewrite_auto_revisions(customer_code, quote_id):
         models.PolicyRewriteRevision.created_at.desc(),
         models.PolicyRewriteRevision.id.desc(),
     ).all()
+    change_states = {
+        row.id: row.status for row in models.PolicyRewriteChange.query.filter_by(quote_id=quote.id).all()
+    }
     transaction = models.PolicyRewriteTransaction.query.filter_by(
-        quote_id=quote.id,
+        quote_id=quote.id, transaction_type="NBS",
     ).one_or_none()
     return jsonify({
         "success": True,
@@ -502,6 +510,8 @@ def get_policy_rewrite_auto_revisions(customer_code, quote_id):
                 "id": revision.id,
                 "quote_version": revision.quote_version,
                 "revision_type": revision.revision_type,
+                "change_id": revision.change_id,
+                "change_status": change_states.get(revision.change_id),
                 "created_at": revision.created_at.isoformat(),
                 "created_by_user_id": revision.created_by_user_id,
                 "contract_snapshot": revision.contract_snapshot,
@@ -649,10 +659,10 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
     quote = _quote_for_account(customer_code, quote_id, user)
     if not quote:
         return _error("Policy-rewrite quote not found.", 404)
-    payload = request.get_json(silent=True) or {}
-    version = payload.get("version")
-    if not isinstance(version, int) or isinstance(version, bool) or version < 1:
-        return _error("A valid quote version is required.", 422)
+    data = _load_payload(PolicyRewriteAutoIssueSchema(), request.get_json(silent=True))
+    if isinstance(data, tuple):
+        return _error("Issue validation failed.", 422, details=data[1])
+    version = data["version"]
 
     try:
         check_version(quote, version)
@@ -685,22 +695,25 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
                 "Review the current quote version before issuing it.", 409
             )
 
+        statement_month = quote.statement_month
+        if "financials" in data:
+            statement_month = data["financials"]["statement_month"] if data["financials"] is not None else None
         transaction = models.PolicyRewriteTransaction(
             quote_id=quote.id,
             transaction_type="NBS",
             effective_date=quote.start_date,
             premium=quote.premium,
-            statement_month=quote.statement_month,
-            status="confirmed" if quote.statement_month else "pending",
+            statement_month=statement_month,
+            status="confirmed" if statement_month else "pending",
             agreement_snapshot=quote.commission_basis,
         )
-        if quote.statement_month:
+        if statement_month:
             (
                 transaction.gross_commission,
                 transaction.brokerage_amount,
                 transaction.branch_amount,
                 transaction.agent_amount,
-            ) = commission_amounts(quote.premium, quote.commission_basis)
+            ) = saved_financial_amounts(transaction, review.contract_snapshot)
         revision = models.PolicyRewriteRevision(
             quote_id=quote.id,
             quote_version=quote.version,
@@ -722,8 +735,19 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
                 "quote_id": quote.id,
                 "transaction_type": "NBS",
                 "premium": str(quote.premium),
-                "statement_month": quote.statement_month,
+                "previous_version": version,
+                "version": quote.version,
+                "statement_month": transaction.statement_month,
                 "status": transaction.status,
+                "financial_choice": (
+                    "pending" if data["financials"] is None else "finalize"
+                ) if "financials" in data else "quote_statement_month",
+                "agreement_snapshot": transaction.agreement_snapshot,
+                **{
+                    field: str(getattr(transaction, field))
+                    if getattr(transaction, field) is not None else None
+                    for field in ("gross_commission", "brokerage_amount", "branch_amount", "agent_amount")
+                },
             },
             note="Policy-rewrite Auto policy issued.",
         )
@@ -731,6 +755,9 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
     except VersionMismatchError as err:
         db.session.rollback()
         return version_conflict_response(err)
+    except PolicyRewriteQuoteError as err:
+        db.session.rollback()
+        return _error(str(err), err.status_code)
     except StaleDataError:
         db.session.rollback()
         return database_version_conflict()

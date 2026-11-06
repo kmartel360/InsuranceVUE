@@ -572,6 +572,11 @@ export interface PolicyRewriteTransaction {
 }
 
 export interface PolicyRewriteQuote {
+  financial_summary?: {
+    premium_complete: boolean;
+    net_term_premium: number | null;
+    pending_transactions: number;
+  };
   policy_information?: RewritePolicyInformation;
   id: number;
   version: number;
@@ -622,6 +627,13 @@ export interface PolicyRewriteQuote {
 }
 
 export interface RewriteContractSnapshot {
+  _change?: {
+    id: number;
+    effective_at: string;
+    premium: string | null;
+    notes: string | null;
+    source_change_id: number | null;
+  };
   quote_id: number;
   policy_number: string | null;
   insurance_company_id: number;
@@ -643,7 +655,9 @@ export interface RewriteContractSnapshot {
 export interface PolicyRewriteRevision {
   id: number;
   quote_version: number;
-  revision_type: "review" | "issue";
+  revision_type: "review" | "issue" | "change_review" | "change_issue";
+  change_id?: number | null;
+  change_status?: "draft" | "issued" | "reversed" | null;
   created_at: string;
   created_by_user_id: number | null;
   contract_snapshot: RewriteContractSnapshot;
@@ -664,9 +678,123 @@ export interface PolicyRewriteFinancialResult {
   transaction: PolicyRewriteTransaction;
 }
 
+export interface PolicyRewriteIssueFinancials {
+  statement_month: string;
+}
+
+export interface PolicyRewriteChangeTransaction extends Omit<
+  PolicyRewriteTransaction,
+  "transaction_type" | "premium"
+> {
+  transaction_type: "PCH" | "PCH_REV";
+  premium: number | null;
+  reversal_of_id: number | null;
+}
+export interface PolicyRewriteChange {
+  id: number;
+  status: "draft" | "issued" | "reversed";
+  source_change_id: number | null;
+  effective_at: string;
+  premium: number | null;
+  notes: string | null;
+  contract_snapshot: RewriteContractSnapshot;
+  created_at: string;
+  issued_at: string | null;
+  bound_at: string | null;
+  reversed_at: string | null;
+  reviewed: boolean;
+  transactions: PolicyRewriteChangeTransaction[];
+}
+export interface PolicyRewriteChanges {
+  quote_id: number;
+  version: number;
+  latest_change_id: number | null;
+  latest_contract: RewriteContractSnapshot;
+  opening_contract: RewriteContractSnapshot;
+  applicable_contract: RewriteContractSnapshot;
+  as_of: string;
+  net_term_premium: number | null;
+  premium_complete: boolean;
+  changes: PolicyRewriteChange[];
+}
+export interface PolicyRewriteChangeInput {
+  version: number;
+  effective_at: string;
+  named_insured_ids: number[];
+  auto_contract: RewriteAutoContract;
+  policy_information: RewritePolicyInformation;
+  premium: number | null;
+  notes: string | null;
+}
+export interface PolicyRewriteChangeResult {
+  version: number;
+  change: PolicyRewriteChange;
+}
+
 type ApiEnvelope<T> = { success: boolean; data: T };
 
 export const policyRewriteApi = {
+  async listAutoChanges(customerCode: string, quoteId: number): Promise<PolicyRewriteChanges> {
+    const response = await api.get<ApiEnvelope<PolicyRewriteChanges>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/changes`,
+    );
+    return response.data.data;
+  },
+  async startAutoChange(
+    customerCode: string,
+    quoteId: number,
+    version: number,
+    effectiveAt: string,
+  ): Promise<PolicyRewriteChangeResult> {
+    const response = await api.post<ApiEnvelope<PolicyRewriteChangeResult>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/changes`,
+      { version, effective_at: effectiveAt },
+    );
+    return response.data.data;
+  },
+  async updateAutoChange(
+    customerCode: string,
+    quoteId: number,
+    changeId: number,
+    payload: PolicyRewriteChangeInput,
+  ): Promise<PolicyRewriteChangeResult> {
+    const response = await api.put<ApiEnvelope<PolicyRewriteChangeResult>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/changes/${changeId}`,
+      payload,
+    );
+    return response.data.data;
+  },
+  async commandAutoChange(
+    customerCode: string,
+    quoteId: number,
+    changeId: number,
+    action: "review" | "issue" | "reverse",
+    payload: {
+      version: number;
+      financials?: PolicyRewriteIssueFinancials | null;
+      bound_at?: string | null;
+    },
+  ): Promise<PolicyRewriteChangeResult> {
+    const response = await api.post<ApiEnvelope<PolicyRewriteChangeResult>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/changes/${changeId}/${action}`,
+      payload,
+    );
+    return response.data.data;
+  },
+  async finalizeAutoChangeTransaction(
+    customerCode: string,
+    quoteId: number,
+    transactionId: number,
+    payload: { version: number; premium: number; statement_month: string },
+  ): Promise<{ version: number; transaction: PolicyRewriteChangeTransaction }> {
+    const response = await api.post<
+      ApiEnvelope<{ version: number; transaction: PolicyRewriteChangeTransaction }>
+    >(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/changes/transactions/${transactionId}/finalize`,
+      payload,
+    );
+    return response.data.data;
+  },
   // The existing endpoint only extracts PDF data; it does not create legacy records.
   parseAutoQuotePdf(file: File): Promise<AppliedQuoteResult> {
     return autoReferenceApi.parseQuote(file);
@@ -736,10 +864,11 @@ export const policyRewriteApi = {
     customerCode: string,
     quoteId: number,
     version: number,
+    financials?: PolicyRewriteIssueFinancials | null,
   ): Promise<PolicyRewriteQuote> {
     const response = await api.post<ApiEnvelope<PolicyRewriteQuote>>(
       `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/issue`,
-      { version },
+      { version, ...(financials === undefined ? {} : { financials }) },
     );
     return response.data.data;
   },

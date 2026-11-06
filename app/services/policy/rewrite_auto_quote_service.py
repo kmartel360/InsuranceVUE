@@ -272,28 +272,23 @@ def commission_amounts(premium, basis):
     return gross, brokerage, branch, agent
 
 
-def finalize_financials(quote, statement_month):
-    """Finalize the existing NBS record under the caller's locked quote/version."""
-    if quote.status != "issued":
-        raise PolicyRewriteQuoteError("Issue this policy before finalizing financials.", 409)
-    transaction = models.PolicyRewriteTransaction.query.filter_by(
-        quote_id=quote.id,
-    ).with_for_update().one_or_none()
-    if transaction is None:
-        raise PolicyRewriteQuoteError("The issued financial transaction is missing.", 409)
-    if transaction.status != "pending":
-        raise PolicyRewriteQuoteError("Financials are already finalized and are read-only.", 409)
-    issue = models.PolicyRewriteRevision.query.filter_by(
-        quote_id=quote.id, revision_type="issue",
-    ).one_or_none()
-    if issue is None:
-        raise PolicyRewriteQuoteError("The issued contract snapshot is missing.", 409)
+def financial_summary(transactions):
+    complete = any(row.transaction_type == "NBS" for row in transactions) and all(
+        row.premium is not None for row in transactions
+    )
+    return {
+        "premium_complete": complete,
+        "net_term_premium": float(sum(row.premium for row in transactions)) if complete else None,
+        "pending_transactions": sum(row.status == "pending" for row in transactions),
+    }
 
+
+def saved_financial_amounts(transaction, snapshot, *, expected_type="NBS"):
+    """Validate against the immutable contract before calculating its commissions."""
     try:
-        snapshot = issue.contract_snapshot
         basis = transaction.agreement_snapshot
         if (
-            transaction.transaction_type != "NBS"
+            transaction.transaction_type != expected_type
             or transaction.premium != Decimal(snapshot["premium"])
             or transaction.effective_date.isoformat() != snapshot["start_date"]
             or basis != snapshot["commission_basis"]
@@ -310,12 +305,30 @@ def finalize_financials(quote, statement_month):
             or sum(shares) != 100
         ):
             raise PolicyRewriteQuoteError("The saved commission basis is invalid.", 409)
-        amounts = commission_amounts(transaction.premium, basis)
+        return commission_amounts(transaction.premium, basis)
     except (InvalidOperation, KeyError, TypeError, ValueError) as exc:
         raise PolicyRewriteQuoteError(
             "The saved financial inputs are invalid. Review the stored records before finalizing.", 409,
         ) from exc
 
+
+def finalize_financials(quote, statement_month):
+    """Finalize the existing NBS record under the caller's locked quote/version."""
+    if quote.status != "issued":
+        raise PolicyRewriteQuoteError("Issue this policy before finalizing financials.", 409)
+    transaction = models.PolicyRewriteTransaction.query.filter_by(
+        quote_id=quote.id, transaction_type="NBS",
+    ).with_for_update().one_or_none()
+    if transaction is None:
+        raise PolicyRewriteQuoteError("The issued financial transaction is missing.", 409)
+    if transaction.status != "pending":
+        raise PolicyRewriteQuoteError("Financials are already finalized and are read-only.", 409)
+    issue = models.PolicyRewriteRevision.query.filter_by(
+        quote_id=quote.id, revision_type="issue",
+    ).one_or_none()
+    if issue is None:
+        raise PolicyRewriteQuoteError("The issued contract snapshot is missing.", 409)
+    amounts = saved_financial_amounts(transaction, issue.contract_snapshot)
     transaction.statement_month = statement_month
     (
         transaction.gross_commission,

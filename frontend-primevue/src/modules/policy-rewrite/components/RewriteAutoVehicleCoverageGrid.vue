@@ -5,20 +5,24 @@
     "
   >
     <div
-      v-if="!embedded"
-      class="flex items-center justify-between px-3 py-2.5 bg-surface-50 cursor-pointer select-none"
-      @click="collapsed = !collapsed"
+      v-if="!embedded || importFile"
+      class="flex flex-wrap gap-2 items-center justify-between px-3 py-2.5 bg-surface-50"
+      :class="{ 'cursor-pointer select-none': !embedded }"
+      @click="!embedded && (collapsed = !collapsed)"
     >
       <h3 class="text-sm font-semibold text-surface-900 m-0 flex items-center gap-2">
-        <i
-          :class="collapsed ? 'pi pi-chevron-right' : 'pi pi-chevron-down'"
-          class="text-xs text-surface-400"
-        />
-        <i class="pi pi-car text-sm text-surface-500" />
-        {{ vehicleLabel }}
-        <span v-if="collapsed" class="text-xs text-surface-400 font-normal">{{
-          activeCoverageSummary
-        }}</span>
+        <template v-if="!embedded">
+          <i
+            :class="collapsed ? 'pi pi-chevron-right' : 'pi pi-chevron-down'"
+            class="text-xs text-surface-400"
+          />
+          <i class="pi pi-car text-sm text-surface-500" />
+          {{ vehicleLabel }}
+          <span v-if="collapsed" class="text-xs text-surface-400 font-normal">{{
+            activeCoverageSummary
+          }}</span>
+        </template>
+        <template v-else>Coverages</template>
       </h3>
       <label v-if="importFile" :for="`pdf-import-${vehicleIdx}`" class="cursor-pointer" @click.stop>
         <Button
@@ -40,7 +44,10 @@
     </div>
 
     <div v-show="embedded || !collapsed" :class="embedded ? 'min-w-0' : 'p-3 overflow-x-auto'">
-      <h4 v-if="embedded" class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">
+      <h4
+        v-if="embedded && !importFile"
+        class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500"
+      >
         Coverages
       </h4>
       <p v-if="excludedDrivers.length" class="text-sm text-surface-700 m-0 mb-3">

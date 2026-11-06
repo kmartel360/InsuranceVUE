@@ -30,8 +30,9 @@ dual-write between the two policy stores.
 | Quote form and command API | `PolicyRewriteAutoQuoteForm.vue` and `services/policyRewriteApi.ts` (rewrite-only files) |
 | Marshmallow validation | `app/api/policy_rewrite_schemas.py`; old imports in `schemas.py` are compatibility re-exports only |
 | Quote/review/issue API and business rules | `app/api/policy_rewrite.py`, `app/services/policy/rewrite_auto_quote_service.py` |
+| Sequential policy changes and reversal | `app/api/policy_rewrite_changes.py`, `app/services/policy/rewrite_change_service.py`, rewrite `PolicyRewriteAutoChangesPage.vue` |
 | PDF extractor, preview, catalogue and source-history mapping | `app/services/policy/rewrite_auto/` |
-| Persistence | `PolicyRewriteQuote`, `PolicyRewriteRevision`, `PolicyRewriteTransaction` in root `models.py` |
+| Persistence | `PolicyRewriteQuote`, `PolicyRewriteChange`, `PolicyRewriteRevision`, `PolicyRewriteTransaction` in root `models.py` |
 
 Copied component filenames are prefixed to avoid Vue auto-registration collisions
 with legacy components. Legacy editors, parser services and policy mutation APIs
@@ -80,6 +81,101 @@ Schema migrations touching shared entities or source-history columns require
 review even if neither workflow's application files changed.
 
 ## Impact log
+
+### Sequential rewrite Auto policy changes
+
+- **Change:** independent drafts, saved before/after review, atomic issue with
+  signed/unknown PCH premium, post-issue finalization and explicit latest-first
+  reversal. Toronto effective/binding/entry facts stay distinct. Later changes
+  must be explicitly reversed before an earlier change; no automatic merging,
+  cross-term rebuilding or silent overwrites.
+- **Ownership:** new rewrite-only change service/API/workspace and
+  `PolicyRewriteChange`. Existing rewrite revisions gain change ownership/types;
+  the isolated transaction table supports PCH and exact PCH_REV alongside its
+  still-unique NBS row. Existing NBS read/finalize paths explicitly select NBS.
+  No legacy PolicyTerm/Auto/ledger/commission writes or lifecycle calls.
+- **Shared impact/decision:** the account Policies section displays aggregate
+  rewrite net premium and pending financial count. The rewrite quote form has
+  an explicit change-draft save callback, locked term identity, saved-agreement
+  mode and effective-date catalogue refresh; ordinary quote behavior remains
+  tested separately. The shared fake-account reset explicitly owns the new rows,
+  respects constrained nullable FK dependencies and checks external draft member
+  references. No legacy UI/financial behavior is ported or changed.
+- **Evidence:** backend scenarios cover additional/refund/zero/unknown premiums,
+  immutable review/issue copies, saved rates, exact reversal, earlier-date
+  blocking, stale drafts/versions, scope, DST, admin backdating, audit/calculation
+  rollback, NBS compatibility and fake-account reset. Frontend scenarios cover
+  draft save isolation, immutable identity, review/confirmation, pending/zero
+  finance, stale inputs and explicit reversal. Migration verified against the
+  captured baseline in a disposable database; no remote data migration/writes.
+
+### Issued rewrite policies appear in account Policies
+
+- **Change:** account detail loads one account-scoped rewrite list and partitions
+  it by `status`: unissued records go to Quotes, issued records to the
+  rewrite-owned `RewriteAccountPolicies.vue` section in Policies. Tab counts
+  include the corresponding rewrite records. Issue success reloads the account
+  and selects Policies regardless of financial status; issued-contract Back
+  returns there. Reactivating the account refreshes the list.
+- **Boundary/decision:** no backend storage, migration, legacy policy DTO
+  conversion or dual-write. The shared account shell hosts a separate rewrite
+  table with rewrite-only view actions; legacy policy actions and filtering
+  remain unchanged. The legacy empty-policy message is suppressed when issued
+  rewrite policies are present. Financial status is displayed separately and
+  never interpreted as an in-force coverage status.
+- **Evidence:** account tests cover pending/finalized partitioning and counts,
+  issue-triggered tab switch/reload, persisted grouping, load errors and
+  rewrite-only navigation. Quote tests verify confirmation emits a Policies
+  refresh; saved-contract tests verify issued Back navigation.
+
+### Explicit financial choice when issuing a rewrite Auto policy
+
+- **Change:** the account Quotes tab opens rewrite-owned
+  `RewriteAutoIssueDialog.vue` instead of issuing immediately. It loads the
+  current saved review, shows the policy/term/premium, and requires an explicit
+  pending or finalize choice. Finalize accepts only statement month; contract
+  premium and saved commission terms are read-only.
+- **Command:** `PolicyRewriteAutoIssueSchema` adds an optional `financials`
+  object to the existing version-checked issue endpoint. Explicit `null` leaves
+  the transaction pending regardless of the quote month; an object finalizes
+  within the same database transaction as issue. Version-only callers preserve
+  their prior behavior. Both issue-time and post-issue finalization share saved
+  snapshot validation and commission calculations.
+- **Boundary/decision:** separately implemented within rewrite ownership.
+  The shared account tab delegates only its rewrite action; legacy
+  `IssueQuoteDialog`, Auto issuance, financial services, schema and tables are
+  unchanged. No migration or remote record changes. Issue snapshots still
+  exactly copy the reviewed snapshot; an issue-time month never rewrites them.
+- **Evidence:** backend regressions cover explicit pending/finalize, saved-rate
+  calculation, zero premium/rounding, strict inputs, audit/financial rollback,
+  stale and duplicate commands, and later finalization. UI regressions cover
+  explicit choice, cancellation, retained inputs, disabled in-flight controls,
+  stale/missing review, account-tab delegation and one-request atomic submission.
+
+### Deliberate compact Auto presentation port
+
+- **Change:** adapted the completed legacy Policy Information, driver and
+  vehicle/coverage layouts into `RewritePolicyInformationPanel.vue`,
+  `RewriteAutoDriverCard.vue`, `PolicyRewriteAutoQuoteForm.vue`,
+  `PolicyRewriteAutoDetailPage.vue` and `RewriteSnapshotFields.vue`. Quote
+  vehicles and coverages share one tab; saved views use expandable rows and an
+  issued-only Financials tab. Embedded rewrite coverage grids retain per-vehicle
+  PDF import controls; `RewriteAutoVehicleCard.vue` uses theme-aware compact
+  field colours.
+- **Boundary:** rewrite-owned components and API clients remain independent.
+  Shared UI libraries and existing account/member services are unchanged.
+  No legacy files, backend contracts, schemas or saved data are modified.
+- **Decision:** separately port presentation only. Historical values remain
+  snapshot-based, including missing/unknown data, benefit codes and saved rate
+  units. Review, issue, version checks, member correction confirmations and
+  month-only financial finalization retain their existing contracts.
+  Added compact panels use semantic theme tokens for readable dark-mode fields;
+  this does not change legacy styling.
+- **Evidence:** quote-workspace regression tests cover combined tabs, embedded
+  PDF import and unchanged save payloads. Rewrite driver tests cover grouping,
+  collapse, history editing and preserved source data. Saved-view tests cover
+  expandable tables, revision selection, immutable rendering and financial
+  finalization; legacy driver regressions check the unchanged workflow.
 
 ### Post-issue NBS financial finalization
 

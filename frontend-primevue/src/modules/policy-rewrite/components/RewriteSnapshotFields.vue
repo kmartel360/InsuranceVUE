@@ -5,6 +5,7 @@ import { formatCurrency } from "@/utils/formatters";
 const props = defineProps<{
   value: Record<string, unknown>;
   context?: "benefits" | "payments" | undefined;
+  compact?: boolean | undefined;
 }>();
 const entries = computed(() => Object.entries(props.value));
 const labels: Record<string, string> = {
@@ -105,7 +106,10 @@ function display(key: string, value: unknown): string {
 </script>
 
 <template>
-  <dl class="m-0 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+  <dl
+    class="m-0 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3"
+    :class="{ 'snapshot-fields-compact': compact }"
+  >
     <div
       v-for="[key, value] in entries"
       :key="key"
@@ -118,19 +122,52 @@ function display(key: string, value: unknown): string {
           v-if="isRecord(value)"
           :value="value"
           :context="key === 'payments' ? 'payments' : context"
+          :compact="compact"
           class="mt-2"
         />
         <template v-else-if="Array.isArray(value)">
           <span v-if="!value.length">None recorded</span>
           <ol v-else class="m-0 space-y-3 pl-5">
             <li v-for="(item, index) in value" :key="index">
-              <RewriteSnapshotFields v-if="isRecord(item)" :value="item" :context="context" />
+              <RewriteSnapshotFields
+                v-if="isRecord(item)"
+                :value="item"
+                :context="context"
+                :compact="compact"
+              />
               <span v-else>{{ display(key, item) }}</span>
             </li>
           </ol>
         </template>
+
         <span v-else>{{ display(key, value) }}</span>
       </dd>
     </div>
   </dl>
 </template>
+
+<style scoped>
+.snapshot-fields-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+.snapshot-fields-compact > div {
+  display: grid;
+  grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.4rem 0.65rem;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+.snapshot-fields-compact > div:last-child {
+  border-bottom: 0;
+}
+.snapshot-fields-compact > div.col-span-full {
+  display: block;
+}
+.snapshot-fields-compact > div > dt,
+.snapshot-fields-compact > div > dd {
+  font-size: 0.8rem;
+}
+</style>

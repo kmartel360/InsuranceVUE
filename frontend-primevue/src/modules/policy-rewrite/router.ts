@@ -2,6 +2,13 @@ import type { RouteRecordRaw } from "vue-router";
 
 const routes: RouteRecordRaw[] = [
   {
+    path: "accounts/:customerCode/policy-rewrite/auto-quotes/:quoteId/changes",
+    name: "policy-rewrite-auto-changes",
+    component: () => import("./pages/PolicyRewriteAutoChangesPage.vue"),
+    props: true,
+    meta: { title: "Auto Policy Changes", icon: "pi-file-edit" },
+  },
+  {
     path: "accounts/:customerCode/policy-rewrite/auto-quotes/:quoteId",
     name: "policy-rewrite-auto-detail",
     component: () => import("./pages/PolicyRewriteAutoDetailPage.vue"),

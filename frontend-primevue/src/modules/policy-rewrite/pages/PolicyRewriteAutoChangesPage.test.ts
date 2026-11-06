@@ -1,0 +1,382 @@
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import PrimeVue from "primevue/config";
+import Button from "primevue/button";
+import InputText from "primevue/inputtext";
+import InputNumber from "primevue/inputnumber";
+import RadioButton from "primevue/radiobutton";
+import Dialog from "primevue/dialog";
+import { defineComponent, type PropType } from "vue";
+import {
+  defaultRewritePolicyInformation,
+  type PolicyRewriteQuote,
+  type PolicyRewriteChange,
+  type PolicyRewriteChanges,
+  type PolicyRewriteQuoteInput,
+  type RewriteContractSnapshot,
+} from "@/services/policyRewriteApi";
+import Page from "./PolicyRewriteAutoChangesPage.vue";
+import routes from "../router";
+
+const FormStub = defineComponent({
+  name: "PolicyRewriteAutoQuoteForm",
+  props: {
+    quote: Object as PropType<PolicyRewriteQuote>,
+    changeDraft: {
+      type: Object as PropType<{
+        effectiveDate: string;
+        save: (payload: PolicyRewriteQuoteInput) => Promise<void>;
+      }>,
+      required: true,
+    },
+  },
+  emits: ["saved", "cancel", "busy"],
+  template: "<div />",
+});
+const mocks = vi.hoisted(() => ({
+  account: vi.fn(),
+  members: vi.fn(),
+  quote: vi.fn(),
+  list: vi.fn(),
+  start: vi.fn(),
+  update: vi.fn(),
+  command: vi.fn(),
+  finalize: vi.fn(),
+  push: vi.fn(),
+  title: vi.fn(),
+}));
+vi.mock("@/services/accountsApi", () => ({ accountsApi: { get: mocks.account } }));
+vi.mock("@/services/membersApi", () => ({ membersApi: { listForAccount: mocks.members } }));
+vi.mock("@/services/policyRewriteApi", async (original) => ({
+  ...(await original<typeof import("@/services/policyRewriteApi")>()),
+  policyRewriteApi: {
+    getAutoQuote: mocks.quote,
+    listAutoChanges: mocks.list,
+    startAutoChange: mocks.start,
+    updateAutoChange: mocks.update,
+    commandAutoChange: mocks.command,
+    finalizeAutoChangeTransaction: mocks.finalize,
+  },
+}));
+vi.mock("@/stores/tabs", () => ({ useTabStore: () => ({ setTitle: mocks.title }) }));
+vi.mock("vue-router", () => ({
+  useRouter: () => ({ push: mocks.push, currentRoute: { value: { fullPath: "/changes" } } }),
+}));
+
+function snapshot(): RewriteContractSnapshot {
+  return {
+    quote_id: 9,
+    policy_number: "RW-9",
+    insurance_company_id: 1,
+    line_of_business_id: 2,
+    start_date: "2026-12-01",
+    expiry_date: "2027-12-01",
+    premium: "6611",
+    statement_month: null,
+    named_insureds: [
+      {
+        member_id: 1,
+        first_name: "Saved",
+        last_name: "Insured",
+        date_of_birth: null,
+        company_name: null,
+      },
+    ],
+    auto_contract: {
+      drivers: [],
+      vehicles: [{ vehicle_key: "one", year: 2022, make: "Honda", model: "Civic", coverages: [] }],
+    },
+    policy_information: defaultRewritePolicyInformation(),
+    resolved_addresses: {
+      mailing: { address1: "Saved address" },
+      risk: { address1: "Saved address" },
+    },
+    commission_basis: {
+      company: { id: 1, name: "Saved insurer", label: null, rate: ".1250" },
+      line_of_business: { id: 2, name: "Auto" },
+      brokerage: { id: 1, agreement_id: 1, percentage: "10" },
+      branch: { id: 2, percentage: "25" },
+      agent: { id: 3, agreement_id: 3, percentage: "65", allow_chargeback: false },
+      transaction_type: "NBS",
+      effective_date: "2026-12-01",
+    },
+  };
+}
+function quote(): PolicyRewriteQuote {
+  const saved = snapshot();
+  return {
+    ...saved,
+    named_insureds: saved.named_insureds,
+    policy_information: defaultRewritePolicyInformation(),
+    premium: 6611,
+    id: 9,
+    version: 5,
+    client_customer_code: "123456",
+    status: "issued",
+    insurance_company_name: "Saved insurer",
+    line_of_business_name: "Auto",
+    commission_agreement_id: 1,
+    brokerage_branch_agreement_id: 1,
+    user_commission_agreement_id: 3,
+    brokerage_id: 1,
+    branch_id: 2,
+    writing_user_id: 3,
+    notes: null,
+    issued_at: "2026-11-06T15:00:00",
+    created_at: null,
+    updated_at: null,
+    transaction: null,
+  };
+}
+function change(
+  status: PolicyRewriteChange["status"] = "draft",
+  premium: number | null = 0,
+): PolicyRewriteChange {
+  const contract = snapshot();
+  contract.auto_contract.vehicles[0]!.make = "Toyota";
+  return {
+    id: 10,
+    source_change_id: null,
+    effective_at: "2027-01-01T15:30",
+    status,
+    premium,
+    notes: "Saved change notes",
+    contract_snapshot: contract,
+    created_at: "2026-11-06T15:00:00Z",
+    issued_at: status === "issued" ? "2026-11-06T15:30:00Z" : null,
+    bound_at: null,
+    reversed_at: null,
+    reviewed: false,
+    transactions:
+      status === "draft"
+        ? []
+        : [
+            {
+              id: 20,
+              transaction_type: "PCH",
+              effective_date: "2027-01-01",
+              premium,
+              status: "pending",
+              statement_month: null,
+              gross_commission: null,
+              brokerage_amount: null,
+              branch_amount: null,
+              agent_amount: null,
+              reversal_of_id: null,
+            },
+          ],
+  };
+}
+function detail(changes: PolicyRewriteChange[] = []): PolicyRewriteChanges {
+  return {
+    quote_id: 9,
+    version: 5,
+    latest_change_id: changes.find((row) => row.status === "issued")?.id ?? null,
+    latest_contract: snapshot(),
+    opening_contract: snapshot(),
+    applicable_contract: snapshot(),
+    as_of: "2026-11-06T20:00:00Z",
+    net_term_premium: 6611,
+    premium_complete: true,
+    changes,
+  };
+}
+let wrapper: VueWrapper;
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  mocks.account.mockResolvedValue({ customer_code: "123456", name: "Current account", version: 1 });
+  mocks.members.mockResolvedValue([]);
+  mocks.quote.mockResolvedValue(quote());
+  mocks.list.mockResolvedValue(detail());
+});
+afterEach(() => {
+  wrapper?.unmount();
+  vi.resetAllMocks();
+  vi.unstubAllGlobals();
+});
+async function open(changes: PolicyRewriteChange[] = []) {
+  mocks.list.mockResolvedValue(detail(changes));
+  wrapper = mount(Page, {
+    props: { customerCode: "123456", quoteId: "9" },
+    global: {
+      plugins: [PrimeVue],
+      stubs: { PolicyRewriteAutoQuoteForm: FormStub, teleport: true },
+    },
+  });
+  await flushPromises();
+  if (changes.length) {
+    await wrapper.find("tbody button").trigger("click");
+    await flushPromises();
+  }
+  return wrapper;
+}
+function button(label: string) {
+  return wrapper.findAllComponents(Button).find((row) => row.props().label === label)!;
+}
+function dialog() {
+  return wrapper.findAllComponents(Dialog).find((row) => row.props().visible)!;
+}
+async function readyToIssue(premium: number | null = 0) {
+  const draft = change("draft", premium);
+  draft.reviewed = true;
+  await open([draft]);
+  await button("Issue reviewed change").trigger("click");
+  await flushPromises();
+  return draft;
+}
+
+it("routes to rewrite changes and starts an independent draft from saved coverage", async () => {
+  await open();
+  expect(routes.find((route) => route.name === "policy-rewrite-auto-changes")?.props).toBe(true);
+  expect(wrapper.text()).toContain("No changes yet");
+  mocks.start.mockResolvedValue({ version: 6, change: change() });
+  await button("Start policy change").trigger("click");
+  await flushPromises();
+  expect(mocks.start).toHaveBeenCalledWith("123456", 9, 5, expect.stringContaining("T00:01"));
+  const editor = wrapper.findComponent(FormStub);
+  expect(editor.props().quote?.auto_contract.vehicles[0]?.make).toBe("Toyota");
+  expect(editor.props().quote?.premium).toBe(6611);
+  expect(editor.props().changeDraft?.effectiveDate).toBe("2027-01-01");
+  expect(mocks.command).not.toHaveBeenCalled();
+});
+it("saves only editable contract fields and change metadata through the change command", async () => {
+  const draft = change();
+  await open([draft]);
+  await button("Edit draft").trigger("click");
+  await flushPromises();
+  mocks.update.mockResolvedValue({ version: 6, change: draft });
+  const editor = wrapper.findComponent(FormStub);
+  await editor.props().changeDraft!.save({
+    insurance_company_id: 99,
+    line_of_business_id: 99,
+    commission_agreement_id: 99,
+    start_date: "2000-01-01",
+    expiry_date: "2001-01-01",
+    premium: 999,
+    named_insured_ids: [1],
+    auto_contract: draft.contract_snapshot.auto_contract,
+    policy_information: defaultRewritePolicyInformation(),
+  });
+  expect(mocks.update).toHaveBeenCalledWith("123456", 9, 10, {
+    version: 5,
+    effective_at: "2027-01-01T15:30",
+    premium: 0,
+    notes: "Saved change notes",
+    named_insured_ids: [1],
+    auto_contract: draft.contract_snapshot.auto_contract,
+    policy_information: defaultRewritePolicyInformation(),
+  });
+});
+it("saves review explicitly and shows before/after contract evidence", async () => {
+  const draft = change();
+  await open([draft]);
+  expect(button("Issue reviewed change").attributes("disabled")).toBeDefined();
+  expect(wrapper.text()).toContain("Honda");
+  expect(wrapper.text()).toContain("Toyota");
+  mocks.command.mockResolvedValue({ version: 5, change: { ...draft, reviewed: true } });
+  await button("Review saved change").trigger("click");
+  await flushPromises();
+  expect(mocks.command).toHaveBeenCalledExactlyOnceWith("123456", 9, 10, "review", { version: 5 });
+  expect(button("Issue reviewed change").attributes("disabled")).toBeUndefined();
+});
+it("requires an explicit financial decision and issues unknown premium as pending", async () => {
+  await readyToIssue(null);
+  expect(button("Issue policy change").attributes("disabled")).toBeDefined();
+  const choices = dialog().findAllComponents(RadioButton);
+  expect(choices.every((radio) => radio.props().modelValue === "")).toBe(true);
+  expect(choices[1]!.props().disabled).toBe(true);
+  choices[0]!.vm.$emit("update:modelValue", "pending");
+  await flushPromises();
+  mocks.command.mockResolvedValue({ version: 6, change: change("issued", null) });
+  await button("Issue policy change").trigger("click");
+  await flushPromises();
+  expect(mocks.command).toHaveBeenCalledExactlyOnceWith("123456", 9, 10, "issue", {
+    version: 5,
+    financials: null,
+    bound_at: null,
+  });
+});
+it("atomically finalizes a zero-premium change with its own month", async () => {
+  await readyToIssue(0);
+  dialog().findAllComponents(RadioButton)[1]!.vm.$emit("update:modelValue", "finalize");
+  await flushPromises();
+  const month = dialog()
+    .findAllComponents(InputText)
+    .find((input) => input.attributes("type") === "month")!;
+  month.vm.$emit("update:modelValue", "2027-02");
+  await flushPromises();
+  mocks.command.mockResolvedValue({ version: 6, change: change("issued", 0) });
+  await button("Issue policy change").trigger("click");
+  await flushPromises();
+  expect(mocks.command).toHaveBeenCalledWith("123456", 9, 10, "issue", {
+    version: 5,
+    financials: { statement_month: "2027-02" },
+    bound_at: null,
+  });
+});
+it("retains issue inputs on conflict and never retries automatically", async () => {
+  await readyToIssue(0);
+  dialog().findAllComponents(RadioButton)[0]!.vm.$emit("update:modelValue", "pending");
+  await flushPromises();
+  mocks.command.mockRejectedValue({
+    response: { status: 409, data: { message: "Review the current version." } },
+  });
+  await button("Issue policy change").trigger("click");
+  await flushPromises();
+  expect(dialog().text()).toContain("Review the current version.");
+  expect(dialog().findAllComponents(RadioButton)[0]!.props().modelValue).toBe("pending");
+  expect(mocks.command).toHaveBeenCalledTimes(1);
+  expect(mocks.list).toHaveBeenCalledTimes(1);
+});
+it("blocks a stale draft but keeps its contract available for reference", async () => {
+  const draft = { ...change(), source_change_id: 99 };
+  const source = { ...change("reversed"), id: 99, contract_snapshot: snapshot() };
+  await open([draft, source]);
+  expect(wrapper.text()).toContain("based on superseded coverage");
+  expect(button("Edit draft").attributes("disabled")).toBeDefined();
+  expect(button("Review saved change").attributes("disabled")).toBeDefined();
+  expect(button("Issue reviewed change").attributes("disabled")).toBeDefined();
+  expect(wrapper.text()).toContain("Toyota");
+});
+it("reverses coverage only after explicit confirmation and keeps unknown financials pending", async () => {
+  const issued = change("issued", null);
+  await open([issued]);
+  await button("Reverse change").trigger("click");
+  await flushPromises();
+  expect(dialog().text()).toContain("does not cancel the policy");
+  dialog().findAllComponents(RadioButton)[0]!.vm.$emit("update:modelValue", "pending");
+  await flushPromises();
+  mocks.command.mockResolvedValue({ version: 6, change: { ...issued, status: "reversed" } });
+  await button("Confirm reversal").trigger("click");
+  await flushPromises();
+  expect(mocks.command).toHaveBeenCalledWith("123456", 9, 10, "reverse", {
+    version: 5,
+    financials: null,
+  });
+});
+it("completes unknown insurer premium and month without changing contract evidence", async () => {
+  await open([change("issued", null)]);
+  await button("Finalize financials").trigger("click");
+  await flushPromises();
+  dialog().findComponent(InputNumber).vm.$emit("update:modelValue", -100.01);
+  const monthInput = dialog()
+    .findAllComponents(InputText)
+    .find((input) => input.attributes("type") === "month")!;
+  monthInput.vm.$emit("update:modelValue", "2027-02");
+  await flushPromises();
+  expect(dialog().findComponent(InputNumber).props().modelValue).toBe(-100.01);
+  expect(monthInput.props().modelValue).toBe("2027-02");
+  expect(button("Confirm financials").attributes("disabled")).toBeUndefined();
+  mocks.finalize.mockResolvedValue({ version: 6 });
+  await button("Confirm financials").trigger("click");
+  await flushPromises();
+  expect(mocks.finalize).toHaveBeenCalledWith("123456", 9, 20, {
+    version: 5,
+    premium: -100.01,
+    statement_month: "2027-02",
+  });
+});

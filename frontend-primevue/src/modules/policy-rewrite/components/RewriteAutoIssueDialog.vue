@@ -1,0 +1,263 @@
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import Dialog from "primevue/dialog";
+import Button from "primevue/button";
+import Message from "primevue/message";
+import Skeleton from "primevue/skeleton";
+import RadioButton from "primevue/radiobutton";
+import InputText from "primevue/inputtext";
+import {
+  policyRewriteApi,
+  type PolicyRewriteQuote,
+  type RewriteContractSnapshot,
+} from "@/services/policyRewriteApi";
+import { formatCurrency, formatDate } from "@/utils/formatters";
+import RewriteSnapshotFields from "./RewriteSnapshotFields.vue";
+
+const props = defineProps<{
+  modelValue: boolean;
+  customerCode: string;
+  quote: PolicyRewriteQuote;
+}>();
+const emit = defineEmits<{
+  "update:modelValue": [value: boolean];
+  issued: [quote: PolicyRewriteQuote];
+  reload: [];
+}>();
+const snapshot = ref<RewriteContractSnapshot | null>(null);
+const choice = ref<"pending" | "finalize" | null>(null);
+const statementMonth = ref("");
+const loading = ref(false);
+const submitting = ref(false);
+const error = ref("");
+const blocked = ref(false);
+const ready = computed(() => snapshot.value !== null && !loading.value && !blocked.value);
+const submitLabel = computed(() =>
+  choice.value === "finalize"
+    ? "Issue and finalize financials"
+    : choice.value === "pending"
+      ? "Issue with financials pending"
+      : "Issue policy",
+);
+
+watch(
+  () => [props.modelValue, props.customerCode, props.quote.id, props.quote.version] as const,
+  async ([visible, customerCode, quoteId, version], _previous, onCleanup) => {
+    let active = true;
+    onCleanup(() => {
+      active = false;
+    });
+    if (!visible) return;
+    snapshot.value = null;
+    choice.value = null;
+    statementMonth.value = "";
+    error.value = "";
+    blocked.value = false;
+    loading.value = true;
+    try {
+      const detail = await policyRewriteApi.getAutoRevisions(customerCode, quoteId);
+      if (!active) return;
+      if (detail.status !== "quote" || detail.version !== version) {
+        blocked.value = true;
+        error.value =
+          "This quote changed or was already issued. Reload the quotes and review before issuing.";
+        return;
+      }
+      const review = detail.revisions.find(
+        (row) => row.revision_type === "review" && row.quote_version === version,
+      );
+      if (!review) {
+        blocked.value = true;
+        error.value = "Review the current quote version before issuing it.";
+        return;
+      }
+      snapshot.value = review.contract_snapshot;
+      statementMonth.value = review.contract_snapshot.statement_month ?? "";
+      if (!snapshot.value.policy_number?.trim() || snapshot.value.premium === null) {
+        blocked.value = true;
+        error.value =
+          "A policy number and known premium (including $0) are required. Edit the quote and review it again.";
+      }
+    } catch (cause: unknown) {
+      if (!active) return;
+      const response = cause as { response?: { data?: { message?: string } } };
+      error.value =
+        response.response?.data?.message ??
+        "Could not load the reviewed contract. Close and reopen to try again.";
+    } finally {
+      if (active) loading.value = false;
+    }
+  },
+  { immediate: true },
+);
+
+function close(visible: boolean) {
+  if (!submitting.value) emit("update:modelValue", visible);
+}
+async function submit() {
+  if (submitting.value || !ready.value) return;
+  error.value = "";
+  if (!choice.value) {
+    error.value = "Choose whether to finalize financials now or leave them pending.";
+    return;
+  }
+  if (choice.value === "finalize" && !/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(statementMonth.value)) {
+    error.value = "Enter a statement month in YYYY-MM format.";
+    return;
+  }
+  submitting.value = true;
+  try {
+    const issued = await policyRewriteApi.issueAutoQuote(
+      props.customerCode,
+      props.quote.id,
+      props.quote.version,
+      choice.value === "finalize" ? { statement_month: statementMonth.value } : null,
+    );
+    emit("update:modelValue", false);
+    emit("issued", issued);
+  } catch (cause: unknown) {
+    const response = cause as { response?: { status?: number; data?: { message?: string } } };
+    blocked.value = response.response?.status === 409;
+    error.value =
+      response.response?.data?.message ??
+      "Could not confirm issuance. Your choices are retained. Reload the quotes to check the policy status before retrying.";
+  } finally {
+    submitting.value = false;
+  }
+}
+</script>
+
+<template>
+  <Dialog
+    :visible="modelValue"
+    header="Issue Auto policy"
+    modal
+    :style="{ width: '640px', maxWidth: 'calc(100vw - 2rem)' }"
+    :closable="!submitting"
+    :close-on-escape="!submitting"
+    @update:visible="close"
+  >
+    <div v-if="loading" role="status" aria-label="Loading reviewed contract" class="space-y-3">
+      <Skeleton height="8rem" />
+      <Skeleton height="4rem" />
+    </div>
+    <form v-else id="rewrite-issue-form" class="space-y-5" @submit.prevent="submit">
+      <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
+      <template v-if="snapshot">
+        <p class="m-0 text-sm text-surface-700">
+          Confirm the reviewed contract and choose how to handle its new-business financials.
+        </p>
+        <dl
+          class="m-0 grid grid-cols-1 gap-3 rounded-lg border border-surface-200 p-4 sm:grid-cols-2"
+        >
+          <div>
+            <dt class="text-sm text-surface-500">Policy number</dt>
+            <dd class="m-0 break-words text-sm font-semibold text-surface-900">
+              {{ snapshot.policy_number }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-sm text-surface-500">Insurer</dt>
+            <dd class="m-0 text-sm text-surface-700">
+              {{ snapshot.commission_basis.company.name }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-sm text-surface-500">Term</dt>
+            <dd class="m-0 text-sm text-surface-700">
+              {{ formatDate(snapshot.start_date) }} – {{ formatDate(snapshot.expiry_date) }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-sm text-surface-500">Reviewed premium</dt>
+            <dd class="m-0 text-sm font-semibold text-surface-900">
+              {{ formatCurrency(snapshot.premium) }}
+            </dd>
+          </div>
+        </dl>
+        <p class="m-0 text-sm text-surface-500">
+          These values cannot be changed here. If incorrect, cancel, edit the quote and review it
+          again.
+        </p>
+        <fieldset :disabled="submitting || blocked" class="m-0 min-w-0 space-y-3 border-0 p-0">
+          <legend class="mb-3 text-sm font-semibold text-surface-900">Are financials ready?</legend>
+          <div class="flex items-start gap-3">
+            <RadioButton
+              v-model="choice"
+              input-id="rewrite-finance-pending"
+              name="rewrite-financial-choice"
+              value="pending"
+            />
+            <label for="rewrite-finance-pending" class="text-sm text-surface-700">
+              <span class="block font-semibold">Leave financials pending</span>
+              Issue the policy now. Add the statement month and finalize commissions later.
+            </label>
+          </div>
+          <div class="flex items-start gap-3">
+            <RadioButton
+              v-model="choice"
+              input-id="rewrite-finance-finalize"
+              name="rewrite-financial-choice"
+              value="finalize"
+            />
+            <label for="rewrite-finance-finalize" class="text-sm text-surface-700">
+              <span class="block font-semibold">Finalize financials now</span>
+              Confirm the statement month and use the reviewed premium and saved agreements.
+            </label>
+          </div>
+          <div v-if="choice === 'finalize'" class="space-y-4 rounded-lg bg-surface-50 p-4">
+            <div>
+              <label
+                for="rewrite-issue-statement-month"
+                class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+                >Statement month</label
+              >
+              <InputText
+                id="rewrite-issue-statement-month"
+                v-model="statementMonth"
+                type="month"
+                class="w-full"
+                :disabled="submitting || blocked"
+                aria-describedby="rewrite-issue-finance-help"
+              />
+            </div>
+            <RewriteSnapshotFields
+              :value="{
+                rate: snapshot.commission_basis.company.rate,
+                brokerage: { percentage: snapshot.commission_basis.brokerage.percentage },
+                branch: { percentage: snapshot.commission_basis.branch.percentage },
+                agent: { percentage: snapshot.commission_basis.agent.percentage },
+              }"
+            />
+            <p id="rewrite-issue-finance-help" class="m-0 text-sm text-surface-700">
+              Commissions are calculated from these saved terms. Issuance and finalization save
+              together: if validation fails, neither is saved. Finalized financials are read-only.
+            </p>
+          </div>
+          <Message v-else-if="choice === 'pending'" severity="info" :closable="false">
+            The NBS transaction will have no statement month or commission amounts until financials
+            are finalized.
+          </Message>
+        </fieldset>
+      </template>
+    </form>
+    <template #footer>
+      <Button label="Cancel" severity="secondary" :disabled="submitting" @click="close(false)" />
+      <Button
+        v-if="blocked"
+        label="Reload quotes"
+        icon="pi pi-refresh"
+        severity="secondary"
+        @click="emit('reload')"
+      />
+      <Button
+        :label="submitLabel"
+        icon="pi pi-check"
+        type="submit"
+        form="rewrite-issue-form"
+        :loading="submitting"
+        :disabled="!ready || !choice"
+      />
+    </template>
+  </Dialog>
+</template>

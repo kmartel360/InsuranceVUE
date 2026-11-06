@@ -86,8 +86,9 @@ coverage rows remain visible. Add/remove/substitute actions, recorded-value
 warnings, catalogue validation, and save/bind behavior are unchanged.
 
 This layout is opt-in through `VehicleCard.compact`, its `coverages` slot, and
-`VehicleCoverageGrid.embedded`. New-business and policy-rewrite quote editors
-retain their separate tabs and default component layouts.
+`VehicleCoverageGrid.embedded`. The rewrite quote editor now deliberately ports
+this presentation through its own components, including embedded per-vehicle
+PDF import. It does not import the legacy workspace or save/bind logic.
 
 Account **New Quote** now selects only LOB in its dialog. For an Auto LOB, the
 destination shares `AutoPolicyWorkspace` with Edit Assets: Policy Information,
@@ -131,10 +132,22 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   tables.
 - Rewrite Auto quote creation and editing open full-page workspaces in an app
   tab, matching the production Auto tab layout: Policy Information, Drivers,
-  Vehicles and Coverages. There is no stepper or sequential
+  Vehicles & Coverages. There is no stepper or sequential
   Next/Previous navigation; saving is available from every tab. Saving returns
   to the account Quotes tab; review and issue remain explicit account-tab actions.
   Quote writes use only `policyRewriteApi`, never legacy Auto create/bind APIs.
+- The rewrite-owned Policy Information panel uses the compact Policy Details /
+  Named Insureds / Addresses layout. Driver cards open expanded with compact
+  identity, licence and assignments beside editable history; vehicles show
+  compact details beside coverage inputs. Panes stack below 1280px.
+- Saved review and issued-contract views use the same presentation vocabulary:
+  Policy Information, expandable Drivers, expandable Vehicles & Coverages, and
+  a separate Financials tab for issued records. Selecting a different revision
+  clears expanded rows. All displayed values come from the selected snapshot;
+  no current shared profiles, editor defaults or live rates replace saved data.
+  Financial finalization still changes only the issued transaction and version,
+  never the snapshot. Policy changes open a separate rewrite-owned workspace;
+  cancel and renew controls remain unavailable.
 - Vehicle and driver tabs use rewrite-owned copies of `VehicleCard` and
   `DriverCard`, including collapsible cards, purchase/use/commercial
   details, lender lookup, licence information and driving-history tables.
@@ -214,7 +227,15 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   The read-only contract route is
   `/accounts/:customerCode/policy-rewrite/auto-quotes/:quoteId`.
 - The account Quotes tab's rewrite policy number and View action open stored
-  contract revisions. Successful review or issue opens this same detail page.
+  contract revisions. Successful review opens this same detail page.
+  Successful issue switches the account to **Policies**, removing the issued
+  record from **Quotes** whether financials are pending or finalized. Both tabs
+  and their counts use one account-scoped rewrite list partitioned by recorded
+  issuance status, not statement month, coverage dates or financial readiness.
+  Issued rewrite records remain separate from legacy policies and expose only
+  rewrite contract/financial viewing, not legacy servicing actions. Returning
+  from an issued contract opens Policies; returning from a quote opens Quotes.
+  Account reactivation reloads records to reflect changes made in other tabs.
   Issue remains an explicit account-tab action; viewing never reviews, issues,
   links Members or writes legacy records.
 - Contract detail defaults to the issued revision (latest review for an unissued
@@ -247,11 +268,29 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   from the account owner, never from the operator.
 - Each issued quote gets an immutable contract revision and a separate NBS
   transaction. Issue requires a policy number and a known premium; zero is
-  valid. Without a statement month the financial transaction remains pending.
+  valid. The rewrite Issue action first opens a confirmation dialog using the
+  current version's saved review, not live profiles or agreement rates.
+  Operators must explicitly choose **Leave financials pending** or
+  **Finalize financials now**; no option is preselected.
+  Pending issues with no transaction statement month or commission amounts,
+  even if a month was previously entered on the quote. Finalize requires a
+  `YYYY-MM` statement month and uses the reviewed premium and saved agreements.
+  The premium cannot be changed in this dialog; cancel, edit and re-review
+  incorrect contract details before issue.
+  Issue and financial finalization are one atomic command: a validation,
+  calculation or audit failure rolls back issuance and all financial writes.
+  The entered month belongs to the NBS transaction only; quote data and the
+  reviewed/issued snapshots remain unchanged. Finalized financials are read-only.
+  Stale/missing reviews block confirmation; a version conflict retains inputs
+  and requires explicit reload/review, with no automatic retry.
+  `POST /accounts/:code/policy-rewrite/auto-quotes/:id/issue` accepts `version`
+  and `financials`: `null` explicitly means pending, while
+  `{"statement_month": "2026-11"}` finalizes at issue. For compatibility,
+  existing version-only callers retain quote-statement-month behavior.
   No rewrite data is dual-written to `policy_term`, `policy_transactions`,
   `auto_policy`, or their legacy coverage tables.
 - Issued rewrite policies with a pending NBS transaction can finalize financials
-  from **View contract → Issued new-business transaction → Finalize financials**.
+  from **View contract → Financials → Finalize financials**.
   `POST /accounts/:code/policy-rewrite/auto-quotes/:id/finalize-financials` accepts
   only a positive integer `version` and a required `YYYY-MM` `statement_month`.
   The existing account authorization applies; enrollment and the new-quote kill
@@ -270,11 +309,99 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   reload/review, never an automatic retry. No allocations/accruals are written to
   legacy commission or ledger tables; this remains the isolated rewrite NBS
   financial record, not reconciliation or payout processing.
-- Home, Commercial, renewal, endorsement, cancellation, reinstatement, and
+- Home, Commercial, renewal, cancellation, reinstatement, and
   migration workflows are not part of this first live slice.
 
 Do not dual-write a policy into both workflows or infer that enrollment migrates
 existing policy terms.
+
+### Rewrite Auto policy changes
+
+From **Policies → View contract → Policy changes**, start an independent draft
+from the latest unreversed issued contract, including scheduled future coverage.
+The original new-business data and opening review/issue snapshots are never edited.
+Multiple drafts may coexist. Editing, saving or reviewing a draft does not alter
+coverage. Insurer, policy number, term dates, writing-agent attribution and the
+opening premium are locked; these are not midterm change fields.
+
+- Set the effective date/time in **America/Toronto**. The default time is 00:01.
+  Changes must be inside the term. Backdating more than 90 days from Toronto's
+  current date requires an administrator, including the bootstrap admin role.
+  Nonexistent/ambiguous DST wall times produce an explicit validation error.
+- Change named insureds, drivers, vehicles, coverages and addresses in the
+  existing rewrite editor. Existing recorded values are preserved on load;
+  current agreement eligibility/rates are not re-resolved for a midterm change.
+  A changed effective date reloads only coverage definitions for that date.
+  Shared member creation/linking/corrections remain separate, explicit operations.
+  Unchanged saved identities and resolved addresses are not refreshed from live
+  profiles. Newly selected people must be active linked account members.
+- Enter a **signed change premium for the remainder of the term**, not an
+  annualized/replacement opening premium. Additional premiums, refunds, $0 and
+  unknown (`null`) are distinct. Item-level quoted premiums are not summed into
+  the financial transaction.
+- Save, then explicitly **Review saved change**. The before/after display uses
+  saved contracts, not defaults or live data. Review creates an immutable
+  `change_review` revision for this draft and aggregate policy version.
+  A financial-only edit/no contract difference cannot be issued as a PCH.
+- **Issue reviewed change** requires an explicit pending/finalize choice. A
+  known signed premium and statement month are required for finalization,
+  including $0. Coverage can issue with premium unknown. Actual binding time may
+  be entered separately from entry time; leaving it blank records binding now.
+  Binding cannot be future-dated; contractual effectiveness can be.
+  Issue atomically copies the reviewed snapshot into `change_issue`, writes one
+  linked `PCH` transaction, advances the aggregate version and audits the operator.
+  Validation, calculation, constraint or audit failures roll everything back.
+- Changes are **sequential**, ordered by effective instant and recorded sequence.
+  A change earlier than the latest issued change is blocked. Explicitly
+  **Reverse change**, latest first, before creating the earlier change.
+  The application never automatically merges fields or overwrites later coverage.
+  A draft whose source contract was superseded/reversed remains viewable but
+  cannot bind; start a fresh draft and explicitly reapply the intended edits.
+  Version conflicts preserve inputs and require reload/review, not an auto-retry.
+- Reversal restores the prior contract as if that change had not applied; it does
+  not cancel the policy. Original drafts/reviews/issues remain in history.
+  A linked `PCH_REV` transaction exactly negates the original finalized premium
+  and commission amounts, using its original basis, with its own statement month.
+  Coverage reversal may proceed while financials remain pending.
+  If the original amount is unknown, finalize the original first, then its
+  reversal. Finalizing the original updates the pending linked reversal's
+  premium to its exact negative; reversal commissions/month remain pending until
+  separately confirmed.
+- Pending PCH financials accept the actual signed insurer premium and month.
+  Calculations use the immutable term-opening commission basis and the same
+  half-up/remainder rounding as NBS. Finalization never edits contract evidence.
+  Confirmed financials are read-only; corrections, reconciliation, payouts and
+  document generation are not implemented by this slice.
+- Account Policies shows net term premium across NBS/PCH/reversals and an explicit
+  incomplete total if any amount is unknown. Its pending count includes all
+  financial transactions, not just NBS. Financial readiness is separate from
+  coverage applicability. Changes API exposes both the latest recorded contract
+  and the contract applicable at the query instant; future issues do not replace
+  today's coverage. Reversed changes are excluded from both projections.
+  The saved viewer defaults to the latest unreversed issued revision and labels
+  its effective time; original and reversed evidence remains selectable.
+
+All commands below are account-scoped, use the parent policy's positive integer
+`version`, and remain available when new-quote rollout switches are disabled:
+
+| Relative to `/api/accounts/:code/policy-rewrite/auto-quotes/:id` | Contract |
+|---|---|
+| `GET /changes` | Aggregate version, opening/latest/applicable contracts, net premium and change history/transactions |
+| `POST /changes` | Start draft: `version`, `effective_at` (Toronto `YYYY-MM-DDTHH:mm`) |
+| `PUT /changes/:changeId` | Full draft: `version`, `effective_at`, `named_insured_ids`, `auto_contract`, `policy_information`, signed/null `premium`, optional `notes` |
+| `POST /changes/:changeId/review` | `version` |
+| `POST /changes/:changeId/issue` | `version`, required `financials` (`null` or `{"statement_month":"YYYY-MM"}`), optional Toronto `bound_at` |
+| `POST /changes/:changeId/reverse` | `version`, required `financials` as above; no automatic reversal of other changes |
+| `POST /changes/transactions/:transactionId/finalize` | `version`, signed `premium`, `statement_month`; reversal premium must exactly negate its finalized original |
+
+Storage: `PolicyRewriteChange` / `policy_rewrite_changes`; change review/issue
+snapshots in `policy_rewrite_revisions`; NBS/PCH/PCH_REV in the existing isolated
+`policy_rewrite_transactions`. The NBS row remains unique per policy. The existing
+`transaction` field on quote/detail API responses still means NBS for compatibility.
+Migration `rewrite_policy_changes_001` adds these structures without changing old
+snapshots or financial values. Downgrade refuses to discard existing change history.
+Guarded fake-account reset includes changes, their revisions and financial reversals,
+and preserves shared members referenced by another account's draft.
 
 ### Shared Ontario Auto coverage catalogue: approved target contract
 

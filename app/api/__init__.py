@@ -9,6 +9,8 @@ register_error_handlers(api_bp)
 # Import all API modules to register routes
 from . import account, policy, policy_rewrite, policy_event, insurance_company, line_of_business, additional_interests, user, budget, debt, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document, system_settings, activities, prospects, search
 from . import test_account_reset
+from .policy_rewrite_changes import bp as policy_rewrite_changes_bp
+api_bp.register_blueprint(policy_rewrite_changes_bp)
 
 # Import and register commission system blueprints
 from .organizations import organizations_bp

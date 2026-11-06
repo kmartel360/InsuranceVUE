@@ -70,6 +70,10 @@ const props = defineProps<{
   members: AccountMember[];
   quote?: PolicyRewriteQuote | null;
   account?: Account;
+  changeDraft?: {
+    effectiveDate: string;
+    save: (payload: PolicyRewriteQuoteInput) => Promise<void>;
+  };
 }>();
 const emit = defineEmits<{
   cancel: [];
@@ -665,9 +669,26 @@ async function loadOptions() {
   loadingOptions.value = true;
   optionError.value = "";
   try {
+    const savedQuote = props.quote;
     const [result, definitions] = await Promise.all([
-      policyRewriteApi.autoOptions(props.customerCode, dateToIso(form.startDate)),
-      autoCoverageCatalogueApi.get(dateToIso(form.startDate)),
+      props.changeDraft && savedQuote
+        ? Promise.resolve({
+            agreements: [
+              {
+                id: savedQuote.commission_agreement_id,
+                insurance_company_id: savedQuote.insurance_company_id,
+                insurance_company_name: savedQuote.insurance_company_name,
+                line_of_business_id: savedQuote.line_of_business_id,
+                line_of_business_name: savedQuote.line_of_business_name,
+                label: savedQuote.commission_basis.company.label,
+                commission_rate: Number(savedQuote.commission_basis.company.rate),
+                eligible: true,
+                eligibility_error: null,
+              },
+            ],
+          })
+        : policyRewriteApi.autoOptions(props.customerCode, dateToIso(form.startDate)),
+      autoCoverageCatalogueApi.get(props.changeDraft?.effectiveDate ?? dateToIso(form.startDate)),
     ]);
     if (currentRequest !== optionsRequest) return;
     catalogue.value = definitions;
@@ -1095,7 +1116,7 @@ function validateForm() {
     return "Select an eligible insurer agreement.";
   }
   if (!form.namedInsuredIds.length) return "Select at least one named insured.";
-  if (!form.vehicles.length) return "Add at least one vehicle.";
+  if (!form.vehicles.length && !props.changeDraft) return "Add at least one vehicle.";
   if (Number.isNaN(form.startDate.getTime()) || Number.isNaN(form.expiryDate.getTime()))
     return "Enter valid effective and expiry dates.";
   if (form.expiryDate <= form.startDate) return "Expiry must be after the effective date.";
@@ -1281,7 +1302,9 @@ async function persistQuote() {
 
   try {
     const payload = quotePayload();
-    if (props.quote) {
+    if (props.changeDraft) {
+      await props.changeDraft.save(payload);
+    } else if (props.quote) {
       await policyRewriteApi.updateAutoQuote(props.customerCode, props.quote.id, {
         ...payload,
         version: props.quote.version,
@@ -1291,14 +1314,22 @@ async function persistQuote() {
     }
     toast.add({
       severity: "success",
-      summary: props.quote ? "Quote updated" : "Quote created",
-      detail: "The Auto quote is saved in the policy-rewrite workflow.",
+      summary: props.changeDraft
+        ? "Change draft saved"
+        : props.quote
+          ? "Quote updated"
+          : "Quote created",
+      detail: props.changeDraft
+        ? "Coverage remains unchanged until this draft is reviewed and issued."
+        : "The Auto quote is saved in the policy-rewrite workflow.",
       life: 3500,
     });
     emit("saved");
   } catch (error: unknown) {
     const response = error as { response?: { data?: { message?: string } } };
-    formError.value = response.response?.data?.message ?? "Could not save this Auto quote.";
+    formError.value =
+      response.response?.data?.message ??
+      (error instanceof Error ? error.message : "Could not save this Auto quote.");
   } finally {
     saving.value = false;
   }
@@ -1321,6 +1352,12 @@ watch(
 watch(agreementId, () => {
   if (selectedAgreement.value) companyId.value = selectedAgreement.value.insurance_company_id;
 });
+watch(
+  () => props.changeDraft?.effectiveDate,
+  () => {
+    if (initialized && props.changeDraft) void loadOptions();
+  },
+);
 </script>
 
 <template>
@@ -1345,6 +1382,7 @@ watch(agreementId, () => {
           @change="importPdf"
         />
         <Button
+          v-if="!changeDraft"
           label="Import from PDF"
           icon="pi pi-upload"
           size="small"
@@ -1363,7 +1401,7 @@ watch(agreementId, () => {
           @click="emit('cancel')"
         />
         <Button
-          :label="quote ? 'Save changes' : 'Save as Quote'"
+          :label="changeDraft ? 'Save change draft' : quote ? 'Save changes' : 'Save as Quote'"
           icon="pi pi-check"
           :loading="saving"
           :disabled="busy || loadingOptions || !selectedAgreement?.eligible"
@@ -1482,10 +1520,9 @@ watch(agreementId, () => {
             ></Tab
           >
           <Tab value="vehicles"
-            >Vehicles
+            >Vehicles &amp; Coverages
             <span class="ml-1 text-xs text-surface-400">({{ form.vehicles.length }})</span></Tab
           >
-          <Tab value="coverages">Coverages</Tab>
         </TabList>
         <TabPanels>
           <TabPanel value="policy-information" class="pt-4">
@@ -1494,6 +1531,7 @@ watch(agreementId, () => {
               :account="account ?? null"
               :members="localMembers"
               :company-choices="companyChoices"
+              :locked-identity="!!changeDraft"
               @save-draft="save"
             >
               <template #agreement>
@@ -1510,6 +1548,7 @@ watch(agreementId, () => {
                     option-disabled="disabled"
                     placeholder="Select an eligible insurer agreement"
                     :loading="loadingOptions"
+                    :disabled="!!changeDraft"
                     class="w-full"
                   />
                   <p v-if="optionError" class="text-sm text-red-700 m-0">{{ optionError }}</p>
@@ -1529,7 +1568,7 @@ watch(agreementId, () => {
                   </p>
                 </div>
               </template>
-              <div class="flex flex-col gap-1">
+              <div v-if="!changeDraft" class="flex flex-col gap-1">
                 <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
                   >Statement month</label
                 >
@@ -1538,7 +1577,7 @@ watch(agreementId, () => {
                   Optional before issue. Without it, the financial transaction remains pending.
                 </p>
               </div>
-              <div class="flex flex-col gap-1">
+              <div v-if="!changeDraft" class="flex flex-col gap-1">
                 <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
                   >Notes</label
                 >
@@ -1554,12 +1593,32 @@ watch(agreementId, () => {
                 :key="vehicle.vehicle_key"
                 :model-value="vehicleEditor(vehicle)"
                 :index="index"
-                :show-remove="form.vehicles.length > 1"
+                :show-remove="!!changeDraft || form.vehicles.length > 1"
                 :show-substitute="false"
                 :manage-coverage-requirements="true"
+                :catalogue="catalogue"
+                compact
                 @update:model-value="updateVehicle(index, $event)"
                 @remove="removeVehicle(index)"
-              />
+              >
+                <template #coverages>
+                  <Message v-if="loadingOptions" severity="info" :closable="false" class="mb-4">
+                    Loading coverage definitions…
+                  </Message>
+                  <VehicleCoverageGrid
+                    v-if="catalogue && !loadingOptions"
+                    :vehicle="vehicleEditor(vehicle)"
+                    :vehicle-idx="index"
+                    :drivers="form.drivers.map(driverEditor)"
+                    :model-value="vehicleEditor(vehicle).coverages"
+                    :catalogue="catalogue"
+                    :import-file="(file) => importVehiclePdf(index, file)"
+                    embedded
+                    @update:model-value="updateCoverages(index, $event)"
+                    @update:vehicle="updateVehicle(index, $event)"
+                  />
+                </template>
+              </VehicleCard>
             </div>
             <Button
               label="Add Vehicle"
@@ -1570,27 +1629,6 @@ watch(agreementId, () => {
               class="mt-4"
               @click="addVehicle"
             />
-          </TabPanel>
-
-          <TabPanel value="coverages" class="pt-4">
-            <Message v-if="loadingOptions" severity="info" :closable="false" class="mb-4">
-              Loading coverage definitions…
-            </Message>
-            <div class="space-y-4">
-              <VehicleCoverageGrid
-                v-if="catalogue && !loadingOptions"
-                v-for="(vehicle, index) in form.vehicles"
-                :key="vehicle.vehicle_key"
-                :vehicle="vehicleEditor(vehicle)"
-                :vehicle-idx="index"
-                :drivers="form.drivers.map(driverEditor)"
-                :model-value="vehicleEditor(vehicle).coverages"
-                :catalogue="catalogue"
-                :import-file="(file) => importVehiclePdf(index, file)"
-                @update:model-value="updateCoverages(index, $event)"
-                @update:vehicle="updateVehicle(index, $event)"
-              />
-            </div>
           </TabPanel>
 
           <TabPanel value="drivers" class="p-0 pt-4">
@@ -1685,6 +1723,7 @@ watch(agreementId, () => {
                 :allow-member-lookup="true"
                 :licence-classes="[...REWRITE_LICENCE_CLASSES]"
                 :select-member="(member) => selectDriverMember(member, index)"
+                compact
                 @update:model-value="updateDriver(index, $event)"
                 @remove="removeDriver(index)"
               />

@@ -34,12 +34,19 @@ OWNERS = {
     "commercial_coverage_change_log": ("coverage_id", "commercial_policy_coverage"),
     "policy_rewrite_revisions": ("quote_id", "policy_rewrite_quotes"),
     "policy_rewrite_transactions": ("quote_id", "policy_rewrite_quotes"),
+    "policy_rewrite_changes": ("quote_id", "policy_rewrite_quotes"),
 }
 ACCOUNT_TABLES = (
     "policy", "policy_term", "policy_transactions", "auto_policy", "home_policy",
     "policy_rewrite_quotes", "documents", "client_document", "client_activities",
     "commercial_policy_coverage", "document_generation_log",
 )
+# These links participate in checks/partial uniqueness and must survive until deletion.
+CONSTRAINED_DELETE_EDGES = {
+    ("policy_rewrite_transactions", "change_id"),
+    ("policy_rewrite_transactions", "reversal_of_id"),
+    ("policy_rewrite_revisions", "change_id"),
+}
 
 
 class TestResetError(Exception):
@@ -230,6 +237,8 @@ def preview(account):
     ))
     for row in plan["policy_rewrite_revisions"]:
         candidates |= _member_ids(row["contract_snapshot"])
+    for row in plan["policy_rewrite_changes"]:
+        candidates |= _member_ids(row["contract_snapshot"])
     external_members = set()
     for quote in _rows("policy_rewrite_quotes", tables["policy_rewrite_quotes"].c.client_customer_code != code):
         external_members |= _member_ids(quote["named_insureds"]) | _member_ids(quote["auto_contract"])
@@ -239,6 +248,13 @@ def preview(account):
         ).where(models.PolicyRewriteQuote.client_customer_code != code)
     ).scalars()
     for snapshot in external_revisions:
+        external_members |= _member_ids(snapshot)
+    external_changes = db.session.execute(
+        sa.select(models.PolicyRewriteChange.contract_snapshot).join(
+            models.PolicyRewriteQuote, models.PolicyRewriteChange.quote_id == models.PolicyRewriteQuote.id,
+        ).where(models.PolicyRewriteQuote.client_customer_code != code)
+    ).scalars()
+    for snapshot in external_changes:
         external_members |= _member_ids(snapshot)
     preserved = []
     plan["account_members"] = []
@@ -296,7 +312,10 @@ def delete_rows(account, expected_token):
     for name, rows in plan.items():
         table = _tables()[name]
         for fk in table.foreign_keys:
-            if fk.parent.nullable and plan.get(fk.column.table.name) and rows:
+            if (
+                fk.parent.nullable and (name, fk.parent.name) not in CONSTRAINED_DELETE_EDGES
+                and plan.get(fk.column.table.name) and rows
+            ):
                 pk = list(table.primary_key)[0]
                 db.session.execute(table.update().where(
                     pk.in_([row[pk.name] for row in rows]),
@@ -306,7 +325,9 @@ def delete_rows(account, expected_token):
         ready = [
             name for name in remaining
             if not any(
-                fk.column.table.name == name and not fk.parent.nullable
+                fk.column.table.name == name and (
+                    not fk.parent.nullable or (child, fk.parent.name) in CONSTRAINED_DELETE_EDGES
+                )
                 for child in remaining - {name} for fk in _tables()[child].foreign_keys
             )
         ]

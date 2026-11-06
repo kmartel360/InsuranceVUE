@@ -61,7 +61,10 @@
       </div>
     </template>
     <template #content>
-      <div v-show="!collapsed" :class="{ 'vehicle-edit-columns': compact }">
+      <div
+        v-show="!collapsed"
+        :class="{ 'vehicle-edit-columns': compact, 'bg-surface-50': compact }"
+      >
         <section class="vehicle-details-pane min-w-0">
           <h4 v-if="compact" class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">
             Vehicle Details
@@ -586,7 +589,7 @@ function onOwnershipChange(val: string) {
 .vehicle-card-compact :deep(.p-card-title > div > span) {
   text-transform: none;
   letter-spacing: 0;
-  color: var(--p-surface-900);
+  color: var(--p-text-color);
 }
 .vehicle-header-summary {
   display: flex;
@@ -596,21 +599,20 @@ function onOwnershipChange(val: string) {
   gap: 0.5rem 1rem;
   font-size: 0.8rem;
   font-weight: 400;
-  color: var(--p-surface-500);
+  color: var(--p-text-muted-color);
 }
 .vehicle-edit-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   padding: 1rem;
-  background: var(--p-surface-50);
 }
 .vehicle-card-compact .vehicle-details-pane > .grid {
   display: flex;
   flex-direction: column;
   gap: 0;
   overflow: hidden;
-  border: 1px solid var(--p-surface-200);
+  border: 1px solid var(--p-content-border-color);
   border-radius: 6px;
   background: var(--p-content-background);
 }
@@ -622,7 +624,7 @@ function onOwnershipChange(val: string) {
   gap: 0.75rem;
   padding: 0.4rem 0.65rem;
   min-height: 38px;
-  border-bottom: 1px solid var(--p-surface-100);
+  border-bottom: 1px solid var(--p-content-border-color);
 }
 .vehicle-card-compact .vehicle-details-pane > .grid > div:last-child {
   border-bottom: 0;
@@ -633,7 +635,7 @@ function onOwnershipChange(val: string) {
   text-transform: none;
   letter-spacing: 0;
   font-weight: 400;
-  color: var(--p-surface-700);
+  color: var(--p-text-color);
 }
 .vehicle-card-compact .vehicle-details-pane > .grid > div > :not(label) {
   flex: 0 1 58%;

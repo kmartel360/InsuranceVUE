@@ -228,13 +228,21 @@ const account: Account = {
   total_commission: null,
   total_commission_formatted: null,
 };
-async function open(quote?: PolicyRewriteQuote, otherMembers: AccountMember[] = []) {
+async function open(
+  quote?: PolicyRewriteQuote,
+  otherMembers: AccountMember[] = [],
+  changeDraft?: {
+    effectiveDate: string;
+    save: (payload: import("@/services/policyRewriteApi").PolicyRewriteQuoteInput) => Promise<void>;
+  },
+) {
   wrapper = mount(PolicyRewriteAutoQuoteForm, {
     props: {
       customerCode: "100001",
       members: [member, ...otherMembers],
       quote: quote ?? null,
       account,
+      ...(changeDraft ? { changeDraft } : {}),
     },
     global: { plugins: [PrimeVue], directives: { tooltip: Tooltip }, stubs: { teleport: true } },
   });
@@ -258,6 +266,58 @@ async function tab(value: string) {
     .trigger("click");
   await flushPromises();
 }
+
+it("uses the saved term agreement for change drafts and never calls quote mutation APIs", async () => {
+  const save = vi.fn().mockResolvedValue(undefined);
+  const quote = existingQuote();
+  quote.status = "issued";
+  await open(quote, [], { effectiveDate: "2027-01-01", save });
+  expect(mocks.options).not.toHaveBeenCalled();
+  expect(mocks.catalogue).toHaveBeenCalledWith("2027-01-01");
+  expect(wrapper.findComponent(PolicyInformationPanel).props()).toMatchObject({
+    lockedIdentity: true,
+  });
+  expect(
+    wrapper.findAllComponents(Button).some((button) => button.props().label === "Import from PDF"),
+  ).toBe(false);
+  expect(
+    wrapper
+      .findAllComponents(Select)
+      .find((select) => select.props().placeholder === "Select an eligible insurer agreement")
+      ?.props().disabled,
+  ).toBe(true);
+  await click("Save change draft");
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(mocks.update).not.toHaveBeenCalled();
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(wrapper.emitted("saved")).toEqual([[]]);
+});
+it("reloads the catalogue for a changed effective date without replacing saved coverage or rates", async () => {
+  const save = vi.fn().mockRejectedValue(new Error("The draft is stale. Review current coverage."));
+  await open(existingQuote(), [], { effectiveDate: "2027-01-01", save });
+  await wrapper.setProps({ changeDraft: { effectiveDate: "2027-02-01", save } });
+  await flushPromises();
+  expect(mocks.catalogue).toHaveBeenLastCalledWith("2027-02-01");
+  expect(mocks.options).not.toHaveBeenCalled();
+  await click("Save change draft");
+  expect(wrapper.text()).toContain("The draft is stale. Review current coverage.");
+  expect(wrapper.emitted("saved")).toBeUndefined();
+  expect(save).toHaveBeenCalledWith(
+    expect.objectContaining({
+      commission_agreement_id: 5,
+      insurance_company_id: 3,
+      start_date: "2026-11-05",
+      auto_contract: expect.objectContaining({
+        vehicles: [
+          expect.objectContaining({
+            vehicle_key: "vehicle-one",
+            coverages: [expect.objectContaining({ coverage_code: "tpl", state: "included" })],
+          }),
+        ],
+      }),
+    }),
+  );
+});
 
 function pdfResult(): AppliedQuoteResult {
   return {
@@ -507,7 +567,7 @@ describe("Rewrite Auto quote workspace", () => {
     await open(quote);
     expect(wrapper.text()).not.toContain("Coverage defaults applied to this draft");
     expect(mocks.update).not.toHaveBeenCalled();
-    await tab("coverages");
+    await tab("vehicles");
     const checks = wrapper.findAllComponents(Checkbox);
     expect(checks.filter((item) => item.props("disabled")).length).toBeGreaterThanOrEqual(1);
     expect(
@@ -526,7 +586,7 @@ describe("Rewrite Auto quote workspace", () => {
 
   it("uses catalogue defaults for a fresh vehicle without persisting on load", async () => {
     await open();
-    await tab("coverages");
+    await tab("vehicles");
     expect(wrapper.findComponent(VehicleCoverageGrid).props()).toEqual(
       expect.objectContaining({
         modelValue: expect.arrayContaining([
@@ -550,12 +610,12 @@ describe("Rewrite Auto quote workspace", () => {
     mocks.catalogue.mockRejectedValueOnce(new Error("network"));
     await open(existingQuote());
     expect(mocks.catalogue).toHaveBeenCalledTimes(1);
-    await tab("coverages");
+    await tab("vehicles");
     expect(wrapper.findComponent(VehicleCoverageGrid).exists()).toBe(false);
     expect(mocks.update).not.toHaveBeenCalled();
     await tab("policy-information");
     await click("Retry agreements and coverages");
-    await tab("coverages");
+    await tab("vehicles");
     expect(wrapper.findComponent(VehicleCoverageGrid).props()).toEqual(
       expect.objectContaining({
         modelValue: [expect.objectContaining({ coverage_code: "tpl", limit_amount: 2000000 })],
@@ -773,7 +833,7 @@ describe("Rewrite Auto quote workspace", () => {
   it("applies per-vehicle PDF import only after preview without replacing quote identity or drivers", async () => {
     await open(existingQuote());
     mocks.parsePdf.mockResolvedValue(pdfResult());
-    await tab("coverages");
+    await tab("vehicles");
     const input = wrapper.findComponent(VehicleCoverageGrid).find('input[type="file"]');
     const file = new File(["PDF"], "vehicle.pdf", { type: "application/pdf" });
     Object.defineProperty(input.element, "files", { configurable: true, value: [file] });
@@ -815,7 +875,7 @@ describe("Rewrite Auto quote workspace", () => {
     });
     result.vehicles[0]!.vin = null;
     mocks.parsePdf.mockResolvedValue(result);
-    await tab("coverages");
+    await tab("vehicles");
     const input = wrapper.findComponent(VehicleCoverageGrid).find('input[type="file"]');
     Object.defineProperty(input.element, "files", {
       configurable: true,
@@ -842,7 +902,7 @@ describe("Rewrite Auto quote workspace", () => {
 
   it("uses the actual coverage checkboxes to enforce physical-damage exclusions", async () => {
     await open(existingQuote());
-    await tab("coverages");
+    await tab("vehicles");
     await wrapper.find('input[aria-label="Comprehensive"]').setValue(true);
     expect(
       wrapper.find('input[aria-label="Specified Perils"]').attributes("disabled"),
@@ -938,8 +998,7 @@ describe("Rewrite Auto quote workspace", () => {
     expect(wrapper.findAllComponents(Tab).map((item) => item.text())).toEqual([
       "Policy Information",
       "Drivers (1)",
-      "Vehicles (1)",
-      "Coverages",
+      "Vehicles & Coverages (1)",
     ]);
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     expect(wrapper.findAllComponents(Button).map((item) => item.props("label"))).not.toContain(
@@ -949,9 +1008,16 @@ describe("Rewrite Auto quote workspace", () => {
     expect(wrapper.text()).not.toContain("Agency bill");
     await tab("vehicles");
     expect(wrapper.text()).toContain("Add Vehicle");
+    expect(wrapper.findComponent(VehicleCard).classes()).toContain("vehicle-card-compact");
+    expect(
+      wrapper.findComponent(VehicleCard).findComponent(VehicleCoverageGrid).classes(),
+    ).toContain("coverage-grid-embedded");
+    expect(wrapper.findAllComponents(VehicleCard)).toHaveLength(1);
+    expect(wrapper.findAllComponents(VehicleCoverageGrid)).toHaveLength(1);
     await tab("drivers");
     expect(wrapper.text()).toContain("Add Driver");
-    await tab("coverages");
+    expect(wrapper.findComponent(DriverCard).find(".driver-card-compact").exists()).toBe(true);
+    await tab("vehicles");
     expect(wrapper.text()).toContain("Third-party liability");
     await tab("drivers");
     expect(wrapper.text()).toContain("Add Driver");
@@ -1089,7 +1155,7 @@ describe("Rewrite Auto quote workspace", () => {
 
   it("persists limits, zero deductibles, optional checkboxes and OPCF duration through the real grid", async () => {
     await open(existingQuote());
-    await tab("coverages");
+    await tab("vehicles");
     const editor = wrapper.findComponent(VehicleCoverageGrid);
     expect(wrapper.findAllComponents(Checkbox).length).toBeGreaterThan(10);
     expect(wrapper.text()).not.toContain("Not yet determined");

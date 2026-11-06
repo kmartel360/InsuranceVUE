@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, onActivated, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Message from "primevue/message";
@@ -7,6 +7,13 @@ import InputText from "primevue/inputtext";
 import Select from "primevue/select";
 import Skeleton from "primevue/skeleton";
 import Tag from "primevue/tag";
+import Tabs from "primevue/tabs";
+import TabList from "primevue/tablist";
+import Tab from "primevue/tab";
+import TabPanels from "primevue/tabpanels";
+import TabPanel from "primevue/tabpanel";
+import DataTable from "primevue/datatable";
+import Column from "primevue/column";
 import {
   policyRewriteApi,
   REWRITE_AUTO_COVERAGES,
@@ -31,6 +38,13 @@ const financialError = ref("");
 const financialSuccess = ref("");
 const financialConflict = ref(false);
 const financialSection = ref<HTMLElement | null>(null);
+const activeTab = ref("policy-information");
+const expandedDrivers = ref<Record<string, boolean>>({});
+const expandedVehicles = ref<Record<string, boolean>>({});
+watch(selectedId, () => {
+  expandedDrivers.value = {};
+  expandedVehicles.value = {};
+});
 const revision = computed(() => detail.value?.revisions.find((row) => row.id === selectedId.value));
 const snapshot = computed(() => revision.value?.contract_snapshot);
 const issuedRevisionMissing = computed(
@@ -42,7 +56,7 @@ const options = computed(
   () =>
     detail.value?.revisions.map((row) => ({
       value: row.id,
-      label: `${row.revision_type === "issue" ? "Issued" : "Reviewed"} · version ${row.quote_version} · ${timestamp(row.created_at)}`,
+      label: `${{ issue: "Issued", review: "Reviewed", change_issue: `Issued change #${row.change_id}`, change_review: `Reviewed change #${row.change_id}` }[row.revision_type]} · version ${row.quote_version} · ${timestamp(row.created_at)}`,
     })) ?? [],
 );
 const coverageLabels = new Map<string, string>(REWRITE_AUTO_COVERAGES);
@@ -77,7 +91,15 @@ function driverIdentity(driver: RewriteAutoDriver) {
   };
 }
 function driverDetails(driver: RewriteAutoDriver) {
-  const { vehicle_assignments, principal_vehicle_key, ...fields } = driver;
+  const {
+    vehicle_assignments,
+    principal_vehicle_key,
+    claims: _claims,
+    convictions: _convictions,
+    lapses: _lapses,
+    suspensions: _suspensions,
+    ...fields
+  } = driver;
   const vehicleName = (key: string) => {
     const vehicle = snapshot.value?.auto_contract.vehicles.find((item) => item.vehicle_key === key);
     return vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model} (${key})` : key;
@@ -92,6 +114,11 @@ function driverDetails(driver: RewriteAutoDriver) {
         role: row.role,
       })) ?? [],
   };
+}
+async function viewFinancials() {
+  activeTab.value = "financials";
+  await nextTick();
+  financialSection.value?.focus();
 }
 function coverageNotes(value: string | null | undefined): Record<string, unknown> | null {
   if (!value?.trim().startsWith("{")) return null;
@@ -121,8 +148,13 @@ async function load() {
     const loaded = await policyRewriteApi.getAutoRevisions(props.customerCode, id);
     detail.value = loaded;
     selectedId.value =
-      (loaded.revisions.find((row) => row.revision_type === "issue") ?? loaded.revisions[0])?.id ??
-      null;
+      (
+        loaded.revisions.find(
+          (row) => row.revision_type === "change_issue" && row.change_status === "issued",
+        ) ??
+        loaded.revisions.find((row) => row.revision_type === "issue") ??
+        loaded.revisions[0]
+      )?.id ?? null;
     const number = loaded.revisions.find((row) => row.id === selectedId.value)?.contract_snapshot
       .policy_number;
     tabs.setTitle(router.currentRoute.value.fullPath, `${number || `Auto quote ${id}`} · Contract`);
@@ -163,9 +195,19 @@ async function finalizeFinancials() {
   }
 }
 function back() {
-  return router.push(`/accounts/${encodeURIComponent(props.customerCode)}?tab=quotes`);
+  return router.push(
+    `/accounts/${encodeURIComponent(props.customerCode)}?tab=${detail.value?.status === "issued" ? "policies" : "quotes"}`,
+  );
 }
 onMounted(load);
+let firstActivation = true;
+onActivated(() => {
+  if (firstActivation) {
+    firstActivation = false;
+  } else if (!finalizing.value && !statementMonth.value) {
+    void load();
+  }
+});
 </script>
 
 <template>
@@ -174,7 +216,9 @@ onMounted(load);
       <div class="flex min-w-0 items-start gap-3">
         <Button
           icon="pi pi-arrow-left"
-          aria-label="Back to account quotes"
+          :aria-label="
+            detail?.status === 'issued' ? 'Back to account policies' : 'Back to account quotes'
+          "
           text
           rounded
           severity="secondary"
@@ -200,12 +244,22 @@ onMounted(load);
           severity="warn"
         />
         <Button
+          v-if="detail.status === 'issued'"
+          label="Policy changes"
+          icon="pi pi-file-edit"
+          severity="secondary"
+          outlined
+          @click="
+            router.push({ name: 'policy-rewrite-auto-changes', params: { customerCode, quoteId } })
+          "
+        />
+        <Button
           v-if="detail.status === 'issued' && snapshot"
           label="View financials"
           icon="pi pi-calculator"
           severity="secondary"
           outlined
-          @click="financialSection?.focus()"
+          @click="viewFinancials"
         />
       </div>
     </header>
@@ -253,10 +307,35 @@ onMounted(load);
             >
           </div>
           <p class="m-0 text-sm text-surface-700">
-            {{ revision.revision_type === "issue" ? "Issued contract" : "Reviewed contract" }} ·
-            Quote version {{ revision.quote_version }}. Read-only: names, addresses, coverages and
+            {{
+              revision.revision_type === "issue" || revision.revision_type === "change_issue"
+                ? "Issued contract"
+                : "Reviewed contract"
+            }}
+            · Quote version {{ revision.quote_version }}. Read-only: names, addresses, coverages and
             rates are the saved values, not today's shared profiles.
           </p>
+          <Message
+            v-if="snapshot._change"
+            :severity="revision.change_status === 'reversed' ? 'warn' : 'info'"
+            :closable="false"
+          >
+            Change #{{ snapshot._change.id }} · Effective
+            {{ snapshot._change.effective_at.replace("T", " ") }} Toronto · Signed quoted change
+            premium
+            {{
+              snapshot._change.premium == null
+                ? "Pending"
+                : formatCurrency(Number(snapshot._change.premium))
+            }}.
+            {{
+              revision.change_status === "reversed"
+                ? "This change was reversed and no longer applies to coverage."
+                : "This is recorded contract history, not an assertion that the change is already in force."
+            }}
+            Change financials are managed under Policy changes; the Financials tab below is the
+            original new-business transaction.
+          </Message>
           <Message v-if="staleReview" severity="warn" :closable="false"
             >Historical review: the quote has changed since this revision. Review the current
             version before issue.</Message
@@ -270,271 +349,494 @@ onMounted(load);
           >
         </section>
 
-        <section class="rounded-xl border border-surface-200 bg-white p-4 md:p-6">
-          <h3 class="m-0 mb-4 text-base font-semibold text-surface-900">Policy information</h3>
-          <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div>
-              <dt class="text-sm text-surface-500">Insurer</dt>
-              <dd class="m-0 text-sm text-surface-700">
-                {{ snapshot.commission_basis.company.name }}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-sm text-surface-500">Line of business</dt>
-              <dd class="m-0 text-sm text-surface-700">
-                {{ snapshot.commission_basis.line_of_business.name }}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-sm text-surface-500">Term</dt>
-              <dd class="m-0 text-sm text-surface-700">
-                {{ formatDate(snapshot.start_date) }} – {{ formatDate(snapshot.expiry_date) }}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-sm text-surface-500">Term premium</dt>
-              <dd class="m-0 text-sm font-semibold text-surface-900">
-                {{ snapshot.premium === null ? "Unknown" : formatCurrency(snapshot.premium) }}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-sm text-surface-500">Statement month at review</dt>
-              <dd class="m-0 text-sm text-surface-700">
-                {{ snapshot.statement_month ?? "Not recorded" }}
-              </dd>
-            </div>
-          </dl>
-          <h4 class="mb-2 mt-5 text-sm font-semibold text-surface-900">Named insureds</h4>
-          <ul class="m-0 space-y-1 pl-5 text-sm text-surface-700">
-            <li v-for="insured in snapshot.named_insureds" :key="insured.member_id">
-              {{ name(insured)
-              }}<span v-if="insured.date_of_birth">
-                · DOB {{ formatDate(insured.date_of_birth) }}</span
-              >
-            </li>
-          </ul>
-          <div v-if="addresses.length" class="mt-5 grid gap-4 sm:grid-cols-2">
-            <div v-for="[kind, address] in addresses" :key="kind">
-              <h4 class="m-0 mb-1 text-sm font-semibold text-surface-900">
-                {{ kind === "mailing" ? "Mailing address" : "Risk address" }}
-              </h4>
-              <p class="m-0 whitespace-pre-line break-words text-sm text-surface-700">
-                {{ Object.values(address).filter(Boolean).join("\n") || "Not recorded" }}
-              </p>
-            </div>
-          </div>
-          <Message v-else severity="warn" :closable="false" class="mt-4"
-            >Resolved addresses were not captured in this revision. Current Account addresses are
-            not substituted.</Message
-          >
-        </section>
-
-        <section class="rounded-xl border border-surface-200 bg-white p-4 md:p-6">
-          <h3 class="m-0 mb-4 text-base font-semibold text-surface-900">
-            Vehicles &amp; coverages
-          </h3>
-          <article
-            v-for="vehicle in snapshot.auto_contract.vehicles"
-            :key="vehicle.vehicle_key"
-            class="border-t border-surface-200 py-5 first:border-t-0 first:pt-0"
-          >
-            <h4 class="m-0 mb-4 text-base font-semibold text-surface-900">
-              {{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}
-            </h4>
-            <RewriteSnapshotFields :value="vehicleDetails(vehicle)" />
-            <div class="mt-5 overflow-x-auto">
-              <table class="w-full border-collapse text-left text-sm">
-                <caption class="pb-2 text-left font-semibold text-surface-900">
-                  Recorded coverages
-                </caption>
-                <thead>
-                  <tr class="border-b border-surface-200 text-surface-700">
-                    <th class="p-2">Coverage</th>
-                    <th class="p-2">Selection</th>
-                    <th class="p-2">Limit</th>
-                    <th class="p-2">Deductible</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <template v-for="coverage in vehicle.coverages" :key="coverage.coverage_code">
-                    <tr class="border-b border-surface-200">
-                      <th scope="row" class="p-2 font-semibold text-surface-900">
-                        {{ coverageLabels.get(coverage.coverage_code) ?? coverage.coverage_code }}
-                      </th>
-                      <td class="p-2 text-surface-700">
-                        {{
-                          coverage.state === "included"
-                            ? "Selected"
-                            : coverage.state === "excluded"
-                              ? "Not selected"
-                              : "Not recorded"
-                        }}
-                      </td>
-                      <td class="p-2 font-semibold text-surface-900">
-                        {{ formatCurrency(coverage.limit_amount) }}
-                      </td>
-                      <td class="p-2 font-semibold text-surface-900">
-                        {{ formatCurrency(coverage.deductible) }}
-                      </td>
-                    </tr>
-                    <tr
-                      v-if="coverage.notes || coverage.endorsements?.length"
-                      class="border-b border-surface-200"
+        <Tabs v-model:value="activeTab">
+          <TabList class="overflow-x-auto">
+            <Tab value="policy-information">Policy Information</Tab>
+            <Tab value="drivers">Drivers ({{ snapshot.auto_contract.drivers.length }})</Tab>
+            <Tab value="vehicles"
+              >Vehicles &amp; Coverages ({{ snapshot.auto_contract.vehicles.length }})</Tab
+            >
+            <Tab v-if="detail.status === 'issued'" value="financials">Financials</Tab>
+          </TabList>
+          <TabPanels>
+            <TabPanel value="policy-information" class="pt-4">
+              <section class="snapshot-policy-information bg-surface-50">
+                <h3 class="m-0 mb-4 text-base font-semibold text-surface-900">
+                  Policy information
+                </h3>
+                <div class="snapshot-policy-columns">
+                  <section class="snapshot-policy-details min-w-0">
+                    <h4 class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">
+                      Policy Details
+                    </h4>
+                    <dl class="snapshot-policy-fields snapshot-white-panel m-0">
+                      <div>
+                        <dt class="text-sm text-surface-500">Policy number</dt>
+                        <dd class="m-0 text-sm text-surface-700">
+                          {{ snapshot.policy_number || "Not recorded" }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="text-sm text-surface-500">Insurer</dt>
+                        <dd class="m-0 text-sm text-surface-700">
+                          {{ snapshot.commission_basis.company.name }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="text-sm text-surface-500">Line of business</dt>
+                        <dd class="m-0 text-sm text-surface-700">
+                          {{ snapshot.commission_basis.line_of_business.name }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="text-sm text-surface-500">Term</dt>
+                        <dd class="m-0 text-sm text-surface-700">
+                          {{ formatDate(snapshot.start_date) }} –
+                          {{ formatDate(snapshot.expiry_date) }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="text-sm text-surface-500">Opening premium</dt>
+                        <dd class="m-0 text-sm font-semibold text-surface-900">
+                          {{
+                            snapshot.premium === null ? "Unknown" : formatCurrency(snapshot.premium)
+                          }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="text-sm text-surface-500">Statement month at review</dt>
+                        <dd class="m-0 text-sm text-surface-700">
+                          {{ snapshot.statement_month ?? "Not recorded" }}
+                        </dd>
+                      </div>
+                    </dl>
+                  </section>
+                  <section class="snapshot-policy-people min-w-0">
+                    <h4 class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">
+                      Named insureds
+                    </h4>
+                    <ul
+                      class="snapshot-white-panel m-0 space-y-2 py-3 pl-8 pr-3 text-sm text-surface-700"
                     >
-                      <td colspan="4" class="p-3 text-surface-700">
-                        <RewriteSnapshotFields
-                          v-if="coverageNotes(coverage.notes)"
-                          :value="coverageNotes(coverage.notes)!"
-                          context="benefits"
-                        />
-                        <p v-else-if="coverage.notes" class="m-0 whitespace-pre-wrap break-words">
-                          {{ coverage.notes }}
+                      <li v-for="insured in snapshot.named_insureds" :key="insured.member_id">
+                        {{ name(insured)
+                        }}<span v-if="insured.date_of_birth">
+                          · DOB {{ formatDate(insured.date_of_birth) }}</span
+                        >
+                      </li>
+                    </ul>
+                    <p v-if="!snapshot.named_insureds.length" class="text-sm text-surface-700">
+                      No named insureds recorded.
+                    </p>
+                  </section>
+                  <section class="snapshot-policy-addresses min-w-0">
+                    <h4 class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">
+                      Addresses
+                    </h4>
+                    <div v-if="addresses.length" class="snapshot-white-panel space-y-4 p-3">
+                      <div v-for="[kind, address] in addresses" :key="kind">
+                        <h4 class="m-0 mb-1 text-sm font-semibold text-surface-900">
+                          {{ kind === "mailing" ? "Mailing address" : "Risk address" }}
+                        </h4>
+                        <p class="m-0 whitespace-pre-line break-words text-sm text-surface-700">
+                          {{ Object.values(address).filter(Boolean).join("\n") || "Not recorded" }}
                         </p>
-                        <RewriteSnapshotFields
-                          v-if="coverage.endorsements?.length"
-                          :value="{ endorsements: coverage.endorsements }"
-                          class="mt-2"
-                        />
-                      </td>
-                    </tr>
-                  </template>
-                </tbody>
-              </table>
-            </div>
-            <p v-if="!vehicle.coverages.length" class="text-sm text-surface-700">
-              No coverages recorded in this snapshot.
-            </p>
-          </article>
-          <p v-if="!snapshot.auto_contract.vehicles.length" class="text-sm text-surface-700">
-            No vehicles recorded.
-          </p>
-        </section>
-
-        <section class="rounded-xl border border-surface-200 bg-white p-4 md:p-6">
-          <h3 class="m-0 mb-4 text-base font-semibold text-surface-900">
-            Drivers &amp; assignments
-          </h3>
-          <article
-            v-for="(driver, index) in snapshot.auto_contract.drivers"
-            :key="index"
-            class="border-t border-surface-200 py-5 first:border-t-0 first:pt-0"
-          >
-            <h4 class="m-0 mb-4 text-base font-semibold text-surface-900">
-              {{ name(driverIdentity(driver)) }} · Driver {{ index + 1 }}
-            </h4>
-            <RewriteSnapshotFields :value="driverDetails(driver)" />
-          </article>
-          <p v-if="!snapshot.auto_contract.drivers.length" class="text-sm text-surface-700">
-            No drivers recorded.
-          </p>
-        </section>
-
-        <section class="rounded-xl border border-surface-200 bg-white p-4 md:p-6">
-          <h3 class="m-0 mb-4 text-base font-semibold text-surface-900">
-            Commission basis at review
-          </h3>
-          <RewriteSnapshotFields :value="{ ...snapshot.commission_basis }" />
-        </section>
-        <section
-          v-if="detail.status === 'issued'"
-          ref="financialSection"
-          tabindex="-1"
-          aria-label="Issued new-business financials"
-          class="rounded-xl border border-surface-200 bg-white p-4 md:p-6"
-        >
-          <h3 class="m-0 mb-2 text-base font-semibold text-surface-900">
-            Issued new-business transaction
-          </h3>
-          <p class="text-sm text-surface-700">
-            Issued {{ detail.issued_at ? timestamp(detail.issued_at) : "date not recorded" }}.
-            Financial status is separate from coverage dates.
-          </p>
-          <template v-if="detail.transaction">
-            <Message
-              v-if="detail.transaction.status === 'pending'"
-              severity="warn"
-              :closable="false"
-              class="mb-4"
-              >Finance pending: no statement month is recorded. Commission amounts are unknown, not
-              zero.</Message
-            >
-            <RewriteSnapshotFields :value="{ ...detail.transaction }" />
-            <Message
-              v-if="financialSuccess"
-              severity="success"
-              :closable="false"
-              class="mt-4"
-              role="status"
-              >{{ financialSuccess }}</Message
-            >
-            <Message
-              v-if="financialError"
-              severity="error"
-              :closable="false"
-              class="mt-4"
-              role="alert"
-              >{{ financialError }}</Message
-            >
-            <form
-              v-if="detail.transaction.status === 'pending' && !issuedRevisionMissing"
-              class="mt-5 space-y-3 border-t border-surface-200 pt-4"
-              @submit.prevent="finalizeFinancials"
-            >
-              <h4 class="m-0 text-base font-semibold text-surface-900">Finalize financials</h4>
-              <p id="financial-finalization-help" class="m-0 max-w-prose text-sm text-surface-700">
-                Use the insurer's statement month for this issued NBS transaction. Commissions use
-                its issued premium and saved agreements, not today's rates. The contract stays
-                unchanged, and finalized financials are read-only.
-              </p>
-              <div class="flex flex-wrap items-end gap-3">
-                <div>
-                  <label
-                    for="rewrite-statement-month"
-                    class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
-                    >Statement month</label
-                  >
-                  <InputText
-                    id="rewrite-statement-month"
-                    v-model="statementMonth"
-                    type="month"
-                    required
-                    aria-describedby="financial-finalization-help"
-                    :disabled="finalizing || financialConflict"
-                  />
+                      </div>
+                    </div>
+                    <Message v-else severity="warn" :closable="false" class="mt-4"
+                      >Resolved addresses were not captured in this revision. Current Account
+                      addresses are not substituted.</Message
+                    >
+                  </section>
                 </div>
-                <Button
-                  type="submit"
-                  label="Finalize financials"
-                  icon="pi pi-check"
-                  :loading="finalizing"
-                  :disabled="!statementMonth || finalizing || financialConflict"
-                />
-              </div>
-              <template v-if="financialConflict">
-                <p class="m-0 text-sm text-surface-700">
-                  Reload and review the current record before another attempt. Reloading discards
-                  the entered month; nothing will be retried automatically.
+              </section>
+              <section class="mt-5">
+                <h3 class="m-0 mb-3 text-base font-semibold text-surface-900">
+                  Commission basis at review
+                </h3>
+                <RewriteSnapshotFields :value="{ ...snapshot.commission_basis }" />
+              </section>
+            </TabPanel>
+
+            <TabPanel value="vehicles" class="pt-4">
+              <section>
+                <h3 class="m-0 mb-4 text-base font-semibold text-surface-900">
+                  Vehicles &amp; coverages
+                </h3>
+                <DataTable
+                  :value="snapshot.auto_contract.vehicles"
+                  v-model:expanded-rows="expandedVehicles"
+                  data-key="vehicle_key"
+                  size="small"
+                >
+                  <template #empty
+                    ><span class="text-sm text-surface-700">No vehicles recorded.</span></template
+                  >
+                  <Column expander style="width: 40px" />
+                  <Column header="Vehicle">
+                    <template #body="{ data }"
+                      ><span class="text-sm font-semibold text-surface-900"
+                        >{{ data.year }} {{ data.make }} {{ data.model }}</span
+                      ></template
+                    >
+                  </Column>
+                  <Column header="VIN">
+                    <template #body="{ data }"
+                      ><span class="text-sm text-surface-700">{{
+                        data.vin || "Not recorded"
+                      }}</span></template
+                    >
+                  </Column>
+                  <Column header="Use">
+                    <template #body="{ data }"
+                      ><span class="text-sm text-surface-700">{{
+                        data.use_code || "Not recorded"
+                      }}</span></template
+                    >
+                  </Column>
+                  <Column header="Premium">
+                    <template #body="{ data }"
+                      ><span class="text-sm font-semibold text-surface-900">{{
+                        data.quoted_premium == null
+                          ? "Unknown"
+                          : formatCurrency(data.quoted_premium)
+                      }}</span></template
+                    >
+                  </Column>
+                  <template #expansion="{ data: vehicle }">
+                    <article class="snapshot-read-columns bg-surface-50">
+                      <section class="min-w-0">
+                        <h4 class="m-0 mb-4 text-base font-semibold text-surface-900">
+                          {{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}
+                        </h4>
+                        <div class="snapshot-white-panel">
+                          <RewriteSnapshotFields :value="vehicleDetails(vehicle)" compact />
+                        </div>
+                      </section>
+                      <div class="snapshot-white-panel min-w-0 overflow-x-auto p-3">
+                        <table class="w-full border-collapse text-left text-sm">
+                          <caption class="pb-2 text-left font-semibold text-surface-900">
+                            Recorded coverages
+                          </caption>
+                          <thead>
+                            <tr class="border-b border-surface-200 text-surface-700">
+                              <th class="p-2">Coverage</th>
+                              <th class="p-2">Selection</th>
+                              <th class="p-2">Limit</th>
+                              <th class="p-2">Deductible</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <template
+                              v-for="coverage in vehicle.coverages"
+                              :key="coverage.coverage_code"
+                            >
+                              <tr class="border-b border-surface-200">
+                                <th scope="row" class="p-2 font-semibold text-surface-900">
+                                  {{
+                                    coverageLabels.get(coverage.coverage_code) ??
+                                    coverage.coverage_code
+                                  }}
+                                </th>
+                                <td class="p-2 text-surface-700">
+                                  {{
+                                    coverage.state === "included"
+                                      ? "Selected"
+                                      : coverage.state === "excluded"
+                                        ? "Not selected"
+                                        : "Not recorded"
+                                  }}
+                                </td>
+                                <td class="p-2 font-semibold text-surface-900">
+                                  {{ formatCurrency(coverage.limit_amount) }}
+                                </td>
+                                <td class="p-2 font-semibold text-surface-900">
+                                  {{ formatCurrency(coverage.deductible) }}
+                                </td>
+                              </tr>
+                              <tr
+                                v-if="coverage.notes || coverage.endorsements?.length"
+                                class="border-b border-surface-200"
+                              >
+                                <td colspan="4" class="p-3 text-surface-700">
+                                  <RewriteSnapshotFields
+                                    v-if="coverageNotes(coverage.notes)"
+                                    :value="coverageNotes(coverage.notes)!"
+                                    context="benefits"
+                                  />
+                                  <p
+                                    v-else-if="coverage.notes"
+                                    class="m-0 whitespace-pre-wrap break-words"
+                                  >
+                                    {{ coverage.notes }}
+                                  </p>
+                                  <RewriteSnapshotFields
+                                    v-if="coverage.endorsements?.length"
+                                    :value="{ endorsements: coverage.endorsements }"
+                                    class="mt-2"
+                                  />
+                                </td>
+                              </tr>
+                            </template>
+                          </tbody>
+                        </table>
+                      </div>
+                      <p v-if="!vehicle.coverages.length" class="text-sm text-surface-700">
+                        No coverages recorded in this snapshot.
+                      </p>
+                    </article>
+                  </template>
+                </DataTable>
+              </section>
+            </TabPanel>
+
+            <TabPanel value="drivers" class="pt-4">
+              <section>
+                <h3 class="m-0 mb-4 text-base font-semibold text-surface-900">
+                  Drivers &amp; assignments
+                </h3>
+                <DataTable
+                  :value="snapshot.auto_contract.drivers"
+                  v-model:expanded-rows="expandedDrivers"
+                  data-key="member_id"
+                  size="small"
+                >
+                  <template #empty
+                    ><span class="text-sm text-surface-700">No drivers recorded.</span></template
+                  >
+                  <Column expander style="width: 40px" />
+                  <Column header="Name">
+                    <template #body="{ data }"
+                      ><span class="text-sm font-semibold text-surface-900">{{
+                        name(driverIdentity(data))
+                      }}</span></template
+                    >
+                  </Column>
+                  <Column header="DOB">
+                    <template #body="{ data }"
+                      ><span class="text-sm text-surface-700">{{
+                        formatDate(driverIdentity(data).date_of_birth)
+                      }}</span></template
+                    >
+                  </Column>
+                  <Column header="Licence">
+                    <template #body="{ data }"
+                      ><span class="text-sm text-surface-700">{{
+                        [data.licence_class, data.licence_province].filter(Boolean).join(" · ") ||
+                        "Not recorded"
+                      }}</span></template
+                    >
+                  </Column>
+                  <Column header="Licence #">
+                    <template #body="{ data }"
+                      ><span class="text-sm text-surface-700">{{
+                        data.licence_number || "Not recorded"
+                      }}</span></template
+                    >
+                  </Column>
+                  <Column header="Role">
+                    <template #body="{ data }"
+                      ><span class="text-sm text-surface-700">{{
+                        data.role || "Not recorded"
+                      }}</span></template
+                    >
+                  </Column>
+                  <template #expansion="{ data: driver, index }">
+                    <article class="snapshot-read-columns bg-surface-50">
+                      <section class="min-w-0">
+                        <h4 class="m-0 mb-4 text-base font-semibold text-surface-900">
+                          {{ name(driverIdentity(driver)) }} · Driver {{ index + 1 }}
+                        </h4>
+                        <div class="snapshot-white-panel">
+                          <RewriteSnapshotFields :value="driverDetails(driver)" compact />
+                        </div>
+                      </section>
+                      <section class="min-w-0 space-y-4" aria-label="Saved driving history">
+                        <div
+                          v-for="field in [
+                            'convictions',
+                            'claims',
+                            'suspensions',
+                            'lapses',
+                          ] as const"
+                          :key="field"
+                          class="snapshot-white-panel p-3"
+                        >
+                          <RewriteSnapshotFields :value="{ [field]: driver[field] }" compact />
+                        </div>
+                      </section>
+                    </article>
+                  </template>
+                </DataTable>
+              </section>
+            </TabPanel>
+
+            <TabPanel v-if="detail.status === 'issued'" value="financials" class="pt-4">
+              <section
+                v-if="detail.status === 'issued'"
+                ref="financialSection"
+                tabindex="-1"
+                aria-label="Issued new-business financials"
+                class="rounded-xl border border-surface-200 bg-white p-4 md:p-6"
+              >
+                <h3 class="m-0 mb-2 text-base font-semibold text-surface-900">
+                  Issued new-business transaction
+                </h3>
+                <p class="text-sm text-surface-700">
+                  Issued {{ detail.issued_at ? timestamp(detail.issued_at) : "date not recorded" }}.
+                  Financial status is separate from coverage dates.
                 </p>
-                <Button
-                  label="Reload and review"
-                  severity="secondary"
-                  icon="pi pi-refresh"
-                  @click="load"
-                />
-              </template>
-            </form>
-            <p
-              v-else-if="detail.transaction.status === 'confirmed'"
-              class="mb-0 mt-4 text-sm text-surface-700"
-            >
-              Financials finalized. Statement month and commission amounts are read-only.
-            </p>
-          </template>
-          <Message v-else severity="error" :closable="false"
-            >The issued financial transaction is missing.</Message
-          >
-        </section>
+                <template v-if="detail.transaction">
+                  <Message
+                    v-if="detail.transaction.status === 'pending'"
+                    severity="warn"
+                    :closable="false"
+                    class="mb-4"
+                    >Finance pending: no statement month is recorded. Commission amounts are
+                    unknown, not zero.</Message
+                  >
+                  <RewriteSnapshotFields :value="{ ...detail.transaction }" />
+                  <Message
+                    v-if="financialSuccess"
+                    severity="success"
+                    :closable="false"
+                    class="mt-4"
+                    role="status"
+                    >{{ financialSuccess }}</Message
+                  >
+                  <Message
+                    v-if="financialError"
+                    severity="error"
+                    :closable="false"
+                    class="mt-4"
+                    role="alert"
+                    >{{ financialError }}</Message
+                  >
+                  <form
+                    v-if="detail.transaction.status === 'pending' && !issuedRevisionMissing"
+                    class="mt-5 space-y-3 border-t border-surface-200 pt-4"
+                    @submit.prevent="finalizeFinancials"
+                  >
+                    <h4 class="m-0 text-base font-semibold text-surface-900">
+                      Finalize financials
+                    </h4>
+                    <p
+                      id="financial-finalization-help"
+                      class="m-0 max-w-prose text-sm text-surface-700"
+                    >
+                      Use the insurer's statement month for this issued NBS transaction. Commissions
+                      use its issued premium and saved agreements, not today's rates. The contract
+                      stays unchanged, and finalized financials are read-only.
+                    </p>
+                    <div class="flex flex-wrap items-end gap-3">
+                      <div>
+                        <label
+                          for="rewrite-statement-month"
+                          class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+                          >Statement month</label
+                        >
+                        <InputText
+                          id="rewrite-statement-month"
+                          v-model="statementMonth"
+                          type="month"
+                          required
+                          aria-describedby="financial-finalization-help"
+                          :disabled="finalizing || financialConflict"
+                        />
+                      </div>
+                      <Button
+                        type="submit"
+                        label="Finalize financials"
+                        icon="pi pi-check"
+                        :loading="finalizing"
+                        :disabled="!statementMonth || finalizing || financialConflict"
+                      />
+                    </div>
+                    <template v-if="financialConflict">
+                      <p class="m-0 text-sm text-surface-700">
+                        Reload and review the current record before another attempt. Reloading
+                        discards the entered month; nothing will be retried automatically.
+                      </p>
+                      <Button
+                        label="Reload and review"
+                        severity="secondary"
+                        icon="pi pi-refresh"
+                        @click="load"
+                      />
+                    </template>
+                  </form>
+                  <p
+                    v-else-if="detail.transaction.status === 'confirmed'"
+                    class="mb-0 mt-4 text-sm text-surface-700"
+                  >
+                    Financials finalized. Statement month and commission amounts are read-only.
+                  </p>
+                </template>
+                <Message v-else severity="error" :closable="false"
+                  >The issued financial transaction is missing.</Message
+                >
+              </section>
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
       </template>
     </template>
   </div>
 </template>
+
+<style scoped>
+.snapshot-white-panel {
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 6px;
+  background: var(--p-content-background);
+}
+.snapshot-policy-information,
+.snapshot-read-columns {
+  padding: 1rem;
+}
+.snapshot-policy-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "details" "insureds" "addresses";
+  gap: 1.5rem;
+  align-items: start;
+}
+.snapshot-policy-details {
+  grid-area: details;
+}
+.snapshot-policy-people {
+  grid-area: insureds;
+}
+.snapshot-policy-addresses {
+  grid-area: addresses;
+}
+.snapshot-policy-fields > div {
+  display: grid;
+  grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.4rem 0.65rem;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+.snapshot-policy-fields > div:last-child {
+  border-bottom: 0;
+}
+.snapshot-policy-fields dt,
+.snapshot-policy-fields dd {
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.snapshot-read-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+@media (min-width: 1280px) {
+  .snapshot-read-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .snapshot-policy-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "details insureds" "details addresses";
+  }
+}
+</style>

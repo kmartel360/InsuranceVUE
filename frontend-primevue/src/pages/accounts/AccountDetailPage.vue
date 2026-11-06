@@ -248,15 +248,15 @@
                   <i class="pi pi-file-edit mr-1.5" />Policies
                   <span
                     class="ml-1.5 rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-500"
-                    >{{ issuedPolicies.length }}</span
+                    >{{ issuedPolicies.length + issuedRewritePolicies.length }}</span
                   >
                 </Tab>
                 <Tab value="quotes">
                   <i class="pi pi-clock mr-1.5" />Quotes
                   <span
-                    v-if="quotePolicies.length"
+                    v-if="quotePolicies.length + unissuedRewriteQuotes.length"
                     class="ml-1.5 rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-500"
-                    >{{ quotePolicies.length }}</span
+                    >{{ quotePolicies.length + unissuedRewriteQuotes.length }}</span
                   >
                 </Tab>
                 <Tab value="activities"><i class="pi pi-list-check mr-1.5" />Activities</Tab>
@@ -266,12 +266,20 @@
 
               <TabPanels>
                 <TabPanel value="policies">
+                  <RewriteAccountPolicies
+                    :policies="issuedRewritePolicies"
+                    :customer-code="customerCode"
+                    :loading="rewriteLoading"
+                    :error="rewriteLoadError"
+                    @reload="load"
+                  />
                   <ClientPoliciesTab
                     ref="policiesTabRef"
                     :policies="issuedPolicies"
                     :customer-code="customerCode"
                     :account-members="accountMembers"
                     :client="client"
+                    :has-rewrite-policies="issuedRewritePolicies.length > 0"
                     @reload="load"
                   />
                 </TabPanel>
@@ -281,6 +289,9 @@
                     :customer-code="customerCode"
                     :client="client"
                     :account-members="accountMembers"
+                    :rewrite-quotes="unissuedRewriteQuotes"
+                    :rewrite-loading="rewriteLoading"
+                    :rewrite-load-error="rewriteLoadError"
                     @reload="onQuotesReload"
                   />
                 </TabPanel>
@@ -467,7 +478,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch, defineComponent, h } from "vue";
+import { ref, computed, onMounted, onActivated, watch, defineComponent, h } from "vue";
 import { type PropType } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
@@ -489,6 +500,8 @@ import SendEmailDialog from "@/components/client/SendEmailDialog.vue";
 import ClientMembersCard from "@/components/accounts/ClientMembersCard.vue";
 import ClientPoliciesTab from "@/components/accounts/ClientPoliciesTab.vue";
 import ClientQuotesTab from "@/components/accounts/ClientQuotesTab.vue";
+import RewriteAccountPolicies from "@/modules/policy-rewrite/components/RewriteAccountPolicies.vue";
+import { policyRewriteApi, type PolicyRewriteQuote } from "@/services/policyRewriteApi";
 import ClientActivitiesTab from "@/components/accounts/ClientActivitiesTab.vue";
 import ClientDocumentsTab from "@/components/accounts/ClientDocumentsTab.vue";
 import ClientFinancialsTab from "@/components/accounts/ClientFinancialsTab.vue";
@@ -555,6 +568,17 @@ const client = ref<Client | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const activeTab = ref("policies");
+const rewriteRecords = ref<PolicyRewriteQuote[]>([]);
+const rewriteLoading = ref(false);
+const rewriteLoadError = ref("");
+const issuedRewritePolicies = computed(() =>
+  rewriteRecords.value.filter((row) => row.status === "issued"),
+);
+const unissuedRewriteQuotes = computed(() =>
+  rewriteRecords.value.filter((row) => row.status === "quote"),
+);
+let rewriteRequest = 0;
+let accountRequest = 0;
 const policyRewriteSaving = ref(false);
 const isAdmin = computed(
   () =>
@@ -1019,10 +1043,17 @@ async function submitChangeCode() {
 
 // Data loading
 async function load() {
+  const request = ++accountRequest;
+  const code = customerCode.value;
   loading.value = true;
   error.value = null;
   try {
-    client.value = await clientsApi.get(customerCode.value, ["policies", "events"]);
+    const [account] = await Promise.all([
+      clientsApi.get(code, ["policies", "events"]),
+      loadRewriteRecords(),
+    ]);
+    if (request !== accountRequest || code !== customerCode.value) return;
+    client.value = account;
     if (client.value) {
       const rec: import("@/utils/recentClients").RecentClientRecord = {
         customer_code: client.value.customer_code,
@@ -1034,9 +1065,29 @@ async function load() {
       setTabTitle(client.value.name);
     }
   } catch (e: unknown) {
+    if (request !== accountRequest || code !== customerCode.value) return;
     error.value = e instanceof Error ? e.message : "Failed to load client";
   } finally {
-    loading.value = false;
+    if (request === accountRequest) loading.value = false;
+  }
+}
+
+async function loadRewriteRecords() {
+  const request = ++rewriteRequest;
+  const code = customerCode.value;
+  rewriteLoading.value = true;
+  rewriteLoadError.value = "";
+  rewriteRecords.value = [];
+  try {
+    const records = await policyRewriteApi.listAutoQuotes(code);
+    if (request === rewriteRequest && code === customerCode.value) rewriteRecords.value = records;
+  } catch (cause: unknown) {
+    if (request !== rewriteRequest || code !== customerCode.value) return;
+    const response = cause as { response?: { data?: { message?: string } } };
+    rewriteLoadError.value =
+      response.response?.data?.message ?? "Could not load policy-rewrite quotes and policies.";
+  } finally {
+    if (request === rewriteRequest) rewriteLoading.value = false;
   }
 }
 
@@ -1108,6 +1159,25 @@ onMounted(() => {
   void load();
   void loadSupportingData();
 });
+
+let firstActivation = true;
+onActivated(() => {
+  if (firstActivation) {
+    firstActivation = false;
+    return;
+  }
+  if (route.name === "account-detail") {
+    const tab = route.query.tab;
+    if (typeof tab === "string" && tab) activeTab.value = tab;
+    void load();
+  }
+});
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (route.name === "account-detail" && typeof tab === "string" && tab) activeTab.value = tab;
+  },
+);
 </script>
 
 <style scoped>

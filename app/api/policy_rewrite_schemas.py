@@ -311,14 +311,72 @@ class PolicyRewriteAutoQuoteUpdateSchema(PolicyRewriteAutoQuoteInputSchema):
     version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
 
 
-class PolicyRewriteFinancialFinalizeSchema(Schema):
+class PolicyRewriteFinancialInputSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    statement_month = fields.String(
+        required=True,
+        validate=[validate.Length(equal=7), validate.Regexp(_STATEMENT_MONTH_PATTERN)],
+    )
+
+
+class PolicyRewriteFinancialFinalizeSchema(PolicyRewriteFinancialInputSchema):
+    version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+
+
+class PolicyRewriteAutoIssueSchema(Schema):
     class Meta:
         unknown = RAISE
 
     version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
-    statement_month = fields.String(
-        required=True,
-        validate=[validate.Length(equal=7), validate.Regexp(_STATEMENT_MONTH_PATTERN)],
+    # Omitted preserves older callers; null explicitly leaves financials pending.
+    financials = fields.Nested(PolicyRewriteFinancialInputSchema, allow_none=True)
+
+
+class PolicyRewriteChangeCommandSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+
+
+class PolicyRewriteChangeStartSchema(PolicyRewriteChangeCommandSchema):
+    effective_at = fields.DateTime(required=True, format="%Y-%m-%dT%H:%M")
+
+
+class PolicyRewriteChangeUpdateSchema(PolicyRewriteChangeStartSchema):
+    named_insured_ids = fields.List(
+        fields.Integer(strict=True, validate=validate.Range(min=1)),
+        required=True, validate=validate.Length(min=1, max=50),
+    )
+    auto_contract = fields.Nested(RewriteAutoContractInputSchema, required=True)
+    policy_information = fields.Nested(RewritePolicyInformationInputSchema, required=True)
+    premium = fields.Decimal(
+        required=True, allow_none=True, places=2, as_string=False,
+        validate=[_validate_finite_decimal, validate.Range(min=-9999999999.99, max=9999999999.99)],
+    )
+    notes = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=4000))
+
+    @validates_schema
+    def unique_insureds(self, data, **kwargs):
+        ids = data["named_insured_ids"]
+        if len(ids) != len(set(ids)):
+            raise MarshmallowValidationError({"named_insured_ids": ["Named insureds must not contain duplicates."]})
+
+
+class PolicyRewriteChangeReverseSchema(PolicyRewriteChangeCommandSchema):
+    financials = fields.Nested(PolicyRewriteFinancialInputSchema, required=True, allow_none=True)
+
+
+class PolicyRewriteChangeIssueSchema(PolicyRewriteChangeReverseSchema):
+    bound_at = fields.DateTime(allow_none=True, load_default=None, format="%Y-%m-%dT%H:%M")
+
+
+class PolicyRewriteChangeFinalizeSchema(PolicyRewriteFinancialFinalizeSchema):
+    premium = fields.Decimal(
+        required=True, places=2, as_string=False,
+        validate=[_validate_finite_decimal, validate.Range(min=-9999999999.99, max=9999999999.99)],
     )
 
 

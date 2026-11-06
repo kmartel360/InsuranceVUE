@@ -22,6 +22,7 @@ const props = defineProps<{
   customerCode: string;
   accountMembers: AccountMember[];
   client: Client;
+  hasRewritePolicies?: boolean;
 }>();
 
 const emit = defineEmits<{ reload: [] }>();
@@ -433,7 +434,8 @@ function onDeleteEvent(ev: PolicyEvent) {
 
 async function doDeleteEvent(ev: PolicyEvent) {
   try {
-    if (ev.policy_version == null) throw new Error("Policy version unavailable; reload before deleting.");
+    if (ev.policy_version == null)
+      throw new Error("Policy version unavailable; reload before deleting.");
     const data = await policiesApi.deleteEvent(ev.id, ev.policy_version);
     if (data?.policy_deleted) {
       toast.add({
@@ -474,7 +476,7 @@ defineExpose({ openNewPolicy, openShortRate });
 
 <template>
   <div class="space-y-4">
-    <template v-if="policies.length === 0">
+    <template v-if="policies.length === 0 && !hasRewritePolicies">
       <div class="flex flex-col items-center gap-3 py-10 text-center">
         <i class="pi pi-file-edit text-3xl text-surface-300" />
         <div class="space-y-1">
@@ -487,7 +489,7 @@ defineExpose({ openNewPolicy, openShortRate });
       </div>
     </template>
 
-    <div v-else class="space-y-4">
+    <div v-else-if="policies.length" class="space-y-4">
       <div class="space-y-3 md:hidden">
         <div
           v-for="p in displayedPolicies"

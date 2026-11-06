@@ -1,14 +1,24 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
+import { flushPromises, mount, shallowMount, type VueWrapper } from "@vue/test-utils";
+import PrimeVue from "primevue/config";
+import Button from "primevue/button";
 import { defineComponent } from "vue";
 import AccountDetailPage from "./AccountDetailPage.vue";
 import TestAccountResetDialog from "@/components/accounts/TestAccountResetDialog.vue";
+import ClientQuotesTab from "@/components/accounts/ClientQuotesTab.vue";
+import ClientPoliciesTab from "@/components/accounts/ClientPoliciesTab.vue";
+import RewriteAccountPolicies from "@/modules/policy-rewrite/components/RewriteAccountPolicies.vue";
+import Tabs from "primevue/tabs";
+import Tab from "primevue/tab";
+import type { PolicyRewriteQuote } from "@/services/policyRewriteApi";
 
 const mocks = vi.hoisted(() => ({
   admin: true,
   get: vi.fn(),
   relationships: vi.fn(),
+  listRewrite: vi.fn(),
   replace: vi.fn(),
+  push: vi.fn(),
   toast: vi.fn(),
   close: vi.fn(),
   tabs: [
@@ -17,6 +27,9 @@ const mocks = vi.hoisted(() => ({
     { key: "other", path: "/accounts/654321" },
     { key: "list", path: "/accounts" },
   ],
+}));
+vi.mock("@/services/policyRewriteApi", () => ({
+  policyRewriteApi: { listAutoQuotes: mocks.listRewrite },
 }));
 vi.mock("@/services/clientsApi", () => ({
   clientsApi: { get: mocks.get, listRelationshipTypes: mocks.relationships },
@@ -29,17 +42,18 @@ vi.mock("@/composables/usePageTab", () => ({ usePageTab: () => ({ setTabTitle: v
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
 vi.mock("vue-router", () => ({
   useRoute: () => ({ name: "account-detail", params: { id: "123456" }, query: {} }),
-  useRouter: () => ({ replace: mocks.replace }),
+  useRouter: () => ({ replace: mocks.replace, push: mocks.push }),
 }));
 
 let wrapper: VueWrapper | undefined;
 afterEach(() => {
   wrapper?.unmount();
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
   localStorage.clear();
 });
 
-async function open(admin = true) {
+async function open(admin = true, rewriteRecords: PolicyRewriteQuote[] = []) {
   mocks.admin = admin;
   mocks.get.mockResolvedValue({
     customer_code: "123456",
@@ -53,12 +67,23 @@ async function open(admin = true) {
     policies: [],
   });
   mocks.relationships.mockResolvedValue([]);
+  mocks.listRewrite.mockResolvedValue(rewriteRecords);
   wrapper = shallowMount(AccountDetailPage, {
     global: {
       directives: { tooltip: () => {} },
       stubs: {
         PageLoadState: defineComponent({ template: "<div><slot /></div>" }),
         Menu: defineComponent({ name: "Menu", props: ["model"], template: "<div />" }),
+        Card: defineComponent({ template: "<div><slot name='content' /></div>" }),
+        Tabs: defineComponent({
+          props: ["value"],
+          emits: ["update:value"],
+          template: "<div><slot /></div>",
+        }),
+        TabList: defineComponent({ template: "<div><slot /></div>" }),
+        Tab: defineComponent({ props: ["value"], template: "<div><slot /></div>" }),
+        TabPanels: defineComponent({ template: "<div><slot /></div>" }),
+        TabPanel: defineComponent({ template: "<div><slot /></div>" }),
       },
     },
   });
@@ -66,6 +91,225 @@ async function open(admin = true) {
   return wrapper;
 }
 
+function rewriteRecord(
+  id: number,
+  status: "quote" | "issued",
+  financialStatus: "pending" | "confirmed" = "pending",
+): PolicyRewriteQuote {
+  return {
+    id,
+    version: 1,
+    status,
+    client_customer_code: "123456",
+    policy_number: `RW-${id}`,
+    insurance_company_id: 1,
+    insurance_company_name: "Test insurer",
+    line_of_business_id: 2,
+    line_of_business_name: "Auto",
+    commission_agreement_id: 3,
+    brokerage_branch_agreement_id: 4,
+    user_commission_agreement_id: 5,
+    brokerage_id: 6,
+    branch_id: 7,
+    writing_user_id: 8,
+    start_date: "2026-12-01",
+    expiry_date: "2027-12-01",
+    premium: 0,
+    statement_month: null,
+    named_insureds: [],
+    auto_contract: { drivers: [], vehicles: [] },
+    commission_basis: {
+      company: { id: 3, name: "Test insurer", rate: "0.12", label: null },
+      line_of_business: { id: 2, name: "Auto" },
+      brokerage: { id: 6, agreement_id: 4, percentage: "10" },
+      branch: { id: 7, percentage: "30" },
+      agent: { id: 8, agreement_id: 5, percentage: "60", allow_chargeback: false },
+      transaction_type: "NBS",
+      effective_date: "2026-12-01",
+    },
+    notes: null,
+    issued_at: status === "issued" ? "2026-11-06T15:00:00" : null,
+    created_at: null,
+    updated_at: null,
+    transaction:
+      status === "issued"
+        ? {
+            id,
+            transaction_type: "NBS",
+            status: financialStatus,
+            effective_date: "2026-12-01",
+            premium: 0,
+            statement_month: financialStatus === "confirmed" ? "2026-11" : null,
+            gross_commission: financialStatus === "confirmed" ? 0 : null,
+            brokerage_amount: financialStatus === "confirmed" ? 0 : null,
+            branch_amount: financialStatus === "confirmed" ? 0 : null,
+            agent_amount: financialStatus === "confirmed" ? 0 : null,
+          }
+        : null,
+  };
+}
+it("partitions rewrite records by issuance, not financial readiness, with matching tab counts", async () => {
+  const records = [
+    rewriteRecord(1, "quote"),
+    rewriteRecord(2, "issued"),
+    rewriteRecord(3, "issued", "confirmed"),
+  ];
+  const component = await open(true, records);
+  expect(mocks.listRewrite).toHaveBeenCalledExactlyOnceWith("123456");
+  expect(component.findComponent(ClientQuotesTab).props()).toMatchObject({
+    rewriteQuotes: [records[0]],
+  });
+  expect(component.findComponent(RewriteAccountPolicies).props()).toMatchObject({
+    policies: records.slice(1),
+  });
+  expect(component.findComponent(ClientPoliciesTab).props()).toMatchObject({
+    hasRewritePolicies: true,
+    policies: [],
+  });
+  const tabs = component.findAllComponents(Tab);
+  expect(tabs.find((tab) => tab.props().value === "policies")!.text()).toContain("2");
+  expect(tabs.find((tab) => tab.props().value === "quotes")!.text()).toContain("1");
+});
+it.each(["pending", "confirmed"] as const)(
+  "moves a newly issued record to policies with %s financials and persists after reload",
+  async (status) => {
+    const component = await open(true, [rewriteRecord(1, "quote")]);
+    const issued = rewriteRecord(1, "issued", status);
+    mocks.listRewrite.mockResolvedValue([issued]);
+    component.findComponent(ClientQuotesTab).vm.$emit("reload", "policies");
+    await flushPromises();
+    expect(component.findComponent(Tabs).props()).toMatchObject({ value: "policies" });
+    expect(component.findComponent(ClientQuotesTab).props()).toMatchObject({ rewriteQuotes: [] });
+    expect(component.findComponent(RewriteAccountPolicies).props()).toMatchObject({
+      policies: [issued],
+    });
+    expect(mocks.listRewrite).toHaveBeenCalledTimes(2);
+    component.findComponent(RewriteAccountPolicies).vm.$emit("reload");
+    await flushPromises();
+    expect(component.findComponent(ClientQuotesTab).props()).toMatchObject({ rewriteQuotes: [] });
+    expect(component.findComponent(RewriteAccountPolicies).props()).toMatchObject({
+      policies: [issued],
+    });
+  },
+);
+it("surfaces rewrite load failures in both tabs without hiding the account", async () => {
+  const component = await open();
+  mocks.listRewrite.mockRejectedValue({ response: { data: { message: "Rewrite unavailable." } } });
+  component.findComponent(RewriteAccountPolicies).vm.$emit("reload");
+  await flushPromises();
+  expect(component.findComponent(ClientQuotesTab).props()).toMatchObject({
+    rewriteLoadError: "Rewrite unavailable.",
+  });
+  expect(component.findComponent(RewriteAccountPolicies).props()).toMatchObject({
+    error: "Rewrite unavailable.",
+    policies: [],
+  });
+  expect(component.findComponent(ClientPoliciesTab).exists()).toBe(true);
+});
+it("adds rewrite counts without changing legacy quote/policy partitioning", async () => {
+  const component = await open(true, [rewriteRecord(1, "quote"), rewriteRecord(2, "issued")]);
+  const account = await mocks.get();
+  const legacyQuote = { id: 20, issued_at: null, start_date: "2026-12-01" };
+  const legacyPolicy = {
+    id: 21,
+    issued_at: "2026-11-06T15:00:00",
+    policy_status: "active",
+    start_date: "2026-12-01",
+  };
+  mocks.get.mockResolvedValue({ ...account, policies: [legacyQuote, legacyPolicy] });
+  component.findComponent(RewriteAccountPolicies).vm.$emit("reload");
+  await flushPromises();
+  expect(component.findComponent(ClientQuotesTab).props()).toMatchObject({ quotes: [legacyQuote] });
+  expect(component.findComponent(ClientPoliciesTab).props()).toMatchObject({
+    policies: [legacyPolicy],
+  });
+  const tabs = component.findAllComponents(Tab);
+  expect(tabs.find((tab) => tab.props().value === "policies")!.text()).toContain("2");
+  expect(tabs.find((tab) => tab.props().value === "quotes")!.text()).toContain("2");
+});
+it("does not replace a newer issued-policy refresh with an older quote response", async () => {
+  const component = await open(true, [rewriteRecord(1, "quote")]);
+  let resolveOlder!: (value: PolicyRewriteQuote[]) => void;
+  const older = new Promise<PolicyRewriteQuote[]>((resolve) => {
+    resolveOlder = resolve;
+  });
+  mocks.listRewrite.mockReturnValueOnce(older).mockResolvedValueOnce([rewriteRecord(1, "issued")]);
+  component.findComponent(RewriteAccountPolicies).vm.$emit("reload");
+  component.findComponent(ClientQuotesTab).vm.$emit("reload", "policies");
+  await flushPromises();
+  resolveOlder([rewriteRecord(1, "quote")]);
+  await flushPromises();
+  expect(component.findComponent(ClientQuotesTab).props()).toMatchObject({ rewriteQuotes: [] });
+  expect(component.findComponent(RewriteAccountPolicies).props()).toMatchObject({
+    policies: [expect.objectContaining({ id: 1, status: "issued" })],
+  });
+});
+it("offers an explicit retry and flags an issued policy missing its transaction", async () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const policy = { ...rewriteRecord(2, "issued"), transaction: null };
+  wrapper = mount(RewriteAccountPolicies, {
+    props: { policies: [policy], customerCode: "123456", loading: false, error: "" },
+    global: { plugins: [PrimeVue] },
+  });
+  expect(wrapper.text()).toContain("Transaction missing");
+  await wrapper.setProps({ policies: [], error: "Rewrite unavailable." });
+  expect(wrapper.text()).toContain("Rewrite unavailable.");
+  expect(wrapper.text()).toContain("Rewrite policies could not be loaded.");
+  await wrapper.findComponent(Button).trigger("click");
+  expect(wrapper.emitted("reload")).toEqual([[]]);
+});
+it("shows issued pending/finalized policies with rewrite-only links and no legacy servicing controls", async () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const pending = rewriteRecord(2, "issued");
+  const finalized = rewriteRecord(3, "issued", "confirmed");
+  wrapper = mount(RewriteAccountPolicies, {
+    props: { policies: [pending, finalized], customerCode: "123456", loading: false, error: "" },
+    global: { plugins: [PrimeVue] },
+  });
+  expect(wrapper.text()).toContain("RW-2");
+  expect(wrapper.text()).toContain("RW-3");
+  expect(wrapper.text()).toContain("Pending");
+  expect(wrapper.text()).toContain("Finalized");
+  expect(wrapper.text()).toContain("$0.00");
+  expect(wrapper.text()).not.toContain("Cancel policy");
+  expect(wrapper.text()).not.toContain("Renew");
+  expect(wrapper.findAllComponents(Button)).toHaveLength(2);
+  await wrapper.find('button[aria-label="View issued rewrite policy"]').trigger("click");
+  expect(mocks.push).toHaveBeenCalledWith({
+    name: "policy-rewrite-auto-detail",
+    params: { customerCode: "123456", quoteId: 2 },
+  });
+});
+it("shows incomplete aggregate premium and pending change financials even when NBS is finalized", () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const policy = {
+    ...rewriteRecord(2, "issued", "confirmed"),
+    financial_summary: {
+      premium_complete: false,
+      net_term_premium: null,
+      pending_transactions: 2,
+    },
+  };
+  wrapper = mount(RewriteAccountPolicies, {
+    props: { policies: [policy], customerCode: "123456", loading: false, error: "" },
+    global: { plugins: [PrimeVue] },
+  });
+  expect(wrapper.text()).toContain("Incomplete — premium pending");
+  expect(wrapper.text()).toContain("Pending (2)");
+  expect(wrapper.text()).not.toContain("Finalized");
+});
 it("offers the full test reset only to administrators", async () => {
   const component = await open(false);
   expect(component.findComponent(TestAccountResetDialog).exists()).toBe(false);

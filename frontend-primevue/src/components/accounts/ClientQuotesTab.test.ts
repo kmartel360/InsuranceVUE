@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { defineComponent } from "vue";
 import ClientQuotesTab from "./ClientQuotesTab.vue";
+import RewriteAutoIssueDialog from "@/modules/policy-rewrite/components/RewriteAutoIssueDialog.vue";
 
 const mocks = vi.hoisted(() => ({
   delete: vi.fn(),
@@ -137,38 +138,86 @@ it("opens rewrite quote creation and editing as account-scoped pages", async () 
   });
 });
 
-it.each(["review", "issue"] as const)(
-  "opens the saved contract after successful rewrite %s",
-  async (action) => {
-    const component = await openDelete();
-    const vm = component.vm as typeof component.vm & {
-      reviewRewriteQuote: (quote: { id: number; version: number }) => Promise<void>;
-      issueRewriteQuote: (quote: { id: number; version: number }) => Promise<void>;
-    };
-    await vm[action === "review" ? "reviewRewriteQuote" : "issueRewriteQuote"]({
-      id: 9,
-      version: 4,
-    });
-    expect(mocks[action]).toHaveBeenCalledWith("123456", 9, 4);
-    expect(mocks.push).toHaveBeenCalledWith({
-      name: "policy-rewrite-auto-detail",
-      params: { customerCode: "123456", quoteId: 9 },
-    });
-  },
-);
-
-it("does not navigate to a saved contract when issue fails", async () => {
+it("opens the saved contract after successful rewrite review", async () => {
   const component = await openDelete();
-  mocks.issue.mockRejectedValue({ response: { data: { message: "Review the current version." } } });
+  const vm = component.vm as typeof component.vm & {
+    reviewRewriteQuote: (quote: { id: number; version: number }) => Promise<void>;
+    issueRewriteQuote: (quote: { id: number; version: number }) => Promise<void>;
+  };
+  await vm.reviewRewriteQuote({
+    id: 9,
+    version: 4,
+  });
+  expect(mocks.review).toHaveBeenCalledWith("123456", 9, 4);
+  expect(mocks.push).toHaveBeenCalledWith({
+    name: "policy-rewrite-auto-detail",
+    params: { customerCode: "123456", quoteId: 9 },
+  });
+});
+
+it("opens rewrite issue confirmation without issuing or navigating before confirmation", async () => {
+  const component = await openDelete();
   const vm = component.vm as typeof component.vm & {
     issueRewriteQuote: (quote: { id: number; version: number }) => Promise<void>;
   };
   await vm.issueRewriteQuote({ id: 9, version: 4 });
+  await flushPromises();
+  const dialog = component.findComponent(RewriteAutoIssueDialog);
+  expect(dialog.props()).toMatchObject({
+    modelValue: true,
+    customerCode: "123456",
+    quote: { id: 9, version: 4 },
+  });
+  expect(mocks.issue).not.toHaveBeenCalled();
   expect(mocks.push).not.toHaveBeenCalled();
+  expect(mocks.toast).not.toHaveBeenCalled();
+  dialog.vm.$emit("issued", { id: 9, transaction: { status: "confirmed" } });
+  await flushPromises();
+  expect(mocks.push).not.toHaveBeenCalled();
+  expect(component.emitted("reload")).toEqual([["policies"]]);
   expect(mocks.toast).toHaveBeenCalledWith(
     expect.objectContaining({
-      severity: "error",
-      detail: "Review the current version.",
+      severity: "success",
+      detail: "The policy was issued and its financials finalized.",
     }),
   );
 });
+
+it("reloads rewrite quotes only on explicit dialog reload without issuing or navigating", async () => {
+  const component = await openDelete();
+  const vm = component.vm as typeof component.vm & {
+    issueRewriteQuote: (quote: { id: number; version: number }) => void;
+  };
+  vm.issueRewriteQuote({ id: 9, version: 4 });
+  await flushPromises();
+  component.findComponent(RewriteAutoIssueDialog).vm.$emit("reload");
+  await flushPromises();
+  expect(component.emitted("reload")).toEqual([[]]);
+  expect(component.findComponent(RewriteAutoIssueDialog).props()).toMatchObject({
+    modelValue: false,
+  });
+  expect(mocks.issue).not.toHaveBeenCalled();
+  expect(mocks.push).not.toHaveBeenCalled();
+});
+it.each(["pending", "confirmed"])(
+  "switches to policies after issue with %s financials",
+  async (status) => {
+    const component = await openDelete();
+    const vm = component.vm as typeof component.vm & {
+      issueRewriteQuote: (quote: { id: number; version: number }) => void;
+    };
+    vm.issueRewriteQuote({ id: 9, version: 4 });
+    await flushPromises();
+    component.findComponent(RewriteAutoIssueDialog).vm.$emit("issued", {
+      id: 9,
+      status: "issued",
+      transaction: { status },
+    });
+    await flushPromises();
+    expect(component.emitted("reload")).toEqual([["policies"]]);
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(component.findComponent(RewriteAutoIssueDialog).props()).toMatchObject({
+      modelValue: false,
+    });
+  },
+);

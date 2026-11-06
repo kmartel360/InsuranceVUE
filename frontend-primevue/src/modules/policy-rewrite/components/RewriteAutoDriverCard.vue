@@ -1,5 +1,5 @@
 <template>
-  <Card>
+  <Card :class="{ 'driver-card-compact': compact }">
     <template #title>
       <div
         class="flex items-center justify-between cursor-pointer select-none"
@@ -12,8 +12,11 @@
             :class="collapsed ? 'pi pi-chevron-right' : 'pi pi-chevron-down'"
             class="text-xs text-surface-400"
           />
-          Driver {{ index + 1 }}
-          <span v-if="driver.first_name" class="text-xs text-surface-400 font-normal">
+          <template v-if="compact && driver.first_name"
+            >{{ driver.first_name }} {{ driver.last_name }}</template
+          >
+          <template v-else>Driver {{ index + 1 }}</template>
+          <span v-if="!compact && driver.first_name" class="text-xs text-surface-400 font-normal">
             {{ driver.first_name }} {{ driver.last_name }}
           </span>
           <span
@@ -46,630 +49,644 @@
       </div>
     </template>
     <template #content>
-      <div v-show="!collapsed">
-        <!-- Identity -->
-        <slot name="member" />
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >First Name *</label
-            >
-            <InputText
-              :model-value="driver.first_name"
-              :readonly="readonlyIdentity"
-              placeholder="Jane"
-              fluid
-              @update:model-value="update('first_name', $event as string)"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Last Name *</label
-            >
-            <InputText
-              :model-value="driver.last_name"
-              :readonly="readonlyIdentity"
-              placeholder="Doe"
-              fluid
-              @update:model-value="update('last_name', $event as string)"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Date of Birth</label
-            >
-            <InputText
-              :model-value="driver.date_of_birth ?? ''"
-              type="date"
-              fluid
-              @update:model-value="update('date_of_birth', $event || null)"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Gender</label
-            >
-            <Select
-              :model-value="driver.gender"
-              :options="genders ?? GENDERS"
-              placeholder="Select"
-              show-clear
-              fluid
-              @update:model-value="update('gender', $event)"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Marital Status</label
-            >
-            <Select
-              :model-value="driver.marital_status"
-              :options="MARITAL_STATUSES"
-              placeholder="Select"
-              show-clear
-              fluid
-              @update:model-value="update('marital_status', $event)"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Relationship</label
-            >
-            <Select
-              :model-value="driver.relationship"
-              :options="RELATIONSHIPS"
-              placeholder="Select"
-              show-clear
-              fluid
-              @update:model-value="update('relationship', $event)"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Occupation</label
-            >
-            <InputText
-              :model-value="driver.occupation ?? ''"
-              placeholder="e.g. Teacher"
-              fluid
-              @update:model-value="update('occupation', $event || null)"
-            />
-          </div>
-          <div class="flex items-center gap-2 pt-5">
-            <Checkbox
-              :input-id="`retired-${uid}`"
-              :model-value="driver.retired ?? false"
-              binary
-              @update:model-value="update('retired', $event)"
-            />
-            <label :for="`retired-${uid}`" class="text-sm text-surface-700 cursor-pointer"
-              >Retired</label
-            >
-          </div>
-        </div>
-
-        <!-- Licence -->
-        <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Licence #</label
-            >
-            <InputText
-              :model-value="driver.licence_number ?? ''"
-              placeholder="A1234-56789-01234"
-              fluid
-              @update:model-value="update('licence_number', $event || null)"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Province</label
-            >
-            <Select
-              :model-value="driver.licence_province"
-              :options="PROVINCES"
-              placeholder="ON"
-              fluid
-              @update:model-value="update('licence_province', $event)"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Licence Class</label
-            >
-            <Select
-              :model-value="driver.licence_class"
-              :options="licenceClasses ?? LICENCE_CLASSES"
-              placeholder="G"
-              fluid
-              @update:model-value="update('licence_class', $event)"
-            />
-          </div>
-          <div v-if="driver.vehicle_assignments == null && driver.role" class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Legacy policy role</label
-            >
-            <span class="text-sm text-surface-700"
-              >{{ driver.role }} — vehicle roles below are recorded separately.</span
-            >
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >G1 Date</label
-            >
-            <InputText
-              :model-value="driver.g1_date ?? ''"
-              type="date"
-              fluid
-              @update:model-value="update('g1_date', $event || null)"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >G2 Date</label
-            >
-            <InputText
-              :model-value="driver.g2_date ?? ''"
-              type="date"
-              fluid
-              @update:model-value="update('g2_date', $event || null)"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >G Date</label
-            >
-            <InputText
-              :model-value="driver.g_date ?? ''"
-              type="date"
-              fluid
-              @update:model-value="update('g_date', $event || null)"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Years Licensed</label
-            >
-            <InputNumber
-              :model-value="driver.years_licensed"
-              :min="0"
-              placeholder="10"
-              fluid
-              @update:model-value="update('years_licensed', $event)"
-            />
-          </div>
-          <div class="flex items-center gap-2 pt-5">
-            <Checkbox
-              :input-id="`dt-${uid}`"
-              :model-value="driver.drivers_training ?? false"
-              binary
-              @update:model-value="update('drivers_training', $event)"
-            />
-            <label :for="`dt-${uid}`" class="text-sm text-surface-700 cursor-pointer"
-              >Driver Training</label
-            >
-          </div>
-        </div>
-        <slot name="assignment" />
-        <section class="mb-4 space-y-2" aria-label="Vehicle assignments">
-          <h4 class="text-sm font-semibold text-surface-900 m-0">Vehicle assignments</h4>
-          <p class="text-sm text-surface-700 m-0">
-            One role per vehicle. Blank means not recorded.
-          </p>
-          <p v-if="suggestedRole" class="text-sm text-surface-700 m-0">
-            Age at policy effective date suggests {{ suggestedRole }} for a non-principal driver.
-            Select a role to confirm.
-          </p>
-          <div
-            v-for="(vehicle, vehicleIndex) in vehicles ?? []"
-            :key="vehicle.vehicle_uuid ?? vehicleIndex"
-            class="flex flex-col sm:flex-row sm:items-center gap-2"
-          >
-            <label
-              :for="`assignment-${uid}-${vehicleIndex}`"
-              class="text-sm text-surface-700 flex-1"
-            >
-              {{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}
-            </label>
-            <Select
-              :input-id="`assignment-${uid}-${vehicleIndex}`"
-              :model-value="
-                assignments.find((entry) => entry.vehicle_key === vehicle.vehicle_uuid)?.role ??
-                null
-              "
-              :options="DRIVER_ROLE_OPTIONS"
-              option-label="label"
-              option-value="value"
-              show-clear
-              placeholder="Not recorded"
-              class="w-full sm:w-64"
-              :disabled="!vehicle.vehicle_uuid"
-              :aria-label="`Role for vehicle ${vehicleIndex + 1}`"
-              @update:model-value="assignVehicle(vehicle.vehicle_uuid, $event)"
-            />
-          </div>
-          <p
-            v-if="assignments.some((entry) => entry.role === 'excluded')"
-            class="text-sm text-surface-700 m-0"
-          >
-            OPCF 28A: excluded on the selected automobiles. Form scope also addresses temporary
-            substitutes and newly acquired automobiles.
-          </p>
-        </section>
-
-        <!-- Insurance history -->
-        <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3 mb-4">
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Continuously Insured Since</label
-            >
-            <InputText
-              :model-value="driver.continuously_insured_since ?? ''"
-              type="date"
-              fluid
-              @update:model-value="update('continuously_insured_since', $event || null)"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Current Carrier</label
-            >
-            <InputText
-              :model-value="driver.current_carrier ?? ''"
-              placeholder="Intact"
-              fluid
-              @update:model-value="update('current_carrier', $event || null)"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >With Current Company Since</label
-            >
-            <InputText
-              :model-value="driver.current_company_since ?? ''"
-              type="date"
-              fluid
-              @update:model-value="update('current_company_since', $event || null)"
-            />
-          </div>
-        </div>
-
-        <!-- Convictions -->
-        <div class="mb-4">
-          <div class="flex items-center justify-between mb-2">
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
-              Convictions
-            </p>
-            <Button
-              icon="pi pi-plus"
-              label="Add"
-              size="small"
-              severity="secondary"
-              text
-              @click="addConviction"
-            />
-          </div>
-          <DataTable
-            v-if="(driver.convictions ?? []).length"
-            :value="driver.convictions ?? []"
-            size="small"
-            class="text-xs"
-          >
-            <Column header="Type" class="min-w-36">
-              <template #body="{ index: i }">
+      <div
+        v-show="!collapsed"
+        :class="{ 'driver-edit-columns': compact, 'bg-surface-50': compact }"
+      >
+        <section class="driver-details-pane min-w-0">
+          <h4 v-if="compact" class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">
+            Driver Details
+          </h4>
+          <div class="driver-details-fields">
+            <!-- Identity -->
+            <slot name="member" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >First Name *</label
+                >
                 <InputText
-                  :model-value="driver.convictions![i].conviction_type ?? ''"
-                  placeholder="Speeding"
+                  :model-value="driver.first_name"
+                  :readonly="readonlyIdentity"
+                  placeholder="Jane"
                   fluid
-                  class="text-xs"
-                  @update:model-value="updateConviction(i, 'conviction_type', $event || null)"
+                  @update:model-value="update('first_name', $event as string)"
                 />
-              </template>
-            </Column>
-            <Column header="Date" style="width: 140px">
-              <template #body="{ index: i }">
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Last Name *</label
+                >
                 <InputText
-                  :model-value="driver.convictions![i].date ?? ''"
+                  :model-value="driver.last_name"
+                  :readonly="readonlyIdentity"
+                  placeholder="Doe"
+                  fluid
+                  @update:model-value="update('last_name', $event as string)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Date of Birth</label
+                >
+                <InputText
+                  :model-value="driver.date_of_birth ?? ''"
                   type="date"
                   fluid
-                  class="text-xs"
-                  @update:model-value="updateConviction(i, 'date', $event || null)"
+                  @update:model-value="update('date_of_birth', $event || null)"
                 />
-              </template>
-            </Column>
-            <Column header="Severity" style="width: 130px">
-              <template #body="{ index: i }">
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Gender</label
+                >
                 <Select
-                  :model-value="driver.convictions![i].severity"
-                  :options="SEVERITIES"
+                  :model-value="driver.gender"
+                  :options="genders ?? GENDERS"
                   placeholder="Select"
+                  show-clear
                   fluid
-                  @update:model-value="updateConviction(i, 'severity', $event)"
+                  @update:model-value="update('gender', $event)"
                 />
-              </template>
-            </Column>
-            <Column header="km/h (source)" style="width: 100px">
-              <template #body="{ index: i }">
-                <InputNumber
-                  :model-value="driver.convictions![i].speed_kmh ?? null"
-                  :min="0"
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Marital Status</label
+                >
+                <Select
+                  :model-value="driver.marital_status"
+                  :options="MARITAL_STATUSES"
+                  placeholder="Select"
+                  show-clear
                   fluid
-                  :use-grouping="false"
-                  @update:model-value="updateConviction(i, 'speed_kmh', $event)"
+                  @update:model-value="update('marital_status', $event)"
                 />
-              </template>
-            </Column>
-            <Column style="width: 48px">
-              <template #body="{ index: i }">
-                <Button
-                  icon="pi pi-times"
-                  text
-                  rounded
-                  severity="danger"
-                  size="small"
-                  @click="removeConviction(i)"
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Relationship</label
+                >
+                <Select
+                  :model-value="driver.relationship"
+                  :options="RELATIONSHIPS"
+                  placeholder="Select"
+                  show-clear
+                  fluid
+                  @update:model-value="update('relationship', $event)"
                 />
-              </template>
-            </Column>
-          </DataTable>
-          <p v-else class="text-xs text-surface-400 m-0">None</p>
-        </div>
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Occupation</label
+                >
+                <InputText
+                  :model-value="driver.occupation ?? ''"
+                  placeholder="e.g. Teacher"
+                  fluid
+                  @update:model-value="update('occupation', $event || null)"
+                />
+              </div>
+              <div class="flex items-center gap-2 pt-5">
+                <Checkbox
+                  :input-id="`retired-${uid}`"
+                  :model-value="driver.retired ?? false"
+                  binary
+                  @update:model-value="update('retired', $event)"
+                />
+                <label :for="`retired-${uid}`" class="text-sm text-surface-700 cursor-pointer"
+                  >Retired</label
+                >
+              </div>
+            </div>
 
-        <!-- Claims -->
-        <div class="mb-4">
-          <div class="flex items-center justify-between mb-2">
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
-              Claims
-            </p>
-            <Button
-              icon="pi pi-plus"
-              label="Add"
-              size="small"
-              severity="secondary"
-              text
-              @click="addClaim"
-            />
-          </div>
-          <DataTable
-            v-if="(driver.claims ?? []).length"
-            :value="driver.claims ?? []"
-            size="small"
-            class="text-xs"
-          >
-            <Column header="Description" class="min-w-40">
-              <template #body="{ index: i }">
+            <!-- Licence -->
+            <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Licence #</label
+                >
                 <InputText
-                  :model-value="driver.claims![i].description ?? ''"
-                  placeholder="Rear-end collision"
+                  :model-value="driver.licence_number ?? ''"
+                  placeholder="A1234-56789-01234"
                   fluid
-                  class="text-xs"
-                  @update:model-value="updateClaim(i, 'description', $event || null)"
+                  @update:model-value="update('licence_number', $event || null)"
                 />
-              </template>
-            </Column>
-            <Column header="Date" style="width: 140px">
-              <template #body="{ index: i }">
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Province</label
+                >
+                <Select
+                  :model-value="driver.licence_province"
+                  :options="PROVINCES"
+                  placeholder="ON"
+                  fluid
+                  @update:model-value="update('licence_province', $event)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Licence Class</label
+                >
+                <Select
+                  :model-value="driver.licence_class"
+                  :options="licenceClasses ?? LICENCE_CLASSES"
+                  placeholder="G"
+                  fluid
+                  @update:model-value="update('licence_class', $event)"
+                />
+              </div>
+              <div
+                v-if="driver.vehicle_assignments == null && driver.role"
+                class="flex flex-col gap-1"
+              >
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Legacy policy role</label
+                >
+                <span class="text-sm text-surface-700"
+                  >{{ driver.role }} — vehicle roles below are recorded separately.</span
+                >
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >G1 Date</label
+                >
                 <InputText
-                  :model-value="driver.claims![i].date ?? ''"
+                  :model-value="driver.g1_date ?? ''"
                   type="date"
                   fluid
-                  class="text-xs"
-                  @update:model-value="updateClaim(i, 'date', $event || null)"
+                  @update:model-value="update('g1_date', $event || null)"
                 />
-              </template>
-            </Column>
-            <Column header="Vehicle involved" class="min-w-36">
-              <template #body="{ index: i }">
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >G2 Date</label
+                >
                 <InputText
-                  :model-value="driver.claims![i].vehicle_involved ?? ''"
+                  :model-value="driver.g2_date ?? ''"
+                  type="date"
                   fluid
-                  class="text-xs"
-                  @update:model-value="updateClaim(i, 'vehicle_involved', $event || null)"
+                  @update:model-value="update('g2_date', $event || null)"
                 />
-              </template>
-            </Column>
-            <Column header="Payments" class="min-w-36">
-              <template #body="{ index: i }">
-                <div
-                  v-for="(payment, kind) in driver.claims![i].payments ?? {}"
-                  :key="kind"
-                  class="text-surface-700"
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >G Date</label
                 >
-                  {{ kind }}:
-                  {{ payment == null ? "Not recorded" : `$${payment.toLocaleString("en-CA")}` }}
-                </div>
-                <span v-if="!driver.claims![i].payments" class="text-surface-500"
-                  >Not recorded</span
+                <InputText
+                  :model-value="driver.g_date ?? ''"
+                  type="date"
+                  fluid
+                  @update:model-value="update('g_date', $event || null)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Years Licensed</label
                 >
-              </template>
-            </Column>
-            <Column header="Fault" style="width: 180px">
-              <template #body="{ index: i }">
+                <InputNumber
+                  :model-value="driver.years_licensed"
+                  :min="0"
+                  placeholder="10"
+                  fluid
+                  @update:model-value="update('years_licensed', $event)"
+                />
+              </div>
+              <div class="flex items-center gap-2 pt-5">
+                <Checkbox
+                  :input-id="`dt-${uid}`"
+                  :model-value="driver.drivers_training ?? false"
+                  binary
+                  @update:model-value="update('drivers_training', $event)"
+                />
+                <label :for="`dt-${uid}`" class="text-sm text-surface-700 cursor-pointer"
+                  >Driver Training</label
+                >
+              </div>
+            </div>
+            <slot name="assignment" />
+            <section class="mb-4 space-y-2" aria-label="Vehicle assignments">
+              <h4 class="text-sm font-semibold text-surface-900 m-0">Vehicle assignments</h4>
+              <p class="text-sm text-surface-700 m-0">
+                One role per vehicle. Blank means not recorded.
+              </p>
+              <p v-if="suggestedRole" class="text-sm text-surface-700 m-0">
+                Age at policy effective date suggests {{ suggestedRole }} for a non-principal
+                driver. Select a role to confirm.
+              </p>
+              <div
+                v-for="(vehicle, vehicleIndex) in vehicles ?? []"
+                :key="vehicle.vehicle_uuid ?? vehicleIndex"
+                class="flex flex-col sm:flex-row sm:items-center gap-2"
+              >
+                <label
+                  :for="`assignment-${uid}-${vehicleIndex}`"
+                  class="text-sm text-surface-700 flex-1"
+                >
+                  {{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}
+                </label>
                 <Select
-                  :model-value="driver.claims![i].at_fault"
-                  aria-label="Claim fault"
-                  :options="faultOptions"
+                  :input-id="`assignment-${uid}-${vehicleIndex}`"
+                  :model-value="
+                    assignments.find((entry) => entry.vehicle_key === vehicle.vehicle_uuid)?.role ??
+                    null
+                  "
+                  :options="DRIVER_ROLE_OPTIONS"
                   option-label="label"
                   option-value="value"
+                  show-clear
                   placeholder="Not recorded"
-                  @update:model-value="updateClaim(i, 'at_fault', $event)"
+                  class="w-full sm:w-64"
+                  :disabled="!vehicle.vehicle_uuid"
+                  :aria-label="`Role for vehicle ${vehicleIndex + 1}`"
+                  @update:model-value="assignVehicle(vehicle.vehicle_uuid, $event)"
                 />
-              </template>
-            </Column>
-            <Column style="width: 48px">
-              <template #body="{ index: i }">
-                <Button
-                  icon="pi pi-times"
-                  text
-                  rounded
-                  severity="danger"
-                  size="small"
-                  @click="removeClaim(i)"
-                />
-              </template>
-            </Column>
-          </DataTable>
-          <p v-else class="text-xs text-surface-400 m-0">None</p>
-        </div>
+              </div>
+              <p
+                v-if="assignments.some((entry) => entry.role === 'excluded')"
+                class="text-sm text-surface-700 m-0"
+              >
+                OPCF 28A: excluded on the selected automobiles. Form scope also addresses temporary
+                substitutes and newly acquired automobiles.
+              </p>
+            </section>
 
-        <section class="mb-4" aria-label="Licence suspensions">
-          <div class="flex items-center justify-between mb-2">
-            <h4 class="text-sm font-semibold text-surface-900 m-0">Licence suspensions</h4>
-            <Button
-              icon="pi pi-plus"
-              label="Add suspension"
-              size="small"
-              severity="secondary"
-              text
-              @click="addSuspension"
-            />
+            <!-- Insurance history -->
+            <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3 mb-4">
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Continuously Insured Since</label
+                >
+                <InputText
+                  :model-value="driver.continuously_insured_since ?? ''"
+                  type="date"
+                  fluid
+                  @update:model-value="update('continuously_insured_since', $event || null)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Current Carrier</label
+                >
+                <InputText
+                  :model-value="driver.current_carrier ?? ''"
+                  placeholder="Intact"
+                  fluid
+                  @update:model-value="update('current_carrier', $event || null)"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >With Current Company Since</label
+                >
+                <InputText
+                  :model-value="driver.current_company_since ?? ''"
+                  type="date"
+                  fluid
+                  @update:model-value="update('current_company_since', $event || null)"
+                />
+              </div>
+            </div>
           </div>
-          <DataTable
-            v-if="driver.suspensions?.length"
-            :value="driver.suspensions"
-            size="small"
-            class="text-xs"
-          >
-            <Column header="Reason"
-              ><template #body="{ index: i }">
-                <InputText
-                  :model-value="driver.suspensions![i].description ?? ''"
-                  fluid
-                  aria-label="Suspension reason"
-                  @update:model-value="updateSuspension(i, 'description', $event || null)"
-                /> </template
-            ></Column>
-            <Column header="Start date"
-              ><template #body="{ index: i }">
-                <InputText
-                  type="date"
-                  :model-value="driver.suspensions![i].date ?? ''"
-                  fluid
-                  aria-label="Suspension start date"
-                  @update:model-value="updateSuspension(i, 'date', $event || null)"
-                /> </template
-            ></Column>
-            <Column header="Months"
-              ><template #body="{ index: i }">
-                <InputNumber
-                  :model-value="driver.suspensions![i].duration_months ?? null"
-                  :min="0"
-                  :use-grouping="false"
-                  fluid
-                  aria-label="Suspension months"
-                  @update:model-value="updateSuspension(i, 'duration_months', $event)"
-                /> </template
-            ></Column>
-            <Column header="Reinstatement"
-              ><template #body="{ index: i }">
-                <InputText
-                  type="date"
-                  :model-value="driver.suspensions![i].reinstate_date ?? ''"
-                  fluid
-                  aria-label="Suspension reinstatement"
-                  @update:model-value="updateSuspension(i, 'reinstate_date', $event || null)"
-                /> </template
-            ></Column>
-            <Column
-              ><template #body="{ index: i }">
-                <Button
-                  icon="pi pi-times"
-                  text
-                  rounded
-                  severity="danger"
-                  size="small"
-                  aria-label="Remove suspension"
-                  @click="
-                    update(
-                      'suspensions',
-                      driver.suspensions!.filter((_, index) => index !== i),
-                    )
-                  "
-                /> </template
-            ></Column>
-          </DataTable>
-          <p v-else class="text-sm text-surface-700 m-0">No licence suspensions recorded.</p>
         </section>
-        <!-- Lapses -->
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
-              Coverage Lapses
-            </p>
-            <Button
-              icon="pi pi-plus"
-              label="Add"
+        <section class="driver-history-pane min-w-0">
+          <!-- Convictions -->
+          <div class="mb-4">
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+                Convictions
+              </p>
+              <Button
+                icon="pi pi-plus"
+                label="Add"
+                size="small"
+                severity="secondary"
+                text
+                @click="addConviction"
+              />
+            </div>
+            <DataTable
+              v-if="(driver.convictions ?? []).length"
+              :value="driver.convictions ?? []"
               size="small"
-              severity="secondary"
-              text
-              @click="addLapse"
-            />
+              class="text-xs"
+            >
+              <Column header="Type" class="min-w-36">
+                <template #body="{ index: i }">
+                  <InputText
+                    :model-value="driver.convictions![i].conviction_type ?? ''"
+                    placeholder="Speeding"
+                    fluid
+                    class="text-xs"
+                    @update:model-value="updateConviction(i, 'conviction_type', $event || null)"
+                  />
+                </template>
+              </Column>
+              <Column header="Date" style="width: 140px">
+                <template #body="{ index: i }">
+                  <InputText
+                    :model-value="driver.convictions![i].date ?? ''"
+                    type="date"
+                    fluid
+                    class="text-xs"
+                    @update:model-value="updateConviction(i, 'date', $event || null)"
+                  />
+                </template>
+              </Column>
+              <Column header="Severity" style="width: 130px">
+                <template #body="{ index: i }">
+                  <Select
+                    :model-value="driver.convictions![i].severity"
+                    :options="SEVERITIES"
+                    placeholder="Select"
+                    fluid
+                    @update:model-value="updateConviction(i, 'severity', $event)"
+                  />
+                </template>
+              </Column>
+              <Column header="km/h (source)" style="width: 100px">
+                <template #body="{ index: i }">
+                  <InputNumber
+                    :model-value="driver.convictions![i].speed_kmh ?? null"
+                    :min="0"
+                    fluid
+                    :use-grouping="false"
+                    @update:model-value="updateConviction(i, 'speed_kmh', $event)"
+                  />
+                </template>
+              </Column>
+              <Column style="width: 48px">
+                <template #body="{ index: i }">
+                  <Button
+                    icon="pi pi-times"
+                    text
+                    rounded
+                    severity="danger"
+                    size="small"
+                    @click="removeConviction(i)"
+                  />
+                </template>
+              </Column>
+            </DataTable>
+            <p v-else class="text-xs text-surface-400 m-0">None</p>
           </div>
-          <DataTable
-            v-if="(driver.lapses ?? []).length"
-            :value="driver.lapses ?? []"
-            size="small"
-            class="text-xs"
-          >
-            <Column header="Reason" class="min-w-36">
-              <template #body="{ index: i }">
-                <InputText
-                  :model-value="driver.lapses![i].description ?? ''"
-                  placeholder="Non-payment"
-                  fluid
-                  class="text-xs"
-                  @update:model-value="updateLapse(i, 'description', $event || null)"
-                />
-              </template>
-            </Column>
-            <Column header="Date" style="width: 140px">
-              <template #body="{ index: i }">
-                <InputText
-                  :model-value="driver.lapses![i].date ?? ''"
-                  type="date"
-                  fluid
-                  class="text-xs"
-                  @update:model-value="updateLapse(i, 'date', $event || null)"
-                />
-              </template>
-            </Column>
-            <Column header="Months" style="width: 90px">
-              <template #body="{ index: i }">
-                <InputNumber
-                  :model-value="driver.lapses![i].duration_months ?? null"
-                  :min="1"
-                  :use-grouping="false"
-                  fluid
-                  @update:model-value="updateLapse(i, 'duration_months', $event)"
-                />
-              </template>
-            </Column>
-            <Column header="Reinstate" style="width: 140px">
-              <template #body="{ index: i }">
-                <InputText
-                  :model-value="driver.lapses![i].reinstate_date ?? ''"
-                  type="date"
-                  fluid
-                  class="text-xs"
-                  @update:model-value="updateLapse(i, 'reinstate_date', $event || null)"
-                />
-              </template>
-            </Column>
-            <Column style="width: 48px">
-              <template #body="{ index: i }">
-                <Button
-                  icon="pi pi-times"
-                  text
-                  rounded
-                  severity="danger"
-                  size="small"
-                  @click="removeLapse(i)"
-                />
-              </template>
-            </Column>
-          </DataTable>
-          <p v-else class="text-xs text-surface-400 m-0">None</p>
-        </div>
+
+          <!-- Claims -->
+          <div class="mb-4">
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+                Claims
+              </p>
+              <Button
+                icon="pi pi-plus"
+                label="Add"
+                size="small"
+                severity="secondary"
+                text
+                @click="addClaim"
+              />
+            </div>
+            <DataTable
+              v-if="(driver.claims ?? []).length"
+              :value="driver.claims ?? []"
+              size="small"
+              class="text-xs"
+            >
+              <Column header="Description" class="min-w-40">
+                <template #body="{ index: i }">
+                  <InputText
+                    :model-value="driver.claims![i].description ?? ''"
+                    placeholder="Rear-end collision"
+                    fluid
+                    class="text-xs"
+                    @update:model-value="updateClaim(i, 'description', $event || null)"
+                  />
+                </template>
+              </Column>
+              <Column header="Date" style="width: 140px">
+                <template #body="{ index: i }">
+                  <InputText
+                    :model-value="driver.claims![i].date ?? ''"
+                    type="date"
+                    fluid
+                    class="text-xs"
+                    @update:model-value="updateClaim(i, 'date', $event || null)"
+                  />
+                </template>
+              </Column>
+              <Column header="Vehicle involved" class="min-w-36">
+                <template #body="{ index: i }">
+                  <InputText
+                    :model-value="driver.claims![i].vehicle_involved ?? ''"
+                    fluid
+                    class="text-xs"
+                    @update:model-value="updateClaim(i, 'vehicle_involved', $event || null)"
+                  />
+                </template>
+              </Column>
+              <Column header="Payments" class="min-w-36">
+                <template #body="{ index: i }">
+                  <div
+                    v-for="(payment, kind) in driver.claims![i].payments ?? {}"
+                    :key="kind"
+                    class="text-surface-700"
+                  >
+                    {{ kind }}:
+                    {{ payment == null ? "Not recorded" : `$${payment.toLocaleString("en-CA")}` }}
+                  </div>
+                  <span v-if="!driver.claims![i].payments" class="text-surface-500"
+                    >Not recorded</span
+                  >
+                </template>
+              </Column>
+              <Column header="Fault" style="width: 180px">
+                <template #body="{ index: i }">
+                  <Select
+                    :model-value="driver.claims![i].at_fault"
+                    aria-label="Claim fault"
+                    :options="faultOptions"
+                    option-label="label"
+                    option-value="value"
+                    placeholder="Not recorded"
+                    @update:model-value="updateClaim(i, 'at_fault', $event)"
+                  />
+                </template>
+              </Column>
+              <Column style="width: 48px">
+                <template #body="{ index: i }">
+                  <Button
+                    icon="pi pi-times"
+                    text
+                    rounded
+                    severity="danger"
+                    size="small"
+                    @click="removeClaim(i)"
+                  />
+                </template>
+              </Column>
+            </DataTable>
+            <p v-else class="text-xs text-surface-400 m-0">None</p>
+          </div>
+
+          <section class="mb-4" aria-label="Licence suspensions">
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="text-sm font-semibold text-surface-900 m-0">Licence suspensions</h4>
+              <Button
+                icon="pi pi-plus"
+                label="Add suspension"
+                size="small"
+                severity="secondary"
+                text
+                @click="addSuspension"
+              />
+            </div>
+            <DataTable
+              v-if="driver.suspensions?.length"
+              :value="driver.suspensions"
+              size="small"
+              class="text-xs"
+            >
+              <Column header="Reason"
+                ><template #body="{ index: i }">
+                  <InputText
+                    :model-value="driver.suspensions![i].description ?? ''"
+                    fluid
+                    aria-label="Suspension reason"
+                    @update:model-value="updateSuspension(i, 'description', $event || null)"
+                  /> </template
+              ></Column>
+              <Column header="Start date"
+                ><template #body="{ index: i }">
+                  <InputText
+                    type="date"
+                    :model-value="driver.suspensions![i].date ?? ''"
+                    fluid
+                    aria-label="Suspension start date"
+                    @update:model-value="updateSuspension(i, 'date', $event || null)"
+                  /> </template
+              ></Column>
+              <Column header="Months"
+                ><template #body="{ index: i }">
+                  <InputNumber
+                    :model-value="driver.suspensions![i].duration_months ?? null"
+                    :min="0"
+                    :use-grouping="false"
+                    fluid
+                    aria-label="Suspension months"
+                    @update:model-value="updateSuspension(i, 'duration_months', $event)"
+                  /> </template
+              ></Column>
+              <Column header="Reinstatement"
+                ><template #body="{ index: i }">
+                  <InputText
+                    type="date"
+                    :model-value="driver.suspensions![i].reinstate_date ?? ''"
+                    fluid
+                    aria-label="Suspension reinstatement"
+                    @update:model-value="updateSuspension(i, 'reinstate_date', $event || null)"
+                  /> </template
+              ></Column>
+              <Column
+                ><template #body="{ index: i }">
+                  <Button
+                    icon="pi pi-times"
+                    text
+                    rounded
+                    severity="danger"
+                    size="small"
+                    aria-label="Remove suspension"
+                    @click="
+                      update(
+                        'suspensions',
+                        driver.suspensions!.filter((_, index) => index !== i),
+                      )
+                    "
+                  /> </template
+              ></Column>
+            </DataTable>
+            <p v-else class="text-sm text-surface-700 m-0">No licence suspensions recorded.</p>
+          </section>
+          <!-- Lapses -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+                Coverage Lapses
+              </p>
+              <Button
+                icon="pi pi-plus"
+                label="Add"
+                size="small"
+                severity="secondary"
+                text
+                @click="addLapse"
+              />
+            </div>
+            <DataTable
+              v-if="(driver.lapses ?? []).length"
+              :value="driver.lapses ?? []"
+              size="small"
+              class="text-xs"
+            >
+              <Column header="Reason" class="min-w-36">
+                <template #body="{ index: i }">
+                  <InputText
+                    :model-value="driver.lapses![i].description ?? ''"
+                    placeholder="Non-payment"
+                    fluid
+                    class="text-xs"
+                    @update:model-value="updateLapse(i, 'description', $event || null)"
+                  />
+                </template>
+              </Column>
+              <Column header="Date" style="width: 140px">
+                <template #body="{ index: i }">
+                  <InputText
+                    :model-value="driver.lapses![i].date ?? ''"
+                    type="date"
+                    fluid
+                    class="text-xs"
+                    @update:model-value="updateLapse(i, 'date', $event || null)"
+                  />
+                </template>
+              </Column>
+              <Column header="Months" style="width: 90px">
+                <template #body="{ index: i }">
+                  <InputNumber
+                    :model-value="driver.lapses![i].duration_months ?? null"
+                    :min="1"
+                    :use-grouping="false"
+                    fluid
+                    @update:model-value="updateLapse(i, 'duration_months', $event)"
+                  />
+                </template>
+              </Column>
+              <Column header="Reinstate" style="width: 140px">
+                <template #body="{ index: i }">
+                  <InputText
+                    :model-value="driver.lapses![i].reinstate_date ?? ''"
+                    type="date"
+                    fluid
+                    class="text-xs"
+                    @update:model-value="updateLapse(i, 'reinstate_date', $event || null)"
+                  />
+                </template>
+              </Column>
+              <Column style="width: 48px">
+                <template #body="{ index: i }">
+                  <Button
+                    icon="pi pi-times"
+                    text
+                    rounded
+                    severity="danger"
+                    size="small"
+                    @click="removeLapse(i)"
+                  />
+                </template>
+              </Column>
+            </DataTable>
+            <p v-else class="text-xs text-surface-400 m-0">None</p>
+          </div>
+        </section>
       </div>
     </template>
   </Card>
@@ -749,8 +766,9 @@ const props = withDefaults(
     licenceClasses?: string[];
     genders?: string[];
     selectMember?: (member: MemberSearchResult) => Promise<void>;
+    compact?: boolean;
   }>(),
-  { allowMemberLookup: true },
+  { allowMemberLookup: true, compact: false },
 );
 const emit = defineEmits<{
   "update:modelValue": [d: AutoDriver];
@@ -763,7 +781,9 @@ const toast = useToast();
 const showMemberFinder = ref(false);
 // Collapse drivers that already have a name by default — keep brand-new,
 // still-blank entries expanded so the agent can fill them in right away.
-const collapsed = ref(!!(props.modelValue.first_name && props.modelValue.last_name));
+const collapsed = ref(
+  !props.compact && !!(props.modelValue.first_name && props.modelValue.last_name),
+);
 
 const GENDERS = ["Male", "Female", "Non-binary", "Prefer not to say"];
 const MARITAL_STATUSES = ["Single", "Married", "Common-law", "Divorced", "Widowed", "Separated"];
@@ -984,3 +1004,106 @@ function updateLapse(i: number, field: string, val: unknown) {
   );
 }
 </script>
+
+<style scoped>
+.driver-card-compact :deep(.p-card-body) {
+  padding: 0;
+  gap: 0;
+}
+.driver-card-compact :deep(.p-card-title) {
+  padding: 0.65rem 0.85rem;
+}
+.driver-card-compact :deep(.p-card-title > div) {
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.driver-card-compact :deep(.p-card-title > div > span) {
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--p-text-color);
+}
+.driver-edit-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding: 1rem;
+}
+.driver-card-compact .driver-details-fields {
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 6px;
+  background: var(--p-content-background);
+}
+.driver-card-compact .driver-details-fields > .grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-bottom: 0;
+}
+.driver-card-compact .driver-details-fields > .grid > div {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.4rem 0.65rem;
+  min-height: 38px;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+.driver-card-compact .driver-details-fields > .grid:last-child > div:last-child {
+  border-bottom: 0;
+}
+.driver-card-compact .driver-details-fields > .grid > div > label {
+  flex: 1;
+  font-size: 0.8rem;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  color: var(--p-text-color);
+}
+.driver-card-compact .driver-details-fields > .grid > div > :not(label) {
+  flex: 0 1 58%;
+  min-width: 0;
+}
+.driver-card-compact .driver-details-fields > .grid > div:has(> .p-checkbox) {
+  flex-direction: row-reverse;
+}
+.driver-card-compact .driver-details-fields > .grid > div > .p-checkbox {
+  flex: 0 0 auto;
+}
+.driver-card-compact .driver-details-fields > section {
+  padding: 0.65rem;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+.driver-card-compact :deep(.p-inputtext),
+.driver-card-compact :deep(.p-select-label) {
+  min-width: 0;
+  padding: 0.3rem 0.45rem;
+  font-size: 0.8rem;
+}
+.driver-card-compact :deep(.p-select-dropdown) {
+  width: 1.8rem;
+}
+.driver-card-compact .driver-history-pane > div,
+.driver-card-compact .driver-history-pane > section {
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 6px;
+  padding: 0.65rem;
+  background: var(--p-content-background);
+}
+.driver-card-compact .driver-history-pane :deep(.p-datatable-table-container) {
+  overflow-x: auto;
+}
+.driver-card-compact .driver-history-pane :deep(.p-datatable-table) {
+  min-width: 36rem;
+}
+.driver-card-compact .driver-history-pane :deep(.p-datatable-thead > tr > th),
+.driver-card-compact .driver-history-pane :deep(.p-datatable-tbody > tr > td) {
+  padding: 0.4rem;
+}
+@media (min-width: 1280px) {
+  .driver-edit-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+</style>

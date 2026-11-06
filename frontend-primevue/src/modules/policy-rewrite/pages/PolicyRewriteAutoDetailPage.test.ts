@@ -3,6 +3,8 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Button from "primevue/button";
 import Select from "primevue/select";
+import DataTable from "primevue/datatable";
+import Tab from "primevue/tab";
 import PolicyRewriteAutoDetailPage from "./PolicyRewriteAutoDetailPage.vue";
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import type {
@@ -137,6 +139,14 @@ function fixture(): PolicyRewriteRevisionDetail {
 }
 let wrapper: VueWrapper;
 beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   vi.resetAllMocks();
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
@@ -149,15 +159,107 @@ afterEach(() => {
   wrapper?.unmount();
   vi.unstubAllGlobals();
 });
-async function open(quoteId = "9") {
+async function expandSavedRows() {
+  for (const table of wrapper.findAllComponents(DataTable)) {
+    table.vm.$emit(
+      "update:expandedRows",
+      Object.fromEntries(
+        (table.props("value") ?? []).map((row: Record<string, unknown>) => [
+          String(row[table.props("dataKey") as string]),
+          true,
+        ]),
+      ),
+    );
+  }
+  await flushPromises();
+}
+async function open(quoteId = "9", expand = true) {
   wrapper = mount(PolicyRewriteAutoDetailPage, {
     props: { customerCode: "123456", quoteId },
     global: { plugins: [PrimeVue] },
   });
   await flushPromises();
+  if (expand) await expandSavedRows();
+}
+async function showFinancials() {
+  await wrapper
+    .findAllComponents(Button)
+    .find((button) => button.props("label") === "View financials")!
+    .trigger("click");
+  await flushPromises();
+  expect(wrapper.find("section[aria-label='Issued new-business financials']").isVisible()).toBe(
+    true,
+  );
 }
 
 describe("Rewrite saved contract detail", () => {
+  it("defaults to the latest unreversed issued change and labels its effective time separately", async () => {
+    const data = fixture();
+    const changed = structuredClone(snapshot);
+    changed._change = {
+      id: 20,
+      effective_at: "2027-01-01T15:30",
+      premium: "-100.00",
+      notes: null,
+      source_change_id: null,
+    };
+    changed.auto_contract.vehicles[0]!.make = "Toyota";
+    data.revisions.unshift({
+      id: 99,
+      quote_version: 6,
+      revision_type: "change_issue",
+      change_id: 20,
+      change_status: "issued",
+      created_at: "2026-11-06T16:00:00",
+      created_by_user_id: 1,
+      contract_snapshot: changed,
+    });
+    mocks.get.mockResolvedValue(data);
+    await open();
+    expect(wrapper.findComponent(Select).props().modelValue).toBe(99);
+    expect(wrapper.text()).toContain("Effective 2027-01-01 15:30 Toronto");
+    const button = wrapper
+      .findAllComponents(Button)
+      .find((item) => item.props().label === "Policy changes")!;
+    await button.trigger("click");
+    expect(mocks.push).toHaveBeenCalledWith({
+      name: "policy-rewrite-auto-changes",
+      params: { customerCode: "123456", quoteId: "9" },
+    });
+  });
+  it("returns an issued policy to account policies even with financials pending", async () => {
+    await open();
+    await wrapper.find('button[aria-label="Back to account policies"]').trigger("click");
+    expect(mocks.push).toHaveBeenCalledWith("/accounts/123456?tab=policies");
+  });
+  it("uses compact tabbed snapshot panels, with driver and vehicle rows collapsed until opened", async () => {
+    await open("9", false);
+    expect(wrapper.findAllComponents(Tab).map((tab) => tab.text())).toEqual([
+      "Policy Information",
+      "Drivers (1)",
+      "Vehicles & Coverages (1)",
+      "Financials",
+    ]);
+    expect(wrapper.find(".snapshot-policy-details").exists()).toBe(true);
+    expect(wrapper.find(".snapshot-policy-people").exists()).toBe(true);
+    expect(wrapper.find(".snapshot-policy-addresses").exists()).toBe(true);
+    expect(wrapper.find('[aria-label="Saved driving history"]').exists()).toBe(false);
+    const driversTab = wrapper
+      .findAllComponents(Tab)
+      .find((tab) => tab.props("value") === "drivers")!;
+    await driversTab.trigger("click");
+    const drivers = wrapper
+      .findAllComponents(DataTable)
+      .find((table) => table.props("dataKey") === "member_id")!;
+    await drivers.find("button").trigger("click");
+    expect(wrapper.find('[aria-label="Saved driving history"]').isVisible()).toBe(true);
+    expect(drivers.props("expandedRows")).toEqual({ "7": true });
+    wrapper.findComponent(Select).vm.$emit("update:modelValue", 11);
+    await flushPromises();
+    expect(drivers.props("expandedRows")).toEqual({});
+    expect(wrapper.find('[aria-label="Saved driving history"]').exists()).toBe(false);
+    expect(mocks.finalize).not.toHaveBeenCalled();
+  });
   it("defaults to the issued snapshot and displays coverage, driver and financial distinctions", async () => {
     await open();
     expect(mocks.get).toHaveBeenCalledWith("123456", 9);
@@ -194,8 +296,22 @@ describe("Rewrite saved contract detail", () => {
     expect(wrapper.text()).not.toContain('{"dependant_care"');
     const businessKm = wrapper.findAll("dt").find((item) => item.text() === "Business kilometres");
     expect(businessKm?.element.nextElementSibling?.textContent?.trim()).toBe("0");
-    expect(wrapper.findAll("tbody th")).toHaveLength(4);
+    expect(wrapper.findAll('th[scope="row"]')).toHaveLength(4);
     expect(mocks.title).toHaveBeenCalledWith(expect.any(String), "RW-AUTO-9 · Contract");
+  });
+
+  it("distinguishes unrecorded driver history from an explicitly saved empty history", async () => {
+    const data = fixture();
+    delete data.revisions[0].contract_snapshot.auto_contract.drivers[0].lapses;
+    mocks.get.mockResolvedValue(data);
+    await open();
+    const history = wrapper.find('[aria-label="Saved driving history"]');
+    const panels = history.findAll(".snapshot-white-panel");
+    const lapses = panels.find((panel) => panel.find("dt").text() === "Lapses")!;
+    const convictions = panels.find((panel) => panel.find("dt").text() === "Convictions")!;
+    expect(lapses.find("dd").text()).toBe("Not recorded");
+    expect(convictions.find("dd").text()).toBe("None recorded");
+    expect(data.revisions[0].contract_snapshot.auto_contract.drivers[0].lapses).toBeUndefined();
   });
 
   it("uses only the selected snapshot's nested driver identity when top-level identity is absent", async () => {
@@ -225,6 +341,7 @@ describe("Rewrite saved contract detail", () => {
     expect(data).toEqual(original);
     wrapper.findComponent(Select).vm.$emit("update:modelValue", 11);
     await flushPromises();
+    await expandSavedRows();
     expect(wrapper.findAll("h4").map((heading) => heading.text())).toContain(
       "Saved Driver · Driver 1",
     );
@@ -369,6 +486,7 @@ describe("Rewrite saved contract detail", () => {
     };
     mocks.finalize.mockResolvedValue({ quote_id: 9, version: 6, transaction });
     await open();
+    await showFinancials();
     wrapper.findComponent(Select).vm.$emit("update:modelValue", 11);
     await flushPromises();
     const before = structuredClone(data.revisions);
@@ -396,10 +514,11 @@ describe("Rewrite saved contract detail", () => {
       response: { status: 500, data: { message: "Financial calculation failed." } },
     });
     await open();
+    await showFinancials();
     await wrapper.find("input[type=month]").setValue("2026-11");
     await wrapper.find("form").trigger("submit");
     await flushPromises();
-    expect(wrapper.text()).toContain("Financial calculation failed.");
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Financial calculation failed."));
     expect(wrapper.find<HTMLInputElement>("input[type=month]").element.value).toBe("2026-11");
     expect(wrapper.find("input[type=month]").attributes("disabled")).toBeUndefined();
     expect(mocks.get).toHaveBeenCalledTimes(1);
@@ -417,6 +536,7 @@ describe("Rewrite saved contract detail", () => {
       },
     });
     await open();
+    await showFinancials();
     await wrapper.find("input[type=month]").setValue("2026-11");
     await wrapper.find("form").trigger("submit");
     await flushPromises();
@@ -439,6 +559,7 @@ describe("Rewrite saved contract detail", () => {
 
   it("rejects a missing month without a request", async () => {
     await open();
+    await showFinancials();
     await wrapper.find("form").trigger("submit");
     expect(wrapper.text()).toContain("Enter a statement month in YYYY-MM format.");
     expect(mocks.finalize).not.toHaveBeenCalled();
@@ -447,6 +568,7 @@ describe("Rewrite saved contract detail", () => {
   it("prevents duplicate submissions while finalization is in progress", async () => {
     mocks.finalize.mockReturnValue(new Promise(() => {}));
     await open();
+    await showFinancials();
     await wrapper.find("input[type=month]").setValue("2026-11");
     await wrapper.find("form").trigger("submit");
     await wrapper.find("form").trigger("submit");
