@@ -97,6 +97,17 @@ draft assets are not saved on navigation. A partial policy/assets save retains
 the policy ID for an explicit asset retry rather than recreating the policy.
 The standalone stepper and the gated rewrite pilot remain separate entry points.
 
+The standard Auto **Drivers** editor uses `DriverCard.compact` in the shared
+workspace and Make a Change. Populated compact cards open expanded with the
+driver's name in the header. Identity, licence, vehicle assignments and insurance
+history use compact inline fields on the left; convictions, claims, licence
+suspensions and coverage lapses stay editable on the right. The read-only driver
+expansion uses the same grouping with explicit empty-history states. Both layouts
+stack below 1280px, and wide history tables scroll within their pane. Other
+`DriverCard` consumers retain the default layout and collapse behavior; rewrite
+driver components remain independent. Data, member linking and save/bind contracts
+are unchanged.
+
 ### Rollout Controls
 
 The rewrite rollout is controlled separately from the existing policy workflow:
@@ -176,7 +187,11 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   only when every imported vehicle has a premium; otherwise it stays unknown.
   Expiry is not extracted: a default one-year term follows a changed effective
   date, while a custom expiry is retained for operator review. Carrier matching
-  never substitutes an ineligible or ambiguous agreement.
+  selects a uniquely identified insurer independently of its agreements: multiple
+  personal/commercial Auto agreements no longer clear the matched company.
+  An agreement is selected only when exactly one eligible match exists; otherwise
+  the company remains populated and the operator must choose an eligible agreement.
+  Duplicate insurer records with the same carrier name remain an explicit choice.
 - Imported drivers match unique account members by normalized name and
   compatible DOB. Unmatched or ambiguous drivers remain visible and block saving
   until the operator explicitly links an account member or creates and links a
@@ -203,6 +218,14 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   normalization is applied. Missing historic resolved addresses are reported,
   not reconstructed from the current Account. Business kilometres null displays
   as zero; unknown coverage and premium remain distinct from declined and $0.
+  Driver headings and identity fields fall back to the selected revision's
+  `member_snapshot` only when their top-level saved values are missing. No live
+  Member lookup is performed. Accident Benefits codes display readable amounts,
+  weekly limits and eligibility conditions; missing values remain "Not recorded"
+  and unrecognized historic codes remain visible verbatim. Saved commission
+  rates are fractions displayed as percentages (0.1250 → 12.5%); split shares
+  are already percentage points and are not multiplied. Claim payments display
+  as currency, including explicit zero.
 - The issued NBS transaction is displayed separately from the contract revision.
   Pending commission amounts remain unknown until a statement month is recorded;
   confirmed zero commissions are valid. Issued is a recorded state, not an

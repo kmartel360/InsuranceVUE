@@ -4,6 +4,7 @@ import PrimeVue from "primevue/config";
 import Button from "primevue/button";
 import Select from "primevue/select";
 import PolicyRewriteAutoDetailPage from "./PolicyRewriteAutoDetailPage.vue";
+import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import type {
   PolicyRewriteRevisionDetail,
   RewriteContractSnapshot,
@@ -82,7 +83,7 @@ const snapshot: RewriteContractSnapshot = {
     risk: { address1: "20 Saved Risk Road", city: "Toronto" },
   },
   commission_basis: {
-    company: { id: 1, name: "Saved Insurer", rate: "12.5", label: "Saved agreement" },
+    company: { id: 1, name: "Saved Insurer", rate: "0.1250", label: "Saved agreement" },
     line_of_business: { id: 2, name: "Personal Auto" },
     brokerage: { agreement_id: 3, id: 4, percentage: "20" },
     branch: { id: 5, percentage: "80" },
@@ -171,7 +172,10 @@ describe("Rewrite saved contract detail", () => {
       "$2,000,000.00",
       "$0.00",
       "Dependant care",
-      "none",
+      "None",
+      "$800 / week",
+      "12.5%",
+      "20%",
       "Saved claim",
       "Suspensions",
       "Honda Civic (car-1)",
@@ -189,6 +193,62 @@ describe("Rewrite saved contract detail", () => {
     expect(mocks.title).toHaveBeenCalledWith(expect.any(String), "RW-AUTO-9 · Contract");
   });
 
+  it("uses only the selected snapshot's nested driver identity when top-level identity is absent", async () => {
+    const data = fixture();
+    const driver = data.revisions[0].contract_snapshot.auto_contract.drivers[0];
+    driver.first_name = null;
+    driver.last_name = "";
+    driver.date_of_birth = null;
+    driver.member_snapshot = {
+      first_name: "Historical",
+      last_name: "Person",
+      company_name: null,
+      date_of_birth: "1990-04-03",
+    };
+    const original = structuredClone(data);
+    mocks.get.mockResolvedValue(data);
+    await open();
+    expect(wrapper.findAll("h4").map((heading) => heading.text())).toContain(
+      "Historical Person · Driver 1",
+    );
+    const driverSection = wrapper
+      .findAll("section")
+      .find((section) => section.text().includes("Drivers & assignments"))!;
+    expect(driverSection.text()).toContain("1990-04-03");
+    const firstName = driverSection.findAll("dt").find((item) => item.text() === "First name");
+    expect(firstName?.element.nextElementSibling?.textContent?.trim()).toBe("Historical");
+    expect(data).toEqual(original);
+    wrapper.findComponent(Select).vm.$emit("update:modelValue", 11);
+    await flushPromises();
+    expect(wrapper.findAll("h4").map((heading) => heading.text())).toContain(
+      "Saved Driver · Driver 1",
+    );
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps explicitly saved driver names ahead of nested identity and labels missing names honestly", async () => {
+    const data = fixture();
+    const driver = data.revisions[0].contract_snapshot.auto_contract.drivers[0];
+    driver.member_snapshot = {
+      first_name: "Other",
+      last_name: "Identity",
+      company_name: null,
+      date_of_birth: null,
+    };
+    data.revisions[0].contract_snapshot.auto_contract.drivers.push({ member_id: 8 });
+    mocks.get.mockResolvedValue(data);
+    await open();
+    const headings = wrapper.findAll("h4").map((heading) => heading.text());
+    expect(headings).toContain("Saved Driver · Driver 1");
+    expect(headings).toContain("Name not recorded · Driver 2");
+  });
+
+  it("formats claim payments as currency without converting zero or unknown to another value", async () => {
+    await open();
+    const payments = wrapper.findAll("dt").find((item) => item.text() === "Payments");
+    expect(payments?.element.nextElementSibling?.textContent).toContain("$0.00");
+  });
+
   it("offers explicit historic review selection without conflating it with issue", async () => {
     await open();
     wrapper.findComponent(Select).vm.$emit("update:modelValue", 11);
@@ -196,6 +256,47 @@ describe("Rewrite saved contract detail", () => {
     expect(wrapper.text()).toContain("You are viewing a review, not the issued revision");
     expect(wrapper.text()).toContain("Reviewed contract · Quote version 4");
     expect(mocks.get).toHaveBeenCalledTimes(1);
+  });
+
+  describe("Saved snapshot field presentation", () => {
+    it.each([
+      ["med_rehab_upgrade", "1m", "$1,000,000 all injuries"],
+      ["med_rehab_upgrade", "130k", "$130,000 non-catastrophic"],
+      ["med_rehab_upgrade", "none", "None"],
+      ["caregiver", "250_50", "$250 / week (+ $50 per dependant)"],
+      ["caregiver_condition", "catastrophic_only", "Catastrophic only"],
+      ["housekeeping_condition", "impairment", "All impairment"],
+      ["income_replacement", "1000", "$1,000 / week"],
+      ["non_earner", "185", "$185 / week"],
+      ["housekeeping", "100", "$100 / week"],
+      ["dependant_care", "150", "$75 first + $25 additional dependant (up to $150 / week)"],
+      ["death_benefit", "25k_10k", "$25,000 / $10,000"],
+      ["death_benefit", "50k_20k", "$50,000 / $20,000"],
+      ["funeral", "6000", "$6,000"],
+      ["lost_education", "15k", "$15,000"],
+      ["dependant_care", "none", "None"],
+      ["housekeeping", null, "Not recorded"],
+      ["indexation", false, "No"],
+      ["visitors_expenses", true, "Yes"],
+      ["med_rehab_upgrade", "historic_custom_code", "historic_custom_code"],
+    ])("displays benefit %s=%s without normalizing stored values", (key, value, expected) => {
+      wrapper = mount(RewriteSnapshotFields, {
+        props: { value: { [key]: value }, context: "benefits" },
+      });
+      expect(wrapper.find("dd").text()).toBe(expected);
+    });
+
+    it.each([
+      ["rate", "0.1250", "12.5%"],
+      ["rate", "0", "0%"],
+      ["rate", null, "Not recorded"],
+      ["rate", "unknown", "unknown"],
+      ["percentage", "65.00", "65%"],
+      ["percentage", 0, "0%"],
+    ])("formats %s=%s using the stored unit", (key, value, expected) => {
+      wrapper = mount(RewriteSnapshotFields, { props: { value: { [key]: value } } });
+      expect(wrapper.find("dd").text()).toBe(expected);
+    });
   });
 
   it("warns when a saved review is older than the current quote version", async () => {

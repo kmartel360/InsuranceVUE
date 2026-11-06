@@ -60,6 +60,7 @@ const emit = defineEmits<{
             :index="index"
             :vehicles="vehicles"
             :effective-date="effectiveDate"
+            compact
             @update:model-value="
               emit(
                 'update:drivers',

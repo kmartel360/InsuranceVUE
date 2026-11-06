@@ -108,6 +108,7 @@
               :index="i"
               :vehicles="vehicles"
               :effective-date="policy?.start_date ?? null"
+              compact
               @update:model-value="drivers[i] = $event"
               @remove="removeDriver(i)"
             />

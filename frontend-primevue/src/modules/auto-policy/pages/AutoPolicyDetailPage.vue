@@ -199,237 +199,273 @@
               </template>
             </Column>
             <template #expansion="{ data }">
-              <div class="px-4 py-3 bg-surface-50 space-y-4">
-                <!-- Identity & background -->
-                <div>
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
-                    Identity
-                  </p>
-                  <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-4">
-                    <div v-if="data.gender">
-                      <span class="text-surface-400">Gender</span><br /><span
-                        class="text-surface-700 capitalize"
-                        >{{ data.gender }}</span
-                      >
-                    </div>
-                    <div v-if="data.marital_status">
-                      <span class="text-surface-400">Marital Status</span><br /><span
-                        class="text-surface-700 capitalize"
-                        >{{ data.marital_status }}</span
-                      >
-                    </div>
-                    <div v-if="data.relationship">
-                      <span class="text-surface-400">Relationship</span><br /><span
-                        class="text-surface-700"
-                        >{{ data.relationship }}</span
-                      >
-                    </div>
-                    <div v-if="data.occupation">
-                      <span class="text-surface-400">Occupation</span><br /><span
-                        class="text-surface-700"
-                        >{{ data.occupation }}</span
-                      >
-                    </div>
-                    <div v-if="data.retired">
-                      <span class="text-surface-400">Status</span><br /><Tag
-                        value="Retired"
-                        severity="secondary"
-                      />
-                    </div>
-                  </div>
-                </div>
-                <!-- Licence history -->
-                <div>
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
-                    Licence
-                  </p>
-                  <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-4">
-                    <div v-if="data.g1_date">
-                      <span class="text-surface-400">G1 Date</span><br /><span
-                        class="text-surface-700"
-                        >{{ data.g1_date }}</span
-                      >
-                    </div>
-                    <div v-if="data.g2_date">
-                      <span class="text-surface-400">G2 Date</span><br /><span
-                        class="text-surface-700"
-                        >{{ data.g2_date }}</span
-                      >
-                    </div>
-                    <div v-if="data.g_date">
-                      <span class="text-surface-400">G Date</span><br /><span
-                        class="text-surface-700"
-                        >{{ data.g_date }}</span
-                      >
-                    </div>
-                    <div v-if="data.years_licensed">
-                      <span class="text-surface-400">Years Licensed</span><br /><span
-                        class="text-surface-700"
-                        >{{ data.years_licensed }}</span
-                      >
-                    </div>
-                    <div v-if="data.drivers_training">
-                      <span class="text-surface-400">Training</span><br /><Tag
-                        value="Completed"
-                        severity="success"
-                      />
+              <div class="driver-read-columns px-4 py-3 bg-surface-50">
+                <section class="driver-read-details min-w-0 space-y-4">
+                  <!-- Identity & background -->
+                  <div>
+                    <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
+                      Identity
+                    </p>
+                    <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-4">
+                      <div v-if="data.gender">
+                        <span class="text-surface-400">Gender</span><br /><span
+                          class="text-surface-700 capitalize"
+                          >{{ data.gender }}</span
+                        >
+                      </div>
+                      <div v-if="data.marital_status">
+                        <span class="text-surface-400">Marital Status</span><br /><span
+                          class="text-surface-700 capitalize"
+                          >{{ data.marital_status }}</span
+                        >
+                      </div>
+                      <div v-if="data.relationship">
+                        <span class="text-surface-400">Relationship</span><br /><span
+                          class="text-surface-700"
+                          >{{ data.relationship }}</span
+                        >
+                      </div>
+                      <div v-if="data.occupation">
+                        <span class="text-surface-400">Occupation</span><br /><span
+                          class="text-surface-700"
+                          >{{ data.occupation }}</span
+                        >
+                      </div>
+                      <div v-if="data.retired">
+                        <span class="text-surface-400">Status</span><br /><Tag
+                          value="Retired"
+                          severity="secondary"
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
-                <section v-if="data.vehicle_assignments?.length">
-                  <h4 class="text-sm font-semibold text-surface-900 m-0 mb-2">
-                    Vehicle assignments
-                  </h4>
-                  <p
-                    v-for="assignment in data.vehicle_assignments"
-                    :key="assignment.vehicle_key"
-                    class="text-surface-700 m-0"
+                  <!-- Licence history -->
+                  <div>
+                    <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
+                      Licence
+                    </p>
+                    <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-4">
+                      <div v-if="data.g1_date">
+                        <span class="text-surface-400">G1 Date</span><br /><span
+                          class="text-surface-700"
+                          >{{ data.g1_date }}</span
+                        >
+                      </div>
+                      <div v-if="data.g2_date">
+                        <span class="text-surface-400">G2 Date</span><br /><span
+                          class="text-surface-700"
+                          >{{ data.g2_date }}</span
+                        >
+                      </div>
+                      <div v-if="data.g_date">
+                        <span class="text-surface-400">G Date</span><br /><span
+                          class="text-surface-700"
+                          >{{ data.g_date }}</span
+                        >
+                      </div>
+                      <div v-if="data.years_licensed">
+                        <span class="text-surface-400">Years Licensed</span><br /><span
+                          class="text-surface-700"
+                          >{{ data.years_licensed }}</span
+                        >
+                      </div>
+                      <div v-if="data.drivers_training">
+                        <span class="text-surface-400">Training</span><br /><Tag
+                          value="Completed"
+                          severity="success"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <section v-if="data.vehicle_assignments?.length">
+                    <h4 class="text-sm font-semibold text-surface-900 m-0 mb-2">
+                      Vehicle assignments
+                    </h4>
+                    <p
+                      v-for="assignment in data.vehicle_assignments"
+                      :key="assignment.vehicle_key"
+                      class="text-surface-700 m-0"
+                    >
+                      {{ assignmentVehicleLabel(assignment.vehicle_key) }} — {{ assignment.role }}
+                      <span v-if="assignment.role === 'excluded'"> (OPCF 28A)</span>
+                    </p>
+                  </section>
+                  <!-- Insurance history -->
+                  <div
+                    v-if="
+                      data.current_carrier ||
+                      data.continuously_insured_since ||
+                      data.current_company_since
+                    "
                   >
-                    {{ assignmentVehicleLabel(assignment.vehicle_key) }} — {{ assignment.role }}
-                    <span v-if="assignment.role === 'excluded'"> (OPCF 28A)</span>
-                  </p>
-                </section>
-                <section v-if="data.suspensions?.length">
-                  <h4 class="text-sm font-semibold text-surface-900 m-0 mb-2">
-                    Licence suspensions
-                  </h4>
-                  <DataTable :value="data.suspensions" size="small" class="text-xs">
-                    <Column header="Reason"
-                      ><template #body="{ data: row }"
-                        ><span class="text-surface-700">{{
-                          row.description ?? "—"
-                        }}</span></template
-                      ></Column
-                    >
-                    <Column header="Start"
-                      ><template #body="{ data: row }"
-                        ><span class="text-surface-700">{{ row.date ?? "—" }}</span></template
-                      ></Column
-                    >
-                    <Column header="Months"
-                      ><template #body="{ data: row }"
-                        ><span class="text-surface-700">{{
-                          row.duration_months ?? "—"
-                        }}</span></template
-                      ></Column
-                    >
-                    <Column header="Reinstatement"
-                      ><template #body="{ data: row }"
-                        ><span class="text-surface-700">{{
-                          row.reinstate_date ?? "—"
-                        }}</span></template
-                      ></Column
-                    >
-                  </DataTable>
-                </section>
-                <!-- Insurance history -->
-                <div
-                  v-if="
-                    data.current_carrier ||
-                    data.continuously_insured_since ||
-                    data.current_company_since
-                  "
-                >
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
-                    Insurance History
-                  </p>
-                  <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-3">
-                    <div v-if="data.current_carrier">
-                      <span class="text-surface-400">Current Carrier</span><br /><span
-                        class="text-surface-700"
-                        >{{ data.current_carrier }}</span
-                      >
-                    </div>
-                    <div v-if="data.continuously_insured_since">
-                      <span class="text-surface-400">Insured Since</span><br /><span
-                        class="text-surface-700"
-                        >{{ data.continuously_insured_since }}</span
-                      >
-                    </div>
-                    <div v-if="data.current_company_since">
-                      <span class="text-surface-400">With Current Co. Since</span><br /><span
-                        class="text-surface-700"
-                        >{{ data.current_company_since }}</span
-                      >
+                    <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
+                      Insurance History
+                    </p>
+                    <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-3">
+                      <div v-if="data.current_carrier">
+                        <span class="text-surface-400">Current Carrier</span><br /><span
+                          class="text-surface-700"
+                          >{{ data.current_carrier }}</span
+                        >
+                      </div>
+                      <div v-if="data.continuously_insured_since">
+                        <span class="text-surface-400">Insured Since</span><br /><span
+                          class="text-surface-700"
+                          >{{ data.continuously_insured_since }}</span
+                        >
+                      </div>
+                      <div v-if="data.current_company_since">
+                        <span class="text-surface-400">With Current Co. Since</span><br /><span
+                          class="text-surface-700"
+                          >{{ data.current_company_since }}</span
+                        >
+                      </div>
                     </div>
                   </div>
-                </div>
-                <!-- Convictions -->
-                <div v-if="data.convictions?.length">
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
-                    Convictions
-                  </p>
-                  <DataTable :value="data.convictions" size="small" class="text-xs">
-                    <Column header="Date"
-                      ><template #body="{ data: r }"
-                        ><span class="text-surface-700">{{ r.date ?? "—" }}</span></template
-                      ></Column
+                </section>
+                <section class="driver-read-history min-w-0 space-y-4">
+                  <!-- Convictions -->
+                  <div>
+                    <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
+                      Convictions
+                    </p>
+                    <DataTable
+                      v-if="data.convictions?.length"
+                      :value="data.convictions"
+                      size="small"
+                      class="text-xs"
                     >
-                    <Column header="Type"
-                      ><template #body="{ data: r }"
-                        ><span class="text-surface-700">{{
-                          r.conviction_type ?? "—"
-                        }}</span></template
-                      ></Column
+                      <Column header="Date"
+                        ><template #body="{ data: r }"
+                          ><span class="text-surface-700">{{ r.date ?? "—" }}</span></template
+                        ></Column
+                      >
+                      <Column header="Type"
+                        ><template #body="{ data: r }"
+                          ><span class="text-surface-700">{{
+                            r.conviction_type ?? "—"
+                          }}</span></template
+                        ></Column
+                      >
+                      <Column header="Severity"
+                        ><template #body="{ data: r }"
+                          ><span class="text-surface-500">{{ r.severity ?? "—" }}</span></template
+                        ></Column
+                      >
+                    </DataTable>
+                    <p v-if="!data.convictions?.length" class="m-0 text-surface-500">
+                      No convictions recorded.
+                    </p>
+                  </div>
+                  <!-- Claims -->
+                  <div>
+                    <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
+                      Claims
+                    </p>
+                    <DataTable
+                      v-if="data.claims?.length"
+                      :value="data.claims"
+                      size="small"
+                      class="text-xs"
                     >
-                    <Column header="Severity"
-                      ><template #body="{ data: r }"
-                        ><span class="text-surface-500">{{ r.severity ?? "—" }}</span></template
-                      ></Column
+                      <Column header="Date"
+                        ><template #body="{ data: r }"
+                          ><span class="text-surface-700">{{ r.date ?? "—" }}</span></template
+                        ></Column
+                      >
+                      <Column header="At Fault"
+                        ><template #body="{ data: r }"
+                          ><Tag
+                            :value="r.at_fault ? 'Yes' : 'No'"
+                            :severity="r.at_fault ? 'danger' : 'secondary'" /></template
+                      ></Column>
+                      <Column header="Description"
+                        ><template #body="{ data: r }"
+                          ><span class="text-surface-500">{{
+                            r.description ?? "—"
+                          }}</span></template
+                        ></Column
+                      >
+                    </DataTable>
+                    <p v-if="!data.claims?.length" class="m-0 text-surface-500">
+                      No claims recorded.
+                    </p>
+                  </div>
+                  <section>
+                    <h4
+                      class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2"
                     >
-                  </DataTable>
-                </div>
-                <!-- Claims -->
-                <div v-if="data.claims?.length">
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
-                    Claims
-                  </p>
-                  <DataTable :value="data.claims" size="small" class="text-xs">
-                    <Column header="Date"
-                      ><template #body="{ data: r }"
-                        ><span class="text-surface-700">{{ r.date ?? "—" }}</span></template
-                      ></Column
+                      Licence suspensions
+                    </h4>
+                    <DataTable
+                      v-if="data.suspensions?.length"
+                      :value="data.suspensions"
+                      size="small"
+                      class="text-xs"
                     >
-                    <Column header="At Fault"
-                      ><template #body="{ data: r }"
-                        ><Tag
-                          :value="r.at_fault ? 'Yes' : 'No'"
-                          :severity="r.at_fault ? 'danger' : 'secondary'" /></template
-                    ></Column>
-                    <Column header="Description"
-                      ><template #body="{ data: r }"
-                        ><span class="text-surface-500">{{ r.description ?? "—" }}</span></template
-                      ></Column
+                      <Column header="Reason"
+                        ><template #body="{ data: row }"
+                          ><span class="text-surface-700">{{
+                            row.description ?? "—"
+                          }}</span></template
+                        ></Column
+                      >
+                      <Column header="Start"
+                        ><template #body="{ data: row }"
+                          ><span class="text-surface-700">{{ row.date ?? "—" }}</span></template
+                        ></Column
+                      >
+                      <Column header="Months"
+                        ><template #body="{ data: row }"
+                          ><span class="text-surface-700">{{
+                            row.duration_months ?? "—"
+                          }}</span></template
+                        ></Column
+                      >
+                      <Column header="Reinstatement"
+                        ><template #body="{ data: row }"
+                          ><span class="text-surface-700">{{
+                            row.reinstate_date ?? "—"
+                          }}</span></template
+                        ></Column
+                      >
+                    </DataTable>
+                    <p v-else class="m-0 text-surface-500">No licence suspensions recorded.</p>
+                  </section>
+                  <!-- Lapses -->
+                  <div>
+                    <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
+                      Coverage Lapses
+                    </p>
+                    <DataTable
+                      v-if="data.lapses?.length"
+                      :value="data.lapses"
+                      size="small"
+                      class="text-xs"
                     >
-                  </DataTable>
-                </div>
-                <!-- Lapses -->
-                <div v-if="data.lapses?.length">
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
-                    Coverage Lapses
-                  </p>
-                  <DataTable :value="data.lapses" size="small" class="text-xs">
-                    <Column header="Date"
-                      ><template #body="{ data: r }"
-                        ><span class="text-surface-700">{{ r.date ?? "—" }}</span></template
-                      ></Column
-                    >
-                    <Column header="Duration (months)"
-                      ><template #body="{ data: r }"
-                        ><span class="text-surface-700">{{
-                          r.duration_months ?? "—"
-                        }}</span></template
-                      ></Column
-                    >
-                    <Column header="Reinstated"
-                      ><template #body="{ data: r }"
-                        ><span class="text-surface-500">{{
-                          r.reinstate_date ?? "—"
-                        }}</span></template
-                      ></Column
-                    >
-                  </DataTable>
-                </div>
+                      <Column header="Date"
+                        ><template #body="{ data: r }"
+                          ><span class="text-surface-700">{{ r.date ?? "—" }}</span></template
+                        ></Column
+                      >
+                      <Column header="Duration (months)"
+                        ><template #body="{ data: r }"
+                          ><span class="text-surface-700">{{
+                            r.duration_months ?? "—"
+                          }}</span></template
+                        ></Column
+                      >
+                      <Column header="Reinstated"
+                        ><template #body="{ data: r }"
+                          ><span class="text-surface-500">{{
+                            r.reinstate_date ?? "—"
+                          }}</span></template
+                        ></Column
+                      >
+                    </DataTable>
+                    <p v-else class="m-0 text-surface-500">No coverage lapses recorded.</p>
+                  </div>
+                </section>
               </div>
             </template>
           </DataTable>
@@ -479,7 +515,10 @@
 
             <template #expansion="{ data }">
               <!-- Issued policies and quotes use the same combined vehicle + coverage view. -->
-              <div v-if="locked || policy.policy_status === 'quote'" class="px-4 py-4 bg-surface-50 sm:px-6 sm:py-5">
+              <div
+                v-if="locked || policy.policy_status === 'quote'"
+                class="px-4 py-4 bg-surface-50 sm:px-6 sm:py-5"
+              >
                 <div class="grid gap-6 xl:grid-cols-2">
                   <!-- LEFT: Vehicle Details + Commercial Details + Lienholder -->
                   <div class="flex flex-col gap-5">
@@ -2047,3 +2086,40 @@ async function loadPolicyData() {
   }
 }
 </script>
+
+<style scoped>
+.driver-read-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+.driver-read-details .grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.driver-read-details .grid > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.4rem;
+  border-bottom: 1px solid var(--p-surface-200);
+  overflow-wrap: anywhere;
+}
+.driver-read-details .grid > div > br {
+  display: none;
+}
+.driver-read-details .grid > div > :first-child {
+  flex-shrink: 0;
+}
+.driver-read-history :deep(.p-datatable-table-container) {
+  overflow-x: auto;
+}
+.driver-read-history :deep(.p-datatable-table) {
+  min-width: 24rem;
+}
+@media (min-width: 1280px) {
+  .driver-read-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+</style>

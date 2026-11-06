@@ -1,0 +1,3 @@
+window.APP_CONFIG = {
+  GOOGLE_MAPS_KEY: "AIzaSyAmvaXWq5s9gVAkYRGn6OCZ_QA8pp2nnKg"
+};

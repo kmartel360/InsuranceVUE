@@ -81,6 +81,20 @@ review even if neither workflow's application files changed.
 
 ## Impact log
 
+### Saved rewrite review presentation
+
+- **Change:** the rewrite contract viewer uses stored nested driver identity
+  when top-level identity is absent, translates recorded Accident Benefits codes,
+  displays fractional commission rates as percentages, and formats claim payments
+  as currency.
+- **Legacy/shared impact:** none. No legacy components, shared Member profiles,
+  parser outputs, saved revisions, quote dates or financial records are changed.
+- **Decision:** rewrite-only presentation fix; do not normalize historical
+  snapshots against current editor defaults or fetch current Member identity.
+- **Evidence:** contract-viewer regressions cover nested-only and missing names,
+  revision switching, snapshot immutability, benefit codes and unknown values,
+  rate/share units, and zero claim payments.
+
 ### Establishing the isolation boundary
 
 - **Change:** copied the currently integrated Auto editors, defaults, coverage
@@ -166,6 +180,45 @@ without consulting current profiles or normalizing against a current catalogue.
   same-code/same-policy-number repeat tests, external current/historical
   rewrite Member protection, database rollback, stale preview refusal and
   file-cleanup recovery tests; frontend designation/confirmation/recovery tests.
+
+### Rewrite PDF insurer selection independent of agreement selection
+
+- **Change:** `PolicyRewriteAutoQuoteForm.vue` matches the parsed carrier to
+  distinct insurer IDs before selecting an agreement. Multiple Auto agreements
+  for one insurer retain that company while requiring explicit agreement choice.
+  Ineligible agreements are never auto-selected; duplicate insurer names across
+  different company IDs remain ambiguous.
+- **Relevant boundary:** only the rewrite quote form and its tests change.
+  Common insurer/agreement data is read, not modified. The legacy/prospect
+  importer, parser, entered dates and saved revisions remain unchanged.
+- **Decision:** rewrite-only fix; no legacy port or remote data repair.
+- **Evidence:** form tests cover personal/commercial agreement ambiguity,
+  ineligible agreement preservation, duplicate-company ambiguity and unique-match
+  import/save behavior.
+
+### Legacy driver detail and history layout
+
+- **Change:** standard `DriverCard.vue` adds an opt-in compact details/history
+  split, enabled in `AutoPolicyWorkspace.vue` and `AutoPolicyChangePage.vue`.
+  `AutoPolicyDetailPage.vue` groups read-only driver details on the left and
+  convictions, claims, licence suspensions and lapses on the right. Panes stack
+  on narrow screens; history tables scroll locally. Existing update handlers,
+  history fields, assignments, member linking and save/bind APIs are unchanged.
+- **Relevant boundary:** the rewrite-owned `RewriteDriverCard.vue` and its quote
+  form retain their separate implementation. The read-only historical-driver
+  bridge and shared Member contracts are unchanged; no schema or data changes.
+- **Other-side impact:** none required for this presentation-only legacy change.
+  Rewrite layout decisions require their own request and acceptance checks.
+- **Decision:** no action on the rewrite side; no automatic port.
+- **Evidence:** seven focused `DriverCard.test.ts` cases pass, covering compact
+  opt-in/collapse, pane placement, immutable detail/assignment updates and all four
+  history add/edit/remove controls. All 327 frontend tests pass; the final focused
+  driver rerun, scoped typed lint, type-check and production build also pass.
+  Repository-wide `vp check` is blocked by formatting issues in 39 other files;
+  those files were not reformatted. Synthetic browser
+  checks at 1600px and 390px confirm side-by-side/stacked driver panes and locally
+  contained history tables without changing backend records. The existing
+  page-header action-row overflow on mobile is outside this layout change.
 
 ## Next acceptance milestones
 

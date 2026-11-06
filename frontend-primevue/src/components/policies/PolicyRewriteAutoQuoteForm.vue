@@ -506,12 +506,19 @@ async function applyPdfImport(mode: AutoQuoteImportMode = "replace") {
     agreementId.value = null;
     await loadOptions();
     const carrier = imported.carrier?.trim().toLowerCase();
-    const matches = eligibleAgreements.value.filter(
+    const matches = agreements.value.filter(
       (agreement) => carrier && agreement.insurance_company_name?.trim().toLowerCase() === carrier,
     );
-    agreementId.value = matches.length === 1 ? matches[0].id : null;
-    companyId.value = matches.length === 1 ? matches[0].insurance_company_id : null;
-    if (matches.length !== 1) {
+    const companyIds = new Set(matches.map((agreement) => agreement.insurance_company_id));
+    const eligibleMatches = matches.filter((agreement) => agreement.eligible);
+    companyId.value = companyIds.size === 1 ? matches[0].insurance_company_id : null;
+    agreementId.value =
+      companyIds.size === 1 && eligibleMatches.length === 1 ? eligibleMatches[0].id : null;
+    if (companyIds.size !== 1) {
+      importWarnings.value.push(
+        `Select the insurance company and an eligible agreement for the imported carrier: ${imported.carrier || "not identified"}.`,
+      );
+    } else if (eligibleMatches.length !== 1) {
       importWarnings.value.push(
         `Select an eligible insurer agreement for the imported carrier: ${imported.carrier || "not identified"}.`,
       );

@@ -62,6 +62,13 @@ function vehicleDetails(vehicle: RewriteAutoVehicle) {
   const { coverages: _coverages, ...fields } = vehicle;
   return { ...fields, business_km: vehicle.business_km ?? 0 };
 }
+function driverIdentity(driver: RewriteAutoDriver) {
+  return {
+    first_name: driver.first_name?.trim() || driver.member_snapshot?.first_name || null,
+    last_name: driver.last_name?.trim() || driver.member_snapshot?.last_name || null,
+    date_of_birth: driver.date_of_birth || driver.member_snapshot?.date_of_birth || null,
+  };
+}
 function driverDetails(driver: RewriteAutoDriver) {
   const { vehicle_assignments, principal_vehicle_key, ...fields } = driver;
   const vehicleName = (key: string) => {
@@ -70,6 +77,7 @@ function driverDetails(driver: RewriteAutoDriver) {
   };
   return {
     ...fields,
+    ...driverIdentity(driver),
     principal_vehicle: principal_vehicle_key ? vehicleName(principal_vehicle_key) : null,
     vehicle_assignments:
       vehicle_assignments?.map((row) => ({
@@ -325,6 +333,7 @@ onMounted(load);
                         <RewriteSnapshotFields
                           v-if="coverageNotes(coverage.notes)"
                           :value="coverageNotes(coverage.notes)!"
+                          context="benefits"
                         />
                         <p v-else-if="coverage.notes" class="m-0 whitespace-pre-wrap break-words">
                           {{ coverage.notes }}
@@ -359,7 +368,7 @@ onMounted(load);
             class="border-t border-surface-200 py-5 first:border-t-0 first:pt-0"
           >
             <h4 class="m-0 mb-4 text-base font-semibold text-surface-900">
-              {{ name(driver) }} · Driver {{ index + 1 }}
+              {{ name(driverIdentity(driver)) }} · Driver {{ index + 1 }}
             </h4>
             <RewriteSnapshotFields :value="driverDetails(driver)" />
           </article>

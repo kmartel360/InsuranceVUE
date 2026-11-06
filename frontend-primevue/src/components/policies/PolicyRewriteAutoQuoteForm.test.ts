@@ -1129,6 +1129,103 @@ describe("Rewrite Auto quote workspace", () => {
     expect(mocks.update).toHaveBeenCalledTimes(1);
   });
 
+  it("selects the PDF insurer without guessing between its personal and commercial Auto agreements", async () => {
+    mocks.options.mockResolvedValue({
+      agreements: [
+        agreement,
+        { ...agreement, id: 17, line_of_business_id: 15, label: "Commercial Auto" },
+      ],
+      auto_lines_of_business: [],
+    });
+    await open(existingQuote());
+    await uploadPdf();
+    await click("Apply PDF import");
+    const panel = wrapper.findComponent(PolicyInformationPanel);
+    expect(panel.props()).toMatchObject({ modelValue: { insurance_company_id: 3 } });
+    expect(panel.findComponent(Select).props("modelValue")).toBe(3);
+    const agreementSelect = wrapper
+      .findAllComponents(Select)
+      .find((select) =>
+        select.props("options")?.some((option: { value?: number }) => option.value === 17),
+      )!;
+    expect(agreementSelect.props("modelValue")).toBeNull();
+    expect(wrapper.text()).toContain(
+      "Select an eligible insurer agreement for the imported carrier",
+    );
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("retains a uniquely matched insurer even when its agreement is ineligible", async () => {
+    mocks.options.mockResolvedValue({
+      agreements: [
+        { ...agreement, eligible: false, eligibility_error: "Missing branch agreement" },
+      ],
+      auto_lines_of_business: [],
+    });
+    await open(existingQuote());
+    await uploadPdf();
+    await click("Apply PDF import");
+    expect(wrapper.findComponent(PolicyInformationPanel).props()).toMatchObject({
+      modelValue: { insurance_company_id: 3 },
+    });
+    expect(wrapper.text()).toContain(
+      "Select an eligible insurer agreement for the imported carrier",
+    );
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("selects the sole eligible agreement among multiple matches for the same insurer", async () => {
+    mocks.options.mockResolvedValue({
+      agreements: [
+        agreement,
+        { ...agreement, id: 17, eligible: false, eligibility_error: "Unsupported criteria" },
+      ],
+      auto_lines_of_business: [],
+    });
+    await open(existingQuote());
+    await uploadPdf();
+    await click("Apply PDF import");
+    expect(wrapper.findComponent(PolicyInformationPanel).props()).toMatchObject({
+      modelValue: { insurance_company_id: 3 },
+    });
+    await click("Save changes");
+    expect(mocks.update.mock.calls[0][2]).toMatchObject({
+      insurance_company_id: 3,
+      commission_agreement_id: 5,
+    });
+  });
+
+  it("clears an unrelated automatic default when the PDF carrier has no match", async () => {
+    mocks.options.mockResolvedValue({
+      agreements: [{ ...agreement, insurance_company_name: "Another insurer" }],
+      auto_lines_of_business: [],
+    });
+    await open(existingQuote());
+    await uploadPdf();
+    await click("Apply PDF import");
+    expect(wrapper.findComponent(PolicyInformationPanel).props()).toMatchObject({
+      modelValue: { insurance_company_id: null },
+    });
+    expect(wrapper.text()).toContain("Select the insurance company and an eligible agreement");
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("does not guess between different insurer records with the same PDF carrier name", async () => {
+    mocks.options.mockResolvedValue({
+      agreements: [agreement, { ...agreement, id: 17, insurance_company_id: 99 }],
+      auto_lines_of_business: [],
+    });
+    await open(existingQuote());
+    await uploadPdf();
+    await click("Apply PDF import");
+    expect(wrapper.findComponent(PolicyInformationPanel).props()).toMatchObject({
+      modelValue: { insurance_company_id: null },
+    });
+    expect(wrapper.text()).toContain("Select the insurance company and an eligible agreement");
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
   it("previews the PDF without saving, then populates dates, coverage states and matched drivers", async () => {
     await open(existingQuote());
     const file = await uploadPdf();
@@ -1143,6 +1240,9 @@ describe("Rewrite Auto quote workspace", () => {
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.linkMember).not.toHaveBeenCalled();
     await click("Apply PDF import");
+    expect(wrapper.findComponent(PolicyInformationPanel).props()).toMatchObject({
+      modelValue: { insurance_company_id: 3 },
+    });
     await tab("vehicles");
     expect(wrapper.find('input[aria-label="Vehicle model"]').element).toHaveProperty(
       "value",
