@@ -13,11 +13,12 @@ from tests.test_account_reset import enable, preview, reset
 
 
 @pytest.fixture(autouse=True)
-def renewal_clock(clock, monkeypatch):
+def renewal_clock(clock, pdf_quote, monkeypatch):
     from app.services.policy import rewrite_renewal_service
     from app.services.policy import rewrite_cancellation_service
 
-    now = datetime.combine(clock + timedelta(days=30), datetime.min.time(), timezone.utc).replace(hour=17)
+    renewal_date = datetime.fromisoformat(pdf_quote[0]["expiry"]).date() if pdf_quote[0]["expiry"] else clock.replace(year=clock.year + 1)
+    now = datetime.combine(renewal_date - timedelta(days=30), datetime.min.time(), timezone.utc).replace(hour=17)
 
     class FixedDatetime(datetime):
         @classmethod
@@ -34,7 +35,7 @@ def renewal_agreements(issued_policy, clock):
     early = models.CommissionCompanyAgreement(
         insurance_company_id=original.insurance_company_id, line_of_business_id=original.line_of_business_id,
         transaction_types="RWL", commission_rate=Decimal(".15"),
-        effective_date=clock, end_date=clock + timedelta(days=27),
+        effective_date=clock,
     )
     successor = models.CommissionCompanyAgreement(
         insurance_company_id=original.insurance_company_id, line_of_business_id=original.line_of_business_id,
@@ -72,7 +73,155 @@ def issue(client, path, headers, renewal, financials=None):
                                      json={"version": renewal["version"], "financials": financials}))
 
 
-def test_real_pdf_renewal_uses_insurer_issuance_rate_and_independent_term(
+def test_renewal_date_selection_loads_automatically_and_preserves_current_eligible_agreement(issued_policy, renewal_agreements, admin_headers):
+    client, path, opening, _, current = issued_policy
+    _, successor = renewal_agreements
+    current.transaction_types = "NBS,RWL"
+    db.session.commit()
+    options = data(client.get(path + "/renewals/options", headers=admin_headers))
+    assert options["insurer_agreement_date"] == opening["expiry_date"]
+    assert options["selected_agreement_id"] == current.id
+    assert next(row for row in options["agreements"] if row["id"] == successor.id)["eligible"]
+    start = datetime.fromisoformat(opening["expiry_date"]).date()
+    renewal = data(client.post(path + "/renewals", headers=admin_headers, json={
+        "version": version(client, path, admin_headers), "premium": "1000",
+        "expiry_date": start.replace(year=start.year + 1).isoformat(),
+    }), 201)["renewal"]
+    assert renewal["commission_agreement_id"] == current.id
+    assert renewal["insurer_issued_at"] is None
+
+
+def test_direct_renewal_resolves_agreement_without_an_issuance_date_or_manual_selection(issued_policy, renewal_agreements, admin_headers):
+    client, path, opening, _, current = issued_policy
+    current.transaction_types = "NBS,RWL"
+    db.session.commit()
+    start = datetime.fromisoformat(opening["expiry_date"]).date()
+    result = data(client.post(path + "/renewals/issue", headers=admin_headers, json={
+        "version": version(client, path, admin_headers), "premium": "1000",
+        "expiry_date": start.replace(year=start.year + 1).isoformat(), "financials": None,
+    }), 201)["renewal"]
+    assert result["status"] == "issued"
+    assert result["insurer_issued_at"] is None
+    assert result["commission_agreement_id"] == current.id
+    assert result["commission_basis"]["insurer_agreement_date"] == opening["expiry_date"]
+
+
+def test_unique_named_renewal_successor_is_selected_without_guessing_other_rates(issued_policy, renewal_agreements):
+    from types import SimpleNamespace
+    from app.services.policy import rewrite_renewal_service as service
+    _, _, opening, account, current = issued_policy
+    other, successor = renewal_agreements
+    other.label = "Other Commercial"
+    successor.label = "Totten Commercial"
+    db.session.commit()
+    basis = deepcopy(opening["commission_basis"])
+    basis["company"]["label"] = "Totten Commercial"
+    predecessor = SimpleNamespace(insurance_company_id=current.insurance_company_id, line_of_business_id=current.line_of_business_id,
+        commission_agreement_id=current.id, expiry_date=datetime.fromisoformat(opening["expiry_date"]).date(), commission_basis=basis)
+    _, selected = service.agreement_options(predecessor, account)
+    assert selected == successor.id
+
+
+def test_renewal_date_selection_rejects_expired_override_and_accepts_valid_override(issued_policy, renewal_agreements, admin_headers):
+    client, path, opening, _, _ = issued_policy
+    expired, valid = renewal_agreements
+    start = datetime.fromisoformat(opening["expiry_date"]).date()
+    expired.end_date = start - timedelta(days=1)
+    db.session.commit()
+    body = {"version": version(client, path, admin_headers), "premium": "1000", "expiry_date": start.replace(year=start.year + 1).isoformat(), "commission_agreement_id": expired.id}
+    assert client.post(path + "/renewals", headers=admin_headers, json=body).status_code == 422
+    body["commission_agreement_id"] = valid.id
+    renewal = data(client.post(path + "/renewals", headers=admin_headers, json=body), 201)["renewal"]
+    assert renewal["commission_agreement_id"] == valid.id
+    assert renewal["commission_basis"]["company"]["rate"] == "0.2000"
+    assert renewal["commission_basis"]["insurer_agreement_date"] == opening["expiry_date"]
+
+
+def test_renewal_issue_window_boundary_allows_45_days_but_not_46(clock):
+    from app.services.policy import rewrite_renewal_service as service
+    now = service.datetime.now(service.changes.TORONTO).date()
+    service.require_issue_window(now + timedelta(days=45))
+    with pytest.raises(service.PolicyRewriteQuoteError, match="45 days before renewal"):
+        service.require_issue_window(now + timedelta(days=46))
+
+
+@pytest.mark.parametrize("financials", [None, {"statement_month": "2027-01"}])
+def test_one_step_renewal_issues_current_contract_without_a_persisted_draft(issued_policy, renewal_agreements, admin_headers, clock, financials):
+    client, path, opening, _, _ = issued_policy
+    agreement, _ = renewal_agreements
+    start = datetime.fromisoformat(opening["expiry_date"]).date()
+    frozen = evidence()
+    response = client.post(path + "/renewals/issue", headers=admin_headers, json={
+        "version": version(client, path, admin_headers), "commission_agreement_id": agreement.id,
+        "insurer_issued_at": f"{clock + timedelta(days=12)}T12:00", "premium": "0.00",
+        "expiry_date": start.replace(year=start.year + 1).isoformat(), "financials": financials,
+    })
+    result = data(response, 201)["renewal"]
+    assert result["status"] == "issued"
+    assert result["auto_contract"] == opening["auto_contract"]
+    assert result["named_insureds"] == opening["named_insureds"]
+    assert result["transaction"]["transaction_type"] == "RWL"
+    assert result["transaction"]["status"] == ("confirmed" if financials else "pending")
+    assert models.PolicyRewriteQuote.query.filter_by(renewal_of_id=opening["id"], status="quote").count() == 0
+    assert models.PolicyRewriteQuote.query.filter_by(renewal_of_id=opening["id"], status="issued").count() == 1
+    assert all(evidence()[key] == value for key, value in frozen.items())
+
+
+def test_one_step_renewal_rolls_back_creation_and_issue_on_audit_failure(issued_policy, renewal_agreements, admin_headers, clock, monkeypatch):
+    from app.api import policy_rewrite_renewals as api
+    client, path, opening, _, _ = issued_policy
+    agreement, _ = renewal_agreements
+    start = datetime.fromisoformat(opening["expiry_date"]).date()
+    loaded_version = version(client, path, admin_headers)
+    def fail(*args, **kwargs):
+        raise RuntimeError("audit failed")
+    monkeypatch.setattr(api, "create_audit_log", fail)
+    response = client.post(path + "/renewals/issue", headers=admin_headers, json={
+        "version": loaded_version, "commission_agreement_id": agreement.id,
+        "insurer_issued_at": f"{clock + timedelta(days=12)}T12:00", "premium": "1000",
+        "expiry_date": start.replace(year=start.year + 1).isoformat(), "financials": None,
+    })
+    assert response.status_code == 500
+    assert models.PolicyRewriteQuote.query.filter_by(renewal_of_id=opening["id"]).count() == 0
+    assert version(client, path, admin_headers) == loaded_version
+    assert models.PolicyRewriteTransaction.query.filter_by(transaction_type="RWL").count() == 0
+
+
+def test_one_step_renewal_copies_latest_issued_change_and_rejects_duplicate_or_stale_requests(issued_policy, renewal_agreements, admin_headers, clock):
+    client, path, opening, _, _ = issued_policy
+    agreement, _ = renewal_agreements
+    bind(client, path, admin_headers, change(client, path, admin_headers, f"{clock + timedelta(days=40)}T00:01", "0", "3000000"))
+    current = data(client.get(path + "/changes", headers=admin_headers))["latest_contract"]
+    start = datetime.fromisoformat(opening["expiry_date"]).date()
+    payload = {"version": version(client, path, admin_headers), "commission_agreement_id": agreement.id,
+               "insurer_issued_at": f"{clock + timedelta(days=12)}T12:00", "premium": "1000",
+               "expiry_date": start.replace(year=start.year + 1).isoformat(), "financials": None}
+    renewed = data(client.post(path + "/renewals/issue", headers=admin_headers, json=payload), 201)["renewal"]
+    assert renewed["auto_contract"] == current["auto_contract"]
+    assert renewed["named_insureds"] == current["named_insureds"]
+    assert renewed["policy_information"] == current["policy_information"]
+    assert client.post(path + "/renewals/issue", headers=admin_headers, json=payload).status_code == 409
+    payload["version"] = version(client, path, admin_headers)
+    assert client.post(path + "/renewals/issue", headers=admin_headers, json=payload).status_code == 409
+    assert models.PolicyRewriteQuote.query.filter_by(renewal_of_id=opening["id"]).count() == 1
+
+
+def test_one_step_renewal_invalid_financials_do_not_create_a_term(issued_policy, renewal_agreements, admin_headers, clock):
+    client, path, opening, _, _ = issued_policy
+    agreement, _ = renewal_agreements
+    start = datetime.fromisoformat(opening["expiry_date"]).date()
+    loaded_version = version(client, path, admin_headers)
+    response = client.post(path + "/renewals/issue", headers=admin_headers, json={
+        "version": loaded_version, "commission_agreement_id": agreement.id,
+        "insurer_issued_at": f"{clock + timedelta(days=12)}T12:00", "premium": "1000",
+        "expiry_date": start.replace(year=start.year + 1).isoformat(), "financials": {"statement_month": "2027-13"},
+    })
+    assert response.status_code == 422
+    assert models.PolicyRewriteQuote.query.filter_by(renewal_of_id=opening["id"]).count() == 0
+    assert version(client, path, admin_headers) == loaded_version
+
+
+def test_real_pdf_renewal_uses_renewal_date_and_explicit_rate_override(
     issued_policy, renewal_agreements, admin_headers, clock,
 ):
     client, path, opening, _, _ = issued_policy
@@ -81,7 +230,8 @@ def test_real_pdf_renewal_uses_insurer_issuance_rate_and_independent_term(
     options = data(client.get(path + "/renewals/options", headers=admin_headers, query_string={
         "insurer_issued_at": f"{clock + timedelta(days=12)}T12:00",
     }))
-    assert [row["id"] for row in options["agreements"] if row["eligible"]] == [early.id]
+    assert options["insurer_agreement_date"] == opening["expiry_date"]
+    assert early.id in [row["id"] for row in options["agreements"] if row["eligible"]]
     renewal = prepare(client, path, admin_headers, opening, early, f"{clock + timedelta(days=12)}T12:00")
     assert renewal["commission_basis"]["company"]["rate"] == "0.1500"
     assert renewal["start_date"] == opening["expiry_date"]
@@ -153,14 +303,18 @@ def test_renewal_rejects_future_issuance_unknown_premium_wrong_agreement_and_dup
 ):
     client, path, opening, _, _ = issued_policy
     early, successor = renewal_agreements
+    early.end_date = datetime.fromisoformat(opening["expiry_date"]).date() - timedelta(days=1)
+    db.session.commit()
     payload = {
-        "version": opening["version"], "commission_agreement_id": successor.id,
+        "version": opening["version"], "commission_agreement_id": early.id,
         "insurer_issued_at": f"{clock + timedelta(days=12)}T12:00", "premium": "5000",
         "expiry_date": datetime.fromisoformat(opening["expiry_date"]).date().replace(year=2028).isoformat(),
     }
     assert client.post(path + "/renewals", headers=admin_headers, json=payload).status_code == 422
-    payload["commission_agreement_id"] = early.id
-    for patch in ({"premium": None}, {"insurer_issued_at": f"{clock + timedelta(days=31)}T12:00"}):
+    payload["commission_agreement_id"] = successor.id
+    from app.services.policy import rewrite_renewal_service as service
+    future = service.datetime.now(service.changes.TORONTO).date() + timedelta(days=1)
+    for patch in ({"premium": None}, {"insurer_issued_at": f"{future}T12:00"}):
         assert client.post(path + "/renewals", headers=admin_headers, json={**payload, **patch}).status_code == 422
     renewal = prepare(client, path, admin_headers, opening, successor, f"{clock + timedelta(days=29)}T12:00", "0")
     assert renewal["commission_basis"]["company"]["rate"] == "0.2000"

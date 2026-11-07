@@ -159,6 +159,7 @@ async function load() {
     members.value = loadedMembers;
     quote.value = loadedQuote;
     detail.value = changes;
+    if (props.newChange && props.changeId === undefined) selectedId.value = null;
     if (!changes.changes.some((row) => row.id === selectedId.value)) selectedId.value = null;
     if (selectedId.value == null && !props.newChange && props.changeId === undefined)
       selectedId.value = changes.changes[0]?.id ?? null;
@@ -624,9 +625,7 @@ onActivated(() => {
     </template>
     <Dialog
       :visible="!!confirmation"
-      :header="
-        confirmation === 'reverse' ? 'Reverse this policy change?' : 'Issue policy change?'
-      "
+      :header="confirmation === 'reverse' ? 'Reverse this policy change?' : 'Issue policy change?'"
       modal
       :closable="!busy"
       :close-on-escape="!busy"

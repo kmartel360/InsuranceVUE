@@ -62,6 +62,7 @@ function open(policy: PolicyRewriteQuote, changes = false) {
   return router.push({
     name: changes ? "policy-rewrite-auto-changes" : "policy-rewrite-auto-detail",
     params: { customerCode: props.customerCode, quoteId: policy.id },
+    ...(changes ? { query: { action: "new" } } : {}),
   });
 }
 function selectAction(

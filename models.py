@@ -3532,7 +3532,7 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
                  postgresql_where=db.text("status = 'issued' AND renewal_of_id IS NOT NULL")),
         CheckConstraint(
             "(renewal_of_id IS NULL AND insurer_issued_at IS NULL AND renewal_source_snapshot IS NULL) OR "
-            "(renewal_of_id IS NOT NULL AND insurer_issued_at IS NOT NULL AND renewal_source_snapshot IS NOT NULL)",
+            "(renewal_of_id IS NOT NULL AND renewal_source_snapshot IS NOT NULL)",
             name="ck_rewrite_renewal_context"),
     )
 

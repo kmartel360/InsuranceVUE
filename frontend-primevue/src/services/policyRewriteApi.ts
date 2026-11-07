@@ -790,6 +790,10 @@ export interface RewriteCancellationInput {
   reason?: string | null;
 }
 export interface RewriteRenewalOptions {
+  version?: number;
+  selected_agreement_id?: number | null;
+  issuance_available_from?: string;
+  can_issue?: boolean;
   start_date: string;
   policy_number: string;
   insurer_agreement_date: string;
@@ -870,11 +874,11 @@ export const policyRewriteApi = {
   async autoRenewalOptions(
     customerCode: string,
     quoteId: number,
-    insurerIssuedAt: string,
+    insurerIssuedAt?: string,
   ): Promise<RewriteRenewalOptions> {
     const response = await api.get<ApiEnvelope<RewriteRenewalOptions>>(
       `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/renewals/options`,
-      { params: { insurer_issued_at: insurerIssuedAt } },
+      insurerIssuedAt ? { params: { insurer_issued_at: insurerIssuedAt } } : undefined,
     );
     return response.data.data;
   },
@@ -883,14 +887,32 @@ export const policyRewriteApi = {
     quoteId: number,
     payload: {
       version: number;
-      insurer_issued_at: string;
-      commission_agreement_id: number;
+      insurer_issued_at?: string;
+      commission_agreement_id?: number;
       expiry_date: string;
       premium: number;
     },
   ): Promise<{ version: number; renewal: PolicyRewriteQuote }> {
     const response = await api.post<ApiEnvelope<{ version: number; renewal: PolicyRewriteQuote }>>(
       `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/renewals`,
+      payload,
+    );
+    return response.data.data;
+  },
+  async renewAutoPolicy(
+    customerCode: string,
+    quoteId: number,
+    payload: {
+      version: number;
+      insurer_issued_at?: string;
+      commission_agreement_id?: number;
+      expiry_date: string;
+      premium: number;
+      financials: PolicyRewriteIssueFinancials | null;
+    },
+  ): Promise<{ version: number; renewal: PolicyRewriteQuote }> {
+    const response = await api.post<ApiEnvelope<{ version: number; renewal: PolicyRewriteQuote }>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/renewals/issue`,
       payload,
     );
     return response.data.data;

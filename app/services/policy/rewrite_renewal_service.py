@@ -1,14 +1,18 @@
 """Independent insurer-issued renewal terms; no mutation of expiring coverage."""
 
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+from decimal import Decimal
 
 import models
 from app.extensions import db
 from app.utils.optimistic_locking import increment_version
 from . import rewrite_change_service as changes
 from .rewrite_cancellation_service import active_cancellation
-from .rewrite_auto_quote_service import PolicyRewriteQuoteError, resolve_commission_basis, validate_personal_auto_term
+from .rewrite_auto_quote_service import (
+    PolicyRewriteQuoteError, resolve_commission_basis, validate_personal_auto_term,
+    validate_auto_contract, contract_snapshot, issue_reviewed_quote,
+)
 
 
 def source_contract(predecessor):
@@ -24,7 +28,35 @@ def require_predecessor(predecessor):
         raise PolicyRewriteQuoteError("This term already has an issued renewal.", 409)
 
 
-def validate_draft(quote, account, data=None):
+def issuance_available_from(start_date):
+    return start_date - timedelta(days=45)
+
+
+def require_issue_window(start_date):
+    if datetime.now(changes.TORONTO).date() < issuance_available_from(start_date):
+        raise PolicyRewriteQuoteError(f"Renewal can be issued from {issuance_available_from(start_date).isoformat()} (45 days before renewal).", 409)
+
+
+def agreement_options(predecessor, account):
+    options = []
+    for agreement in models.CommissionCompanyAgreement.query.filter_by(insurance_company_id=predecessor.insurance_company_id, line_of_business_id=predecessor.line_of_business_id).order_by(models.CommissionCompanyAgreement.id).all():
+        try:
+            basis, _, _, _ = resolve_commission_basis(account, predecessor.insurance_company_id, predecessor.line_of_business_id, agreement.id, predecessor.expiry_date, transaction_type="RWL")
+        except PolicyRewriteQuoteError as error:
+            options.append({"id": agreement.id, "eligible": False, "eligibility_error": str(error)})
+        else:
+            options.append({"id": agreement.id, "eligible": True, "commission_basis": basis})
+    eligible = [row for row in options if row["eligible"]]
+    current = next((row for row in eligible if row["id"] == predecessor.commission_agreement_id), None)
+    if current is None:
+        company = predecessor.commission_basis["company"]
+        equivalent = [row for row in eligible if row["commission_basis"]["company"]["label"] == company["label"] and Decimal(row["commission_basis"]["company"]["rate"]) == Decimal(company["rate"])]
+        same_series = [row for row in eligible if company["label"] and row["commission_basis"]["company"]["label"] == company["label"]]
+        current = equivalent[0] if len(equivalent) == 1 else same_series[0] if len(same_series) == 1 else eligible[0] if len(eligible) == 1 else None
+    return options, current["id"] if current else None
+
+
+def validate_draft(quote, account, data=None, *, for_issue=False):
     predecessor = models.PolicyRewriteQuote.query.filter_by(
         id=quote.renewal_of_id, client_customer_code=quote.client_customer_code,
     ).with_for_update().one_or_none()
@@ -49,23 +81,29 @@ def validate_draft(quote, account, data=None):
         raise PolicyRewriteQuoteError("Renewal premium cannot be cleared; the insurer-issued amount must be known.")
     if quote.premium is None and data is None:
         raise PolicyRewriteQuoteError("An insurer-issued renewal must have a known premium, including zero.")
-    if quote.insurer_issued_at > datetime.now(timezone.utc):
+    if quote.insurer_issued_at and quote.insurer_issued_at > datetime.now(timezone.utc):
         raise PolicyRewriteQuoteError("Actual insurer issuance cannot be in the future.")
+    if for_issue:
+        require_issue_window(quote.start_date)
     return predecessor
 
 
 def create(predecessor, account, data, user):
     require_predecessor(predecessor)
-    issuance = changes.toronto_instant(data["insurer_issued_at"])
-    if issuance > datetime.now(timezone.utc):
+    issuance = changes.toronto_instant(data["insurer_issued_at"]) if data.get("insurer_issued_at") else None
+    if issuance and issuance > datetime.now(timezone.utc):
         raise PolicyRewriteQuoteError("Actual insurer issuance cannot be in the future.")
     if data["expiry_date"] <= predecessor.expiry_date:
         raise PolicyRewriteQuoteError("Renewal expiry must be after its contiguous start.")
     validate_personal_auto_term(predecessor.line_of_business_id, predecessor.expiry_date, data["expiry_date"], source_contract(predecessor)["auto_contract"])
+    agreement_id = data.get("commission_agreement_id")
+    if agreement_id is None:
+        _, agreement_id = agreement_options(predecessor, account)
+    if agreement_id is None:
+        raise PolicyRewriteQuoteError("Select an eligible renewal agreement in advanced renewal options.")
     basis, company, brokerage, agent = resolve_commission_basis(
         account, predecessor.insurance_company_id, predecessor.line_of_business_id,
-        data["commission_agreement_id"], predecessor.expiry_date,
-        transaction_type="RWL", insurer_date=issuance.astimezone(changes.TORONTO).date(),
+        agreement_id, predecessor.expiry_date, transaction_type="RWL",
     )
     snapshot = source_contract(predecessor)
     quote = models.PolicyRewriteQuote(
@@ -88,3 +126,21 @@ def create(predecessor, account, data, user):
     increment_version(predecessor)
     db.session.flush()
     return quote
+
+
+def renew_and_issue(predecessor, account, data, user):
+    require_issue_window(predecessor.expiry_date)
+    renewal = create(predecessor, account, data, user)
+    validate_draft(renewal, account, for_issue=True)
+    if not renewal.policy_number or not renewal.policy_number.strip():
+        raise PolicyRewriteQuoteError("A policy number is required before renewal.")
+    validate_auto_contract(account, renewal.named_insureds, deepcopy(renewal.auto_contract), for_review=True)
+    snapshot = contract_snapshot(renewal)
+    review = models.PolicyRewriteRevision(
+        quote_id=renewal.id, quote_version=renewal.version, revision_type="review",
+        contract_snapshot=deepcopy(snapshot), created_by_user_id=user.id,
+    )
+    db.session.add(review)
+    statement_month = data["financials"]["statement_month"] if data["financials"] else None
+    transaction = issue_reviewed_quote(renewal, snapshot, user, statement_month, datetime.now(timezone.utc).replace(tzinfo=None))
+    return renewal, transaction

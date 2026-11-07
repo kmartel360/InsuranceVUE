@@ -82,6 +82,67 @@ review even if neither workflow's application files changed.
 
 ## Impact log
 
+### Automatic renewal-date agreements and optional advanced draft
+
+- **Change:** renewal options load automatically and resolve RWL eligibility on
+  renewal start, not insurer issuance. The eligible current agreement is preferred,
+  followed by a unique equivalent/named successor or sole eligible option. The
+  main dialog displays insurer/label/rate; Advanced Renewal Options provides an
+  override and Prepare Renewal Draft for varied coverage/terms. Explicit override
+  IDs are validated server-side. Stale option responses cannot replace newer data.
+- **Rules:** issuance opens 45 days before renewal start; drafts can be prepared
+  earlier. The stated 60-day agreement creation lead is an operational premise,
+  not a new shared-CRUD timestamp restriction. Required insurer-issued input is
+  removed, older supplied timestamps remain supported, and no dates are invented.
+- **Schema/shared impact:** `rewrite_renewal_date_basis_001` relaxes only the
+  rewrite renewal-context check to allow a nullable insurer-issued timestamp.
+  Issued snapshots/rates and legacy renewal/commission commands are not migrated
+  or recomputed. Downgrade is blocked when it would require inventing timestamps.
+- **Decision:** rewrite-specific structural rule change, requiring deployment
+  migration; no live database/schema update performed by this task.
+- **Evidence:** 25 focused dialog tests pass; backend renewal/default/override/
+  window cases pass. Broader backend suite passed 220 tests with one revision-order
+  assertion failure; that assertion passes in isolation. Baseline migration replay
+  reaches the new head with zero ORM/schema drift. Typed lint, type-check and build
+  pass. Full frontend suite passed 478 tests with one older account Change-URL
+  assertion failure outside renewal behavior.
+
+### Atomic one-step renewal dialog
+
+- **Change:** the rewrite renewal dialog uses one Renew Policy action with a
+  legacy-style summary. Auto term selection moves into collapsed Advanced
+  Renewal Options. It no longer calls draft creation, review and issue separately.
+  A new `POST .../renewals/issue` command validates and copies the current issued
+  contract, records internal immutable review/issue snapshots and one RWL
+  transaction, audits and commits atomically. Required financial choice remains.
+- **Ownership:** `RewritePolicyActionDialog.vue`, `renewAutoPolicy` client,
+  renewal schemas/route/service and shared rewrite snapshot/issue producers.
+  Existing quote issue and draft-renewal endpoints reuse the same producer and
+  retain their contracts. Source keys, copying, RWL agreement-date eligibility,
+  aggregate versions, duplicate renewal protection and current term remain intact.
+- **Decision:** rewrite-only UX/command enhancement; no legacy port, schema
+  migration or live database changes. Validation, audit and response-building
+  failures cannot leave a persisted renewal draft or partially issued term.
+- **Evidence:** 161 quote/renewal backend tests and 22 focused frontend tests
+  pass, including current PCH copying, zero/pending/finalized finance, audit
+  rollback, invalid financials and duplicate/stale requests. Scoped typed lint,
+  type-check and production build pass. All database tests used guarded disposable
+  PostgreSQL; no live records were touched.
+
+### Consistent focused new-change entrypoints
+
+- **Change:** the account Policies Change button now sends `action=new`, matching
+  the policy-detail Change button. New-mode workspace loads clear prior saved
+  change selection and expose the effective-date/time field at the top, without
+  a change-history list. Explicit saved-draft links still open that draft.
+- **Boundary:** rewrite navigation/view initialization only. No automatic draft
+  creation, backend/lifecycle changes, legacy port or saved-data mutation.
+- **Decision:** focused new-change entry from all current rewrite Change buttons.
+- **Evidence:** account navigation, focused entry/date-field, existing draft link
+  and isolated reversal tests pass. Scoped typed lint and frontend type-check
+  pass. An initial combined run had a reversal-confirmation test failure; the
+  isolated rerun passed without altering reversal behavior.
+
 ### Save-to-issue UX and personal Auto calendar terms
 
 - **Change:** account Quotes no longer offers a manual Review action. The rewrite

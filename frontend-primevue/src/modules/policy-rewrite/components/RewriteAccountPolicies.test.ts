@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   restore: vi.fn(),
   options: vi.fn(),
   prepare: vi.fn(),
+  renew: vi.fn(),
   review: vi.fn(),
   issue: vi.fn(),
   finalize: vi.fn(),
@@ -45,6 +46,7 @@ vi.mock("@/services/policyRewriteApi", () => ({
     restoreAutoCancellation: mocks.restore,
     autoRenewalOptions: mocks.options,
     createAutoRenewal: mocks.prepare,
+    renewAutoPolicy: mocks.renew,
     reviewAutoQuote: mocks.review,
     issueAutoQuote: mocks.issue,
     finalizeAutoFinancials: mocks.finalize,
@@ -235,6 +237,16 @@ it("ports legacy row/action organization and keeps cancellations visible alongsi
   }[];
   expect(items.find((item) => item.label === "Cancel Policy")?.disabled).toBe(true);
   expect(items.find((item) => item.label === "Withdraw Cancellation")).toBeDefined();
+});
+it("opens the account Change action directly in focused new-change mode", async () => {
+  list([policy()]);
+  await wrapper.find('[aria-label="Policy Change"]').trigger("click");
+  await flushPromises();
+  expect(mocks.push).toHaveBeenCalledWith({
+    name: "policy-rewrite-auto-changes",
+    params: { customerCode: "123456", quoteId: 9 },
+    query: { action: "new" },
+  });
 });
 it("shows only Issued for future terms without coverage subtext or financial badges", () => {
   list();
@@ -532,7 +544,7 @@ it("does not apply personal Auto terms to commercial business segments", () => {
   ).toBe(false);
 });
 it.each([6, 12] as const)(
-  "prepares and issues a %s-month renewal without a review checkbox",
+  "renews a %s-month term in one action without creating a user-visible draft",
   async (months) => {
     const draft = {
       ...policy(),
@@ -545,34 +557,163 @@ it.each([6, 12] as const)(
       expiry_date: autoTermEnd(policy().expiry_date, months),
     };
     mocks.options.mockResolvedValue({
+      version: 4,
+      selected_agreement_id: 2,
+      can_issue: true,
       start_date: draft.start_date,
       policy_number: "RW-TEST",
       insurer_agreement_date: "2026-12-01",
       agreements: [{ id: 2, eligible: true, commission_basis: draft.commission_basis }],
     });
-    mocks.prepare.mockResolvedValue({ version: 5, renewal: draft });
+    mocks.renew.mockResolvedValue({ version: 5, renewal: { ...draft, status: "issued" } });
     dialog("renew");
-    await wrapper.find("#renew-issued").setValue("2026-12-01T12:00");
-    await click("Load renewal agreements");
-    wrapper.findComponent(Select).vm.$emit("update:modelValue", 2);
+    await flushPromises();
+    expect(mocks.options).toHaveBeenCalledExactlyOnceWith("123456", 9);
+    expect(wrapper.find("#renew-issued").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("Load renewal agreements");
     expect(wrapper.find("#renew-expiry").exists()).toBe(false);
+    expect(wrapper.find("details").attributes("open")).toBeUndefined();
+    expect(wrapper.find("details summary").text()).toBe("Advanced Renewal Options");
     wrapper
       .findAllComponents(Select)
       .find((select) => select.props("inputId") === "renew-term")!
       .vm.$emit("update:modelValue", months);
     wrapper.findComponent(InputNumber).vm.$emit("update:modelValue", 0);
-    await click("Prepare Renewal Draft");
-    expect(mocks.prepare).toHaveBeenCalledWith("123456", 9, {
+    expect(wrapper.text()).toContain("Prepare Renewal Draft");
+    await finance("pending");
+    await click("Renew Policy");
+    expect(mocks.renew).toHaveBeenCalledExactlyOnceWith("123456", 9, {
       version: 4,
-      insurer_issued_at: "2026-12-01T12:00",
       commission_agreement_id: 2,
       expiry_date: draft.expiry_date,
       premium: 0,
+      financials: null,
     });
     expect(wrapper.text()).not.toContain("Review renewal");
-    await finance("pending");
-    await click("Issue Renewal");
-    expect(mocks.review).toHaveBeenCalledWith("123456", 12, 1);
-    expect(mocks.issue).toHaveBeenCalledWith("123456", 12, 1, null);
+    expect(mocks.prepare).not.toHaveBeenCalled();
+    expect(mocks.review).not.toHaveBeenCalled();
+    expect(mocks.issue).not.toHaveBeenCalled();
+    expect(wrapper.emitted("saved")).toHaveLength(1);
+    expect(wrapper.emitted("close")).toHaveLength(1);
   },
 );
+it("retains renewal inputs and does not close when atomic renewal fails", async () => {
+  mocks.options.mockResolvedValue({
+    agreements: [{ id: 2, eligible: true, commission_basis: policy().commission_basis }],
+  });
+  mocks.renew.mockRejectedValue({
+    response: { status: 409, data: { message: "The policy changed. Reload before renewing." } },
+  });
+  dialog("renew");
+  await flushPromises();
+  wrapper
+    .findAllComponents(Select)
+    .find((select) => select.props("inputId") === "renew-agreement")!
+    .vm.$emit("update:modelValue", 2);
+  wrapper.findComponent(InputNumber).vm.$emit("update:modelValue", 1000);
+  await finance("pending");
+  await click("Renew Policy");
+  expect(wrapper.text()).toContain("The policy changed. Reload before renewing.");
+  expect(wrapper.emitted("close")).toBeUndefined();
+  expect(wrapper.emitted("saved")).toBeUndefined();
+  expect(mocks.prepare).not.toHaveBeenCalled();
+  expect(mocks.renew).toHaveBeenCalledOnce();
+});
+it("preselects the current renewal agreement and allows overriding it only in advanced options", async () => {
+  const basis = policy().commission_basis;
+  mocks.options.mockResolvedValue({
+    version: 4,
+    selected_agreement_id: policy().commission_agreement_id,
+    can_issue: true,
+    agreements: [
+      { id: policy().commission_agreement_id, eligible: true, commission_basis: basis },
+      {
+        id: 22,
+        eligible: true,
+        commission_basis: {
+          ...basis,
+          company: { ...basis.company, label: "Totten Commercial", rate: "0.15" },
+        },
+      },
+    ],
+  });
+  dialog("renew");
+  await flushPromises();
+  const select = wrapper
+    .findAllComponents(Select)
+    .find((item) => item.props("inputId") === "renew-agreement")!;
+  expect(select.props("modelValue")).toBe(policy().commission_agreement_id);
+  expect(wrapper.find("details").attributes("open")).toBeUndefined();
+  expect(wrapper.find("details").text()).toContain("Change renewal agreement");
+  select.vm.$emit("update:modelValue", 22);
+  wrapper.findComponent(InputNumber).vm.$emit("update:modelValue", 1000);
+  await finance("pending");
+  await click("Renew Policy");
+  expect(mocks.renew).toHaveBeenCalledWith(
+    "123456",
+    9,
+    expect.objectContaining({ commission_agreement_id: 22 }),
+  );
+});
+it("offers draft preparation before the 45-day issue window for coverage edits", async () => {
+  mocks.options.mockResolvedValue({
+    version: 4,
+    selected_agreement_id: 2,
+    can_issue: false,
+    issuance_available_from: "2027-11-17",
+    agreements: [{ id: 2, eligible: true, commission_basis: policy().commission_basis }],
+  });
+  mocks.prepare.mockResolvedValue({
+    version: 5,
+    renewal: { ...policy(), id: 42, status: "quote", renewal_of_id: 9 },
+  });
+  dialog("renew");
+  await flushPromises();
+  wrapper.findComponent(InputNumber).vm.$emit("update:modelValue", 1000);
+  await finance("pending");
+  expect(
+    wrapper
+      .findAll("button")
+      .find((button) => button.text() === "Renew Policy")!
+      .attributes("disabled"),
+  ).toBeDefined();
+  await click("Prepare Renewal Draft");
+  expect(mocks.prepare).toHaveBeenCalledWith(
+    "123456",
+    9,
+    expect.objectContaining({ commission_agreement_id: 2, premium: 1000 }),
+  );
+  expect(mocks.renew).not.toHaveBeenCalled();
+  expect(mocks.push).toHaveBeenCalledWith({
+    name: "policy-rewrite-auto-quote-edit",
+    params: { customerCode: "123456", quoteId: 42 },
+  });
+});
+it("ignores an older automatic agreement response after the policy version changes", async () => {
+  let resolveOld!: (value: unknown) => void;
+  mocks.options
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOld = resolve;
+      }),
+    )
+    .mockResolvedValueOnce({
+      version: 5,
+      selected_agreement_id: 22,
+      can_issue: true,
+      agreements: [{ id: 22, eligible: true, commission_basis: policy().commission_basis }],
+    });
+  dialog("renew");
+  await wrapper.setProps({ policy: { ...policy(), version: 5 } });
+  await flushPromises();
+  resolveOld({
+    version: 4,
+    selected_agreement_id: 2,
+    agreements: [{ id: 2, eligible: true, commission_basis: policy().commission_basis }],
+  });
+  await flushPromises();
+  const select = wrapper
+    .findAllComponents(Select)
+    .find((item) => item.props("inputId") === "renew-agreement")!;
+  expect(select.props("modelValue")).toBe(22);
+});

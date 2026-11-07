@@ -242,9 +242,7 @@ def _prepare_quote_data(account, data, user_id, *, renewal=None):
         data["start_date"],
         **({
             "transaction_type": "RWL",
-            "insurer_date": renewal.insurer_issued_at.astimezone(
-                ZoneInfo("America/Toronto")
-            ).date(),
+            "insurer_date": data["start_date"],
         } if renewal else {}),
     )
     named_insureds = snapshot_named_insureds(account, data["named_insured_ids"])
@@ -288,45 +286,8 @@ def _json_safe(value):
 
 
 def _contract_snapshot(quote):
-    information = quote.policy_information or {}
-    address_fields = ("address1", "address2", "city", "province", "postal_code")
-    baseline = quote.renewal_source_snapshot if quote.renewal_of_id else None
-    same_information = baseline and information == baseline["policy_information"]
-    mailing = {
-        field: (
-            getattr(quote.account, field)
-            if information.get("mailing_same_as_account", True)
-            else information.get(f"mailing_{field}")
-        )
-        for field in address_fields
-    }
-    risk = (
-        dict(mailing)
-        if information.get("risk_same_as_mailing", True)
-        else {field: information.get(f"risk_{field}") for field in address_fields}
-    )
-    if same_information:
-        mailing = baseline["resolved_addresses"]["mailing"]
-        risk = baseline["resolved_addresses"]["risk"]
-    return {
-        "quote_id": quote.id,
-        "policy_number": quote.policy_number,
-        "insurance_company_id": quote.insurance_company_id,
-        "line_of_business_id": quote.line_of_business_id,
-        "start_date": quote.start_date.isoformat(),
-        "expiry_date": quote.expiry_date.isoformat(),
-        "premium": str(quote.premium) if quote.premium is not None else None,
-        "statement_month": quote.statement_month,
-        "named_insureds": quote.named_insureds,
-        "auto_contract": quote.auto_contract,
-        "policy_information": information,
-        "resolved_addresses": {"mailing": mailing, "risk": risk},
-        "commission_basis": quote.commission_basis,
-        **({"_renewal": {
-            "renewal_of_id": quote.renewal_of_id,
-            "insurer_issued_at": quote.insurer_issued_at.isoformat(),
-        }} if quote.renewal_of_id else {}),
-    }
+    from app.services.policy.rewrite_auto_quote_service import contract_snapshot
+    return contract_snapshot(quote)
 
 
 @api_bp.route(
@@ -711,7 +672,7 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
         validate_personal_auto_term(quote.line_of_business_id, quote.start_date, quote.expiry_date, quote.auto_contract)
         if quote.renewal_of_id:
             from app.services.policy.rewrite_renewal_service import validate_draft
-            validate_draft(quote, account)
+            validate_draft(quote, account, for_issue=True)
         if not quote.policy_number or not quote.policy_number.strip():
             db.session.rollback()
             return _error("A policy number is required before issue.", 422)
@@ -741,34 +702,8 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
         statement_month = quote.statement_month
         if "financials" in data:
             statement_month = data["financials"]["statement_month"] if data["financials"] is not None else None
-        transaction = models.PolicyRewriteTransaction(
-            quote_id=quote.id,
-            transaction_type="RWL" if quote.renewal_of_id else "NBS",
-            effective_date=quote.start_date,
-            premium=quote.premium,
-            statement_month=statement_month,
-            status="confirmed" if statement_month else "pending",
-            agreement_snapshot=quote.commission_basis,
-        )
-        if statement_month:
-            (
-                transaction.gross_commission,
-                transaction.brokerage_amount,
-                transaction.branch_amount,
-                transaction.agent_amount,
-            ) = saved_financial_amounts(transaction, review.contract_snapshot, expected_type=transaction.transaction_type)
-        revision = models.PolicyRewriteRevision(
-            quote_id=quote.id,
-            quote_version=quote.version,
-            revision_type="issue",
-            contract_snapshot=review.contract_snapshot,
-            created_by_user_id=user.id,
-        )
-        quote.status = "issued"
-        quote.issued_at = datetime.now(timezone.utc).replace(tzinfo=None)
-        quote.issued_by_user_id = user.id
-        db.session.add_all([transaction, revision])
-        db.session.flush()
+        from app.services.policy.rewrite_auto_quote_service import issue_reviewed_quote
+        transaction = issue_reviewed_quote(quote, review.contract_snapshot, user, statement_month, datetime.now(timezone.utc).replace(tzinfo=None))
         create_audit_log(
             db,
             operation="create",

@@ -255,9 +255,12 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   the same detail route with `?revision=<id>` to display that saved snapshot;
   reload and browser history preserve the selected revision. Invalid or foreign
   revision IDs show an error instead of substituting the latest snapshot.
-  Policy Details' **Policy Change** button opens the change workspace with
-  `?action=new`, exposing the effective-time
-  and start-draft controls. Navigation alone never creates a draft. The normal
+  Account Policies' **Change** and Policy Details' **Policy Change** buttons
+  both open the focused change workspace with `?action=new`, exposing the
+  effective-date/time field at the top and start-draft controls, without a
+  history list or preselected saved change. New-mode loads clear prior saved
+  selections; explicit saved-draft links remain separate. Navigation alone never
+  creates a draft. The normal
   workspace remains available for existing drafts and transaction financials.
   A matching Change Drafts table above Transaction History lists only active
   drafts and provides Open and Withdraw actions. Open uses
@@ -617,18 +620,36 @@ rule. Personal Auto create/update/issue requests also reject other term lengths.
 A changed
 insurer/number or actual coverage gap is not handled as a normal renewal.
 
-Renewal preparation accepts the actual insurer issuance minute, a known
-nonnegative premium (including zero), and an explicit RWL insurer agreement:
+The renewal dialog is a one-step **Renew Policy** action with a compact legacy-
+style policy/insurer/premium summary. It copies the current issued drivers,
+vehicles, coverages, insureds and addresses and issues the new term atomically;
+there is no mandatory draft preparation or separate review/issue stage.
+Personal Auto term selection is inside collapsed **Advanced Renewal Options**,
+defaulting to the expiring term's 6/12-month length. Agreement options load
+automatically for the renewal date; the selected insurer/label/rate is shown on
+the main dialog. Advanced options allow an eligible agreement override and
+Prepare Renewal Draft, which opens the copied renewal in its editor for varied
+terms/coverages. Required premium and pending/finalized financial choice remain.
+Validation, audit or response-building failure rolls back the entire renewal.
+Existing draft preparation endpoints remain available for older integrations.
 
-- **Insurer commission eligibility uses actual insurer issuance date**, not
-  term start or local entry. A December 12 issuance keeps the December 12
-  agreement even if a successor applies December 28. This is the clarified
-  renewal rule; existing NBS term-start behavior is not changed by this slice.
+Renewal preparation accepts a known nonnegative premium (including zero) and an
+optional RWL agreement override; insurer-issued time is no longer required:
+
+- **Insurer commission eligibility uses renewal start date.** The current
+  agreement is preferred when eligible; otherwise a unique equivalent/named
+  successor or sole eligible agreement is selected. Ambiguity requires an
+  advanced override rather than silently choosing a rate. Overrides use the same
+  insurer/LOB/RWL/date/criteria and internal-tier checks. The operational premise
+  is that agreements are prepared 60 days before validity; this does not change
+  shared agreement-creation commands or backfill their timestamps.
 - Internal RWL brokerage/branch and writing-agent agreements use renewal term
   start. Each tier must exist unambiguously; no NBS fallback is permitted.
   The account owner, not operator, is the new term's writing agent.
-- Actual insurer issuance is recorded separately from local entry and cannot
-  be future-dated. The selected RWL basis is saved for every transaction in that
+- Renewal issuance is allowed from 45 days before renewal start; draft preparation
+  remains available earlier. Older recorded insurer-issued timestamps are retained
+  and, when supplied by compatibility callers, cannot be future-dated. New renewals
+  need no such timestamp and no date is invented. The selected RWL basis is saved for every transaction in that
   renewal term, including later PCH, cancellation and financial confirmation.
 - Initial coverage, named-insured/member evidence and resolved addresses copy
   the predecessor's last applicable issued contract; drafts/reversed and
@@ -643,11 +664,11 @@ nonnegative premium (including zero), and an explicit RWL insurer agreement:
   that do not change issued contract evidence do not stale its source.
 - The renewal can be amended through the existing draft update API, but its
   insurer, number, LOB, contiguous start and known premium remain mandatory.
-  An issuance-date correction requires preparing a fresh draft.
+  Renewal-date agreement selection does not depend on an issuance-date entry.
 - Review/issue retain identical immutable snapshots with `_renewal` issuance/
   predecessor metadata. Issue writes one opening **RWL**, not NBS, transaction.
-  The UI prepares that snapshot automatically when Issue Renewal is selected;
-  users do not click Review Renewal or acknowledge a review checkbox.
+  The one-step UI prepares and issues that snapshot within one backend transaction;
+  users need not create a draft, click Review Renewal or acknowledge a checkbox.
   Its financial choice can be pending or confirmed now. Later confirmation
   retains the insurer premium and saved RWL basis. Existing change/cancellation
   commands service that term only.
@@ -666,14 +687,18 @@ Relative to `/api/accounts/:code/policy-rewrite/auto-quotes/:id/renewals`:
 | Method/path | Contract |
 |---|---|
 | `GET /` | Predecessor version, retained renewal terms/drafts and `source_stale` |
-| `GET /options?insurer_issued_at=YYYY-MM-DDTHH:mm` | Contiguous start, policy number and eligible/ineligible RWL agreement chains for that issuance date |
-| `POST /` | Predecessor `version`, Toronto `insurer_issued_at`, `commission_agreement_id`, explicit `expiry_date`, known `premium`; returns predecessor version and new renewal draft |
+| `GET /options` | Contiguous start, aggregate version, renewal-date agreement options/default, issue-window date and `can_issue`; no issuance-date input required |
+| `POST /` | Predecessor `version`, optional `commission_agreement_id`, explicit `expiry_date`, known `premium`; returns predecessor version and a copied renewal draft for editing |
+| `POST /issue` | Same renewal inputs plus required nullable `financials`; creates and issues the copied current contract atomically, returning the issued renewal and predecessor version |
 
 The new draft uses existing `/auto-quotes/:renewalId` update/review/issue/
 finalize-financials commands. `transaction` is the opening NBS **or RWL** row;
 `opening_type`, `renewal_of_id`, `insurer_issued_at` and `term_state` identify
 the term without overloading the compatibility `status` issuance marker.
 Quote/detail financial totals remain per term, never summed across the chain.
+Migration `rewrite_renewal_date_basis_001` permits renewal context without an
+insurer-issued timestamp. Historical dates and issued agreement snapshots are
+unchanged; downgrade refuses to fabricate missing dates.
 
 Migration `rewrite_renewal_001` adds renewal context and RWL opening-ledger
 constraints without rewriting existing term evidence or NBS commissions.

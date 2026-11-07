@@ -2,6 +2,7 @@
 
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from calendar import monthrange
+from copy import deepcopy
 
 import models
 from app.extensions import db
@@ -38,6 +39,47 @@ def validate_personal_auto_term(line_id, start_date, expiry_date, auto_contract)
         valid_expiries.append(start_date.replace(year=year, month=month, day=min(start_date.day, monthrange(year, month)[1])))
     if expiry_date not in valid_expiries:
         raise PolicyRewriteQuoteError("Personal Auto terms must be exactly 6 months or 1 year.")
+
+
+def contract_snapshot(quote):
+    information = quote.policy_information or {}
+    address_fields = ("address1", "address2", "city", "province", "postal_code")
+    baseline = quote.renewal_source_snapshot if quote.renewal_of_id else None
+    mailing = {field: getattr(quote.account, field) if information.get("mailing_same_as_account", True) else information.get(f"mailing_{field}") for field in address_fields}
+    risk = dict(mailing) if information.get("risk_same_as_mailing", True) else {field: information.get(f"risk_{field}") for field in address_fields}
+    if baseline and information == baseline["policy_information"]:
+        mailing = baseline["resolved_addresses"]["mailing"]
+        risk = baseline["resolved_addresses"]["risk"]
+    return {
+        "quote_id": quote.id, "policy_number": quote.policy_number,
+        "insurance_company_id": quote.insurance_company_id, "line_of_business_id": quote.line_of_business_id,
+        "start_date": quote.start_date.isoformat(), "expiry_date": quote.expiry_date.isoformat(),
+        "premium": str(quote.premium) if quote.premium is not None else None,
+        "statement_month": quote.statement_month, "named_insureds": quote.named_insureds,
+        "auto_contract": quote.auto_contract, "policy_information": information,
+        "resolved_addresses": {"mailing": mailing, "risk": risk}, "commission_basis": quote.commission_basis,
+        **({"_renewal": {"renewal_of_id": quote.renewal_of_id, "insurer_issued_at": quote.insurer_issued_at.isoformat() if quote.insurer_issued_at else None}} if quote.renewal_of_id else {}),
+    }
+
+
+def issue_reviewed_quote(quote, snapshot, user, statement_month, issued_at):
+    transaction = models.PolicyRewriteTransaction(
+        quote_id=quote.id, transaction_type="RWL" if quote.renewal_of_id else "NBS",
+        effective_date=quote.start_date, premium=quote.premium, statement_month=statement_month,
+        status="confirmed" if statement_month else "pending", agreement_snapshot=deepcopy(quote.commission_basis),
+    )
+    if statement_month:
+        (transaction.gross_commission, transaction.brokerage_amount, transaction.branch_amount, transaction.agent_amount) = saved_financial_amounts(transaction, snapshot, expected_type=transaction.transaction_type)
+    revision = models.PolicyRewriteRevision(
+        quote_id=quote.id, quote_version=quote.version, revision_type="issue",
+        contract_snapshot=deepcopy(snapshot), created_by_user_id=user.id,
+    )
+    quote.status = "issued"
+    quote.issued_at = issued_at
+    quote.issued_by_user_id = user.id
+    db.session.add_all([transaction, revision])
+    db.session.flush()
+    return transaction
 
 
 def _active_on(agreement, effective_date):

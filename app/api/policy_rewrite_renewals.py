@@ -15,8 +15,8 @@ from app.utils.core.audit import create_audit_log
 from app.utils.optimistic_locking import (
     VersionMismatchError, check_version, database_version_conflict, version_conflict_response,
 )
-from .policy_rewrite import _account_for_user, _quote_for_account, _error, _serialize_quote
-from .policy_rewrite_schemas import PolicyRewriteRenewalCreateSchema, PolicyRewriteRenewalOptionsSchema
+from .policy_rewrite import _account_for_user, _quote_for_account, _error, _serialize_quote, _serialize_transaction
+from .policy_rewrite_schemas import PolicyRewriteRenewalCreateSchema, PolicyRewriteRenewalOptionsSchema, PolicyRewriteRenewalIssueSchema
 from .utils import register_error_handlers
 
 bp = Blueprint("policy_rewrite_renewals", __name__)
@@ -36,25 +36,14 @@ def renewal_options(customer_code, quote_id):
     try:
         data = PolicyRewriteRenewalOptionsSchema().load(request.args.to_dict())
         service.require_predecessor(quote)
-        instant = service.changes.toronto_instant(data["insurer_issued_at"])
-        insurer_date = instant.astimezone(service.changes.TORONTO).date()
-        agreements = []
-        for row in models.CommissionCompanyAgreement.query.filter_by(
-            insurance_company_id=quote.insurance_company_id,
-            line_of_business_id=quote.line_of_business_id,
-        ).order_by(models.CommissionCompanyAgreement.id).all():
-            try:
-                basis, _, _, _ = service.resolve_commission_basis(
-                    account, quote.insurance_company_id, quote.line_of_business_id,
-                    row.id, quote.expiry_date, transaction_type="RWL", insurer_date=insurer_date,
-                )
-            except PolicyRewriteQuoteError as error:
-                agreements.append({"id": row.id, "eligible": False, "eligibility_error": str(error)})
-            else:
-                agreements.append({"id": row.id, "eligible": True, "commission_basis": basis})
+        agreements, selected_agreement_id = service.agreement_options(quote, account)
+        available_from = service.issuance_available_from(quote.expiry_date)
         return jsonify({"success": True, "data": {
             "start_date": quote.expiry_date.isoformat(), "policy_number": quote.policy_number,
-            "insurer_agreement_date": insurer_date.isoformat(), "agreements": agreements,
+            "version": quote.version, "insurer_agreement_date": quote.expiry_date.isoformat(), "agreements": agreements,
+            "selected_agreement_id": selected_agreement_id,
+            "issuance_available_from": available_from.isoformat(),
+            "can_issue": service.datetime.now(service.changes.TORONTO).date() >= available_from,
         }})
     except ValidationError as error:
         return _error("Renewal options validation failed.", 422, details=error.messages)
@@ -81,12 +70,15 @@ def list_renewals(customer_code, quote_id):
 
 
 @bp.route(BASE, methods=["POST"])
+@bp.route(BASE + "/issue", methods=["POST"])
 def create_renewal(customer_code, quote_id):
     account, user = _account_for_user(customer_code)
     if not account:
         return _error("Account not found.", 404)
     try:
-        data = PolicyRewriteRenewalCreateSchema().load(request.get_json(silent=True))
+        direct_issue = request.path.endswith("/issue")
+        schema = PolicyRewriteRenewalIssueSchema if direct_issue else PolicyRewriteRenewalCreateSchema
+        data = schema().load(request.get_json(silent=True))
     except ValidationError as error:
         return _error("Renewal validation failed.", 422, details=error.messages)
     quote = _quote_for_account(customer_code, quote_id, user)
@@ -94,18 +86,24 @@ def create_renewal(customer_code, quote_id):
         return _error("Policy not found.", 404)
     try:
         check_version(quote, data["version"])
-        renewal = service.create(quote, account, data, user)
+        if direct_issue:
+            renewal, transaction = service.renew_and_issue(quote, account, data, user)
+        else:
+            renewal = service.create(quote, account, data, user)
+            transaction = None
         create_audit_log(
             db, operation="create", entity_type="policy_rewrite_renewal", entity_id=renewal.id,
             changes={"renewal_of_id": quote.id, "previous_version": data["version"], "version": quote.version,
-                     "insurer_issued_at": renewal.insurer_issued_at.isoformat(),
-                     "start_date": renewal.start_date.isoformat(), "commission_basis": renewal.commission_basis},
-            note="Insurer-issued renewal draft recorded; predecessor coverage unchanged.",
+                     "insurer_issued_at": renewal.insurer_issued_at.isoformat() if renewal.insurer_issued_at else None,
+                     "start_date": renewal.start_date.isoformat(), "commission_basis": renewal.commission_basis,
+                     "status": renewal.status, "transaction": _serialize_transaction(transaction)},
+            note="Policy renewed and issued atomically; predecessor coverage unchanged." if direct_issue else "Insurer-issued renewal draft recorded; predecessor coverage unchanged.",
         )
+        response = jsonify({"success": True, "data": {
+            "version": quote.version, "renewal": _serialize_quote(renewal, transaction),
+        }})
         db.session.commit()
-        return jsonify({"success": True, "data": {
-            "version": quote.version, "renewal": _serialize_quote(renewal),
-        }}), 201
+        return response, 201
     except VersionMismatchError as error:
         db.session.rollback()
         return version_conflict_response(error)

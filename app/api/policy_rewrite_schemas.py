@@ -388,17 +388,21 @@ class PolicyRewriteRenewalOptionsSchema(Schema):
     class Meta:
         unknown = RAISE
 
-    insurer_issued_at = fields.DateTime(required=True, format="%Y-%m-%dT%H:%M")
+    insurer_issued_at = fields.DateTime(allow_none=True, load_default=None, format="%Y-%m-%dT%H:%M")
 
 
 class PolicyRewriteRenewalCreateSchema(PolicyRewriteChangeCommandSchema):
-    insurer_issued_at = fields.DateTime(required=True, format="%Y-%m-%dT%H:%M")
-    commission_agreement_id = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+    insurer_issued_at = fields.DateTime(allow_none=True, load_default=None, format="%Y-%m-%dT%H:%M")
+    commission_agreement_id = fields.Integer(allow_none=True, load_default=None, strict=True, validate=validate.Range(min=1))
     expiry_date = fields.Date(required=True)
     premium = fields.Decimal(
         required=True, places=2, as_string=False,
         validate=[_validate_finite_decimal, validate.Range(min=0)],
     )
+
+
+class PolicyRewriteRenewalIssueSchema(PolicyRewriteRenewalCreateSchema):
+    financials = fields.Nested(PolicyRewriteFinancialInputSchema, required=True, allow_none=True)
 
 
 class PolicyRewriteCancellationCreateSchema(PolicyRewriteCancellationPreviewSchema):

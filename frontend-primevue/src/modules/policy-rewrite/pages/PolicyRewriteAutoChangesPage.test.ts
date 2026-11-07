@@ -253,6 +253,8 @@ async function readyToIssue(premium: number | null = 0) {
 it("opens a focused new-change workflow without history or automatic draft creation", async () => {
   await open([change("issued")], true);
   expect(wrapper.find('[aria-label="Policy change history"]').exists()).toBe(false);
+  expect(wrapper.find('[aria-label="Selected policy change"]').exists()).toBe(false);
+  expect(wrapper.find('input[type="datetime-local"]').exists()).toBe(true);
   expect(button("Start policy change").exists()).toBe(true);
   expect(mocks.start).not.toHaveBeenCalled();
   mocks.start.mockResolvedValue({ version: 6, change: change() });
