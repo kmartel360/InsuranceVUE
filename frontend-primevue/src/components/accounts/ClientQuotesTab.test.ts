@@ -3,6 +3,7 @@ import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { defineComponent } from "vue";
 import ClientQuotesTab from "./ClientQuotesTab.vue";
 import RewriteAutoIssueDialog from "@/modules/policy-rewrite/components/RewriteAutoIssueDialog.vue";
+import type { PolicyRewriteQuote } from "@/services/policyRewriteApi";
 
 const mocks = vi.hoisted(() => ({
   delete: vi.fn(),
@@ -11,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   listRewrite: vi.fn(),
   review: vi.fn(),
   issue: vi.fn(),
+  withdraw: vi.fn(),
 }));
 vi.mock("@/services/policiesApi", () => ({ policiesApi: { delete: mocks.delete } }));
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
@@ -26,6 +28,7 @@ vi.mock("@/services/policyRewriteApi", () => ({
     listAutoQuotes: mocks.listRewrite,
     reviewAutoQuote: mocks.review,
     issueAutoQuote: mocks.issue,
+    withdrawAutoQuote: mocks.withdraw,
   },
 }));
 
@@ -63,6 +66,23 @@ async function openDelete(version: number | undefined = 2) {
     id: 643,
     policy_number: "QUOTE-643",
     ...(version == null ? {} : { version }),
+  });
+  await flushPromises();
+  return wrapper;
+}
+
+async function openRewriteRows(rows: PolicyRewriteQuote[]) {
+  mocks.listRewrite.mockResolvedValue(rows);
+  wrapper = shallowMount(ClientQuotesTab, {
+    props: { quotes: [], customerCode: "123456", rewriteQuotes: rows },
+    global: {
+      stubs: {
+        Dialog: defineComponent({ props: ["visible"], template: "<div v-if='visible'><slot /><slot name='footer' /></div>" }),
+        Button: defineComponent({ props: ["label"], emits: ["click"], template: "<button @click='$emit(\"click\")'>{{ label }}</button>" }),
+        DataTable: true,
+        Column: true,
+      },
+    },
   });
   await flushPromises();
   return wrapper;
@@ -165,6 +185,60 @@ it("opens rewrite issue confirmation without issuing or navigating before confir
       detail: "The policy was issued and its financials finalized.",
     }),
   );
+});
+
+it("keeps withdrawn rewrite quotes visible but never offers edit, issue or another withdrawal", async () => {
+  const archived = { id: 80, version: 4, status: "withdrawn", policy_number: "RW-80" } as PolicyRewriteQuote;
+  const component = await openRewriteRows([archived]);
+  const vm = component.vm as typeof component.vm & {
+    unissuedRewriteQuotes: PolicyRewriteQuote[];
+    openWithdrawRewriteQuote: (quote: PolicyRewriteQuote) => void;
+    withdrawingRewriteQuote: PolicyRewriteQuote | null;
+  };
+  expect(vm.unissuedRewriteQuotes.map((quote) => quote.status)).toEqual(["withdrawn"]);
+  expect(component.text()).toContain("Policy-rewrite Auto quotes");
+  vm.openWithdrawRewriteQuote(archived);
+  expect(vm.withdrawingRewriteQuote).toBeNull();
+  expect(mocks.withdraw).not.toHaveBeenCalled();
+});
+
+it("withdraws an unissued rewrite quote with its loaded version and reloads after success", async () => {
+  const draft = { id: 81, version: 6, status: "quote", policy_number: "RW-81" } as PolicyRewriteQuote;
+  mocks.withdraw.mockResolvedValue({ ...draft, status: "withdrawn", version: 7 });
+  const component = await openRewriteRows([draft]);
+  const vm = component.vm as typeof component.vm & {
+    openWithdrawRewriteQuote: (quote: PolicyRewriteQuote) => void;
+    withdrawRewriteQuote: () => Promise<void>;
+    withdrawingRewriteQuote: PolicyRewriteQuote | null;
+  };
+  vm.openWithdrawRewriteQuote(draft);
+  expect(vm.withdrawingRewriteQuote?.id).toBe(81);
+  await vm.withdrawRewriteQuote();
+  expect(mocks.withdraw).toHaveBeenCalledExactlyOnceWith("123456", 81, 6);
+  expect(component.emitted("reload")).toHaveLength(1);
+  expect(vm.withdrawingRewriteQuote).toBeNull();
+  expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ summary: "Draft withdrawn" }));
+});
+
+it("retains withdrawal confirmation on conflict and never retries automatically", async () => {
+  const draft = { id: 82, version: 2, status: "quote", policy_number: "RW-82" } as PolicyRewriteQuote;
+  mocks.withdraw.mockRejectedValue({ response: { status: 409, data: { message: "Reload this quote." } } });
+  const component = await openRewriteRows([draft]);
+  const vm = component.vm as typeof component.vm & {
+    openWithdrawRewriteQuote: (quote: PolicyRewriteQuote) => void;
+    withdrawRewriteQuote: () => Promise<void>;
+    withdrawingRewriteQuote: PolicyRewriteQuote | null;
+    withdrawRewriteError: string;
+    withdrawRewriteConflict: boolean;
+  };
+  vm.openWithdrawRewriteQuote(draft);
+  await vm.withdrawRewriteQuote();
+  await vm.withdrawRewriteQuote();
+  expect(mocks.withdraw).toHaveBeenCalledExactlyOnceWith("123456", 82, 2);
+  expect(component.emitted("reload")).toBeUndefined();
+  expect(vm.withdrawingRewriteQuote?.id).toBe(82);
+  expect(vm.withdrawRewriteError).toContain("Reload this quote.");
+  expect(vm.withdrawRewriteConflict).toBe(true);
 });
 
 it("reloads rewrite quotes only on explicit dialog reload without issuing or navigating", async () => {

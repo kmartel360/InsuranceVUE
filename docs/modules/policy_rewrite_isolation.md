@@ -279,6 +279,25 @@ review even if neither workflow's application files changed.
   columns and locally scrolling tables without page overflow. Global `vp check`
   remains blocked by formatting issues in 36 other files, left unchanged.
 
+### Rewrite quote and renewal-draft withdrawal
+
+- **Change:** Account Quotes retains withdrawn rewrite quotes and renewal drafts
+  in history, labels them `Withdrawn`, and offers a confirmed, version-checked
+  archive action only for active unissued records. The account-scoped backend
+  command retains quote/review snapshots and audit history; it rejects issued,
+  repeated, stale or financialized withdrawal attempts.
+- **Relevant boundary:** `policy_rewrite_quotes.status` adds `withdrawn` through
+  `rewrite_quote_withdrawal_001`. Renewal drafts use the same rewrite-owned
+  command; their issued predecessor and any existing transactions remain
+  unchanged. No legacy policy, shared commission or member behavior is changed.
+- **Decision:** rewrite-only archive behavior; no legacy port, hard deletion or
+  live database migration. Deployment requires the new migration; downgrade
+  refuses when withdrawn records exist rather than reactivating them.
+- **Evidence:** quote and renewal withdrawal tests pass (11 focused backend
+  checks) on guarded disposable PostgreSQL; frontend Quotes-tab tests pass
+  (11 tests) with type-check. Migration replay reaches
+  `rewrite_quote_withdrawal_001` with zero ORM/schema drift operations.
+
 ### Issue Change from the rewrite change editor
 
 - **Change:** `PolicyRewriteAutoQuoteForm.vue` offers an opt-in Issue Change

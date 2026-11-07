@@ -339,8 +339,8 @@ onActivated(() => {
       </div>
       <div v-if="detail" class="flex flex-wrap items-center gap-2">
         <Tag
-          :value="detail.status === 'issued' ? 'Issued' : 'Quote'"
-          :severity="detail.status === 'issued' ? 'success' : 'info'"
+          :value="detail.status === 'issued' ? 'Issued' : detail.status === 'withdrawn' ? 'Withdrawn' : 'Quote'"
+          :severity="detail.status === 'issued' ? 'success' : detail.status === 'withdrawn' ? 'secondary' : 'info'"
         />
         <Tag
           v-if="detail.status === 'issued' && detail.transaction?.status === 'pending'"
@@ -380,6 +380,7 @@ onActivated(() => {
     </div>
     <template v-else-if="detail">
       <Message v-if="revisionError" severity="error" :closable="false">{{ revisionError }}</Message>
+      <Message v-if="detail.status === 'withdrawn'" severity="warn" :closable="false">This quote was withdrawn. Its saved revisions are retained for reference and it cannot be edited or issued.</Message>
       <Message v-if="issuedRevisionMissing" severity="error" :closable="false">
         The issued snapshot is missing. This policy cannot be reconstructed from current quote or
         Member data.

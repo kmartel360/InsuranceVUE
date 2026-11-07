@@ -221,6 +221,22 @@ def test_one_step_renewal_invalid_financials_do_not_create_a_term(issued_policy,
     assert version(client, path, admin_headers) == loaded_version
 
 
+def test_withdraw_renewal_draft_retains_review_and_leaves_predecessor_issued(issued_policy, renewal_agreements, admin_headers, clock):
+    client, path, opening, _, _ = issued_policy
+    agreement, _ = renewal_agreements
+    renewal = prepare(client, path, admin_headers, opening, agreement, f"{clock + timedelta(days=12)}T12:00")
+    renewal_path = path.rsplit("/", 1)[0] + f"/{renewal['id']}"
+    reviewed = client.post(renewal_path + "/review", headers=admin_headers, json={"version": renewal["version"]})
+    assert reviewed.status_code == 200
+    snapshot = models.PolicyRewriteRevision.query.filter_by(quote_id=renewal["id"], revision_type="review").one().contract_snapshot
+    response = client.post(renewal_path + "/withdraw", headers=admin_headers, json={"version": renewal["version"]})
+    assert response.status_code == 200, response.json
+    assert response.json["data"]["quote"]["status"] == "withdrawn"
+    assert models.PolicyRewriteRevision.query.filter_by(quote_id=renewal["id"], revision_type="review").one().contract_snapshot == snapshot
+    assert models.PolicyRewriteQuote.query.filter_by(id=opening["id"]).one().status == "issued"
+    assert models.PolicyRewriteTransaction.query.filter_by(quote_id=renewal["id"]).count() == 0
+
+
 def test_real_pdf_renewal_uses_renewal_date_and_explicit_rate_override(
     issued_policy, renewal_agreements, admin_headers, clock,
 ):

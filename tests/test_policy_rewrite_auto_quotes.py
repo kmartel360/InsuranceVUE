@@ -368,6 +368,43 @@ def _financial_policy(
     return client, path, quote, account, agreement
 
 
+def test_withdraw_quote_retains_revisions_and_rejects_repeated_or_issued_withdrawal(app, db, make_user, admin_headers):
+    client, path, quote, _, _ = _financial_policy(app, db, make_user, admin_headers, issue=False)
+    reviewed = client.post(path + "/review", json={"version": quote["version"]}, headers=admin_headers)
+    assert reviewed.status_code == 200
+    snapshot = models.PolicyRewriteRevision.query.one().contract_snapshot
+    response = client.post(path + "/withdraw", json={"version": quote["version"]}, headers=admin_headers)
+    assert response.status_code == 200, response.json
+    assert response.json["data"]["quote"]["status"] == "withdrawn"
+    assert models.PolicyRewriteRevision.query.one().contract_snapshot == snapshot
+    assert models.PolicyRewriteTransaction.query.count() == 0
+    assert client.post(path + "/withdraw", json={"version": response.json["data"]["quote"]["version"]}, headers=admin_headers).status_code == 409
+    assert models.PolicyRewriteQuote.query.one().status == "withdrawn"
+
+def test_withdraw_issued_quote_is_rejected(app, db, make_user, admin_headers):
+    client, path, issued, _, _ = _financial_policy(app, db, make_user, admin_headers)
+    response = client.post(path + "/withdraw", json={"version": issued["version"]}, headers=admin_headers)
+    assert response.status_code == 409
+    assert models.PolicyRewriteQuote.query.filter_by(id=issued["id"]).one().status == "issued"
+
+
+def test_withdraw_quote_is_account_scoped_and_rolls_back_on_audit_failure(app, db, make_user, admin_headers, monkeypatch):
+    from app.api import policy_rewrite as api
+    from tests.auth_support import established_session_headers
+    client, path, quote, _, _ = _financial_policy(app, db, make_user, admin_headers, issue=False)
+    outside = established_session_headers(make_user(email="quote-withdraw-outside@example.com"))
+    endpoint = path + "/withdraw"
+    assert client.post(endpoint, json={"version": quote["version"]}, headers=outside).status_code == 404
+    assert client.post(endpoint, json={"version": quote["version"]}).status_code == 401
+    def fail(*args, **kwargs):
+        raise RuntimeError("audit failed")
+    monkeypatch.setattr(api, "create_audit_log", fail)
+    response = client.post(endpoint, json={"version": quote["version"]}, headers=admin_headers)
+    assert response.status_code == 500
+    assert models.PolicyRewriteQuote.query.one().status == "quote"
+    assert models.PolicyRewriteQuote.query.one().version == quote["version"]
+
+
 @pytest.mark.parametrize(("financials", "month", "amounts"), [
     (None, None, (None, None, None, None)),
     ({"statement_month": "2027-01"}, "2027-01", (826.38, 82.64, 206.59, 537.15)),

@@ -334,6 +334,13 @@ class PolicyRewriteAutoIssueSchema(Schema):
     financials = fields.Nested(PolicyRewriteFinancialInputSchema, allow_none=True)
 
 
+class PolicyRewriteAutoQuoteWithdrawSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+
+
 class PolicyRewriteChangeCommandSchema(Schema):
     class Meta:
         unknown = RAISE

@@ -247,6 +247,12 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   Account reactivation reloads records to reflect changes made in other tabs.
   Issue remains an explicit account-tab action; viewing never reviews, issues,
   links Members or writes legacy records.
+- Unissued rewrite quotes and renewal drafts can be withdrawn from **Quotes**.
+  Withdrawal archives the same record as `withdrawn`, retains its reviews and
+  contract snapshots, and keeps it visible in quote history; it does not delete
+  the record or create a transaction. Issued rewrite policies cannot be
+  withdrawn. The account-scoped command requires the loaded aggregate version;
+  conflicts require explicit reload and are never retried automatically.
 - Contract detail defaults to the issued revision (latest review for an unissued
   quote). Transaction History appears only on Policy Information and combines
   recorded opening, change and lifecycle transactions, not review-only snapshots
@@ -1166,6 +1172,7 @@ claims calculator.
 | `PUT` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>` | Update an unissued quote with its version |
 | `POST` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>/review` | Validate and snapshot the current contract version |
 | `POST` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>/issue` | Issue the reviewed quote and create its NBS transaction |
+| `POST` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>/withdraw` | Archive an unissued quote or renewal draft with its version |
 
 ---
 

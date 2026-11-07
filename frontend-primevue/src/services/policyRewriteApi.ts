@@ -575,8 +575,8 @@ export interface PolicyRewriteQuote {
   opening_type?: "NBS" | "RWL";
   renewal_of_id?: number | null;
   insurer_issued_at?: string | null;
-  recorded_status?: "quote" | "issued" | "cancelled";
-  term_state?: "quote" | "expired" | "cancelled" | "future" | "in_force";
+  recorded_status?: "quote" | "issued" | "withdrawn" | "cancelled";
+  term_state?: "quote" | "withdrawn" | "expired" | "cancelled" | "future" | "in_force";
   in_force?: boolean;
   cancellation_effective_at?: string | null;
   financial_summary?: {
@@ -588,7 +588,7 @@ export interface PolicyRewriteQuote {
   id: number;
   version: number;
   client_customer_code: string;
-  status: "quote" | "issued";
+  status: "quote" | "issued" | "withdrawn";
   policy_number: string | null;
   insurance_company_id: number;
   insurance_company_name: string;
@@ -674,7 +674,7 @@ export interface PolicyRewriteRevision {
 export interface PolicyRewriteRevisionDetail {
   quote_id: number;
   version: number;
-  status: "quote" | "issued";
+  status: "quote" | "issued" | "withdrawn";
   issued_at: string | null;
   transaction: PolicyRewriteTransaction | null;
   revisions: PolicyRewriteRevision[];
@@ -1035,6 +1035,13 @@ export const policyRewriteApi = {
       payload,
     );
     return response.data.data;
+  },
+
+  async withdrawAutoQuote(customerCode: string, quoteId: number, version: number): Promise<PolicyRewriteQuote> {
+    const response = await api.post<ApiEnvelope<{ quote: PolicyRewriteQuote }>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/withdraw`, { version },
+    );
+    return response.data.data.quote;
   },
 
   async reviewAutoQuote(customerCode: string, quoteId: number, version: number): Promise<void> {

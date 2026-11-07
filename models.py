@@ -3505,7 +3505,7 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
     __tablename__ = "policy_rewrite_quotes"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('quote', 'issued')",
+            "status IN ('quote', 'issued', 'withdrawn')",
             name="ck_policy_rewrite_quotes_status",
         ),
         CheckConstraint(

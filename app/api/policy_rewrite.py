@@ -38,6 +38,7 @@ from .policy_rewrite_schemas import (
     PolicyRewriteAutoQuoteInputSchema,
     PolicyRewriteAutoQuoteUpdateSchema,
     PolicyRewriteAutoIssueSchema,
+    PolicyRewriteAutoQuoteWithdrawSchema,
     PolicyRewriteFinancialFinalizeSchema,
     RewriteAutoCoverageCatalogueQuerySchema,
     RewriteAutoDriverHistoryQuerySchema,
@@ -461,6 +462,56 @@ def get_policy_rewrite_auto_quote(customer_code, quote_id):
     transactions = models.PolicyRewriteTransaction.query.filter_by(quote_id=quote.id).all()
     transaction = next((row for row in transactions if row.transaction_type in ("NBS", "RWL")), None)
     return jsonify({"success": True, "data": _serialize_quote(quote, transaction, transactions)})
+
+
+@api_bp.route(
+    "/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>/withdraw",
+    methods=["POST"],
+)
+def withdraw_policy_rewrite_auto_quote(customer_code, quote_id):
+    account, user = _account_for_user(customer_code)
+    if not account:
+        return _error("Account not found.", 404)
+    quote = _quote_for_account(customer_code, quote_id, user)
+    if quote is None:
+        return _error("Policy-rewrite quote not found.", 404)
+    data = _load_payload(PolicyRewriteAutoQuoteWithdrawSchema(), request.get_json(silent=True))
+    if isinstance(data, tuple):
+        return _error("Withdraw validation failed.", 422, details=data[1])
+    try:
+        check_version(quote, data["version"])
+        if quote.status != "quote" or quote.issued_at is not None:
+            db.session.rollback()
+            return _error("Only an unissued rewrite quote or renewal draft can be withdrawn.", 409)
+        if models.PolicyRewriteTransaction.query.filter_by(quote_id=quote.id).first() is not None:
+            db.session.rollback()
+            return _error("A rewrite quote with a recorded transaction cannot be withdrawn.", 409)
+        previous_status = quote.status
+        quote.status = "withdrawn"
+        create_audit_log(
+            db, operation="update", entity_type="policy_rewrite_quote", entity_id=quote.id,
+            changes={"previous_version": data["version"], "previous_status": previous_status,
+                     "status": quote.status, "renewal_of_id": quote.renewal_of_id},
+            note="Unissued policy-rewrite Auto quote withdrawn; saved revisions retained.",
+        )
+        db.session.flush()
+        response = jsonify({"success": True, "data": {"quote": _serialize_quote(quote)}})
+        db.session.commit()
+        return response
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except StaleDataError:
+        db.session.rollback()
+        return database_version_conflict()
+    except IntegrityError:
+        db.session.rollback()
+        logger.exception("Policy-rewrite quote withdrawal failed on a database constraint")
+        return _error("The quote could not be withdrawn because of a data conflict.", 409)
+    except Exception:
+        db.session.rollback()
+        logger.exception("Policy-rewrite quote withdrawal failed")
+        return _error("The quote could not be withdrawn. No changes were saved.", 500)
 
 
 @api_bp.route(

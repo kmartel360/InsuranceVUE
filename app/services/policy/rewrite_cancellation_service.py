@@ -43,7 +43,8 @@ def coverage_state(quote, now=None):
             cancellation is None or now < cancellation.effective_at
         ),
         "term_state": (
-            "quote" if quote.status == "quote" else "expired" if now >= expiry
+            "withdrawn" if quote.status == "withdrawn"
+            else "quote" if quote.status == "quote" else "expired" if now >= expiry
             else "cancelled" if cancellation and now >= cancellation.effective_at
             else "future" if now < start else "in_force"
         ),
