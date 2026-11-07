@@ -26,6 +26,12 @@ import { formatCurrency, formatDate } from "@/utils/formatters";
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import RewriteAutoVehicleDetails from "../components/RewriteAutoVehicleDetails.vue";
 import { historyAmount, historyEffectiveDate } from "../services/transactionHistory";
+import {
+  driverIdentity,
+  driverName,
+  driverDetails as savedDriverDetails,
+  driverAssignments as savedDriverAssignments,
+} from "../services/driverPresentation";
 
 const props = defineProps<{
   customerCode: string;
@@ -200,91 +206,11 @@ function name(value: {
     "Name not recorded"
   );
 }
-function driverIdentity(driver: RewriteAutoDriver) {
-  return {
-    first_name: driver.first_name?.trim() || driver.member_snapshot?.first_name || null,
-    last_name: driver.last_name?.trim() || driver.member_snapshot?.last_name || null,
-    date_of_birth: driver.date_of_birth || driver.member_snapshot?.date_of_birth || null,
-  };
-}
-function driverName(driver: RewriteAutoDriver) {
-  const identity = driverIdentity(driver);
-  return [identity.first_name, identity.last_name].filter(Boolean).join(" ") || "-";
-}
-function driverYearsLicensed(driver: RewriteAutoDriver) {
-  if (driver.years_licensed != null) return driver.years_licensed;
-  const start = driver.g2_date;
-  const effective = snapshot.value?.start_date;
-  if (!start || !effective) return null;
-  const validDate = (value: string) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-    const date = new Date(`${value}T00:00:00Z`);
-    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
-  };
-  if (!validDate(start) || !validDate(effective) || effective < start) return null;
-  return (
-    Number(effective.slice(0, 4)) -
-    Number(start.slice(0, 4)) -
-    (effective.slice(5) < start.slice(5) ? 1 : 0)
-  );
-}
 function driverAssignments(driver: RewriteAutoDriver) {
-  const vehicleName = (key: string) => {
-    const vehicle = snapshot.value?.auto_contract.vehicles.find((item) => item.vehicle_key === key);
-    return vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model} (${key})` : key;
-  };
-  return (
-    driver.vehicle_assignments?.map((row) => ({
-      vehicle: vehicleName(row.vehicle_key),
-      role: row.role,
-    })) ??
-    (driver.principal_vehicle_key
-      ? [
-          {
-            vehicle: vehicleName(driver.principal_vehicle_key),
-            role: driver.role,
-          },
-        ]
-      : [])
-  );
+  return savedDriverAssignments(driver, snapshot.value?.auto_contract.vehicles ?? []);
 }
 function driverDetails(driver: RewriteAutoDriver) {
-  return [
-    {
-      title: "Identity",
-      value: {
-        first_name: driverIdentity(driver).first_name,
-        last_name: driverIdentity(driver).last_name,
-        gender: driver.gender,
-        date_of_birth: driverIdentity(driver).date_of_birth,
-        marital_status: driver.marital_status,
-        relationship: driver.relationship,
-        retired: driver.retired,
-        occupation: driver.occupation,
-      },
-    },
-    {
-      title: "Licence Information",
-      value: {
-        licence_number: driver.licence_number,
-        licence_province: driver.licence_province,
-        licence_class: driver.licence_class,
-        years_licensed: driverYearsLicensed(driver),
-        g1_date: driver.g1_date,
-        g2_date: driver.g2_date,
-        g_date: driver.g_date,
-        drivers_training: driver.drivers_training,
-      },
-    },
-    {
-      title: "Insurance Information",
-      value: {
-        continuously_insured_since: driver.continuously_insured_since,
-        current_carrier: driver.current_carrier,
-        current_company_since: driver.current_company_since,
-      },
-    },
-  ];
+  return savedDriverDetails(driver, snapshot.value?.start_date);
 }
 async function viewFinancials() {
   activeTab.value = "financials";

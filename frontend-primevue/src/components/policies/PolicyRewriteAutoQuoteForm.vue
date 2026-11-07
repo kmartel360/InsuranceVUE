@@ -1556,6 +1556,7 @@ watch(
             >Vehicles &amp; Coverages
             <span class="ml-1 text-xs text-surface-400">({{ form.vehicles.length }})</span></Tab
           >
+          <slot name="extra-tabs" />
         </TabList>
         <TabPanels>
           <TabPanel value="policy-information" class="pt-4">
@@ -1764,6 +1765,7 @@ watch(
               />
             </section>
           </TabPanel>
+          <slot name="extra-panels" />
         </TabPanels>
       </Tabs>
     </fieldset>

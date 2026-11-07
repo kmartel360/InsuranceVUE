@@ -6,6 +6,9 @@ import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
 import RadioButton from "primevue/radiobutton";
 import Dialog from "primevue/dialog";
+import Tab from "primevue/tab";
+import RewriteContractDetails from "../components/RewriteContractDetails.vue";
+import DataTable from "primevue/datatable";
 import { defineComponent, type PropType } from "vue";
 import {
   defaultRewritePolicyInformation,
@@ -186,6 +189,14 @@ function detail(changes: PolicyRewriteChange[] = []): PolicyRewriteChanges {
 }
 let wrapper: VueWrapper;
 beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -211,10 +222,6 @@ async function open(changes: PolicyRewriteChange[] = [], newChange = false, chan
     },
   });
   await flushPromises();
-  if (changes.length && !newChange && !changeId) {
-    await wrapper.find("tbody button").trigger("click");
-    await flushPromises();
-  }
   return wrapper;
 }
 function button(label: string) {
@@ -249,7 +256,7 @@ it("routes to rewrite changes and starts an independent draft from saved coverag
   expect(typeof routes.find((route) => route.name === "policy-rewrite-auto-changes")?.props).toBe(
     "function",
   );
-  expect(wrapper.text()).toContain("No changes yet");
+  expect(wrapper.text()).toContain("No change draft selected");
   mocks.start.mockResolvedValue({ version: 6, change: change() });
   await button("Start policy change").trigger("click");
   await flushPromises();
@@ -267,6 +274,8 @@ it("opens the requested saved draft directly in the editor without creating anot
     "Toyota",
   );
   expect(mocks.start).not.toHaveBeenCalled();
+  expect(wrapper.findComponent(FormStub).vm.$slots["extra-tabs"]).toBeDefined();
+  expect(wrapper.findComponent(FormStub).vm.$slots["extra-panels"]).toBeDefined();
 });
 it("rejects a withdrawn or invalid draft link without editing another record", async () => {
   await open([{ ...change(), status: "withdrawn", transactions: [] }], false, "10");
@@ -316,8 +325,9 @@ it("saves review explicitly and shows before/after contract evidence", async () 
   const comparison = wrapper.find('[aria-label="auto contract changes"]');
   expect(comparison.text()).toContain("Honda");
   expect(comparison.text()).toContain("Toyota");
-  expect(comparison.text()).not.toContain("Civic");
-  expect(comparison.text()).not.toContain("2022");
+  expect(comparison.findAll("dt").map((field) => field.text())).not.toContain("Model");
+  expect(comparison.findAll("dt").map((field) => field.text())).not.toContain("Year");
+  expect(comparison.text()).not.toContain("Vehicle key");
   expect(comparison.text()).not.toContain("Coverages");
 });
 
@@ -390,30 +400,107 @@ it("compares structured coverage notes by changed fields and preserves free text
   });
 });
 
-it("uses matching history columns for drafts without inventing financial amounts", async () => {
-  await open([change("draft", null)]);
-  const history = wrapper.find('[aria-label="Policy change history"]');
-  expect(history.findAll("th").map((cell) => cell.text())).toEqual([
-    "Effective Date",
-    "Type",
-    "Premium",
-    "Commission",
-    "Statement Month",
+it("shows saved contract details and a separate Changes tab without a history table", async () => {
+  const draft = change("draft", null);
+  await open([draft]);
+  expect(wrapper.find('[aria-label="Policy change history"]').exists()).toBe(false);
+  expect(wrapper.findAllComponents(Tab).map((tab) => tab.props("value"))).toEqual([
+    "policy-information",
+    "drivers",
+    "vehicles",
+    "changes",
   ]);
-  const cells = history.find("tbody tr").findAll("td");
-  expect(cells[0]!.text()).toBe("Jan 1, 2027 3:30 PM");
-  expect(cells[1]!.text()).toContain("draft");
-  expect(cells.slice(2).map((cell) => cell.text())).toEqual(["-", "-", "-"]);
-  expect(history.text()).not.toContain("Toronto");
+  expect(wrapper.findComponent(RewriteContractDetails).props()).toMatchObject({
+    snapshot: draft.contract_snapshot,
+  });
+  expect(wrapper.text()).toContain("Saved insurer");
+  const comparison = wrapper.find('[aria-label="auto contract changes"]');
+  expect(comparison.isVisible()).toBe(false);
+  await wrapper
+    .findAllComponents(Tab)
+    .find((tab) => tab.props("value") === "changes")!
+    .trigger("click");
+  await flushPromises();
+  expect(comparison.isVisible()).toBe(true);
+  expect(comparison.text()).toContain("2022 Honda Civic");
+  expect(comparison.text()).toContain("2022 Toyota Civic");
+  expect(comparison.text()).not.toContain("Vehicle key");
 });
 
-it("retains recorded zero premium and commission in change history", async () => {
+it("renders the saved driver and vehicle detail panels without internal vehicle keys", async () => {
+  const draft = change();
+  draft.contract_snapshot.auto_contract.drivers = [
+    {
+      member_id: 1,
+      first_name: "Saved",
+      last_name: "Driver",
+      gender: "Female",
+      date_of_birth: "1990-04-03",
+      licence_class: "G",
+      licence_province: "ON",
+      g2_date: "2010-04-03",
+      retired: false,
+      vehicle_assignments: [{ vehicle_key: "one", role: "principal" }],
+      suspensions: [],
+      convictions: [],
+      claims: [],
+      lapses: [],
+    },
+  ];
+  await open([draft]);
+  expect(wrapper.find('[aria-label="Policy change history"]').exists()).toBe(false);
+  await wrapper
+    .findAllComponents(Tab)
+    .find((tab) => tab.props("value") === "drivers")!
+    .trigger("click");
+  await flushPromises();
+  const drivers = wrapper
+    .findAllComponents(DataTable)
+    .find((table) => table.props("dataKey") === "member_id")!;
+  drivers.vm.$emit("update:expandedRows", { "1": true });
+  await flushPromises();
+  expect(wrapper.find('[aria-label="Identity"]').text()).toContain("Saved");
+  expect(wrapper.find('[aria-label="Licence Information"]').text()).toContain("G2 date");
+  expect(wrapper.find('[aria-label="Insurance Information"]').exists()).toBe(true);
+  expect(wrapper.find('[aria-label="Vehicle assignments"]').text()).toContain("2022 Toyota Civic");
+  await wrapper
+    .findAllComponents(Tab)
+    .find((tab) => tab.props("value") === "vehicles")!
+    .trigger("click");
+  await flushPromises();
+  const vehicles = wrapper
+    .findAllComponents(DataTable)
+    .find((table) => table.props("dataKey") === "vehicle_key")!;
+  vehicles.vm.$emit("update:expandedRows", { one: true });
+  await flushPromises();
+  expect(wrapper.find('[aria-label="Vehicle Details"]').text()).toContain("2022 Toyota Civic");
+  expect(wrapper.find('[aria-label="Ownership"]').exists()).toBe(true);
+  expect(wrapper.find('[aria-label="Usage"]').exists()).toBe(true);
+  await wrapper
+    .findAllComponents(Tab)
+    .find((tab) => tab.props("value") === "changes")!
+    .trigger("click");
+  await flushPromises();
+  const comparison = wrapper.find('[aria-label="auto contract changes"]');
+  expect(comparison.text()).not.toContain("Vehicle key");
+  expect(comparison.findAll("dd").map((value) => value.text())).not.toContain("one");
+});
+
+it("keeps financial transactions in their own tab with recorded zero values", async () => {
   const saved = change("issued", 0);
   saved.transactions[0]!.gross_commission = 0;
   saved.transactions[0]!.statement_month = "2027-01";
   await open([saved]);
-  const cells = wrapper.find('[aria-label="Policy change history"]').find("tbody tr").findAll("td");
-  expect(cells.slice(2).map((cell) => cell.text())).toEqual(["$0.00", "$0.00", "2027-01"]);
+  const financials = wrapper.find('[aria-label="Change financial transactions"]');
+  expect(financials.isVisible()).toBe(false);
+  await wrapper
+    .findAllComponents(Tab)
+    .find((tab) => tab.props("value") === "financials")!
+    .trigger("click");
+  await flushPromises();
+  expect(financials.isVisible()).toBe(true);
+  expect(financials.text()).toContain("$0.00");
+  expect(financials.text()).toContain("2027-01");
 });
 
 it.each([

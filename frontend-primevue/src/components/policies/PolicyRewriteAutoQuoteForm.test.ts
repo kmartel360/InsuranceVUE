@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Button from "primevue/button";
 import Tab from "primevue/tab";
+import TabPanel from "primevue/tabpanel";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
 import Tooltip from "primevue/tooltip";
@@ -238,6 +239,7 @@ async function open(
       payload: import("@/services/policyRewriteApi").PolicyRewriteQuoteInput,
     ) => Promise<void>;
   },
+  slots?: Record<string, string>,
 ) {
   wrapper = mount(PolicyRewriteAutoQuoteForm, {
     props: {
@@ -247,7 +249,13 @@ async function open(
       account,
       ...(changeDraft ? { changeDraft } : {}),
     },
-    global: { plugins: [PrimeVue], directives: { tooltip: Tooltip }, stubs: { teleport: true } },
+    ...(slots ? { slots } : {}),
+    global: {
+      plugins: [PrimeVue],
+      components: { Tab, TabPanel },
+      directives: { tooltip: Tooltip },
+      stubs: { teleport: true },
+    },
   });
   await flushPromises();
 }
@@ -328,6 +336,25 @@ it("uses the saved term agreement for change drafts and never calls quote mutati
   expect(mocks.update).not.toHaveBeenCalled();
   expect(mocks.create).not.toHaveBeenCalled();
   expect(wrapper.emitted("saved")).toEqual([[]]);
+});
+it("allows a Changes tab in the change editor without changing draft save behavior", async () => {
+  const save = vi.fn().mockResolvedValue(undefined);
+  await open(
+    existingQuote(),
+    [],
+    { effectiveDate: "2027-01-01", save },
+    {
+      "extra-tabs": '<Tab value="changes">Changes</Tab>',
+      "extra-panels":
+        '<TabPanel value="changes"><p data-test="saved-comparison">Saved changes</p></TabPanel>',
+    },
+  );
+  await tab("changes");
+  expect(wrapper.find('[data-test="saved-comparison"]').isVisible()).toBe(true);
+  await click("Save change draft");
+  expect(save).toHaveBeenCalledOnce();
+  expect(mocks.update).not.toHaveBeenCalled();
+  expect(mocks.create).not.toHaveBeenCalled();
 });
 it("reloads the catalogue for a changed effective date without replacing saved coverage or rates", async () => {
   const save = vi.fn().mockRejectedValue(new Error("The draft is stale. Review current coverage."));

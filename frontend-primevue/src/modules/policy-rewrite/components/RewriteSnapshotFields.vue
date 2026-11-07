@@ -7,8 +7,15 @@ const props = defineProps<{
   context?: "benefits" | "payments" | undefined;
   compact?: boolean | undefined;
   missingValue?: string | undefined;
+  vehicleNames?: Record<string, string> | undefined;
 }>();
-const entries = computed(() => Object.entries(props.value));
+const entries = computed(() =>
+  Object.entries(props.value).map(([key, value]) =>
+    key === "vehicle_key" && props.vehicleNames
+      ? (["vehicle", props.vehicleNames[String(value)] ?? "Vehicle"] as [string, unknown])
+      : ([key, value] as [string, unknown]),
+  ),
+);
 const labels: Record<string, string> = {
   rate: "Commission rate (%)",
   percentage: "Share (%)",
@@ -125,6 +132,7 @@ function display(key: string, value: unknown): string {
           :context="key === 'payments' ? 'payments' : context"
           :compact="compact"
           :missing-value="missingValue"
+          :vehicle-names="vehicleNames"
           class="mt-2"
         />
         <template v-else-if="Array.isArray(value)">
@@ -139,6 +147,7 @@ function display(key: string, value: unknown): string {
                 :context="context"
                 :compact="compact"
                 :missing-value="missingValue"
+                :vehicle-names="vehicleNames"
               />
               <span v-else>{{ display(key, item) }}</span>
             </li>

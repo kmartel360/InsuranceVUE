@@ -581,7 +581,7 @@ describe("Rewrite saved contract detail", () => {
       "$800 / week",
       "Saved claim",
       "Suspensions",
-      "Honda Civic (car-1)",
+      "Honda Civic",
       "Finance pending",
       "unknown, not zero",
     ])
@@ -741,7 +741,7 @@ describe("Rewrite saved contract detail", () => {
       "Not recorded",
     );
     expect(wrapper.find('section[aria-label="Vehicle assignments"]').text()).toContain(
-      "Honda Civic (car-1)",
+      "Honda Civic",
     );
     expect(data).toEqual(original);
   });

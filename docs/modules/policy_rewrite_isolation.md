@@ -82,6 +82,30 @@ review even if neither workflow's application files changed.
 
 ## Impact log
 
+### Contract-detail tabs in the rewrite change workspace
+
+- **Change:** `PolicyRewriteAutoChangesPage.vue` removes its draft/history table
+  and shows saved contract details in Policy Information, Drivers, Vehicles &
+  Coverages and Changes tabs, with Financials for recorded transactions. Exact
+  draft links remain authoritative; direct visits select the latest saved change
+  and new-change entry shows the latest contract without creating a draft.
+  `RewriteContractDetails.vue` uses the existing vehicle renderer and shared
+  `driverPresentation.ts` identity/licence/history/assignment grouping. The
+  editing form accepts optional tab slots for Changes; save/review selects it.
+- **Identifiers:** `RewriteChangeComparison.vue` and an opt-in snapshot-renderer
+  vehicle-name map replace raw keys with readable vehicle labels. Contract-detail
+  driver assignments also omit internal-key suffixes. Stored IDs/snapshots and
+  stable-key difference matching remain unchanged.
+- **Relevant boundary:** rewrite-only presentation; legacy Auto, backend change
+  commands, financial rules, Member APIs and immutable revisions are unchanged.
+  The new read-only panels do not fetch or normalize against live profiles.
+- **Decision:** no legacy port, schema change or persisted-data normalization.
+- **Evidence:** 96 focused detail/change tests plus the real editor Changes-tab
+  test pass; type-check, scoped typed lint and production build pass. Full suite
+  has 465 passing tests and three failures; affected-page tests pass on the focused
+  rerun. Browser preview could not finish loading, so visual acceptance remains
+  unverified.
+
 ### Policy Information-only history and change-draft withdrawal
 
 - **Change:** rewrite contract detail shows Change Drafts above issued-only

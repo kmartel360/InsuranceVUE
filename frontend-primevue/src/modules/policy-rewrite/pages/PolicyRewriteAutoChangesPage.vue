@@ -10,25 +10,25 @@ import Textarea from "primevue/textarea";
 import RadioButton from "primevue/radiobutton";
 import Dialog from "primevue/dialog";
 import Tag from "primevue/tag";
-import DataTable from "primevue/datatable";
-import Column from "primevue/column";
+import Tab from "primevue/tab";
+import TabPanel from "primevue/tabpanel";
 import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
 import { membersApi } from "@/services/membersApi";
 import {
   policyRewriteApi,
   type PolicyRewriteQuote,
   type PolicyRewriteQuoteInput,
-  type PolicyRewriteChange,
   type PolicyRewriteChanges,
   type PolicyRewriteChangeResult,
   type PolicyRewriteChangeTransaction,
   defaultRewritePolicyInformation,
 } from "@/services/policyRewriteApi";
 import PolicyRewriteAutoQuoteForm from "@/components/policies/PolicyRewriteAutoQuoteForm.vue";
-import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
+import RewriteContractDetails from "../components/RewriteContractDetails.vue";
+import RewriteChangeComparison from "../components/RewriteChangeComparison.vue";
 import { useTabStore } from "@/stores/tabs";
 import { formatCurrency } from "@/utils/formatters";
-import { historyAmount, historyEffectiveDate } from "../services/transactionHistory";
+import { historyEffectiveDate } from "../services/transactionHistory";
 import { snapshotChanges } from "../services/snapshotChanges";
 
 const props = defineProps<{
@@ -51,6 +51,7 @@ const editorBusy = ref(false);
 const error = ref("");
 const notice = ref("");
 const editing = ref(false);
+const detailTab = ref("policy-information");
 const effectiveAt = ref("");
 const changePremium = ref<number | null>(null);
 const notes = ref("");
@@ -114,9 +115,6 @@ const reversalOriginal = computed(() =>
   selected.value?.transactions.find((row) => row.id === financialTarget.value?.reversal_of_id),
 );
 const quoteId = computed(() => Number(props.quoteId));
-function changeTransaction(change: PolicyRewriteChange) {
-  return change.transactions.find((transaction) => transaction.transaction_type === "PCH");
-}
 
 function message(cause: unknown) {
   const response = cause as { response?: { data?: { message?: string } } };
@@ -136,13 +134,6 @@ function apply(result: PolicyRewriteChangeResult) {
       .map((row) => (changedVersion ? { ...row, reviewed: false } : row)),
   ];
   selectedId.value = result.change.id;
-}
-function choose(change: PolicyRewriteChange) {
-  if (disabled.value) return;
-  selectedId.value = change.id;
-  editing.value = false;
-  error.value = "";
-  notice.value = "";
 }
 function edit() {
   if (!selected.value) return;
@@ -169,6 +160,8 @@ async function load() {
     quote.value = loadedQuote;
     detail.value = changes;
     if (!changes.changes.some((row) => row.id === selectedId.value)) selectedId.value = null;
+    if (selectedId.value == null && !props.newChange && props.changeId === undefined)
+      selectedId.value = changes.changes[0]?.id ?? null;
     editing.value = false;
     tabs.setTitle(
       router.currentRoute.value.fullPath,
@@ -251,6 +244,7 @@ async function review() {
     );
     notice.value =
       "Review saved. Check the before/after contract and signed premium below before issuing.";
+    detailTab.value = "changes";
   } catch (cause: unknown) {
     error.value = message(cause);
   } finally {
@@ -273,6 +267,7 @@ async function prepareIssue(payload: PolicyRewriteQuoteInput) {
 function draftSaved(action?: "issue") {
   editorBusy.value = false;
   editing.value = false;
+  detailTab.value = "changes";
   if (action === "issue") confirm("issue");
 }
 function confirm(action: "issue" | "reverse") {
@@ -443,75 +438,13 @@ onActivated(() => {
         >Changes are sequential. To enter an earlier change, explicitly reverse later issued changes
         first, latest first. Drafts never alter coverage.</Message
       >
-      <h3 v-if="!newChange" class="m-0 text-base font-semibold text-surface-900">
-        Change Drafts &amp; History
-      </h3>
-      <DataTable
-        v-if="!newChange"
-        :value="detail.changes"
-        data-key="id"
-        size="small"
-        :paginator="detail.changes.length > 10"
-        :rows="10"
-        aria-label="Policy change history"
-        class="border border-surface-200 rounded-md overflow-hidden"
-        :table-style="{ minWidth: '36rem' }"
-      >
-        <template #empty
-          ><span class="text-sm text-surface-700"
-            >No changes yet. Start a draft from the latest issued contract.</span
-          ></template
+      <RewriteContractDetails v-if="!selected" :snapshot="detail.latest_contract">
+        <template #changes
+          ><p class="text-sm text-surface-500">
+            No change draft selected. Start a draft to make changes.
+          </p></template
         >
-        <Column header="Effective Date"
-          ><template #body="{ data }"
-            ><span class="text-sm text-surface-700">{{
-              historyEffectiveDate(data.effective_at)
-            }}</span></template
-          ></Column
-        >
-        <Column header="Type"
-          ><template #body="{ data }"
-            ><button
-              class="text-sm font-semibold text-primary hover:underline"
-              :disabled="disabled || editing"
-              @click="choose(data)"
-            >
-              Policy Change #{{ data.id }}
-            </button>
-            <Tag
-              class="ml-2"
-              :value="data.status"
-              :severity="
-                data.status === 'issued'
-                  ? 'success'
-                  : data.status === 'reversed'
-                    ? 'secondary'
-                    : 'info'
-              "
-            /> </template
-        ></Column>
-        <Column header="Premium"
-          ><template #body="{ data }"
-            ><span class="text-sm font-semibold text-surface-900">{{
-              historyAmount(data.premium)
-            }}</span></template
-          ></Column
-        >
-        <Column header="Commission"
-          ><template #body="{ data }"
-            ><span class="text-sm font-semibold text-primary">{{
-              historyAmount(changeTransaction(data)?.gross_commission)
-            }}</span></template
-          ></Column
-        >
-        <Column header="Statement Month"
-          ><template #body="{ data }"
-            ><span class="text-sm text-surface-700">{{
-              changeTransaction(data)?.statement_month ?? "-"
-            }}</span></template
-          ></Column
-        >
-      </DataTable>
+      </RewriteContractDetails>
       <section
         v-if="selected"
         class="space-y-4 border-t border-surface-200 pt-4"
@@ -611,87 +544,85 @@ onActivated(() => {
                 Edit change draft
               </h3></template
             >
+            <template #extra-tabs><Tab value="changes">Changes</Tab></template>
+            <template #extra-panels
+              ><TabPanel value="changes" class="pt-4"
+                ><RewriteChangeComparison
+                  :differences="differences"
+                  :before="baseSnapshot"
+                  :after="selected.contract_snapshot" /></TabPanel
+            ></template>
           </PolicyRewriteAutoQuoteForm>
         </template>
         <template v-else>
           <p class="text-sm text-surface-700">
-            Effective {{ selected.effective_at.replace("T", " ") }} Toronto · Signed quoted change
+            Effective {{ historyEffectiveDate(selected.effective_at) }} · Signed quoted change
             premium:
             <strong>{{
               selected.premium == null ? "Pending" : formatCurrency(selected.premium)
             }}</strong
             ><span v-if="selected.bound_at">
-              · Bound {{ selected.bound_at.replace("T", " ") }} Toronto</span
+              · Bound {{ historyEffectiveDate(selected.bound_at) }}</span
             >
           </p>
           <p v-if="selected.notes" class="text-sm text-surface-700 whitespace-pre-wrap">
             {{ selected.notes }}
           </p>
-          <div
-            v-for="difference in differences"
-            :key="difference.key"
-            class="space-y-2"
-            :aria-label="`${difference.label} changes`"
-          >
-            <h4 class="m-0 text-sm font-semibold text-surface-900 capitalize">
-              {{ difference.label }}
-            </h4>
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div class="min-w-0 overflow-auto rounded-lg border border-surface-200 p-3">
-                <h5 class="m-0 mb-2 text-sm font-semibold text-surface-700">Before</h5>
-                <RewriteSnapshotFields :value="difference.before" compact missing-value="-" />
-              </div>
-              <div class="min-w-0 overflow-auto rounded-lg border border-surface-200 p-3">
-                <h5 class="m-0 mb-2 text-sm font-semibold text-surface-700">After</h5>
-                <RewriteSnapshotFields :value="difference.after" compact missing-value="-" />
-              </div>
-            </div>
-          </div>
-          <p v-if="!differences.length" class="text-sm text-surface-500">
-            No saved contract differences. Edit and save the draft before review.
-          </p>
-          <section
-            v-if="selected.transactions.length"
-            class="space-y-3"
-            aria-label="Change financial transactions"
-          >
-            <h4 class="m-0 text-sm font-semibold text-surface-900">Financial transactions</h4>
-            <div
-              v-for="transaction in selected.transactions"
-              :key="transaction.id"
-              class="flex flex-wrap items-center gap-3 border-t border-surface-200 pt-3"
-            >
-              <span class="text-sm font-semibold text-surface-900"
-                >{{ transaction.transaction_type === "PCH_REV" ? "Reversal" : "Policy change" }} #{{
-                  transaction.id
-                }}</span
+          <RewriteContractDetails :snapshot="selected.contract_snapshot" :initial-tab="detailTab">
+            <template #changes
+              ><RewriteChangeComparison
+                :differences="differences"
+                :before="baseSnapshot"
+                :after="selected.contract_snapshot"
+            /></template>
+            <template v-if="selected.transactions.length" #financials>
+              <section
+                v-if="selected.transactions.length"
+                class="space-y-3"
+                aria-label="Change financial transactions"
               >
-              <Tag
-                :value="transaction.status === 'confirmed' ? 'Finalized' : 'Pending'"
-                :severity="transaction.status === 'confirmed' ? 'success' : 'warn'"
-              />
-              <span class="text-sm text-surface-700"
-                >Premium
-                {{ transaction.premium == null ? "Pending" : formatCurrency(transaction.premium) }}
-                · Statement {{ transaction.statement_month || "Pending" }}</span
-              >
-              <span v-if="transaction.status === 'confirmed'" class="text-sm text-surface-700"
-                >Gross {{ formatCurrency(transaction.gross_commission) }} · Brokerage
-                {{ formatCurrency(transaction.brokerage_amount) }} · Branch
-                {{ formatCurrency(transaction.branch_amount) }} · Agent
-                {{ formatCurrency(transaction.agent_amount) }}</span
-              >
-              <Button
-                v-else
-                label="Finalize financials"
-                icon="pi pi-calculator"
-                severity="secondary"
-                size="small"
-                :disabled="disabled"
-                @click="openFinancials(transaction)"
-              />
-            </div>
-          </section>
+                <h4 class="m-0 text-sm font-semibold text-surface-900">Financial transactions</h4>
+                <div
+                  v-for="transaction in selected.transactions"
+                  :key="transaction.id"
+                  class="flex flex-wrap items-center gap-3 border-t border-surface-200 pt-3"
+                >
+                  <span class="text-sm font-semibold text-surface-900"
+                    >{{
+                      transaction.transaction_type === "PCH_REV" ? "Reversal" : "Policy change"
+                    }}
+                    #{{ transaction.id }}</span
+                  >
+                  <Tag
+                    :value="transaction.status === 'confirmed' ? 'Finalized' : 'Pending'"
+                    :severity="transaction.status === 'confirmed' ? 'success' : 'warn'"
+                  />
+                  <span class="text-sm text-surface-700"
+                    >Premium
+                    {{
+                      transaction.premium == null ? "Pending" : formatCurrency(transaction.premium)
+                    }}
+                    · Statement {{ transaction.statement_month || "Pending" }}</span
+                  >
+                  <span v-if="transaction.status === 'confirmed'" class="text-sm text-surface-700"
+                    >Gross {{ formatCurrency(transaction.gross_commission) }} · Brokerage
+                    {{ formatCurrency(transaction.brokerage_amount) }} · Branch
+                    {{ formatCurrency(transaction.branch_amount) }} · Agent
+                    {{ formatCurrency(transaction.agent_amount) }}</span
+                  >
+                  <Button
+                    v-else
+                    label="Finalize financials"
+                    icon="pi pi-calculator"
+                    severity="secondary"
+                    size="small"
+                    :disabled="disabled"
+                    @click="openFinancials(transaction)"
+                  />
+                </div>
+              </section>
+            </template>
+          </RewriteContractDetails>
         </template>
       </section>
     </template>
