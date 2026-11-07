@@ -228,7 +228,7 @@ async function saveDraft(payload: PolicyRewriteQuoteInput) {
   );
 }
 async function review() {
-  if (!detail.value || !selected.value || disabled.value) return;
+  if (!detail.value || !selected.value || disabled.value) return false;
   busy.value = true;
   error.value = "";
   notice.value = "";
@@ -242,14 +242,18 @@ async function review() {
         { version: detail.value.version },
       ),
     );
-    notice.value =
-      "Review saved. Check the before/after contract and signed premium below before issuing.";
+    notice.value = "The saved change is ready to issue.";
     detailTab.value = "changes";
+    return true;
   } catch (cause: unknown) {
     error.value = message(cause);
+    return false;
   } finally {
     busy.value = false;
   }
+}
+async function issueSavedChange() {
+  if (await review()) confirm("issue");
 }
 async function prepareIssue(payload: PolicyRewriteQuoteInput) {
   await saveDraft(payload);
@@ -385,7 +389,7 @@ onActivated(() => {
             {{ newChange ? "Policy Change" : "Policy changes" }}
           </h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
-            Draft → review → issue · All effective and binding times are America/Toronto.
+            Draft → issue · All effective and binding times are America/Toronto.
           </p>
         </div>
       </div>
@@ -465,18 +469,10 @@ onActivated(() => {
             />
             <Button
               v-if="selected.status === 'draft'"
-              label="Review saved change"
-              icon="pi pi-eye"
-              severity="secondary"
-              :disabled="disabled || !currentSource"
-              @click="review"
-            />
-            <Button
-              v-if="selected.status === 'draft'"
-              label="Issue reviewed change"
+              label="Issue Change"
               icon="pi pi-check"
-              :disabled="disabled || !selected.reviewed || !currentSource"
-              @click="confirm('issue')"
+              :disabled="disabled || !currentSource"
+              @click="issueSavedChange"
             />
             <Button
               v-if="selected.status === 'issued' && selected.id === detail.latest_change_id"
@@ -629,7 +625,7 @@ onActivated(() => {
     <Dialog
       :visible="!!confirmation"
       :header="
-        confirmation === 'reverse' ? 'Reverse this policy change?' : 'Issue reviewed policy change?'
+        confirmation === 'reverse' ? 'Reverse this policy change?' : 'Issue policy change?'
       "
       modal
       :closable="!busy"

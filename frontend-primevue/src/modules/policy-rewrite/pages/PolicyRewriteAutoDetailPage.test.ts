@@ -995,7 +995,7 @@ describe("Rewrite saved contract detail", () => {
   it("provides an explicit empty review state and back navigation", async () => {
     mocks.get.mockResolvedValue({ ...fixture(), status: "quote", revisions: [] });
     await open();
-    expect(wrapper.text()).toContain("No saved review yet");
+    expect(wrapper.text()).toContain("No saved contract snapshot yet");
     await wrapper.findComponent(Button).trigger("click");
     expect(mocks.push).toHaveBeenCalledWith("/accounts/123456?tab=quotes");
   });

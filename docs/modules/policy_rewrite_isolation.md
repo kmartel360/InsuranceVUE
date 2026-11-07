@@ -82,6 +82,32 @@ review even if neither workflow's application files changed.
 
 ## Impact log
 
+### Save-to-issue UX and personal Auto calendar terms
+
+- **Change:** account Quotes no longer offers a manual Review action. The rewrite
+  issue dialog prepares a missing current snapshot automatically after checking
+  the loaded version. Saved changes and renewals similarly prepare their current
+  snapshot on Issue; review acknowledgement buttons/checkboxes are removed.
+  Financial pending/finalized choices, known-premium and concurrency safeguards
+  remain explicit. Backend immutable review/issue contracts remain unchanged.
+- **Term rules:** personal Auto renewal UI chooses 6 or 12 calendar months and
+  derives expiry from the contiguous renewal start. Backend rewrite create,
+  update, issue and renewal creation reject other personal Auto lengths. Existing
+  LOB business segment/coverage classification and commercial-vehicle flags
+  preserve Home/commercial exceptions. No schema migration or issued-data rewrite.
+- **Renewal dates:** actual insurer issuance remains recorded and cannot be in
+  the future. It selects the dated RWL insurer agreement; internal branch/agent
+  agreements use renewal start, and financial statement month remains separate.
+- **Decision:** rewrite-focused UX/rule update; no legacy/Home/commercial
+  lifecycle port. Existing audit, locking and saved agreement/snapshot behavior
+  is retained.
+- **Evidence:** 141 quote/renewal backend tests pass on guarded disposable
+  PostgreSQL, including personal Auto month-end/leap-year lengths, exception
+  classifications and actual-insurer-date RWL rates. Focused frontend issuance
+  tests, type-check, scoped typed lint and production build pass. Full frontend
+  suite has 472 passing tests and two PDF-import failures outside the issuance/
+  renewal changes; these were not repaired as part of this rule change.
+
 ### Contract-detail tabs in the rewrite change workspace
 
 - **Change:** `PolicyRewriteAutoChangesPage.vue` removes its draft/history table

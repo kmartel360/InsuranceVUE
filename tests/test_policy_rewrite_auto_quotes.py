@@ -34,6 +34,35 @@ def test_rewrite_schemas_do_not_inherit_legacy_driver_validation():
         })
 
 
+@pytest.mark.parametrize("start,end,allowed", [
+    ("2026-01-01", "2026-07-01", True),
+    ("2026-01-01", "2027-01-01", True),
+    ("2026-08-31", "2027-02-28", True),
+    ("2024-02-29", "2025-02-28", True),
+    ("2026-01-01", "2026-12-01", False),
+    ("2026-01-01", "2026-02-01", False),
+])
+def test_personal_auto_requires_six_or_twelve_calendar_months(app, db, start, end, allowed):
+    from app.services.policy.rewrite_auto_quote_service import validate_personal_auto_term, PolicyRewriteQuoteError
+    line = models.LineOfBusiness(name="Personal Auto term test", coverage_type="auto", business_segment="personal")
+    db.session.add(line)
+    db.session.flush()
+    if allowed:
+        validate_personal_auto_term(line.id, date.fromisoformat(start), date.fromisoformat(end), {"vehicles": []})
+    else:
+        with pytest.raises(PolicyRewriteQuoteError, match="6 months or 1 year"):
+            validate_personal_auto_term(line.id, date.fromisoformat(start), date.fromisoformat(end), {"vehicles": []})
+
+
+@pytest.mark.parametrize("coverage,segment,commercial_vehicle", [("home", "personal", False), ("auto", "commercial", False), ("commercial", "commercial", False), ("auto", "personal", True)])
+def test_auto_term_restriction_does_not_apply_to_home_or_commercial(app, db, coverage, segment, commercial_vehicle):
+    from app.services.policy.rewrite_auto_quote_service import validate_personal_auto_term
+    line = models.LineOfBusiness(name="Auto term exception", coverage_type=coverage, business_segment=segment)
+    db.session.add(line)
+    db.session.flush()
+    validate_personal_auto_term(line.id, date(2026, 1, 1), date(2026, 10, 1), {"vehicles": [{"is_commercial": commercial_vehicle}]})
+
+
 @pytest.mark.parametrize(("lease_endorsement", "included"), [
     ("", False),
     ("#5A Rent or Lease Inc. 0", True),

@@ -206,6 +206,7 @@ beforeEach(() => {
   mocks.members.mockResolvedValue([]);
   mocks.quote.mockResolvedValue(quote());
   mocks.list.mockResolvedValue(detail());
+  mocks.command.mockResolvedValue({ version: 5, change: { ...change(), reviewed: true } });
 });
 afterEach(() => {
   wrapper?.unmount();
@@ -230,12 +231,22 @@ function button(label: string) {
 function dialog() {
   return wrapper.findAllComponents(Dialog).find((row) => row.props().visible)!;
 }
+async function openEditor() {
+  expect(button("Edit draft").attributes("disabled")).toBeUndefined();
+  button("Edit draft").vm.$emit("click");
+  await flushPromises();
+  await vi.waitFor(() => expect(wrapper.findComponent(FormStub).exists()).toBe(true));
+}
 async function readyToIssue(premium: number | null = 0) {
   const draft = change("draft", premium);
   draft.reviewed = true;
+  mocks.command.mockResolvedValue({ version: 5, change: draft });
   await open([draft]);
-  await button("Issue reviewed change").trigger("click");
+  expect(button("Issue Change").attributes("disabled")).toBeUndefined();
+  button("Issue Change").vm.$emit("click");
   await flushPromises();
+  await vi.waitFor(() => expect(dialog()).toBeDefined());
+  mocks.command.mockClear();
   return draft;
 }
 
@@ -286,7 +297,7 @@ it("rejects a withdrawn or invalid draft link without editing another record", a
 it("saves only editable contract fields and change metadata through the change command", async () => {
   const draft = change();
   await open([draft]);
-  await button("Edit draft").trigger("click");
+  await openEditor();
   await flushPromises();
   mocks.update.mockResolvedValue({ version: 6, change: draft });
   const editor = wrapper.findComponent(FormStub);
@@ -314,14 +325,14 @@ it("saves only editable contract fields and change metadata through the change c
 it("saves review explicitly and shows before/after contract evidence", async () => {
   const draft = change();
   await open([draft]);
-  expect(button("Issue reviewed change").attributes("disabled")).toBeDefined();
+  expect(button("Issue Change").attributes("disabled")).toBeUndefined();
   expect(wrapper.text()).toContain("Honda");
   expect(wrapper.text()).toContain("Toyota");
   mocks.command.mockResolvedValue({ version: 5, change: { ...draft, reviewed: true } });
-  await button("Review saved change").trigger("click");
+  await button("Issue Change").trigger("click");
   await flushPromises();
   expect(mocks.command).toHaveBeenCalledExactlyOnceWith("123456", 9, 10, "review", { version: 5 });
-  expect(button("Issue reviewed change").attributes("disabled")).toBeUndefined();
+  expect(dialog().props("visible")).toBe(true);
   const comparison = wrapper.find('[aria-label="auto contract changes"]');
   expect(comparison.text()).toContain("Honda");
   expect(comparison.text()).toContain("Toyota");
@@ -515,7 +526,7 @@ it.each([
 it("prepares the editor change for issue with the saved version and opens confirmation without issuing", async () => {
   const draft = change();
   await open([draft]);
-  await button("Edit draft").trigger("click");
+  await openEditor();
   const editor = wrapper.findComponent(FormStub);
   const payload: PolicyRewriteQuoteInput = {
     insurance_company_id: 1,
@@ -559,7 +570,7 @@ it.each(["save", "review"] as const)(
   async (stage) => {
     const draft = change();
     await open([draft]);
-    await button("Edit draft").trigger("click");
+    await openEditor();
     const editor = wrapper.findComponent(FormStub);
     const payload: PolicyRewriteQuoteInput = {
       insurance_company_id: 1,
@@ -639,8 +650,7 @@ it("blocks a stale draft but keeps its contract available for reference", async 
   await open([draft, source]);
   expect(wrapper.text()).toContain("based on superseded coverage");
   expect(button("Edit draft").attributes("disabled")).toBeDefined();
-  expect(button("Review saved change").attributes("disabled")).toBeDefined();
-  expect(button("Issue reviewed change").attributes("disabled")).toBeDefined();
+  expect(button("Issue Change").attributes("disabled")).toBeDefined();
   expect(wrapper.text()).toContain("Toyota");
 });
 it("reverses coverage only after explicit confirmation and keeps unknown financials pending", async () => {

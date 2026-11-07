@@ -1342,7 +1342,7 @@ async function persistQuote() {
       detail: props.changeDraft
         ? saveAction.value === "issue"
           ? "Confirm the reviewed change before issuing coverage."
-          : "Coverage remains unchanged until this draft is reviewed and issued."
+          : "Coverage remains unchanged until this draft is issued."
         : "The Auto quote is saved in the policy-rewrite workflow.",
       life: 3500,
     });

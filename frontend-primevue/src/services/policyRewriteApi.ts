@@ -594,6 +594,7 @@ export interface PolicyRewriteQuote {
   insurance_company_name: string;
   line_of_business_id: number;
   line_of_business_name: string;
+  line_of_business_segment?: "personal" | "commercial" | null;
   commission_agreement_id: number;
   brokerage_branch_agreement_id: number;
   user_commission_agreement_id: number;

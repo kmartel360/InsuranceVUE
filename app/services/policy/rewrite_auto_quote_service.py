@@ -1,6 +1,7 @@
 """Business rules for isolated Auto quotes in the policy-rewrite workflow."""
 
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from calendar import monthrange
 
 import models
 from app.extensions import db
@@ -15,6 +16,28 @@ class PolicyRewriteQuoteError(Exception):
     def __init__(self, message, status_code=422):
         super().__init__(message)
         self.status_code = status_code
+
+
+def validate_personal_auto_term(line_id, start_date, expiry_date, auto_contract):
+    line = db.session.get(models.LineOfBusiness, line_id)
+    if line is None or line.business_segment == "commercial" or line.coverage_type in ("home", "commercial"):
+        return
+    if any(word in line.name.lower() for word in ("commercial", "fleet", "garage", "home")):
+        return
+    if line.coverage_type != "auto" and "auto" not in line.name.lower():
+        return
+    if any(vehicle.get("is_commercial") for vehicle in (auto_contract or {}).get("vehicles", [])):
+        return
+    valid_expiries = []
+    for months in (6, 12):
+        month_index = start_date.month - 1 + months
+        year = start_date.year + month_index // 12
+        month = month_index % 12 + 1
+        if year > 9999:
+            continue
+        valid_expiries.append(start_date.replace(year=year, month=month, day=min(start_date.day, monthrange(year, month)[1])))
+    if expiry_date not in valid_expiries:
+        raise PolicyRewriteQuoteError("Personal Auto terms must be exactly 6 months or 1 year.")
 
 
 def _active_on(agreement, effective_date):

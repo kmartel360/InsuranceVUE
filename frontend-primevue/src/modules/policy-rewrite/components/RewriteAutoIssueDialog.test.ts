@@ -10,9 +10,13 @@ import type {
   RewriteContractSnapshot,
 } from "@/services/policyRewriteApi";
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), issue: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), issue: vi.fn(), review: vi.fn() }));
 vi.mock("@/services/policyRewriteApi", () => ({
-  policyRewriteApi: { getAutoRevisions: mocks.get, issueAutoQuote: mocks.issue },
+  policyRewriteApi: {
+    getAutoRevisions: mocks.get,
+    issueAutoQuote: mocks.issue,
+    reviewAutoQuote: mocks.review,
+  },
 }));
 const quote: PolicyRewriteQuote = {
   id: 9,
@@ -93,6 +97,7 @@ beforeEach(() => {
     removeEventListener: vi.fn(),
   }));
   mocks.get.mockResolvedValue(detail());
+  mocks.review.mockResolvedValue(undefined);
   mocks.issue.mockResolvedValue({ ...quote, status: "issued", version: 5 });
 });
 afterEach(() => {
@@ -118,6 +123,15 @@ async function submit() {
   await flushPromises();
 }
 describe("rewrite issue confirmation", () => {
+  it("prepares a saved unreviewed quote automatically without a user review action", async () => {
+    mocks.get.mockResolvedValueOnce({ ...detail(), revisions: [] }).mockResolvedValueOnce(detail());
+    await open();
+    expect(mocks.review).toHaveBeenCalledExactlyOnceWith("123456", 9, 4);
+    expect(wrapper.text()).toContain("RW-AUTO-9");
+    await choose("pending");
+    await submit();
+    expect(mocks.issue).toHaveBeenCalledExactlyOnceWith("123456", 9, 4, null);
+  });
   it("loads the current reviewed snapshot and requires an explicit financial choice without issuing", async () => {
     await open();
     expect(mocks.get).toHaveBeenCalledWith("123456", 9);

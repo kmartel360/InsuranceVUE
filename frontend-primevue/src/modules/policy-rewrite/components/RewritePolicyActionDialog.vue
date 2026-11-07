@@ -23,6 +23,7 @@ import {
 } from "../services/policyPresentation";
 import { formatCurrency, formatDate } from "@/utils/formatters";
 import RewriteSnapshotFields from "./RewriteSnapshotFields.vue";
+import { autoTermEnd, personalAutoTerm } from "../services/autoTerms";
 
 const props = defineProps<{
   policy: PolicyRewriteQuote;
@@ -42,6 +43,13 @@ const effectiveAt = ref(
 );
 const insurerIssuedAt = ref("");
 const expiry = ref("");
+const restrictedTerm = computed(() => personalAutoTerm(props.policy));
+const termMonths = ref<6 | 12>(
+  autoTermEnd(props.policy.start_date, 6) === props.policy.expiry_date ? 6 : 12,
+);
+const renewalExpiry = computed(() =>
+  restrictedTerm.value ? autoTermEnd(props.policy.expiry_date, termMonths.value) : expiry.value,
+);
 const premium = ref<number | null>(null);
 const reason = ref("");
 const finance = ref<"pending" | "confirmed" | null>(null);
@@ -53,8 +61,6 @@ const options = ref<RewriteRenewalOptions | null>(null);
 const optionsDate = ref("");
 const agreementId = ref<number | null>(null);
 const renewal = ref<PolicyRewriteQuote | null>(null);
-const reviewed = ref(false);
-const coverageConfirmed = ref(false);
 const conflict = ref(false);
 const activeCancellation = computed(() =>
   history.value?.cancellations.find((row) => !row.restored_at),
@@ -202,23 +208,12 @@ async function prepareRenewal() {
       version: props.policy.version,
       insurer_issued_at: optionsDate.value,
       commission_agreement_id: agreementId.value!,
-      expiry_date: expiry.value,
+      expiry_date: renewalExpiry.value,
       premium: premium.value!,
     });
     renewal.value = result.renewal;
-    success.value =
-      "Renewal draft saved. The expiring term is unchanged. Review copied coverage before issuing.";
+    success.value = "Renewal draft saved. The expiring term is unchanged until issuance.";
     emit("saved");
-  });
-}
-async function reviewRenewal() {
-  await run(async () => {
-    await policyRewriteApi.reviewAutoQuote(
-      props.customerCode,
-      renewal.value!.id,
-      renewal.value!.version,
-    );
-    reviewed.value = true;
   });
 }
 async function submit() {
@@ -226,7 +221,12 @@ async function submit() {
   await run(async () => {
     const financials = finance.value === "confirmed" ? { statement_month: month.value } : null;
     if (props.action === "renew") {
-      if (!renewal.value || !reviewed.value || !validFinance.value) return;
+      if (!renewal.value || !validFinance.value) return;
+      await policyRewriteApi.reviewAutoQuote(
+        props.customerCode,
+        renewal.value.id,
+        renewal.value.version,
+      );
       await policyRewriteApi.issueAutoQuote(
         props.customerCode,
         renewal.value.id,
@@ -320,7 +320,7 @@ async function submit() {
         <label
           class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
           for="renew-issued"
-          >Actual insurer issuance (Toronto)</label
+          >Insurer renewal issued at</label
         >
         <InputText
           id="renew-issued"
@@ -367,11 +367,32 @@ async function submit() {
           </details>
         </template>
         <label
+          v-if="restrictedTerm"
+          for="renew-term"
+          class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Auto term</label
+        >
+        <Select
+          v-if="restrictedTerm"
+          input-id="renew-term"
+          v-model="termMonths"
+          :options="[
+            { label: '6 months', value: 6 },
+            { label: '1 year', value: 12 },
+          ]"
+          option-label="label"
+          option-value="value"
+          class="w-full"
+          :disabled="busy"
+        />
+        <label
+          v-if="!restrictedTerm"
           for="renew-expiry"
           class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
-          >New expiry (explicit choice)</label
+          >Term end date</label
         >
         <InputText
+          v-if="!restrictedTerm"
           id="renew-expiry"
           v-model="expiry"
           type="date"
@@ -401,7 +422,7 @@ async function submit() {
           {{ formatCurrency(renewal.premium) }}
         </p>
         <details class="text-sm text-surface-700" open>
-          <summary>Review copied insureds, vehicles, coverages and drivers</summary>
+          <summary>Renewal contract details</summary>
           <RewriteSnapshotFields
             :value="{
               named_insureds: renewal.named_insureds,
@@ -412,24 +433,6 @@ async function submit() {
             compact
           />
         </details>
-        <label v-if="!reviewed" class="flex items-center gap-2 text-sm text-surface-700"
-          ><Checkbox
-            v-model="coverageConfirmed"
-            binary
-            :disabled="busy"
-            input-id="renewal-coverage"
-          />I checked this copied coverage against the insurer's renewal evidence.</label
-        >
-        <Button
-          v-if="!reviewed"
-          label="Review renewal"
-          icon="pi pi-check"
-          :disabled="busy || conflict || !coverageConfirmed"
-          @click="reviewRenewal"
-        />
-        <Message v-else severity="info" :closable="false"
-          >Reviewed. Issue only after checking the insurer's renewal evidence.</Message
-        >
       </template>
       <template v-else-if="action === 'cancel' || action === 'renewal-cancel'">
         <template v-if="action === 'cancel'">
@@ -642,7 +645,7 @@ async function submit() {
           !options ||
           optionsDate !== insurerIssuedAt ||
           !agreementId ||
-          !expiry ||
+          !renewalExpiry ||
           premium === null
         "
         @click="prepareRenewal"
@@ -667,7 +670,7 @@ async function submit() {
             ? !history || !sourceReady || premium === null || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
             : !validFinance ||
               (action === 'renew'
-                ? !reviewed
+                ? !renewal
                 : action === 'restore'
                   ? !activeCancellation
                   : !impact || !impactConfirmed))

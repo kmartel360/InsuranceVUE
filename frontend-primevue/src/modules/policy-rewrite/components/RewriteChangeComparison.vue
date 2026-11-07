@@ -57,7 +57,7 @@ function vehicleNames(snapshot: RewriteContractSnapshot | undefined) {
       </div>
     </section>
     <p v-if="!differences.length" class="m-0 text-sm text-surface-500">
-      No saved contract differences. Edit and save the draft before review.
+      No saved contract differences. Edit and save the draft before issuing.
     </p>
   </div>
 </template>

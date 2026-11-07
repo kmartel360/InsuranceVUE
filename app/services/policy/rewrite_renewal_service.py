@@ -8,7 +8,7 @@ from app.extensions import db
 from app.utils.optimistic_locking import increment_version
 from . import rewrite_change_service as changes
 from .rewrite_cancellation_service import active_cancellation
-from .rewrite_auto_quote_service import PolicyRewriteQuoteError, resolve_commission_basis
+from .rewrite_auto_quote_service import PolicyRewriteQuoteError, resolve_commission_basis, validate_personal_auto_term
 
 
 def source_contract(predecessor):
@@ -61,6 +61,7 @@ def create(predecessor, account, data, user):
         raise PolicyRewriteQuoteError("Actual insurer issuance cannot be in the future.")
     if data["expiry_date"] <= predecessor.expiry_date:
         raise PolicyRewriteQuoteError("Renewal expiry must be after its contiguous start.")
+    validate_personal_auto_term(predecessor.line_of_business_id, predecessor.expiry_date, data["expiry_date"], source_contract(predecessor)["auto_contract"])
     basis, company, brokerage, agent = resolve_commission_basis(
         account, predecessor.insurance_company_id, predecessor.line_of_business_id,
         data["commission_agreement_id"], predecessor.expiry_date,

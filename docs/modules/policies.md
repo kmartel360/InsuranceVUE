@@ -401,7 +401,9 @@ opening premium are locked; these are not midterm change fields.
   annualized/replacement opening premium. Additional premiums, refunds, $0 and
   unknown (`null`) are distinct. Item-level quoted premiums are not summed into
   the financial transaction.
-- Save, then explicitly **Review saved change**. The before/after display uses
+- Save, then **Issue Change**. The current saved change is validated and its
+  immutable review snapshot is prepared automatically; there is no separate user
+  Review button or acknowledgement. The before/after display uses
   saved contracts, not defaults or live data. It shows only changed nested fields
   and items, not every value in a changed section. Vehicles, drivers, coverages
   and other keyed lists are matched by saved identifiers; unchanged entries are
@@ -412,7 +414,7 @@ opening premium are locked; these are not midterm change fields.
   Review creates an immutable
   `change_review` revision for this draft and aggregate policy version.
   A financial-only edit/no contract difference cannot be issued as a PCH.
-  The editor also offers **Issue Change** beside **Save change draft**. Issue
+  The editor offers **Issue Change** beside **Save change draft**. Issue
   Change validates the current edits, saves the draft, reviews that saved version
   and opens the existing issue confirmation without reopening the editor. Save
   or review failures keep the editor open; issuance is not attempted. Closing the
@@ -608,7 +610,11 @@ scenarios. Until executed, each item remains unverified even if API tests pass.
 Each renewal is a new `PolicyRewriteQuote` term linked by `renewal_of_id` to its
 issued predecessor, not an edit to the old term. The chain retains the same
 insurer, policy number, account and Auto LOB. Start is exactly predecessor expiry
-at Toronto 00:01; the operator explicitly confirms the new expiry. A changed
+at Toronto 00:01. Personal Auto renewals choose a 6-month or 1-year term, and the
+end date is calculated by calendar months (clamped for month ends/leap years),
+not entered as New Expiry. Home/commercial term rules are not restricted by this
+rule. Personal Auto create/update/issue requests also reject other term lengths.
+A changed
 insurer/number or actual coverage gap is not handled as a normal renewal.
 
 Renewal preparation accepts the actual insurer issuance minute, a known
@@ -640,6 +646,8 @@ nonnegative premium (including zero), and an explicit RWL insurer agreement:
   An issuance-date correction requires preparing a fresh draft.
 - Review/issue retain identical immutable snapshots with `_renewal` issuance/
   predecessor metadata. Issue writes one opening **RWL**, not NBS, transaction.
+  The UI prepares that snapshot automatically when Issue Renewal is selected;
+  users do not click Review Renewal or acknowledge a review checkbox.
   Its financial choice can be pending or confirmed now. Later confirmation
   retains the insurer premium and saved RWL basis. Existing change/cancellation
   commands service that term only.

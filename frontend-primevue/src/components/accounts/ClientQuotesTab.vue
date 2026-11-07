@@ -13,7 +13,7 @@ import { useTabStore } from "@/stores/tabs";
 import { formatDate, formatCurrency } from "@/utils/formatters";
 import { autoApi } from "@/services/autoPolicyApi";
 import { homeApi } from "@/services/homePolicyApi";
-import { policyRewriteApi, type PolicyRewriteQuote } from "@/services/policyRewriteApi";
+import type { PolicyRewriteQuote } from "@/services/policyRewriteApi";
 
 const props = defineProps<{
   quotes: Policy[];
@@ -89,30 +89,6 @@ function openRewriteDetail(quote: PolicyRewriteQuote) {
   });
 }
 
-async function reviewRewriteQuote(quote: PolicyRewriteQuote) {
-  rewriteActionId.value = quote.id;
-  try {
-    await policyRewriteApi.reviewAutoQuote(props.customerCode, quote.id, quote.version);
-    toast.add({
-      severity: "success",
-      summary: "Review saved",
-      detail: "The current Auto contract revision is ready to issue.",
-      life: 3500,
-    });
-    emit("reload");
-    await openRewriteDetail(quote);
-  } catch (error: unknown) {
-    const response = error as { response?: { data?: { message?: string } } };
-    toast.add({
-      severity: "error",
-      summary: "Review failed",
-      detail: response.response?.data?.message ?? "Could not review this Auto quote.",
-      life: 5000,
-    });
-  } finally {
-    rewriteActionId.value = null;
-  }
-}
 
 function issueRewriteQuote(quote: PolicyRewriteQuote) {
   issuingRewriteQuote.value = quote;
@@ -465,16 +441,6 @@ async function onDeleteQuote() {
                   size="small"
                   :disabled="rewriteActionId === quote.id"
                   @click="openEditRewriteQuote(quote)"
-                />
-                <Button
-                  icon="pi pi-list-check"
-                  aria-label="Review rewrite quote"
-                  v-tooltip.top="'Review current contract revision'"
-                  text
-                  rounded
-                  size="small"
-                  :loading="rewriteActionId === quote.id"
-                  @click="reviewRewriteQuote(quote)"
                 />
                 <Button
                   icon="pi pi-check-circle"

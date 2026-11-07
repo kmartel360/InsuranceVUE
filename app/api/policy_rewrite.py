@@ -156,6 +156,7 @@ def _serialize_transaction(transaction):
 
 def _serialize_quote(quote, transaction=None, transactions=None):
     from app.services.policy import rewrite_cancellation_service as cancellations
+    line = db.session.get(models.LineOfBusiness, quote.line_of_business_id)
 
     return {
         "id": quote.id,
@@ -174,6 +175,7 @@ def _serialize_quote(quote, transaction=None, transactions=None):
         "insurance_company_name": quote.commission_basis["company"]["name"],
         "line_of_business_id": quote.line_of_business_id,
         "line_of_business_name": quote.commission_basis["line_of_business"]["name"],
+        "line_of_business_segment": line.business_segment if line else None,
         "commission_agreement_id": quote.commission_agreement_id,
         "brokerage_branch_agreement_id": quote.brokerage_branch_agreement_id,
         "user_commission_agreement_id": quote.user_commission_agreement_id,
@@ -225,6 +227,8 @@ def _load_payload(schema, payload):
 
 
 def _prepare_quote_data(account, data, user_id, *, renewal=None):
+    from app.services.policy.rewrite_auto_quote_service import validate_personal_auto_term
+    validate_personal_auto_term(data["line_of_business_id"], data["start_date"], data["expiry_date"], data["auto_contract"])
     company = models.InsuranceCompany.query.filter_by(
         id=data["insurance_company_id"]
     ).one_or_none()
@@ -703,6 +707,8 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
         if quote.status != "quote":
             db.session.rollback()
             return _error("This quote has already been issued.", 409)
+        from app.services.policy.rewrite_auto_quote_service import validate_personal_auto_term
+        validate_personal_auto_term(quote.line_of_business_id, quote.start_date, quote.expiry_date, quote.auto_contract)
         if quote.renewal_of_id:
             from app.services.policy.rewrite_renewal_service import validate_draft
             validate_draft(quote, account)

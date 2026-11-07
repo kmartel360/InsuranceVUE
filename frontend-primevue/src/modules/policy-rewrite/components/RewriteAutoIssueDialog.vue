@@ -55,20 +55,33 @@ watch(
     blocked.value = false;
     loading.value = true;
     try {
-      const detail = await policyRewriteApi.getAutoRevisions(customerCode, quoteId);
+      let detail = await policyRewriteApi.getAutoRevisions(customerCode, quoteId);
       if (!active) return;
       if (detail.status !== "quote" || detail.version !== version) {
         blocked.value = true;
-        error.value =
-          "This quote changed or was already issued. Reload the quotes and review before issuing.";
+        error.value = "This quote changed or was already issued. Reload the quotes before issuing.";
         return;
       }
-      const review = detail.revisions.find(
+      let review = detail.revisions.find(
         (row) => row.revision_type === "review" && row.quote_version === version,
       );
       if (!review) {
+        await policyRewriteApi.reviewAutoQuote(customerCode, quoteId, version);
+        if (!active) return;
+        detail = await policyRewriteApi.getAutoRevisions(customerCode, quoteId);
+        if (!active) return;
+        if (detail.status !== "quote" || detail.version !== version) {
+          blocked.value = true;
+          error.value = "This quote changed while preparing issuance. Reload before issuing.";
+          return;
+        }
+        review = detail.revisions.find(
+          (row) => row.revision_type === "review" && row.quote_version === version,
+        );
+      }
+      if (!review) {
         blocked.value = true;
-        error.value = "Review the current quote version before issuing it.";
+        error.value = "The saved contract could not be prepared for issuance. Reload the quote.";
         return;
       }
       snapshot.value = review.contract_snapshot;
@@ -76,7 +89,7 @@ watch(
       if (!snapshot.value.policy_number?.trim() || snapshot.value.premium === null) {
         blocked.value = true;
         error.value =
-          "A policy number and known premium (including $0) are required. Edit the quote and review it again.";
+          "A policy number and known premium (including $0) are required. Edit and save the quote before issuing.";
       }
     } catch (cause: unknown) {
       if (!active) return;
@@ -144,9 +157,7 @@ async function submit() {
     <form v-else id="rewrite-issue-form" class="space-y-5" @submit.prevent="submit">
       <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
       <template v-if="snapshot">
-        <p class="m-0 text-sm text-surface-700">
-          Confirm the reviewed contract and choose how to handle its new-business financials.
-        </p>
+        <p class="m-0 text-sm text-surface-700">Choose how to handle this policy's financials.</p>
         <dl
           class="m-0 grid grid-cols-1 gap-3 rounded-lg border border-surface-200 p-4 sm:grid-cols-2"
         >
@@ -169,15 +180,14 @@ async function submit() {
             </dd>
           </div>
           <div>
-            <dt class="text-sm text-surface-500">Reviewed premium</dt>
+            <dt class="text-sm text-surface-500">Premium</dt>
             <dd class="m-0 text-sm font-semibold text-surface-900">
               {{ formatCurrency(snapshot.premium) }}
             </dd>
           </div>
         </dl>
         <p class="m-0 text-sm text-surface-500">
-          These values cannot be changed here. If incorrect, cancel, edit the quote and review it
-          again.
+          These values cannot be changed here. If incorrect, cancel and edit the quote.
         </p>
         <fieldset :disabled="submitting || blocked" class="m-0 min-w-0 space-y-3 border-0 p-0">
           <legend class="mb-3 text-sm font-semibold text-surface-900">Are financials ready?</legend>
@@ -202,7 +212,7 @@ async function submit() {
             />
             <label for="rewrite-finance-finalize" class="text-sm text-surface-700">
               <span class="block font-semibold">Finalize financials now</span>
-              Confirm the statement month and use the reviewed premium and saved agreements.
+              Confirm the statement month and use the saved premium and agreements.
             </label>
           </div>
           <div v-if="choice === 'finalize'" class="space-y-4 rounded-lg bg-surface-50 p-4">

@@ -15,6 +15,7 @@ import type {
   PolicyRewriteChanges,
 } from "@/services/policyRewriteApi";
 import type { TransactionRow } from "../services/policyPresentation";
+import { autoTermEnd, personalAutoTerm } from "../services/autoTerms";
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -513,43 +514,65 @@ it("does not take a fresh version to bypass a stale financial dialog", async () 
   ).toBeDefined();
   expect(mocks.finalize).not.toHaveBeenCalled();
 });
-it("prepares and explicitly reviews/issues an independent renewal with zero premium", async () => {
-  const draft = {
-    ...policy(),
-    id: 12,
-    version: 1,
-    status: "quote" as const,
-    renewal_of_id: 9,
-    premium: 0,
-    start_date: "2028-01-01",
-    expiry_date: "2029-01-01",
-  };
-  mocks.options.mockResolvedValue({
-    start_date: draft.start_date,
-    policy_number: "RW-TEST",
-    insurer_agreement_date: "2026-12-01",
-    agreements: [{ id: 2, eligible: true, commission_basis: draft.commission_basis }],
-  });
-  mocks.prepare.mockResolvedValue({ version: 5, renewal: draft });
-  dialog("renew");
-  await wrapper.find("#renew-issued").setValue("2026-12-01T12:00");
-  await click("Load renewal agreements");
-  wrapper.findComponent(Select).vm.$emit("update:modelValue", 2);
-  await wrapper.find("#renew-expiry").setValue("2029-01-01");
-  wrapper.findComponent(InputNumber).vm.$emit("update:modelValue", 0);
-  await click("Prepare Renewal Draft");
-  expect(mocks.prepare).toHaveBeenCalledWith("123456", 9, {
-    version: 4,
-    insurer_issued_at: "2026-12-01T12:00",
-    commission_agreement_id: 2,
-    expiry_date: "2029-01-01",
-    premium: 0,
-  });
-  wrapper.findComponent(Checkbox).vm.$emit("update:modelValue", true);
-  await flushPromises();
-  await click("Review renewal");
-  expect(mocks.review).toHaveBeenCalledWith("123456", 12, 1);
-  await finance("pending");
-  await click("Issue Renewal");
-  expect(mocks.issue).toHaveBeenCalledWith("123456", 12, 1, null);
+it.each([
+  ["2026-08-31", 6, "2027-02-28"],
+  ["2024-02-29", 12, "2025-02-28"],
+  ["2026-01-01", 6, "2026-07-01"],
+  ["2026-01-01", 12, "2027-01-01"],
+] as const)("calculates Auto term end from %s plus %s months", (start, months, expected) => {
+  expect(autoTermEnd(start, months)).toBe(expected);
 });
+it("does not apply personal Auto terms to commercial business segments", () => {
+  expect(
+    personalAutoTerm({
+      ...policy(),
+      line_of_business_name: "Auto",
+      line_of_business_segment: "commercial",
+    }),
+  ).toBe(false);
+});
+it.each([6, 12] as const)(
+  "prepares and issues a %s-month renewal without a review checkbox",
+  async (months) => {
+    const draft = {
+      ...policy(),
+      id: 12,
+      version: 1,
+      status: "quote" as const,
+      renewal_of_id: 9,
+      premium: 0,
+      start_date: "2028-01-01",
+      expiry_date: autoTermEnd(policy().expiry_date, months),
+    };
+    mocks.options.mockResolvedValue({
+      start_date: draft.start_date,
+      policy_number: "RW-TEST",
+      insurer_agreement_date: "2026-12-01",
+      agreements: [{ id: 2, eligible: true, commission_basis: draft.commission_basis }],
+    });
+    mocks.prepare.mockResolvedValue({ version: 5, renewal: draft });
+    dialog("renew");
+    await wrapper.find("#renew-issued").setValue("2026-12-01T12:00");
+    await click("Load renewal agreements");
+    wrapper.findComponent(Select).vm.$emit("update:modelValue", 2);
+    expect(wrapper.find("#renew-expiry").exists()).toBe(false);
+    wrapper
+      .findAllComponents(Select)
+      .find((select) => select.props("inputId") === "renew-term")!
+      .vm.$emit("update:modelValue", months);
+    wrapper.findComponent(InputNumber).vm.$emit("update:modelValue", 0);
+    await click("Prepare Renewal Draft");
+    expect(mocks.prepare).toHaveBeenCalledWith("123456", 9, {
+      version: 4,
+      insurer_issued_at: "2026-12-01T12:00",
+      commission_agreement_id: 2,
+      expiry_date: draft.expiry_date,
+      premium: 0,
+    });
+    expect(wrapper.text()).not.toContain("Review renewal");
+    await finance("pending");
+    await click("Issue Renewal");
+    expect(mocks.review).toHaveBeenCalledWith("123456", 12, 1);
+    expect(mocks.issue).toHaveBeenCalledWith("123456", 12, 1, null);
+  },
+);

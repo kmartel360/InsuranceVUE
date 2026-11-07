@@ -378,8 +378,7 @@ onActivated(() => {
         severity="info"
         :closable="false"
       >
-        No saved review yet. Return to account quotes and review the current quote to create a
-        snapshot.
+        No saved contract snapshot yet. Return to account quotes to edit or issue this quote.
       </Message>
       <template v-if="snapshot && revision">
         <section class="space-y-3 rounded-xl border border-surface-200 bg-white p-4 md:p-6">

@@ -138,23 +138,6 @@ it("opens rewrite quote creation and editing as account-scoped pages", async () 
   });
 });
 
-it("opens the saved contract after successful rewrite review", async () => {
-  const component = await openDelete();
-  const vm = component.vm as typeof component.vm & {
-    reviewRewriteQuote: (quote: { id: number; version: number }) => Promise<void>;
-    issueRewriteQuote: (quote: { id: number; version: number }) => Promise<void>;
-  };
-  await vm.reviewRewriteQuote({
-    id: 9,
-    version: 4,
-  });
-  expect(mocks.review).toHaveBeenCalledWith("123456", 9, 4);
-  expect(mocks.push).toHaveBeenCalledWith({
-    name: "policy-rewrite-auto-detail",
-    params: { customerCode: "123456", quoteId: 9 },
-  });
-});
-
 it("opens rewrite issue confirmation without issuing or navigating before confirmation", async () => {
   const component = await openDelete();
   const vm = component.vm as typeof component.vm & {
@@ -169,6 +152,7 @@ it("opens rewrite issue confirmation without issuing or navigating before confir
     quote: { id: 9, version: 4 },
   });
   expect(mocks.issue).not.toHaveBeenCalled();
+  expect(mocks.review).not.toHaveBeenCalled();
   expect(mocks.push).not.toHaveBeenCalled();
   expect(mocks.toast).not.toHaveBeenCalled();
   dialog.vm.$emit("issued", { id: 9, transaction: { status: "confirmed" } });
