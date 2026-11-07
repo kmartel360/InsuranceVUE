@@ -82,6 +82,47 @@ review even if neither workflow's application files changed.
 
 ## Impact log
 
+### Matching rewrite transaction and change-draft history tables
+
+- **Change:** `PolicyRewriteAutoDetailPage.vue` labels its saved-snapshot list
+  Transaction History and uses Effective Date, Type, Premium, Commission and
+  Statement Month. Review/issue navigation remains available and clearly labelled.
+  `PolicyRewriteAutoChangesPage.vue` uses matching columns/styling for its draft
+  and change list, retaining status and selection links. Shared rewrite-only
+  `transactionHistory.ts` formats 12-hour wall times without a timezone suffix.
+- **Data boundary:** opening and PCH financial values come from recorded
+  transactions; reviews and drafts do not receive invented commission/months.
+  Detail reads the existing change-list API when needed to match PCH rows; a
+  lookup failure warns but keeps saved snapshots usable. No financial calculation,
+  timestamp interpretation, command, snapshot, backend or shared contract changes.
+- **Decision:** rewrite presentation/read integration only; no legacy port or
+  migration. Unknown amounts display `-`; recorded zero remains $0.00.
+- **Evidence:** all 457 frontend tests pass, including 86 focused history/detail
+  tests for column order, navigation, renewal/PCH matching, draft/zero values,
+  failed lookups and midnight/noon formatting. Type-check, scoped typed lint and
+  production build pass. Desktop/mobile browser checks confirm the requested
+  columns and locally scrolling tables without page overflow. Global `vp check`
+  remains blocked by formatting issues in 36 other files, left unchanged.
+
+### Issue Change from the rewrite change editor
+
+- **Change:** `PolicyRewriteAutoQuoteForm.vue` offers an opt-in Issue Change
+  action alongside draft saving. `PolicyRewriteAutoChangesPage.vue` saves the
+  current validated edits, reviews using the returned aggregate version, then
+  opens the existing financial/issue confirmation. Final issue uses the reviewed
+  version and still requires an explicit pending/finalize choice. Save/review
+  failures keep edits visible and do not attempt issue or automatically retry.
+- **Relevant boundary:** rewrite editor and versioned change commands only.
+  Quote/renewal saving remains unchanged when no issue callback is supplied;
+  shared Member confirmations still run before persistence. Backend review,
+  issue, financials, audit and snapshot contracts remain authoritative and
+  unchanged. Legacy Auto editors are not ported or rerouted.
+- **Decision:** no legacy port, new backend command or lifecycle-rule bypass.
+- **Evidence:** 68 form/change-workflow tests pass, including callback selection,
+  save/review failures, returned-version sequencing, busy-state release and
+  explicit financial confirmation before issue. Type-check, scoped typed lint
+  and production build pass.
+
 ### Ordered read-only rewrite vehicle details
 
 - **Change:** `RewriteAutoVehicleDetails.vue` groups its left side into Vehicle

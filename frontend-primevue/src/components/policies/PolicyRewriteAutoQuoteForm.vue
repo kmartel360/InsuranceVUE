@@ -73,17 +73,19 @@ const props = defineProps<{
   changeDraft?: {
     effectiveDate: string;
     save: (payload: PolicyRewriteQuoteInput) => Promise<void>;
+    issue?: (payload: PolicyRewriteQuoteInput) => Promise<void>;
   };
 }>();
 const emit = defineEmits<{
   cancel: [];
-  saved: [];
+  saved: [action?: "issue"];
   busy: [value: boolean];
 }>();
 
 const toast = useToast();
 const activeTab = ref("policy-information");
 const saving = ref(false);
+const saveAction = ref<"draft" | "issue">("draft");
 const importing = ref(false);
 const linkingDriver = ref<string | null>(null);
 const memberConflict = ref(false);
@@ -1230,8 +1232,10 @@ function quotePayload(): PolicyRewriteQuoteInput {
   };
 }
 
-async function save() {
+async function save(action: "draft" | "issue" = "draft") {
   if (busy.value) return;
+  if (action === "issue" && !props.changeDraft?.issue) return;
+  saveAction.value = action;
   try {
     validateDriverAssignments(form.vehicles.map(vehicleEditor), form.drivers.map(driverEditor));
   } catch (error: unknown) {
@@ -1311,7 +1315,13 @@ async function persistQuote() {
   try {
     const payload = quotePayload();
     if (props.changeDraft) {
-      await props.changeDraft.save(payload);
+      if (saveAction.value === "issue") {
+        if (!props.changeDraft.issue)
+          throw new Error("Issue Change is unavailable. Save the draft instead.");
+        await props.changeDraft.issue(payload);
+      } else {
+        await props.changeDraft.save(payload);
+      }
     } else if (props.quote) {
       await policyRewriteApi.updateAutoQuote(props.customerCode, props.quote.id, {
         ...payload,
@@ -1323,16 +1333,21 @@ async function persistQuote() {
     toast.add({
       severity: "success",
       summary: props.changeDraft
-        ? "Change draft saved"
+        ? saveAction.value === "issue"
+          ? "Change ready to issue"
+          : "Change draft saved"
         : props.quote
           ? "Quote updated"
           : "Quote created",
       detail: props.changeDraft
-        ? "Coverage remains unchanged until this draft is reviewed and issued."
+        ? saveAction.value === "issue"
+          ? "Confirm the reviewed change before issuing coverage."
+          : "Coverage remains unchanged until this draft is reviewed and issued."
         : "The Auto quote is saved in the policy-rewrite workflow.",
       life: 3500,
     });
-    emit("saved");
+    if (saveAction.value === "issue") emit("saved", "issue");
+    else emit("saved");
   } catch (error: unknown) {
     const response = error as { response?: { data?: { message?: string } } };
     formError.value =
@@ -1411,9 +1426,19 @@ watch(
         <Button
           :label="changeDraft ? 'Save change draft' : quote ? 'Save changes' : 'Save as Quote'"
           icon="pi pi-check"
-          :loading="saving"
+          :severity="changeDraft?.issue ? 'secondary' : undefined"
+          :outlined="!!changeDraft?.issue"
+          :loading="saving && saveAction === 'draft'"
           :disabled="busy || loadingOptions || !selectedAgreement?.eligible"
-          @click="save"
+          @click="save()"
+        />
+        <Button
+          v-if="changeDraft?.issue"
+          label="Issue Change"
+          icon="pi pi-send"
+          :loading="saving && saveAction === 'issue'"
+          :disabled="busy || loadingOptions || !selectedAgreement?.eligible"
+          @click="save('issue')"
         />
       </div>
     </div>

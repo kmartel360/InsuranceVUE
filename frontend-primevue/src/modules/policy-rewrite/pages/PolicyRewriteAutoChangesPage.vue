@@ -28,6 +28,7 @@ import PolicyRewriteAutoQuoteForm from "@/components/policies/PolicyRewriteAutoQ
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import { useTabStore } from "@/stores/tabs";
 import { formatCurrency } from "@/utils/formatters";
+import { historyAmount, historyEffectiveDate } from "../services/transactionHistory";
 
 const props = defineProps<{ customerCode: string; quoteId: string; newChange?: boolean }>();
 const router = useRouter();
@@ -100,6 +101,9 @@ const reversalOriginal = computed(() =>
   selected.value?.transactions.find((row) => row.id === financialTarget.value?.reversal_of_id),
 );
 const quoteId = computed(() => Number(props.quoteId));
+function changeTransaction(change: PolicyRewriteChange) {
+  return change.transactions.find((transaction) => transaction.transaction_type === "PCH");
+}
 
 function message(cause: unknown) {
   const response = cause as { response?: { data?: { message?: string } } };
@@ -228,6 +232,24 @@ async function review() {
   } finally {
     busy.value = false;
   }
+}
+async function prepareIssue(payload: PolicyRewriteQuoteInput) {
+  await saveDraft(payload);
+  if (!detail.value || !selected.value) throw new Error("Reload this policy before issuing.");
+  apply(
+    await policyRewriteApi.commandAutoChange(
+      props.customerCode,
+      quoteId.value,
+      selected.value.id,
+      "review",
+      { version: detail.value.version },
+    ),
+  );
+}
+function draftSaved(action?: "issue") {
+  editorBusy.value = false;
+  editing.value = false;
+  if (action === "issue") confirm("issue");
 }
 function confirm(action: "issue" | "reverse") {
   financialChoice.value = "";
@@ -397,6 +419,9 @@ onActivated(() => {
         >Changes are sequential. To enter an earlier change, explicitly reverse later issued changes
         first, latest first. Drafts never alter coverage.</Message
       >
+      <h3 v-if="!newChange" class="m-0 text-base font-semibold text-surface-900">
+        Change Drafts &amp; History
+      </h3>
       <DataTable
         v-if="!newChange"
         :value="detail.changes"
@@ -405,33 +430,32 @@ onActivated(() => {
         :paginator="detail.changes.length > 10"
         :rows="10"
         aria-label="Policy change history"
+        class="border border-surface-200 rounded-md overflow-hidden"
+        :table-style="{ minWidth: '36rem' }"
       >
         <template #empty
           ><span class="text-sm text-surface-700"
             >No changes yet. Start a draft from the latest issued contract.</span
           ></template
         >
-        <Column header="Change"
+        <Column header="Effective Date"
+          ><template #body="{ data }"
+            ><span class="text-sm text-surface-700">{{
+              historyEffectiveDate(data.effective_at)
+            }}</span></template
+          ></Column
+        >
+        <Column header="Type"
           ><template #body="{ data }"
             ><button
               class="text-sm font-semibold text-primary hover:underline"
               :disabled="disabled || editing"
               @click="choose(data)"
             >
-              Change #{{ data.id }}
-            </button></template
-          ></Column
-        >
-        <Column header="Effective (Toronto)"
-          ><template #body="{ data }"
-            ><span class="text-sm text-surface-700">{{
-              data.effective_at.replace("T", " ")
-            }}</span></template
-          ></Column
-        >
-        <Column header="Status"
-          ><template #body="{ data }"
-            ><Tag
+              Policy Change #{{ data.id }}
+            </button>
+            <Tag
+              class="ml-2"
               :value="data.status"
               :severity="
                 data.status === 'issued'
@@ -439,12 +463,27 @@ onActivated(() => {
                   : data.status === 'reversed'
                     ? 'secondary'
                     : 'info'
-              " /></template
+              "
+            /> </template
         ></Column>
-        <Column header="Change premium"
+        <Column header="Premium"
           ><template #body="{ data }"
             ><span class="text-sm font-semibold text-surface-900">{{
-              data.premium == null ? "Pending" : formatCurrency(data.premium)
+              historyAmount(data.premium)
+            }}</span></template
+          ></Column
+        >
+        <Column header="Commission"
+          ><template #body="{ data }"
+            ><span class="text-sm font-semibold text-primary">{{
+              historyAmount(changeTransaction(data)?.gross_commission)
+            }}</span></template
+          ></Column
+        >
+        <Column header="Statement Month"
+          ><template #body="{ data }"
+            ><span class="text-sm text-surface-700">{{
+              changeTransaction(data)?.statement_month ?? "-"
             }}</span></template
           ></Column
         >
@@ -534,9 +573,13 @@ onActivated(() => {
             :account="account"
             :members="members"
             :quote="editorQuote"
-            :change-draft="{ effectiveDate: effectiveAt.slice(0, 10), save: saveDraft }"
+            :change-draft="{
+              effectiveDate: effectiveAt.slice(0, 10),
+              save: saveDraft,
+              issue: prepareIssue,
+            }"
             @busy="editorBusy = $event"
-            @saved="editing = false"
+            @saved="draftSaved"
             @cancel="editing = false"
           >
             <template #heading

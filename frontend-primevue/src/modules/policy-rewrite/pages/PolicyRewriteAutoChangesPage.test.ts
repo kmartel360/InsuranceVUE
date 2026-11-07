@@ -17,6 +17,7 @@ import {
 } from "@/services/policyRewriteApi";
 import Page from "./PolicyRewriteAutoChangesPage.vue";
 import routes from "../router";
+import { historyEffectiveDate } from "../services/transactionHistory";
 
 const FormStub = defineComponent({
   name: "PolicyRewriteAutoQuoteForm",
@@ -26,6 +27,7 @@ const FormStub = defineComponent({
       type: Object as PropType<{
         effectiveDate: string;
         save: (payload: PolicyRewriteQuoteInput) => Promise<void>;
+        issue: (payload: PolicyRewriteQuoteInput) => Promise<void>;
       }>,
       required: true,
     },
@@ -297,6 +299,114 @@ it("saves review explicitly and shows before/after contract evidence", async () 
   expect(mocks.command).toHaveBeenCalledExactlyOnceWith("123456", 9, 10, "review", { version: 5 });
   expect(button("Issue reviewed change").attributes("disabled")).toBeUndefined();
 });
+
+it("uses matching history columns for drafts without inventing financial amounts", async () => {
+  await open([change("draft", null)]);
+  const history = wrapper.find('[aria-label="Policy change history"]');
+  expect(history.findAll("th").map((cell) => cell.text())).toEqual([
+    "Effective Date",
+    "Type",
+    "Premium",
+    "Commission",
+    "Statement Month",
+  ]);
+  const cells = history.find("tbody tr").findAll("td");
+  expect(cells[0]!.text()).toBe("Jan 1, 2027 3:30 PM");
+  expect(cells[1]!.text()).toContain("draft");
+  expect(cells.slice(2).map((cell) => cell.text())).toEqual(["-", "-", "-"]);
+  expect(history.text()).not.toContain("Toronto");
+});
+
+it("retains recorded zero premium and commission in change history", async () => {
+  const saved = change("issued", 0);
+  saved.transactions[0]!.gross_commission = 0;
+  saved.transactions[0]!.statement_month = "2027-01";
+  await open([saved]);
+  const cells = wrapper.find('[aria-label="Policy change history"]').find("tbody tr").findAll("td");
+  expect(cells.slice(2).map((cell) => cell.text())).toEqual(["$0.00", "$0.00", "2027-01"]);
+});
+
+it.each([
+  ["00:01", "12:01 AM"],
+  ["12:00", "12:00 PM"],
+  ["15:30", "3:30 PM"],
+  ["23:59", "11:59 PM"],
+])("formats effective wall time %s as %s without a timezone suffix", (time, expected) => {
+  expect(historyEffectiveDate(`2027-01-01T${time}`)).toBe(`Jan 1, 2027 ${expected}`);
+});
+
+it("prepares the editor change for issue with the saved version and opens confirmation without issuing", async () => {
+  const draft = change();
+  await open([draft]);
+  await button("Edit draft").trigger("click");
+  const editor = wrapper.findComponent(FormStub);
+  const payload: PolicyRewriteQuoteInput = {
+    insurance_company_id: 1,
+    line_of_business_id: 2,
+    commission_agreement_id: 1,
+    start_date: "2026-12-01",
+    expiry_date: "2027-12-01",
+    premium: 6611,
+    named_insured_ids: [1],
+    auto_contract: draft.contract_snapshot.auto_contract,
+    policy_information: defaultRewritePolicyInformation(),
+  };
+  mocks.update.mockResolvedValue({ version: 6, change: draft });
+  mocks.command.mockResolvedValue({ version: 7, change: { ...draft, reviewed: true } });
+  editor.vm.$emit("busy", true);
+  await editor.props().changeDraft!.issue(payload);
+  expect(mocks.update.mock.calls[0]![3]).toMatchObject({ version: 5, premium: 0 });
+  expect(mocks.command).toHaveBeenCalledExactlyOnceWith("123456", 9, 10, "review", { version: 6 });
+  expect(mocks.update.mock.invocationCallOrder[0]).toBeLessThan(
+    mocks.command.mock.invocationCallOrder[0]!,
+  );
+  editor.vm.$emit("saved", "issue");
+  await flushPromises();
+  expect(wrapper.findComponent(FormStub).exists()).toBe(false);
+  expect(dialog().props().visible).toBe(true);
+  expect(button("Issue policy change").attributes("disabled")).toBeDefined();
+  dialog().findAllComponents(RadioButton)[0]!.vm.$emit("update:modelValue", "pending");
+  await flushPromises();
+  mocks.command.mockResolvedValue({ version: 8, change: change("issued") });
+  await button("Issue policy change").trigger("click");
+  await flushPromises();
+  expect(mocks.command).toHaveBeenLastCalledWith("123456", 9, 10, "issue", {
+    version: 7,
+    financials: null,
+    bound_at: null,
+  });
+});
+
+it.each(["save", "review"] as const)(
+  "keeps the editor open when issue preparation fails at %s",
+  async (stage) => {
+    const draft = change();
+    await open([draft]);
+    await button("Edit draft").trigger("click");
+    const editor = wrapper.findComponent(FormStub);
+    const payload: PolicyRewriteQuoteInput = {
+      insurance_company_id: 1,
+      line_of_business_id: 2,
+      commission_agreement_id: 1,
+      start_date: "2026-12-01",
+      expiry_date: "2027-12-01",
+      premium: 6611,
+      named_insured_ids: [1],
+      auto_contract: draft.contract_snapshot.auto_contract,
+    };
+    mocks.update.mockResolvedValue({ version: 6, change: draft });
+    if (stage === "save") mocks.update.mockRejectedValue(new Error("Save conflict"));
+    else mocks.command.mockRejectedValue(new Error("Review conflict"));
+    await expect(editor.props().changeDraft!.issue(payload)).rejects.toThrow(/conflict/);
+    expect(wrapper.findComponent(FormStub).exists()).toBe(true);
+    expect(wrapper.findAllComponents(Dialog).some((row) => row.props().visible)).toBe(false);
+    if (stage === "save") expect(mocks.command).not.toHaveBeenCalled();
+    else
+      expect(mocks.command).toHaveBeenCalledExactlyOnceWith("123456", 9, 10, "review", {
+        version: 6,
+      });
+  },
+);
 it("requires an explicit financial decision and issues unknown premium as pending", async () => {
   await readyToIssue(null);
   expect(button("Issue policy change").attributes("disabled")).toBeDefined();

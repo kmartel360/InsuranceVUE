@@ -234,6 +234,9 @@ async function open(
   changeDraft?: {
     effectiveDate: string;
     save: (payload: import("@/services/policyRewriteApi").PolicyRewriteQuoteInput) => Promise<void>;
+    issue?: (
+      payload: import("@/services/policyRewriteApi").PolicyRewriteQuoteInput,
+    ) => Promise<void>;
   },
 ) {
   wrapper = mount(PolicyRewriteAutoQuoteForm, {
@@ -351,6 +354,40 @@ it("reloads the catalogue for a changed effective date without replacing saved c
       }),
     }),
   );
+});
+
+it("offers Issue Change beside draft saving and sends the validated edits to its callback", async () => {
+  const save = vi.fn().mockResolvedValue(undefined);
+  const issue = vi.fn().mockResolvedValue(undefined);
+  await open(existingQuote(), [], { effectiveDate: "2027-01-01", save, issue });
+  expect(wrapper.findAllComponents(Button).map((button) => button.props().label)).toContain(
+    "Save change draft",
+  );
+  await click("Issue Change");
+  expect(issue).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      auto_contract: expect.objectContaining({ vehicles: expect.any(Array) }),
+      commission_agreement_id: 5,
+    }),
+  );
+  expect(save).not.toHaveBeenCalled();
+  expect(mocks.update).not.toHaveBeenCalled();
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(wrapper.emitted("saved")).toEqual([["issue"]]);
+});
+
+it("preserves the editor and does not emit issue success when preparation fails", async () => {
+  const issue = vi.fn().mockRejectedValue(new Error("Review failed. Check the saved change."));
+  await open(existingQuote(), [], { effectiveDate: "2027-01-01", save: vi.fn(), issue });
+  await click("Issue Change");
+  expect(wrapper.text()).toContain("Review failed. Check the saved change.");
+  expect(wrapper.emitted("saved")).toBeUndefined();
+  expect(
+    wrapper
+      .findAllComponents(Button)
+      .find((button) => button.props().label === "Issue Change")!
+      .attributes("disabled"),
+  ).toBeUndefined();
 });
 
 function pdfResult(): AppliedQuoteResult {

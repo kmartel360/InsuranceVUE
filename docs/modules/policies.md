@@ -248,8 +248,10 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   Issue remains an explicit account-tab action; viewing never reviews, issues,
   links Members or writes legacy records.
 - Contract detail defaults to the issued revision (latest review for an unissued
-  quote). A Revisions list at the bottom exposes every saved review/issue with
-  its quote version, effective date, timestamp and operator ID. Each row opens
+  quote). A Transaction History table at the bottom exposes saved reviews/issues
+  with Effective Date, Type, Premium, Commission and Statement Month. The Type
+  column distinguishes New Business, Renewal and Policy Change and retains each
+  saved review/issue label and quote version. Each row opens
   the same detail route with `?revision=<id>` to display that saved snapshot;
   reload and browser history preserve the selected revision. Invalid or foreign
   revision IDs show an error instead of substituting the latest snapshot.
@@ -257,6 +259,14 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   `?action=new`, hiding the change-history list and exposing the effective-time
   and start-draft controls. Navigation alone never creates a draft. The normal
   workspace remains available for existing drafts and transaction financials.
+  The change workspace's Change Drafts & History table uses the same columns and
+  styling, retaining Draft/Issued/Reversed labels and change-selection links.
+  Effective wall times display in 12-hour AM/PM format without a Toronto suffix;
+  their underlying timezone interpretation is unchanged. Commission and statement
+  month come from the matching recorded opening or PCH transaction, never a rate
+  calculation. Reviews/drafts without transactions display `-`; recorded zero
+  premiums and commissions remain $0.00. A failed change-financial lookup warns
+  without blocking saved-snapshot viewing. Tables scroll locally on small screens.
   Old reviews are explicitly labelled, including when
   a newer quote version requires review. Insurer, named insureds, addresses,
   drivers, assignments, history, vehicles, coverage selections and commission
@@ -272,7 +282,7 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   commute values remain visible as a placeholder, not zero. Saved values and
   kilometre units retain their original case.
   The detail page omits the Commission Basis at Review section and the
-  reviewed-contract/change-history explanatory banners. The revision list,
+  reviewed-contract/change-history explanatory banners. Transaction History,
   actionable historical-review warnings and Financials tab remain available.
   Driver headings and identity fields fall back to the selected revision's
   `member_snapshot` only when their top-level saved values are missing. No live
@@ -377,6 +387,11 @@ opening premium are locked; these are not midterm change fields.
   saved contracts, not defaults or live data. Review creates an immutable
   `change_review` revision for this draft and aggregate policy version.
   A financial-only edit/no contract difference cannot be issued as a PCH.
+  The editor also offers **Issue Change** beside **Save change draft**. Issue
+  Change validates the current edits, saves the draft, reviews that saved version
+  and opens the existing issue confirmation without reopening the editor. Save
+  or review failures keep the editor open; issuance is not attempted. Closing the
+  confirmation leaves the saved, reviewed draft available for later issuance.
 - **Issue reviewed change** requires an explicit pending/finalize choice. A
   known signed premium and statement month are required for finalization,
   including $0. Coverage can issue with premium unknown. Actual binding time may

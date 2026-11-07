@@ -17,10 +17,15 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   title: vi.fn(),
   finalize: vi.fn(),
+  changes: vi.fn(),
 }));
 vi.mock("@/services/policyRewriteApi", async (original) => ({
   ...(await original<typeof import("@/services/policyRewriteApi")>()),
-  policyRewriteApi: { getAutoRevisions: mocks.get, finalizeAutoFinancials: mocks.finalize },
+  policyRewriteApi: {
+    getAutoRevisions: mocks.get,
+    finalizeAutoFinancials: mocks.finalize,
+    listAutoChanges: mocks.changes,
+  },
 }));
 vi.mock("@/stores/tabs", () => ({ useTabStore: () => ({ setTitle: mocks.title }) }));
 vi.mock("vue-router", () => ({
@@ -153,6 +158,7 @@ beforeEach(() => {
     removeEventListener: vi.fn(),
   }));
   mocks.get.mockResolvedValue(fixture());
+  mocks.changes.mockResolvedValue({ changes: [] });
 });
 afterEach(() => {
   wrapper?.unmount();
@@ -225,7 +231,7 @@ describe("Rewrite saved contract detail", () => {
   });
   it("lists saved revisions at the bottom and navigates to a persistent revision link", async () => {
     await open("9", false);
-    const list = wrapper.find('[aria-label="Policy revisions"]');
+    const list = wrapper.find('[aria-label="Transaction History"]');
     expect(wrapper.find("#rewrite-revision").exists()).toBe(false);
     expect(list.findAll("tbody tr")).toHaveLength(2);
     expect(list.text()).toContain("Reviewed · version 4");
@@ -253,6 +259,123 @@ describe("Rewrite saved contract detail", () => {
     expect(wrapper.find("h2").text()).toBe("HISTORICAL");
     expect(wrapper.find('[aria-current="page"]').text()).toBe("Reviewed · version 4");
   });
+
+  it("shows the requested history columns and recorded opening financials without assigning them to review rows", async () => {
+    const data = fixture();
+    data.transaction = {
+      ...data.transaction!,
+      status: "confirmed",
+      premium: 0,
+      gross_commission: 0,
+      statement_month: "2026-12",
+    };
+    mocks.get.mockResolvedValue(data);
+    await open("9", false);
+    const history = wrapper.find('[aria-label="Transaction History"]');
+    expect(history.findAll("th").map((cell) => cell.text())).toEqual([
+      "Effective Date",
+      "Type",
+      "Premium",
+      "Commission",
+      "Statement Month",
+    ]);
+    const rows = history.findAll("tbody tr");
+    expect(
+      rows[0]!
+        .findAll("td")
+        .slice(2)
+        .map((cell) => cell.text()),
+    ).toEqual(["$0.00", "$0.00", "2026-12"]);
+    expect(
+      rows[1]!
+        .findAll("td")
+        .slice(2)
+        .map((cell) => cell.text()),
+    ).toEqual(["$0.00", "-", "-"]);
+    expect(mocks.changes).not.toHaveBeenCalled();
+  });
+
+  it("uses the matching change transaction rather than opening financials for a change revision", async () => {
+    const data = fixture();
+    const changed = structuredClone(snapshot);
+    changed._change = {
+      id: 20,
+      effective_at: "2027-01-01T15:30",
+      premium: "-100.00",
+      notes: null,
+      source_change_id: null,
+    };
+    data.revisions.unshift({
+      id: 99,
+      quote_version: 6,
+      revision_type: "change_issue",
+      change_status: "issued",
+      created_at: "2027-01-01T20:30:00",
+      created_by_user_id: 1,
+      contract_snapshot: changed,
+    });
+    mocks.get.mockResolvedValue(data);
+    mocks.changes.mockResolvedValue({
+      changes: [
+        {
+          id: 20,
+          transactions: [
+            {
+              transaction_type: "PCH",
+              premium: -100,
+              gross_commission: -12.5,
+              statement_month: "2027-01",
+            },
+          ],
+        },
+      ],
+    });
+    await open("9", false);
+    const history = wrapper.find('[aria-label="Transaction History"]');
+    const cells = history.find("tbody tr").findAll("td");
+    expect(cells[0]!.text()).toBe("Jan 1, 2027 3:30 PM");
+    expect(cells[1]!.text()).toContain("Policy Change");
+    expect(cells.slice(2).map((cell) => cell.text())).toEqual(["-$100.00", "-$12.50", "2027-01"]);
+    expect(history.text()).not.toContain("Toronto");
+    expect(mocks.changes).toHaveBeenCalledExactlyOnceWith("123456", 9);
+  });
+
+  it("labels the recorded renewal transaction correctly in history", async () => {
+    const data = fixture();
+    data.transaction!.transaction_type = "RWL";
+    mocks.get.mockResolvedValue(data);
+    await open("9", false);
+    expect(wrapper.find('[aria-label="Transaction History"]').find("tbody tr").text()).toContain(
+      "Renewal",
+    );
+  });
+
+  it("keeps saved snapshots accessible when change financial history fails to load", async () => {
+    const data = fixture();
+    data.revisions[0]!.revision_type = "change_issue";
+    data.revisions[0]!.change_id = 20;
+    data.revisions[0]!.change_status = "issued";
+    data.revisions[0]!.contract_snapshot._change = {
+      id: 20,
+      effective_at: "2027-01-01T12:00",
+      premium: null,
+      notes: null,
+      source_change_id: null,
+    };
+    mocks.get.mockResolvedValue(data);
+    mocks.changes.mockRejectedValue(new Error("Offline"));
+    await open("9", false);
+    const history = wrapper.find('[aria-label="Transaction History"]');
+    expect(history.text()).toContain("Change financial history could not be loaded.");
+    expect(
+      history
+        .find("tbody tr")
+        .findAll("td")
+        .slice(2)
+        .map((cell) => cell.text()),
+    ).toEqual(["-", "-", "-"]);
+    expect(wrapper.find("h2").text()).toBe("RW-AUTO-9");
+  });
   it.each(["999", "0", "11x", "", ["11", "12"]])(
     "does not substitute another snapshot for invalid revision %s",
     async (revisionId) => {
@@ -260,7 +383,7 @@ describe("Rewrite saved contract detail", () => {
       expect(wrapper.text()).toContain("This saved revision is invalid or unavailable");
       expect(wrapper.find(".snapshot-policy-details").exists()).toBe(false);
       expect(wrapper.find('[aria-current="page"]').exists()).toBe(false);
-      expect(wrapper.find('[aria-label="Policy revisions"]').exists()).toBe(true);
+      expect(wrapper.find('[aria-label="Transaction History"]').exists()).toBe(true);
       await wrapper.setProps({ revisionId: "12" });
       expect(wrapper.find(".snapshot-policy-details").exists()).toBe(true);
       expect(wrapper.text()).not.toContain("This saved revision is invalid or unavailable");
@@ -290,8 +413,8 @@ describe("Rewrite saved contract detail", () => {
     mocks.get.mockResolvedValue(data);
     await open();
     expect(wrapper.find('[aria-current="page"]').text()).toBe("Issued change #20 · version 6");
-    expect(wrapper.find('[aria-label="Policy revisions"]').text()).toContain(
-      "2027-01-01 15:30 Toronto",
+    expect(wrapper.find('[aria-label="Transaction History"]').text()).toContain(
+      "Jan 1, 2027 3:30 PM",
     );
     expect(wrapper.text()).not.toContain("Signed quoted change premium");
     expect(wrapper.text()).not.toContain("recorded contract history");

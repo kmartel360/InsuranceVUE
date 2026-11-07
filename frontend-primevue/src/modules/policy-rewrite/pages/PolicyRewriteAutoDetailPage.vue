@@ -17,11 +17,14 @@ import {
   policyRewriteApi,
   type PolicyRewriteRevisionDetail,
   type RewriteAutoDriver,
+  type PolicyRewriteRevision,
+  type PolicyRewriteChange,
 } from "@/services/policyRewriteApi";
 import { useTabStore } from "@/stores/tabs";
 import { formatCurrency, formatDate } from "@/utils/formatters";
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import RewriteAutoVehicleDetails from "../components/RewriteAutoVehicleDetails.vue";
+import { historyAmount, historyEffectiveDate } from "../services/transactionHistory";
 
 const props = defineProps<{
   customerCode: string;
@@ -31,6 +34,8 @@ const props = defineProps<{
 const router = useRouter();
 const tabs = useTabStore();
 const detail = ref<PolicyRewriteRevisionDetail | null>(null);
+const historyChanges = ref<PolicyRewriteChange[]>([]);
+const historyError = ref("");
 const selectedId = ref<number | null>(null);
 const loading = ref(true);
 const error = ref("");
@@ -63,6 +68,30 @@ function revisionLabel(row: PolicyRewriteRevisionDetail["revisions"][number]) {
     change_review: `Reviewed change #${row.change_id}`,
   }[row.revision_type];
   return `${label} · version ${row.quote_version}${row.change_status === "reversed" ? " · Reversed" : ""}`;
+}
+function historyType(row: PolicyRewriteRevision) {
+  if (row.revision_type.startsWith("change_")) return "Policy Change";
+  const type =
+    historyTransaction(row)?.transaction_type ??
+    row.contract_snapshot.commission_basis.transaction_type;
+  return type === "RWL" ? "Renewal" : "New Business";
+}
+function historyTransaction(row: PolicyRewriteRevision) {
+  if (row.revision_type === "issue") return detail.value?.transaction;
+  if (row.revision_type === "change_issue") {
+    const changeId = row.change_id ?? row.contract_snapshot._change?.id;
+    return historyChanges.value
+      .find((change) => change.id === changeId)
+      ?.transactions.find((transaction) => transaction.transaction_type === "PCH");
+  }
+  return null;
+}
+function historyPremium(row: PolicyRewriteRevision) {
+  const transaction = historyTransaction(row);
+  if (transaction) return transaction.premium;
+  return row.contract_snapshot._change
+    ? row.contract_snapshot._change.premium
+    : row.contract_snapshot.premium;
 }
 function selectRevision() {
   if (!detail.value) return;
@@ -211,6 +240,8 @@ async function load() {
   loading.value = true;
   error.value = "";
   detail.value = null;
+  historyChanges.value = [];
+  historyError.value = "";
   selectedId.value = null;
   statementMonth.value = "";
   financialError.value = "";
@@ -222,6 +253,18 @@ async function load() {
     const loaded = await policyRewriteApi.getAutoRevisions(props.customerCode, id);
     detail.value = loaded;
     selectRevision();
+    if (
+      loaded.status === "issued" &&
+      loaded.revisions.some((row) => row.revision_type === "change_issue")
+    ) {
+      try {
+        historyChanges.value = (
+          await policyRewriteApi.listAutoChanges(props.customerCode, id)
+        ).changes;
+      } catch {
+        historyError.value = "Change financial history could not be loaded.";
+      }
+    }
     const number = loaded.revisions.find((row) => row.id === selectedId.value)?.contract_snapshot
       .policy_number;
     tabs.setTitle(router.currentRoute.value.fullPath, `${number || `Auto quote ${id}`} · Contract`);
@@ -755,11 +798,30 @@ onActivated(() => {
           </TabPanels>
         </Tabs>
       </template>
-      <section v-if="detail.revisions.length" aria-label="Policy revisions" class="space-y-3">
-        <h3 class="m-0 text-base font-semibold text-surface-900">Revisions</h3>
-        <DataTable :value="detail.revisions" data-key="id" size="small">
-          <Column header="Revision">
+      <section v-if="detail.revisions.length" aria-label="Transaction History" class="space-y-3">
+        <h3 class="m-0 text-base font-semibold text-surface-900">Transaction History</h3>
+        <Message v-if="historyError" severity="warn" :closable="false">{{ historyError }}</Message>
+        <DataTable
+          :value="detail.revisions"
+          data-key="id"
+          size="small"
+          class="border border-surface-200 rounded-md overflow-hidden"
+          :table-style="{ minWidth: '36rem' }"
+        >
+          <Column header="Effective Date">
             <template #body="{ data }">
+              <span class="text-sm text-surface-700">{{
+                historyEffectiveDate(
+                  data.contract_snapshot._change?.effective_at ?? data.contract_snapshot.start_date,
+                )
+              }}</span>
+            </template>
+          </Column>
+          <Column header="Type">
+            <template #body="{ data }">
+              <span class="block text-sm font-semibold text-surface-900">{{
+                historyType(data)
+              }}</span>
               <button
                 class="text-sm font-semibold text-primary hover:underline"
                 :aria-current="data.id === selectedId ? 'page' : undefined"
@@ -770,24 +832,24 @@ onActivated(() => {
               </button>
             </template>
           </Column>
-          <Column header="Effective">
+          <Column header="Premium">
             <template #body="{ data }">
-              <span class="text-sm text-surface-700">{{
-                data.contract_snapshot._change?.effective_at
-                  ? `${data.contract_snapshot._change.effective_at.replace("T", " ")} Toronto`
-                  : formatDate(data.contract_snapshot.start_date)
+              <span class="text-sm font-semibold text-surface-900">{{
+                historyAmount(historyPremium(data))
               }}</span>
             </template>
           </Column>
-          <Column header="Saved">
+          <Column header="Commission">
             <template #body="{ data }">
-              <span class="text-sm text-surface-700">{{ timestamp(data.created_at) }}</span>
+              <span class="text-sm font-semibold text-primary">{{
+                historyAmount(historyTransaction(data)?.gross_commission)
+              }}</span>
             </template>
           </Column>
-          <Column header="Operator">
+          <Column header="Statement Month">
             <template #body="{ data }">
               <span class="text-sm text-surface-700">{{
-                data.created_by_user_id ?? "not recorded"
+                historyTransaction(data)?.statement_month ?? "-"
               }}</span>
             </template>
           </Column>
