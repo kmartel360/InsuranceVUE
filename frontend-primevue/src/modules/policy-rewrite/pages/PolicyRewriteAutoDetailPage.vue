@@ -4,7 +4,6 @@ import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Message from "primevue/message";
 import InputText from "primevue/inputtext";
-import Select from "primevue/select";
 import Skeleton from "primevue/skeleton";
 import Tag from "primevue/tag";
 import Tabs from "primevue/tabs";
@@ -24,13 +23,18 @@ import { formatCurrency, formatDate } from "@/utils/formatters";
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import RewriteAutoVehicleDetails from "../components/RewriteAutoVehicleDetails.vue";
 
-const props = defineProps<{ customerCode: string; quoteId: string }>();
+const props = defineProps<{
+  customerCode: string;
+  quoteId: string;
+  revisionId?: string | (string | null)[] | undefined;
+}>();
 const router = useRouter();
 const tabs = useTabStore();
 const detail = ref<PolicyRewriteRevisionDetail | null>(null);
 const selectedId = ref<number | null>(null);
 const loading = ref(true);
 const error = ref("");
+const revisionError = ref("");
 const statementMonth = ref("");
 const finalizing = ref(false);
 const financialError = ref("");
@@ -51,13 +55,48 @@ const issuedRevisionMissing = computed(
     detail.value?.status === "issued" &&
     !detail.value.revisions.some((row) => row.revision_type === "issue"),
 );
-const options = computed(
-  () =>
-    detail.value?.revisions.map((row) => ({
-      value: row.id,
-      label: `${{ issue: "Issued", review: "Reviewed", change_issue: `Issued change #${row.change_id}`, change_review: `Reviewed change #${row.change_id}` }[row.revision_type]} · version ${row.quote_version} · ${timestamp(row.created_at)}`,
-    })) ?? [],
-);
+function revisionLabel(row: PolicyRewriteRevisionDetail["revisions"][number]) {
+  const label = {
+    issue: "Issued",
+    review: "Reviewed",
+    change_issue: `Issued change #${row.change_id}`,
+    change_review: `Reviewed change #${row.change_id}`,
+  }[row.revision_type];
+  return `${label} · version ${row.quote_version}${row.change_status === "reversed" ? " · Reversed" : ""}`;
+}
+function selectRevision() {
+  if (!detail.value) return;
+  revisionError.value = "";
+  selectedId.value = null;
+  if (props.revisionId !== undefined) {
+    const requested = props.revisionId;
+    const id =
+      typeof requested === "string" && /^[1-9]\d*$/.test(requested) ? Number(requested) : NaN;
+    if (!Number.isSafeInteger(id) || !detail.value.revisions.some((row) => row.id === id)) {
+      revisionError.value = "This saved revision is invalid or unavailable for this policy.";
+      return;
+    }
+    selectedId.value = id;
+  } else {
+    selectedId.value =
+      (
+        detail.value.revisions.find(
+          (row) => row.revision_type === "change_issue" && row.change_status === "issued",
+        ) ??
+        detail.value.revisions.find((row) => row.revision_type === "issue") ??
+        detail.value.revisions[0]
+      )?.id ?? null;
+  }
+  activeTab.value = "policy-information";
+}
+function openRevision(id: number) {
+  return router.push({
+    name: "policy-rewrite-auto-detail",
+    params: { customerCode: props.customerCode, quoteId: props.quoteId },
+    query: { revision: String(id) },
+  });
+}
+watch(() => props.revisionId, selectRevision);
 const addresses = computed(() => Object.entries(snapshot.value?.resolved_addresses ?? {}));
 const staleReview = computed(
   () => detail.value?.status === "quote" && revision.value?.quote_version !== detail.value.version,
@@ -128,14 +167,7 @@ async function load() {
     if (!Number.isSafeInteger(id) || id < 1) throw new Error("This policy link is invalid.");
     const loaded = await policyRewriteApi.getAutoRevisions(props.customerCode, id);
     detail.value = loaded;
-    selectedId.value =
-      (
-        loaded.revisions.find(
-          (row) => row.revision_type === "change_issue" && row.change_status === "issued",
-        ) ??
-        loaded.revisions.find((row) => row.revision_type === "issue") ??
-        loaded.revisions[0]
-      )?.id ?? null;
+    selectRevision();
     const number = loaded.revisions.find((row) => row.id === selectedId.value)?.contract_snapshot
       .policy_number;
     tabs.setTitle(router.currentRoute.value.fullPath, `${number || `Auto quote ${id}`} · Contract`);
@@ -226,12 +258,16 @@ onActivated(() => {
         />
         <Button
           v-if="detail.status === 'issued'"
-          label="Policy changes"
+          label="Policy Change"
           icon="pi pi-file-edit"
           severity="secondary"
           outlined
           @click="
-            router.push({ name: 'policy-rewrite-auto-changes', params: { customerCode, quoteId } })
+            router.push({
+              name: 'policy-rewrite-auto-changes',
+              params: { customerCode, quoteId },
+              query: { action: 'new' },
+            })
           "
         />
         <Button
@@ -252,6 +288,7 @@ onActivated(() => {
       <Button label="Retry" icon="pi pi-refresh" severity="secondary" @click="load" />
     </div>
     <template v-else-if="detail">
+      <Message v-if="revisionError" severity="error" :closable="false">{{ revisionError }}</Message>
       <Message v-if="issuedRevisionMissing" severity="error" :closable="false">
         The issued snapshot is missing. This policy cannot be reconstructed from current quote or
         Member data.
@@ -267,56 +304,14 @@ onActivated(() => {
       <template v-if="snapshot && revision">
         <section class="space-y-3 rounded-xl border border-surface-200 bg-white p-4 md:p-6">
           <div class="flex flex-wrap items-end justify-between gap-3">
-            <div class="min-w-0 w-full sm:max-w-xl">
-              <label
-                for="rewrite-revision"
-                class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
-                >Saved revision</label
-              >
-              <Select
-                id="rewrite-revision"
-                v-model="selectedId"
-                :options="options"
-                option-label="label"
-                option-value="value"
-                class="w-full"
-              />
-            </div>
+            <span class="text-sm font-semibold text-surface-900">{{
+              revisionLabel(revision)
+            }}</span>
             <span class="text-sm text-surface-700"
               >Saved {{ timestamp(revision.created_at) }} · Operator
               {{ revision.created_by_user_id ?? "not recorded" }}</span
             >
           </div>
-          <p class="m-0 text-sm text-surface-700">
-            {{
-              revision.revision_type === "issue" || revision.revision_type === "change_issue"
-                ? "Issued contract"
-                : "Reviewed contract"
-            }}
-            · Quote version {{ revision.quote_version }}. Read-only: names, addresses, coverages and
-            rates are the saved values, not today's shared profiles.
-          </p>
-          <Message
-            v-if="snapshot._change"
-            :severity="revision.change_status === 'reversed' ? 'warn' : 'info'"
-            :closable="false"
-          >
-            Change #{{ snapshot._change.id }} · Effective
-            {{ snapshot._change.effective_at.replace("T", " ") }} Toronto · Signed quoted change
-            premium
-            {{
-              snapshot._change.premium == null
-                ? "Pending"
-                : formatCurrency(Number(snapshot._change.premium))
-            }}.
-            {{
-              revision.change_status === "reversed"
-                ? "This change was reversed and no longer applies to coverage."
-                : "This is recorded contract history, not an assertion that the change is already in force."
-            }}
-            Change financials are managed under Policy changes; the Financials tab below is the
-            original new-business transaction.
-          </Message>
           <Message v-if="staleReview" severity="warn" :closable="false"
             >Historical review: the quote has changed since this revision. Review the current
             version before issue.</Message
@@ -325,7 +320,7 @@ onActivated(() => {
             v-else-if="detail.status === 'issued' && revision.revision_type === 'review'"
             severity="info"
             :closable="false"
-            >You are viewing a review, not the issued revision. Select the issued revision above to
+            >You are viewing a review, not the issued revision. Open the issued revision below to
             view the bound contract.</Message
           >
         </section>
@@ -430,12 +425,6 @@ onActivated(() => {
                     >
                   </section>
                 </div>
-              </section>
-              <section class="mt-5">
-                <h3 class="m-0 mb-3 text-base font-semibold text-surface-900">
-                  Commission basis at review
-                </h3>
-                <RewriteSnapshotFields :value="{ ...snapshot.commission_basis }" />
               </section>
             </TabPanel>
 
@@ -676,6 +665,44 @@ onActivated(() => {
           </TabPanels>
         </Tabs>
       </template>
+      <section v-if="detail.revisions.length" aria-label="Policy revisions" class="space-y-3">
+        <h3 class="m-0 text-base font-semibold text-surface-900">Revisions</h3>
+        <DataTable :value="detail.revisions" data-key="id" size="small">
+          <Column header="Revision">
+            <template #body="{ data }">
+              <button
+                class="text-sm font-semibold text-primary hover:underline"
+                :aria-current="data.id === selectedId ? 'page' : undefined"
+                :aria-label="`View ${revisionLabel(data)}`"
+                @click="openRevision(data.id)"
+              >
+                {{ revisionLabel(data) }}
+              </button>
+            </template>
+          </Column>
+          <Column header="Effective">
+            <template #body="{ data }">
+              <span class="text-sm text-surface-700">{{
+                data.contract_snapshot._change?.effective_at
+                  ? `${data.contract_snapshot._change.effective_at.replace("T", " ")} Toronto`
+                  : formatDate(data.contract_snapshot.start_date)
+              }}</span>
+            </template>
+          </Column>
+          <Column header="Saved">
+            <template #body="{ data }">
+              <span class="text-sm text-surface-700">{{ timestamp(data.created_at) }}</span>
+            </template>
+          </Column>
+          <Column header="Operator">
+            <template #body="{ data }">
+              <span class="text-sm text-surface-700">{{
+                data.created_by_user_id ?? "not recorded"
+              }}</span>
+            </template>
+          </Column>
+        </DataTable>
+      </section>
     </template>
   </div>
 </template>

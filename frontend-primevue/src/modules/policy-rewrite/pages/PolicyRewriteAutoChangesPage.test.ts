@@ -198,17 +198,17 @@ afterEach(() => {
   vi.resetAllMocks();
   vi.unstubAllGlobals();
 });
-async function open(changes: PolicyRewriteChange[] = []) {
+async function open(changes: PolicyRewriteChange[] = [], newChange = false) {
   mocks.list.mockResolvedValue(detail(changes));
   wrapper = mount(Page, {
-    props: { customerCode: "123456", quoteId: "9" },
+    props: { customerCode: "123456", quoteId: "9", newChange },
     global: {
       plugins: [PrimeVue],
       stubs: { PolicyRewriteAutoQuoteForm: FormStub, teleport: true },
     },
   });
   await flushPromises();
-  if (changes.length) {
+  if (changes.length && !newChange) {
     await wrapper.find("tbody button").trigger("click");
     await flushPromises();
   }
@@ -229,9 +229,23 @@ async function readyToIssue(premium: number | null = 0) {
   return draft;
 }
 
+it("opens a focused new-change workflow without history or automatic draft creation", async () => {
+  await open([change("issued")], true);
+  expect(wrapper.find('[aria-label="Policy change history"]').exists()).toBe(false);
+  expect(button("Start policy change").exists()).toBe(true);
+  expect(mocks.start).not.toHaveBeenCalled();
+  mocks.start.mockResolvedValue({ version: 6, change: change() });
+  await button("Start policy change").trigger("click");
+  await flushPromises();
+  expect(wrapper.findComponent(FormStub).exists()).toBe(true);
+  expect(mocks.start).toHaveBeenCalledOnce();
+  expect(wrapper.find('[aria-label="Policy change history"]').exists()).toBe(false);
+});
 it("routes to rewrite changes and starts an independent draft from saved coverage", async () => {
   await open();
-  expect(routes.find((route) => route.name === "policy-rewrite-auto-changes")?.props).toBe(true);
+  expect(typeof routes.find((route) => route.name === "policy-rewrite-auto-changes")?.props).toBe(
+    "function",
+  );
   expect(wrapper.text()).toContain("No changes yet");
   mocks.start.mockResolvedValue({ version: 6, change: change() });
   await button("Start policy change").trigger("click");

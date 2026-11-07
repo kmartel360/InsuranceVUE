@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Button from "primevue/button";
-import Select from "primevue/select";
 import DataTable from "primevue/datatable";
 import Tab from "primevue/tab";
 import PolicyRewriteAutoDetailPage from "./PolicyRewriteAutoDetailPage.vue";
@@ -173,9 +172,9 @@ async function expandSavedRows() {
   }
   await flushPromises();
 }
-async function open(quoteId = "9", expand = true) {
+async function open(quoteId = "9", expand = true, revisionId?: string | (string | null)[]) {
   wrapper = mount(PolicyRewriteAutoDetailPage, {
-    props: { customerCode: "123456", quoteId },
+    props: { customerCode: "123456", quoteId, revisionId },
     global: { plugins: [PrimeVue] },
   });
   await flushPromises();
@@ -193,7 +192,81 @@ async function showFinancials() {
 }
 
 describe("Rewrite saved contract detail", () => {
-  it("defaults to the latest unreversed issued change and labels its effective time separately", async () => {
+  it("maps revision URLs to page props, including browser back navigation", async () => {
+    const { createRouter, createMemoryHistory } =
+      await vi.importActual<typeof import("vue-router")>("vue-router");
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: "/accounts/:customerCode/policy-rewrite/auto-quotes/:quoteId",
+          component: {},
+        },
+      ],
+    });
+    const props = routes.find((route) => route.name === "policy-rewrite-auto-detail")!.props;
+    if (typeof props !== "function") throw new Error("Expected revision-aware route props.");
+    await router.push("/accounts/123456/policy-rewrite/auto-quotes/9?revision=11");
+    expect(props(router.currentRoute.value)).toEqual({
+      customerCode: "123456",
+      quoteId: "9",
+      revisionId: "11",
+    });
+    await router.push("/accounts/123456/policy-rewrite/auto-quotes/9?revision=12");
+    const back = new Promise<void>((resolve) => {
+      const remove = router.afterEach(() => {
+        remove();
+        resolve();
+      });
+    });
+    router.back();
+    await back;
+    expect(props(router.currentRoute.value)).toMatchObject({ revisionId: "11" });
+  });
+  it("lists saved revisions at the bottom and navigates to a persistent revision link", async () => {
+    await open("9", false);
+    const list = wrapper.find('[aria-label="Policy revisions"]');
+    expect(wrapper.find("#rewrite-revision").exists()).toBe(false);
+    expect(list.findAll("tbody tr")).toHaveLength(2);
+    expect(list.text()).toContain("Reviewed · version 4");
+    expect(
+      list.element.compareDocumentPosition(wrapper.findComponent(Tab).element) &
+        Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+    await list.find('[aria-label="View Reviewed · version 4"]').trigger("click");
+    expect(mocks.push).toHaveBeenCalledWith({
+      name: "policy-rewrite-auto-detail",
+      params: { customerCode: "123456", quoteId: "9" },
+      query: { revision: "11" },
+    });
+    await wrapper.setProps({ revisionId: "11" });
+    expect(wrapper.find('[aria-current="page"]').text()).toBe("Reviewed · version 4");
+    await wrapper.setProps({ revisionId: undefined });
+    expect(wrapper.find('[aria-current="page"]').text()).toBe("Issued · version 4");
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+  });
+  it("opens the requested historical snapshot on initial page load", async () => {
+    const data = fixture();
+    data.revisions[1]!.contract_snapshot.policy_number = "HISTORICAL";
+    mocks.get.mockResolvedValue(data);
+    await open("9", false, "11");
+    expect(wrapper.find("h2").text()).toBe("HISTORICAL");
+    expect(wrapper.find('[aria-current="page"]').text()).toBe("Reviewed · version 4");
+  });
+  it.each(["999", "0", "11x", "", ["11", "12"]])(
+    "does not substitute another snapshot for invalid revision %s",
+    async (revisionId) => {
+      await open("9", false, revisionId);
+      expect(wrapper.text()).toContain("This saved revision is invalid or unavailable");
+      expect(wrapper.find(".snapshot-policy-details").exists()).toBe(false);
+      expect(wrapper.find('[aria-current="page"]').exists()).toBe(false);
+      expect(wrapper.find('[aria-label="Policy revisions"]').exists()).toBe(true);
+      await wrapper.setProps({ revisionId: "12" });
+      expect(wrapper.find(".snapshot-policy-details").exists()).toBe(true);
+      expect(wrapper.text()).not.toContain("This saved revision is invalid or unavailable");
+    },
+  );
+  it("defaults to the latest unreversed issued change without explanatory banners", async () => {
     const data = fixture();
     const changed = structuredClone(snapshot);
     changed._change = {
@@ -216,15 +289,21 @@ describe("Rewrite saved contract detail", () => {
     });
     mocks.get.mockResolvedValue(data);
     await open();
-    expect(wrapper.findComponent(Select).props().modelValue).toBe(99);
-    expect(wrapper.text()).toContain("Effective 2027-01-01 15:30 Toronto");
+    expect(wrapper.find('[aria-current="page"]').text()).toBe("Issued change #20 · version 6");
+    expect(wrapper.find('[aria-label="Policy revisions"]').text()).toContain(
+      "2027-01-01 15:30 Toronto",
+    );
+    expect(wrapper.text()).not.toContain("Signed quoted change premium");
+    expect(wrapper.text()).not.toContain("recorded contract history");
+    expect(wrapper.text()).not.toContain("Change financials are managed");
     const button = wrapper
       .findAllComponents(Button)
-      .find((item) => item.props().label === "Policy changes")!;
+      .find((item) => item.props().label === "Policy Change")!;
     await button.trigger("click");
     expect(mocks.push).toHaveBeenCalledWith({
       name: "policy-rewrite-auto-changes",
       params: { customerCode: "123456", quoteId: "9" },
+      query: { action: "new" },
     });
   });
   it("returns an issued policy to account policies even with financials pending", async () => {
@@ -243,6 +322,8 @@ describe("Rewrite saved contract detail", () => {
     expect(wrapper.find(".snapshot-policy-details").exists()).toBe(true);
     expect(wrapper.find(".snapshot-policy-people").exists()).toBe(true);
     expect(wrapper.find(".snapshot-policy-addresses").exists()).toBe(true);
+    expect(wrapper.text()).not.toContain("Commission basis at review");
+    expect(wrapper.text()).not.toContain("Read-only: names, addresses, coverages and rates");
     expect(wrapper.find('[aria-label="Saved driving history"]').exists()).toBe(false);
     const driversTab = wrapper
       .findAllComponents(Tab)
@@ -254,7 +335,7 @@ describe("Rewrite saved contract detail", () => {
     await drivers.find("button").trigger("click");
     expect(wrapper.find('[aria-label="Saved driving history"]').isVisible()).toBe(true);
     expect(drivers.props("expandedRows")).toEqual({ "7": true });
-    wrapper.findComponent(Select).vm.$emit("update:modelValue", 11);
+    await wrapper.setProps({ revisionId: "11" });
     await flushPromises();
     expect(drivers.props("expandedRows")).toEqual({});
     expect(wrapper.find('[aria-label="Saved driving history"]').exists()).toBe(false);
@@ -263,7 +344,7 @@ describe("Rewrite saved contract detail", () => {
   it("defaults to the issued snapshot and displays coverage, driver and financial distinctions", async () => {
     await open();
     expect(mocks.get).toHaveBeenCalledWith("123456", 9);
-    expect(wrapper.findComponent(Select).props("modelValue")).toBe(12);
+    expect(wrapper.find('[aria-current="page"]').text()).toBe("Issued · version 4");
     for (const text of [
       "RW-AUTO-9",
       "Saved Insured",
@@ -280,8 +361,6 @@ describe("Rewrite saved contract detail", () => {
       "Dependant care",
       "None",
       "$800 / week",
-      "12.5%",
-      "20%",
       "Saved claim",
       "Suspensions",
       "Honda Civic (car-1)",
@@ -339,7 +418,7 @@ describe("Rewrite saved contract detail", () => {
     const firstName = driverSection.findAll("dt").find((item) => item.text() === "First name");
     expect(firstName?.element.nextElementSibling?.textContent?.trim()).toBe("Historical");
     expect(data).toEqual(original);
-    wrapper.findComponent(Select).vm.$emit("update:modelValue", 11);
+    await wrapper.setProps({ revisionId: "11" });
     await flushPromises();
     await expandSavedRows();
     expect(wrapper.findAll("h4").map((heading) => heading.text())).toContain(
@@ -373,10 +452,10 @@ describe("Rewrite saved contract detail", () => {
 
   it("offers explicit historic review selection without conflating it with issue", async () => {
     await open();
-    wrapper.findComponent(Select).vm.$emit("update:modelValue", 11);
+    await wrapper.setProps({ revisionId: "11" });
     await flushPromises();
     expect(wrapper.text()).toContain("You are viewing a review, not the issued revision");
-    expect(wrapper.text()).toContain("Reviewed contract · Quote version 4");
+    expect(wrapper.text()).not.toContain("Reviewed contract · Quote version 4");
     expect(mocks.get).toHaveBeenCalledTimes(1);
   });
 
@@ -486,9 +565,9 @@ describe("Rewrite saved contract detail", () => {
     };
     mocks.finalize.mockResolvedValue({ quote_id: 9, version: 6, transaction });
     await open();
-    await showFinancials();
-    wrapper.findComponent(Select).vm.$emit("update:modelValue", 11);
+    await wrapper.setProps({ revisionId: "11" });
     await flushPromises();
+    await showFinancials();
     const before = structuredClone(data.revisions);
     const button = wrapper
       .findAllComponents(Button)
@@ -504,7 +583,7 @@ describe("Rewrite saved contract detail", () => {
     expect(wrapper.text()).toContain("Financials finalized. The issued contract is unchanged.");
     expect(wrapper.text()).not.toContain("Finance pending");
     expect(wrapper.find("form").exists()).toBe(false);
-    expect(wrapper.findComponent(Select).props("modelValue")).toBe(11);
+    expect(wrapper.find('[aria-current="page"]').text()).toBe("Reviewed · version 4");
     expect(data.revisions).toEqual(before);
     expect(mocks.get).toHaveBeenCalledTimes(1);
   });
@@ -618,6 +697,7 @@ describe("Rewrite saved contract detail", () => {
     await open("bad");
     expect(mocks.get).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain("This policy link is invalid");
-    expect(routes.find((route) => route.name === "policy-rewrite-auto-detail")?.props).toBe(true);
+    const route = routes.find((route) => route.name === "policy-rewrite-auto-detail")!;
+    expect(typeof route.props).toBe("function");
   });
 });

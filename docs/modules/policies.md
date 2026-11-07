@@ -248,14 +248,25 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   Issue remains an explicit account-tab action; viewing never reviews, issues,
   links Members or writes legacy records.
 - Contract detail defaults to the issued revision (latest review for an unissued
-  quote). The selector exposes every saved review/issue with its quote version,
-  timestamp and operator ID. Old reviews are explicitly labelled, including when
+  quote). A Revisions list at the bottom exposes every saved review/issue with
+  its quote version, effective date, timestamp and operator ID. Each row opens
+  the same detail route with `?revision=<id>` to display that saved snapshot;
+  reload and browser history preserve the selected revision. Invalid or foreign
+  revision IDs show an error instead of substituting the latest snapshot.
+  Policy Details' **Policy Change** button opens the change workspace with
+  `?action=new`, hiding the change-history list and exposing the effective-time
+  and start-draft controls. Navigation alone never creates a draft. The normal
+  workspace remains available for existing drafts and transaction financials.
+  Old reviews are explicitly labelled, including when
   a newer quote version requires review. Insurer, named insureds, addresses,
   drivers, assignments, history, vehicles, coverage selections and commission
   basis come exclusively from the selected snapshot. No live profile/catalogue
   normalization is applied. Missing historic resolved addresses are reported,
   not reconstructed from the current Account. Business kilometres null displays
   as zero; unknown coverage and premium remain distinct from declined and $0.
+  The detail page omits the Commission Basis at Review section and the
+  reviewed-contract/change-history explanatory banners. The revision list,
+  actionable historical-review warnings and Financials tab remain available.
   Driver headings and identity fields fall back to the selected revision's
   `member_snapshot` only when their top-level saved values are missing. No live
   Member lookup is performed. Accident Benefits codes display readable amounts,
@@ -665,7 +676,9 @@ created by cancellation or withdrawal.
 `RewriteAccountPolicies.vue` follows the active frontend's legacy
 `ClientPoliciesTab.vue` organization: an expandable row per term, Policy #,
 Type, LOB, Insurer, Status, Term, Premium and compact icon actions. The rewrite
-retains its separate financial-readiness column and its own APIs/components.
+uses its own APIs/components. Main policy rows show only the status badge
+(Issued, Cancelled or Expired), without effective-date/in-force subtext or a
+Financials column. Financial readiness stays on the expanded transaction rows.
 
 - Coverage opens the immutable rewrite detail; Policy Change opens the existing
   rewrite change workspace. Renew prepares an explicit same-insurer draft,
@@ -683,7 +696,8 @@ retains its separate financial-readiness column and its own APIs/components.
   future and cancelled terms remain visible, and an all-expired list stays shown.
 - Expansion lazily loads opening NBS/RWL, recorded PCH/reversals, lifecycle
   cancellations/withdrawals/voids/restorations/adjustments. Unissued drafts are
-  counted separately. Financials still pending do not make an issued coverage
+  excluded, with no explanatory copy or draft-count prompt above the ledger.
+  Financials still pending do not make an issued coverage
   transaction a draft. Unknown premium is not presented as $0.
 - Ledger IDs are namespaced by opening/change/lifecycle store. Confirm buttons
   use the correct existing endpoint, loaded version and independent statement

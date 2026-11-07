@@ -220,7 +220,9 @@ it("ports legacy row/action organization and keeps cancellations visible alongsi
     { ...policy(), id: 10, term_state: "expired", policy_number: "OLD" },
   ]);
   expect(wrapper.text()).toContain("Cancelled");
-  expect(wrapper.text()).toContain("In force now");
+  expect(wrapper.text()).not.toContain("In force now");
+  expect(wrapper.text()).not.toContain("Effective 2027-02-01");
+  expect(wrapper.findAll("thead th").map((cell) => cell.text())).not.toContain("Financials");
   expect(wrapper.text()).not.toContain("OLD");
   expect(wrapper.find('[aria-label="Policy Change"]').attributes("disabled")).toBeDefined();
   await click("Show historical terms (1)");
@@ -232,6 +234,14 @@ it("ports legacy row/action organization and keeps cancellations visible alongsi
   }[];
   expect(items.find((item) => item.label === "Cancel Policy")?.disabled).toBe(true);
   expect(items.find((item) => item.label === "Withdraw Cancellation")).toBeDefined();
+});
+it("shows only Issued for future terms without coverage subtext or financial badges", () => {
+  list();
+  const row = wrapper.find("tbody tr");
+  expect(row.text()).toContain("Issued");
+  expect(row.text()).not.toContain("Future");
+  expect(row.text()).not.toContain("in force");
+  expect(row.text()).not.toContain("Pending");
 });
 it("lazily loads recorded transactions, distinguishes ledger IDs and excludes unissued drafts", async () => {
   const c = changes();
@@ -283,7 +293,19 @@ it("lazily loads recorded transactions, distinguishes ledger IDs and excludes un
   await flushPromises();
   expect(wrapper.text()).toContain("Recorded change");
   expect(wrapper.text()).toContain("Unknown");
-  expect(wrapper.text()).toContain("1 unissued change draft(s)");
+  const tables = wrapper.findAll("table");
+  expect(
+    tables[0]!
+      .find("thead")
+      .findAll("th")
+      .map((cell) => cell.text()),
+  ).not.toContain("Financials");
+  expect(tables[1]!.findAll("thead th").map((cell) => cell.text())).toContain("Financials");
+  expect(tables[1]!.text()).toContain("Pending");
+  expect(tables[1]!.findAll("button").some((button) => button.text() === "Confirm")).toBe(true);
+  expect(wrapper.text()).not.toContain("Recorded transactions, including reversals.");
+  expect(wrapper.text()).not.toContain("unissued change draft(s)");
+  expect(wrapper.text()).not.toContain("Open Policy Changes");
   expect(wrapper.text()).not.toContain("Not recorded");
   expect(
     wrapper

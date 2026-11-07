@@ -5,14 +5,20 @@ const routes: RouteRecordRaw[] = [
     path: "accounts/:customerCode/policy-rewrite/auto-quotes/:quoteId/changes",
     name: "policy-rewrite-auto-changes",
     component: () => import("./pages/PolicyRewriteAutoChangesPage.vue"),
-    props: true,
+    props: (route) => ({
+      ...route.params,
+      newChange: route.query.action === "new",
+    }),
     meta: { title: "Auto Policy Changes", icon: "pi-file-edit" },
   },
   {
     path: "accounts/:customerCode/policy-rewrite/auto-quotes/:quoteId",
     name: "policy-rewrite-auto-detail",
     component: () => import("./pages/PolicyRewriteAutoDetailPage.vue"),
-    props: true,
+    props: (route) => ({
+      ...route.params,
+      revisionId: route.query.revision ?? undefined,
+    }),
     meta: { title: "Auto Contract", icon: "pi-car" },
   },
   {

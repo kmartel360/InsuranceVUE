@@ -29,7 +29,7 @@ import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import { useTabStore } from "@/stores/tabs";
 import { formatCurrency } from "@/utils/formatters";
 
-const props = defineProps<{ customerCode: string; quoteId: string }>();
+const props = defineProps<{ customerCode: string; quoteId: string; newChange?: boolean }>();
 const router = useRouter();
 const tabs = useTabStore();
 const account = ref<Account | null>(null);
@@ -340,7 +340,8 @@ onActivated(() => {
         />
         <div>
           <h2 class="text-2xl font-bold text-surface-900 m-0">
-            {{ quote?.policy_number || "Auto policy" }} · Policy changes
+            {{ quote?.policy_number || "Auto policy" }} ·
+            {{ newChange ? "Policy Change" : "Policy changes" }}
           </h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
             Draft → review → issue · All effective and binding times are America/Toronto.
@@ -367,7 +368,7 @@ onActivated(() => {
       <div
         class="flex flex-wrap items-center justify-between gap-4 border-b border-surface-200 pb-4"
       >
-        <p class="text-sm text-surface-700 m-0">
+        <p v-if="!newChange" class="text-sm text-surface-700 m-0">
           Net term premium:
           <strong class="font-semibold text-primary">{{
             detail.premium_complete
@@ -392,11 +393,12 @@ onActivated(() => {
           />
         </div>
       </div>
-      <Message severity="info" :closable="false"
+      <Message v-if="!newChange" severity="info" :closable="false"
         >Changes are sequential. To enter an earlier change, explicitly reverse later issued changes
         first, latest first. Drafts never alter coverage.</Message
       >
       <DataTable
+        v-if="!newChange"
         :value="detail.changes"
         data-key="id"
         size="small"

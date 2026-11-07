@@ -47,7 +47,6 @@ interface HistoryState {
   error: string;
   rows: TransactionRow[];
   cancellations?: RewriteCancellationHistory;
-  draftCount: number;
 }
 const history = ref<Record<number, HistoryState>>({});
 const requests = new Map<number, number>();
@@ -86,11 +85,10 @@ watch(
 );
 function status(policy: PolicyRewriteQuote): {
   label: string;
-  severity: "success" | "danger" | "secondary" | "info";
+  severity: "success" | "danger" | "secondary";
 } {
   if (policy.recorded_status === "cancelled") return { label: "Cancelled", severity: "danger" };
   if (policy.term_state === "expired") return { label: "Expired", severity: "secondary" };
-  if (policy.term_state === "future") return { label: "Issued · Future", severity: "info" };
   return { label: "Issued", severity: "success" };
 }
 function moreActions(policy: PolicyRewriteQuote, event: MouseEvent) {
@@ -137,7 +135,7 @@ async function loadHistory(policy: PolicyRewriteQuote) {
   const id = ++requestId;
   const customerCode = props.customerCode;
   requests.set(policy.id, id);
-  history.value[policy.id] = { loading: true, error: "", rows: [], draftCount: 0 };
+  history.value[policy.id] = { loading: true, error: "", rows: [] };
   try {
     const [changes, cancellations, quote] = await Promise.all([
       policyRewriteApi.listAutoChanges(customerCode, policy.id),
@@ -201,7 +199,6 @@ async function loadHistory(policy: PolicyRewriteQuote) {
       error: "",
       rows,
       cancellations,
-      draftCount: changes.changes.filter((row) => row.status === "draft").length,
     };
   } catch (cause) {
     if (requests.get(policy.id) !== id || customerCode !== props.customerCode) return;
@@ -209,7 +206,6 @@ async function loadHistory(policy: PolicyRewriteQuote) {
       loading: false,
       error: policyUiError(cause),
       rows: [],
-      draftCount: 0,
     };
   }
 }
@@ -325,15 +321,9 @@ watch(
           ><span class="text-sm text-surface-700">{{ data.insurance_company_name }}</span></template
         ></Column
       >
-      <Column header="Status" style="min-width: 150px">
+      <Column header="Status" style="min-width: 110px">
         <template #body="{ data }">
           <Tag :value="status(data).label" :severity="status(data).severity" />
-          <p v-if="data.cancellation_effective_at" class="m-0 mt-1 text-sm text-surface-700">
-            Effective {{ data.cancellation_effective_at.replace("T", " ") }} Toronto
-          </p>
-          <p v-if="data.in_force !== undefined" class="m-0 mt-1 text-sm text-surface-700">
-            {{ data.in_force ? "In force now" : "Not in force now" }}
-          </p>
         </template>
       </Column>
       <Column header="Term" style="min-width: 210px"
@@ -353,22 +343,6 @@ watch(
               : formatCurrency(data.premium)
           }}</span></template
         >
-      </Column>
-      <Column header="Financials" style="min-width: 120px">
-        <template #body="{ data }">
-          <Tag
-            v-if="data.financial_summary?.pending_transactions"
-            :value="`Pending (${data.financial_summary.pending_transactions})`"
-            severity="warn"
-          />
-          <Tag
-            v-else-if="data.transaction?.status === 'confirmed'"
-            value="Finalized"
-            severity="success"
-          />
-          <Tag v-else-if="data.transaction?.status === 'pending'" value="Pending" severity="warn" />
-          <Tag v-else value="Transaction missing" severity="danger" />
-        </template>
       </Column>
       <Column header="Actions" style="min-width: 160px">
         <template #body="{ data }">
@@ -449,16 +423,6 @@ watch(
             />
           </div>
           <template v-else>
-            <p class="mt-0 text-sm text-surface-700">
-              Recorded transactions, including reversals. “Pending” means financials still need
-              confirmation; it does not undo the recorded coverage action.
-            </p>
-            <p v-if="history[policy.id]?.draftCount" class="text-sm text-surface-700">
-              {{ history[policy.id]?.draftCount }} unissued change draft(s) are not transactions.
-              <button class="text-primary hover:underline" @click="open(policy, true)">
-                Open Policy Changes
-              </button>
-            </p>
             <DataTable
               :value="history[policy.id]?.rows ?? []"
               data-key="key"

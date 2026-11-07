@@ -244,7 +244,7 @@ it("does not replace a newer issued-policy refresh with an older quote response"
     policies: [expect.objectContaining({ id: 1, status: "issued" })],
   });
 });
-it("offers an explicit retry and flags an issued policy missing its transaction", async () => {
+it("offers an explicit retry without financial indicators on the policy row", async () => {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -255,14 +255,14 @@ it("offers an explicit retry and flags an issued policy missing its transaction"
     props: { policies: [policy], customerCode: "123456", loading: false, error: "" },
     global: { plugins: [PrimeVue] },
   });
-  expect(wrapper.text()).toContain("Transaction missing");
+  expect(wrapper.text()).not.toContain("Transaction missing");
   await wrapper.setProps({ policies: [], error: "Rewrite unavailable." });
   expect(wrapper.text()).toContain("Rewrite unavailable.");
   expect(wrapper.text()).toContain("Rewrite policies could not be loaded.");
   await wrapper.findComponent(Button).trigger("click");
   expect(wrapper.emitted("reload")).toEqual([[]]);
 });
-it("shows issued financial states with legacy-aligned rewrite-only action links", async () => {
+it("keeps financial readiness off policy rows with rewrite-only action links", async () => {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -276,8 +276,8 @@ it("shows issued financial states with legacy-aligned rewrite-only action links"
   });
   expect(wrapper.text()).toContain("RW-2");
   expect(wrapper.text()).toContain("RW-3");
-  expect(wrapper.text()).toContain("Pending");
-  expect(wrapper.text()).toContain("Finalized");
+  expect(wrapper.text()).not.toContain("Pending");
+  expect(wrapper.text()).not.toContain("Finalized");
   expect(wrapper.text()).toContain("$0.00");
   expect(wrapper.text()).not.toContain("Cancel policy");
   expect(wrapper.text()).not.toContain("Renew");
@@ -293,7 +293,7 @@ it("shows issued financial states with legacy-aligned rewrite-only action links"
     params: { customerCode: "123456", quoteId: 2 },
   });
 });
-it("shows incomplete aggregate premium and pending change financials even when NBS is finalized", () => {
+it("retains incomplete aggregate premium without a policy-row financial badge", () => {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -312,7 +312,7 @@ it("shows incomplete aggregate premium and pending change financials even when N
     global: { plugins: [PrimeVue] },
   });
   expect(wrapper.text()).toContain("Incomplete — premium pending");
-  expect(wrapper.text()).toContain("Pending (2)");
+  expect(wrapper.text()).not.toContain("Pending (2)");
   expect(wrapper.text()).not.toContain("Finalized");
 });
 it("offers the full test reset only to administrators", async () => {
