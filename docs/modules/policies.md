@@ -264,12 +264,26 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   normalization is applied. Missing historic resolved addresses are reported,
   not reconstructed from the current Account. Business kilometres null displays
   as zero; unknown coverage and premium remain distinct from declined and $0.
+  Expanded vehicle details group the left side into Vehicle Details (year/make/
+  model and VIN), Ownership (purchase details), Usage (use, annual kilometres,
+  commute and business kilometres), and recorded Quoted Premium. Commercial
+  details and recorded lender information remain visible when applicable;
+  coverages, endorsements and Accident Benefits stay on the right. Missing
+  commute values remain visible as a placeholder, not zero. Saved values and
+  kilometre units retain their original case.
   The detail page omits the Commission Basis at Review section and the
   reviewed-contract/change-history explanatory banners. The revision list,
   actionable historical-review warnings and Financials tab remain available.
   Driver headings and identity fields fall back to the selected revision's
   `member_snapshot` only when their top-level saved values are missing. No live
-  Member lookup is performed. Accident Benefits codes display readable amounts,
+  Member lookup is performed. Expanded drivers use ordered Identity, Licence
+  Information, Insurance Information and Vehicle assignments sections; first
+  and last name stay adjacent and licence class remains visible. Missing driver
+  values display `-`, recorded false displays No, and explicitly empty history
+  lists display None. Imported years licensed are preserved, including zero;
+  when missing, completed years are derived from G2 to the selected snapshot's
+  policy start date. Invalid/future G2 dates remain `-`. This display calculation
+  never modifies the saved snapshot. Accident Benefits codes display readable amounts,
   weekly limits and eligibility conditions; missing values remain "Not recorded"
   and unrecognized historic codes remain visible verbatim. Saved commission
   rates are fractions displayed as percentages (0.1250 → 12.5%); split shares

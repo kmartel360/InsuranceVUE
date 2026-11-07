@@ -123,30 +123,84 @@ function driverIdentity(driver: RewriteAutoDriver) {
     date_of_birth: driver.date_of_birth || driver.member_snapshot?.date_of_birth || null,
   };
 }
-function driverDetails(driver: RewriteAutoDriver) {
-  const {
-    vehicle_assignments,
-    principal_vehicle_key,
-    claims: _claims,
-    convictions: _convictions,
-    lapses: _lapses,
-    suspensions: _suspensions,
-    ...fields
-  } = driver;
+function driverName(driver: RewriteAutoDriver) {
+  const identity = driverIdentity(driver);
+  return [identity.first_name, identity.last_name].filter(Boolean).join(" ") || "-";
+}
+function driverYearsLicensed(driver: RewriteAutoDriver) {
+  if (driver.years_licensed != null) return driver.years_licensed;
+  const start = driver.g2_date;
+  const effective = snapshot.value?.start_date;
+  if (!start || !effective) return null;
+  const validDate = (value: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(`${value}T00:00:00Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  };
+  if (!validDate(start) || !validDate(effective) || effective < start) return null;
+  return (
+    Number(effective.slice(0, 4)) -
+    Number(start.slice(0, 4)) -
+    (effective.slice(5) < start.slice(5) ? 1 : 0)
+  );
+}
+function driverAssignments(driver: RewriteAutoDriver) {
   const vehicleName = (key: string) => {
     const vehicle = snapshot.value?.auto_contract.vehicles.find((item) => item.vehicle_key === key);
     return vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model} (${key})` : key;
   };
-  return {
-    ...fields,
-    ...driverIdentity(driver),
-    principal_vehicle: principal_vehicle_key ? vehicleName(principal_vehicle_key) : null,
-    vehicle_assignments:
-      vehicle_assignments?.map((row) => ({
-        vehicle: vehicleName(row.vehicle_key),
-        role: row.role,
-      })) ?? [],
-  };
+  return (
+    driver.vehicle_assignments?.map((row) => ({
+      vehicle: vehicleName(row.vehicle_key),
+      role: row.role,
+    })) ??
+    (driver.principal_vehicle_key
+      ? [
+          {
+            vehicle: vehicleName(driver.principal_vehicle_key),
+            role: driver.role,
+          },
+        ]
+      : [])
+  );
+}
+function driverDetails(driver: RewriteAutoDriver) {
+  return [
+    {
+      title: "Identity",
+      value: {
+        first_name: driverIdentity(driver).first_name,
+        last_name: driverIdentity(driver).last_name,
+        gender: driver.gender,
+        date_of_birth: driverIdentity(driver).date_of_birth,
+        marital_status: driver.marital_status,
+        relationship: driver.relationship,
+        retired: driver.retired,
+        occupation: driver.occupation,
+      },
+    },
+    {
+      title: "Licence Information",
+      value: {
+        licence_number: driver.licence_number,
+        licence_province: driver.licence_province,
+        licence_class: driver.licence_class,
+        years_licensed: driverYearsLicensed(driver),
+        g1_date: driver.g1_date,
+        g2_date: driver.g2_date,
+        g_date: driver.g_date,
+        drivers_training: driver.drivers_training,
+      },
+    },
+    {
+      title: "Insurance Information",
+      value: {
+        continuously_insured_since: driver.continuously_insured_since,
+        current_carrier: driver.current_carrier,
+        current_company_since: driver.current_company_since,
+      },
+    },
+  ];
 }
 async function viewFinancials() {
   activeTab.value = "financials";
@@ -492,14 +546,16 @@ onActivated(() => {
                   <Column header="Name">
                     <template #body="{ data }"
                       ><span class="text-sm font-semibold text-surface-900">{{
-                        name(driverIdentity(data))
+                        driverName(data)
                       }}</span></template
                     >
                   </Column>
                   <Column header="DOB">
                     <template #body="{ data }"
                       ><span class="text-sm text-surface-700">{{
-                        formatDate(driverIdentity(data).date_of_birth)
+                        driverIdentity(data).date_of_birth
+                          ? formatDate(driverIdentity(data).date_of_birth)
+                          : "-"
                       }}</span></template
                     >
                   </Column>
@@ -507,21 +563,21 @@ onActivated(() => {
                     <template #body="{ data }"
                       ><span class="text-sm text-surface-700">{{
                         [data.licence_class, data.licence_province].filter(Boolean).join(" · ") ||
-                        "Not recorded"
+                        "-"
                       }}</span></template
                     >
                   </Column>
                   <Column header="Licence #">
                     <template #body="{ data }"
                       ><span class="text-sm text-surface-700">{{
-                        data.licence_number || "Not recorded"
+                        data.licence_number || "-"
                       }}</span></template
                     >
                   </Column>
                   <Column header="Role">
                     <template #body="{ data }"
                       ><span class="text-sm text-surface-700">{{
-                        data.role || "Not recorded"
+                        data.role || "-"
                       }}</span></template
                     >
                   </Column>
@@ -529,11 +585,41 @@ onActivated(() => {
                     <article class="snapshot-read-columns bg-surface-50">
                       <section class="min-w-0">
                         <h4 class="m-0 mb-4 text-base font-semibold text-surface-900">
-                          {{ name(driverIdentity(driver)) }} · Driver {{ index + 1 }}
+                          {{ driverName(driver) }} · Driver {{ index + 1 }}
                         </h4>
-                        <div class="snapshot-white-panel">
-                          <RewriteSnapshotFields :value="driverDetails(driver)" compact />
-                        </div>
+                        <section
+                          v-for="group in driverDetails(driver)"
+                          :key="group.title"
+                          class="mb-4"
+                          :aria-label="group.title"
+                        >
+                          <h5 class="m-0 mb-2 text-sm font-semibold text-surface-700">
+                            {{ group.title }}
+                          </h5>
+                          <div class="snapshot-white-panel">
+                            <RewriteSnapshotFields :value="group.value" compact missing-value="-" />
+                          </div>
+                        </section>
+                        <section aria-label="Vehicle assignments">
+                          <h5 class="m-0 mb-2 text-sm font-semibold text-surface-700">
+                            Vehicle assignments
+                          </h5>
+                          <div class="snapshot-white-panel">
+                            <RewriteSnapshotFields
+                              v-for="(assignment, position) in driverAssignments(driver)"
+                              :key="position"
+                              :value="assignment"
+                              compact
+                              missing-value="-"
+                            />
+                            <p
+                              v-if="!driverAssignments(driver).length"
+                              class="m-0 px-3 py-2 text-sm text-surface-700"
+                            >
+                              {{ driver.vehicle_assignments ? "None" : "-" }}
+                            </p>
+                          </div>
+                        </section>
                       </section>
                       <section class="min-w-0 space-y-4" aria-label="Saved driving history">
                         <div
@@ -546,7 +632,11 @@ onActivated(() => {
                           :key="field"
                           class="snapshot-white-panel p-3"
                         >
-                          <RewriteSnapshotFields :value="{ [field]: driver[field] }" compact />
+                          <RewriteSnapshotFields
+                            :value="{ [field]: driver[field] }"
+                            compact
+                            missing-value="-"
+                          />
                         </div>
                       </section>
                     </article>

@@ -82,6 +82,46 @@ review even if neither workflow's application files changed.
 
 ## Impact log
 
+### Ordered read-only rewrite vehicle details
+
+- **Change:** `RewriteAutoVehicleDetails.vue` groups its left side into Vehicle
+  Details, Ownership, Usage and Quoted Premium. One-way Commute is next to annual
+  and business kilometres; missing commute values remain unknown. Recorded
+  commercial and lender details remain available. Left-side values no longer
+  receive automatic capitalization, preserving `km` and recorded use/ownership.
+- **Relevant boundary:** rewrite saved-contract presentation only. Coverage,
+  endorsement and Accident Benefits rendering, standard Auto viewers/editors,
+  shared data, parsers and immutable contract snapshots are unchanged.
+- **Decision:** no legacy port, schema change or persisted-data normalization.
+- **Evidence:** 73 vehicle/detail tests pass, including exact group/field order,
+  currency and kilometre formatting, zero-versus-missing values and unchanged
+  snapshots. Type-check, scoped typed lint and production build pass. Synthetic
+  desktop/mobile checks at 1600px/390px confirm aligned labels/values and no
+  horizontal overflow; the coverage pane remains on the right at desktop width.
+
+### Ordered read-only rewrite driver details
+
+- **Change:** `PolicyRewriteAutoDetailPage.vue` renders Identity, Licence
+  Information, Insurance Information and Vehicle assignments in explicit order
+  instead of dumping the driver object. Driver-only missing values use `-` via
+  an opt-in `RewriteSnapshotFields.vue` property; saved empty histories remain
+  None and false remains No. Names remain adjacent; licence class is retained.
+  Missing years licensed are derived from valid G2 and the selected snapshot's
+  term start date, while imported values (including zero) take priority.
+- **Relevant boundary:** rewrite read-only presentation and its snapshot
+  renderer only. Standard Auto viewers/editors, the parser, shared Member data,
+  policy commands and immutable revision persistence are unchanged.
+- **Decision:** no legacy port, schema change or stored-data normalization.
+- **Evidence:** 63 saved-detail tests pass, including ordered labels, nested
+  saved identity, missing/false/empty distinctions, G2 anniversary boundaries,
+  invalid/future dates and unchanged snapshot values. Type-check and scoped typed
+  lint and production build pass. Synthetic browser checks at 1600px and 390px
+  confirm side-by-side/stacked panels, no horizontal overflow and no overlapping
+  labels/values. The full frontend run has 437 passing tests and three failures
+  outside the changed files (GoogleContactSyncDialog, standard DriverCard and
+  VehicleCoverageGrid). Global formatting checks report 36 other files; neither
+  those failures nor unrelated formatting were changed here.
+
 ### Legacy-aligned rewrite policy rows and explicit action dialogs
 
 - **Change:** rewrite account Policies now ports the active legacy table/expansion

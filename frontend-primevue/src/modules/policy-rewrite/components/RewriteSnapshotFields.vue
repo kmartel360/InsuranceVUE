@@ -6,6 +6,7 @@ const props = defineProps<{
   value: Record<string, unknown>;
   context?: "benefits" | "payments" | undefined;
   compact?: boolean | undefined;
+  missingValue?: string | undefined;
 }>();
 const entries = computed(() => Object.entries(props.value));
 const labels: Record<string, string> = {
@@ -79,7 +80,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 function display(key: string, value: unknown): string {
   if (key === "business_km" && value == null) return "0";
-  if (value == null || value === "") return "Not recorded";
+  if (value == null || value === "") return props.missingValue ?? "Not recorded";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (props.context === "benefits") return benefitValues[key]?.[String(value)] ?? String(value);
   if (key === "rate" && Number.isFinite(Number(value)))
@@ -123,10 +124,13 @@ function display(key: string, value: unknown): string {
           :value="value"
           :context="key === 'payments' ? 'payments' : context"
           :compact="compact"
+          :missing-value="missingValue"
           class="mt-2"
         />
         <template v-else-if="Array.isArray(value)">
-          <span v-if="!value.length">None recorded</span>
+          <span v-if="!value.length">{{
+            missingValue !== undefined ? "None" : "None recorded"
+          }}</span>
           <ol v-else class="m-0 space-y-3 pl-5">
             <li v-for="(item, index) in value" :key="index">
               <RewriteSnapshotFields
@@ -134,6 +138,7 @@ function display(key: string, value: unknown): string {
                 :value="item"
                 :context="context"
                 :compact="compact"
+                :missing-value="missingValue"
               />
               <span v-else>{{ display(key, item) }}</span>
             </li>

@@ -18,37 +18,46 @@ const endorsementCodes = new Set([
   "accident_forgiveness",
   "opcf48",
 ]);
-const vehicleRows = computed(() => [
+const vehicleGroups = computed<
   {
-    label: "Year / Make / Model",
-    value: `${props.vehicle.year} ${props.vehicle.make} ${props.vehicle.model}`,
-    primary: true,
-  },
-  { label: "VIN", value: props.vehicle.vin || "—", primary: true },
-  { label: "Vehicle Use", value: props.vehicle.use_code || "—" },
-  { label: "Annual KM", value: kilometres(props.vehicle.annual_km) },
-  { label: "Business KM (Annual)", value: kilometres(props.vehicle.business_km ?? 0) },
-  { label: "Ownership", value: props.vehicle.ownership || "—" },
-  { label: "Purchase Date", value: props.vehicle.purchase_date || "—" },
-  { label: "Purchased As", value: props.vehicle.purchase_condition || "—" },
+    title: string;
+    rows: { label: string; value: string; primary?: boolean }[];
+  }[]
+>(() => [
   {
-    label: "Purchase Price",
-    value:
-      props.vehicle.purchase_price == null ? "—" : formatCurrency(props.vehicle.purchase_price),
+    title: "Vehicle Details",
+    rows: [
+      {
+        label: "Year / Make / Model",
+        value: `${props.vehicle.year} ${props.vehicle.make} ${props.vehicle.model}`,
+        primary: true,
+      },
+      { label: "VIN", value: props.vehicle.vin || "—", primary: true },
+    ],
   },
-  { label: "KM at Purchase", value: kilometres(props.vehicle.km_at_purchase) },
-  ...(props.vehicle.km_one_way == null
-    ? []
-    : [{ label: "One-way Commute", value: kilometres(props.vehicle.km_one_way) }]),
-  ...(props.vehicle.quoted_premium == null
-    ? []
-    : [
-        {
-          label: "Quoted Premium",
-          value: formatCurrency(props.vehicle.quoted_premium),
-          primary: true,
-        },
-      ]),
+  {
+    title: "Ownership",
+    rows: [
+      { label: "Ownership", value: props.vehicle.ownership || "—" },
+      { label: "Purchase Date", value: props.vehicle.purchase_date || "—" },
+      { label: "Purchased As", value: props.vehicle.purchase_condition || "—" },
+      {
+        label: "Purchase Price",
+        value:
+          props.vehicle.purchase_price == null ? "—" : formatCurrency(props.vehicle.purchase_price),
+      },
+      { label: "KM at Purchase", value: kilometres(props.vehicle.km_at_purchase) },
+    ],
+  },
+  {
+    title: "Usage",
+    rows: [
+      { label: "Vehicle Use", value: props.vehicle.use_code || "—" },
+      { label: "Annual KM", value: kilometres(props.vehicle.annual_km) },
+      { label: "One-way Commute", value: kilometres(props.vehicle.km_one_way) },
+      { label: "Business KM (Annual)", value: kilometres(props.vehicle.business_km ?? 0) },
+    ],
+  },
 ]);
 const commercialRows = computed(() =>
   [
@@ -129,24 +138,22 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
   <div class="px-4 py-4 bg-surface-50 sm:px-6 sm:py-5">
     <div class="grid gap-6 xl:grid-cols-2">
       <div class="flex flex-col gap-5 min-w-0">
-        <section aria-label="Vehicle Details">
+        <section v-for="group in vehicleGroups" :key="group.title" :aria-label="group.title">
           <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">
-            Vehicle Details
+            {{ group.title }}
           </p>
           <div
             class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden"
           >
             <div
-              v-for="row in vehicleRows"
+              v-for="row in group.rows"
               :key="row.label"
               class="flex items-center justify-between gap-4 px-4 py-2 bg-surface-0"
             >
               <span class="text-surface-700">{{ row.label }}</span>
               <span
                 class="min-w-0 break-words text-right"
-                :class="
-                  row.primary ? 'font-semibold text-surface-900' : 'text-surface-700 capitalize'
-                "
+                :class="row.primary ? 'font-semibold text-surface-900' : 'text-surface-700'"
                 >{{ row.value }}</span
               >
             </div>
@@ -197,6 +204,14 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
                   .join(", ")
               }}
             </p>
+          </div>
+        </section>
+        <section v-if="vehicle.quoted_premium != null" aria-label="Quoted Premium">
+          <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">Quoted Premium</p>
+          <div
+            class="rounded-lg border border-surface-200 bg-surface-0 px-4 py-3 font-semibold text-surface-900"
+          >
+            {{ formatCurrency(vehicle.quoted_premium) }}
           </div>
         </section>
       </div>

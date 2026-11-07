@@ -372,8 +372,8 @@ describe("Rewrite saved contract detail", () => {
       wrapper.findAll("input:not([type=month])").filter((input) => !input.attributes("readonly")),
     ).toHaveLength(0);
     expect(wrapper.text()).not.toContain('{"dependant_care"');
-    const vehicleDetails = wrapper.find('[aria-label="Vehicle Details"]');
-    expect(vehicleDetails.text()).toContain("Business KM (Annual)0 km");
+    const vehicleUsage = wrapper.find('[aria-label="Usage"]');
+    expect(vehicleUsage.text()).toContain("Business KM (Annual)0 km");
     expect(wrapper.find('[aria-label="Saved lienholder"]').exists()).toBe(false);
     expect(wrapper.text()).not.toContain("OPCF 5A");
     expect(mocks.title).toHaveBeenCalledWith(expect.any(String), "RW-AUTO-9 · Contract");
@@ -388,8 +388,8 @@ describe("Rewrite saved contract detail", () => {
     const panels = history.findAll(".snapshot-white-panel");
     const lapses = panels.find((panel) => panel.find("dt").text() === "Lapses")!;
     const convictions = panels.find((panel) => panel.find("dt").text() === "Convictions")!;
-    expect(lapses.find("dd").text()).toBe("Not recorded");
-    expect(convictions.find("dd").text()).toBe("None recorded");
+    expect(lapses.find("dd").text()).toBe("-");
+    expect(convictions.find("dd").text()).toBe("None");
     expect(data.revisions[0].contract_snapshot.auto_contract.drivers[0].lapses).toBeUndefined();
   });
 
@@ -441,8 +441,121 @@ describe("Rewrite saved contract detail", () => {
     await open();
     const headings = wrapper.findAll("h4").map((heading) => heading.text());
     expect(headings).toContain("Saved Driver · Driver 1");
-    expect(headings).toContain("Name not recorded · Driver 2");
+    expect(headings).toContain("- · Driver 2");
   });
+
+  it("orders driver sections and fields without technical identity duplication", async () => {
+    const data = fixture();
+    Object.assign(data.revisions[0].contract_snapshot.auto_contract.drivers[0], {
+      gender: "Female",
+      date_of_birth: "1998-07-31",
+      marital_status: "Common-law",
+      relationship: "Self",
+      retired: false,
+      occupation: null,
+      licence_number: "K2890-05769-85731",
+      licence_province: "ON",
+      licence_class: "G",
+      g1_date: "2015-07-31",
+      g2_date: "2016-07-31",
+      g_date: "2019-08-08",
+      drivers_training: false,
+      continuously_insured_since: "2015-07-31",
+      current_carrier: null,
+      current_company_since: null,
+    });
+    const original = structuredClone(data);
+    mocks.get.mockResolvedValue(data);
+    await open();
+    const left = wrapper.find(".snapshot-read-columns section:has(h4)");
+    expect(left.findAll("h5").map((heading) => heading.text())).toEqual([
+      "Identity",
+      "Licence Information",
+      "Insurance Information",
+      "Vehicle assignments",
+    ]);
+    const identity = wrapper.find('section[aria-label="Identity"]');
+    expect(identity.findAll("dt").map((label) => label.text())).toEqual([
+      "First name",
+      "Last name",
+      "Gender",
+      "Date of birth",
+      "Marital status",
+      "Relationship",
+      "Retired",
+      "Occupation",
+    ]);
+    expect(identity.findAll("dd").map((value) => value.text())).toEqual([
+      "Saved",
+      "Driver",
+      "Female",
+      "1998-07-31",
+      "Common-law",
+      "Self",
+      "No",
+      "-",
+    ]);
+    const licence = wrapper.find('section[aria-label="Licence Information"]');
+    expect(licence.findAll("dt").map((label) => label.text())).toEqual([
+      "Licence number",
+      "Licence province",
+      "Licence class",
+      "Years licensed",
+      "G1 date",
+      "G2 date",
+      "G date",
+      "Drivers training",
+    ]);
+    expect(licence.findAll("dd").map((value) => value.text())).toEqual([
+      "K2890-05769-85731",
+      "ON",
+      "G",
+      "10",
+      "2015-07-31",
+      "2016-07-31",
+      "2019-08-08",
+      "No",
+    ]);
+    expect(left.text()).not.toContain("Member snapshot");
+    expect(left.text()).not.toContain("Member id");
+    expect(left.text()).not.toContain("Not recorded");
+    expect(wrapper.find('[aria-label="Saved driving history"]').text()).not.toContain(
+      "Not recorded",
+    );
+    expect(wrapper.find('section[aria-label="Vehicle assignments"]').text()).toContain(
+      "Honda Civic (car-1)",
+    );
+    expect(data).toEqual(original);
+  });
+
+  it.each([
+    ["2026-07-30", "2016-07-31", undefined, "9"],
+    ["2026-07-31", "2016-07-31", undefined, "10"],
+    ["2026-07-31", "2016-07-31", 0, "0"],
+    ["2026-07-31", "2016-07-31", 12, "12"],
+    ["2026-07-31", "2027-07-31", undefined, "-"],
+    ["2026-07-31", "2016-02-31", undefined, "-"],
+    ["2026-07-31", undefined, undefined, "-"],
+  ] as const)(
+    "uses saved or G2-derived licensed years for effective %s / G2 %s / recorded %s",
+    async (effective, g2, recorded, expected) => {
+      const data = fixture();
+      const saved = data.revisions[0].contract_snapshot;
+      saved.start_date = effective;
+      if (g2 === undefined) delete saved.auto_contract.drivers[0].g2_date;
+      else saved.auto_contract.drivers[0].g2_date = g2;
+      if (recorded === undefined) delete saved.auto_contract.drivers[0].years_licensed;
+      else saved.auto_contract.drivers[0].years_licensed = recorded;
+      mocks.get.mockResolvedValue(data);
+      await open();
+      const row = wrapper
+        .find('section[aria-label="Licence Information"]')
+        .findAll("dt")
+        .find((label) => label.text() === "Years licensed")!;
+      expect(row.element.nextElementSibling?.textContent?.trim()).toBe(expected);
+      expect(saved.auto_contract.drivers[0].years_licensed).toBe(recorded);
+    },
+  );
 
   it("formats claim payments as currency without converting zero or unknown to another value", async () => {
     await open();

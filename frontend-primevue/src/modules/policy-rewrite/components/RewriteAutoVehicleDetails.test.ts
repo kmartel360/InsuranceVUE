@@ -26,6 +26,77 @@ function vehicle(): RewriteAutoVehicle {
   };
 }
 describe("Legacy-style saved vehicle presentation", () => {
+  it("orders identity, purchase, usage and quoted premium into separate left-side panels", () => {
+    const saved: RewriteAutoVehicle = {
+      ...vehicle(),
+      year: 2017,
+      make: "Lexus",
+      model: "IS 300 4DR AWD",
+      vin: "SAVEDVIN",
+      purchase_date: "2024-08-08",
+      purchase_condition: "used",
+      purchase_price: null,
+      km_at_purchase: 45097,
+      use_code: "pleasure",
+      annual_km: 15000,
+      km_one_way: 15,
+      quoted_premium: "6611.00",
+    };
+    const original = structuredClone(saved);
+    const wrapper = mount(RewriteAutoVehicleDetails, { props: { vehicle: saved } });
+    const left = wrapper.find('[aria-label="Vehicle Details"]').element.parentElement!;
+    expect(
+      Array.from(left.querySelectorAll("section")).map((section) =>
+        section.getAttribute("aria-label"),
+      ),
+    ).toEqual(["Vehicle Details", "Ownership", "Usage", "Quoted Premium"]);
+    const rowLabels = (title: string) =>
+      wrapper
+        .find(`[aria-label="${title}"]`)
+        .findAll("span")
+        .filter((_, position) => position % 2 === 0)
+        .map((label) => label.text());
+    expect(rowLabels("Vehicle Details")).toEqual(["Year / Make / Model", "VIN"]);
+    expect(rowLabels("Ownership")).toEqual([
+      "Ownership",
+      "Purchase Date",
+      "Purchased As",
+      "Purchase Price",
+      "KM at Purchase",
+    ]);
+    expect(rowLabels("Usage")).toEqual([
+      "Vehicle Use",
+      "Annual KM",
+      "One-way Commute",
+      "Business KM (Annual)",
+    ]);
+    expect(wrapper.find('[aria-label="Ownership"]').text()).toContain("KM at Purchase45,097 km");
+    expect(wrapper.find('[aria-label="Ownership"]').text()).toContain("Purchase Price—");
+    expect(wrapper.find('[aria-label="Usage"]').text()).toContain("One-way Commute15 km");
+    expect(wrapper.find('[aria-label="Quoted Premium"]').text()).toContain("$6,611.00");
+    expect(saved).toEqual(original);
+  });
+
+  it("keeps recorded zero values visible and missing commute values unknown", () => {
+    const wrapper = mount(RewriteAutoVehicleDetails, {
+      props: {
+        vehicle: {
+          ...vehicle(),
+          annual_km: 0,
+          km_at_purchase: 0,
+          purchase_price: "0.00",
+          quoted_premium: "0.00",
+          km_one_way: null,
+        },
+      },
+    });
+    expect(wrapper.find('[aria-label="Ownership"]').text()).toContain("Purchase Price$0.00");
+    expect(wrapper.find('[aria-label="Ownership"]').text()).toContain("KM at Purchase0 km");
+    expect(wrapper.find('[aria-label="Usage"]').text()).toContain("Annual KM0 km");
+    expect(wrapper.find('[aria-label="Usage"]').text()).toContain("One-way Commute—");
+    expect(wrapper.find('[aria-label="Quoted Premium"]').text()).toContain("$0.00");
+  });
+
   it("groups recorded details and coverages without dumping storage fields or empty lender data", () => {
     const saved = vehicle();
     const before = structuredClone(saved);
