@@ -82,6 +82,26 @@ review even if neither workflow's application files changed.
 
 ## Impact log
 
+### Complete rewrite detail transaction history
+
+- **Change:** policy detail now combines opening NBS/RWL, PCH/PCH_REV and lifecycle
+  XLC/XLC_REV/PCH_VOID/PCH_RESTORE/ADJ records instead of representing only issue
+  revisions. Account and detail views share `buildTransactionRows` in rewrite
+  `policyPresentation.ts`, with namespaced IDs and deterministic ordering.
+- **Data boundary:** existing changes/cancellations/revision reads must match
+  the loaded aggregate version. Failed/mismatched reads show unavailable history
+  with reload, not a partial successful ledger. Snapshot navigation remains for
+  opening/PCH rows with recorded issue revisions; other versions remain unknown.
+  Drafts/reviews are excluded, zero is preserved and pending amounts stay unknown.
+- **Decision:** first ordered UI gap completed; no backend/schema change, legacy
+  port, financial recomputation or staging-data mutation. Quote/renewal-draft
+  withdrawal remains the next separate item.
+- **Evidence:** 97 focused account/detail tests pass, including every ledger kind,
+  cross-store ID collisions, draft omission, snapshot immutability, zero/unknown
+  values and stale reads. Typed lint, type-check and production build pass. Full
+  frontend suite passed 480 tests with one older account Change-URL expectation
+  failure outside transaction-history behavior.
+
 ### Automatic renewal-date agreements and optional advanced draft
 
 - **Change:** renewal options load automatically and resolve RWL eligibility on

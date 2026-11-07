@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   finalize: vi.fn(),
   changes: vi.fn(),
   command: vi.fn(),
+  cancellations: vi.fn(),
 }));
 vi.mock("@/services/policyRewriteApi", async (original) => ({
   ...(await original<typeof import("@/services/policyRewriteApi")>()),
@@ -29,6 +30,7 @@ vi.mock("@/services/policyRewriteApi", async (original) => ({
     finalizeAutoFinancials: mocks.finalize,
     listAutoChanges: mocks.changes,
     commandAutoChange: mocks.command,
+    listAutoCancellations: mocks.cancellations,
   },
 }));
 vi.mock("@/stores/tabs", () => ({ useTabStore: () => ({ setTitle: mocks.title }) }));
@@ -180,6 +182,7 @@ beforeEach(() => {
   }));
   mocks.get.mockResolvedValue(fixture());
   mocks.changes.mockResolvedValue({ version: 5, changes: [] });
+  mocks.cancellations.mockResolvedValue({ version: 5, transactions: [], cancellations: [] });
 });
 afterEach(() => {
   wrapper?.unmount();
@@ -220,6 +223,8 @@ async function showFinancials() {
 
 describe("Rewrite saved contract detail", () => {
   it("shows drafts above transactions only on Policy Information and opens the selected draft", async () => {
+    mocks.get.mockResolvedValue({ ...fixture(), version: 8 });
+    mocks.cancellations.mockResolvedValue({ version: 8, transactions: [], cancellations: [] });
     mocks.changes.mockResolvedValue({
       version: 8,
       changes: [savedDraft(), { ...savedDraft(), id: 21, status: "withdrawn" }],
@@ -251,6 +256,8 @@ describe("Rewrite saved contract detail", () => {
   });
 
   it("withdraws a draft only after confirmation with its loaded aggregate version", async () => {
+    mocks.get.mockResolvedValue({ ...fixture(), version: 8 });
+    mocks.cancellations.mockResolvedValue({ version: 8, transactions: [], cancellations: [] });
     const draft = savedDraft();
     mocks.changes.mockResolvedValue({ version: 8, changes: [draft] });
     mocks.command.mockResolvedValue({ version: 9, change: { ...draft, status: "withdrawn" } });
@@ -274,6 +281,8 @@ describe("Rewrite saved contract detail", () => {
   });
 
   it("keeps a conflicting withdrawal visible and requires reload instead of retry", async () => {
+    mocks.get.mockResolvedValue({ ...fixture(), version: 8 });
+    mocks.cancellations.mockResolvedValue({ version: 8, transactions: [], cancellations: [] });
     mocks.changes.mockResolvedValue({ version: 8, changes: [savedDraft()] });
     mocks.command.mockRejectedValue({
       response: { status: 409, data: { message: "The policy version changed." } },
@@ -407,11 +416,19 @@ describe("Rewrite saved contract detail", () => {
     });
     mocks.get.mockResolvedValue(data);
     mocks.changes.mockResolvedValue({
+      version: 5,
       changes: [
         {
           id: 20,
+          status: "issued",
+          notes: null,
+          issued_at: "2027-01-01T20:30:00",
+          bound_at: null,
           transactions: [
             {
+              id: 20,
+              effective_date: "2027-01-01",
+              status: "confirmed",
               transaction_type: "PCH",
               premium: -100,
               gross_commission: -12.5,
@@ -445,6 +462,97 @@ describe("Rewrite saved contract detail", () => {
     );
   });
 
+  it("shows every recorded transaction kind with namespaced IDs and honest missing versions", async () => {
+    const data = fixture();
+    const base = {
+      ...data.transaction!,
+      status: "confirmed" as const,
+      statement_month: "2026-12",
+      gross_commission: 0,
+    };
+    data.transaction = { ...base, premium: 0 };
+    const changed = {
+      ...savedDraft(),
+      status: "issued" as const,
+      transactions: (["PCH", "PCH_REV"] as const).map((type, index) => ({
+        ...base,
+        id: index + 1,
+        transaction_type: type,
+        premium: index === 0 ? 500 : -500,
+        gross_commission: index === 0 ? 62.5 : -62.5,
+        reversal_of_id: index === 1 ? 1 : null,
+      })),
+    };
+    const lifecycle = (["XLC", "XLC_REV", "PCH_VOID", "PCH_RESTORE", "ADJ"] as const).map(
+      (type, index) => ({
+        ...base,
+        id: index + 1,
+        transaction_type: type,
+        cancellation_id: 1,
+        original_change_transaction_id: null,
+        inverse_of_id: null,
+        adjustment_of_id: null,
+        reason: null,
+        premium: type === "ADJ" ? null : 0,
+        gross_commission: type === "ADJ" ? null : 0,
+        status: type === "ADJ" ? "pending" : "confirmed",
+        statement_month: type === "ADJ" ? null : "2026-12",
+      }),
+    );
+    const original = structuredClone(data);
+    mocks.get.mockResolvedValue(data);
+    mocks.changes.mockResolvedValue({ version: 5, changes: [changed, savedDraft()] });
+    mocks.cancellations.mockResolvedValue({
+      version: 5,
+      transactions: lifecycle,
+      cancellations: [],
+    });
+    await open("9", false);
+    const history = wrapper.find('[aria-label="Transaction History"]');
+    const rows = history.findAll("tbody tr");
+    expect(rows).toHaveLength(8);
+    for (const label of [
+      "New Business",
+      "Policy Change",
+      "Change Reversal",
+      "Cancellation",
+      "Cancellation Withdrawal",
+      "Change Void",
+      "Change Restoration",
+      "Adjustment",
+    ])
+      expect(history.text()).toContain(label);
+    expect(history.text()).not.toContain("Draft");
+    const adjustment = rows.find((row) => row.text().includes("Adjustment"))!;
+    expect(
+      adjustment
+        .findAll("td")
+        .slice(2)
+        .map((cell) => cell.text()),
+    ).toEqual(["-", "-", "-", "-"]);
+    expect(adjustment.text()).toContain("Financials pending");
+    const opening = rows.find((row) => row.text().includes("New Business"))!;
+    expect(opening.findAll("td")[2]!.text()).toBe("$0.00");
+    const table = history.findComponent(DataTable);
+    expect(new Set(table.props("value")!.map((row: { key: string }) => row.key)).size).toBe(8);
+    expect(table.props("dataKey")).toBe("key");
+    expect(data).toEqual(original);
+  });
+
+  it("does not show a partial ledger from mismatched policy versions", async () => {
+    mocks.cancellations.mockResolvedValue({ version: 6, transactions: [], cancellations: [] });
+    await open("9", false);
+    const history = wrapper.find('[aria-label="Transaction History"]');
+    expect(history.text()).toContain("Transaction history could not be loaded consistently");
+    expect(history.findComponent(DataTable).props("value")).toEqual([]);
+    expect(
+      wrapper
+        .findAllComponents(Button)
+        .some((button) => button.props("label") === "Reload transaction history"),
+    ).toBe(true);
+    expect(wrapper.find("h2").text()).toBe("RW-AUTO-9");
+  });
+
   it("keeps saved snapshots accessible when change financial history fails to load", async () => {
     const data = fixture();
     data.revisions[0]!.revision_type = "change_issue";
@@ -461,14 +569,8 @@ describe("Rewrite saved contract detail", () => {
     mocks.changes.mockRejectedValue(new Error("Offline"));
     await open("9", false);
     const history = wrapper.find('[aria-label="Transaction History"]');
-    expect(history.text()).toContain("Change financial history could not be loaded.");
-    expect(
-      history
-        .find("tbody tr")
-        .findAll("td")
-        .slice(2, -1)
-        .map((cell) => cell.text()),
-    ).toEqual(["-", "-", "-"]);
+    expect(history.text()).toContain("Transaction history could not be loaded consistently.");
+    expect(history.text()).toContain("History unavailable.");
     expect(wrapper.find("h2").text()).toBe("RW-AUTO-9");
   });
   it.each(["999", "0", "11x", "", ["11", "12"]])(
@@ -506,6 +608,27 @@ describe("Rewrite saved contract detail", () => {
       contract_snapshot: changed,
     });
     mocks.get.mockResolvedValue(data);
+    mocks.changes.mockResolvedValue({
+      version: data.version,
+      changes: [
+        {
+          ...savedDraft(),
+          id: 20,
+          status: "issued",
+          issued_at: "2027-01-01T20:30:00",
+          transactions: [
+            {
+              ...data.transaction!,
+              id: 20,
+              transaction_type: "PCH",
+              effective_date: "2027-01-01",
+              premium: -100,
+              reversal_of_id: null,
+            },
+          ],
+        },
+      ],
+    });
     await open();
     expect(wrapper.find('[aria-current="page"]').text()).toBe("Issued change #20 · version 6");
     expect(wrapper.find('[aria-label="Transaction History"]').text()).toContain(

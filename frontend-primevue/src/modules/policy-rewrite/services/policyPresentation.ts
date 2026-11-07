@@ -2,6 +2,8 @@ import type {
   PolicyRewriteTransaction,
   PolicyRewriteChangeTransaction,
   RewriteLifecycleTransaction,
+  PolicyRewriteChange,
+  RewriteCancellationHistory,
 } from "@/services/policyRewriteApi";
 
 export const transactionLabels: Record<string, string> = {
@@ -25,6 +27,60 @@ export interface TransactionRow {
   transaction: RecordedTransaction;
   recordedAt: string | null;
   notes: string | null;
+}
+export function buildTransactionRows(
+  opening: {
+    transaction: PolicyRewriteTransaction | null;
+    issued_at: string | null;
+    notes: string | null;
+  },
+  changes: PolicyRewriteChange[],
+  cancellations: Pick<RewriteCancellationHistory, "transactions" | "cancellations">,
+): TransactionRow[] {
+  const rows: TransactionRow[] = [];
+  if (opening.transaction)
+    rows.push({
+      key: `opening-${opening.transaction.id}`,
+      ledger: "opening",
+      transaction: opening.transaction,
+      recordedAt: opening.issued_at,
+      notes: opening.notes,
+    });
+  for (const change of changes.filter((row) => row.status !== "draft")) {
+    for (const transaction of change.transactions)
+      rows.push({
+        key: `change-${transaction.id}`,
+        ledger: "change",
+        transaction,
+        recordedAt:
+          transaction.transaction_type === "PCH_REV"
+            ? change.reversed_at
+            : change.bound_at || change.issued_at,
+        notes: change.notes,
+      });
+  }
+  for (const transaction of cancellations.transactions) {
+    const cancellation = cancellations.cancellations.find(
+      (row) => row.id === transaction.cancellation_id,
+    );
+    rows.push({
+      key: `lifecycle-${transaction.id}`,
+      ledger: "lifecycle",
+      transaction,
+      recordedAt:
+        transaction.transaction_type === "XLC_REV" || transaction.transaction_type === "PCH_RESTORE"
+          ? (cancellation?.restored_at ?? null)
+          : (cancellation?.bound_at ?? null),
+      notes: transaction.reason || cancellation?.reason || null,
+    });
+  }
+  return rows.sort(
+    (before, after) =>
+      after.transaction.effective_date.localeCompare(before.transaction.effective_date) ||
+      (after.recordedAt ?? "").localeCompare(before.recordedAt ?? "") ||
+      after.transaction.id - before.transaction.id ||
+      before.key.localeCompare(after.key),
+  );
 }
 export function policyUiError(cause: unknown): string {
   const response = cause as {

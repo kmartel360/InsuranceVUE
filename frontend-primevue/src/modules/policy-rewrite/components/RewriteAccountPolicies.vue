@@ -18,6 +18,7 @@ import { useTabStore } from "@/stores/tabs";
 import { formatCurrency, formatDate } from "@/utils/formatters";
 import {
   transactionLabels,
+  buildTransactionRows,
   policyUiError,
   type TransactionRow,
 } from "../services/policyPresentation";
@@ -152,49 +153,7 @@ async function loadHistory(policy: PolicyRewriteQuote) {
       throw new Error(
         "The policy changed while loading transactions. Reload policies before reviewing or confirming financials.",
       );
-    const rows: TransactionRow[] = [];
-    if (quote.transaction)
-      rows.push({
-        key: `opening-${quote.transaction.id}`,
-        ledger: "opening",
-        transaction: quote.transaction,
-        recordedAt: quote.issued_at,
-        notes: quote.notes,
-      });
-    for (const change of changes.changes.filter((row) => row.status !== "draft"))
-      for (const transaction of change.transactions)
-        rows.push({
-          key: `change-${transaction.id}`,
-          ledger: "change",
-          transaction,
-          recordedAt:
-            transaction.transaction_type === "PCH_REV"
-              ? change.reversed_at
-              : change.bound_at || change.issued_at,
-          notes: change.notes,
-        });
-    for (const transaction of cancellations.transactions) {
-      const cancellation = cancellations.cancellations.find(
-        (row) => row.id === transaction.cancellation_id,
-      );
-      rows.push({
-        key: `lifecycle-${transaction.id}`,
-        ledger: "lifecycle",
-        transaction,
-        recordedAt:
-          transaction.transaction_type === "XLC_REV" ||
-          transaction.transaction_type === "PCH_RESTORE"
-            ? (cancellation?.restored_at ?? null)
-            : (cancellation?.bound_at ?? null),
-        notes: transaction.reason || cancellation?.reason || null,
-      });
-    }
-    rows.sort(
-      (a, b) =>
-        b.transaction.effective_date.localeCompare(a.transaction.effective_date) ||
-        (b.recordedAt ?? "").localeCompare(a.recordedAt ?? "") ||
-        b.transaction.id - a.transaction.id,
-    );
+    const rows = buildTransactionRows(quote, changes.changes, cancellations);
     history.value[policy.id] = {
       loading: false,
       error: "",

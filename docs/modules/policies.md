@@ -248,11 +248,16 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   Issue remains an explicit account-tab action; viewing never reviews, issues,
   links Members or writes legacy records.
 - Contract detail defaults to the issued revision (latest review for an unissued
-  quote). Transaction History appears only on Policy Information and lists issued
-  transactions, not review-only snapshots. Its columns are Effective Date, Type,
+  quote). Transaction History appears only on Policy Information and combines
+  recorded opening, change and lifecycle transactions, not review-only snapshots
+  or drafts. Its columns are Effective Date, Type,
   Premium, Commission, Statement Month and Version (rightmost). The Type column
-  uses plain New Business, Renewal and Policy Change links. Each row opens
-  the same detail route with `?revision=<id>` to display that saved snapshot;
+  labels New Business, Renewal, Policy Change, Change Reversal, Cancellation,
+  Cancellation Withdrawal, Change Void, Change Restoration and Adjustment.
+  Opening/PCH rows with an issued snapshot open the same detail route with
+  `?revision=<id>`; other transaction rows remain visible without a fabricated
+  snapshot link/version. Unrecorded versions show `-`. The rows share the account
+  ledger builder and use namespaced opening/change/lifecycle IDs;
   reload and browser history preserve the selected revision. Invalid or foreign
   revision IDs show an error instead of substituting the latest snapshot.
   Account Policies' **Change** and Policy Details' **Policy Change** buttons
@@ -284,10 +289,12 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   year/make/model labels, never as raw Vehicle key rows or assignment suffixes.
   Effective wall times display in 12-hour AM/PM format without a Toronto suffix;
   their underlying timezone interpretation is unchanged. Commission and statement
-  month come from the matching recorded opening or PCH transaction, never a rate
-  calculation. Reviews/drafts without transactions display `-`; recorded zero
-  premiums and commissions remain $0.00. A failed change-financial lookup warns
-  without blocking saved-snapshot viewing. Tables scroll locally on small screens.
+  month come from each recorded transaction, never a rate calculation. Unknown
+  amounts display `-` and financials-pending tags; recorded zero remains $0.00.
+  All history reads must have the same loaded policy version. A failed or
+  inconsistent history lookup shows an unavailable/reload state rather than a
+  partial ledger, while saved-snapshot viewing remains available. Tables scroll
+  locally on small screens.
   Old reviews are explicitly labelled, including when
   a newer quote version requires review. Insurer, named insureds, addresses,
   drivers, assignments, history, vehicles, coverage selections and commission
