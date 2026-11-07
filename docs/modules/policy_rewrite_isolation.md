@@ -82,6 +82,28 @@ review even if neither workflow's application files changed.
 
 ## Impact log
 
+### Legacy-aligned rewrite policy rows and explicit action dialogs
+
+- **Change:** rewrite account Policies now ports the active legacy table/expansion
+  organization, with compact Coverage/Change/Renew/More controls, a lazy recorded
+  transaction ledger and explicit renewal/cancellation/withdrawal/financial dialogs.
+- **Ownership:** `RewriteAccountPolicies.vue`, `RewritePolicyActionDialog.vue`,
+  rewrite presentation helpers and `policyRewriteApi.ts`. Existing rewrite
+  quote/detail pages correctly retain and label RWL finance.
+- **Shared impact:** the existing shared Account host reload event is reused;
+  no shared Axios/auth/audit contract changes. `ClientQuotesTab.vue` only corrects
+  the rewrite opening badge from hard-coded NBS to NBS/RWL. Legacy policy rows,
+  action implementations and persistence are unchanged. No legacy Auto
+  component/service dependency is introduced.
+- **Decision:** separately ported presentation only; rewrite business rules stay
+  authoritative. Legacy document/lapse/non-renewal controls are not falsely wired
+  to rewrite records. Follow-up tracking stays deferred.
+- **Evidence:** targeted frontend tests cover layout, ledgers, finance/zero amounts,
+  exact-impact commands, same-term withdrawal, renewal draft review/issue,
+  retained conflicts and RWL edit eligibility. Synthetic browser checks cover
+  layout/actions without database writes; real PDF browser-to-database acceptance
+  remains a separate workflow pass.
+
 ### Explicit renewal cancellation and same-term withdrawal
 
 - **Change:** renewal-only from-start cancellation, exact opening RWL inverses,

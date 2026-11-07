@@ -67,7 +67,7 @@
             <InputText
               v-model="form.policy_number"
               class="w-full"
-              :disabled="readonly || lockedIdentity"
+              :disabled="readonly || lockedIdentity || renewalIdentity"
             />
           </div>
           <!-- Insurance Company + dates + premium (locked after issue) -->
@@ -83,7 +83,7 @@
               placeholder="Select company..."
               class="w-full"
               filter
-              :disabled="readonly || lockedIdentity"
+              :disabled="readonly || lockedIdentity || renewalIdentity"
             />
           </div>
           <div class="policy-agreement-field"><slot name="agreement" /></div>
@@ -97,7 +97,7 @@
                 v-model="startDateObj"
                 date-format="yy-mm-dd"
                 class="w-full"
-                :disabled="readonly || lockedIdentity"
+                :disabled="readonly || lockedIdentity || renewalIdentity"
               />
             </div>
             <div class="policy-field-row flex flex-col gap-1">
@@ -266,6 +266,7 @@ const props = withDefaults(
     saveLabel?: string;
     saveLoading?: boolean;
     lockedIdentity?: boolean;
+    renewalIdentity?: boolean;
   }>(),
   { readonly: false },
 );

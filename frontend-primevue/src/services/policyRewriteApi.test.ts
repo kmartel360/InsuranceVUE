@@ -11,6 +11,53 @@ const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
 vi.mock("@/services/api", () => ({ api: { post: mocks.post, get: mocks.get } }));
 afterEach(() => vi.resetAllMocks());
 
+it.each([false, true])(
+  "previews and commits only the scoped cancellation route (renewal=%s)",
+  async (renewal) => {
+    mocks.post.mockResolvedValue({ data: { success: true, data: { version: 5 } } });
+    const payload = { version: 4, affected_change_ids: [7, 5], financials: null };
+    const path = `/accounts/123456/policy-rewrite/auto-quotes/9/${renewal ? "renewal-cancellation" : "cancellations"}`;
+    await policyRewriteApi.previewAutoCancellation("123456", 9, { version: 4 }, renewal);
+    expect(mocks.post).toHaveBeenLastCalledWith(path + "/preview", { version: 4 });
+    await policyRewriteApi.cancelAutoPolicy("123456", 9, payload, renewal);
+    expect(mocks.post).toHaveBeenLastCalledWith(path, payload);
+  },
+);
+it("prepares renewal with actual insurer issuance and withdraws only the selected cancellation", async () => {
+  mocks.post.mockResolvedValue({ data: { success: true, data: {} } });
+  const renewal = {
+    version: 4,
+    insurer_issued_at: "2026-12-12T12:00",
+    commission_agreement_id: 2,
+    expiry_date: "2028-01-01",
+    premium: 0,
+  };
+  await policyRewriteApi.createAutoRenewal("123456", 9, renewal);
+  expect(mocks.post).toHaveBeenLastCalledWith(
+    "/accounts/123456/policy-rewrite/auto-quotes/9/renewals",
+    renewal,
+  );
+  const withdrawal = { version: 5, action: "rescind" as const, financials: null };
+  await policyRewriteApi.restoreAutoCancellation("123456", 9, 6, withdrawal);
+  expect(mocks.post).toHaveBeenLastCalledWith(
+    "/accounts/123456/policy-rewrite/auto-quotes/9/cancellations/6/restore",
+    withdrawal,
+  );
+});
+it("separates change and lifecycle transaction IDs on finalization", async () => {
+  mocks.post.mockResolvedValue({ data: { success: true, data: {} } });
+  const payload = { version: 4, premium: -123.45, statement_month: "2026-12" };
+  await policyRewriteApi.finalizeAutoChangeTransaction("123456", 9, 1, payload);
+  expect(mocks.post).toHaveBeenLastCalledWith(
+    "/accounts/123456/policy-rewrite/auto-quotes/9/changes/transactions/1/finalize",
+    payload,
+  );
+  await policyRewriteApi.finalizeAutoLifecycleTransaction("123456", 9, 1, payload);
+  expect(mocks.post).toHaveBeenLastCalledWith(
+    "/accounts/123456/policy-rewrite/auto-quotes/9/cancellations/transactions/1/finalize",
+    payload,
+  );
+});
 it.each([null, { statement_month: "2026-11" }])(
   "issues atomically with the explicit financial choice %j",
   async (financials) => {

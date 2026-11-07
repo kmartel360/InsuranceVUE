@@ -671,7 +671,7 @@ async function loadOptions() {
   try {
     const savedQuote = props.quote;
     const [result, definitions] = await Promise.all([
-      props.changeDraft && savedQuote
+      (props.changeDraft || savedQuote?.renewal_of_id) && savedQuote
         ? Promise.resolve({
             agreements: [
               {
@@ -1120,6 +1120,14 @@ function validateForm() {
   if (Number.isNaN(form.startDate.getTime()) || Number.isNaN(form.expiryDate.getTime()))
     return "Enter valid effective and expiry dates.";
   if (form.expiryDate <= form.startDate) return "Expiry must be after the effective date.";
+  if (
+    props.quote?.renewal_of_id &&
+    !props.changeDraft &&
+    (form.premium === null || !Number.isFinite(form.premium) || form.premium < 0)
+  ) {
+    activeTab.value = "policy-information";
+    return "A renewal requires a known nonnegative premium, including $0.";
+  }
   for (const driver of form.drivers) {
     if (!localMembers.value.some((member) => member.id === driver.member_id)) {
       activeTab.value = "drivers";
@@ -1532,6 +1540,7 @@ watch(
               :members="localMembers"
               :company-choices="companyChoices"
               :locked-identity="!!changeDraft"
+              :renewal-identity="!!quote?.renewal_of_id"
               @save-draft="save"
             >
               <template #agreement>
@@ -1548,7 +1557,7 @@ watch(
                     option-disabled="disabled"
                     placeholder="Select an eligible insurer agreement"
                     :loading="loadingOptions"
-                    :disabled="!!changeDraft"
+                    :disabled="!!changeDraft || !!quote?.renewal_of_id"
                     class="w-full"
                   />
                   <p v-if="optionError" class="text-sm text-red-700 m-0">{{ optionError }}</p>
@@ -1564,7 +1573,8 @@ watch(
                     v-else-if="!loadingOptions && !eligibleAgreements.length"
                     class="text-sm text-amber-700 m-0"
                   >
-                    No eligible Auto NBS agreement chain applies to this account and date.
+                    No eligible Auto {{ quote?.renewal_of_id ? "RWL" : "NBS" }} agreement chain
+                    applies to this account and date.
                   </p>
                 </div>
               </template>

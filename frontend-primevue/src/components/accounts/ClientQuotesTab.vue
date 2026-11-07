@@ -489,7 +489,8 @@ async function onDeleteQuote() {
                 />
               </template>
               <span v-else class="text-xs text-surface-500">
-                NBS {{ quote.transaction?.status ?? "pending" }}
+                {{ quote.opening_type || quote.transaction?.transaction_type || "NBS" }}
+                {{ quote.transaction?.status ?? "pending" }}
               </span>
             </div>
           </template>

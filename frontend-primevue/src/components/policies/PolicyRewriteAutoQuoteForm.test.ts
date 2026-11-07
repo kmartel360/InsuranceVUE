@@ -267,6 +267,40 @@ async function tab(value: string) {
   await flushPromises();
 }
 
+it("keeps a renewal's insurer issuance basis and identity without substituting NBS options", async () => {
+  const quote = existingQuote();
+  quote.renewal_of_id = 1;
+  quote.premium = 0;
+  quote.commission_basis.transaction_type = "RWL";
+  await open(quote);
+  expect(mocks.options).not.toHaveBeenCalled();
+  expect(wrapper.findComponent(PolicyInformationPanel).props()).toMatchObject({
+    renewalIdentity: true,
+  });
+  expect(
+    wrapper
+      .findAllComponents(Select)
+      .find((select) => select.props("placeholder") === "Select an eligible insurer agreement")!
+      .props("disabled"),
+  ).toBe(true);
+  await click("Save changes");
+  expect(mocks.update).toHaveBeenCalled();
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+it.each([null, -1])(
+  "rejects unknown/negative renewal draft premium %s without a write",
+  async (premium) => {
+    const quote = existingQuote();
+    quote.renewal_of_id = 1;
+    quote.premium = premium;
+    await open(quote);
+    await click("Save changes");
+    expect(wrapper.text()).toContain(
+      "A renewal requires a known nonnegative premium, including $0.",
+    );
+    expect(mocks.update).not.toHaveBeenCalled();
+  },
+);
 it("uses the saved term agreement for change drafts and never calls quote mutation APIs", async () => {
   const save = vi.fn().mockResolvedValue(undefined);
   const quote = existingQuote();
@@ -378,7 +412,7 @@ function pdfResult(): AppliedQuoteResult {
 async function uploadPdf(result = pdfResult()) {
   mocks.parsePdf.mockResolvedValue(result);
   const file = new File(["test quote"], "quote.pdf", { type: "application/pdf" });
-  const input = wrapper.find<HTMLInputElement>('input[type="file"]');
+  const input = wrapper.find<HTMLInputElement>('input[aria-label="Applied quote PDF"]');
   Object.defineProperty(input.element, "files", { configurable: true, value: [file] });
   await input.trigger("change");
   await flushPromises();

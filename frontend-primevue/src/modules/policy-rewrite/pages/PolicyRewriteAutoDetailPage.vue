@@ -619,9 +619,10 @@ onActivated(() => {
                       id="financial-finalization-help"
                       class="m-0 max-w-prose text-sm text-surface-700"
                     >
-                      Use the insurer's statement month for this issued NBS transaction. Commissions
-                      use its issued premium and saved agreements, not today's rates. The contract
-                      stays unchanged, and finalized financials are read-only.
+                      Use the insurer's statement month for this issued
+                      {{ detail.transaction.transaction_type }} transaction. Commissions use its
+                      issued premium and saved agreements, not today's rates. The contract stays
+                      unchanged, and finalized financials are read-only.
                     </p>
                     <div class="flex flex-wrap items-end gap-3">
                       <div>

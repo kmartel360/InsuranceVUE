@@ -657,11 +657,48 @@ Migration `rewrite_renewal_cancel_001` adds these fields without converting
 ordinary history; downgrade refuses retained renewal-cancellation evidence.
 
 Backend acceptance uses all four PDF-derived policies with synthetic renewal
-inputs. Frontend/browser certification is still pending: add explicit action
-discovery, full refund/commission and later-change impact review, date-based
-withdrawal wording, same-term restoration and pending original-first finance to
-the ordered browser checklist above. **Not Renewed follow-up/reopen tracking is
-deferred**, not automatically created by cancellation or withdrawal.
+inputs. **Not Renewed follow-up/reopen tracking is deferred**, not automatically
+created by cancellation or withdrawal.
+
+### Rewrite Policies tab: legacy-aligned rows and lifecycle actions
+
+`RewriteAccountPolicies.vue` follows the active frontend's legacy
+`ClientPoliciesTab.vue` organization: an expandable row per term, Policy #,
+Type, LOB, Insurer, Status, Term, Premium and compact icon actions. The rewrite
+retains its separate financial-readiness column and its own APIs/components.
+
+- Coverage opens the immutable rewrite detail; Policy Change opens the existing
+  rewrite change workspace. Renew prepares an explicit same-insurer draft,
+  reviews copied insureds/assets/coverage and issues with an explicit financial
+  choice. Closing after preparation leaves the saved draft in Quotes.
+- More actions exposes ordinary cancellation, full from-start cancellation for
+  RWL terms, cancellation withdrawal, and transaction/financial history. No
+  legacy document generation, non-renewal/lapse action or dual-write is invoked.
+- Cancellation requires an impact preview and explicit acknowledgement of the
+  ordered later changes before commit. Pending/confirm-now choices apply only to
+  XLC or XLC_REV; later void/restoration financials are confirmed separately.
+- Recorded cancellation status and its Toronto effective minute are separate
+  from actual in-force coverage. PCH and renewal preparation are disabled while
+  cancelled. Only expired terms are hidden by the historical-term toggle;
+  future and cancelled terms remain visible, and an all-expired list stays shown.
+- Expansion lazily loads opening NBS/RWL, recorded PCH/reversals, lifecycle
+  cancellations/withdrawals/voids/restorations/adjustments. Unissued drafts are
+  counted separately. Financials still pending do not make an issued coverage
+  transaction a draft. Unknown premium is not presented as $0.
+- Ledger IDs are namespaced by opening/change/lifecycle store. Confirm buttons
+  use the correct existing endpoint, loaded version and independent statement
+  month; linked inverses require original-first finance. Confirmed rows are
+  read-only. Errors remain visible rather than replacing history with an empty
+  successful ledger, and mismatched read versions require explicit reload.
+- Action failures retain input and never fetch a new version to retry a mutation.
+  Busy dialogs cannot be closed or double-submitted. Existing RWL draft editing
+  retains its issuance-date basis and locks insurer/number/start while preserving
+  editable expiry/premium/assets.
+
+Targeted component/service tests cover this first UI pass. Browser layout and
+action checks use synthetic fixtures with no database writes; they are not
+four-PDF browser-to-database certification. The ordered acceptance checklist
+above still requires real workflow testing and one-by-one refinement.
 
 ### Shared Ontario Auto coverage catalogue: approved target contract
 

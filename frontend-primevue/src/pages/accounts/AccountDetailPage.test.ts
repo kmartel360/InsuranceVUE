@@ -262,7 +262,7 @@ it("offers an explicit retry and flags an issued policy missing its transaction"
   await wrapper.findComponent(Button).trigger("click");
   expect(wrapper.emitted("reload")).toEqual([[]]);
 });
-it("shows issued pending/finalized policies with rewrite-only links and no legacy servicing controls", async () => {
+it("shows issued financial states with legacy-aligned rewrite-only action links", async () => {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -281,10 +281,15 @@ it("shows issued pending/finalized policies with rewrite-only links and no legac
   expect(wrapper.text()).toContain("$0.00");
   expect(wrapper.text()).not.toContain("Cancel policy");
   expect(wrapper.text()).not.toContain("Renew");
-  expect(wrapper.findAllComponents(Button)).toHaveLength(2);
+  expect(wrapper.findAllComponents(Button)).toHaveLength(8);
   await wrapper.find('button[aria-label="View issued rewrite policy"]').trigger("click");
   expect(mocks.push).toHaveBeenCalledWith({
     name: "policy-rewrite-auto-detail",
+    params: { customerCode: "123456", quoteId: 2 },
+  });
+  await wrapper.find('button[aria-label="Policy Change"]').trigger("click");
+  expect(mocks.push).toHaveBeenLastCalledWith({
+    name: "policy-rewrite-auto-changes",
     params: { customerCode: "123456", quoteId: 2 },
   });
 });

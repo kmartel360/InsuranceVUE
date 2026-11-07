@@ -560,7 +560,7 @@ export interface PolicyRewriteQuoteInput {
 
 export interface PolicyRewriteTransaction {
   id: number;
-  transaction_type: "NBS";
+  transaction_type: "NBS" | "RWL";
   effective_date: string;
   premium: number;
   statement_month: string | null;
@@ -572,6 +572,13 @@ export interface PolicyRewriteTransaction {
 }
 
 export interface PolicyRewriteQuote {
+  opening_type?: "NBS" | "RWL";
+  renewal_of_id?: number | null;
+  insurer_issued_at?: string | null;
+  recorded_status?: "quote" | "issued" | "cancelled";
+  term_state?: "quote" | "expired" | "cancelled" | "future" | "in_force";
+  in_force?: boolean;
+  cancellation_effective_at?: string | null;
   financial_summary?: {
     premium_complete: boolean;
     net_term_premium: number | null;
@@ -616,7 +623,7 @@ export interface PolicyRewriteQuote {
       percentage: string;
       allow_chargeback: boolean;
     };
-    transaction_type: "NBS";
+    transaction_type: "NBS" | "RWL";
     effective_date: string;
   };
   notes: string | null;
@@ -731,9 +738,162 @@ export interface PolicyRewriteChangeResult {
   change: PolicyRewriteChange;
 }
 
+export interface RewriteLifecycleTransaction extends Omit<
+  PolicyRewriteTransaction,
+  "transaction_type" | "premium"
+> {
+  transaction_type: "XLC" | "XLC_REV" | "PCH_VOID" | "PCH_RESTORE" | "ADJ";
+  premium: number | null;
+  cancellation_id: number;
+  original_change_transaction_id: number | null;
+  renewal_transaction_id: number | null;
+  inverse_of_id: number | null;
+  adjustment_of_id: number | null;
+  reason: string | null;
+}
+export interface RewriteCancellation {
+  id: number;
+  cancellation_type: "ordinary" | "renewal";
+  effective_at: string;
+  bound_at: string;
+  reason: string | null;
+  restored_at: string | null;
+  restoration_type: "rescind" | "reinstate" | null;
+  affected_change_ids: number[];
+  invalidated_draft_ids: number[];
+}
+export interface RewriteCancellationHistory {
+  quote_id: number;
+  version: number;
+  recorded_status: "issued" | "cancelled";
+  term_state: NonNullable<PolicyRewriteQuote["term_state"]>;
+  in_force: boolean;
+  net_term_premium: number | null;
+  premium_complete: boolean;
+  pending_transactions: number;
+  cancellations: RewriteCancellation[];
+  transactions: RewriteLifecycleTransaction[];
+}
+export interface RewriteCancellationPreview {
+  version: number;
+  effective_at: string;
+  premium?: number;
+  opening_transaction?: PolicyRewriteTransaction;
+  affected_change_ids: number[];
+  financial_impacts: Array<{ change_id: number; transaction: PolicyRewriteChangeTransaction }>;
+}
+export interface RewriteCancellationInput {
+  version: number;
+  affected_change_ids: number[];
+  financials: PolicyRewriteIssueFinancials | null;
+  reason?: string | null;
+}
+export interface RewriteRenewalOptions {
+  start_date: string;
+  policy_number: string;
+  insurer_agreement_date: string;
+  agreements: Array<{
+    id: number;
+    eligible: boolean;
+    eligibility_error?: string;
+    commission_basis?: PolicyRewriteQuote["commission_basis"];
+  }>;
+}
+
 type ApiEnvelope<T> = { success: boolean; data: T };
 
 export const policyRewriteApi = {
+  async listAutoCancellations(
+    customerCode: string,
+    quoteId: number,
+  ): Promise<RewriteCancellationHistory> {
+    const response = await api.get<ApiEnvelope<RewriteCancellationHistory>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/cancellations`,
+    );
+    return response.data.data;
+  },
+  async previewAutoCancellation(
+    customerCode: string,
+    quoteId: number,
+    payload: { version: number; effective_at?: string },
+    renewal: boolean,
+  ): Promise<RewriteCancellationPreview> {
+    const response = await api.post<ApiEnvelope<RewriteCancellationPreview>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/${renewal ? "renewal-cancellation" : "cancellations"}/preview`,
+      payload,
+    );
+    return response.data.data;
+  },
+  async cancelAutoPolicy(
+    customerCode: string,
+    quoteId: number,
+    payload:
+      | RewriteCancellationInput
+      | (RewriteCancellationInput & { effective_at: string; premium: number | null }),
+    renewal: boolean,
+  ): Promise<RewriteCancellationHistory> {
+    const response = await api.post<ApiEnvelope<RewriteCancellationHistory>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/${renewal ? "renewal-cancellation" : "cancellations"}`,
+      payload,
+    );
+    return response.data.data;
+  },
+  async restoreAutoCancellation(
+    customerCode: string,
+    quoteId: number,
+    cancellationId: number,
+    payload: {
+      version: number;
+      action: "rescind" | "reinstate";
+      financials: PolicyRewriteIssueFinancials | null;
+    },
+  ): Promise<RewriteCancellationHistory> {
+    const response = await api.post<ApiEnvelope<RewriteCancellationHistory>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/cancellations/${cancellationId}/restore`,
+      payload,
+    );
+    return response.data.data;
+  },
+  async finalizeAutoLifecycleTransaction(
+    customerCode: string,
+    quoteId: number,
+    transactionId: number,
+    payload: { version: number; premium: number; statement_month: string },
+  ): Promise<RewriteCancellationHistory> {
+    const response = await api.post<ApiEnvelope<RewriteCancellationHistory>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/cancellations/transactions/${transactionId}/finalize`,
+      payload,
+    );
+    return response.data.data;
+  },
+  async autoRenewalOptions(
+    customerCode: string,
+    quoteId: number,
+    insurerIssuedAt: string,
+  ): Promise<RewriteRenewalOptions> {
+    const response = await api.get<ApiEnvelope<RewriteRenewalOptions>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/renewals/options`,
+      { params: { insurer_issued_at: insurerIssuedAt } },
+    );
+    return response.data.data;
+  },
+  async createAutoRenewal(
+    customerCode: string,
+    quoteId: number,
+    payload: {
+      version: number;
+      insurer_issued_at: string;
+      commission_agreement_id: number;
+      expiry_date: string;
+      premium: number;
+    },
+  ): Promise<{ version: number; renewal: PolicyRewriteQuote }> {
+    const response = await api.post<ApiEnvelope<{ version: number; renewal: PolicyRewriteQuote }>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/renewals`,
+      payload,
+    );
+    return response.data.data;
+  },
   async listAutoChanges(customerCode: string, quoteId: number): Promise<PolicyRewriteChanges> {
     const response = await api.get<ApiEnvelope<PolicyRewriteChanges>>(
       `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/changes`,
