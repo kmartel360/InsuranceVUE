@@ -28,7 +28,7 @@ import { autoTermEnd, personalAutoTerm } from "../services/autoTerms";
 const props = defineProps<{
   policy: PolicyRewriteQuote;
   customerCode: string;
-  action: "renew" | "cancel" | "renewal-cancel" | "restore" | "finance";
+  action: "renew" | "cancel" | "renewal-cancel" | "restore" | "finance" | "adjust";
   target?: TransactionRow | undefined;
 }>();
 const emit = defineEmits<{ close: []; saved: [] }>();
@@ -78,6 +78,7 @@ const title = computed(
       "renewal-cancel": "Cancel Renewal from Start",
       restore: "Withdraw Cancellation",
       finance: "Confirm Transaction Financials",
+      adjust: "Record Financial Adjustment",
     })[props.action],
 );
 const eligibleAgreements = computed(() =>
@@ -99,6 +100,7 @@ const canConfirmNow = computed(() => {
         row.status === "confirmed",
     );
   if (props.action === "cancel") return premium.value !== null;
+  if (props.action === "adjust") return premium.value !== null && !!reason.value.trim();
   return true;
 });
 const validFinance = computed(
@@ -164,8 +166,9 @@ async function loadContext() {
     history.value = loaded;
   });
 }
-if (props.action === "restore" || props.action === "finance") void loadContext();
-if (props.target) premium.value = props.target.transaction.premium;
+if (props.action === "restore" || props.action === "finance" || props.action === "adjust")
+  void loadContext();
+if (props.target && props.action === "finance") premium.value = props.target.transaction.premium;
 watch(effectiveAt, () => {
   impact.value = null;
   impactConfirmed.value = false;
@@ -299,6 +302,26 @@ async function submit() {
           props.target.transaction.id,
           payload,
         );
+    } else if (props.action === "adjust") {
+      if (
+        !props.target ||
+        props.target.ledger !== "lifecycle" ||
+        premium.value === null ||
+        !reason.value.trim() ||
+        !validFinance.value
+      )
+        return;
+      await policyRewriteApi.adjustAutoLifecycleTransaction(
+        props.customerCode,
+        props.policy.id,
+        props.target.transaction.id,
+        {
+          version: history.value!.version,
+          premium: premium.value,
+          reason: reason.value.trim(),
+          financials,
+        },
+      );
     } else {
       if (!impact.value || !impactConfirmed.value || !validFinance.value) return;
       const payload = {
@@ -616,6 +639,43 @@ async function submit() {
           requires a separate adjustment.
         </p>
       </template>
+      <template v-else-if="action === 'adjust' && target">
+        <p class="text-sm text-surface-700">
+          Incremental adjustment to {{ transactionLabels[target.transaction.transaction_type] }}
+          #{{ target.transaction.id }}. The recorded transaction will remain unchanged.
+        </p>
+        <label
+          for="adjustment-premium"
+          class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Signed incremental amount</label
+        >
+        <InputNumber
+          input-id="adjustment-premium"
+          v-model="premium"
+          mode="currency"
+          currency="CAD"
+          locale="en-CA"
+          class="w-full"
+          :disabled="busy"
+        />
+        <p class="text-sm text-surface-700">
+          Adds to the recorded total; it does not replace the original amount. Negative values
+          reduce the net premium, positive values increase it, and $0 is allowed.
+        </p>
+        <label
+          for="adjustment-reason"
+          class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Reason (required)</label
+        >
+        <Textarea
+          id="adjustment-reason"
+          v-model="reason"
+          rows="3"
+          class="w-full"
+          :disabled="busy"
+          :maxlength="4000"
+        />
+      </template>
       <template v-else-if="action === 'finance' && target">
         <p class="text-sm text-surface-700">
           {{ transactionLabels[target.transaction.transaction_type] }} #{{
@@ -692,6 +752,8 @@ async function submit() {
         :label="
           action === 'finance'
             ? 'Confirm Financials'
+            : action === 'adjust'
+              ? 'Record Adjustment'
             : action === 'renew'
               ? 'Renew Policy'
               : action === 'restore'
@@ -705,17 +767,20 @@ async function submit() {
           conflict ||
           (action === 'finance'
             ? !history || !sourceReady || premium === null || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
-            : !validFinance ||
-              (action === 'renew'
+            : action === 'adjust'
+              ? !history || !target || target.ledger !== 'lifecycle' || premium === null ||
+                !reason.trim() || !validFinance
+              : !validFinance ||
+                (action === 'renew'
                 ? !options ||
                   loadingOptions ||
                   options.can_issue === false ||
                   !agreementId ||
                   !renewalExpiry ||
                   premium === null
-                : action === 'restore'
-                  ? !activeCancellation
-                  : !impact || !impactConfirmed))
+                  : action === 'restore'
+                    ? !activeCancellation
+                    : !impact || !impactConfirmed))
         "
         @click="submit"
       />

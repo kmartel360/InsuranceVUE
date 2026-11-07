@@ -54,7 +54,7 @@ const requests = new Map<number, number>();
 let requestId = 0;
 const menu = ref<InstanceType<typeof Menu>>();
 const menuItems = ref<MenuItem[]>([]);
-const action = ref<"renew" | "cancel" | "renewal-cancel" | "restore" | "finance" | null>(null);
+const action = ref<"renew" | "cancel" | "renewal-cancel" | "restore" | "finance" | "adjust" | null>(null);
 const actionPolicy = ref<PolicyRewriteQuote | null>(null);
 const target = ref<TransactionRow>();
 
@@ -193,6 +193,14 @@ function sourceBlocked(policy: PolicyRewriteQuote, row: TransactionRow): boolean
       );
   }
   return !!source && source.transaction.status !== "confirmed";
+}
+function canAdjust(row: TransactionRow): boolean {
+  return (
+    row.ledger === "lifecycle" &&
+    row.transaction.status === "confirmed" &&
+    (row.transaction.transaction_type === "XLC" ||
+      row.transaction.transaction_type === "XLC_REV")
+  );
 }
 watch(
   () => [props.customerCode, ...props.policies.map((p) => `${p.id}:${p.version}`)].join("|"),
@@ -487,6 +495,14 @@ watch(
                     text
                     :disabled="sourceBlocked(policy, row)"
                     @click="selectAction(policy, 'finance', row)"
+                  />
+                  <Button
+                    v-else-if="canAdjust(row)"
+                    label="Adjust"
+                    icon="pi pi-pencil"
+                    size="small"
+                    text
+                    @click="selectAction(policy, 'adjust', row)"
                   />
                   <span v-else class="text-surface-500">Read-only</span>
                 </template></Column

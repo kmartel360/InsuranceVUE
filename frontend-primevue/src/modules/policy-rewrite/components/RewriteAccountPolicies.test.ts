@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   finalize: vi.fn(),
   finalizeChange: vi.fn(),
   finalizeLifecycle: vi.fn(),
+  adjustLifecycle: vi.fn(),
 }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/stores/tabs", () => ({ useTabStore: () => ({ pendingNewTab: false }) }));
@@ -52,6 +53,7 @@ vi.mock("@/services/policyRewriteApi", () => ({
     finalizeAutoFinancials: mocks.finalize,
     finalizeAutoChangeTransaction: mocks.finalizeChange,
     finalizeAutoLifecycleTransaction: mocks.finalizeLifecycle,
+    adjustAutoLifecycleTransaction: mocks.adjustLifecycle,
   },
 }));
 function policy(): PolicyRewriteQuote {
@@ -185,7 +187,7 @@ function list(policies = [policy()]) {
   return wrapper;
 }
 function dialog(
-  action: "renew" | "cancel" | "renewal-cancel" | "restore" | "finance",
+  action: "renew" | "cancel" | "renewal-cancel" | "restore" | "finance" | "adjust",
   p = policy(),
   target?: TransactionRow,
 ) {
@@ -326,6 +328,42 @@ it("lazily loads recorded transactions, distinguishes ledger IDs and excludes un
       .props("value")!
       .map((row: { key: string }) => row.key),
   ).toEqual(["change-1", "opening-1"]);
+});
+it("offers adjustments only for confirmed cancellation and restoration transactions", async () => {
+  const lifecycle = (
+    id: number,
+    transaction_type: "XLC" | "XLC_REV" | "PCH_VOID" | "ADJ",
+    status: "pending" | "confirmed",
+  ) => ({
+    ...policy().transaction!,
+    id,
+    transaction_type,
+    premium: -10,
+    status,
+    cancellation_id: 6,
+    original_change_transaction_id: null,
+    renewal_transaction_id: null,
+    inverse_of_id: null,
+    adjustment_of_id: transaction_type === "ADJ" ? 5 : null,
+    reason: transaction_type === "ADJ" ? "Existing correction" : null,
+  });
+  mocks.history.mockResolvedValue({
+    ...history(),
+    transactions: [
+      lifecycle(5, "XLC", "confirmed"),
+      lifecycle(6, "XLC_REV", "confirmed"),
+      lifecycle(7, "XLC", "pending"),
+      lifecycle(8, "PCH_VOID", "confirmed"),
+      lifecycle(9, "ADJ", "confirmed"),
+    ],
+  });
+  list();
+  wrapper.findComponent(DataTable).vm.$emit("update:expandedRows", { 9: true });
+  wrapper.findComponent(DataTable).vm.$emit("row-expand", { data: policy() });
+  await flushPromises();
+  const ledger = wrapper.findAllComponents(DataTable)[1]!;
+  expect(ledger.findAll("button").filter((button) => button.text() === "Adjust")).toHaveLength(2);
+  expect(ledger.findAll("button").filter((button) => button.text() === "Confirm")).toHaveLength(2);
 });
 it("shows history failures explicitly instead of presenting an empty successful ledger", async () => {
   mocks.history.mockRejectedValue(new Error("History unavailable"));
@@ -489,6 +527,46 @@ it("requires original financials before a linked inverse and scopes lifecycle co
     statement_month: "2026-12",
   });
   expect(mocks.finalizeChange).not.toHaveBeenCalled();
+});
+it.each([
+  ["pending", null],
+  ["confirmed", { statement_month: "2027-01" }],
+] as const)("records a signed lifecycle adjustment with %s financials", async (choice, financials) => {
+  const original = {
+    ...policy().transaction!,
+    id: 5,
+    transaction_type: "XLC" as const,
+    premium: -100,
+    status: "confirmed" as const,
+    cancellation_id: 6,
+    original_change_transaction_id: null,
+    renewal_transaction_id: null,
+    inverse_of_id: null,
+    adjustment_of_id: null,
+    reason: null,
+  };
+  mocks.history.mockResolvedValue({ ...history(), transactions: [original] });
+  dialog("adjust", policy(), {
+    key: "lifecycle-5",
+    ledger: "lifecycle",
+    transaction: original,
+    recordedAt: null,
+    notes: null,
+  });
+  await flushPromises();
+  expect(wrapper.findComponent(InputNumber).props("modelValue")).toBeNull();
+  wrapper.findComponent(InputNumber).vm.$emit("update:modelValue", -300);
+  await wrapper.find("#adjustment-reason").setValue("Insurer statement correction");
+  await finance(choice);
+  if (choice === "confirmed") await wrapper.find("#action-month").setValue("2027-01");
+  await click("Record Adjustment");
+  expect(mocks.adjustLifecycle).toHaveBeenCalledExactlyOnceWith("123456", 9, 5, {
+    version: 4,
+    premium: -300,
+    reason: "Insurer statement correction",
+    financials,
+  });
+  expect(wrapper.emitted("saved")).toHaveLength(1);
 });
 it("confirms a zero opening with its saved version and no premium override", async () => {
   dialog("finance", policy(), {

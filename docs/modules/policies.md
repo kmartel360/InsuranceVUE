@@ -564,7 +564,10 @@ separate facts. Cancellation history/financials have a dedicated endpoint.
   required reason, pending or confirmed financials. It is an incremental amount,
   not a replacement total. **No counterpart is fabricated:** a later restoration
   adjustment is entered separately when evidenced. Net term premium may
-  therefore temporarily differ, and includes every recorded adjustment.
+  therefore temporarily differ, and includes every recorded adjustment. The
+  Policies transaction ledger offers **Adjust** only for confirmed XLC/XLC_REV
+  rows; the original row stays unchanged. The command uses the loaded aggregate
+  version, retains inputs on conflict and requires explicit reload before retry.
 - Repeated cancel/restore cycles retain independent evidence and financial
   links. The guarded test-account reset owns both new tables and preserves audit.
   All commands use existing account scope, quote row locks, positive aggregate
@@ -592,8 +595,9 @@ The original NBS `transaction` response remains unchanged. Migration
 when cancellation history exists.
 
 No legacy lifecycle/table writes, automatic renewal cancellation, or financial
-reconciliation/payouts are added by the cancellation slice.
-The cancellation UI is **not implemented or browser-certified** yet.
+reconciliation/payouts are added by the cancellation slice. Cancellation,
+restoration and adjustment controls use the rewrite Policies transaction ledger;
+end-to-end browser acceptance remains tracked below.
 
 #### Ordered frontend/workflow acceptance backlog
 

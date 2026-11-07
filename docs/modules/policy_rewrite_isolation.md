@@ -748,6 +748,23 @@ without consulting current profiles or normalizing against a current catalogue.
   lint and frontend type-check pass. The Issue Policy bind request preserves the
   agreement already saved on its linked Policy when no override is sent.
 
+### Lifecycle financial adjustment controls
+
+- **Change:** the rewrite Policies transaction ledger now offers **Adjust** for
+  confirmed XLC/XLC_REV transactions. The dialog records a signed incremental
+  premium, required reason, and explicit pending/confirm-now financial choice.
+  The original transaction remains unchanged; every correction is a separate ADJ.
+- **Relevant boundary:** the frontend reuses the existing account-scoped
+  `/cancellations/transactions/:id/adjust` command, aggregate version check,
+  audit and rollback. Only confirmed lifecycle cancellation/restoration rows are
+  actionable; NBS, RWL, PCH, PCH_VOID and ADJ rows remain read-only in this flow.
+- **Decision:** rewrite-only UI/API-client wiring; no legacy port, schema change,
+  migration or live database mutation.
+- **Evidence:** 28 focused Policies/action-dialog tests pass, including eligible
+  row gating and pending/confirmed payloads. Sixteen focused backend lifecycle
+  adjustment/audit checks pass on guarded disposable PostgreSQL. Type-check,
+  scoped lint and production build pass.
+
 ## Next acceptance milestones
 
 Isolation is a foundation, not a completed lifecycle rewrite. Continue only

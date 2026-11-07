@@ -871,6 +871,23 @@ export const policyRewriteApi = {
     );
     return response.data.data;
   },
+  async adjustAutoLifecycleTransaction(
+    customerCode: string,
+    quoteId: number,
+    transactionId: number,
+    payload: {
+      version: number;
+      premium: number;
+      reason: string;
+      financials: PolicyRewriteIssueFinancials | null;
+    },
+  ): Promise<RewriteCancellationHistory> {
+    const response = await api.post<ApiEnvelope<RewriteCancellationHistory>>(
+      `/accounts/${customerCode}/policy-rewrite/auto-quotes/${quoteId}/cancellations/transactions/${transactionId}/adjust`,
+      payload,
+    );
+    return response.data.data;
+  },
   async autoRenewalOptions(
     customerCode: string,
     quoteId: number,
