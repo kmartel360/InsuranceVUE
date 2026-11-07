@@ -1,0 +1,125 @@
+"""Same-account, same-insurer renewal preparation; existing quote commands issue."""
+
+import logging
+
+from flask import Blueprint, jsonify, request
+from marshmallow import ValidationError
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm.exc import StaleDataError
+
+import models
+from app.extensions import db
+from app.services.policy import rewrite_renewal_service as service
+from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+from app.utils.core.audit import create_audit_log
+from app.utils.optimistic_locking import (
+    VersionMismatchError, check_version, database_version_conflict, version_conflict_response,
+)
+from .policy_rewrite import _account_for_user, _quote_for_account, _error, _serialize_quote
+from .policy_rewrite_schemas import PolicyRewriteRenewalCreateSchema, PolicyRewriteRenewalOptionsSchema
+from .utils import register_error_handlers
+
+bp = Blueprint("policy_rewrite_renewals", __name__)
+register_error_handlers(bp)
+logger = logging.getLogger(__name__)
+BASE = "/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>/renewals"
+
+
+@bp.route(BASE + "/options", methods=["GET"])
+def renewal_options(customer_code, quote_id):
+    account, user = _account_for_user(customer_code)
+    if not account:
+        return _error("Account not found.", 404)
+    quote = _quote_for_account(customer_code, quote_id, user)
+    if quote is None:
+        return _error("Policy not found.", 404)
+    try:
+        data = PolicyRewriteRenewalOptionsSchema().load(request.args.to_dict())
+        service.require_predecessor(quote)
+        instant = service.changes.toronto_instant(data["insurer_issued_at"])
+        insurer_date = instant.astimezone(service.changes.TORONTO).date()
+        agreements = []
+        for row in models.CommissionCompanyAgreement.query.filter_by(
+            insurance_company_id=quote.insurance_company_id,
+            line_of_business_id=quote.line_of_business_id,
+        ).order_by(models.CommissionCompanyAgreement.id).all():
+            try:
+                basis, _, _, _ = service.resolve_commission_basis(
+                    account, quote.insurance_company_id, quote.line_of_business_id,
+                    row.id, quote.expiry_date, transaction_type="RWL", insurer_date=insurer_date,
+                )
+            except PolicyRewriteQuoteError as error:
+                agreements.append({"id": row.id, "eligible": False, "eligibility_error": str(error)})
+            else:
+                agreements.append({"id": row.id, "eligible": True, "commission_basis": basis})
+        return jsonify({"success": True, "data": {
+            "start_date": quote.expiry_date.isoformat(), "policy_number": quote.policy_number,
+            "insurer_agreement_date": insurer_date.isoformat(), "agreements": agreements,
+        }})
+    except ValidationError as error:
+        return _error("Renewal options validation failed.", 422, details=error.messages)
+    except PolicyRewriteQuoteError as error:
+        return _error(str(error), error.status_code)
+
+
+@bp.route(BASE, methods=["GET"])
+def list_renewals(customer_code, quote_id):
+    account, user = _account_for_user(customer_code)
+    if not account:
+        return _error("Account not found.", 404)
+    quote = _quote_for_account(customer_code, quote_id, user)
+    if quote is None:
+        return _error("Policy not found.", 404)
+    rows = models.PolicyRewriteQuote.query.filter_by(
+        renewal_of_id=quote.id, client_customer_code=customer_code,
+    ).order_by(models.PolicyRewriteQuote.id).all()
+    return jsonify({"success": True, "data": {"version": quote.version, "renewals": [
+        {**_serialize_quote(row),
+         "source_stale": row.status == "quote" and row.renewal_source_snapshot != service.source_contract(quote)}
+        for row in rows
+    ]}})
+
+
+@bp.route(BASE, methods=["POST"])
+def create_renewal(customer_code, quote_id):
+    account, user = _account_for_user(customer_code)
+    if not account:
+        return _error("Account not found.", 404)
+    try:
+        data = PolicyRewriteRenewalCreateSchema().load(request.get_json(silent=True))
+    except ValidationError as error:
+        return _error("Renewal validation failed.", 422, details=error.messages)
+    quote = _quote_for_account(customer_code, quote_id, user)
+    if quote is None:
+        return _error("Policy not found.", 404)
+    try:
+        check_version(quote, data["version"])
+        renewal = service.create(quote, account, data, user)
+        create_audit_log(
+            db, operation="create", entity_type="policy_rewrite_renewal", entity_id=renewal.id,
+            changes={"renewal_of_id": quote.id, "previous_version": data["version"], "version": quote.version,
+                     "insurer_issued_at": renewal.insurer_issued_at.isoformat(),
+                     "start_date": renewal.start_date.isoformat(), "commission_basis": renewal.commission_basis},
+            note="Insurer-issued renewal draft recorded; predecessor coverage unchanged.",
+        )
+        db.session.commit()
+        return jsonify({"success": True, "data": {
+            "version": quote.version, "renewal": _serialize_quote(renewal),
+        }}), 201
+    except VersionMismatchError as error:
+        db.session.rollback()
+        return version_conflict_response(error)
+    except PolicyRewriteQuoteError as error:
+        db.session.rollback()
+        return _error(str(error), error.status_code)
+    except StaleDataError:
+        db.session.rollback()
+        return database_version_conflict()
+    except IntegrityError:
+        db.session.rollback()
+        logger.exception("Renewal creation constraint conflict")
+        return _error("The renewal conflicts with saved policy history.", 409)
+    except Exception:
+        db.session.rollback()
+        logger.exception("Unexpected renewal creation failure")
+        return _error("Renewal preparation failed. No business changes were saved.", 500)

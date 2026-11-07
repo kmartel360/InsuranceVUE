@@ -272,9 +272,8 @@ describe("Rewrite saved contract detail", () => {
       "10 Saved Street",
       "20 Saved Risk Road",
       "Honda Civic",
-      "Business kilometres",
-      "Selected",
-      "Not selected",
+      "Business KM (Annual)",
+      "Included",
       "Not recorded",
       "$2,000,000.00",
       "$0.00",
@@ -294,9 +293,10 @@ describe("Rewrite saved contract detail", () => {
       wrapper.findAll("input:not([type=month])").filter((input) => !input.attributes("readonly")),
     ).toHaveLength(0);
     expect(wrapper.text()).not.toContain('{"dependant_care"');
-    const businessKm = wrapper.findAll("dt").find((item) => item.text() === "Business kilometres");
-    expect(businessKm?.element.nextElementSibling?.textContent?.trim()).toBe("0");
-    expect(wrapper.findAll('th[scope="row"]')).toHaveLength(4);
+    const vehicleDetails = wrapper.find('[aria-label="Vehicle Details"]');
+    expect(vehicleDetails.text()).toContain("Business KM (Annual)0 km");
+    expect(wrapper.find('[aria-label="Saved lienholder"]').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("OPCF 5A");
     expect(mocks.title).toHaveBeenCalledWith(expect.any(String), "RW-AUTO-9 · Contract");
   });
 

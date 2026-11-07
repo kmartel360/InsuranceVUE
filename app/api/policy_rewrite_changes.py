@@ -42,6 +42,13 @@ def command_failure(error):
 
 
 def _serialize_change(change, quote):
+    from app.services.policy import rewrite_cancellation_service as cancellations
+
+    active_cancellation = cancellations.active_cancellation(quote)
+    invalidated = any(
+        change.id in row.invalidated_draft_ids
+        for row in models.PolicyRewriteCancellation.query.filter_by(quote_id=quote.id).all()
+    )
     review = models.PolicyRewriteRevision.query.filter_by(
         quote_id=quote.id, change_id=change.id, quote_version=quote.version,
         revision_type="change_review",
@@ -59,6 +66,11 @@ def _serialize_change(change, quote):
         "bound_at": service.local_time(change.bound_at),
         "reversed_at": change.reversed_at.isoformat() if change.reversed_at else None,
         "reviewed": review is not None,
+        "invalidated_by_cancellation": invalidated,
+        "superseded_by_cancellation_id": (
+            active_cancellation.id
+            if active_cancellation and change.id in active_cancellation.affected_change_ids else None
+        ),
         "transactions": [{**_serialize_transaction(row), "reversal_of_id": row.reversal_of_id} for row in transactions],
     }
 
@@ -79,12 +91,14 @@ def list_changes(customer_code, quote_id):
     try:
         tip = service.active_tip(quote)
         now = datetime.now(timezone.utc)
-        applicable = next((row for row in changes if row.status == "issued" and row.effective_at <= now), None)
+        applicable = service.active_changes(quote).filter(models.PolicyRewriteChange.effective_at <= now).first()
         latest = service.issued_snapshot(quote, tip)
         current = service.issued_snapshot(quote, applicable)
     except PolicyRewriteQuoteError as err:
         return _error(str(err), err.status_code)
-    transactions = models.PolicyRewriteTransaction.query.filter_by(quote_id=quote.id).all()
+    from app.services.policy import rewrite_cancellation_service as cancellation_service
+
+    transactions = models.PolicyRewriteTransaction.query.filter_by(quote_id=quote.id).all() + cancellation_service.transactions(quote)
     summary = financial_summary(transactions)
     return jsonify({"success": True, "data": {
         "quote_id": quote.id, "version": quote.version,
@@ -92,6 +106,7 @@ def list_changes(customer_code, quote_id):
         "latest_contract": latest, "applicable_contract": current,
         "opening_contract": service.issued_snapshot(quote),
         "as_of": now.isoformat(),
+        **cancellation_service.coverage_state(quote, now),
         **summary,
         "changes": [_serialize_change(row, quote) for row in changes],
     }})

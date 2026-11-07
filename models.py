@@ -3526,8 +3526,14 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
             "insurance_company_id",
             "policy_number",
             unique=True,
-            postgresql_where=db.text("status = 'issued' AND policy_number IS NOT NULL"),
+            postgresql_where=db.text("status = 'issued' AND policy_number IS NOT NULL AND renewal_of_id IS NULL"),
         ),
+        db.Index("uq_rewrite_issued_renewal", "renewal_of_id", unique=True,
+                 postgresql_where=db.text("status = 'issued' AND renewal_of_id IS NOT NULL")),
+        CheckConstraint(
+            "(renewal_of_id IS NULL AND insurer_issued_at IS NULL AND renewal_source_snapshot IS NULL) OR "
+            "(renewal_of_id IS NOT NULL AND insurer_issued_at IS NOT NULL AND renewal_source_snapshot IS NOT NULL)",
+            name="ck_rewrite_renewal_context"),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -3538,6 +3544,9 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
         index=True,
     )
     status = db.Column(db.String(16), nullable=False, default="quote", server_default="quote")
+    renewal_of_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_quotes.id", ondelete="RESTRICT"), index=True)
+    insurer_issued_at = db.Column(db.DateTime(timezone=True))
+    renewal_source_snapshot = db.Column(db.JSON, nullable=True, default=None)
     policy_number = db.Column(db.String(64))
     insurance_company_id = db.Column(
         db.Integer, db.ForeignKey("insurance_company.id"), nullable=False
@@ -3598,6 +3607,84 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
     account = db.relationship("Account", foreign_keys=[client_customer_code])
 
 
+class PolicyRewriteCancellation(db.Model):
+    """Whole-term cancellation with immutable coverage/impact evidence."""
+    __tablename__ = "policy_rewrite_cancellations"
+    __table_args__ = (
+        db.Index("uq_rewrite_active_cancellation", "quote_id", unique=True,
+                 postgresql_where=db.text("restored_at IS NULL")),
+        CheckConstraint("restoration_type IS NULL OR restoration_type IN ('rescind', 'reinstate')",
+                        name="ck_rewrite_restoration_type"),
+        CheckConstraint("(restored_at IS NULL) = (restoration_type IS NULL)",
+                        name="ck_rewrite_restoration_state"),
+        CheckConstraint("cancellation_type IN ('ordinary', 'renewal')",
+                        name="ck_rewrite_cancellation_type"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    quote_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_quotes.id", ondelete="RESTRICT"), nullable=False, index=True)
+    effective_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    cancellation_type = db.Column(db.String(16), nullable=False, default="ordinary", server_default="ordinary")
+    bound_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    contract_snapshot = db.Column(db.JSON, nullable=False)
+    affected_change_ids = db.Column(db.JSON, nullable=False)
+    invalidated_draft_ids = db.Column(db.JSON, nullable=False)
+    reason = db.Column(db.Text)
+    created_by_user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    restored_at = db.Column(db.DateTime(timezone=True))
+    restoration_type = db.Column(db.String(16))
+    restored_by_user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class PolicyRewriteLifecycleTransaction(db.Model):
+    """Cancellation ledger, including linked inverses and explicit adjustments."""
+    __tablename__ = "policy_rewrite_lifecycle_transactions"
+    __table_args__ = (
+        CheckConstraint("transaction_type IN ('XLC', 'XLC_REV', 'PCH_VOID', 'PCH_RESTORE', 'ADJ')",
+                        name="ck_rewrite_lifecycle_transaction_type"),
+        CheckConstraint("status IN ('pending', 'confirmed')", name="ck_rewrite_lifecycle_financial_status"),
+        CheckConstraint("statement_month IS NULL OR statement_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'",
+                        name="ck_rewrite_lifecycle_statement_month"),
+        CheckConstraint(
+            "(status = 'pending' AND statement_month IS NULL AND gross_commission IS NULL "
+            "AND brokerage_amount IS NULL AND branch_amount IS NULL AND agent_amount IS NULL) OR "
+            "(status = 'confirmed' AND premium IS NOT NULL AND statement_month IS NOT NULL "
+            "AND gross_commission IS NOT NULL AND brokerage_amount IS NOT NULL "
+            "AND branch_amount IS NOT NULL AND agent_amount IS NOT NULL)",
+            name="ck_rewrite_lifecycle_readiness"),
+        CheckConstraint(
+            "(transaction_type = 'XLC' AND inverse_of_id IS NULL AND original_change_transaction_id IS NULL AND adjustment_of_id IS NULL) OR "
+            "(transaction_type = 'PCH_VOID' AND inverse_of_id IS NULL AND original_change_transaction_id IS NOT NULL AND adjustment_of_id IS NULL) OR "
+            "(transaction_type IN ('XLC_REV', 'PCH_RESTORE') AND inverse_of_id IS NOT NULL AND original_change_transaction_id IS NULL AND adjustment_of_id IS NULL) OR "
+            "(transaction_type = 'ADJ' AND adjustment_of_id IS NOT NULL AND inverse_of_id IS NULL AND original_change_transaction_id IS NULL)",
+            name="ck_rewrite_lifecycle_owner"),
+        CheckConstraint("renewal_transaction_id IS NULL OR transaction_type = 'XLC'",
+                        name="ck_rewrite_lifecycle_renewal_link"),
+        db.Index("uq_rewrite_cancellation_transaction", "cancellation_id", "transaction_type", unique=True,
+                 postgresql_where=db.text("transaction_type IN ('XLC', 'XLC_REV')")),
+        db.UniqueConstraint("cancellation_id", "original_change_transaction_id", name="uq_rewrite_cancellation_change_void"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    quote_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_quotes.id", ondelete="RESTRICT"), nullable=False, index=True)
+    cancellation_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_cancellations.id", ondelete="RESTRICT"), nullable=False, index=True)
+    transaction_type = db.Column(db.String(16), nullable=False)
+    effective_date = db.Column(db.Date, nullable=False)
+    premium = db.Column(db.Numeric(12, 2))
+    status = db.Column(db.String(16), nullable=False)
+    statement_month = db.Column(db.String(7))
+    gross_commission = db.Column(db.Numeric(12, 2))
+    brokerage_amount = db.Column(db.Numeric(12, 2))
+    branch_amount = db.Column(db.Numeric(12, 2))
+    agent_amount = db.Column(db.Numeric(12, 2))
+    agreement_snapshot = db.Column(db.JSON, nullable=False)
+    original_change_transaction_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_transactions.id", ondelete="RESTRICT"))
+    renewal_transaction_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_transactions.id", ondelete="RESTRICT"))
+    inverse_of_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_lifecycle_transactions.id", ondelete="RESTRICT"), unique=True)
+    adjustment_of_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_lifecycle_transactions.id", ondelete="RESTRICT"))
+    reason = db.Column(db.Text)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
 class PolicyRewriteChange(db.Model):
     """Independent draft and recorded state for a sequential term change."""
     __tablename__ = "policy_rewrite_changes"
@@ -3654,7 +3741,7 @@ class PolicyRewriteTransaction(db.Model):
     __tablename__ = "policy_rewrite_transactions"
     __table_args__ = (
         CheckConstraint(
-            "transaction_type IN ('NBS', 'PCH', 'PCH_REV')",
+            "transaction_type IN ('NBS', 'RWL', 'PCH', 'PCH_REV')",
             name="ck_policy_rewrite_transactions_type",
         ),
         CheckConstraint(
@@ -3662,7 +3749,7 @@ class PolicyRewriteTransaction(db.Model):
             name="ck_policy_rewrite_transactions_status",
         ),
         CheckConstraint(
-            "(transaction_type = 'NBS' AND premium IS NOT NULL AND premium >= 0) OR transaction_type != 'NBS'",
+            "(transaction_type IN ('NBS', 'RWL') AND premium IS NOT NULL AND premium >= 0) OR transaction_type NOT IN ('NBS', 'RWL')",
             name="ck_policy_rewrite_transactions_premium_nonnegative",
         ),
         CheckConstraint(
@@ -3681,12 +3768,12 @@ class PolicyRewriteTransaction(db.Model):
             name="ck_policy_rewrite_transaction_financial_readiness",
         ),
         CheckConstraint(
-            "(transaction_type = 'NBS' AND change_id IS NULL AND reversal_of_id IS NULL) OR "
+            "(transaction_type IN ('NBS', 'RWL') AND change_id IS NULL AND reversal_of_id IS NULL) OR "
             "(transaction_type = 'PCH' AND change_id IS NOT NULL AND reversal_of_id IS NULL) OR "
             "(transaction_type = 'PCH_REV' AND change_id IS NOT NULL AND reversal_of_id IS NOT NULL)",
             name="ck_rewrite_transaction_owner",
         ),
-        db.Index("uq_rewrite_transaction_nbs", "quote_id", unique=True, postgresql_where=db.text("transaction_type = 'NBS'")),
+        db.Index("uq_rewrite_transaction_nbs", "quote_id", unique=True, postgresql_where=db.text("transaction_type IN ('NBS', 'RWL')")),
         db.Index("uq_rewrite_transaction_change", "change_id", "transaction_type", unique=True, postgresql_where=db.text("change_id IS NOT NULL")),
     )
 

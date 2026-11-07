@@ -3,6 +3,7 @@
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 import models
+from app.extensions import db
 from app.services.policy.rewrite_rollout import is_policy_rewrite_globally_enabled
 from app.utils.optimistic_locking import increment_version
 
@@ -24,14 +25,16 @@ def _active_on(agreement, effective_date):
     )
 
 
-def _transaction_type_matches(raw_types):
+def _transaction_type_matches(raw_types, transaction_type="NBS"):
     if raw_types is None:
         return True
-    return "NBS" in {value.strip().upper() for value in raw_types.split(",")}
+    return transaction_type in {value.strip().upper() for value in raw_types.split(",")}
 
 
-def resolve_commission_basis(account, company_id, line_of_business_id, agreement_id, start_date):
-    """Resolve the exact NBS agreement chain; ambiguous or missing tiers fail closed."""
+def resolve_commission_basis(account, company_id, line_of_business_id, agreement_id, start_date,
+                             *, transaction_type="NBS", insurer_date=None):
+    """Resolve exact opening agreements; insurer renewal eligibility uses issuance."""
+    insurer_date = insurer_date or start_date
     if not account.brokerage_id or not account.branch_id or not account.writing_user_id:
         raise PolicyRewriteQuoteError(
             "The account must have a brokerage, branch, and writing agent before an Auto quote can be created."
@@ -56,12 +59,12 @@ def resolve_commission_basis(account, company_id, line_of_business_id, agreement
     ).one_or_none()
     if (
         not company_agreement
-        or not _transaction_type_matches(company_agreement.transaction_types)
-        or company_agreement.effective_date > start_date
-        or (company_agreement.end_date and company_agreement.end_date < start_date)
+        or not _transaction_type_matches(company_agreement.transaction_types, transaction_type)
+        or company_agreement.effective_date > insurer_date
+        or (company_agreement.end_date and company_agreement.end_date < insurer_date)
     ):
         raise PolicyRewriteQuoteError(
-            "The selected insurer agreement is not eligible for this Auto NBS term start date."
+            f"The selected insurer agreement is not eligible for this Auto {transaction_type} agreement date."
         )
     if company_agreement.criteria:
         raise PolicyRewriteQuoteError(
@@ -71,26 +74,26 @@ def resolve_commission_basis(account, company_id, line_of_business_id, agreement
     bba_matches = models.BrokerageBranchAgreement.query.filter_by(
         brokerage_id=account.brokerage_id,
         branch_id=account.branch_id,
-        transaction_type="NBS",
+        transaction_type=transaction_type,
         is_active=True,
     ).all()
     bba_matches = [row for row in bba_matches if _active_on(row, start_date)]
     if len(bba_matches) != 1:
         raise PolicyRewriteQuoteError(
-            "Exactly one active NBS brokerage/branch agreement must apply on the term start date."
+            f"Exactly one active {transaction_type} brokerage/branch agreement must apply on the term start date."
         )
     brokerage_agreement = bba_matches[0]
 
     uca_matches = models.UserCommissionAgreement.query.filter_by(
         branch_id=account.branch_id,
         user_id=account.writing_user_id,
-        transaction_type="NBS",
+        transaction_type=transaction_type,
         is_active=True,
     ).all()
     uca_matches = [row for row in uca_matches if _active_on(row, start_date)]
     if len(uca_matches) != 1:
         raise PolicyRewriteQuoteError(
-            "Exactly one active NBS writing-agent agreement must apply on the term start date."
+            f"Exactly one active {transaction_type} writing-agent agreement must apply on the term start date."
         )
     user_agreement = uca_matches[0]
 
@@ -99,7 +102,7 @@ def resolve_commission_basis(account, company_id, line_of_business_id, agreement
     branch_pct = Decimal("100") - brokerage_pct - agent_pct
     if branch_pct < 0:
         raise PolicyRewriteQuoteError(
-            "The NBS brokerage and writing-agent percentages exceed 100%."
+            f"The {transaction_type} brokerage and writing-agent percentages exceed 100%."
         )
 
     return {
@@ -129,7 +132,8 @@ def resolve_commission_basis(account, company_id, line_of_business_id, agreement
             "percentage": str(agent_pct),
             "allow_chargeback": user_agreement.allow_chargeback,
         },
-        "transaction_type": "NBS",
+        **({"insurer_agreement_date": insurer_date.isoformat()} if transaction_type == "RWL" else {}),
+        "transaction_type": transaction_type,
         "effective_date": start_date.isoformat(),
     }, company_agreement, brokerage_agreement, user_agreement
 
@@ -273,7 +277,7 @@ def commission_amounts(premium, basis):
 
 
 def financial_summary(transactions):
-    complete = any(row.transaction_type == "NBS" for row in transactions) and all(
+    complete = any(row.transaction_type in ("NBS", "RWL") for row in transactions) and all(
         row.premium is not None for row in transactions
     )
     return {
@@ -317,7 +321,7 @@ def finalize_financials(quote, statement_month):
     if quote.status != "issued":
         raise PolicyRewriteQuoteError("Issue this policy before finalizing financials.", 409)
     transaction = models.PolicyRewriteTransaction.query.filter_by(
-        quote_id=quote.id, transaction_type="NBS",
+        quote_id=quote.id, transaction_type="RWL" if quote.renewal_of_id else "NBS",
     ).with_for_update().one_or_none()
     if transaction is None:
         raise PolicyRewriteQuoteError("The issued financial transaction is missing.", 409)
@@ -328,7 +332,7 @@ def finalize_financials(quote, statement_month):
     ).one_or_none()
     if issue is None:
         raise PolicyRewriteQuoteError("The issued contract snapshot is missing.", 409)
-    amounts = saved_financial_amounts(transaction, issue.contract_snapshot)
+    amounts = saved_financial_amounts(transaction, issue.contract_snapshot, expected_type=transaction.transaction_type)
     transaction.statement_month = statement_month
     (
         transaction.gross_commission,
@@ -337,5 +341,9 @@ def finalize_financials(quote, statement_month):
         transaction.agent_amount,
     ) = amounts
     transaction.status = "confirmed"
+    from .rewrite_cancellation_service import propagate_inverse_premiums
+
+    db.session.flush()
+    propagate_inverse_premiums(transaction)
     increment_version(quote)
     return transaction

@@ -35,6 +35,8 @@ OWNERS = {
     "policy_rewrite_revisions": ("quote_id", "policy_rewrite_quotes"),
     "policy_rewrite_transactions": ("quote_id", "policy_rewrite_quotes"),
     "policy_rewrite_changes": ("quote_id", "policy_rewrite_quotes"),
+    "policy_rewrite_cancellations": ("quote_id", "policy_rewrite_quotes"),
+    "policy_rewrite_lifecycle_transactions": ("quote_id", "policy_rewrite_quotes"),
 }
 ACCOUNT_TABLES = (
     "policy", "policy_term", "policy_transactions", "auto_policy", "home_policy",
@@ -43,9 +45,14 @@ ACCOUNT_TABLES = (
 )
 # These links participate in checks/partial uniqueness and must survive until deletion.
 CONSTRAINED_DELETE_EDGES = {
+    ("policy_rewrite_quotes", "renewal_of_id"),
     ("policy_rewrite_transactions", "change_id"),
     ("policy_rewrite_transactions", "reversal_of_id"),
     ("policy_rewrite_revisions", "change_id"),
+    ("policy_rewrite_lifecycle_transactions", "original_change_transaction_id"),
+    ("policy_rewrite_lifecycle_transactions", "renewal_transaction_id"),
+    ("policy_rewrite_lifecycle_transactions", "inverse_of_id"),
+    ("policy_rewrite_lifecycle_transactions", "adjustment_of_id"),
 }
 
 

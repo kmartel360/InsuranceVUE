@@ -82,6 +82,102 @@ review even if neither workflow's application files changed.
 
 ## Impact log
 
+### Explicit renewal cancellation and same-term withdrawal
+
+- **Change:** renewal-only from-start cancellation, exact opening RWL inverses,
+  separate later-change void/restore and date-based withdrawal of the same term.
+  No automatic renewal drafts or Not Renewed follow-up/reopen records.
+- **Ownership:** existing rewrite cancellation service/API/schema/ledger,
+  `rewrite_renewal_cancel_001`, and opening-finalization inverse propagation.
+- **Shared impact:** root models add nullable RWL-source linkage and a defaulted
+  cancellation discriminator; guarded reset deletes owned source chains in order.
+  Shared agreements/auth/audit remain unchanged. No legacy lifecycle/UI imports,
+  writes, migrations of legacy records or cross-term synchronization.
+- **Evidence:** four-PDF-derived tests cover pending/confirmed/zero finance,
+  exact saved commissions, later changes, withdrawal boundaries/expiry, repeated
+  cycles, access/version/impact validation, audit rollback and populated reset.
+  Source PDFs are quotes, not renewal notices; browser workflow remains unverified.
+
+### Independent renewal terms and natural expiry
+
+- **Change:** rewrite-only same-insurer/same-number contiguous renewal chains,
+  actual insurer-issuance-based RWL agreement selection, known premiums,
+  explicit stale-source fresh drafts and natural expiry projections.
+  Insurer eligibility uses issuance; internal RWL splits use term start.
+- **Ownership:** `rewrite_renewal_service.py`, `policy_rewrite_renewals.py`,
+  rewrite schemas, renewal metadata on `PolicyRewriteQuote`, and RWL support
+  in the existing rewrite opening ledger/review/issue/finalization commands.
+  Existing NBS agreement behavior and immutable snapshots are not migrated.
+- **Shared impact:** metadata/API registration and guarded reset gain explicit
+  renewal-chain FK handling. Common accounts/agreements/locking/audit remain
+  shared; no legacy Policy/PolicyTerm/Auto services or UI commands are modified.
+- **Decision:** no legacy port or dual-write. Time-derived expiry does not run
+  the legacy expiry command or invent cancellation transactions. Browser
+  refinement and follow-up are deferred; explicit renewal cancellation is
+  covered by the separate entry above.
+- **Evidence:** four-PDF-derived renewal tests cover issuance-date predecessor/
+  successor rates, strict internal RWL tiers, independent financials, stale
+  source drafts, amendment constraints, old/new Toronto expiry boundaries,
+  cancelled predecessors, existing renewal-term servicing, audit rollback,
+  downgrade refusal and reset. The original PDFs do not contain renewal notices;
+  renewal amounts/dates are explicit synthetic acceptance inputs.
+
+### Cancellation, continuous restoration and linked adjustments
+
+- **Change:** added rewrite-only cancellation preview/commit, immediate PCH
+  blocking, continuous rescission/reinstatement, exclusion/restoration of later
+  issued changes and a linked cancellation financial ledger. Unknown refund at
+  restoration becomes explicit pending $0; later statement adjustments are
+  independently entered, not automatically balanced.
+- **Ownership:** `rewrite_cancellation_service.py`, `policy_rewrite_cancellations.py`,
+  strict rewrite schemas and two new `PolicyRewrite*` models/tables. Existing
+  quote/change DTOs gain recorded/effective facts and combined financial totals.
+  Issuance `status` and original NBS/PCH IDs/contracts remain compatible.
+- **Shared impact:** API registration and metadata gain the isolated tables;
+  guarded reset must include their ownership/FK ordering. Common account/member,
+  agreements, audit, authorization and locking behavior is reused, not replaced.
+  Legacy Auto services, parser, policy tables and frontend commands are unchanged.
+- **Decision:** no legacy port or dual-write. Cancellation frontend controls
+  remain deferred; the module documentation keeps an ordered browser/workflow
+  acceptance backlog. API passing results do not certify that backlog.
+- **Evidence:** real-PDF backend tests cover pending/confirmed amounts,
+  cancellation-effective boundaries, stale/invalidated drafts, original-first
+  exact inverses, separate adjustments, repeated cycles, access guards,
+  rollback and reset. Captured-baseline upgrade/metadata parity is checked
+  against the guarded disposable PostgreSQL service, never a remote database.
+
+### Real-PDF lifecycle acceptance and approved lease label
+
+- **Change:** added disposable HTTP acceptance using the four local text-layer
+  Auto quote PDFs, explicit non-Auto/image-only rejection and synthetic identity
+  handoff. Sequential changes, saved-basis financials, exact reversals, effective
+  projections, immutable evidence and guarded reset/reimport are exercised.
+- **Finding/fix:** the leased-vehicle source enters `#5a Rent or Lease` but rates
+  `#5 Rent or Lease Inc.`. Following explicit approval, only that exact rated
+  label is recognized as `opcf_5a`; unrelated `#5` labels still warn.
+- **Decision:** rewrite-owned `quote_preview.py` only. No shared models,
+  agreements, reset behavior or legacy parser/lifecycle code changed; no
+  migration or historical snapshot rewrite. Legacy alias adoption is deferred,
+  not silently synchronized.
+- **Evidence:** real-PDF acceptance plus rewrite quote/change/reset/rollout
+  regressions; synthetic positive/negative alias cases and existing import
+  isolation checks. Tests use the guarded local service, not remote data.
+
+### Vehicle-tab presentation aligned with legacy
+
+- **Change:** rewrite saved vehicle expansions now use the legacy Vehicle
+  Details / Commercial Details / Lienholder and Coverages / Endorsements /
+  Accident Benefits organization, rather than a generic snapshot field dump.
+  Empty lender sections and unrelated excluded lease/lienholder rows are hidden;
+  recorded lender details, included/unknown coverage and notes remain visible.
+  Unset editor ownership keeps optional lender lookup collapsed.
+- **Decision:** separately copied presentation into rewrite-owned
+  `RewriteAutoVehicleDetails.vue` and the saved-contract page. Legacy components,
+  API contracts, saved data and all lifecycle/financial commands are unchanged.
+- **Evidence:** saved-view and vehicle-component tests cover absent, partial,
+  financed and leased lender records, retained coverage evidence, zero values
+  and snapshot immutability; editor tests cover all ownership states.
+
 ### Sequential rewrite Auto policy changes
 
 - **Change:** independent drafts, saved before/after review, atomic issue with

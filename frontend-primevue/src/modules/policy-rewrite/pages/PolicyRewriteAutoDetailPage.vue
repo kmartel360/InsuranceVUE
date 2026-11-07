@@ -16,14 +16,13 @@ import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import {
   policyRewriteApi,
-  REWRITE_AUTO_COVERAGES,
   type PolicyRewriteRevisionDetail,
-  type RewriteAutoVehicle,
   type RewriteAutoDriver,
 } from "@/services/policyRewriteApi";
 import { useTabStore } from "@/stores/tabs";
 import { formatCurrency, formatDate } from "@/utils/formatters";
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
+import RewriteAutoVehicleDetails from "../components/RewriteAutoVehicleDetails.vue";
 
 const props = defineProps<{ customerCode: string; quoteId: string }>();
 const router = useRouter();
@@ -59,7 +58,6 @@ const options = computed(
       label: `${{ issue: "Issued", review: "Reviewed", change_issue: `Issued change #${row.change_id}`, change_review: `Reviewed change #${row.change_id}` }[row.revision_type]} · version ${row.quote_version} · ${timestamp(row.created_at)}`,
     })) ?? [],
 );
-const coverageLabels = new Map<string, string>(REWRITE_AUTO_COVERAGES);
 const addresses = computed(() => Object.entries(snapshot.value?.resolved_addresses ?? {}));
 const staleReview = computed(
   () => detail.value?.status === "quote" && revision.value?.quote_version !== detail.value.version,
@@ -78,10 +76,6 @@ function name(value: {
     [value.first_name, value.last_name].filter(Boolean).join(" ") ||
     "Name not recorded"
   );
-}
-function vehicleDetails(vehicle: RewriteAutoVehicle) {
-  const { coverages: _coverages, ...fields } = vehicle;
-  return { ...fields, business_km: vehicle.business_km ?? 0 };
 }
 function driverIdentity(driver: RewriteAutoDriver) {
   return {
@@ -119,19 +113,6 @@ async function viewFinancials() {
   activeTab.value = "financials";
   await nextTick();
   financialSection.value?.focus();
-}
-function coverageNotes(value: string | null | undefined): Record<string, unknown> | null {
-  if (!value?.trim().startsWith("{")) return null;
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-      ? Object.fromEntries(Object.entries(parsed))
-      : null;
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
-    // Free-text notes remain visible verbatim if they are not structured benefits.
-    return null;
-  }
 }
 async function load() {
   loading.value = true;
@@ -460,131 +441,45 @@ onActivated(() => {
 
             <TabPanel value="vehicles" class="pt-4">
               <section>
-                <h3 class="m-0 mb-4 text-base font-semibold text-surface-900">
-                  Vehicles &amp; coverages
-                </h3>
                 <DataTable
                   :value="snapshot.auto_contract.vehicles"
                   v-model:expanded-rows="expandedVehicles"
                   data-key="vehicle_key"
                   size="small"
+                  class="text-xs"
                 >
                   <template #empty
-                    ><span class="text-sm text-surface-700">No vehicles recorded.</span></template
+                    ><span class="text-surface-500">No vehicles recorded.</span></template
                   >
                   <Column expander style="width: 40px" />
                   <Column header="Vehicle">
                     <template #body="{ data }"
-                      ><span class="text-sm font-semibold text-surface-900"
+                      ><span class="font-semibold text-surface-900"
                         >{{ data.year }} {{ data.make }} {{ data.model }}</span
                       ></template
                     >
                   </Column>
                   <Column header="VIN">
                     <template #body="{ data }"
-                      ><span class="text-sm text-surface-700">{{
-                        data.vin || "Not recorded"
-                      }}</span></template
+                      ><span class="text-surface-700">{{ data.vin || "—" }}</span></template
                     >
                   </Column>
                   <Column header="Use">
                     <template #body="{ data }"
-                      ><span class="text-sm text-surface-700">{{
-                        data.use_code || "Not recorded"
+                      ><span class="text-surface-500 capitalize">{{
+                        data.use_code || "—"
                       }}</span></template
                     >
                   </Column>
-                  <Column header="Premium">
+                  <Column header="Ownership">
                     <template #body="{ data }"
-                      ><span class="text-sm font-semibold text-surface-900">{{
-                        data.quoted_premium == null
-                          ? "Unknown"
-                          : formatCurrency(data.quoted_premium)
+                      ><span class="text-surface-500 capitalize">{{
+                        data.ownership || "—"
                       }}</span></template
                     >
                   </Column>
                   <template #expansion="{ data: vehicle }">
-                    <article class="snapshot-read-columns bg-surface-50">
-                      <section class="min-w-0">
-                        <h4 class="m-0 mb-4 text-base font-semibold text-surface-900">
-                          {{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}
-                        </h4>
-                        <div class="snapshot-white-panel">
-                          <RewriteSnapshotFields :value="vehicleDetails(vehicle)" compact />
-                        </div>
-                      </section>
-                      <div class="snapshot-white-panel min-w-0 overflow-x-auto p-3">
-                        <table class="w-full border-collapse text-left text-sm">
-                          <caption class="pb-2 text-left font-semibold text-surface-900">
-                            Recorded coverages
-                          </caption>
-                          <thead>
-                            <tr class="border-b border-surface-200 text-surface-700">
-                              <th class="p-2">Coverage</th>
-                              <th class="p-2">Selection</th>
-                              <th class="p-2">Limit</th>
-                              <th class="p-2">Deductible</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            <template
-                              v-for="coverage in vehicle.coverages"
-                              :key="coverage.coverage_code"
-                            >
-                              <tr class="border-b border-surface-200">
-                                <th scope="row" class="p-2 font-semibold text-surface-900">
-                                  {{
-                                    coverageLabels.get(coverage.coverage_code) ??
-                                    coverage.coverage_code
-                                  }}
-                                </th>
-                                <td class="p-2 text-surface-700">
-                                  {{
-                                    coverage.state === "included"
-                                      ? "Selected"
-                                      : coverage.state === "excluded"
-                                        ? "Not selected"
-                                        : "Not recorded"
-                                  }}
-                                </td>
-                                <td class="p-2 font-semibold text-surface-900">
-                                  {{ formatCurrency(coverage.limit_amount) }}
-                                </td>
-                                <td class="p-2 font-semibold text-surface-900">
-                                  {{ formatCurrency(coverage.deductible) }}
-                                </td>
-                              </tr>
-                              <tr
-                                v-if="coverage.notes || coverage.endorsements?.length"
-                                class="border-b border-surface-200"
-                              >
-                                <td colspan="4" class="p-3 text-surface-700">
-                                  <RewriteSnapshotFields
-                                    v-if="coverageNotes(coverage.notes)"
-                                    :value="coverageNotes(coverage.notes)!"
-                                    context="benefits"
-                                  />
-                                  <p
-                                    v-else-if="coverage.notes"
-                                    class="m-0 whitespace-pre-wrap break-words"
-                                  >
-                                    {{ coverage.notes }}
-                                  </p>
-                                  <RewriteSnapshotFields
-                                    v-if="coverage.endorsements?.length"
-                                    :value="{ endorsements: coverage.endorsements }"
-                                    class="mt-2"
-                                  />
-                                </td>
-                              </tr>
-                            </template>
-                          </tbody>
-                        </table>
-                      </div>
-                      <p v-if="!vehicle.coverages.length" class="text-sm text-surface-700">
-                        No coverages recorded in this snapshot.
-                      </p>
-                    </article>
+                    <RewriteAutoVehicleDetails :vehicle="vehicle" />
                   </template>
                 </DataTable>
               </section>

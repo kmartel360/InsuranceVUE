@@ -943,6 +943,25 @@ describe("Rewrite Auto quote workspace", () => {
     expect(mocks.update).toHaveBeenCalledOnce();
   });
 
+  it.each([null, "owned", "financed", "leased"] as const)(
+    "keeps lender entry optional unless ownership is %s financing or leasing",
+    (ownership) => {
+      wrapper = mount(VehicleCard, {
+        props: {
+          modelValue: { year: 2025, make: "Honda", model: "Civic", ownership, coverages: [] },
+          index: 0,
+          compact: true,
+        },
+        global: { plugins: [PrimeVue], directives: { tooltip: Tooltip } },
+      });
+      expect(wrapper.find('input[placeholder="Search lender / lessor…"]').exists()).toBe(
+        ownership === "financed" || ownership === "leased",
+      );
+      expect(wrapper.text()).not.toContain("Not selected");
+      expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+    },
+  );
+
   it("preserves the shared asset cards' legacy defaults", async () => {
     wrapper = mount(VehicleCard, {
       props: {

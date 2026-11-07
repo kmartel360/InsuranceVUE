@@ -380,6 +380,62 @@ class PolicyRewriteChangeFinalizeSchema(PolicyRewriteFinancialFinalizeSchema):
     )
 
 
+class PolicyRewriteCancellationPreviewSchema(PolicyRewriteChangeStartSchema):
+    pass
+
+
+class PolicyRewriteRenewalOptionsSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    insurer_issued_at = fields.DateTime(required=True, format="%Y-%m-%dT%H:%M")
+
+
+class PolicyRewriteRenewalCreateSchema(PolicyRewriteChangeCommandSchema):
+    insurer_issued_at = fields.DateTime(required=True, format="%Y-%m-%dT%H:%M")
+    commission_agreement_id = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+    expiry_date = fields.Date(required=True)
+    premium = fields.Decimal(
+        required=True, places=2, as_string=False,
+        validate=[_validate_finite_decimal, validate.Range(min=0)],
+    )
+
+
+class PolicyRewriteCancellationCreateSchema(PolicyRewriteCancellationPreviewSchema):
+    affected_change_ids = fields.List(
+        fields.Integer(strict=True, validate=validate.Range(min=1)), required=True,
+    )
+    premium = fields.Decimal(
+        required=True, allow_none=True, places=2, as_string=False,
+        validate=[_validate_finite_decimal, validate.Range(min=-9999999999.99, max=9999999999.99)],
+    )
+    financials = fields.Nested(PolicyRewriteFinancialInputSchema, required=True, allow_none=True)
+    bound_at = fields.DateTime(allow_none=True, load_default=None, format="%Y-%m-%dT%H:%M")
+    reason = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=4000))
+
+
+class PolicyRewriteRestorationSchema(PolicyRewriteChangeReverseSchema):
+    action = fields.String(required=True, validate=validate.OneOf(["rescind", "reinstate"]))
+
+
+class PolicyRewriteRenewalCancellationSchema(PolicyRewriteChangeReverseSchema):
+    affected_change_ids = fields.List(
+        fields.Integer(strict=True, validate=validate.Range(min=1)), required=True,
+    )
+    bound_at = fields.DateTime(allow_none=True, load_default=None, format="%Y-%m-%dT%H:%M")
+    reason = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=4000))
+
+
+class PolicyRewriteAdjustmentSchema(PolicyRewriteChangeReverseSchema):
+    premium = fields.Decimal(
+        required=True, places=2, as_string=False,
+        validate=[_validate_finite_decimal, validate.Range(min=-9999999999.99, max=9999999999.99)],
+    )
+    reason = fields.String(required=True, validate=[
+        validate.Length(min=1, max=4000), validate.Regexp(r"(?s).*\S.*"),
+    ])
+
+
 class RewriteAutoCoverageCatalogueQuerySchema(Schema):
     effective_date = fields.Date(required=True)
     ownership = fields.String(

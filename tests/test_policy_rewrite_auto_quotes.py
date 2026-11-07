@@ -34,7 +34,13 @@ def test_rewrite_schemas_do_not_inherit_legacy_driver_validation():
         })
 
 
-def test_rewrite_owned_preview_preserves_rated_carrier_and_optional_coverage_rules(monkeypatch):
+@pytest.mark.parametrize(("lease_endorsement", "included"), [
+    ("", False),
+    ("#5A Rent or Lease Inc. 0", True),
+    ("#5 Rent or Lease Inc. 0", True),
+    ("#5 Another Endorsement Inc. 0", False),
+])
+def test_rewrite_owned_preview_preserves_rated_carrier_and_optional_coverage_rules(monkeypatch, lease_endorsement, included):
     from app.services.policy.rewrite_auto import quote_preview
 
     pages = [
@@ -45,6 +51,7 @@ def test_rewrite_owned_preview_preserves_rated_carrier_and_optional_coverage_rul
         "Total Premium $1,200.00\nBodily Injury 2 M 50 50\n"
         "Direct Compensation 0 20 20\nAccident Benefits 30 30\n"
         "Uninsured Automobile 1 1\n#44 Family Protection 2 M 5 5\n"
+        f"{lease_endorsement}\n"
         "1 of 1 | 2020 HONDA CIVIC (123)\n",
     ]
     monkeypatch.setattr(quote_preview.pdfplumber, "open", lambda _: nullcontext(
@@ -59,7 +66,10 @@ def test_rewrite_owned_preview_preserves_rated_carrier_and_optional_coverage_rul
     assert result["effective_date"] == "2026-11-05"
     coverages = {row["coverage_code"]: row for row in result["vehicles"][0]["coverages"]}
     assert coverages["collision"]["is_waived"] is True
-    assert coverages["opcf_5a"]["is_waived"] is True
+    assert coverages["opcf_5a"]["is_waived"] is not included
+    assert any("unrecognized endorsements" in warning for warning in result["warnings"]) is (
+        lease_endorsement == "#5 Another Endorsement Inc. 0"
+    )
     assert coverages["opcf_43"]["is_waived"] is True
     assert coverages["opcf_44"]["limit_amount"] == 2000000
     benefits = json.loads(coverages["accident_benefits"]["notes"])

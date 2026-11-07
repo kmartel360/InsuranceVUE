@@ -31,9 +31,19 @@ def toronto_instant(value):
 
 
 def active_tip(quote):
-    return models.PolicyRewriteChange.query.filter_by(
+    return active_changes(quote).first()
+
+
+def active_changes(quote):
+    from .rewrite_cancellation_service import active_cancellation
+
+    query = models.PolicyRewriteChange.query.filter_by(
         quote_id=quote.id, status="issued",
-    ).order_by(models.PolicyRewriteChange.effective_at.desc(), models.PolicyRewriteChange.id.desc()).first()
+    )
+    cancellation = active_cancellation(quote)
+    if cancellation and cancellation.affected_change_ids:
+        query = query.filter(models.PolicyRewriteChange.id.notin_(cancellation.affected_change_ids))
+    return query.order_by(models.PolicyRewriteChange.effective_at.desc(), models.PolicyRewriteChange.id.desc())
 
 
 def issued_snapshot(quote, change=None):
@@ -51,6 +61,9 @@ def issued_snapshot(quote, change=None):
 
 def validate_sequence(quote, change, user):
     from app.api.utils import user_is_admin
+    from .rewrite_cancellation_service import require_change_allowed
+
+    require_change_allowed(quote, change)
 
     if quote.status != "issued":
         raise PolicyRewriteQuoteError("Issue this policy before starting a policy change.", 409)
@@ -242,6 +255,9 @@ def issue_change(quote, change, data, user):
 
 
 def reverse_change(quote, change, data):
+    from .rewrite_cancellation_service import require_change_allowed
+
+    require_change_allowed(quote, change)
     tip = active_tip(quote)
     if change.status != "issued" or tip is None or tip.id != change.id:
         raise PolicyRewriteQuoteError("Reverse issued changes in reverse sequence, latest first.", 409)
@@ -314,4 +330,8 @@ def finalize_change_transaction(quote, transaction, data):
     transaction.status = "confirmed"
     for field, amount in zip(MONEY_FIELDS, amounts):
         setattr(transaction, field, amount)
+    from .rewrite_cancellation_service import propagate_inverse_premiums
+
+    db.session.flush()
+    propagate_inverse_premiums(transaction)
     increment_version(quote)

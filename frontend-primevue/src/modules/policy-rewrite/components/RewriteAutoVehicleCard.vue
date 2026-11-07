@@ -350,7 +350,9 @@
           <!-- Lienholder / Financing from additional interests -->
           <div class="mt-1">
             <button
-              v-if="props.modelValue.ownership === 'owned'"
+              v-if="
+                props.modelValue.ownership !== 'leased' && props.modelValue.ownership !== 'financed'
+              "
               type="button"
               class="flex items-center gap-1 text-xs text-primary hover:underline mb-2"
               @click="showLienholder = !showLienholder"
@@ -365,7 +367,11 @@
               {{ props.modelValue.ownership === "leased" ? "Lessor" : "Lender" }} Details
             </p>
             <div
-              v-if="showLienholder || props.modelValue.ownership !== 'owned'"
+              v-if="
+                showLienholder ||
+                props.modelValue.ownership === 'leased' ||
+                props.modelValue.ownership === 'financed'
+              "
               class="pl-4 border-l-2 border-surface-200"
             >
               <div class="flex flex-col gap-1">

@@ -23,6 +23,70 @@ Tests that do not request the database/application fixtures can run without
 `TEST_DATABASE_URL`, for example `test_database_safety.py` and
 `test_google_reauth.py`.
 
+### Rewrite Auto real-PDF acceptance
+
+After the disposable database setup above:
+
+```bash
+.venv/bin/python -m pytest -q --disable-warnings \
+  tests/test_policy_rewrite_pdf_lifecycle.py \
+  tests/test_policy_rewrite_changes.py tests/test_policy_rewrite_auto_quotes.py \
+  tests/test_account_reset.py tests/test_policy_rewrite_rollout.py \
+  tests/test_policy_rewrite_cancellations.py tests/test_policy_rewrite_renewals.py \
+  tests/test_policy_rewrite_renewal_cancellation.py
+```
+
+The real-PDF suite requires the four existing root Auto quote PDFs:
+`Arianna.pdf`, `deborah_parsons_auto_quote.pdf`, `dummy_quote_test.pdf` and
+`updated.pdf`. Missing inputs fail explicitly rather than skipping coverage.
+It asserts document-specific carrier, dates, total/per-vehicle premium,
+liability/physical-damage selections and history counts. The two-vehicle PDF
+checks that premiums/coverages stay associated with the correct vehicle.
+`tenants.pdf` (non-Auto), `docs/Blake Petel - test.pdf` (image-only) and an
+unreadable synthetic upload exercise explicit rejection without business writes.
+Generated binders, certificates and other client documents are not quote inputs.
+
+Each lifecycle starts with the real multipart parsing endpoint. Before saving,
+the test adapter replaces applicant/member/licence/VIN and driver-history
+details with synthetic values, retaining history counts and assignment shape.
+No new personal-data fixture is written. The adapter represents explicit
+operator selections; it does **not** execute or certify the Vue PDF mapper/UI.
+The six-month term explicitly printed in `Arianna.pdf` is retained; missing
+expiry dates in other PDFs receive an explicit one-year test-operator choice.
+
+Acceptance covers pending NBS issuance and later confirmation, known signed
+PCH amounts confirmed at issue or later (positive/refund/zero), unknown PCH
+amounts, saved-basis commission rounding after agreements change, exact
+reversal, original-before-reversal finalization, immutable reviews/issues,
+current/future projections at the Toronto effective-minute boundary, stale
+drafts, blocked earlier changes, latest-first reversal, duplicate reversal,
+legacy-store isolation and guarded reset/reparse/reissue of the same identity.
+The companion `test_policy_rewrite_cancellations.py` uses the same four parsed
+fixtures and synthetic handoff to exercise cancellation/continuous restoration:
+immediate recorded cancellation versus Toronto-effective coverage, PCH command
+blocking, later-change void/restore with pending original-first financial chains,
+positive/refund/zero values, explicit pending-$0 restoration, separately entered
+late adjustments, historical expired-term restoration, stale/double commands,
+invalid dates, access guards, repeated cycles, audit rollback and guarded reset.
+`test_policy_rewrite_renewals.py` creates independent renewal terms from those
+same PDF-derived issued contracts. Explicit synthetic insurer issuance dates,
+renewal premiums and RWL agreements test issuance-date versus term-start
+eligibility, known/zero premiums, pending confirmation, stale-source fresh
+drafts, amendment/continuity restrictions, cancelled predecessors, independent
+renewal-term PCH/cancellation servicing, audit rollback and constrained reset.
+Expiry tests check Toronto 00:01 transitions with and without issued renewals:
+drafts never extend coverage and expiry never writes a cancellation event.
+`test_policy_rewrite_renewal_cancellation.py` covers explicit from-start
+full-premium RWL cancellation, exact saved commission inverses, pending
+original-first finance, separate later-change void/restore, withdrawal of the
+same term before/at start and after expiry, repeated cycles, rejected overrides/
+stale impacts, audit rollback, downgrade refusal and populated reset.
+Renewal notices are not parsed by these tests; browser UX, Not Renewed follow-up
+and cross-branch handoffs remain unverified. No automatic renewal drafts or
+follow-up outcomes are introduced.
+Run `.venv/bin/python -m tests.check_migrations` separately for captured-baseline
+migration parity.
+
 ## Isolation guarantees
 
 - Only `postgresql+psycopg://insurance_test:<password>@127.0.0.1:6432/insurance_test`

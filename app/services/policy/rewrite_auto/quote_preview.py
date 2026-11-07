@@ -27,6 +27,10 @@ _DETAIL = re.compile(
 )
 _VEHICLE_FOOTER = re.compile(r"^(\d+)\s+of\s+\d+\s*\|\s*(\d{4})\s+(.+)$", re.M)
 _SOURCE_VEHICLE = re.compile(r"Vehicle\s+(\d+)\s+of\s+\d+\s*\|", re.I)
+_LEASE_ENDORSEMENT = (
+    r"^#?(?:OPCF[ \t]*)?"
+    r"(?:5A\b|5[ \t]+Rent[ \t]+or[ \t]+Lease[ \t]+Inc\.(?=[ \t]|$))"
+)
 
 
 def _amount(raw):
@@ -104,7 +108,7 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None):
             put(code, **{kind: value})
     for code, pattern in [
         ("uninsured", r"^Uninsured Automobile"),
-        ("opcf_5a", r"^#?(?:OPCF\s*)?5A\b"),
+        ("opcf_5a", _LEASE_ENDORSEMENT),
         ("opcf_23a", r"^#?(?:OPCF\s*)?23A\b"),
         ("opcf48", r"^#?(?:OPCF\s*)?48\b"),
         ("accident_forgiveness", r"^(?:Accident Waiver|Forgive\s*&\s*Forget)"),
@@ -327,6 +331,7 @@ def build_auto_quote_preview(extracted, pdf_path):
                 vehicles[-1]["ownership"] = None
             unsupported = [line.strip() for line in (rated or entered).splitlines()
                            if re.match(r"^(?:#|OPCF\s*)\d+", line, re.I)
+                           and not re.match(_LEASE_ENDORSEMENT, line, re.I)
                            and not re.match(r"^(?:#|OPCF\s*)?(?:5A|20|23A|27|28A|43|44R?|48|49)\b", line, re.I)]
             if unsupported:
                 warnings.append(f"Vehicle {number}: unrecognized endorsements require manual review: {'; '.join(unsupported)}.")

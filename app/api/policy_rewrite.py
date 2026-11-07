@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from datetime import date, datetime, timezone
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from flask import jsonify, request
 from marshmallow import ValidationError
@@ -154,11 +155,20 @@ def _serialize_transaction(transaction):
 
 
 def _serialize_quote(quote, transaction=None, transactions=None):
+    from app.services.policy import rewrite_cancellation_service as cancellations
+
     return {
         "id": quote.id,
         "version": quote.version,
         "client_customer_code": quote.client_customer_code,
         "status": quote.status,
+        "opening_type": "RWL" if quote.renewal_of_id else "NBS",
+        "renewal_of_id": quote.renewal_of_id,
+        "insurer_issued_at": quote.insurer_issued_at.isoformat() if quote.insurer_issued_at else None,
+        "opening_type": "RWL" if quote.renewal_of_id else "NBS",
+        "renewal_of_id": quote.renewal_of_id,
+        "insurer_issued_at": quote.insurer_issued_at.isoformat() if quote.insurer_issued_at else None,
+        **cancellations.coverage_state(quote),
         "policy_number": quote.policy_number,
         "insurance_company_id": quote.insurance_company_id,
         "insurance_company_name": quote.commission_basis["company"]["name"],
@@ -183,7 +193,7 @@ def _serialize_quote(quote, transaction=None, transactions=None):
         "created_at": quote.created_at.isoformat() if quote.created_at else None,
         "updated_at": quote.updated_at.isoformat() if quote.updated_at else None,
         "transaction": _serialize_transaction(transaction),
-        **({"financial_summary": financial_summary(transactions)} if transactions is not None else {}),
+        **({"financial_summary": financial_summary(transactions + cancellations.transactions(quote))} if transactions is not None else {}),
     }
 
 
@@ -214,7 +224,7 @@ def _load_payload(schema, payload):
         return None, err.messages
 
 
-def _prepare_quote_data(account, data, user_id):
+def _prepare_quote_data(account, data, user_id, *, renewal=None):
     company = models.InsuranceCompany.query.filter_by(
         id=data["insurance_company_id"]
     ).one_or_none()
@@ -226,6 +236,12 @@ def _prepare_quote_data(account, data, user_id):
         data["line_of_business_id"],
         data["commission_agreement_id"],
         data["start_date"],
+        **({
+            "transaction_type": "RWL",
+            "insurer_date": renewal.insurer_issued_at.astimezone(
+                ZoneInfo("America/Toronto")
+            ).date(),
+        } if renewal else {}),
     )
     named_insureds = snapshot_named_insureds(account, data["named_insured_ids"])
     validate_auto_contract(account, named_insureds, data["auto_contract"])
@@ -270,6 +286,8 @@ def _json_safe(value):
 def _contract_snapshot(quote):
     information = quote.policy_information or {}
     address_fields = ("address1", "address2", "city", "province", "postal_code")
+    baseline = quote.renewal_source_snapshot if quote.renewal_of_id else None
+    same_information = baseline and information == baseline["policy_information"]
     mailing = {
         field: (
             getattr(quote.account, field)
@@ -283,6 +301,9 @@ def _contract_snapshot(quote):
         if information.get("risk_same_as_mailing", True)
         else {field: information.get(f"risk_{field}") for field in address_fields}
     )
+    if same_information:
+        mailing = baseline["resolved_addresses"]["mailing"]
+        risk = baseline["resolved_addresses"]["risk"]
     return {
         "quote_id": quote.id,
         "policy_number": quote.policy_number,
@@ -297,6 +318,10 @@ def _contract_snapshot(quote):
         "policy_information": information,
         "resolved_addresses": {"mailing": mailing, "risk": risk},
         "commission_basis": quote.commission_basis,
+        **({"_renewal": {
+            "renewal_of_id": quote.renewal_of_id,
+            "insurer_issued_at": quote.insurer_issued_at.isoformat(),
+        }} if quote.renewal_of_id else {}),
     }
 
 
@@ -407,7 +432,7 @@ def list_policy_rewrite_auto_quotes(customer_code):
     return jsonify({
         "success": True,
         "data": [
-            _serialize_quote(quote, next((row for row in transactions[quote.id] if row.transaction_type == "NBS"), None), transactions[quote.id])
+            _serialize_quote(quote, next((row for row in transactions[quote.id] if row.transaction_type in ("NBS", "RWL")), None), transactions[quote.id])
             for quote in quotes
         ],
     })
@@ -469,7 +494,7 @@ def get_policy_rewrite_auto_quote(customer_code, quote_id):
     if not quote:
         return _error("Policy-rewrite quote not found.", 404)
     transactions = models.PolicyRewriteTransaction.query.filter_by(quote_id=quote.id).all()
-    transaction = next((row for row in transactions if row.transaction_type == "NBS"), None)
+    transaction = next((row for row in transactions if row.transaction_type in ("NBS", "RWL")), None)
     return jsonify({"success": True, "data": _serialize_quote(quote, transaction, transactions)})
 
 
@@ -478,6 +503,8 @@ def get_policy_rewrite_auto_quote(customer_code, quote_id):
     methods=["GET"],
 )
 def get_policy_rewrite_auto_revisions(customer_code, quote_id):
+    from app.services.policy import rewrite_cancellation_service as cancellations
+
     account, _user = _account_for_user(customer_code)
     if not account:
         return _error("Account not found.", 404)
@@ -496,7 +523,7 @@ def get_policy_rewrite_auto_revisions(customer_code, quote_id):
         row.id: row.status for row in models.PolicyRewriteChange.query.filter_by(quote_id=quote.id).all()
     }
     transaction = models.PolicyRewriteTransaction.query.filter_by(
-        quote_id=quote.id, transaction_type="NBS",
+        quote_id=quote.id, transaction_type="RWL" if quote.renewal_of_id else "NBS",
     ).one_or_none()
     return jsonify({
         "success": True,
@@ -504,6 +531,7 @@ def get_policy_rewrite_auto_revisions(customer_code, quote_id):
             "quote_id": quote.id,
             "version": quote.version,
             "status": quote.status,
+            **cancellations.coverage_state(quote),
             "issued_at": quote.issued_at.isoformat() if quote.issued_at else None,
             "transaction": _serialize_transaction(transaction),
             "revisions": [{
@@ -540,7 +568,10 @@ def update_policy_rewrite_auto_quote(customer_code, quote_id):
         if quote.status != "quote":
             db.session.rollback()
             return _error("An issued policy quote cannot be edited.", 409)
-        quote_data = _prepare_quote_data(account, data, user.id)
+        if quote.renewal_of_id:
+            from app.services.policy.rewrite_renewal_service import validate_draft
+            validate_draft(quote, account, data)
+        quote_data = _prepare_quote_data(account, data, user.id, renewal=quote if quote.renewal_of_id else None)
         quote_data.pop("created_by_user_id")
         changed_fields = [
             key for key, value in quote_data.items()
@@ -601,6 +632,9 @@ def review_policy_rewrite_auto_quote(customer_code, quote_id):
         if quote.status != "quote":
             db.session.rollback()
             return _error("Only a quote can be reviewed.", 409)
+        if quote.renewal_of_id:
+            from app.services.policy.rewrite_renewal_service import validate_draft
+            validate_draft(quote, account)
         validate_auto_contract(
             account, quote.named_insureds, quote.auto_contract, for_review=True
         )
@@ -669,6 +703,9 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
         if quote.status != "quote":
             db.session.rollback()
             return _error("This quote has already been issued.", 409)
+        if quote.renewal_of_id:
+            from app.services.policy.rewrite_renewal_service import validate_draft
+            validate_draft(quote, account)
         if not quote.policy_number or not quote.policy_number.strip():
             db.session.rollback()
             return _error("A policy number is required before issue.", 422)
@@ -679,7 +716,7 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
             models.PolicyRewriteQuote.id != quote.id,
             models.PolicyRewriteQuote.policy_number == quote.policy_number,
             models.PolicyRewriteQuote.status == "issued",
-        ).first()
+        ).first() if not quote.renewal_of_id else None
         if duplicate:
             db.session.rollback()
             return _error("That policy number is already in use in the rewrite workflow.", 409)
@@ -700,7 +737,7 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
             statement_month = data["financials"]["statement_month"] if data["financials"] is not None else None
         transaction = models.PolicyRewriteTransaction(
             quote_id=quote.id,
-            transaction_type="NBS",
+            transaction_type="RWL" if quote.renewal_of_id else "NBS",
             effective_date=quote.start_date,
             premium=quote.premium,
             statement_month=statement_month,
@@ -713,7 +750,7 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
                 transaction.brokerage_amount,
                 transaction.branch_amount,
                 transaction.agent_amount,
-            ) = saved_financial_amounts(transaction, review.contract_snapshot)
+            ) = saved_financial_amounts(transaction, review.contract_snapshot, expected_type=transaction.transaction_type)
         revision = models.PolicyRewriteRevision(
             quote_id=quote.id,
             quote_version=quote.version,
@@ -733,12 +770,13 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
             entity_id=transaction.id,
             changes={
                 "quote_id": quote.id,
-                "transaction_type": "NBS",
+                "transaction_type": transaction.transaction_type,
                 "premium": str(quote.premium),
                 "previous_version": version,
                 "version": quote.version,
                 "statement_month": transaction.statement_month,
                 "status": transaction.status,
+                "insurer_issued_at": quote.insurer_issued_at.isoformat() if quote.insurer_issued_at else None,
                 "financial_choice": (
                     "pending" if data["financials"] is None else "finalize"
                 ) if "financials" in data else "quote_statement_month",
@@ -807,7 +845,7 @@ def finalize_policy_rewrite_financials(customer_code, quote_id):
                     for field in ("gross_commission", "brokerage_amount", "branch_amount", "agent_amount")
                 },
             },
-            note="Policy-rewrite NBS financials finalized using the issued premium and saved agreements.",
+            note=f"Policy-rewrite {transaction.transaction_type} financials finalized using the issued premium and saved agreements.",
         )
         db.session.commit()
     except VersionMismatchError as err:

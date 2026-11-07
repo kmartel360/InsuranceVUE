@@ -148,6 +148,15 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   Financial finalization still changes only the issued transaction and version,
   never the snapshot. Policy changes open a separate rewrite-owned workspace;
   cancel and renew controls remain unavailable.
+- The saved vehicle tab follows the legacy compact Vehicle / VIN / Use /
+  Ownership table and expanded two-column layout: vehicle/purchase details,
+  conditional commercial details and saved lender address on the left;
+  coverages, endorsements and Accident Benefits on the right. Storage keys and
+  empty lender fields are not displayed. Excluded lease/lienholder endorsements
+  without notes are omitted for vehicles with no lender and no leased/financed
+  ownership; included, unknown or annotated records remain visible. Missing
+  coverage stays unrecorded, never defaulted to included or declined. In the
+  editor, unset ownership does not automatically expand an empty lender form.
 - Vehicle and driver tabs use rewrite-owned copies of `VehicleCard` and
   `DriverCard`, including collapsible cards, purchase/use/commercial
   details, lender lookup, licence information and driving-history tables.
@@ -309,7 +318,7 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   reload/review, never an automatic retry. No allocations/accruals are written to
   legacy commission or ledger tables; this remains the isolated rewrite NBS
   financial record, not reconciliation or payout processing.
-- Home, Commercial, renewal, cancellation, reinstatement, and
+- Home, Commercial, and
   migration workflows are not part of this first live slice.
 
 Do not dual-write a policy into both workflows or infer that enrollment migrates
@@ -402,6 +411,257 @@ Migration `rewrite_policy_changes_001` adds these structures without changing ol
 snapshots or financial values. Downgrade refuses to discard existing change history.
 Guarded fake-account reset includes changes, their revisions and financial reversals,
 and preserves shared members referenced by another account's draft.
+
+#### Repeatable local PDF acceptance
+
+`tests/test_policy_rewrite_pdf_lifecycle.py` uses all four local text-layer Auto
+quote PDFs through the real parsing/quote/change APIs against the guarded
+disposable PostgreSQL service. Applicant identities and driver-history details
+are replaced with synthetic values before saving; vehicle/coverage/premium
+expectations remain document-specific. See [backend test instructions](../../tests/README.md#rewrite-auto-real-pdf-acceptance).
+
+The matrix covers pending NBS confirmation; positive, refund, zero and unknown
+PCH amounts; saved-basis rounding; immutable review/issue evidence; exact
+reversal and original-first confirmation; current/future applicability at the
+Toronto effective minute; stale/sequential draft protection; no legacy policy
+writes; and guarded reset followed by fresh parse/reissue. Non-Auto, image-only
+and unreadable PDFs must fail explicitly.
+
+The approved rated label `#5 Rent or Lease Inc.` maps to `opcf_5a`, like the
+entered `#5a Rent or Lease` label; unrelated `#5` endorsements remain warnings.
+This fix is rewrite-only and does not alter historical saved snapshots.
+Missing expiry dates are explicit operator choices, not parser-inferred facts.
+These API tests do not certify the Vue import mapper, browser workflow,
+cancellation/reinstatement, renewal or expiry processing.
+
+### Rewrite Auto cancellation and continuous restoration
+
+The backend cancellation slice follows the agreed recorded/effective distinction:
+recording a cancellation immediately returns `recorded_status: "cancelled"`;
+`in_force` remains true only within the original term and before the Toronto
+cancellation instant. Existing `status: "issued"` remains the issuance marker
+for quote/policy partition compatibility, not the coverage status.
+Quote list/detail, revision detail and change-list responses expose these
+separate facts. Cancellation history/financials have a dedicated endpoint.
+
+- Cancellation ends the entire term, never just one asset. Effective time must
+  be within the original term; DST ambiguity/nonexistence is rejected.
+  More than 90 calendar days of backdating requires an administrator.
+  Binding time cannot be future-dated; reason is optional.
+- Preview returns the aggregate version, exact reverse-ordered list of issued
+  changes at/after cancellation, their financial impacts and the coverage
+  snapshot immediately before cancellation. Commit must supply that same
+  version and ordered list. No automatic date merge or silent coverage edits.
+- Commit atomically retains cancellation evidence, excludes those later changes
+  from active projections, and creates a pending `PCH_VOID` inverse for each.
+  Original changes/review/issue evidence is not rewritten or deleted. Earlier
+  issued changes remain the source of cancelled coverage.
+- **Every PCH command is blocked immediately while cancellation is recorded**:
+  start, edit, review, issue and reversal, including backdated PCHs. Existing
+  drafts remain readable but are permanently invalidated by that cancellation;
+  start a fresh draft after restoration. Financial servicing remains available.
+- Cancellation (`XLC`) can have a signed known premium (including $0) or an
+  unknown amount. Confirm now requires a known amount and its own statement
+  month; otherwise commissions and month remain pending. No prorated amount is
+  invented. All commissions use the term-opening saved basis.
+- Before effectiveness, restoration is **rescind**; at/after effectiveness it
+  is **reinstate**. Both restore continuous coverage, exactly the prior coverage
+  and previously bound later changes, with retained cancellation/restoration
+  history. There is no coverage-gap mode. A historical reinstatement after
+  expiry is permitted but does not extend expiry or make the term in force today.
+- Restoration writes `XLC_REV` and `PCH_RESTORE` exact linked inverses with
+  independently confirmed months. Original-first financial confirmation is
+  required. Pending linked premiums propagate when the original is confirmed;
+  amounts are never recalculated using current agreement rates.
+- If cancellation premium is still unknown at restoration, its premium and the
+  restoration premium become explicit **$0**, with **financials still pending**
+  until each month is supplied. These amounts are then locked; later evidence
+  uses a separate linked adjustment, never overwriting the original $0 record.
+- A confirmed `XLC` or `XLC_REV` can receive an audited signed `ADJ` with a
+  required reason, pending or confirmed financials. It is an incremental amount,
+  not a replacement total. **No counterpart is fabricated:** a later restoration
+  adjustment is entered separately when evidenced. Net term premium may
+  therefore temporarily differ, and includes every recorded adjustment.
+- Repeated cancel/restore cycles retain independent evidence and financial
+  links. The guarded test-account reset owns both new tables and preserves audit.
+  All commands use existing account scope, quote row locks, positive aggregate
+  versions and transactional audit rollback; rollout-off does not disable servicing.
+
+Relative to `/api/accounts/:code/policy-rewrite/auto-quotes/:id/cancellations`:
+
+| Method/path | Request / response |
+|---|---|
+| `GET /` | Recorded/effective coverage state, history, lifecycle ledger, combined net premium/pending count |
+| `POST /preview` | `version`, Toronto `effective_at`; returns impact list and cancelled coverage |
+| `POST /` | Preview `version`, `effective_at`, exact ordered `affected_change_ids`, signed/null `premium`, required `financials` (null or month), optional `reason`, `bound_at` |
+| `POST /:cancellationId/restore` | `version`, `action` (`rescind` or `reinstate`), required `financials` for the cancellation inverse (null or month) |
+| `POST /transactions/:id/finalize` | `version`, signed `premium`, `statement_month`; inverse must exactly negate its confirmed source |
+| `POST /transactions/:id/adjust` | `version`, signed incremental `premium`, nonblank `reason`, required pending/finalize `financials` choice |
+
+`PolicyRewriteCancellation` / `policy_rewrite_cancellations` owns immutable
+coverage/impact evidence. `PolicyRewriteLifecycleTransaction` /
+`policy_rewrite_lifecycle_transactions` owns this slice's financial records;
+its IDs are **not** interchangeable with NBS/PCH transaction IDs. Lifecycle
+responses label them `ledger: "lifecycle"` and link PCH voids through
+`original_change_transaction_id`; lifecycle inverses use `inverse_of_id`.
+The original NBS `transaction` response remains unchanged. Migration
+`rewrite_cancellation_001` adds the two rewrite-only tables and refuses downgrade
+when cancellation history exists.
+
+No legacy lifecycle/table writes, automatic renewal cancellation, or financial
+reconciliation/payouts are added by the cancellation slice.
+The cancellation UI is **not implemented or browser-certified** yet.
+
+#### Ordered frontend/workflow acceptance backlog
+
+Backend acceptance is not UX acceptance. Work through these individually with
+the user, retaining the legacy Auto layout rather than introducing a new shell:
+
+1. PDF import: correct carrier/vehicle association, visible warnings and explicit
+   missing-date/member choices; save/reopen without losing entered information.
+2. Quote review and issue: understandable review, pending/finalize confirmation,
+   issued record moves from Quotes to Policies and survives tab reactivation.
+3. Policy changes: find the action, prepare/review/issue, distinguish original,
+   latest recorded and currently applicable coverage; preserve stale inputs.
+4. Financial work: find each pending NBS/PCH item, confirm signed/zero amounts,
+   see independent months and explicit incomplete totals.
+5. Reversal: show impact, enforce latest-first order, verify restored coverage
+   and retained immutable evidence without confusing cancellation with reversal.
+6. Cancellation: show affected later changes and financial work before commit;
+   immediately show cancelled plus effective date and actual in-force state;
+   prevent all PCH actions while leaving financial work discoverable.
+7. Withdrawal/reinstatement: use the correct action, show continuous restoration,
+   restored later changes, explicit pending-$0 handling and separate adjustments.
+8. For each workflow: field errors, version conflicts, double-submit prevention,
+   failure recovery, keyboard/mobile behavior and browser-to-database assertions.
+
+Use the four real PDFs against the isolated local backend for these browser
+scenarios. Until executed, each item remains unverified even if API tests pass.
+
+### Rewrite Auto same-insurer renewal and natural expiry
+
+Each renewal is a new `PolicyRewriteQuote` term linked by `renewal_of_id` to its
+issued predecessor, not an edit to the old term. The chain retains the same
+insurer, policy number, account and Auto LOB. Start is exactly predecessor expiry
+at Toronto 00:01; the operator explicitly confirms the new expiry. A changed
+insurer/number or actual coverage gap is not handled as a normal renewal.
+
+Renewal preparation accepts the actual insurer issuance minute, a known
+nonnegative premium (including zero), and an explicit RWL insurer agreement:
+
+- **Insurer commission eligibility uses actual insurer issuance date**, not
+  term start or local entry. A December 12 issuance keeps the December 12
+  agreement even if a successor applies December 28. This is the clarified
+  renewal rule; existing NBS term-start behavior is not changed by this slice.
+- Internal RWL brokerage/branch and writing-agent agreements use renewal term
+  start. Each tier must exist unambiguously; no NBS fallback is permitted.
+  The account owner, not operator, is the new term's writing agent.
+- Actual insurer issuance is recorded separately from local entry and cannot
+  be future-dated. The selected RWL basis is saved for every transaction in that
+  renewal term, including later PCH, cancellation and financial confirmation.
+- Initial coverage, named-insured/member evidence and resolved addresses copy
+  the predecessor's last applicable issued contract; drafts/reversed and
+  cancellation-superseded changes are not sources. No current profile or
+  fresh-quote coverage defaults replace copied evidence.
+- A cancelled predecessor blocks preparation, editing, review and issuance until
+  restored. An already-issued renewal remains independent if its predecessor
+  is later cancelled; there is no cross-term automatic cancellation.
+- If expiring contract evidence changes after preparation, issuance/review/edit
+  of that stale draft is blocked. Retain it for reference, create a fresh draft
+  and explicitly reapply renewal edits. No auto-merge. Financial-only changes
+  that do not change issued contract evidence do not stale its source.
+- The renewal can be amended through the existing draft update API, but its
+  insurer, number, LOB, contiguous start and known premium remain mandatory.
+  An issuance-date correction requires preparing a fresh draft.
+- Review/issue retain identical immutable snapshots with `_renewal` issuance/
+  predecessor metadata. Issue writes one opening **RWL**, not NBS, transaction.
+  Its financial choice can be pending or confirmed now. Later confirmation
+  retains the insurer premium and saved RWL basis. Existing change/cancellation
+  commands service that term only.
+- Multiple drafts are retained; at most one issued renewal is allowed per
+  predecessor. Original number uniqueness remains enforced for independent NBS
+  roots; same-number linked renewal terms are deliberately permitted.
+- Natural expiry is a **read-time `term_state` projection**, not a fake XLC event
+  or extension. Before the boundary the old term remains in force and a
+  prematurely recorded renewal is future. At expiry the old term becomes
+  expired; only an issued, uncancelled renewal is in force from its own start.
+  A renewal draft never provides coverage. No cron job or status mutation is
+  needed for this effective-state result.
+
+Relative to `/api/accounts/:code/policy-rewrite/auto-quotes/:id/renewals`:
+
+| Method/path | Contract |
+|---|---|
+| `GET /` | Predecessor version, retained renewal terms/drafts and `source_stale` |
+| `GET /options?insurer_issued_at=YYYY-MM-DDTHH:mm` | Contiguous start, policy number and eligible/ineligible RWL agreement chains for that issuance date |
+| `POST /` | Predecessor `version`, Toronto `insurer_issued_at`, `commission_agreement_id`, explicit `expiry_date`, known `premium`; returns predecessor version and new renewal draft |
+
+The new draft uses existing `/auto-quotes/:renewalId` update/review/issue/
+finalize-financials commands. `transaction` is the opening NBS **or RWL** row;
+`opening_type`, `renewal_of_id`, `insurer_issued_at` and `term_state` identify
+the term without overloading the compatibility `status` issuance marker.
+Quote/detail financial totals remain per term, never summed across the chain.
+
+Migration `rewrite_renewal_001` adds renewal context and RWL opening-ledger
+constraints without rewriting existing term evidence or NBS commissions.
+Downgrade refuses retained renewal drafts/history. Guarded reset deletes a
+fully-owned chain without nulling its constrained predecessor context.
+
+The four source PDFs are Auto quote fixtures, **not real renewal notices**.
+Acceptance uses their issued coverage and supplies explicit synthetic renewal
+premiums/issuance dates and RWL agreement scenarios. This certifies backend term
+logic, not insurer renewal-document parsing or browser workflow.
+Cross-branch handoff, non-renewal outcome tracking, renewal PDF notice mapping
+and frontend controls remain separate slices. No renewal or draft is created
+automatically; renewal preparation is an explicit operator action.
+
+### Rewrite Auto explicit Renewal Cancellation and withdrawal
+
+This distinct action applies only to an already-issued RWL term. Ordinary
+cancellation remains available separately with its operator-entered signed
+refund. Renewal Cancellation always takes effect at that renewal's original
+start, Toronto 00:01; staff cannot override its effective date or premium.
+
+- Preview identifies the opening RWL and its full negative premium, plus the
+  exact reverse-ordered list of later issued PCH impacts. Commit requires the
+  current version, that exact list and an explicit pending/confirm-now choice.
+- The XLC links to the immutable opening RWL, negating its premium and each
+  recorded commission amount exactly, not recalculating current rates.
+  A pending RWL must be confirmed before XLC, and XLC before XLC_REV.
+  Zero-premium openings are supported; arbitrary finalization amounts are rejected.
+- Later issued changes receive separate PCH_VOID transactions. Unknown amounts
+  stay pending/unknown until their originals are confirmed, then propagate
+  through their inverse chains. Nothing silently finalizes statement months.
+- Withdrawal restores the **same renewal term** and later changes, with linked
+  XLC_REV/PCH_RESTORE evidence. Use `rescind` before start and `reinstate`
+  at/after start. Historical withdrawal never extends expiry.
+- Cancellation immediately blocks PCH servicing, including future-effective
+  preparation. Existing drafts remain readable but permanently invalidated;
+  fresh drafts are required after withdrawal. Financial servicing stays available.
+- The predecessor's coverage, expiry, finance and immutable history are untouched.
+  Confirmed cancellation/restoration adjustments remain separately linked,
+  explicit entries; no automatic adjustment counterpart is fabricated.
+
+Relative to `/api/accounts/:code/policy-rewrite/auto-quotes/:renewalId`:
+
+| Method/path | Contract |
+|---|---|
+| `POST /renewal-cancellation/preview` | `version`; derived start, full inverse premium, opening transaction and ordered PCH impacts |
+| `POST /renewal-cancellation` | `version`, `affected_change_ids`, explicit `financials` (null or statement month), optional `bound_at`/`reason`; no premium/date override |
+| `POST /cancellations/:cancellationId/restore` | Existing `version`, date-appropriate `action` and explicit `financials` |
+
+Cancellation history exposes `cancellation_type` (`ordinary`/`renewal`).
+Lifecycle XLC exposes `renewal_transaction_id`. Existing cancellation history,
+finalization and adjustment routes service the resulting ledger.
+Migration `rewrite_renewal_cancel_001` adds these fields without converting
+ordinary history; downgrade refuses retained renewal-cancellation evidence.
+
+Backend acceptance uses all four PDF-derived policies with synthetic renewal
+inputs. Frontend/browser certification is still pending: add explicit action
+discovery, full refund/commission and later-change impact review, date-based
+withdrawal wording, same-term restoration and pending original-first finance to
+the ordered browser checklist above. **Not Renewed follow-up/reopen tracking is
+deferred**, not automatically created by cancellation or withdrawal.
 
 ### Shared Ontario Auto coverage catalogue: approved target contract
 

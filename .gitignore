@@ -128,6 +128,10 @@ tests/*
 !tests/test_policy_rewrite_rollout.py
 !tests/test_policy_rewrite_auto_quotes.py
 !tests/test_policy_rewrite_changes.py
+!tests/test_policy_rewrite_pdf_lifecycle.py
+!tests/test_policy_rewrite_cancellations.py
+!tests/test_policy_rewrite_renewals.py
+!tests/test_policy_rewrite_renewal_cancellation.py
 !tests/test_auto_coverage_catalogue.py
 !tests/test_auto_quote_preview.py
 !tests/test_auto_driver_contract.py
