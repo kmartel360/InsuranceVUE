@@ -256,7 +256,7 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   reload and browser history preserve the selected revision. Invalid or foreign
   revision IDs show an error instead of substituting the latest snapshot.
   Policy Details' **Policy Change** button opens the change workspace with
-  `?action=new`, hiding the change-history list and exposing the effective-time
+  `?action=new`, exposing the effective-time
   and start-draft controls. Navigation alone never creates a draft. The normal
   workspace remains available for existing drafts and transaction financials.
   A matching Change Drafts table above Transaction History lists only active
@@ -270,8 +270,15 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   or finances. Conflicts keep the row/dialog and require explicit reload rather
   than automatic retry. Migration `rewrite_change_withdrawal_001` widens the
   status constraint; its downgrade refuses to reactivate withdrawn drafts.
-  The change workspace's Change Drafts & History table uses the same columns and
-  styling, retaining Draft/Issued/Reversed/Withdrawn labels and change-selection links.
+  The change workspace does not repeat draft/history tables; these remain on
+  Policy Information in contract detail. It shows the selected saved contract
+  in Policy Information, Drivers and Vehicles & Coverages tabs, plus a Changes
+  tab for the before/after comparison and Financials when transactions exist.
+  Without a selected change it shows the latest saved contract before draft
+  creation. Driver grouping/calculations and vehicle panels match contract detail.
+  The editing form also includes Changes; save/review returns to that pane.
+  Internal vehicle keys are retained for matching but displayed as readable
+  year/make/model labels, never as raw Vehicle key rows or assignment suffixes.
   Effective wall times display in 12-hour AM/PM format without a Toronto suffix;
   their underlying timezone interpretation is unchanged. Commission and statement
   month come from the matching recorded opening or PCH transaction, never a rate
@@ -398,7 +405,8 @@ opening premium are locked; these are not midterm change fields.
   saved contracts, not defaults or live data. It shows only changed nested fields
   and items, not every value in a changed section. Vehicles, drivers, coverages
   and other keyed lists are matched by saved identifiers; unchanged entries are
-  omitted, while additions/removals remain paired with a missing-side placeholder.
+  omitted. Readable item labels provide context without restoring unchanged
+  fields; additions/removals remain paired with a missing-side placeholder.
   Structured coverage notes are compared field by field; free-text notes remain
   text. Identifiers provide context without restoring unchanged item details.
   Review creates an immutable
