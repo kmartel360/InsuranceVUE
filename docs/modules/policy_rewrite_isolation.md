@@ -82,6 +82,50 @@ review even if neither workflow's application files changed.
 
 ## Impact log
 
+### Policy Information-only history and change-draft withdrawal
+
+- **Change:** rewrite contract detail shows Change Drafts above issued-only
+  Transaction History only on Policy Information. Review-only rows and verbose
+  Type/version labels are omitted; Version is its own rightmost column. Draft
+  Open links select the exact draft editor, and Withdraw requires confirmation.
+  Frontend and route types support `withdrawn` drafts and explicit draft links.
+- **Backend boundary:** the account-scoped change command adds `withdraw`, using
+  the existing strict version schema, aggregate lock/check and audit transaction.
+  Only unissued drafts without financial transactions can transition. Drafts and
+  immutable reviews are retained; coverage and transaction history are unchanged.
+  Withdrawn drafts cannot be edited, reviewed or issued. Migration
+  `rewrite_change_withdrawal_001` widens the change-status check; downgrade blocks
+  when withdrawn records exist instead of reactivating them.
+- **Shared impact:** only the rewrite change model constraint changes; no shared
+  Member, legacy policy, commission-calculation or navigation contract is altered.
+  Legacy Auto is not ported. Draft links have distinct full-path cached views.
+- **Decision:** rewrite-only feature with a required deployment migration. No live
+  database migration or data cleanup was performed.
+- **Evidence:** 95 focused frontend tests, typed lint, type-check and production
+  build pass. 91 backend change/cancellation tests and five focused withdrawal/
+  authorization checks pass on guarded disposable PostgreSQL. Baseline migration
+  replay reaches the new head with zero ORM/schema drift. Full frontend run has
+  464 passing tests and two quote/PDF-import failures outside the changed files;
+  failures also occur in that isolated test file and were not changed here.
+
+### Changes-only rewrite contract comparison
+
+- **Change:** `PolicyRewriteAutoChangesPage.vue` uses rewrite-only
+  `snapshotChanges.ts` to show changed nested fields/items in Before/After panels
+  instead of entire changed sections. Vehicles, drivers, coverages and keyed
+  lists match saved identifiers; unchanged rows are omitted, additions/removals
+  remain explicit and zero/false values are preserved. Structured coverage notes
+  are compared field by field; free-text notes remain unchanged in representation.
+- **Relevant boundary:** rewrite comparison presentation only. The helper does
+  not mutate saved snapshots. Source contracts, edits, backend review/issue rules,
+  immutable revisions, shared infrastructure and legacy Auto are unchanged.
+- **Decision:** no legacy port, backend change or stored-data normalization.
+- **Evidence:** 23 focused change-page/comparison tests, type-check, scoped typed
+  lint and production build pass. Full frontend run has 460 passing tests and one
+  PDF-import failure outside the changed files; that test passes in isolation.
+  Browser preview verification could not complete because the temporary change
+  page harness did not finish loading; no visual acceptance is claimed.
+
 ### Matching rewrite transaction and change-draft history tables
 
 - **Change:** `PolicyRewriteAutoDetailPage.vue` labels its saved-snapshot list

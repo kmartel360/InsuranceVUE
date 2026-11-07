@@ -3689,7 +3689,7 @@ class PolicyRewriteChange(db.Model):
     """Independent draft and recorded state for a sequential term change."""
     __tablename__ = "policy_rewrite_changes"
     __table_args__ = (
-        CheckConstraint("status IN ('draft', 'issued', 'reversed')", name="ck_rewrite_change_status"),
+        CheckConstraint("status IN ('draft', 'issued', 'reversed', 'withdrawn')", name="ck_rewrite_change_status"),
     )
 
     id = db.Column(db.Integer, primary_key=True)

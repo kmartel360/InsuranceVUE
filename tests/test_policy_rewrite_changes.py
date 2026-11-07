@@ -62,6 +62,70 @@ def issue(client, path, headers, result, financials=None):
     return response.json["data"]
 
 
+def test_withdraw_draft_retains_review_and_does_not_change_coverage_or_finances(app, db, make_user, admin_headers):
+    client, path, quote, _, _ = setup_policy(app, db, make_user, admin_headers)
+    result = edit(client, path, admin_headers, start(client, path, admin_headers), "10")
+    endpoint = f"{path}/changes/{result['change']['id']}"
+    reviewed = client.post(endpoint + "/review", headers=admin_headers, json={"version": result["version"]})
+    assert reviewed.status_code == 200
+    saved_review = deepcopy(models.PolicyRewriteRevision.query.filter_by(revision_type="change_review").one().contract_snapshot)
+    before = client.get(path + "/changes", headers=admin_headers).json["data"]
+    response = client.post(endpoint + "/withdraw", headers=admin_headers, json={"version": result["version"]})
+    assert response.status_code == 200, response.json
+    assert response.json["data"]["change"]["status"] == "withdrawn"
+    assert response.json["data"]["version"] > result["version"]
+    assert models.PolicyRewriteRevision.query.filter_by(revision_type="change_review").one().contract_snapshot == saved_review
+    assert models.PolicyRewriteTransaction.query.filter_by(transaction_type="PCH").count() == 0
+    after = client.get(path + "/changes", headers=admin_headers).json["data"]
+    for field in ("latest_change_id", "latest_contract", "applicable_contract", "net_term_premium"):
+        assert after[field] == before[field]
+    for command in ("review", "issue"):
+        body = {"version": response.json["data"]["version"]}
+        if command == "issue":
+            body["financials"] = None
+        assert client.post(endpoint + "/" + command, headers=admin_headers, json=body).status_code == 409
+
+
+def test_withdraw_requires_current_version_and_rejects_issued_changes(app, db, make_user, admin_headers):
+    client, path, quote, _, _ = setup_policy(app, db, make_user, admin_headers)
+    draft = start(client, path, admin_headers)
+    endpoint = f"{path}/changes/{draft['change']['id']}/withdraw"
+    assert client.post(endpoint, headers=admin_headers, json={}).status_code == 422
+    assert client.post(endpoint, headers=admin_headers, json={"version": quote["version"]}).status_code == 409
+    assert models.PolicyRewriteChange.query.one().status == "draft"
+    issued = issue(client, path, admin_headers, edit(client, path, admin_headers, draft))
+    response = client.post(endpoint, headers=admin_headers, json={"version": issued["version"]})
+    assert response.status_code == 409
+    assert models.PolicyRewriteChange.query.one().status == "issued"
+
+
+def test_withdraw_rolls_back_when_audit_fails(app, db, make_user, admin_headers, monkeypatch):
+    from app.api import policy_rewrite_changes as api
+    client, path, _, _, _ = setup_policy(app, db, make_user, admin_headers)
+    draft = start(client, path, admin_headers)
+    def fail(*args, **kwargs):
+        raise RuntimeError("audit failed")
+    monkeypatch.setattr(api, "create_audit_log", fail)
+    response = client.post(f"{path}/changes/{draft['change']['id']}/withdraw", headers=admin_headers, json={"version": draft["version"]})
+    assert response.status_code == 500
+    assert models.PolicyRewriteChange.query.one().status == "draft"
+    assert models.PolicyRewriteQuote.query.one().version == draft["version"]
+
+
+def test_withdraw_rejects_financial_transactions_even_if_a_change_is_marked_draft(app, db, make_user, admin_headers):
+    client, path, _, _, _ = setup_policy(app, db, make_user, admin_headers)
+    result = issue(client, path, admin_headers, edit(client, path, admin_headers, start(client, path, admin_headers)))
+    recorded = models.PolicyRewriteChange.query.one()
+    recorded.status = "draft"
+    recorded.issued_at = None
+    db.session.commit()
+    response = client.post(f"{path}/changes/{recorded.id}/withdraw", headers=admin_headers, json={"version": result["version"]})
+    assert response.status_code == 409
+    assert "financial transactions" in response.json["message"]
+    assert models.PolicyRewriteTransaction.query.filter_by(transaction_type="PCH").count() == 1
+    assert models.PolicyRewriteChange.query.one().status == "draft"
+
+
 @pytest.mark.parametrize("premium", [None, "0.00", "100.01", "-100.01"])
 def test_change_issue_keeps_original_contract_and_pending_finances(app, db, make_user, admin_headers, premium):
     client, path, quote, _, _ = setup_policy(app, db, make_user, admin_headers)
@@ -239,6 +303,10 @@ def test_changes_require_account_scope_and_current_version_but_not_rollout(app, 
     models.SystemSettings.query.filter_by(key="policy_rewrite.enabled").one().value = "false"
     db.session.commit()
     result = start(client, path, admin_headers)
+    withdrawal = f"{path}/changes/{result['change']['id']}/withdraw"
+    assert client.post(withdrawal, headers=outside, json={"version": result["version"]}).status_code == 404
+    assert client.post(withdrawal, json={"version": result["version"]}).status_code == 401
+    assert models.PolicyRewriteChange.query.one().status == "draft"
     conflict = client.post(path + "/changes", headers=admin_headers, json={"version": quote["version"], "effective_at": "2027-01-02T00:01"})
     assert conflict.status_code == 409
     assert conflict.json["error"] == "Version conflict"

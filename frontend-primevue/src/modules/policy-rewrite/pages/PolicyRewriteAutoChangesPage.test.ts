@@ -18,6 +18,7 @@ import {
 import Page from "./PolicyRewriteAutoChangesPage.vue";
 import routes from "../router";
 import { historyEffectiveDate } from "../services/transactionHistory";
+import { snapshotChanges } from "../services/snapshotChanges";
 
 const FormStub = defineComponent({
   name: "PolicyRewriteAutoQuoteForm",
@@ -200,17 +201,17 @@ afterEach(() => {
   vi.resetAllMocks();
   vi.unstubAllGlobals();
 });
-async function open(changes: PolicyRewriteChange[] = [], newChange = false) {
+async function open(changes: PolicyRewriteChange[] = [], newChange = false, changeId?: string) {
   mocks.list.mockResolvedValue(detail(changes));
   wrapper = mount(Page, {
-    props: { customerCode: "123456", quoteId: "9", newChange },
+    props: { customerCode: "123456", quoteId: "9", newChange, ...(changeId ? { changeId } : {}) },
     global: {
       plugins: [PrimeVue],
       stubs: { PolicyRewriteAutoQuoteForm: FormStub, teleport: true },
     },
   });
   await flushPromises();
-  if (changes.length && !newChange) {
+  if (changes.length && !newChange && !changeId) {
     await wrapper.find("tbody button").trigger("click");
     await flushPromises();
   }
@@ -259,6 +260,20 @@ it("routes to rewrite changes and starts an independent draft from saved coverag
   expect(editor.props().changeDraft?.effectiveDate).toBe("2027-01-01");
   expect(mocks.command).not.toHaveBeenCalled();
 });
+it("opens the requested saved draft directly in the editor without creating another draft", async () => {
+  await open([change()], false, "10");
+  expect(wrapper.findComponent(FormStub).exists()).toBe(true);
+  expect(wrapper.findComponent(FormStub).props("quote")?.auto_contract.vehicles[0]?.make).toBe(
+    "Toyota",
+  );
+  expect(mocks.start).not.toHaveBeenCalled();
+});
+it("rejects a withdrawn or invalid draft link without editing another record", async () => {
+  await open([{ ...change(), status: "withdrawn", transactions: [] }], false, "10");
+  expect(wrapper.text()).toContain("invalid or no longer available");
+  expect(wrapper.findComponent(FormStub).exists()).toBe(false);
+  expect(mocks.start).not.toHaveBeenCalled();
+});
 it("saves only editable contract fields and change metadata through the change command", async () => {
   const draft = change();
   await open([draft]);
@@ -298,6 +313,81 @@ it("saves review explicitly and shows before/after contract evidence", async () 
   await flushPromises();
   expect(mocks.command).toHaveBeenCalledExactlyOnceWith("123456", 9, 10, "review", { version: 5 });
   expect(button("Issue reviewed change").attributes("disabled")).toBeUndefined();
+  const comparison = wrapper.find('[aria-label="auto contract changes"]');
+  expect(comparison.text()).toContain("Honda");
+  expect(comparison.text()).toContain("Toyota");
+  expect(comparison.text()).not.toContain("Civic");
+  expect(comparison.text()).not.toContain("2022");
+  expect(comparison.text()).not.toContain("Coverages");
+});
+
+it("shows only the changed coverage field on the matching vehicle", () => {
+  const before = {
+    vehicles: [
+      {
+        vehicle_key: "one",
+        make: "Honda",
+        vin: "SAVEDVIN",
+        coverages: [
+          { coverage_code: "tpl", state: "included", limit_amount: "2000000", deductible: 0 },
+        ],
+      },
+      { vehicle_key: "two", make: "Toyota", coverages: [] },
+    ],
+    drivers: [{ member_id: 1, first_name: "Saved", last_name: "Driver" }],
+  };
+  const after = structuredClone(before);
+  after.vehicles[0]!.coverages[0]!.limit_amount = "3000000";
+  expect(snapshotChanges(before, after)).toEqual({
+    before: {
+      vehicles: [
+        { vehicle_key: "one", coverages: [{ coverage_code: "tpl", limit_amount: "2000000" }] },
+      ],
+    },
+    after: {
+      vehicles: [
+        { vehicle_key: "one", coverages: [{ coverage_code: "tpl", limit_amount: "3000000" }] },
+      ],
+    },
+  });
+  expect(before.vehicles[0]!.coverages[0]!.limit_amount).toBe("2000000");
+});
+
+it("identifies added and removed vehicles without pairing them to unrelated items", () => {
+  const retained = { vehicle_key: "one", make: "Honda" };
+  const removed = { vehicle_key: "two", make: "Toyota" };
+  const added = { vehicle_key: "three", make: "Ford" };
+  expect(snapshotChanges([retained, removed], [added, retained])).toEqual({
+    before: [removed, null],
+    after: [null, added],
+  });
+  expect(snapshotChanges([retained, removed], [removed, retained])).toBeNull();
+});
+
+it("shows changed driver values while preserving zero, false and missing values", () => {
+  expect(
+    snapshotChanges(
+      [{ member_id: 1, retired: false, years_licensed: 0, first_name: "Saved" }],
+      [{ member_id: 1, retired: true, years_licensed: null, first_name: "Saved" }],
+    ),
+  ).toEqual({
+    before: [{ member_id: 1, retired: false, years_licensed: 0 }],
+    after: [{ member_id: 1, retired: true, years_licensed: null }],
+  });
+  expect(snapshotChanges({ first: 0, second: false }, { second: false, first: 0 })).toBeNull();
+});
+
+it("compares structured coverage notes by changed fields and preserves free text", () => {
+  const before = { notes: '{"income_replacement":"400","funeral":"6000"}' };
+  const after = { notes: '{"funeral":"6000","income_replacement":"800"}' };
+  expect(snapshotChanges(before, after)).toEqual({
+    before: { notes: { income_replacement: "400" } },
+    after: { notes: { income_replacement: "800" } },
+  });
+  expect(snapshotChanges({ notes: "Old note" }, { notes: "New note" })).toEqual({
+    before: { notes: "Old note" },
+    after: { notes: "New note" },
+  });
 });
 
 it("uses matching history columns for drafts without inventing financial amounts", async () => {

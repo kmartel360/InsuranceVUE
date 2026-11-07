@@ -29,8 +29,14 @@ import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import { useTabStore } from "@/stores/tabs";
 import { formatCurrency } from "@/utils/formatters";
 import { historyAmount, historyEffectiveDate } from "../services/transactionHistory";
+import { snapshotChanges } from "../services/snapshotChanges";
 
-const props = defineProps<{ customerCode: string; quoteId: string; newChange?: boolean }>();
+const props = defineProps<{
+  customerCode: string;
+  quoteId: string;
+  newChange?: boolean;
+  changeId?: string | (string | null)[] | undefined;
+}>();
 const router = useRouter();
 const tabs = useTabStore();
 const account = ref<Account | null>(null);
@@ -70,14 +76,21 @@ const differences = computed(() => {
   if (!baseSnapshot.value || !selected.value) return [];
   const before = baseSnapshot.value;
   const after = selected.value.contract_snapshot;
-  return (["named_insureds", "policy_information", "resolved_addresses", "auto_contract"] as const)
-    .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
-    .map((key) => ({
-      key,
-      label: key.replaceAll("_", " "),
-      before: { [key]: before[key] },
-      after: { [key]: after[key] },
-    }));
+  return (
+    ["named_insureds", "policy_information", "resolved_addresses", "auto_contract"] as const
+  ).flatMap((key) => {
+    const difference = snapshotChanges(before[key], after[key]);
+    return difference
+      ? [
+          {
+            key,
+            label: key.replaceAll("_", " "),
+            before: { [key]: difference.before },
+            after: { [key]: difference.after },
+          },
+        ]
+      : [];
+  });
 });
 const editorQuote = computed<PolicyRewriteQuote | null>(() => {
   if (!quote.value || !selected.value || !detail.value) return null;
@@ -170,6 +183,17 @@ async function load() {
     effectiveAt.value = `${today < loadedQuote.start_date ? loadedQuote.start_date : today}T00:01`;
     const latest = changes.changes.find((row) => row.id === changes.latest_change_id);
     if (latest && effectiveAt.value < latest.effective_at) effectiveAt.value = latest.effective_at;
+    if (props.changeId !== undefined) {
+      const id =
+        typeof props.changeId === "string" && /^[1-9]\d*$/.test(props.changeId)
+          ? Number(props.changeId)
+          : NaN;
+      const draft = changes.changes.find((row) => row.id === id && row.status === "draft");
+      if (!Number.isSafeInteger(id) || !draft)
+        throw new Error("This change draft is invalid or no longer available.");
+      selectedId.value = draft.id;
+      if (draft.source_change_id === changes.latest_change_id) edit();
+    }
   } catch (cause: unknown) {
     error.value = message(cause);
   } finally {
@@ -603,18 +627,23 @@ onActivated(() => {
           <p v-if="selected.notes" class="text-sm text-surface-700 whitespace-pre-wrap">
             {{ selected.notes }}
           </p>
-          <div v-for="difference in differences" :key="difference.key" class="space-y-2">
+          <div
+            v-for="difference in differences"
+            :key="difference.key"
+            class="space-y-2"
+            :aria-label="`${difference.label} changes`"
+          >
             <h4 class="m-0 text-sm font-semibold text-surface-900 capitalize">
               {{ difference.label }}
             </h4>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div class="min-w-0 overflow-auto rounded-lg border border-surface-200 p-3">
                 <h5 class="m-0 mb-2 text-sm font-semibold text-surface-700">Before</h5>
-                <RewriteSnapshotFields :value="difference.before" compact />
+                <RewriteSnapshotFields :value="difference.before" compact missing-value="-" />
               </div>
               <div class="min-w-0 overflow-auto rounded-lg border border-surface-200 p-3">
                 <h5 class="m-0 mb-2 text-sm font-semibold text-surface-700">After</h5>
-                <RewriteSnapshotFields :value="difference.after" compact />
+                <RewriteSnapshotFields :value="difference.after" compact missing-value="-" />
               </div>
             </div>
           </div>

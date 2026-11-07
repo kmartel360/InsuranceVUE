@@ -100,6 +100,15 @@ def start_change(quote, effective_at, user):
     return change
 
 
+def withdraw_change(quote, change):
+    if change.status != "draft" or change.issued_at is not None:
+        raise PolicyRewriteQuoteError("Only a draft policy change can be withdrawn.", 409)
+    if models.PolicyRewriteTransaction.query.filter_by(quote_id=quote.id, change_id=change.id).first() is not None:
+        raise PolicyRewriteQuoteError("A policy change with financial transactions cannot be withdrawn.", 409)
+    change.status = "withdrawn"
+    increment_version(quote)
+
+
 def update_change(quote, change, data, account, user):
     if change.status != "draft":
         raise PolicyRewriteQuoteError("Only a draft policy change can be edited.", 409)

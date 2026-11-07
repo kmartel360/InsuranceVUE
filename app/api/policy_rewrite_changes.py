@@ -120,7 +120,7 @@ def command(customer_code, quote_id, change_id=None, action=None):
     if not account:
         return _error("Account not found.", 404)
     operation = action or ("update" if change_id else "start")
-    if action is not None and action not in ("review", "issue", "reverse"):
+    if action is not None and action not in ("review", "issue", "reverse", "withdraw"):
         return _error("Policy change command not found.", 404)
     schemas = {
         "start": PolicyRewriteChangeStartSchema,
@@ -128,6 +128,7 @@ def command(customer_code, quote_id, change_id=None, action=None):
         "review": PolicyRewriteChangeCommandSchema,
         "issue": PolicyRewriteChangeIssueSchema,
         "reverse": PolicyRewriteChangeReverseSchema,
+        "withdraw": PolicyRewriteChangeCommandSchema,
     }
     if operation not in schemas:
         return _error("Policy change command not found.", 404)
@@ -153,6 +154,8 @@ def command(customer_code, quote_id, change_id=None, action=None):
             service.review_change(quote, change, account, user)
         elif operation == "issue":
             transaction = service.issue_change(quote, change, data, user)
+        elif operation == "withdraw":
+            service.withdraw_change(quote, change)
         else:
             transaction = service.reverse_change(quote, change, data)
         db.session.flush()

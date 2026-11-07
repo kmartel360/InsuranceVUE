@@ -248,10 +248,10 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   Issue remains an explicit account-tab action; viewing never reviews, issues,
   links Members or writes legacy records.
 - Contract detail defaults to the issued revision (latest review for an unissued
-  quote). A Transaction History table at the bottom exposes saved reviews/issues
-  with Effective Date, Type, Premium, Commission and Statement Month. The Type
-  column distinguishes New Business, Renewal and Policy Change and retains each
-  saved review/issue label and quote version. Each row opens
+  quote). Transaction History appears only on Policy Information and lists issued
+  transactions, not review-only snapshots. Its columns are Effective Date, Type,
+  Premium, Commission, Statement Month and Version (rightmost). The Type column
+  uses plain New Business, Renewal and Policy Change links. Each row opens
   the same detail route with `?revision=<id>` to display that saved snapshot;
   reload and browser history preserve the selected revision. Invalid or foreign
   revision IDs show an error instead of substituting the latest snapshot.
@@ -259,8 +259,19 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   `?action=new`, hiding the change-history list and exposing the effective-time
   and start-draft controls. Navigation alone never creates a draft. The normal
   workspace remains available for existing drafts and transaction financials.
+  A matching Change Drafts table above Transaction History lists only active
+  drafts and provides Open and Withdraw actions. Open uses
+  `?change=<id>&action=edit` to load that exact current draft in the change editor;
+  invalid/withdrawn links do not select another record, and stale-source drafts
+  remain read-only. Draft-table Version is the loaded policy aggregate token.
+  Both tables disappear on Drivers, Vehicles and Financials.
+  Withdraw requires confirmation and the loaded aggregate version, retains
+  the draft and saved reviews with status `withdrawn`, and changes no coverage
+  or finances. Conflicts keep the row/dialog and require explicit reload rather
+  than automatic retry. Migration `rewrite_change_withdrawal_001` widens the
+  status constraint; its downgrade refuses to reactivate withdrawn drafts.
   The change workspace's Change Drafts & History table uses the same columns and
-  styling, retaining Draft/Issued/Reversed labels and change-selection links.
+  styling, retaining Draft/Issued/Reversed/Withdrawn labels and change-selection links.
   Effective wall times display in 12-hour AM/PM format without a Toronto suffix;
   their underlying timezone interpretation is unchanged. Commission and statement
   month come from the matching recorded opening or PCH transaction, never a rate
@@ -384,7 +395,13 @@ opening premium are locked; these are not midterm change fields.
   unknown (`null`) are distinct. Item-level quoted premiums are not summed into
   the financial transaction.
 - Save, then explicitly **Review saved change**. The before/after display uses
-  saved contracts, not defaults or live data. Review creates an immutable
+  saved contracts, not defaults or live data. It shows only changed nested fields
+  and items, not every value in a changed section. Vehicles, drivers, coverages
+  and other keyed lists are matched by saved identifiers; unchanged entries are
+  omitted, while additions/removals remain paired with a missing-side placeholder.
+  Structured coverage notes are compared field by field; free-text notes remain
+  text. Identifiers provide context without restoring unchanged item details.
+  Review creates an immutable
   `change_review` revision for this draft and aggregate policy version.
   A financial-only edit/no contract difference cannot be issued as a PCH.
   The editor also offers **Issue Change** beside **Save change draft**. Issue

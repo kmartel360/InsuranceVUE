@@ -664,7 +664,7 @@ export interface PolicyRewriteRevision {
   quote_version: number;
   revision_type: "review" | "issue" | "change_review" | "change_issue";
   change_id?: number | null;
-  change_status?: "draft" | "issued" | "reversed" | null;
+  change_status?: "draft" | "issued" | "reversed" | "withdrawn" | null;
   created_at: string;
   created_by_user_id: number | null;
   contract_snapshot: RewriteContractSnapshot;
@@ -699,7 +699,7 @@ export interface PolicyRewriteChangeTransaction extends Omit<
 }
 export interface PolicyRewriteChange {
   id: number;
-  status: "draft" | "issued" | "reversed";
+  status: "draft" | "issued" | "reversed" | "withdrawn";
   source_change_id: number | null;
   effective_at: string;
   premium: number | null;
@@ -928,7 +928,7 @@ export const policyRewriteApi = {
     customerCode: string,
     quoteId: number,
     changeId: number,
-    action: "review" | "issue" | "reverse",
+    action: "review" | "issue" | "reverse" | "withdraw",
     payload: {
       version: number;
       financials?: PolicyRewriteIssueFinancials | null;

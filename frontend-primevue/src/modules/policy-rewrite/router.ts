@@ -8,6 +8,7 @@ const routes: RouteRecordRaw[] = [
     props: (route) => ({
       ...route.params,
       newChange: route.query.action === "new",
+      changeId: route.query.change ?? undefined,
     }),
     meta: { title: "Auto Policy Changes", icon: "pi-file-edit" },
   },

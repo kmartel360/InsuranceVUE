@@ -13,6 +13,7 @@ import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
+import Dialog from "primevue/dialog";
 import {
   policyRewriteApi,
   type PolicyRewriteRevisionDetail,
@@ -36,6 +37,12 @@ const tabs = useTabStore();
 const detail = ref<PolicyRewriteRevisionDetail | null>(null);
 const historyChanges = ref<PolicyRewriteChange[]>([]);
 const historyError = ref("");
+const historyVersion = ref<number | null>(null);
+const withdrawTarget = ref<PolicyRewriteChange | null>(null);
+const withdrawing = ref(false);
+const draftError = ref("");
+const draftConflict = ref(false);
+const drafts = computed(() => historyChanges.value.filter((row) => row.status === "draft"));
 const selectedId = ref<number | null>(null);
 const loading = ref(true);
 const error = ref("");
@@ -55,6 +62,12 @@ watch(selectedId, () => {
 });
 const revision = computed(() => detail.value?.revisions.find((row) => row.id === selectedId.value));
 const snapshot = computed(() => revision.value?.contract_snapshot);
+const transactionRevisions = computed(
+  () =>
+    detail.value?.revisions.filter(
+      (row) => row.revision_type === "issue" || row.revision_type === "change_issue",
+    ) ?? [],
+);
 const issuedRevisionMissing = computed(
   () =>
     detail.value?.status === "issued" &&
@@ -124,6 +137,48 @@ function openRevision(id: number) {
     params: { customerCode: props.customerCode, quoteId: props.quoteId },
     query: { revision: String(id) },
   });
+}
+function openDraft(draft: PolicyRewriteChange) {
+  if (withdrawing.value) return;
+  return router.push({
+    name: "policy-rewrite-auto-changes",
+    params: { customerCode: props.customerCode, quoteId: props.quoteId },
+    query: { change: String(draft.id), action: "edit" },
+  });
+}
+async function withdrawDraft() {
+  if (
+    !withdrawTarget.value ||
+    historyVersion.value == null ||
+    withdrawing.value ||
+    draftConflict.value
+  )
+    return;
+  withdrawing.value = true;
+  draftError.value = "";
+  try {
+    const result = await policyRewriteApi.commandAutoChange(
+      props.customerCode,
+      Number(props.quoteId),
+      withdrawTarget.value.id,
+      "withdraw",
+      { version: historyVersion.value },
+    );
+    historyChanges.value = historyChanges.value.map((row) =>
+      row.id === result.change.id ? result.change : { ...row, reviewed: false },
+    );
+    historyVersion.value = result.version;
+    if (detail.value) detail.value.version = result.version;
+    withdrawTarget.value = null;
+  } catch (cause: unknown) {
+    const response = cause as { response?: { status?: number; data?: { message?: string } } };
+    draftConflict.value = response.response?.status === 409;
+    draftError.value =
+      response.response?.data?.message ??
+      (cause instanceof Error ? cause.message : "Could not withdraw this draft.");
+  } finally {
+    withdrawing.value = false;
+  }
 }
 watch(() => props.revisionId, selectRevision);
 const addresses = computed(() => Object.entries(snapshot.value?.resolved_addresses ?? {}));
@@ -242,6 +297,10 @@ async function load() {
   detail.value = null;
   historyChanges.value = [];
   historyError.value = "";
+  historyVersion.value = null;
+  withdrawTarget.value = null;
+  draftError.value = "";
+  draftConflict.value = false;
   selectedId.value = null;
   statementMonth.value = "";
   financialError.value = "";
@@ -253,14 +312,12 @@ async function load() {
     const loaded = await policyRewriteApi.getAutoRevisions(props.customerCode, id);
     detail.value = loaded;
     selectRevision();
-    if (
-      loaded.status === "issued" &&
-      loaded.revisions.some((row) => row.revision_type === "change_issue")
-    ) {
+    if (loaded.status === "issued") {
       try {
-        historyChanges.value = (
-          await policyRewriteApi.listAutoChanges(props.customerCode, id)
-        ).changes;
+        const changes = await policyRewriteApi.listAutoChanges(props.customerCode, id);
+        historyChanges.value = changes.changes;
+        historyVersion.value = changes.version;
+        detail.value.version = changes.version;
       } catch {
         historyError.value = "Change financial history could not be loaded.";
       }
@@ -401,7 +458,7 @@ onActivated(() => {
       <template v-if="snapshot && revision">
         <section class="space-y-3 rounded-xl border border-surface-200 bg-white p-4 md:p-6">
           <div class="flex flex-wrap items-end justify-between gap-3">
-            <span class="text-sm font-semibold text-surface-900">{{
+            <span aria-current="page" class="text-sm font-semibold text-surface-900">{{
               revisionLabel(revision)
             }}</span>
             <span class="text-sm text-surface-700"
@@ -798,11 +855,95 @@ onActivated(() => {
           </TabPanels>
         </Tabs>
       </template>
-      <section v-if="detail.revisions.length" aria-label="Transaction History" class="space-y-3">
+      <section
+        v-if="activeTab === 'policy-information' && detail.status === 'issued'"
+        aria-label="Change Drafts"
+        class="space-y-3"
+      >
+        <h3 class="m-0 text-base font-semibold text-surface-900">Change Drafts</h3>
+        <Message v-if="historyError" severity="warn" :closable="false">{{ historyError }}</Message>
+        <DataTable
+          :value="drafts"
+          data-key="id"
+          size="small"
+          class="border border-surface-200 rounded-md overflow-hidden"
+          :table-style="{ minWidth: '40rem' }"
+        >
+          <template #empty
+            ><span class="text-sm text-surface-500">{{
+              historyError ? "Drafts could not be loaded." : "No saved change drafts."
+            }}</span></template
+          >
+          <Column header="Effective Date"
+            ><template #body="{ data }"
+              ><span class="text-sm text-surface-700">{{
+                historyEffectiveDate(data.effective_at)
+              }}</span></template
+            ></Column
+          >
+          <Column header="Type"
+            ><template #body="{ data }"
+              ><button
+                class="text-sm font-semibold text-primary hover:underline"
+                :disabled="withdrawing"
+                :aria-label="`Open change draft ${data.id}`"
+                @click="openDraft(data)"
+              >
+                Policy Change</button
+              ><Tag value="Draft" severity="info" class="ml-2" /></template
+          ></Column>
+          <Column header="Premium"
+            ><template #body="{ data }"
+              ><span class="text-sm font-semibold text-surface-900">{{
+                historyAmount(data.premium)
+              }}</span></template
+            ></Column
+          >
+          <Column header="Commission"
+            ><template #body><span class="text-surface-300">-</span></template></Column
+          >
+          <Column header="Statement Month"
+            ><template #body><span class="text-surface-300">-</span></template></Column
+          >
+          <Column header="Actions"
+            ><template #body="{ data }"
+              ><div class="flex gap-1">
+                <Button
+                  icon="pi pi-pencil"
+                  text
+                  size="small"
+                  :aria-label="`Open change draft ${data.id}`"
+                  :disabled="withdrawing"
+                  @click="openDraft(data)"
+                /><Button
+                  icon="pi pi-times"
+                  text
+                  severity="danger"
+                  size="small"
+                  :aria-label="`Withdraw change draft ${data.id}`"
+                  :disabled="withdrawing || draftConflict || historyVersion == null"
+                  @click="
+                    withdrawTarget = data;
+                    draftError = '';
+                  "
+                /></div></template
+          ></Column>
+          <Column header="Version"
+            ><template #body
+              ><span class="text-sm text-surface-700">{{ historyVersion ?? "-" }}</span></template
+            ></Column
+          >
+        </DataTable>
+      </section>
+      <section
+        v-if="activeTab === 'policy-information' && transactionRevisions.length"
+        aria-label="Transaction History"
+        class="space-y-3"
+      >
         <h3 class="m-0 text-base font-semibold text-surface-900">Transaction History</h3>
         <Message v-if="historyError" severity="warn" :closable="false">{{ historyError }}</Message>
         <DataTable
-          :value="detail.revisions"
+          :value="transactionRevisions"
           data-key="id"
           size="small"
           class="border border-surface-200 rounded-md overflow-hidden"
@@ -819,17 +960,20 @@ onActivated(() => {
           </Column>
           <Column header="Type">
             <template #body="{ data }">
-              <span class="block text-sm font-semibold text-surface-900">{{
-                historyType(data)
-              }}</span>
               <button
                 class="text-sm font-semibold text-primary hover:underline"
                 :aria-current="data.id === selectedId ? 'page' : undefined"
-                :aria-label="`View ${revisionLabel(data)}`"
+                :aria-label="`View ${historyType(data)} version ${data.quote_version}`"
                 @click="openRevision(data.id)"
               >
-                {{ revisionLabel(data) }}
+                {{ historyType(data) }}
               </button>
+              <Tag
+                v-if="data.change_status === 'reversed'"
+                value="Reversed"
+                severity="secondary"
+                class="ml-2"
+              />
             </template>
           </Column>
           <Column header="Premium">
@@ -853,9 +997,51 @@ onActivated(() => {
               }}</span>
             </template>
           </Column>
+          <Column header="Version"
+            ><template #body="{ data }"
+              ><span class="text-sm text-surface-700">{{ data.quote_version }}</span></template
+            ></Column
+          >
         </DataTable>
       </section>
     </template>
+    <Dialog
+      :visible="!!withdrawTarget"
+      header="Withdraw change draft?"
+      modal
+      :style="{ width: 'min(94vw, 480px)' }"
+      :closable="!withdrawing"
+      @update:visible="!withdrawing && (withdrawTarget = null)"
+    >
+      <p class="m-0 text-sm text-surface-700">
+        Withdraw draft #{{ withdrawTarget?.id }}? Coverage and financial transactions will not
+        change. The draft and its saved reviews remain in history.
+      </p>
+      <Message v-if="draftError" severity="error" :closable="false" class="mt-3">{{
+        draftError
+      }}</Message>
+      <Button
+        v-if="draftConflict"
+        label="Reload and review"
+        icon="pi pi-refresh"
+        severity="secondary"
+        class="mt-3"
+        @click="load"
+      />
+      <template #footer
+        ><Button
+          label="Cancel"
+          severity="secondary"
+          :disabled="withdrawing"
+          @click="withdrawTarget = null" /><Button
+          label="Withdraw Draft"
+          icon="pi pi-times"
+          severity="danger"
+          :loading="withdrawing"
+          :disabled="draftConflict || withdrawing || historyVersion == null"
+          @click="withdrawDraft"
+      /></template>
+    </Dialog>
   </div>
 </template>
 
