@@ -75,12 +75,6 @@ const coverageStatuses: Array<{ value: RewriteHomeCoverage["status"]; label: str
   { value: "included", label: "Included" },
   { value: "unavailable", label: "Not offered" },
 ];
-const booleanOptions: Array<{ value: boolean | null; label: string }> = [
-  { value: null, label: "Not recorded" },
-  { value: true, label: "Yes" },
-  { value: false, label: "No" },
-];
-
 function todayLocal() {
   const today = new Date();
   return new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -145,6 +139,8 @@ function emptyProperty(): HomePropertyDraft {
     contents_deductible: null,
     additional_living: null,
     liability_limit: null,
+    base_deductible: null,
+    water_damage_deductible: null,
     all_risk_contents: null,
     all_peril_deductible: null,
   };
@@ -153,7 +149,17 @@ function emptyProperty(): HomePropertyDraft {
 function initialForm(quote?: PolicyRewriteQuote<RewriteHomeContract> | null): HomeQuoteDraft {
   const start = quote ? isoToDate(quote.start_date) : todayLocal();
   const contract = quote?.contract_data;
-  const property: HomePropertyDraft = { ...emptyProperty(), ...contract?.property };
+  const savedProperty = contract?.property;
+  const property: HomePropertyDraft = {
+    ...emptyProperty(),
+    ...savedProperty,
+    base_deductible:
+      savedProperty?.base_deductible ??
+      savedProperty?.all_peril_deductible ??
+      savedProperty?.contents_deductible ??
+      contract?.coverages.find((coverage) => coverage.code === "all_peril_deductible")?.deductible ??
+      null,
+  };
   return {
     policyType: contract?.policy_type ?? null,
     startDate: start,
@@ -164,10 +170,16 @@ function initialForm(quote?: PolicyRewriteQuote<RewriteHomeContract> | null): Ho
     statementMonth: quote?.statement_month ?? "",
     notes: quote?.notes ?? "",
     property,
-    coverages: (contract?.coverages ?? []).map((coverage) => ({
-      ...coverage,
-      source_pages: [...coverage.source_pages],
-    })),
+    coverages: (contract?.coverages ?? [])
+      .filter((coverage) => coverage.code !== "all_peril_deductible")
+      .map((coverage) => ({
+        ...coverage,
+        code:
+          coverage.code === "all_risk_contents"
+            ? "other:all_risk_contents"
+            : coverage.code,
+        source_pages: [...coverage.source_pages],
+      })),
   };
 }
 
@@ -227,6 +239,9 @@ const memberOptions = computed(() =>
 const propertyFields = computed(
   () => catalogue.value?.property_fields.filter((field) => field.key) ?? [],
 );
+const policyFields = computed(
+  () => catalogue.value?.policy_fields.filter((field) => field.key) ?? [],
+);
 const coverageItems = computed(() => catalogue.value?.coverages ?? []);
 const endorsementItems = computed(() => catalogue.value?.endorsements ?? []);
 const knownCoverageCodes = computed(
@@ -258,21 +273,43 @@ function coverageFor(item: RewriteHomeCatalogueItem) {
   return form.coverages.find((coverage) => coverage.code === code) ?? null;
 }
 
+const propertyLimitByCoverage: Record<string, string> = {
+  dwelling: "dwelling_limit",
+  detached_structures: "detached_structures",
+  contents: "contents_limit",
+  additional_living: "additional_living",
+  liability: "liability_limit",
+  improvements: "improvements_limit",
+  loss_assessment: "loss_assessment",
+};
+
 function addCatalogueRows(result: NonNullable<typeof catalogue.value>) {
-  const known = new Set(form.coverages.map((coverage) => coverage.code));
+  const byCode = new Map(form.coverages.map((coverage) => [coverage.code, coverage]));
   for (const item of [...result.coverages, ...result.endorsements]) {
     const code = coverageCode(item);
-    if (!code || known.has(code)) continue;
-    form.coverages.push({
+    if (!code) continue;
+    const required = item.required === true;
+    const propertyKey = propertyLimitByCoverage[code];
+    const propertyLimit = propertyKey ? numberFieldValue(propertyKey) : null;
+    const existing = byCode.get(code);
+    if (existing) {
+      if (required) existing.status = "included";
+      if (existing.limit_amount == null && propertyLimit != null) {
+        existing.limit_amount = propertyLimit;
+      }
+      continue;
+    }
+    const row: HomeCoverageDraft = {
       code,
       label: item.label,
-      status: "unknown",
-      limit_amount: null,
+      status: required ? "included" : "unknown",
+      limit_amount: propertyLimit,
       deductible: null,
       premium: null,
       source_pages: [],
-    });
-    known.add(code);
+    };
+    form.coverages.push(row);
+    byCode.set(code, row);
   }
 }
 
@@ -379,16 +416,63 @@ function updateCoverageValue(
 ) {
   const row = form.coverages.find((coverage) => coverage.code === code);
   if (row) row[key] = value;
+  if (code === "liability" && key === "limit_amount") {
+    form.property.liability_limit = value;
+  }
 }
 
-function booleanFieldValue(key: string) {
-  const value = form.property[key];
-  return typeof value === "boolean" ? value : null;
+const deductibleValues = [500, 1000, 1500, 2000, 2500, 5000];
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("en-CA", {
+    style: "currency",
+    currency: "CAD",
+    maximumFractionDigits: 0,
+  }).format(value);
 }
 
-function updateBooleanFieldValue(key: string, value: unknown) {
-  if (value !== null && typeof value !== "boolean") return;
-  form.property[key] = value;
+function policyFieldOptions(field: RewriteHomeCatalogueItem) {
+  const options = [
+    { label: field.empty_label ?? "Not recorded", value: null },
+    ...(field.values ?? []).map((value) => ({ label: formatCurrency(value), value })),
+  ];
+  const current = numberFieldValue(field.key ?? "");
+  if (current != null && !options.some((option) => option.value === current)) {
+    options.push({ label: `${formatCurrency(current)} (from source)`, value: current });
+  }
+  return options;
+}
+
+function deductibleOptions(row: HomeCoverageDraft) {
+  const base = numberFieldValue("base_deductible");
+  const options: Array<{ label: string; value: number | null }> = [
+    {
+      label: base == null ? "Use base deductible (not recorded)" : `Use base deductible (${formatCurrency(base)})`,
+      value: null,
+    },
+    ...deductibleValues.map((value) => ({ label: formatCurrency(value), value })),
+  ];
+  if (row.deductible != null && !options.some((option) => option.value === row.deductible)) {
+    options.push({
+      label: `${formatCurrency(row.deductible)} (from source)`,
+      value: row.deductible,
+    });
+  }
+  return options;
+}
+
+function limitOptions(item: RewriteHomeCatalogueItem, row: HomeCoverageDraft) {
+  const options: Array<{ label: string; value: number | null }> = [
+    { label: "Not recorded", value: null },
+    ...(item.limit_presets ?? []).map((value) => ({ label: formatCurrency(value), value })),
+  ];
+  if (row.limit_amount != null && !options.some((option) => option.value === row.limit_amount)) {
+    options.push({
+      label: `${formatCurrency(row.limit_amount)} (from source)`,
+      value: row.limit_amount,
+    });
+  }
+  return options;
 }
 
 function updateCoverageStatus(code: string, value: string | null | undefined) {
@@ -446,12 +530,28 @@ async function applyImport() {
       .map(coverageCode)
       .filter((code): code is string => !!code),
   );
+  const importedCodes = new Set(preview.coverages.map((row) => row.code));
   form.property = { ...form.property, ...preview.property };
   form.coverages = preview.coverages.map((row) => parseImportedCoverage(row, allowedCodes));
+  addCatalogueRows(catalogue.value);
   if (preview.term.effective_date) form.startDate = isoToDate(preview.term.effective_date);
   if (preview.term.expiry_date) form.expiryDate = isoToDate(preview.term.expiry_date);
   if (preview.premium.annual != null) form.premium = preview.premium.annual;
-  importWarnings.value = [...preview.warnings];
+  const missingRequired = catalogue.value.coverages
+    .filter((item) => item.required)
+    .filter((item) => {
+      const code = coverageCode(item);
+      return !!code && !importedCodes.has(code);
+    })
+    .map((item) => item.label);
+  importWarnings.value = [
+    ...preview.warnings,
+    ...(missingRequired.length
+      ? [
+          `Required coverages not found in the PDF were added as Included with no amount assumed: ${missingRequired.join(", ")}. Review them against the source.`,
+        ]
+      : []),
+  ];
   importPreview.value = null;
   activeTab.value = "property";
   formError.value = "";
@@ -490,7 +590,13 @@ function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
     contract_data: {
       schema_version: 1,
       policy_type: form.policyType,
-      property: { ...form.property },
+      property: {
+        ...form.property,
+        liability_limit: form.coverages.find((coverage) => coverage.code === "liability")?.limit_amount ?? null,
+        contents_deductible: null,
+        all_peril_deductible: null,
+        all_risk_contents: null,
+      },
       coverages: form.coverages
         .filter((coverage) => allowedCodes.has(coverage.code) || coverage.code.startsWith("other:"))
         .map((coverage) => ({
@@ -974,6 +1080,40 @@ async function save(action: "draft" | "issue" = "draft") {
                 </p>
               </div>
               <template v-else-if="catalogue">
+                <section class="space-y-3 rounded-md border border-surface-200 bg-white p-4">
+                  <div>
+                    <h3 class="m-0 text-base font-semibold text-surface-900">Policy Deductibles</h3>
+                    <p class="m-0 mt-1 text-sm text-surface-700">
+                      Endorsements use the base deductible unless the source quote records a
+                      different deductible. A separate water damage deductible is optional.
+                    </p>
+                  </div>
+                  <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div
+                      v-for="field in policyFields"
+                      :key="field.key"
+                      class="flex flex-col gap-1"
+                    >
+                      <label
+                        class="text-xs font-semibold uppercase tracking-wider text-surface-500"
+                        :for="`home-policy-field-${field.key}`"
+                      >
+                        {{ field.label }}
+                      </label>
+                      <Select
+                        :model-value="numberFieldValue(field.key!)"
+                        :options="policyFieldOptions(field)"
+                        option-label="label"
+                        option-value="value"
+                        :input-id="`home-policy-field-${field.key}`"
+                        :aria-label="field.label"
+                        class="w-full"
+                        @update:model-value="setFieldValue(field.key!, $event ?? null)"
+                      />
+                    </div>
+                  </div>
+                </section>
+
                 <section class="space-y-3">
                   <div>
                     <h3 class="m-0 text-base font-semibold text-surface-900">Coverages</h3>
@@ -990,8 +1130,14 @@ async function save(action: "draft" | "issue" = "draft") {
                     </Column>
                     <Column header="Selection" style="min-width: 190px">
                       <template #body="{ data: item }">
+                        <span
+                          v-if="item.required"
+                          class="text-sm font-semibold text-emerald-700"
+                        >
+                          Always included
+                        </span>
                         <Select
-                          v-if="coverageFor(item)"
+                          v-else-if="coverageFor(item)"
                           :model-value="coverageFor(item)!.status"
                           :options="coverageStatuses"
                           option-label="label"
@@ -1004,18 +1150,24 @@ async function save(action: "draft" | "issue" = "draft") {
                     </Column>
                     <Column header="Limit / Value" style="min-width: 150px">
                       <template #body="{ data: item }">
+                        <span
+                          v-if="item.kind === 'boolean'"
+                          class="text-sm font-semibold text-emerald-700"
+                        >
+                          Included
+                        </span>
                         <Select
-                          v-if="coverageFor(item) && item.kind === 'boolean' && item.key"
-                          :model-value="booleanFieldValue(item.key)"
-                          :options="booleanOptions"
+                          v-else-if="coverageFor(item) && item.limit_presets?.length"
+                          :model-value="coverageValue(coverageFor(item)!, 'limit_amount')"
+                          :options="limitOptions(item, coverageFor(item)!)"
                           option-label="label"
                           option-value="value"
-                          :aria-label="`${item.label} value`"
+                          :aria-label="`${item.label} limit`"
                           class="w-full"
-                          @update:model-value="updateBooleanFieldValue(item.key, $event)"
+                          @update:model-value="updateCoverageValue(coverageFor(item)!.code, 'limit_amount', $event ?? null)"
                         />
                         <InputNumber
-                          v-if="coverageFor(item) && item.kind === 'limit'"
+                          v-else-if="coverageFor(item) && item.kind === 'limit'"
                           :model-value="coverageValue(coverageFor(item)!, 'limit_amount')"
                           mode="currency"
                           currency="CAD"
@@ -1028,7 +1180,7 @@ async function save(action: "draft" | "issue" = "draft") {
                         <span
                           v-if="
                             !coverageFor(item) ||
-                            (item.kind !== 'limit' && !(item.kind === 'boolean' && item.key))
+                            (item.kind !== 'limit' && item.kind !== 'boolean')
                           "
                           class="text-surface-300"
                           >—</span
@@ -1037,18 +1189,7 @@ async function save(action: "draft" | "issue" = "draft") {
                     </Column>
                     <Column header="Deductible" style="min-width: 150px">
                       <template #body="{ data: item }">
-                        <InputNumber
-                          v-if="coverageFor(item) && item.kind === 'deductible'"
-                          :model-value="coverageValue(coverageFor(item)!, 'deductible')"
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :aria-label="`${item.label} deductible`"
-                          class="w-full"
-                          @update:model-value="updateCoverageValue(coverageFor(item)!.code, 'deductible', $event)"
-                        />
-                        <span v-else class="text-surface-300">—</span>
+                        <span class="text-surface-300">—</span>
                       </template>
                     </Column>
                   </DataTable>
@@ -1100,16 +1241,15 @@ async function save(action: "draft" | "issue" = "draft") {
                     </Column>
                     <Column header="Deductible" style="min-width: 150px">
                       <template #body="{ data: item }">
-                        <InputNumber
+                        <Select
                           v-if="coverageFor(item) && item.value_fields?.includes('deductible')"
                           :model-value="coverageValue(coverageFor(item)!, 'deductible')"
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
+                          :options="deductibleOptions(coverageFor(item)!)"
+                          option-label="label"
+                          option-value="value"
                           :aria-label="`${item.label} deductible`"
                           class="w-full"
-                          @update:model-value="updateCoverageValue(coverageFor(item)!.code, 'deductible', $event)"
+                          @update:model-value="updateCoverageValue(coverageFor(item)!.code, 'deductible', $event ?? null)"
                         />
                         <span v-else class="text-surface-300">—</span>
                       </template>

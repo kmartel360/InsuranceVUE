@@ -1118,9 +1118,19 @@ describe("Rewrite saved contract detail", () => {
   it("provides an explicit empty review state and back navigation", async () => {
     mocks.get.mockResolvedValue({ ...fixture(), status: "quote", revisions: [] });
     await open();
-    expect(wrapper.text()).toContain("No saved contract snapshot yet");
+    expect(wrapper.text()).toContain("No reviewed snapshot yet");
     await wrapper.findComponent(Button).trigger("click");
     expect(mocks.push).toHaveBeenCalledWith("/accounts/123456?tab=quotes");
+    await wrapper
+      .findAllComponents(Button)
+      .find((item) => item.props("label") === "Edit quote")!
+      .trigger("click");
+    expect(mocks.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        name: "policy-rewrite-auto-quote-edit",
+        params: { customerCode: "123456", quoteId: expect.anything() },
+      }),
+    );
   });
 
   it("reports missing issued records rather than reconstructing them", async () => {

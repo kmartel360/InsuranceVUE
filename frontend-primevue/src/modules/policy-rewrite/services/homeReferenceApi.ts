@@ -41,6 +41,8 @@ export interface RewriteHomeProperty {
   contents_deductible: number | null;
   additional_living: number | null;
   liability_limit: number | null;
+  base_deductible: number | null;
+  water_damage_deductible: number | null;
   all_risk_contents: boolean | null;
   all_peril_deductible: number | null;
 }
@@ -93,6 +95,9 @@ export interface RewriteHomeCatalogueItem {
   applies_to?: RewriteHomePolicyType[];
   required?: boolean;
   options?: string[];
+  values?: number[];
+  empty_label?: string;
+  limit_presets?: number[];
   suggested_limits?: number[];
   placement_by_type?: Partial<Record<RewriteHomePolicyType, string>>;
   value_fields?: string[];
@@ -103,6 +108,7 @@ export interface RewriteHomeCoverageCatalogue {
   policy_types: Array<{ value: RewriteHomePolicyType; label: string }>;
   selected_policy_type: RewriteHomePolicyType | null;
   property_fields: RewriteHomeCatalogueItem[];
+  policy_fields: RewriteHomeCatalogueItem[];
   coverages: RewriteHomeCatalogueItem[];
   endorsements: RewriteHomeCatalogueItem[];
 }

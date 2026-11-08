@@ -145,6 +145,13 @@ function openRevision(id: number) {
     query: { revision: String(id) },
   });
 }
+function openQuoteEditor() {
+  return router.push({
+    name: "policy-rewrite-auto-quote-edit",
+    params: { customerCode: props.customerCode, quoteId: props.quoteId },
+    query: { returnTo: `/accounts/${encodeURIComponent(props.customerCode)}?tab=quotes` },
+  });
+}
 function openDraft(draft: PolicyRewriteChange) {
   if (withdrawing.value) return;
   return router.push({
@@ -379,7 +386,16 @@ onActivated(() => {
         severity="info"
         :closable="false"
       >
-        No saved contract snapshot yet. Return to account quotes to edit or issue this quote.
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span>No reviewed snapshot yet. Snapshots are created when the quote is reviewed.</span>
+          <Button
+            v-if="detail.status === 'quote'"
+            label="Edit quote"
+            icon="pi pi-pencil"
+            size="small"
+            @click="openQuoteEditor"
+          />
+        </div>
       </Message>
       <template v-if="snapshot && revision">
         <section class="space-y-3 rounded-xl border border-surface-200 bg-white p-4 md:p-6">

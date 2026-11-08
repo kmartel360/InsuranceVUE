@@ -60,6 +60,8 @@ class RewriteHomePropertyInputSchema(Schema):
     contents_deductible = fields.Decimal(allow_none=True, load_default=None, places=2, as_string=False, validate=validate.Range(min=0))
     additional_living = fields.Decimal(allow_none=True, load_default=None, places=2, as_string=False, validate=validate.Range(min=0))
     liability_limit = fields.Decimal(allow_none=True, load_default=None, places=2, as_string=False, validate=validate.Range(min=0))
+    base_deductible = fields.Decimal(allow_none=True, load_default=None, places=2, as_string=False, validate=validate.Range(min=0))
+    water_damage_deductible = fields.Decimal(allow_none=True, load_default=None, places=2, as_string=False, validate=validate.Range(min=0))
     all_risk_contents = fields.Boolean(allow_none=True, load_default=None)
     all_peril_deductible = fields.Decimal(allow_none=True, load_default=None, places=2, as_string=False, validate=validate.Range(min=0))
 
@@ -91,6 +93,16 @@ class PolicyRewriteHomeContractInputSchema(Schema):
     def validate_coverage_rows(self, data, **kwargs):
         policy_type = data["policy_type"]
         rows = data.get("coverages") or []
+        data["coverages"] = rows
+        aliases = {
+            item["key"]: item.get("source_code", item["key"])
+            for item in COVERAGES
+            if item.get("source_code")
+        }
+        for item in ENDORSEMENTS:
+            aliases[item["code"].lower()] = item.get("source_code", item["code"].lower())
+        for row in rows:
+            row["code"] = aliases.get(row["code"], row["code"])
         codes = [row["code"] for row in rows]
         if len(codes) != len(set(codes)):
             raise MarshmallowValidationError({"coverages": ["Coverage codes must be unique within the contract."]})
@@ -120,3 +132,45 @@ class PolicyRewriteHomeContractInputSchema(Schema):
             if unknown:
                 errors.append("Unclassified source coverages must use an other: code: " + ", ".join(unknown) + ".")
             raise MarshmallowValidationError({"coverages": errors})
+
+        property_data = data["property"]
+        rows_by_code = {row["code"]: row for row in rows}
+        property_keys = {
+            "dwelling": "dwelling_limit",
+            "detached_structures": "detached_structures",
+            "contents": "contents_limit",
+            "additional_living": "additional_living",
+            "liability": "liability_limit",
+            "improvements": "improvements_limit",
+            "loss_assessment": "loss_assessment",
+            "contingent_liability": None,
+            "unit_owners_protection": None,
+        }
+        for item in COVERAGES:
+            if not item.get("required") or policy_type not in item["applies_to"]:
+                continue
+            code = item.get("source_code", item["key"])
+            row = rows_by_code.get(code)
+            if row is None:
+                row = {
+                    "code": code,
+                    "label": item["label"],
+                    "status": "included",
+                    "limit_amount": None,
+                    "deductible": None,
+                    "premium": None,
+                    "source_pages": [],
+                    "notes": None,
+                }
+                rows.append(row)
+                rows_by_code[code] = row
+            else:
+                row["status"] = "included"
+            property_key = property_keys.get(code)
+            if property_key:
+                if row["limit_amount"] is None:
+                    row["limit_amount"] = property_data.get(property_key)
+                if property_data.get(property_key) is None:
+                    property_data[property_key] = row["limit_amount"]
+        if policy_type == "condo":
+            property_data["unit_owners_protection"] = True

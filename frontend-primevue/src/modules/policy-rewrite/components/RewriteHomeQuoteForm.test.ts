@@ -116,6 +116,8 @@ const property: RewriteHomeProperty = {
   contents_deductible: null,
   additional_living: null,
   liability_limit: null,
+  base_deductible: null,
+  water_damage_deductible: null,
   all_risk_contents: null,
   all_peril_deductible: null,
 };
@@ -147,19 +149,57 @@ function catalogue(policyType?: RewriteHomePolicyType): RewriteHomeCoverageCatal
           { key: "year_built", label: "Year built", kind: "year" },
         ]
       : [],
-    coverages: policyType
+    policy_fields: policyType
       ? [
-          { source_code: "dwelling", label: "Dwelling", kind: "limit" },
           {
-            key: "all_risk_contents",
-            source_code: "all_risk_contents",
-            label: "All Risk Contents",
-            kind: "boolean",
+            key: "base_deductible",
+            label: "Base Deductible",
+            kind: "choice",
+            values: [500, 1000, 1500, 2000, 2500, 5000],
+            empty_label: "Not recorded",
+          },
+          {
+            key: "water_damage_deductible",
+            label: "Water Damage Deductible",
+            kind: "choice",
+            values: [500, 1000, 1500, 2000, 2500, 5000],
+            empty_label: "Not used / not recorded",
           },
         ]
       : [],
+    coverages: policyType === "homeowner"
+      ? [
+          { source_code: "dwelling", label: "Dwelling", kind: "limit", required: true },
+          { source_code: "detached_structures", label: "Detached Private Structures", kind: "limit", required: true },
+          { source_code: "contents", label: "Contents", kind: "limit", required: true },
+          { source_code: "additional_living", label: "Additional Living Expenses", kind: "limit", required: true },
+          {
+            source_code: "liability",
+            label: "Personal Liability",
+            kind: "limit",
+            required: true,
+            limit_presets: [1000000, 2000000, 3000000, 4000000, 5000000],
+          },
+        ]
+      : policyType === "condo"
+        ? [
+            { source_code: "contents", label: "Contents", kind: "limit", required: true },
+            { source_code: "additional_living", label: "Additional Living Expenses", kind: "limit", required: true },
+            { source_code: "liability", label: "Personal Liability", kind: "limit", required: true },
+            { source_code: "improvements", label: "Improvements & Betterments", kind: "limit", required: true },
+            { source_code: "loss_assessment", label: "Loss Assessment", kind: "limit", required: true },
+            { source_code: "contingent_liability", label: "Contingent Liability", kind: "limit", required: true },
+            { source_code: "unit_owners_protection", label: "Unit Owner's Protection", kind: "boolean", required: true },
+          ]
+        : policyType === "tenant"
+          ? [
+              { source_code: "contents", label: "Contents", kind: "limit", required: true },
+              { source_code: "additional_living", label: "Additional Living Expenses", kind: "limit", required: true },
+              { source_code: "liability", label: "Personal Liability", kind: "limit", required: true },
+            ]
+          : [],
     endorsements: policyType
-      ? [{ code: "sewer_backup", label: "Sewer backup", kind: "limit" }]
+      ? [{ code: "sewer_backup", source_code: "sewer_backup", label: "Sewer backup", value_fields: ["limit", "deductible"] }]
       : [],
   };
 }
@@ -190,13 +230,27 @@ function homeQuote(): PolicyRewriteQuote<RewriteHomeContract> {
     contract_data: {
       schema_version: 1,
       policy_type: "condo",
-      property: { ...property, risk_address: "22 Lake Road", year_built: 2005 },
+      property: {
+        ...property,
+        risk_address: "22 Lake Road",
+        year_built: 2005,
+        all_peril_deductible: 1000,
+      },
       coverages: [
         {
           code: "dwelling",
           label: "Dwelling",
           status: "included",
           limit_amount: 250000,
+          deductible: null,
+          premium: null,
+          source_pages: [],
+        },
+        {
+          code: "all_risk_contents",
+          label: "All Risk Contents",
+          status: "unknown",
+          limit_amount: null,
           deductible: null,
           premium: null,
           source_pages: [],
@@ -341,15 +395,33 @@ it("renders catalogue-driven property and coverage definitions and saves an inco
     .findAllComponents(Tab)
     .find((item) => item.props("value") === "coverages")!
     .trigger("click");
-  const booleanValue = wrapper
+  expect(wrapper.text()).toContain("Always included");
+  expect(wrapper.text()).not.toContain("All Risk Contents");
+  const baseDeductible = wrapper
+    .findAllComponents(Select)
+    .find((item) => item.props("inputId") === "home-policy-field-base_deductible");
+  expect(baseDeductible).toBeDefined();
+  baseDeductible!.vm.$emit("update:modelValue", 1500);
+  await flushPromises();
+  const liabilityLimit = wrapper
     .findAllComponents(Select)
     .find((item) =>
       (item.props("options") as Array<{ value: unknown }> | undefined)?.some(
-        (option) => option.value === true,
+        (option) => option.value === 1000000,
       ),
     );
-  expect(booleanValue).toBeDefined();
-  booleanValue!.vm.$emit("update:modelValue", true);
+  expect(liabilityLimit).toBeDefined();
+  liabilityLimit!.vm.$emit("update:modelValue", 2000000);
+  await flushPromises();
+  const endorsementDeductible = wrapper
+    .findAllComponents(Select)
+    .find((item) =>
+      (item.props("options") as Array<{ label: string; value: unknown }> | undefined)?.some(
+        (option) => option.label === "Use base deductible ($1,500)" && option.value === null,
+      ),
+    );
+  expect(endorsementDeductible).toBeDefined();
+  endorsementDeductible!.vm.$emit("update:modelValue", 2500);
 
   await click("Save as Quote");
   expect(mocks.create).toHaveBeenCalledTimes(1);
@@ -360,11 +432,22 @@ it("renders catalogue-driven property and coverage definitions and saves an inco
     named_insured_ids: [],
     contract_data: {
       policy_type: "homeowner",
-      property: { risk_address: null, year_built: null, all_risk_contents: true },
+      property: {
+        risk_address: null,
+        year_built: null,
+        base_deductible: 1500,
+        all_risk_contents: null,
+        all_peril_deductible: null,
+        contents_deductible: null,
+        liability_limit: 2000000,
+      },
       coverages: [
-        expect.objectContaining({ code: "dwelling", status: "unknown" }),
-        expect.objectContaining({ code: "all_risk_contents", status: "unknown" }),
-        expect.objectContaining({ code: "sewer_backup", status: "unknown" }),
+        expect.objectContaining({ code: "dwelling", status: "included" }),
+        expect.objectContaining({ code: "detached_structures", status: "included" }),
+        expect.objectContaining({ code: "contents", status: "included" }),
+        expect.objectContaining({ code: "additional_living", status: "included" }),
+        expect.objectContaining({ code: "liability", status: "included", limit_amount: 2000000 }),
+        expect.objectContaining({ code: "sewer_backup", status: "unknown", deductible: 2500 }),
       ],
     },
   });
@@ -386,6 +469,7 @@ it("keeps PDF extraction in a preview until explicitly applied and never saves i
   expect(mocks.create).not.toHaveBeenCalled();
 
   await click("Apply extracted details");
+  expect(wrapper.text()).toContain("Required coverages not found in the PDF");
   expect(mocks.create).not.toHaveBeenCalled();
   await click("Save as Quote");
   const payload = mocks.create.mock.calls[0]?.[1] as PolicyRewriteQuoteInput<RewriteHomeContract>;
@@ -396,10 +480,12 @@ it("keeps PDF extraction in a preview until explicitly applied and never saves i
     contract_data: {
       policy_type: "homeowner",
       property: { risk_address: "11 Imported Street", year_built: 1998 },
-      coverages: [
+      coverages: expect.arrayContaining([
         expect.objectContaining({ code: "dwelling", source_pages: [1] }),
         expect.objectContaining({ code: "other:carrier_special", source_pages: [2] }),
-      ],
+        expect.objectContaining({ code: "contents", status: "included" }),
+        expect.objectContaining({ code: "liability", status: "included" }),
+      ]),
     },
   });
 });
@@ -424,9 +510,13 @@ it("loads saved Home contract values and updates the same quote with its version
       premium: 1800,
       contract_data: expect.objectContaining({
         policy_type: "condo",
-        property: quote.contract_data.property,
+        property: expect.objectContaining({
+          ...quote.contract_data.property,
+          base_deductible: 1000,
+          all_peril_deductible: null,
+        }),
         coverages: expect.arrayContaining([
-          quote.contract_data.coverages[0],
+          expect.objectContaining({ code: "other:all_risk_contents", status: "unknown" }),
           expect.objectContaining({ code: "sewer_backup", status: "unknown" }),
         ]),
       }),

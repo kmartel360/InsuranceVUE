@@ -1,0 +1,50 @@
+# Policy Rewrite Home Coverage Rules
+
+This reference applies only to Home, Condo, and Tenant contracts in
+`frontend-primevue/src/modules/policy-rewrite/`. It does not change legacy Home policy
+records or editors described in [home_policy_coverage_breakdown.md](./home_policy_coverage_breakdown.md).
+
+## Required coverages
+
+Required coverages are always recorded as `included`; the quote form does not offer a
+not-included choice. If an imported PDF does not identify a required coverage, the rewrite
+adds it with unknown amounts rather than inferring a limit or deductible.
+
+| Homeowner | Condo | Tenant |
+|---|---|---|
+| Dwelling | Contents | Contents |
+| Detached Private Structures | Improvements & Betterments | Additional Living Expenses |
+| Contents | Loss Assessment | Liability |
+| Additional Living Expenses | Contingent Liability | |
+| Liability | Unit Owner's Protection | |
+| | Additional Living Expenses | |
+| | Liability | |
+
+Liability limits are offered as $1M, $2M, $3M, $4M, or $5M. A nonstandard value explicitly
+extracted from a source quote remains available for review rather than being discarded.
+
+## Deductibles
+
+The base deductible choices are $500, $1,000, $1,500, $2,000, $2,500, and $5,000. The
+optional Water Damage Deductible uses the same choices and remains blank when the carrier
+does not use one or the quote does not identify one.
+
+Optional endorsements inherit the base deductible when their own deductible is not recorded.
+A specific deductible extracted for an endorsement takes precedence and is preserved. The
+inherited value is not copied into the endorsement row, so a later base-deductible edit does
+not overwrite a source-specific endorsement deductible.
+
+## Optional endorsements
+
+The catalogue offers Sewer Backup, Overland Water, Ground Water, Above Ground Water Damage,
+Service Line, By-Laws, and Claims Forgiveness. Service Line and By-Laws apply to Homeowner
+and Condo; the other listed endorsements apply to all three policy types. Endorsements remain
+optional and are not assumed to be included.
+
+All Risk Contents is not a separate catalogue item because it duplicates Contents for this
+rewrite workflow. New PDF rows labelled All Risk Contents map to Contents. An older saved
+All Risk Contents row is retained as an unclassified source row when the quote is edited;
+legacy deductible values are moved to the base deductible field when available.
+
+The catalogue describes coverage capture and review only; it does not calculate rates or
+represent a carrier-specific product catalogue.

@@ -7,6 +7,20 @@ import { formatCurrency, formatDate } from "@/utils/formatters";
 import type { RewriteHomeContract } from "../services/homeReferenceApi";
 
 const props = defineProps<{ contract: RewriteHomeContract }>();
+const OPTIONAL_ENDORSEMENTS_WITH_DEDUCTIBLES = new Set([
+  "sewer_backup",
+  "overland_water",
+  "ground_water",
+  "above_ground_water",
+  "service_line",
+  "bylaws",
+  "SEWER_BU",
+  "OVERLAND",
+  "GROUND_WATER",
+  "ABOVE_GROUND",
+  "SERVICE_LINE",
+  "BYLAWS",
+]);
 const propertyRows = computed(() =>
   Object.entries(props.contract.property).filter(
     (entry): entry is [string, string | number | boolean] =>
@@ -25,12 +39,28 @@ function fieldLabel(key: string) {
 function propertyValue(key: string, value: string | number | boolean) {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number") {
-    return key.endsWith("_limit") || key === "detached_structures" || key === "all_peril_deductible"
+    return key.endsWith("_limit") ||
+      key === "detached_structures" ||
+      key === "base_deductible" ||
+      key === "water_damage_deductible" ||
+      key === "all_peril_deductible" ||
+      key === "contents_deductible"
       ? formatCurrency(value)
       : value.toLocaleString("en-CA");
   }
   if (key === "dwelling_occupied_since") return formatDate(value);
   return value;
+}
+
+function coverageDeductible(code: string, deductible: number | null) {
+  if (deductible != null) return formatCurrency(deductible);
+  const base =
+    props.contract.property.base_deductible ??
+    props.contract.property.all_peril_deductible ??
+    props.contract.property.contents_deductible;
+  return OPTIONAL_ENDORSEMENTS_WITH_DEDUCTIBLES.has(code) && base != null
+    ? `Base (${formatCurrency(base)})`
+    : "—";
 }
 
 const selectionLabel = (status: string) =>
@@ -98,7 +128,7 @@ const selectionSeverity = (status: string) =>
         <Column header="Deductible" style="min-width: 120px">
           <template #body="{ data }">
             <span class="text-sm text-surface-700">
-              {{ data.deductible == null ? "—" : formatCurrency(data.deductible) }}
+              {{ coverageDeductible(data.code, data.deductible) }}
             </span>
           </template>
         </Column>

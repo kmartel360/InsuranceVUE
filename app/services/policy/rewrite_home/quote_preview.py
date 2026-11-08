@@ -29,7 +29,7 @@ _POLICY_TYPES = {
 _COVERAGE_CODES = (
     ("detached_structures", ("outbuildings", "detached structures")),
     ("dwelling", ("residence", "dwelling", "building coverage")),
-    ("contents", ("contents",)),
+    ("contents", ("all risk contents", "contents")),
     ("additional_living", ("additional living", "loss of use")),
     ("liability", ("personal insurance", "personal liability", "legal liability")),
     ("contingent_liability", ("contingent liability",)),
@@ -42,8 +42,7 @@ _COVERAGE_CODES = (
     ("above_ground_water", ("above ground water",)),
     ("service_line", ("service line",)),
     ("bylaws", ("by-laws", "bylaws", "by laws")),
-    ("claim_free_protection", ("claim free protection",)),
-    ("all_peril_deductible", ("deductible",)),
+    ("claim_free_protection", ("claim free protection", "claims forgiveness")),
 )
 
 
@@ -346,8 +345,8 @@ def _base_coverage_facts(pages: list[PageContent]) -> dict[str, Any]:
         "replacement_cost_guaranteed": None,
         "dwelling_limit": None,
         "contents_limit": None,
-        "contents_deductible": None,
-        "all_peril_deductible": None,
+        "base_deductible": None,
+        "water_damage_deductible": None,
         "liability_limit": None,
     }
     for index, line in enumerate(lines):
@@ -374,9 +373,18 @@ def _base_coverage_facts(pages: list[PageContent]) -> dict[str, Any]:
         data = lines[index - 1]
         amounts = [_money(value) for value in re.findall(r"\$\s*[\d,]+(?:\.\d{1,2})?", data)]
         if amounts:
-            result["all_peril_deductible"] = amounts[-1]
-            result["contents_deductible"] = amounts[-1]
+            result["base_deductible"] = amounts[-1]
         break
+
+    for line in lines:
+        match = re.search(
+            r"\bwater\s+damage\s+deductible\b\s*:?\s*\$?\s*([\d,]+(?:\.\d{1,2})?)",
+            line,
+            re.I,
+        )
+        if match:
+            result["water_damage_deductible"] = _money(match.group(1))
+            break
     return result
 
 
@@ -520,7 +528,7 @@ def build_home_quote_preview(pages: list[PageContent]) -> dict[str, Any]:
     property_details["dwelling_limit"] = property_details["dwelling_limit"] or (by_code.get("dwelling") or {}).get("limit_amount")
     property_details["contents_limit"] = property_details["contents_limit"] or (by_code.get("contents") or {}).get("limit_amount")
     property_details["liability_limit"] = (by_code.get("liability") or {}).get("limit_amount") or property_details["liability_limit"]
-    property_details["all_peril_deductible"] = property_details["all_peril_deductible"] or (by_code.get("all_peril_deductible") or {}).get("deductible")
+    property_details["base_deductible"] = property_details["base_deductible"] or (by_code.get("base_deductible") or {}).get("deductible")
     warnings = []
     ocr_pages = [page.number for page in pages if page.method == "ocr"]
     if ocr_pages:

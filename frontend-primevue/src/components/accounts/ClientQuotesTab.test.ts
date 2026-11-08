@@ -181,6 +181,17 @@ it("opens rewrite quote creation and editing as account-scoped pages", async () 
     params: { customerCode: "123456", quoteId: 12 },
     query: { returnTo: "/accounts/123456?tab=quotes" },
   });
+  vm.openRewriteDetail({ id: 13, coverage_type: "auto", status: "quote" });
+  expect(mocks.push).toHaveBeenLastCalledWith({
+    name: "policy-rewrite-auto-quote-edit",
+    params: { customerCode: "123456", quoteId: 13 },
+    query: { returnTo: "/accounts/123456?tab=quotes" },
+  });
+  vm.openRewriteDetail({ id: 14, coverage_type: "auto", status: "withdrawn" });
+  expect(mocks.push).toHaveBeenLastCalledWith({
+    name: "policy-rewrite-auto-detail",
+    params: { customerCode: "123456", quoteId: 14 },
+  });
 });
 
 it("opens rewrite issue confirmation without issuing or navigating before confirmation", async () => {

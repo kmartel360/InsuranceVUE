@@ -98,18 +98,12 @@ function openEditRewriteQuote(quote: PolicyRewriteLineQuote) {
 }
 
 function openRewriteDetail(quote: PolicyRewriteLineQuote) {
+  // Unissued quotes may have no reviewed snapshot yet, so open the editor.
+  if (quote.status === "quote") return openEditRewriteQuote(quote);
   tabStore.pendingNewTab = true;
   return router.push({
-    name:
-      quote.coverage_type === "home"
-        ? quote.status === "quote"
-          ? "policy-rewrite-home-quote-edit"
-          : "policy-rewrite-home-detail"
-        : "policy-rewrite-auto-detail",
+    name: quote.coverage_type === "home" ? "policy-rewrite-home-detail" : "policy-rewrite-auto-detail",
     params: { customerCode: props.customerCode, quoteId: quote.id },
-    ...(quote.coverage_type === "home" && quote.status === "quote"
-      ? { query: { returnTo: router.currentRoute.value.fullPath } }
-      : {}),
   });
 }
 

@@ -10,6 +10,8 @@ POLICY_TYPES = (
 )
 
 _ALL_TYPES = ("homeowner", "condo", "tenant")
+_DEDUCTIBLE_VALUES = (500, 1000, 1500, 2000, 2500, 5000)
+_LIABILITY_LIMIT_VALUES = (1000000, 2000000, 3000000, 4000000, 5000000)
 
 PROPERTY_FIELDS = (
     {"key": "risk_address", "label": "Risk Address", "kind": "text", "required": True},
@@ -27,22 +29,33 @@ PROPERTY_FIELDS = (
     },
 )
 
-COVERAGES = (
-    {"key": "dwelling_limit", "source_code": "dwelling", "label": "Dwelling", "kind": "limit", "applies_to": ["homeowner"]},
-    {"key": "detached_structures", "source_code": "detached_structures", "label": "Detached Structures", "kind": "limit", "applies_to": ["homeowner"]},
-    {"key": "improvements_limit", "source_code": "improvements", "label": "Improvements & Betterments", "kind": "limit", "applies_to": ["condo"]},
-    {"key": "loss_assessment", "source_code": "loss_assessment", "label": "Loss Assessment", "kind": "limit", "applies_to": ["condo"]},
-    {"key": "unit_owners_protection", "source_code": "unit_owners_protection", "label": "Unit Owner's Protection", "kind": "boolean", "applies_to": ["condo"]},
-    {"key": "contingent_liability", "source_code": "contingent_liability", "label": "Contingent Liability", "kind": "limit", "applies_to": ["condo"]},
-    {"key": "contents_limit", "source_code": "contents", "label": "Contents", "kind": "limit", "applies_to": list(_ALL_TYPES)},
-    {"key": "contents_deductible", "source_code": "contents_deductible", "label": "Contents Deductible", "kind": "deductible", "applies_to": list(_ALL_TYPES)},
-    {"key": "additional_living", "source_code": "additional_living", "label": "Additional Living Expenses", "kind": "limit", "applies_to": list(_ALL_TYPES)},
-    {"key": "liability_limit", "source_code": "liability", "label": "Personal Liability", "kind": "limit", "applies_to": list(_ALL_TYPES)},
-    {"key": "all_risk_contents", "source_code": "all_risk_contents", "label": "All Risk Contents", "kind": "boolean", "applies_to": list(_ALL_TYPES)},
+POLICY_FIELDS = (
     {
-        "key": "all_peril_deductible", "label": "All-Peril Deductible", "kind": "deductible",
-        "applies_to": list(_ALL_TYPES), "placement_by_type": {"homeowner": "dwelling", "condo": "contents", "tenant": "contents"},
+        "key": "base_deductible",
+        "label": "Base Deductible",
+        "kind": "choice",
+        "values": list(_DEDUCTIBLE_VALUES),
+        "empty_label": "Not recorded",
     },
+    {
+        "key": "water_damage_deductible",
+        "label": "Water Damage Deductible",
+        "kind": "choice",
+        "values": list(_DEDUCTIBLE_VALUES),
+        "empty_label": "Not used / not recorded",
+    },
+)
+
+COVERAGES = (
+    {"key": "dwelling_limit", "source_code": "dwelling", "label": "Dwelling", "kind": "limit", "applies_to": ["homeowner"], "required": True},
+    {"key": "detached_structures", "source_code": "detached_structures", "label": "Detached Private Structures", "kind": "limit", "applies_to": ["homeowner"], "required": True},
+    {"key": "contents_limit", "source_code": "contents", "label": "Contents", "kind": "limit", "applies_to": list(_ALL_TYPES), "required": True},
+    {"key": "additional_living", "source_code": "additional_living", "label": "Additional Living Expenses", "kind": "limit", "applies_to": list(_ALL_TYPES), "required": True},
+    {"key": "liability_limit", "source_code": "liability", "label": "Personal Liability", "kind": "limit", "applies_to": list(_ALL_TYPES), "required": True, "limit_presets": list(_LIABILITY_LIMIT_VALUES)},
+    {"key": "improvements_limit", "source_code": "improvements", "label": "Improvements & Betterments", "kind": "limit", "applies_to": ["condo"], "required": True},
+    {"key": "loss_assessment", "source_code": "loss_assessment", "label": "Loss Assessment", "kind": "limit", "applies_to": ["condo"], "required": True},
+    {"key": "contingent_liability", "source_code": "contingent_liability", "label": "Contingent Liability", "kind": "limit", "applies_to": ["condo"], "required": True},
+    {"key": "unit_owners_protection", "source_code": "unit_owners_protection", "label": "Unit Owner's Protection", "kind": "boolean", "applies_to": ["condo"], "required": True},
 )
 
 ENDORSEMENTS = (
@@ -55,7 +68,7 @@ ENDORSEMENTS = (
         "applies_to": ["homeowner", "condo"], "value_fields": ["limit", "deductible"],
         "suggested_limits": [10000, 15000, 20000],
     },
-    {"code": "BYLAWS", "source_code": "bylaws", "label": "By-Laws", "applies_to": ["homeowner", "condo"], "value_fields": ["limit"]},
+    {"code": "BYLAWS", "source_code": "bylaws", "label": "By-Laws", "applies_to": ["homeowner", "condo"], "value_fields": ["limit", "deductible"]},
     {"code": "CLAIMS_FORGIVE", "source_code": "claim_free_protection", "label": "Claims Forgiveness", "applies_to": list(_ALL_TYPES), "value_fields": []},
 )
 
@@ -69,6 +82,7 @@ def get_home_coverage_catalogue(policy_type=None):
         "policy_types": deepcopy(POLICY_TYPES),
         "selected_policy_type": policy_type,
         "property_fields": deepcopy(PROPERTY_FIELDS),
+        "policy_fields": deepcopy(POLICY_FIELDS),
         "coverages": deepcopy([
             item for item in COVERAGES
             if policy_type is None or policy_type in item["applies_to"]

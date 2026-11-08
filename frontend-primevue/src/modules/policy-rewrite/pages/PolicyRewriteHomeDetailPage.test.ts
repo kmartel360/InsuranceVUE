@@ -81,6 +81,8 @@ const property: RewriteHomeProperty = {
   contents_deductible: null,
   additional_living: null,
   liability_limit: null,
+  base_deductible: 1000,
+  water_damage_deductible: null,
   all_risk_contents: null,
   all_peril_deductible: null,
 };
@@ -135,7 +137,17 @@ const issuedSnapshot: RewriteContractSnapshot<RewriteHomeContract> = {
     schema_version: 1,
     policy_type: "homeowner",
     property: { ...property, risk_address: "Issued snapshot address" },
-    coverages: [],
+    coverages: [
+      {
+        code: "sewer_backup",
+        label: "Sewer Backup",
+        status: "included",
+        limit_amount: null,
+        deductible: null,
+        premium: null,
+        source_pages: [],
+      },
+    ],
   },
   policy_information: {},
   commission_basis: commissionBasis,
@@ -178,4 +190,5 @@ it("renders the issued Home snapshot rather than substituting the quote record",
   expect(wrapper.text()).toContain("Issued snapshot address");
   expect(wrapper.text()).not.toContain("Current quote address");
   expect(wrapper.text()).toContain("Dwelling Limit");
+  expect(wrapper.text()).toContain("Base (");
 });
