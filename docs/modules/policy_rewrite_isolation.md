@@ -99,6 +99,37 @@ and estimated agent commission uses the quote's stored commission basis.
 
 ## Impact log
 
+### Coverage-template line adapter (backend)
+
+- **Change:** lines with an admin-assigned `coverage_template_id` (Commercial,
+  Garage, and any later line) use the shared `template` adapter
+  (`rewrite_lines/template.py`); an assigned template takes precedence over
+  `coverage_type`. Stored contracts are
+  `{schema_version, template_version_id, coverage_template_id, specialty_step_ids, values}`
+  with `values` keyed by form-component code, matching Commercial Coverage v2.
+- **Freezing:** `rewrite_template/structure.py` builds the template structure
+  (`section_config` component order is authoritative; specialty steps add their
+  linked components) and stores it once per hash in
+  `policy_rewrite_template_versions` (migration `rewrite_template_versions_001`).
+  Quotes rebind to the live template on each save; changes keep the issued
+  version and only add newly attached specialty steps, unless
+  `use_current_template` is sent; renewals rebind to the current template.
+  Values outside the structure are pruned, so renewals carry over only the
+  fields that still exist.
+- **Warnings:** required template fields never block; `contract_warnings` on
+  each quote lists them, using the same `conditional` / `visible_if` /
+  `required_if` rules as `DynamicForm.vue`.
+- **Registry:** `LineAdapter` gained optional `bind_line`, `prepare_renewal`,
+  `contract_warnings` and `owns_contract` hooks; `prepare_change` now receives
+  `line=`. Dispatch checks the stored contract first, so a quote keeps its
+  adapter if an admin later reassigns the line. Auto and Home are unaffected.
+- **API:** quotes now include `contract_type` and `contract_warnings`;
+  `GET /api/policy-rewrite/lines/<id>/template` and
+  `GET /api/policy-rewrite/template-versions/<id>` serve live and frozen structures.
+- **Evidence:** `tests/test_policy_rewrite_template_lines.py` (dispatch, pruning,
+  warnings, version de-duplication, endpoints, and quote → issue → change →
+  renewal).
+
 ### Shared Policy Information panel for Home
 
 - **Change:** `RewriteHomeQuoteForm.vue` now renders `RewritePolicyInformationPanel.vue`

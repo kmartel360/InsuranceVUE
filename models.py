@@ -3743,6 +3743,29 @@ class PolicyRewriteRevision(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
+class PolicyRewriteTemplateVersion(db.Model):
+    """Immutable copy of an admin-built coverage template used by rewrite contracts.
+
+    Templates are edited live, so contracts reference the structure they were
+    saved against. Rows are deduplicated by a hash of the structure.
+    """
+    __tablename__ = "policy_rewrite_template_versions"
+    __table_args__ = (
+        db.UniqueConstraint("structure_hash", name="uq_policy_rewrite_template_versions_hash"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    coverage_template_id = db.Column(
+        db.Integer,
+        db.ForeignKey("coverage_templates.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    structure_hash = db.Column(db.String(64), nullable=False)
+    structure = db.Column(db.JSON, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
 class PolicyRewriteTransaction(db.Model):
     """Financial transactions for an isolated rewrite term."""
     __tablename__ = "policy_rewrite_transactions"

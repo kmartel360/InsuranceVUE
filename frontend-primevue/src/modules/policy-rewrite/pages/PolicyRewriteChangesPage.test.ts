@@ -153,10 +153,17 @@ function quote(): PolicyRewriteQuote {
 }
 function homeContract(): RewriteHomeContract {
   return {
-    schema_version: 1,
-    policy_type: "homeowner",
-    property: { risk_address: "11 Lake Road" } as RewriteHomeContract["property"],
-    coverages: [],
+    schema_version: 2,
+    locations: [
+      {
+        location_id: "home-1",
+        policy_type: "homeowner",
+        property: {
+          risk_address: "11 Lake Road",
+        } as RewriteHomeContract["locations"][number]["property"],
+        coverages: [],
+      },
+    ],
   };
 }
 function homeSnapshot(): RewriteContractSnapshot<RewriteHomeContract> {
@@ -364,7 +371,7 @@ it("routes Home changes through the shared lifecycle and saves the Home contract
   await flushPromises();
   const editor = wrapper.findComponent(HomeFormStub);
   expect(editor.exists()).toBe(true);
-  expect(editor.props("quote")?.contract_data.policy_type).toBe("homeowner");
+  expect(editor.props("quote")?.contract_data.locations[0]?.policy_type).toBe("homeowner");
 
   const payload: PolicyRewriteQuoteInput<RewriteHomeContract> = {
     insurance_company_id: 1,

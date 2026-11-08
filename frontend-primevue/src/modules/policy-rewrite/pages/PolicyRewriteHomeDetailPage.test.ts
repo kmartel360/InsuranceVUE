@@ -110,10 +110,15 @@ const quote: PolicyRewriteQuote<RewriteHomeContract> = {
   statement_month: "2026-11",
   named_insureds: [],
   contract_data: {
-    schema_version: 1,
-    policy_type: "homeowner",
-    property,
-    coverages: [],
+    schema_version: 2,
+    locations: [
+      {
+        location_id: "home-1",
+        policy_type: "homeowner",
+        property,
+        coverages: [],
+      },
+    ],
   },
   commission_basis: commissionBasis,
   notes: null,
@@ -134,18 +139,29 @@ const issuedSnapshot: RewriteContractSnapshot<RewriteHomeContract> = {
   statement_month: "2026-11",
   named_insureds: [],
   contract_data: {
-    schema_version: 1,
-    policy_type: "homeowner",
-    property: { ...property, risk_address: "Issued snapshot address" },
-    coverages: [
+    schema_version: 2,
+    locations: [
       {
-        code: "sewer_backup",
-        label: "Sewer Backup",
-        status: "included",
-        limit_amount: null,
-        deductible: null,
-        premium: null,
-        source_pages: [],
+        location_id: "home-1",
+        policy_type: "homeowner",
+        property: { ...property, risk_address: "Issued snapshot address" },
+        coverages: [
+          {
+            code: "sewer_backup",
+            label: "Sewer Backup",
+            status: "included",
+            limit_amount: null,
+            deductible: null,
+            premium: null,
+            source_pages: [],
+          },
+        ],
+      },
+      {
+        location_id: "tenant-1",
+        policy_type: "tenant",
+        property: { ...property, risk_address: "Second location address" },
+        coverages: [],
       },
     ],
   },
@@ -187,7 +203,9 @@ it("renders the issued Home snapshot rather than substituting the quote record",
 
   expect(mocks.quote).toHaveBeenCalledWith("100001", 9);
   expect(mocks.revisions).toHaveBeenCalledWith("100001", 9);
+  expect(wrapper.text()).toContain("2 insured locations");
   expect(wrapper.text()).toContain("Issued snapshot address");
+  expect(wrapper.text()).toContain("Second location address");
   expect(wrapper.text()).not.toContain("Current quote address");
   expect(wrapper.text()).toContain("Dwelling Limit");
   expect(wrapper.text()).toContain("Base (");

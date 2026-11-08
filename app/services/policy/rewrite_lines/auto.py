@@ -39,7 +39,7 @@ def _coverage_catalogue(effective_date, ownership="owned"):
     return get_coverage_catalogue(effective_date, ownership)
 
 
-def _prepare_change(account, named_insureds, baseline_contract, source_contract, submitted):
+def _prepare_change(account, named_insureds, baseline_contract, source_contract, submitted, line=None):
     contract = _load(submitted)
     baseline_drivers = {
         row["member_id"]: row for row in (baseline_contract.get("drivers") or [])

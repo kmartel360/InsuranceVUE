@@ -13,7 +13,10 @@ import {
 import { useTabStore } from "@/stores/tabs";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapshot.vue";
-import type { RewriteHomeContract } from "../services/homeReferenceApi";
+import {
+  normalizeRewriteHomeContract,
+  type RewriteHomeContract,
+} from "../services/homeReferenceApi";
 
 const props = defineProps<{ customerCode: string; quoteId: string }>();
 const router = useRouter();
@@ -35,20 +38,19 @@ const issuedRevision = computed(
 const snapshot = computed(() => {
   if (!quote.value) return null;
   return quote.value.status === "issued"
-    ? issuedRevision.value?.contract_snapshot ?? null
+    ? (issuedRevision.value?.contract_snapshot ?? null)
     : quote.value;
 });
-const contract = computed(() => snapshot.value?.contract_data ?? null);
-const statusLabel = computed(() =>
-  quote.value?.status === "issued" ? "Issued" : quote.value?.status === "withdrawn" ? "Withdrawn" : "Quote",
+const contract = computed(() =>
+  snapshot.value ? normalizeRewriteHomeContract(snapshot.value.contract_data) : null,
 );
-function fieldLabel(value: string) {
-  return value
-    .split("_")
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
+const statusLabel = computed(() =>
+  quote.value?.status === "issued"
+    ? "Issued"
+    : quote.value?.status === "withdrawn"
+      ? "Withdrawn"
+      : "Quote",
+);
 
 async function load() {
   loading.value = true;
@@ -62,7 +64,8 @@ async function load() {
       policyRewriteApi.getQuote<RewriteHomeContract>(props.customerCode, id),
       policyRewriteApi.getRevisions<RewriteHomeContract>(props.customerCode, id),
     ]);
-    if (loadedQuote.coverage_type !== "home") throw new Error("This quote does not use a Home contract.");
+    if (loadedQuote.coverage_type !== "home")
+      throw new Error("This quote does not use a Home contract.");
     quote.value = loadedQuote;
     revisions.value = loadedRevisions;
     tabs.setTitle(
@@ -125,7 +128,11 @@ onActivated(() => {
             </h2>
             <p class="m-0 mt-0.5 text-sm text-surface-500">
               {{ quote.line_of_business_name }} ·
-              {{ contract?.policy_type ? fieldLabel(contract.policy_type) : "Home" }}
+              {{
+                contract
+                  ? `${contract.locations.length} insured location${contract.locations.length === 1 ? "" : "s"}`
+                  : "Home"
+              }}
             </p>
           </div>
         </div>
@@ -141,10 +148,7 @@ onActivated(() => {
         contract.
       </Message>
       <template v-if="snapshot">
-        <RewritePolicyInformationSnapshot
-          :snapshot="snapshot"
-          show-missing-address-warning
-        />
+        <RewritePolicyInformationSnapshot :snapshot="snapshot" show-missing-address-warning />
 
         <RewriteHomeContractSnapshot v-if="contract" :contract="contract" />
       </template>

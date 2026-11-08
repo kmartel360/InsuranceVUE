@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { homeReferenceApi } from "./homeReferenceApi";
+import { homeReferenceApi, normalizeRewriteHomeContract } from "./homeReferenceApi";
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock("@/services/api", () => ({ api: mocks }));
@@ -28,4 +28,25 @@ it("loads the Home coverage catalogue without using legacy Home APIs", async () 
     params: { policy_type: "tenant" },
   });
   expect(mocks.post).not.toHaveBeenCalled();
+});
+
+it("normalizes a saved single-location contract for the multi-location editor", () => {
+  expect(
+    normalizeRewriteHomeContract({
+      schema_version: 1,
+      policy_type: "tenant",
+      property: { risk_address: "10 Main Street" },
+      coverages: [],
+    }),
+  ).toEqual({
+    schema_version: 2,
+    locations: [
+      {
+        location_id: "location-1",
+        policy_type: "tenant",
+        property: { risk_address: "10 Main Street" },
+        coverages: [],
+      },
+    ],
+  });
 });

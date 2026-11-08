@@ -33,7 +33,8 @@ vi.mock("@/services/policyRewriteApi", async (importOriginal) => ({
     updateQuote: mocks.update,
   },
 }));
-vi.mock("../services/homeReferenceApi", () => ({
+vi.mock("../services/homeReferenceApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../services/homeReferenceApi")>()),
   homeReferenceApi: {
     getCoverageCatalogue: mocks.catalogue,
     parseQuote: mocks.parseQuote,
@@ -289,32 +290,37 @@ function homeQuote(): PolicyRewriteQuote<RewriteHomeContract> {
     statement_month: "2026-11",
     named_insureds: [],
     contract_data: {
-      schema_version: 1,
-      policy_type: "condo",
-      property: {
-        ...property,
-        risk_address: "22 Lake Road",
-        year_built: 2005,
-        all_peril_deductible: 1000,
-      },
-      coverages: [
+      schema_version: 2,
+      locations: [
         {
-          code: "dwelling",
-          label: "Dwelling",
-          status: "included",
-          limit_amount: 250000,
-          deductible: null,
-          premium: null,
-          source_pages: [],
-        },
-        {
-          code: "all_risk_contents",
-          label: "All Risk Contents",
-          status: "unknown",
-          limit_amount: null,
-          deductible: null,
-          premium: null,
-          source_pages: [],
+          location_id: "condo-1",
+          policy_type: "condo",
+          property: {
+            ...property,
+            risk_address: "22 Lake Road",
+            year_built: 2005,
+            all_peril_deductible: 1000,
+          },
+          coverages: [
+            {
+              code: "dwelling",
+              label: "Dwelling",
+              status: "included",
+              limit_amount: 250000,
+              deductible: null,
+              premium: null,
+              source_pages: [],
+            },
+            {
+              code: "all_risk_contents",
+              label: "All Risk Contents",
+              status: "unknown",
+              limit_amount: null,
+              deductible: null,
+              premium: null,
+              source_pages: [],
+            },
+          ],
         },
       ],
     },
@@ -517,23 +523,32 @@ it("renders catalogue-driven property and coverage definitions and saves an inco
     commission_agreement_id: 5,
     named_insured_ids: [],
     contract_data: {
-      policy_type: "homeowner",
-      property: {
-        risk_address: null,
-        year_built: null,
-        base_deductible: 1500,
-        all_risk_contents: null,
-        all_peril_deductible: null,
-        contents_deductible: null,
-        liability_limit: 2000000,
-      },
-      coverages: [
-        expect.objectContaining({ code: "dwelling", status: "included" }),
-        expect.objectContaining({ code: "detached_structures", status: "included" }),
-        expect.objectContaining({ code: "contents", status: "included" }),
-        expect.objectContaining({ code: "additional_living", status: "included" }),
-        expect.objectContaining({ code: "liability", status: "included", limit_amount: 2000000 }),
-        expect.objectContaining({ code: "sewer_backup", status: "unknown", deductible: 2500 }),
+      schema_version: 2,
+      locations: [
+        expect.objectContaining({
+          policy_type: "homeowner",
+          property: expect.objectContaining({
+            risk_address: null,
+            year_built: null,
+            base_deductible: 1500,
+            all_risk_contents: null,
+            all_peril_deductible: null,
+            contents_deductible: null,
+            liability_limit: 2000000,
+          }),
+          coverages: [
+            expect.objectContaining({ code: "dwelling", status: "included" }),
+            expect.objectContaining({ code: "detached_structures", status: "included" }),
+            expect.objectContaining({ code: "contents", status: "included" }),
+            expect.objectContaining({ code: "additional_living", status: "included" }),
+            expect.objectContaining({
+              code: "liability",
+              status: "included",
+              limit_amount: 2000000,
+            }),
+            expect.objectContaining({ code: "sewer_backup", status: "unknown", deductible: 2500 }),
+          ],
+        }),
       ],
     },
   });
@@ -543,6 +558,7 @@ it("renders catalogue-driven property and coverage definitions and saves an inco
 it("keeps PDF extraction in a preview until explicitly applied and never saves it automatically", async () => {
   mocks.parseQuote.mockResolvedValue(homePreview());
   await open();
+  await choosePolicyType("homeowner");
   const input = wrapper.find('input[type="file"]');
   const file = new File(["quote"], "home-quote.pdf", { type: "application/pdf" });
   Object.defineProperty(input.element, "files", { configurable: true, value: [file] });
@@ -550,7 +566,7 @@ it("keeps PDF extraction in a preview until explicitly applied and never saves i
   await flushPromises();
 
   expect(wrapper.text()).toContain("PDF import preview");
-  expect(wrapper.text()).toContain("Applying replaces the draft's property");
+  expect(wrapper.text()).toContain("Applying adds the extracted property as a location");
   expect(wrapper.text()).toContain("Verify the replacement-cost limit.");
   expect(mocks.create).not.toHaveBeenCalled();
 
@@ -579,21 +595,26 @@ it("keeps PDF extraction in a preview until explicitly applied and never saves i
     expiry_date: "2027-12-01",
     premium: 1900,
     contract_data: {
-      policy_type: "homeowner",
-      property: {
-        risk_address: "11 Imported Street",
-        year_built: 1998,
-        num_stories: 1,
-        dwelling_occupied_since: "2024-08-08",
-        in_law_suite: false,
-        metres_to_hydrant: 150,
-      },
-      coverages: expect.arrayContaining([
-        expect.objectContaining({ code: "dwelling", source_pages: [1] }),
-        expect.objectContaining({ code: "other:carrier_special", source_pages: [2] }),
-        expect.objectContaining({ code: "contents", status: "included" }),
-        expect.objectContaining({ code: "liability", status: "included" }),
-      ]),
+      schema_version: 2,
+      locations: [
+        expect.objectContaining({
+          policy_type: "homeowner",
+          property: expect.objectContaining({
+            risk_address: "11 Imported Street",
+            year_built: 1998,
+            num_stories: 1,
+            dwelling_occupied_since: "2024-08-08",
+            in_law_suite: false,
+            metres_to_hydrant: 150,
+          }),
+          coverages: expect.arrayContaining([
+            expect.objectContaining({ code: "dwelling", source_pages: [1] }),
+            expect.objectContaining({ code: "other:carrier_special", source_pages: [2] }),
+            expect.objectContaining({ code: "contents", status: "included" }),
+            expect.objectContaining({ code: "liability", status: "included" }),
+          ]),
+        }),
+      ],
     },
   });
 });
@@ -622,6 +643,106 @@ it("waits for a policy type before adding required rows after an ambiguous impor
   expect(wrapper.text()).not.toContain("Other source coverages");
 });
 
+it("keeps each location's policy type, property, and coverages separate", async () => {
+  await open();
+  await wrapper
+    .findAllComponents(Tab)
+    .find((item) => item.props("value") === "property")!
+    .trigger("click");
+  await choosePolicyType("homeowner");
+  await wrapper.find("#home-property-risk_address").setValue("11 Lake Road");
+  await flushPromises();
+
+  await click("Add location");
+  await choosePolicyType("condo");
+
+  const locationSelect = wrapper
+    .findAllComponents(Select)
+    .find((item) => item.props("inputId") === "home-location-select")!;
+  const locationOptions = locationSelect.props("options") as Array<{
+    label: string;
+    value: string;
+  }>;
+  expect(locationOptions).toHaveLength(2);
+  locationSelect.vm.$emit("update:modelValue", locationOptions[0]!.value);
+  await flushPromises();
+  expect(
+    wrapper
+      .findAllComponents(Select)
+      .find((item) => item.props("inputId") === "home-policy-type")!
+      .props("modelValue"),
+  ).toBe("homeowner");
+  expect((wrapper.find("#home-property-risk_address").element as HTMLInputElement).value).toBe(
+    "11 Lake Road",
+  );
+
+  locationSelect.vm.$emit("update:modelValue", locationOptions[1]!.value);
+  await flushPromises();
+  expect(
+    wrapper
+      .findAllComponents(Select)
+      .find((item) => item.props("inputId") === "home-policy-type")!
+      .props("modelValue"),
+  ).toBe("condo");
+  await click("Save as Quote");
+
+  const payload = mocks.create.mock.calls[0]?.[1] as PolicyRewriteQuoteInput<RewriteHomeContract>;
+  expect(payload.contract_data.locations).toHaveLength(2);
+  expect(payload.contract_data.locations.map((location) => location.policy_type)).toEqual([
+    "homeowner",
+    "condo",
+  ]);
+  expect(payload.contract_data.locations[0]?.property.risk_address).toBe("11 Lake Road");
+  expect(
+    payload.contract_data.locations[0]?.coverages.some((coverage) => coverage.code === "dwelling"),
+  ).toBe(true);
+  expect(
+    payload.contract_data.locations[1]?.coverages.some((coverage) => coverage.code === "dwelling"),
+  ).toBe(false);
+});
+
+it("imports a second PDF as a new location without changing the existing location or policy values", async () => {
+  mocks.parseQuote.mockResolvedValue(homePreview());
+  await open();
+  await wrapper
+    .findAllComponents(Tab)
+    .find((item) => item.props("value") === "property")!
+    .trigger("click");
+  await choosePolicyType("tenant");
+  await wrapper.find("#home-property-risk_address").setValue("First insured address");
+  await flushPromises();
+  const input = wrapper.find('input[type="file"]');
+  Object.defineProperty(input.element, "files", {
+    configurable: true,
+    value: [new File(["quote"], "second-home.pdf", { type: "application/pdf" })],
+  });
+  await input.trigger("change");
+  await flushPromises();
+  await click("Apply extracted details");
+
+  const locationSelect = wrapper
+    .findAllComponents(Select)
+    .find((item) => item.props("inputId") === "home-location-select")!;
+  const options = locationSelect.props("options") as Array<{ label: string; value: string }>;
+  expect(options).toHaveLength(2);
+  expect((wrapper.find("#home-property-risk_address").element as HTMLInputElement).value).toBe(
+    "11 Imported Street",
+  );
+  locationSelect.vm.$emit("update:modelValue", options[0]!.value);
+  await flushPromises();
+  expect((wrapper.find("#home-property-risk_address").element as HTMLInputElement).value).toBe(
+    "First insured address",
+  );
+
+  await click("Save as Quote");
+  const payload = mocks.create.mock.calls[0]?.[1] as PolicyRewriteQuoteInput<RewriteHomeContract>;
+  expect(payload.contract_data.locations.map((location) => location.property.risk_address)).toEqual(
+    ["First insured address", "11 Imported Street"],
+  );
+  expect(payload.start_date).not.toBe(homePreview().term.effective_date);
+  expect(payload.premium).toBeNull();
+});
+
 it("loads saved Home contract values and updates the same quote with its version", async () => {
   const quote = homeQuote();
   await open(quote);
@@ -641,16 +762,21 @@ it("loads saved Home contract values and updates the same quote with its version
       version: 7,
       premium: 1800,
       contract_data: expect.objectContaining({
-        policy_type: "condo",
-        property: expect.objectContaining({
-          ...quote.contract_data.property,
-          base_deductible: 1000,
-          all_peril_deductible: null,
-        }),
-        coverages: expect.arrayContaining([
-          expect.objectContaining({ code: "other:all_risk_contents", status: "unknown" }),
-          expect.objectContaining({ code: "sewer_backup", status: "unknown" }),
-        ]),
+        schema_version: 2,
+        locations: [
+          expect.objectContaining({
+            policy_type: "condo",
+            property: expect.objectContaining({
+              ...quote.contract_data.locations[0]!.property,
+              base_deductible: 1000,
+              all_peril_deductible: null,
+            }),
+            coverages: expect.arrayContaining([
+              expect.objectContaining({ code: "other:all_risk_contents", status: "unknown" }),
+              expect.objectContaining({ code: "sewer_backup", status: "unknown" }),
+            ]),
+          }),
+        ],
       }),
     }),
   );

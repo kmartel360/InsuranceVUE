@@ -4,6 +4,22 @@ This reference applies only to Home, Condo, and Tenant contracts in
 `frontend-primevue/src/modules/policy-rewrite/`. It does not change legacy Home policy
 records or editors described in [home_policy_coverage_breakdown.md](./home_policy_coverage_breakdown.md).
 
+## Multi-location contract
+
+Home contract schema version 2 stores an ordered `locations` list. Each location has a stable
+`location_id`, its own `policy_type`, property details, coverages, endorsements, and deductibles.
+This allows one insurer policy to cover different risk types, such as a homeowner dwelling and a
+tenant-occupied property.
+
+The policy number, insurer, effective and expiry dates, named insureds, and aggregate premium
+remain shared at the quote level. The rewrite does not automatically sum premiums extracted from
+later location PDFs; review and enter the policy's aggregate premium in Policy Information.
+
+Applying a PDF import fills an empty location or adds a new one; it does not replace an existing
+location. The first imported location may populate the policy term and premium. Later location
+imports leave those shared policy values unchanged. Existing schema version 1 single-location
+contracts are normalized into one location when loaded by the editor or accepted by the backend.
+
 ## Required coverages
 
 Required coverages are always recorded as `included`; the quote form does not offer a

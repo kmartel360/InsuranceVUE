@@ -30,7 +30,11 @@ import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapsh
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewriteContractDetails from "../components/RewriteContractDetails.vue";
 import RewriteChangeComparison from "../components/RewriteChangeComparison.vue";
-import type { RewriteHomeContract } from "../services/homeReferenceApi";
+import {
+  normalizeRewriteHomeContract,
+  type RewriteHomeContract,
+  type RewriteHomeLegacyContract,
+} from "../services/homeReferenceApi";
 import { useTabStore } from "@/stores/tabs";
 import { formatCurrency } from "@/utils/formatters";
 import { historyEffectiveDate } from "../services/transactionHistory";
@@ -93,7 +97,10 @@ const differences = computed(() => {
       ? [
           {
             key,
-            label: key === "contract_data" ? `${isHome.value ? "Home" : "Auto"} contract` : key.replaceAll("_", " "),
+            label:
+              key === "contract_data"
+                ? `${isHome.value ? "Home" : "Auto"} contract`
+                : key.replaceAll("_", " "),
             before: { [key]: difference.before },
             after: { [key]: difference.after },
           },
@@ -113,15 +120,33 @@ const editorQuote = computed<PolicyRewriteQuote<RewriteLineContract> | null>(() 
     commission_basis: snapshot.commission_basis,
   };
 });
-function isHomeContract(value: unknown): value is RewriteHomeContract {
+function isHomeContract(value: unknown): value is RewriteHomeContract | RewriteHomeLegacyContract {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const contract = value as Record<string, unknown>;
-  return (
+  if (
     contract.schema_version === 1 &&
     ["homeowner", "condo", "tenant"].includes(String(contract.policy_type)) &&
     typeof contract.property === "object" &&
     contract.property !== null &&
     Array.isArray(contract.coverages)
+  ) {
+    return true;
+  }
+  return (
+    contract.schema_version === 2 &&
+    Array.isArray(contract.locations) &&
+    contract.locations.length > 0 &&
+    contract.locations.every(
+      (location) =>
+        typeof location === "object" &&
+        location !== null &&
+        !Array.isArray(location) &&
+        typeof location.location_id === "string" &&
+        ["homeowner", "condo", "tenant"].includes(String(location.policy_type)) &&
+        typeof location.property === "object" &&
+        location.property !== null &&
+        Array.isArray(location.coverages),
+    )
   );
 }
 function isAutoContract(value: unknown): value is RewriteAutoContract {
@@ -133,7 +158,7 @@ const homeEditorQuote = computed(() => {
   const current = editorQuote.value;
   const contract = current?.contract_data;
   if (!current || current.coverage_type !== "home" || !isHomeContract(contract)) return null;
-  return { ...current, contract_data: contract };
+  return { ...current, contract_data: normalizeRewriteHomeContract(contract) };
 });
 const autoEditorQuote = computed<PolicyRewriteQuote<RewriteAutoContract> | null>(() => {
   const current = editorQuote.value;
@@ -153,11 +178,11 @@ const autoSelectedSnapshot = computed(() => {
 });
 const homeSelectedContract = computed(() => {
   const contract = selected.value?.contract_snapshot.contract_data;
-  return isHome.value && isHomeContract(contract) ? contract : null;
+  return isHome.value && isHomeContract(contract) ? normalizeRewriteHomeContract(contract) : null;
 });
 const homeLatestContract = computed(() => {
   const contract = detail.value?.latest_contract.contract_data;
-  return isHome.value && isHomeContract(contract) ? contract : null;
+  return isHome.value && isHomeContract(contract) ? normalizeRewriteHomeContract(contract) : null;
 });
 const canFinalizeAtConfirmation = computed(() =>
   confirmation.value === "issue"
@@ -285,13 +310,13 @@ async function saveDraft(payload: PolicyRewriteQuoteInput<RewriteLineContract>) 
       quoteId.value,
       selected.value.id,
       {
-      version: detail.value.version,
-      effective_at: effectiveAt.value,
-      premium: changePremium.value,
-      notes: notes.value.trim() || null,
-      named_insured_ids: payload.named_insured_ids,
-      contract_data: payload.contract_data,
-      policy_information: payload.policy_information ?? defaultRewritePolicyInformation(),
+        version: detail.value.version,
+        effective_at: effectiveAt.value,
+        premium: changePremium.value,
+        notes: notes.value.trim() || null,
+        named_insured_ids: payload.named_insured_ids,
+        contract_data: payload.contract_data,
+        policy_information: payload.policy_information ?? defaultRewritePolicyInformation(),
       },
     ),
   );
@@ -717,7 +742,9 @@ onActivated(() => {
                   />
                   <span class="text-sm text-surface-700">
                     Premium
-                    {{ transaction.premium == null ? "Pending" : formatCurrency(transaction.premium) }}
+                    {{
+                      transaction.premium == null ? "Pending" : formatCurrency(transaction.premium)
+                    }}
                     · Statement {{ transaction.statement_month || "Pending" }}
                   </span>
                   <span v-if="transaction.status === 'confirmed'" class="text-sm text-surface-700">

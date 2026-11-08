@@ -19,18 +19,24 @@ def _validate(account, named_insureds, contract, for_review):
     if for_review and not named_insureds:
         raise PolicyRewriteQuoteError("At least one named insured is required to review a Home quote.")
     if for_review:
-        property_data = contract.get("property") or {}
-        missing_fields = []
-        for item in PROPERTY_FIELDS:
-            value = property_data.get(item["key"])
-            if item["required"] and (
-                value is None or isinstance(value, str) and not value.strip()
-            ):
-                missing_fields.append(item["label"])
-        if missing_fields:
+        incomplete_locations = []
+        for index, location in enumerate(contract["locations"], start=1):
+            property_data = location["property"]
+            missing_fields = []
+            for item in PROPERTY_FIELDS:
+                value = property_data.get(item["key"])
+                if item["required"] and (
+                    value is None or isinstance(value, str) and not value.strip()
+                ):
+                    missing_fields.append(item["label"])
+            if missing_fields:
+                incomplete_locations.append(
+                    f"Location {index}: " + ", ".join(missing_fields)
+                )
+        if incomplete_locations:
             raise PolicyRewriteQuoteError(
                 "Complete required Home property details before review: "
-                + ", ".join(missing_fields)
+                + "; ".join(incomplete_locations)
                 + ".",
                 422,
             )
@@ -54,8 +60,13 @@ HOME = register(LineAdapter(
     load_contract=_load,
     term_policy=lambda line, contract: ANNUAL_OR_CUSTOM,
     validate_contract=_validate,
-    list_identities={"coverages": "code"},
-    renewal_resets={"coverages.premium": None, "coverages.source_pages": []},
+    list_identities={"locations": "location_id", "locations.coverages": "code"},
+    renewal_resets={
+        "coverages.premium": None,
+        "coverages.source_pages": [],
+        "locations.coverages.premium": None,
+        "locations.coverages.source_pages": [],
+    },
     parse_quote=_parse_quote,
     coverage_catalogue=_coverage_catalogue,
 ))

@@ -29,15 +29,25 @@ import {
   type RewriteHomeCatalogueItem,
   type RewriteHomeContract,
   type RewriteHomeCoverage,
+  type RewriteHomeLocation,
   type RewriteHomePolicyType,
   type RewriteHomeProperty,
   type RewriteHomeQuotePreview,
+  normalizeRewriteHomeContract,
 } from "../services/homeReferenceApi";
 
 type HomePropertyDraft = RewriteHomeProperty & Record<string, string | number | boolean | null>;
 type HomeCoverageDraft = RewriteHomeCoverage;
+interface HomeLocationDraft {
+  location_id: string;
+  policy_type: RewriteHomePolicyType | null;
+  property: HomePropertyDraft;
+  coverages: HomeCoverageDraft[];
+  allowedCoverageCodes?: string[];
+}
 interface HomeQuoteDraft {
-  policyType: RewriteHomePolicyType | null;
+  locations: HomeLocationDraft[];
+  activeLocationId: string;
   startDate: Date;
   expiryDate: Date;
   namedInsuredIds: number[];
@@ -45,8 +55,6 @@ interface HomeQuoteDraft {
   premium: number | null;
   statementMonth: string;
   notes: string;
-  property: HomePropertyDraft;
-  coverages: HomeCoverageDraft[];
 }
 
 const props = defineProps<{
@@ -153,32 +161,41 @@ function emptyProperty(): HomePropertyDraft {
   };
 }
 
-function initialForm(quote?: PolicyRewriteQuote<RewriteHomeContract> | null): HomeQuoteDraft {
-  const start = quote ? isoToDate(quote.start_date) : todayLocal();
-  const contract = quote?.contract_data;
-  const savedProperty = contract?.property;
+let locationIdSequence = 0;
+
+function newLocationId() {
+  if (typeof globalThis.crypto?.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+  locationIdSequence += 1;
+  return `location-${Date.now()}-${locationIdSequence}`;
+}
+
+function emptyLocation(): HomeLocationDraft {
+  return {
+    location_id: newLocationId(),
+    policy_type: null,
+    property: emptyProperty(),
+    coverages: [],
+  };
+}
+
+function locationFromContract(location: RewriteHomeLocation): HomeLocationDraft {
   const property: HomePropertyDraft = {
     ...emptyProperty(),
-    ...savedProperty,
+    ...location.property,
     base_deductible:
-      savedProperty?.base_deductible ??
-      savedProperty?.all_peril_deductible ??
-      savedProperty?.contents_deductible ??
-      contract?.coverages.find((coverage) => coverage.code === "all_peril_deductible")
-        ?.deductible ??
+      location.property.base_deductible ??
+      location.property.all_peril_deductible ??
+      location.property.contents_deductible ??
+      location.coverages.find((coverage) => coverage.code === "all_peril_deductible")?.deductible ??
       null,
   };
   return {
-    policyType: contract?.policy_type ?? null,
-    startDate: start,
-    expiryDate: quote ? isoToDate(quote.expiry_date) : initialExpiry(start),
-    namedInsuredIds: quote?.named_insureds.map((member) => member.member_id) ?? [],
-    policyNumber: quote?.policy_number ?? "",
-    premium: quote?.premium ?? null,
-    statementMonth: quote?.statement_month ?? "",
-    notes: quote?.notes ?? "",
+    location_id: location.location_id,
+    policy_type: location.policy_type,
     property,
-    coverages: (contract?.coverages ?? [])
+    coverages: location.coverages
       .filter((coverage) => coverage.code !== "all_peril_deductible")
       .map((coverage) => ({
         ...coverage,
@@ -188,7 +205,46 @@ function initialForm(quote?: PolicyRewriteQuote<RewriteHomeContract> | null): Ho
   };
 }
 
+function initialForm(quote?: PolicyRewriteQuote<RewriteHomeContract> | null): HomeQuoteDraft {
+  const start = quote ? isoToDate(quote.start_date) : todayLocal();
+  const contract = quote ? normalizeRewriteHomeContract(quote.contract_data) : null;
+  const locations = contract?.locations.map(locationFromContract) ?? [emptyLocation()];
+  return {
+    locations,
+    activeLocationId: locations[0]!.location_id,
+    startDate: start,
+    expiryDate: quote ? isoToDate(quote.expiry_date) : initialExpiry(start),
+    namedInsuredIds: quote?.named_insureds.map((member) => member.member_id) ?? [],
+    policyNumber: quote?.policy_number ?? "",
+    premium: quote?.premium ?? null,
+    statementMonth: quote?.statement_month ?? "",
+    notes: quote?.notes ?? "",
+  };
+}
+
 const form = reactive<HomeQuoteDraft>(initialForm(props.quote));
+const activeLocation = computed(() =>
+  form.locations.find((location) => location.location_id === form.activeLocationId)!,
+);
+const policyType = computed<RewriteHomePolicyType | null>({
+  get: () => activeLocation.value.policy_type,
+  set: (value) => {
+    activeLocation.value.policy_type = value;
+  },
+});
+const allLocationsHaveTypes = computed(() =>
+  form.locations.every((location) => location.policy_type !== null),
+);
+const locationOptions = computed(() =>
+  form.locations.map((location, index) => {
+    const address = location.property.risk_address?.trim();
+    const typeLabel = policyTypes.find((item) => item.value === location.policy_type)?.label;
+    return {
+      label: `Location ${index + 1} · ${address || typeLabel || "New location"}`,
+      value: location.location_id,
+    };
+  }),
+);
 const catalogue = ref<Awaited<ReturnType<typeof homeReferenceApi.getCoverageCatalogue>> | null>(
   null,
 );
@@ -210,6 +266,7 @@ const optionError = ref("");
 const importError = ref("");
 const importWarnings = ref<string[]>([]);
 const importPreview = ref<RewriteHomeQuotePreview | null>(null);
+const locationToRemove = ref<string | null>(null);
 const importPolicyTypeLabel = computed(() => {
   const policyType = importPreview.value?.policy_type;
   return policyTypes.find((item) => item.value === policyType)?.label ?? "";
@@ -300,19 +357,8 @@ const policyFields = computed(
 );
 const coverageItems = computed(() => catalogue.value?.coverages ?? []);
 const endorsementItems = computed(() => catalogue.value?.endorsements ?? []);
-const knownCoverageCodes = computed(
-  () =>
-    new Set(
-      [...coverageItems.value, ...endorsementItems.value]
-        .map(coverageCode)
-        .filter((code): code is string => !!code),
-    ),
-);
 const extraCoverages = computed(() =>
-  form.coverages.filter(
-    (coverage) =>
-      coverage.code.startsWith("other:") || !knownCoverageCodes.value.has(coverage.code),
-  ),
+  activeLocation.value.coverages.filter((coverage) => coverage.code.startsWith("other:")),
 );
 const busy = computed(
   () => saving.value || importing.value || loadingCatalogue.value || loadingOptions.value,
@@ -326,7 +372,7 @@ function coverageCode(item: RewriteHomeCatalogueItem) {
 function coverageFor(item: RewriteHomeCatalogueItem) {
   const code = coverageCode(item);
   if (!code) return null;
-  return form.coverages.find((coverage) => coverage.code === code) ?? null;
+  return activeLocation.value.coverages.find((coverage) => coverage.code === code) ?? null;
 }
 
 const propertyLimitByCoverage: Record<string, string> = {
@@ -340,7 +386,15 @@ const propertyLimitByCoverage: Record<string, string> = {
 };
 
 function addCatalogueRows(result: NonNullable<typeof catalogue.value>) {
-  const byCode = new Map(form.coverages.map((coverage) => [coverage.code, coverage]));
+  const allowedCodes = new Set(
+    [...result.coverages, ...result.endorsements]
+      .map(coverageCode)
+      .filter((code): code is string => !!code),
+  );
+  activeLocation.value.allowedCoverageCodes = [...allowedCodes];
+  const byCode = new Map(
+    activeLocation.value.coverages.map((coverage) => [coverage.code, coverage]),
+  );
   for (const item of [...result.coverages, ...result.endorsements]) {
     const code = coverageCode(item);
     if (!code) continue;
@@ -364,7 +418,7 @@ function addCatalogueRows(result: NonNullable<typeof catalogue.value>) {
       premium: null,
       source_pages: [],
     };
-    form.coverages.push(row);
+    activeLocation.value.coverages.push(row);
     byCode.set(code, row);
   }
 }
@@ -375,16 +429,18 @@ async function loadCatalogue(policyType: RewriteHomePolicyType | null) {
   formError.value = "";
   try {
     const result = await homeReferenceApi.getCoverageCatalogue(policyType ?? undefined);
-    if (catalogueRequest !== currentRequest) return;
+    if (catalogueRequest !== currentRequest) return result;
     catalogue.value = result;
     if (policyType) addCatalogueRows(result);
+    return result;
   } catch (cause: unknown) {
-    if (catalogueRequest !== currentRequest) return;
+    if (catalogueRequest !== currentRequest) return null;
     const response = cause as { response?: { data?: { message?: string } } };
     formError.value =
       response.response?.data?.message ??
       (cause instanceof Error ? cause.message : "Could not load Home coverage definitions.");
     catalogue.value = null;
+    return null;
   } finally {
     if (catalogueRequest === currentRequest) loadingCatalogue.value = false;
   }
@@ -419,8 +475,8 @@ async function loadOptions() {
 }
 
 watch(
-  () => form.policyType,
-  (value) => void loadCatalogue(value),
+  () => [form.activeLocationId, activeLocation.value.policy_type] as const,
+  ([, value]) => void loadCatalogue(value),
 );
 watch(
   () => dateToIso(form.startDate),
@@ -433,31 +489,31 @@ watch(agreementId, () => {
   if (selectedAgreement.value) companyId.value = selectedAgreement.value.insurance_company_id;
 });
 onMounted(() => {
-  void loadCatalogue(form.policyType);
+  void loadCatalogue(policyType.value);
   if (!props.changeDraft) void loadOptions();
 });
 
 function fieldValue(key: string) {
-  return form.property[key] ?? null;
+  return activeLocation.value.property[key] ?? null;
 }
 
 function numberFieldValue(key: string) {
-  const value = form.property[key];
+  const value = activeLocation.value.property[key];
   return typeof value === "number" ? value : null;
 }
 
 function booleanFieldValue(key: string) {
-  const value = form.property[key];
+  const value = activeLocation.value.property[key];
   return typeof value === "boolean" ? value : null;
 }
 
 function textFieldValue(key: string) {
-  const value = form.property[key];
+  const value = activeLocation.value.property[key];
   return typeof value === "string" ? value : "";
 }
 
 function setFieldValue(key: string, value: string | number | boolean | null) {
-  form.property[key] = value;
+  activeLocation.value.property[key] = value;
 }
 
 function fieldLabel(value: string) {
@@ -478,10 +534,10 @@ function updateCoverageValue(
   key: "limit_amount" | "deductible",
   value: number | null,
 ) {
-  const row = form.coverages.find((coverage) => coverage.code === code);
+  const row = activeLocation.value.coverages.find((coverage) => coverage.code === code);
   if (row) row[key] = value;
   if (code === "liability" && key === "limit_amount") {
-    form.property.liability_limit = value;
+    activeLocation.value.property.liability_limit = value;
   }
 }
 
@@ -544,8 +600,55 @@ function limitOptions(item: RewriteHomeCatalogueItem, row: HomeCoverageDraft) {
 
 function updateCoverageStatus(code: string, value: string | null | undefined) {
   if (value !== "unknown" && value !== "included" && value !== "unavailable") return;
-  const row = form.coverages.find((coverage) => coverage.code === code);
+  const row = activeLocation.value.coverages.find((coverage) => coverage.code === code);
   if (row) row.status = value;
+}
+
+function locationIsEmpty(location: HomeLocationDraft) {
+  if (Object.values(location.property).some((value) => value !== null && value !== "")) {
+    return false;
+  }
+  if (!location.coverages.length) return true;
+  if (catalogue.value?.selected_policy_type !== location.policy_type) return false;
+  const definitions = [...catalogue.value.coverages, ...catalogue.value.endorsements];
+  return location.coverages.every((coverage) => {
+    const definition = definitions.find((item) => coverageCode(item) === coverage.code);
+    return (
+      coverage.status === (definition?.required ? "included" : "unknown") &&
+      coverage.limit_amount == null &&
+      coverage.deductible == null &&
+      coverage.premium == null &&
+      coverage.source_pages.length === 0 &&
+      !coverage.notes
+    );
+  });
+}
+
+function addLocation() {
+  const location = emptyLocation();
+  form.locations.push(location);
+  form.activeLocationId = location.location_id;
+  locationToRemove.value = null;
+}
+
+function requestRemoveLocation() {
+  if (form.locations.length > 1) locationToRemove.value = activeLocation.value.location_id;
+}
+
+function removeLocation() {
+  const locationId = locationToRemove.value;
+  if (!locationId || form.locations.length <= 1) return;
+  const index = form.locations.findIndex((location) => location.location_id === locationId);
+  if (index < 0) {
+    locationToRemove.value = null;
+    return;
+  }
+  const [removed] = form.locations.splice(index, 1);
+  if (form.activeLocationId === removed?.location_id) {
+    form.activeLocationId =
+      form.locations[Math.max(0, index - 1)]?.location_id ?? form.locations[0]!.location_id;
+  }
+  locationToRemove.value = null;
 }
 
 function parseImportedCoverage(
@@ -583,29 +686,41 @@ async function importPdf(event: Event) {
 async function applyImport() {
   const preview = importPreview.value;
   if (!preview) return;
-  const policyType = preview.policy_type ?? form.policyType;
-  if (preview.policy_type) form.policyType = preview.policy_type;
-  if (!catalogue.value || catalogue.value.selected_policy_type !== policyType) {
-    await loadCatalogue(policyType);
-  }
-  if (!catalogue.value) {
+  const targetLocation = locationIsEmpty(activeLocation.value)
+    ? activeLocation.value
+    : emptyLocation();
+  const isNewLocation = !form.locations.includes(targetLocation);
+  const firstLocationImport = form.locations.length === 1 && !isNewLocation;
+  if (isNewLocation) form.locations.push(targetLocation);
+  form.activeLocationId = targetLocation.location_id;
+  const policyType = preview.policy_type ?? targetLocation.policy_type;
+  targetLocation.policy_type = policyType;
+  const importCatalogue =
+    catalogue.value?.selected_policy_type === policyType
+      ? catalogue.value
+      : await loadCatalogue(policyType);
+  if (!importCatalogue) {
     formError.value = "Load the Home coverage definitions before applying this import.";
     return;
   }
   const allowedCodes = new Set(
-    [...catalogue.value.coverages, ...catalogue.value.endorsements]
+    [...importCatalogue.coverages, ...importCatalogue.endorsements]
       .map(coverageCode)
       .filter((code): code is string => !!code),
   );
   const importedCodes = new Set(preview.coverages.map((row) => row.code));
-  form.property = { ...form.property, ...preview.property };
-  form.coverages = preview.coverages.map((row) => parseImportedCoverage(row, allowedCodes));
-  if (policyType) addCatalogueRows(catalogue.value);
-  if (preview.term.effective_date) form.startDate = isoToDate(preview.term.effective_date);
-  if (preview.term.expiry_date) form.expiryDate = isoToDate(preview.term.expiry_date);
-  if (preview.premium.annual != null) form.premium = preview.premium.annual;
+  targetLocation.property = { ...targetLocation.property, ...preview.property };
+  targetLocation.coverages = preview.coverages.map((row) =>
+    parseImportedCoverage(row, allowedCodes),
+  );
+  if (policyType) addCatalogueRows(importCatalogue);
+  if (firstLocationImport) {
+    if (preview.term.effective_date) form.startDate = isoToDate(preview.term.effective_date);
+    if (preview.term.expiry_date) form.expiryDate = isoToDate(preview.term.expiry_date);
+    if (preview.premium.annual != null) form.premium = preview.premium.annual;
+  }
   const missingRequired = policyType
-    ? catalogue.value.coverages
+    ? importCatalogue.coverages
         .filter((item) => item.required)
         .filter((item) => {
           const code = coverageCode(item);
@@ -627,7 +742,15 @@ async function applyImport() {
 }
 
 function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
-  if (!catalogue.value || catalogue.value.selected_policy_type !== form.policyType) {
+  if (!allLocationsHaveTypes.value) {
+    activeTab.value = "property";
+    throw new Error("Choose a Home policy type for every insured location before saving.");
+  }
+  if (!policyType.value) {
+    activeTab.value = "property";
+    throw new Error("Choose Homeowner, Condo, or Tenant before saving.");
+  }
+  if (!catalogue.value || catalogue.value.selected_policy_type !== policyType.value) {
     throw new Error("Load the Home coverage definitions before saving.");
   }
   if (!props.changeDraft && !selectedAgreement.value?.eligible) {
@@ -636,11 +759,6 @@ function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
   if (props.changeDraft && !props.quote) {
     throw new Error("Reload the issued Home policy before editing a change.");
   }
-  if (!form.policyType) {
-    activeTab.value = "property";
-    throw new Error("Choose Homeowner, Condo, or Tenant before saving.");
-  }
-  const allowedCodes = knownCoverageCodes.value;
   const agreement = selectedAgreement.value;
   const source = props.quote;
   const insuranceCompanyId = agreement?.insurance_company_id ?? source?.insurance_company_id;
@@ -657,24 +775,33 @@ function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
     expiry_date: dateToIso(form.expiryDate),
     named_insured_ids: [...form.namedInsuredIds],
     contract_data: {
-      schema_version: 1,
-      policy_type: form.policyType,
-      property: {
-        ...form.property,
-        liability_limit:
-          form.coverages.find((coverage) => coverage.code === "liability")?.limit_amount ?? null,
-        contents_deductible: null,
-        all_peril_deductible: null,
-        all_risk_contents: null,
-      },
-      coverages: form.coverages
-        .filter((coverage) => allowedCodes.has(coverage.code) || coverage.code.startsWith("other:"))
+      schema_version: 2,
+      locations: form.locations.map((location) => ({
+        location_id: location.location_id,
+        policy_type: location.policy_type!,
+        property: {
+          ...location.property,
+          liability_limit:
+            location.coverages.find((coverage) => coverage.code === "liability")?.limit_amount ??
+            null,
+          contents_deductible: null,
+          all_peril_deductible: null,
+          all_risk_contents: null,
+        },
+        coverages: location.coverages
+        .filter(
+          (coverage) =>
+            !location.allowedCoverageCodes ||
+            location.allowedCoverageCodes.includes(coverage.code) ||
+            coverage.code.startsWith("other:"),
+        )
         .map((coverage) => ({
           ...coverage,
           limit_amount: coverage.status === "unavailable" ? null : coverage.limit_amount,
           deductible: coverage.status === "unavailable" ? null : coverage.deductible,
           source_pages: [...coverage.source_pages],
         })),
+      })),
     },
     // Home risk location lives on the Property tab, not in policy information.
     policy_information: {
@@ -796,9 +923,10 @@ async function save(action: "draft" | "issue" = "draft") {
           :disabled="
             busy ||
             conflict ||
-            !form.policyType ||
+            !allLocationsHaveTypes ||
+            !policyType ||
             !catalogue ||
-            catalogue.selected_policy_type !== form.policyType ||
+            catalogue.selected_policy_type !== policyType ||
             (!changeDraft && !selectedAgreement?.eligible)
           "
           @click="save()"
@@ -814,9 +942,10 @@ async function save(action: "draft" | "issue" = "draft") {
           :disabled="
             busy ||
             conflict ||
-            !form.policyType ||
+            !allLocationsHaveTypes ||
+            !policyType ||
             !catalogue ||
-            catalogue.selected_policy_type !== form.policyType
+            catalogue.selected_policy_type !== policyType
           "
           @click="save('issue')"
         />
@@ -867,8 +996,9 @@ async function save(action: "draft" | "issue" = "draft") {
           · {{ importPreview.coverages.length }} coverage item(s)
         </p>
         <p class="m-0 mt-2 text-sm text-surface-700">
-          Applying replaces the draft's property, coverage, term, and annual premium values. It does
-          not save the quote or select an insurer agreement.
+          Applying adds the extracted property as a location without replacing existing locations.
+          Term and annual premium are filled only when importing the first location. It does not
+          save the quote or select an insurer agreement.
         </p>
       </div>
       <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-surface-700">
@@ -983,21 +1113,81 @@ async function save(action: "draft" | "issue" = "draft") {
             <section class="space-y-5 bg-surface-50 p-4">
               <div class="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <h3 class="m-0 text-base font-semibold text-surface-900">Insured Property</h3>
+                  <h3 class="m-0 text-base font-semibold text-surface-900">Insured Locations</h3>
                   <p class="m-0 mt-1 text-sm text-surface-700">
-                    Required risk-location details are checked at review; incomplete drafts can be
-                    saved.
+                    Each location has its own home type, property details, coverages, and
+                    deductibles.
                   </p>
                 </div>
+                <div class="flex flex-wrap items-end gap-2">
+                  <div class="flex min-w-64 flex-col gap-1">
+                    <label
+                      class="text-xs font-semibold uppercase tracking-wider text-surface-500"
+                      for="home-location-select"
+                    >
+                      Insured location
+                    </label>
+                    <Select
+                      v-model="form.activeLocationId"
+                      input-id="home-location-select"
+                      :options="locationOptions"
+                      option-label="label"
+                      option-value="value"
+                      class="w-full"
+                    />
+                  </div>
+                  <Button
+                    label="Add location"
+                    icon="pi pi-plus"
+                    severity="secondary"
+                    outlined
+                    size="small"
+                    @click="addLocation"
+                  />
+                  <Button
+                    v-if="form.locations.length > 1"
+                    label="Remove location"
+                    icon="pi pi-trash"
+                    severity="danger"
+                    text
+                    size="small"
+                    @click="requestRemoveLocation"
+                  />
+                </div>
+              </div>
+              <Message
+                v-if="locationToRemove === activeLocation.location_id"
+                severity="warn"
+                :closable="false"
+              >
+                Remove this location and all of its property and coverage details from the draft?
+                <div class="mt-2 flex gap-2">
+                  <Button
+                    label="Remove location"
+                    icon="pi pi-trash"
+                    severity="danger"
+                    size="small"
+                    @click="removeLocation"
+                  />
+                  <Button
+                    label="Keep location"
+                    severity="secondary"
+                    text
+                    size="small"
+                    @click="locationToRemove = null"
+                  />
+                </div>
+              </Message>
+              <div class="flex flex-wrap items-end justify-between gap-4">
                 <div class="flex min-w-60 flex-col gap-1">
                   <label
                     class="text-xs font-semibold uppercase tracking-wider text-surface-500"
                     for="home-policy-type"
                   >
-                    Home policy type
+                    Home type for this location
                   </label>
                   <Select
-                    v-model="form.policyType"
+                    v-model="policyType"
                     input-id="home-policy-type"
                     :options="catalogue?.policy_types ?? policyTypes"
                     option-label="label"
@@ -1009,8 +1199,8 @@ async function save(action: "draft" | "issue" = "draft") {
                 </div>
               </div>
               <Message severity="info" :closable="false">
-                The risk address is captured from this quote. Current Account addresses are not
-                substituted into a saved contract snapshot.
+                The risk address is captured separately for each location. Current Account addresses
+                are not substituted into saved contract snapshots.
               </Message>
               <div
                 v-if="loadingCatalogue"
@@ -1078,13 +1268,13 @@ async function save(action: "draft" | "issue" = "draft") {
                     v-else
                     :model-value="textFieldValue(field.key!)"
                     :type="field.kind === 'date' ? 'date' : 'text'"
-                    :input-id="`home-property-${field.key}`"
+                    :id="`home-property-${field.key}`"
                     class="w-full"
                     @update:model-value="setFieldValue(field.key!, $event ?? null)"
                   />
                 </div>
                 <p v-if="!propertyFields.length" class="m-0 text-sm text-surface-700">
-                  Choose a Home policy type to load property fields.
+                  Choose a Home type for this location to load property fields.
                 </p>
               </div>
               <Message v-else severity="error" :closable="false">
@@ -1095,7 +1285,7 @@ async function save(action: "draft" | "issue" = "draft") {
                   severity="secondary"
                   text
                   size="small"
-                  @click="loadCatalogue(form.policyType)"
+                  @click="loadCatalogue(policyType)"
                 />
               </Message>
             </section>
@@ -1107,19 +1297,18 @@ async function save(action: "draft" | "issue" = "draft") {
                 “Not determined” is different from “not offered.” Review the source quote and
                 confirm each selection; the rewrite does not calculate rates.
               </p>
-              <div
-                v-if="!form.policyType"
-                class="rounded-md border border-surface-200 bg-white p-4"
-              >
+              <div v-if="!policyType" class="rounded-md border border-surface-200 bg-white p-4">
                 <p class="m-0 text-sm text-surface-700">
-                  Choose Homeowner, Condo, or Tenant on the Property tab to load applicable
+                  Choose a Home type for this location on the Property tab to load applicable
                   coverages.
                 </p>
               </div>
               <template v-else-if="catalogue">
                 <section class="space-y-3 rounded-md border border-surface-200 bg-white p-4">
                   <div>
-                    <h3 class="m-0 text-base font-semibold text-surface-900">Policy Deductibles</h3>
+                    <h3 class="m-0 text-base font-semibold text-surface-900">
+                      Location Deductibles
+                    </h3>
                     <p class="m-0 mt-1 text-sm text-surface-700">
                       Endorsements use the base deductible unless the source quote records a
                       different deductible. A separate water damage deductible is optional.
@@ -1152,8 +1341,7 @@ async function save(action: "draft" | "issue" = "draft") {
                     <h3 class="m-0 text-base font-semibold text-surface-900">Coverages</h3>
                     <p class="m-0 mt-1 text-sm text-surface-700">
                       Only options applicable to
-                      {{ policyTypes.find((item) => item.value === form.policyType)?.label }} are
-                      shown.
+                      {{ policyTypes.find((item) => item.value === policyType)?.label }} are shown.
                     </p>
                   </div>
                   <DataTable

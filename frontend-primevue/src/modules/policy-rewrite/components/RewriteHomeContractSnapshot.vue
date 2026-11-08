@@ -4,9 +4,14 @@ import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Tag from "primevue/tag";
 import { formatCurrency, formatDate } from "@/utils/formatters";
-import type { RewriteHomeContract } from "../services/homeReferenceApi";
+import {
+  normalizeRewriteHomeContract,
+  type RewriteHomeContract,
+  type RewriteHomeLocation,
+} from "../services/homeReferenceApi";
 
 const props = defineProps<{ contract: RewriteHomeContract }>();
+const normalizedContract = computed(() => normalizeRewriteHomeContract(props.contract));
 const OPTIONAL_ENDORSEMENTS_WITH_DEDUCTIBLES = new Set([
   "sewer_backup",
   "overland_water",
@@ -21,11 +26,11 @@ const OPTIONAL_ENDORSEMENTS_WITH_DEDUCTIBLES = new Set([
   "SERVICE_LINE",
   "BYLAWS",
 ]);
-const propertyRows = computed(() =>
-  Object.entries(props.contract.property).filter(
+function propertyRows(location: RewriteHomeLocation) {
+  return Object.entries(location.property).filter(
     (entry): entry is [string, string | number | boolean] => entry[1] !== null && entry[1] !== "",
-  ),
-);
+  );
+}
 
 function fieldLabel(key: string) {
   return key
@@ -51,12 +56,16 @@ function propertyValue(key: string, value: string | number | boolean) {
   return value;
 }
 
-function coverageDeductible(code: string, deductible: number | null) {
+function coverageDeductible(
+  location: RewriteHomeLocation,
+  code: string,
+  deductible: number | null,
+) {
   if (deductible != null) return formatCurrency(deductible);
   const base =
-    props.contract.property.base_deductible ??
-    props.contract.property.all_peril_deductible ??
-    props.contract.property.contents_deductible;
+    location.property.base_deductible ??
+    location.property.all_peril_deductible ??
+    location.property.contents_deductible;
   return OPTIONAL_ENDORSEMENTS_WITH_DEDUCTIBLES.has(code) && base != null
     ? `Base (${formatCurrency(base)})`
     : "—";
@@ -70,71 +79,81 @@ const selectionSeverity = (status: string) =>
 
 <template>
   <div class="space-y-5">
-    <section class="space-y-4 bg-surface-50 p-4">
-      <div>
-        <h3 class="m-0 text-base font-semibold text-surface-900">Insured Property</h3>
-        <p class="m-0 mt-1 text-sm text-surface-700">{{ fieldLabel(contract.policy_type) }}</p>
-      </div>
-      <dl
-        v-if="propertyRows.length"
-        class="m-0 grid grid-cols-1 gap-x-6 gap-y-3 rounded-md border border-surface-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-3"
-      >
-        <div v-for="[key, value] in propertyRows" :key="key" class="min-w-0">
-          <dt class="text-sm text-surface-500">{{ fieldLabel(key) }}</dt>
-          <dd class="m-0 break-words text-sm text-surface-900">
-            {{ propertyValue(key, value) }}
-          </dd>
+    <section
+      v-for="(location, index) in normalizedContract.locations"
+      :key="location.location_id"
+      class="space-y-5 bg-surface-50 p-4"
+    >
+      <section class="space-y-4">
+        <div>
+          <h3 class="m-0 text-base font-semibold text-surface-900">
+            Location {{ index + 1 }} · {{ fieldLabel(location.policy_type) }}
+          </h3>
         </div>
-      </dl>
-      <p v-else class="m-0 text-sm text-surface-500">No property details were recorded.</p>
-    </section>
+        <dl
+          v-if="propertyRows(location).length"
+          class="m-0 grid grid-cols-1 gap-x-6 gap-y-3 rounded-md border border-surface-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-3"
+        >
+          <div v-for="[key, value] in propertyRows(location)" :key="key" class="min-w-0">
+            <dt class="text-sm text-surface-500">{{ fieldLabel(key) }}</dt>
+            <dd class="m-0 break-words text-sm text-surface-900">
+              {{ propertyValue(key, value) }}
+            </dd>
+          </div>
+        </dl>
+        <p v-else class="m-0 text-sm text-surface-500">No property details were recorded.</p>
+      </section>
 
-    <section class="space-y-4 bg-surface-50 p-4">
-      <div>
-        <h3 class="m-0 text-base font-semibold text-surface-900">Coverages &amp; Endorsements</h3>
-        <p class="m-0 mt-1 text-sm text-surface-700">
-          Selections recorded in this saved contract snapshot.
-        </p>
-      </div>
-      <DataTable :value="contract.coverages" data-key="code" size="small" class="text-sm">
-        <template #empty>
-          <span class="text-sm text-surface-700">No coverage selections were recorded.</span>
-        </template>
-        <Column header="Coverage" style="min-width: 180px">
-          <template #body="{ data }">
-            <span class="font-semibold text-surface-900">{{ data.label }}</span>
-            <span v-if="data.source_pages.length" class="ml-1 text-sm text-surface-500">
-              PDF p. {{ data.source_pages.join(", ") }}
-            </span>
+      <section class="space-y-4">
+        <div>
+          <h3 class="m-0 text-base font-semibold text-surface-900">Coverages &amp; Endorsements</h3>
+          <p class="m-0 mt-1 text-sm text-surface-700">
+            Selections recorded for this location in the saved contract snapshot.
+          </p>
+        </div>
+        <DataTable :value="location.coverages" data-key="code" size="small" class="text-sm">
+          <template #empty>
+            <span class="text-sm text-surface-700">No coverage selections were recorded.</span>
           </template>
-        </Column>
-        <Column header="Selection" style="min-width: 130px">
-          <template #body="{ data }">
-            <Tag :value="selectionLabel(data.status)" :severity="selectionSeverity(data.status)" />
-          </template>
-        </Column>
-        <Column header="Limit" style="min-width: 120px">
-          <template #body="{ data }">
-            <span class="text-sm text-surface-700">
-              {{ data.limit_amount == null ? "—" : formatCurrency(data.limit_amount) }}
-            </span>
-          </template>
-        </Column>
-        <Column header="Deductible" style="min-width: 120px">
-          <template #body="{ data }">
-            <span class="text-sm text-surface-700">
-              {{ coverageDeductible(data.code, data.deductible) }}
-            </span>
-          </template>
-        </Column>
-        <Column header="Quoted premium" style="min-width: 130px">
-          <template #body="{ data }">
-            <span class="text-sm font-semibold text-surface-900">
-              {{ data.premium == null ? "—" : formatCurrency(data.premium) }}
-            </span>
-          </template>
-        </Column>
-      </DataTable>
+          <Column header="Coverage" style="min-width: 180px">
+            <template #body="{ data }">
+              <span class="font-semibold text-surface-900">{{ data.label }}</span>
+              <span v-if="data.source_pages.length" class="ml-1 text-sm text-surface-500">
+                PDF p. {{ data.source_pages.join(", ") }}
+              </span>
+            </template>
+          </Column>
+          <Column header="Selection" style="min-width: 130px">
+            <template #body="{ data }">
+              <Tag
+                :value="selectionLabel(data.status)"
+                :severity="selectionSeverity(data.status)"
+              />
+            </template>
+          </Column>
+          <Column header="Limit" style="min-width: 120px">
+            <template #body="{ data }">
+              <span class="text-sm text-surface-700">
+                {{ data.limit_amount == null ? "—" : formatCurrency(data.limit_amount) }}
+              </span>
+            </template>
+          </Column>
+          <Column header="Deductible" style="min-width: 120px">
+            <template #body="{ data }">
+              <span class="text-sm text-surface-700">
+                {{ coverageDeductible(location, data.code, data.deductible) }}
+              </span>
+            </template>
+          </Column>
+          <Column header="Quoted premium" style="min-width: 130px">
+            <template #body="{ data }">
+              <span class="text-sm font-semibold text-surface-900">
+                {{ data.premium == null ? "—" : formatCurrency(data.premium) }}
+              </span>
+            </template>
+          </Column>
+        </DataTable>
+      </section>
     </section>
   </div>
 </template>

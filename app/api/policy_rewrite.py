@@ -178,6 +178,8 @@ def _serialize_quote(quote, transaction=None, transactions=None):
         "line_of_business_id": quote.line_of_business_id,
         "line_of_business_name": quote.commission_basis["line_of_business"]["name"],
         "coverage_type": line.coverage_type if line else None,
+        "contract_type": rewrite_lines.contract_type(line, quote.contract_data),
+        "contract_warnings": rewrite_lines.contract_warnings(line, quote.contract_data),
         "line_of_business_segment": line.business_segment if line else None,
         "commission_agreement_id": quote.commission_agreement_id,
         "brokerage_branch_agreement_id": quote.brokerage_branch_agreement_id,

@@ -1,6 +1,6 @@
 """Line-specific Home contract schemas for the shared rewrite lifecycle."""
 
-from marshmallow import RAISE, Schema, fields, validate, validates_schema
+from marshmallow import RAISE, Schema, fields, pre_load, validate, validates_schema
 from marshmallow import ValidationError as MarshmallowValidationError
 
 from app.services.policy.rewrite_home.coverage_catalogue import (
@@ -80,11 +80,11 @@ class RewriteHomeCoverageInputSchema(Schema):
     notes = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2000))
 
 
-class PolicyRewriteHomeContractInputSchema(Schema):
+class RewriteHomeLocationInputSchema(Schema):
     class Meta:
         unknown = RAISE
 
-    schema_version = fields.Integer(load_default=1, strict=True, validate=validate.OneOf([1]))
+    location_id = fields.String(required=True, validate=validate.Length(min=1, max=64))
     policy_type = fields.String(required=True, validate=validate.OneOf(_POLICY_TYPE_VALUES))
     property = fields.Nested(RewriteHomePropertyInputSchema, required=True)
     coverages = fields.List(fields.Nested(RewriteHomeCoverageInputSchema), load_default=list)
@@ -105,7 +105,7 @@ class PolicyRewriteHomeContractInputSchema(Schema):
             row["code"] = aliases.get(row["code"], row["code"])
         codes = [row["code"] for row in rows]
         if len(codes) != len(set(codes)):
-            raise MarshmallowValidationError({"coverages": ["Coverage codes must be unique within the contract."]})
+            raise MarshmallowValidationError({"coverages": ["Coverage codes must be unique within the location."]})
 
         applicable = {}
         for item in COVERAGES:
@@ -174,3 +174,42 @@ class PolicyRewriteHomeContractInputSchema(Schema):
                     property_data[property_key] = row["limit_amount"]
         if policy_type == "condo":
             property_data["unit_owners_protection"] = True
+
+
+class PolicyRewriteHomeContractInputSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    schema_version = fields.Integer(load_default=2, strict=True, validate=validate.OneOf([2]))
+    locations = fields.List(
+        fields.Nested(RewriteHomeLocationInputSchema),
+        required=True,
+        validate=validate.Length(min=1),
+    )
+
+    @pre_load
+    def migrate_single_location_contract(self, data, **kwargs):
+        if not isinstance(data, dict) or "locations" in data:
+            return data
+        if "policy_type" not in data or "property" not in data:
+            return data
+        return {
+            "schema_version": 2,
+            "locations": [
+                {
+                    "location_id": "location-1",
+                    "policy_type": data["policy_type"],
+                    "property": data["property"],
+                    "coverages": data.get("coverages", []),
+                }
+            ],
+        }
+
+    @validates_schema
+    def validate_unique_location_ids(self, data, **kwargs):
+        locations = data.get("locations") or []
+        ids = [location["location_id"] for location in locations]
+        if len(ids) != len(set(ids)):
+            raise MarshmallowValidationError({
+                "locations": ["Location IDs must be unique within the contract."],
+            })

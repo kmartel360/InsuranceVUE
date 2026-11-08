@@ -48,6 +48,18 @@ export interface RewriteHomeProperty {
 }
 
 export interface RewriteHomeContract {
+  schema_version: 2;
+  locations: RewriteHomeLocation[];
+}
+
+export interface RewriteHomeLocation {
+  location_id: string;
+  policy_type: RewriteHomePolicyType;
+  property: RewriteHomeProperty;
+  coverages: RewriteHomeCoverage[];
+}
+
+export interface RewriteHomeLegacyContract {
   schema_version: 1;
   policy_type: RewriteHomePolicyType;
   property: RewriteHomeProperty;
@@ -111,6 +123,73 @@ export interface RewriteHomeCoverageCatalogue {
   policy_fields: RewriteHomeCatalogueItem[];
   coverages: RewriteHomeCatalogueItem[];
   endorsements: RewriteHomeCatalogueItem[];
+}
+
+export function normalizeRewriteHomeContract(value: unknown): RewriteHomeContract {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("The saved Home contract is invalid.");
+  }
+  const contract = value as Record<string, unknown>;
+  if (
+    contract.schema_version === 1 &&
+    isPolicyType(contract.policy_type) &&
+    isProperty(contract.property) &&
+    Array.isArray(contract.coverages) &&
+    contract.coverages.every(isHomeCoverage)
+  ) {
+    return {
+      schema_version: 2,
+      locations: [
+        {
+          location_id: "location-1",
+          policy_type: contract.policy_type,
+          property: contract.property,
+          coverages: contract.coverages,
+        },
+      ],
+    };
+  }
+  if (contract.schema_version === 2 && Array.isArray(contract.locations)) {
+    const locations = contract.locations;
+    if (locations.length > 0 && locations.every(isHomeLocation)) {
+      return { schema_version: 2, locations };
+    }
+  }
+  throw new Error("The saved Home contract is invalid.");
+}
+
+function isPolicyType(value: unknown): value is RewriteHomePolicyType {
+  return value === "homeowner" || value === "condo" || value === "tenant";
+}
+
+function isProperty(value: unknown): value is RewriteHomeProperty {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isHomeLocation(value: unknown): value is RewriteHomeLocation {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const location = value as Record<string, unknown>;
+  return (
+    typeof location.location_id === "string" &&
+    isPolicyType(location.policy_type) &&
+    isProperty(location.property) &&
+    Array.isArray(location.coverages) &&
+    location.coverages.every(isHomeCoverage)
+  );
+}
+
+function isHomeCoverage(value: unknown): value is RewriteHomeCoverage {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const coverage = value as Record<string, unknown>;
+  return (
+    typeof coverage.code === "string" &&
+    typeof coverage.label === "string" &&
+    (coverage.status === "included" ||
+      coverage.status === "unavailable" ||
+      coverage.status === "unknown") &&
+    Array.isArray(coverage.source_pages) &&
+    coverage.source_pages.every((page) => typeof page === "number")
+  );
 }
 
 type ApiEnvelope<T> = { success: boolean; data: T };
