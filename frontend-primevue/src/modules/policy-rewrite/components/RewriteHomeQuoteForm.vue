@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import Button from "primevue/button";
-import DataTable from "primevue/datatable";
-import Column from "primevue/column";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
@@ -550,8 +548,13 @@ function fieldsInOrder(keys: string[]) {
 }
 
 function mortgageHasDetails(mortgage: RewriteHomeMortgage) {
-  return [mortgage.name, mortgage.address, mortgage.city, mortgage.province, mortgage.postal_code]
-    .some((value) => value?.trim());
+  return [
+    mortgage.name,
+    mortgage.address,
+    mortgage.city,
+    mortgage.province,
+    mortgage.postal_code,
+  ].some((value) => value?.trim());
 }
 
 function addMortgage() {
@@ -889,18 +892,18 @@ function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
         },
         mortgages: mortgagePayload(location),
         coverages: location.coverages
-        .filter(
-          (coverage) =>
-            !location.allowedCoverageCodes ||
-            location.allowedCoverageCodes.includes(coverage.code) ||
-            coverage.code.startsWith("other:"),
-        )
-        .map((coverage) => ({
-          ...coverage,
-          limit_amount: coverage.status === "unavailable" ? null : coverage.limit_amount,
-          deductible: coverage.status === "unavailable" ? null : coverage.deductible,
-          source_pages: [...coverage.source_pages],
-        })),
+          .filter(
+            (coverage) =>
+              !location.allowedCoverageCodes ||
+              location.allowedCoverageCodes.includes(coverage.code) ||
+              coverage.code.startsWith("other:"),
+          )
+          .map((coverage) => ({
+            ...coverage,
+            limit_amount: coverage.status === "unavailable" ? null : coverage.limit_amount,
+            deductible: coverage.status === "unavailable" ? null : coverage.deductible,
+            source_pages: [...coverage.source_pages],
+          })),
       })),
     },
     // Home risk location lives on the Property tab, not in policy information.
@@ -1135,7 +1138,6 @@ async function save(action: "draft" | "issue" = "draft") {
         <TabList class="overflow-x-auto">
           <Tab value="policy-information">Policy Information</Tab>
           <Tab value="property">Property</Tab>
-          <Tab value="coverages">Coverages &amp; Endorsements</Tab>
           <slot name="extra-tabs" />
         </TabList>
         <TabPanels>
@@ -1363,19 +1365,13 @@ async function save(action: "draft" | "issue" = "draft") {
                         @click="addMortgage"
                       />
                     </div>
-                    <div
-                      v-if="activeLocation.mortgages.length"
-                      class="home-property-field-list"
-                    >
+                    <div v-if="activeLocation.mortgages.length" class="home-property-field-list">
                       <div
                         v-for="(mortgage, index) in activeLocation.mortgages"
                         :key="index"
                         class="home-property-field-row"
                       >
-                        <label
-                          class="home-mortgage-label"
-                          :for="`home-mortgage-${index}`"
-                        >
+                        <label class="home-mortgage-label" :for="`home-mortgage-${index}`">
                           Mortgage {{ index + 1 }}
                         </label>
                         <div class="home-mortgage-control">
@@ -1392,18 +1388,24 @@ async function save(action: "draft" | "issue" = "draft") {
                             @update:model-value="updateMortgageName(index, $event)"
                           />
                           <small
-                            v-if="mortgage.address || mortgage.city || mortgage.province || mortgage.postal_code"
+                            v-if="
+                              mortgage.address ||
+                              mortgage.city ||
+                              mortgage.province ||
+                              mortgage.postal_code
+                            "
                             class="mt-1 block truncate text-xs text-surface-500"
-                          >{{
-                            [
-                              mortgage.address,
-                              mortgage.city,
-                              mortgage.province,
-                              mortgage.postal_code,
-                            ]
-                              .filter(Boolean)
-                              .join(", ")
-                          }}</small>
+                            >{{
+                              [
+                                mortgage.address,
+                                mortgage.city,
+                                mortgage.province,
+                                mortgage.postal_code,
+                              ]
+                                .filter(Boolean)
+                                .join(", ")
+                            }}</small
+                          >
                         </div>
                         <Button
                           icon="pi pi-times"
@@ -1422,28 +1424,260 @@ async function save(action: "draft" | "issue" = "draft") {
                   </section>
                 </div>
 
-                <section aria-label="Other Property Information" class="min-w-0">
-                  <h4 class="m-0 mb-2 text-xs font-semibold uppercase text-surface-500">
-                    Other Property Information
-                  </h4>
-                  <div class="home-property-field-list">
-                    <RewriteHomePropertyField
-                      v-for="field in remainingPropertyFields"
-                      :key="field.key!"
-                      :field="field"
-                      :input-id="`home-property-${field.key}`"
-                      :label="propertyFieldLabel(field)"
-                      :model-value="fieldValue(field.key!)"
-                      :boolean-options="booleanOptions"
-                      @update:model-value="setFieldValue(field.key!, $event)"
-                    />
-                  </div>
-                </section>
-                <p v-if="!propertyFields.length" class="m-0 text-sm text-surface-700">
-                  Choose a Home type for this location to load property fields.
-                </p>
+                <div class="flex min-w-0 flex-col gap-5">
+                  <section aria-label="Location Deductibles">
+                    <h4 class="m-0 mb-2 text-xs font-semibold uppercase text-surface-500">
+                      Location Deductibles
+                    </h4>
+                    <p class="mb-2 mt-0 text-xs text-surface-600">
+                      Endorsements use the base deductible unless a separate value is recorded.
+                    </p>
+                    <div class="home-property-field-list">
+                      <div
+                        v-for="field in policyFields"
+                        :key="field.key"
+                        class="home-property-field-row"
+                      >
+                        <label
+                          class="home-property-field-label"
+                          :for="`home-policy-field-${field.key}`"
+                        >
+                          {{ field.label }}
+                        </label>
+                        <Select
+                          :model-value="numberFieldValue(field.key!)"
+                          :options="policyFieldOptions(field)"
+                          option-label="label"
+                          option-value="value"
+                          :input-id="`home-policy-field-${field.key}`"
+                          :aria-label="field.label"
+                          fluid
+                          @update:model-value="setFieldValue(field.key!, $event ?? null)"
+                        />
+                      </div>
+                    </div>
+                  </section>
+
+                  <Message
+                    v-if="!policyType"
+                    severity="info"
+                    :closable="false"
+                    class="home-coverage-message"
+                  >
+                    Choose a Home type to load applicable coverages and endorsements.
+                  </Message>
+                  <template v-else>
+                    <section aria-label="Coverages">
+                      <div class="mb-2">
+                        <h4 class="m-0 text-xs font-semibold uppercase text-surface-500">
+                          Coverages
+                        </h4>
+                        <p class="mb-0 mt-1 text-xs text-surface-600">
+                          Always-included coverages are required for this home type.
+                        </p>
+                      </div>
+                      <div class="home-property-field-list">
+                        <div
+                          v-for="item in coverageItems"
+                          :key="coverageCode(item) ?? item.label"
+                          class="home-property-field-row home-coverage-row"
+                        >
+                          <span class="home-property-field-label">{{ item.label }}</span>
+                          <div class="home-coverage-controls">
+                            <span
+                              v-if="item.required"
+                              class="home-coverage-required text-emerald-700"
+                            >
+                              Always included
+                            </span>
+                            <Select
+                              v-if="!item.required && coverageFor(item)"
+                              :model-value="coverageFor(item)!.status"
+                              :options="coverageStatuses"
+                              option-label="label"
+                              option-value="value"
+                              :aria-label="`${item.label} selection`"
+                              fluid
+                              @update:model-value="
+                                updateCoverageStatus(coverageFor(item)!.code, $event)
+                              "
+                            />
+                            <Select
+                              v-if="coverageFor(item) && item.limit_presets?.length"
+                              :model-value="coverageValue(coverageFor(item)!, 'limit_amount')"
+                              :options="limitOptions(item, coverageFor(item)!)"
+                              option-label="label"
+                              option-value="value"
+                              :aria-label="`${item.label} limit`"
+                              fluid
+                              @update:model-value="
+                                updateCoverageValue(
+                                  coverageFor(item)!.code,
+                                  'limit_amount',
+                                  $event ?? null,
+                                )
+                              "
+                            />
+                            <InputNumber
+                              v-else-if="coverageFor(item) && item.kind === 'limit'"
+                              :model-value="coverageValue(coverageFor(item)!, 'limit_amount')"
+                              mode="currency"
+                              currency="CAD"
+                              locale="en-CA"
+                              :min="0"
+                              :aria-label="`${item.label} limit`"
+                              fluid
+                              @update:model-value="
+                                updateCoverageValue(coverageFor(item)!.code, 'limit_amount', $event)
+                              "
+                            />
+                          </div>
+                        </div>
+                        <p
+                          v-if="!coverageItems.length"
+                          class="m-0 px-3 py-2 text-sm text-surface-700"
+                        >
+                          No coverages are defined for this home type.
+                        </p>
+                      </div>
+                    </section>
+
+                    <section aria-label="Endorsements">
+                      <div class="mb-2">
+                        <h4 class="m-0 text-xs font-semibold uppercase text-surface-500">
+                          Endorsements
+                        </h4>
+                        <p class="mb-0 mt-1 text-xs text-surface-600">
+                          Record only options supported by the quoted documents.
+                        </p>
+                      </div>
+                      <div class="home-property-field-list">
+                        <div
+                          v-for="item in endorsementItems"
+                          :key="item.code"
+                          class="home-endorsement-row"
+                        >
+                          <div class="home-endorsement-heading">
+                            <span class="home-property-field-label">{{ item.label }}</span>
+                            <Select
+                              v-if="coverageFor(item)"
+                              :model-value="coverageFor(item)!.status"
+                              :options="coverageStatuses"
+                              option-label="label"
+                              option-value="value"
+                              :aria-label="`${item.label} selection`"
+                              fluid
+                              @update:model-value="
+                                updateCoverageStatus(coverageFor(item)!.code, $event)
+                              "
+                            />
+                          </div>
+                          <div
+                            v-if="coverageFor(item) && item.value_fields?.length"
+                            class="home-endorsement-values"
+                          >
+                            <InputNumber
+                              v-if="item.value_fields.includes('limit')"
+                              :model-value="coverageValue(coverageFor(item)!, 'limit_amount')"
+                              mode="currency"
+                              currency="CAD"
+                              locale="en-CA"
+                              :min="0"
+                              :aria-label="`${item.label} limit`"
+                              placeholder="Limit"
+                              fluid
+                              @update:model-value="
+                                updateCoverageValue(coverageFor(item)!.code, 'limit_amount', $event)
+                              "
+                            />
+                            <Select
+                              v-if="item.value_fields.includes('deductible')"
+                              :model-value="coverageValue(coverageFor(item)!, 'deductible')"
+                              :options="deductibleOptions(coverageFor(item)!)"
+                              option-label="label"
+                              option-value="value"
+                              :aria-label="`${item.label} deductible`"
+                              fluid
+                              @update:model-value="
+                                updateCoverageValue(
+                                  coverageFor(item)!.code,
+                                  'deductible',
+                                  $event ?? null,
+                                )
+                              "
+                            />
+                          </div>
+                        </div>
+                        <p
+                          v-if="!endorsementItems.length"
+                          class="m-0 px-3 py-2 text-sm text-surface-700"
+                        >
+                          No endorsements are defined for this home type.
+                        </p>
+                      </div>
+                    </section>
+
+                    <section v-if="extraCoverages.length" aria-label="Other source coverages">
+                      <div class="mb-2">
+                        <h4 class="m-0 text-xs font-semibold uppercase text-surface-500">
+                          Other Source Coverages
+                        </h4>
+                        <p class="mb-0 mt-1 text-xs text-surface-600">
+                          Unclassified source rows are retained for review.
+                        </p>
+                      </div>
+                      <div class="home-property-field-list">
+                        <div
+                          v-for="row in extraCoverages"
+                          :key="row.code"
+                          class="home-property-field-row"
+                        >
+                          <span class="home-property-field-label">
+                            {{ row.label }}
+                            <small class="block text-xs text-surface-500">{{ row.code }}</small>
+                          </span>
+                          <Select
+                            :model-value="row.status"
+                            :options="coverageStatuses"
+                            option-label="label"
+                            option-value="value"
+                            :aria-label="`${row.label} selection`"
+                            fluid
+                            @update:model-value="updateCoverageStatus(row.code, $event)"
+                          />
+                        </div>
+                      </div>
+                    </section>
+                  </template>
+                </div>
               </div>
-              <Message v-else severity="error" :closable="false">
+
+              <section
+                v-if="catalogue && remainingPropertyFields.length"
+                aria-label="Other Property Information"
+                class="home-property-wide-section"
+              >
+                <h4 class="m-0 mb-2 text-xs font-semibold uppercase text-surface-500">
+                  Other Property Information
+                </h4>
+                <div class="home-property-field-list home-property-wide-list">
+                  <RewriteHomePropertyField
+                    v-for="field in remainingPropertyFields"
+                    :key="field.key!"
+                    :field="field"
+                    :input-id="`home-property-${field.key}`"
+                    :label="propertyFieldLabel(field)"
+                    :model-value="fieldValue(field.key!)"
+                    :boolean-options="booleanOptions"
+                    @update:model-value="setFieldValue(field.key!, $event)"
+                  />
+                </div>
+              </section>
+
+              <p v-if="catalogue && !propertyFields.length" class="m-0 text-sm text-surface-700">
+                Choose a Home type for this location to load property fields.
+              </p>
+              <Message v-else-if="!catalogue" severity="error" :closable="false">
                 Home property definitions could not be loaded. Retry the workspace before saving.
                 <Button
                   label="Retry"
@@ -1457,255 +1691,6 @@ async function save(action: "draft" | "issue" = "draft") {
             </section>
           </TabPanel>
 
-          <TabPanel value="coverages" class="pt-4">
-            <section class="space-y-6 bg-surface-50 p-4">
-              <p class="m-0 text-sm text-surface-700">
-                “Not determined” is different from “not offered.” Review the source quote and
-                confirm each selection; the rewrite does not calculate rates.
-              </p>
-              <div v-if="!policyType" class="rounded-md border border-surface-200 bg-white p-4">
-                <p class="m-0 text-sm text-surface-700">
-                  Choose a Home type for this location on the Property tab to load applicable
-                  coverages.
-                </p>
-              </div>
-              <template v-else-if="catalogue">
-                <section class="space-y-3 rounded-md border border-surface-200 bg-white p-4">
-                  <div>
-                    <h3 class="m-0 text-base font-semibold text-surface-900">
-                      Location Deductibles
-                    </h3>
-                    <p class="m-0 mt-1 text-sm text-surface-700">
-                      Endorsements use the base deductible unless the source quote records a
-                      different deductible. A separate water damage deductible is optional.
-                    </p>
-                  </div>
-                  <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div v-for="field in policyFields" :key="field.key" class="flex flex-col gap-1">
-                      <label
-                        class="text-xs font-semibold uppercase tracking-wider text-surface-500"
-                        :for="`home-policy-field-${field.key}`"
-                      >
-                        {{ field.label }}
-                      </label>
-                      <Select
-                        :model-value="numberFieldValue(field.key!)"
-                        :options="policyFieldOptions(field)"
-                        option-label="label"
-                        option-value="value"
-                        :input-id="`home-policy-field-${field.key}`"
-                        :aria-label="field.label"
-                        class="w-full"
-                        @update:model-value="setFieldValue(field.key!, $event ?? null)"
-                      />
-                    </div>
-                  </div>
-                </section>
-
-                <section class="space-y-3">
-                  <div>
-                    <h3 class="m-0 text-base font-semibold text-surface-900">Coverages</h3>
-                    <p class="m-0 mt-1 text-sm text-surface-700">
-                      Only options applicable to
-                      {{ policyTypes.find((item) => item.value === policyType)?.label }} are shown.
-                    </p>
-                  </div>
-                  <DataTable
-                    :value="coverageItems"
-                    data-key="source_code"
-                    size="small"
-                    class="text-sm"
-                  >
-                    <template #empty
-                      ><span class="text-sm text-surface-700"
-                        >No coverages for this policy type.</span
-                      ></template
-                    >
-                    <Column header="Coverage" style="min-width: 180px">
-                      <template #body="{ data: item }">
-                        <span class="font-semibold text-surface-900">{{ item.label }}</span>
-                      </template>
-
-                    </Column>
-                    <Column header="Selection" style="min-width: 190px">
-                      <template #body="{ data: item }">
-                        <span v-if="item.required" class="text-sm font-semibold text-emerald-700">
-                          Always included
-                        </span>
-                        <Select
-                          v-else-if="coverageFor(item)"
-                          :model-value="coverageFor(item)!.status"
-                          :options="coverageStatuses"
-                          option-label="label"
-                          option-value="value"
-                          :aria-label="`${item.label} selection`"
-                          class="w-full"
-                          @update:model-value="
-                            updateCoverageStatus(coverageFor(item)!.code, $event)
-                          "
-                        />
-                      </template>
-
-                    </Column>
-                    <Column header="Limit / Value" style="min-width: 150px">
-                      <template #body="{ data: item }">
-                        <span
-                          v-if="item.kind === 'boolean'"
-                          class="text-sm font-semibold text-emerald-700"
-                        >
-                          Included
-                        </span>
-                        <Select
-                          v-else-if="coverageFor(item) && item.limit_presets?.length"
-                          :model-value="coverageValue(coverageFor(item)!, 'limit_amount')"
-                          :options="limitOptions(item, coverageFor(item)!)"
-                          option-label="label"
-                          option-value="value"
-                          :aria-label="`${item.label} limit`"
-                          class="w-full"
-                          @update:model-value="
-                            updateCoverageValue(
-                              coverageFor(item)!.code,
-                              'limit_amount',
-                              $event ?? null,
-                            )
-                          "
-                        />
-                        <InputNumber
-                          v-else-if="coverageFor(item) && item.kind === 'limit'"
-                          :model-value="coverageValue(coverageFor(item)!, 'limit_amount')"
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :aria-label="`${item.label} limit`"
-                          class="w-full"
-                          @update:model-value="
-                            updateCoverageValue(coverageFor(item)!.code, 'limit_amount', $event)
-                          "
-                        />
-                        <span
-                          v-if="
-                            !coverageFor(item) || (item.kind !== 'limit' && item.kind !== 'boolean')
-                          "
-                          class="text-surface-300"
-                          >—</span
-                        >
-                      </template>
-                    </Column>
-                  </DataTable>
-                </section>
-
-                <section class="space-y-3">
-                  <div>
-                    <h3 class="m-0 text-base font-semibold text-surface-900">Endorsements</h3>
-                    <p class="m-0 mt-1 text-sm text-surface-700">
-                      Keep values only when supported by the quoted documents.
-                    </p>
-                  </div>
-                  <DataTable :value="endorsementItems" data-key="code" size="small" class="text-sm">
-                    <template #empty
-                      ><span class="text-sm text-surface-700"
-                        >No endorsements for this policy type.</span
-                      ></template
-                    >
-                    <Column header="Endorsement" style="min-width: 180px">
-                      <template #body="{ data: item }">
-                        <span class="font-semibold text-surface-900">{{ item.label }}</span>
-                      </template>
-                    </Column>
-                    <Column header="Selection" style="min-width: 190px">
-                      <template #body="{ data: item }">
-                        <Select
-                          v-if="coverageFor(item)"
-                          :model-value="coverageFor(item)!.status"
-                          :options="coverageStatuses"
-                          option-label="label"
-                          option-value="value"
-                          :aria-label="`${item.label} selection`"
-                          class="w-full"
-                          @update:model-value="
-                            updateCoverageStatus(coverageFor(item)!.code, $event)
-                          "
-                        />
-                      </template>
-                    </Column>
-                    <Column header="Limit" style="min-width: 150px">
-                      <template #body="{ data: item }">
-                        <InputNumber
-                          v-if="coverageFor(item) && item.value_fields?.includes('limit')"
-                          :model-value="coverageValue(coverageFor(item)!, 'limit_amount')"
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :aria-label="`${item.label} limit`"
-                          class="w-full"
-                          @update:model-value="
-                            updateCoverageValue(coverageFor(item)!.code, 'limit_amount', $event)
-                          "
-                        />
-                        <span v-else class="text-surface-300">—</span>
-                      </template>
-                    </Column>
-                    <Column header="Deductible" style="min-width: 150px">
-                      <template #body="{ data: item }">
-                        <Select
-                          v-if="coverageFor(item) && item.value_fields?.includes('deductible')"
-                          :model-value="coverageValue(coverageFor(item)!, 'deductible')"
-                          :options="deductibleOptions(coverageFor(item)!)"
-                          option-label="label"
-                          option-value="value"
-                          :aria-label="`${item.label} deductible`"
-                          class="w-full"
-                          @update:model-value="
-                            updateCoverageValue(
-                              coverageFor(item)!.code,
-                              'deductible',
-                              $event ?? null,
-                            )
-                          "
-                        />
-                        <span v-else class="text-surface-300">—</span>
-                      </template>
-                    </Column>
-                  </DataTable>
-                </section>
-
-                <section v-if="extraCoverages.length" class="space-y-3">
-                  <div>
-                    <h3 class="m-0 text-base font-semibold text-surface-900">
-                      Other source coverages
-                    </h3>
-                    <p class="m-0 mt-1 text-sm text-surface-700">
-                      Unclassified source rows are retained for review; they are not mapped to a
-                      catalogue coverage.
-                    </p>
-                  </div>
-                  <DataTable :value="extraCoverages" data-key="code" size="small" class="text-sm">
-                    <Column field="label" header="Source coverage" style="min-width: 180px" />
-                    <Column field="code" header="Source code" style="min-width: 160px" />
-                    <Column header="Selection" style="min-width: 190px">
-                      <template #body="{ data: row }">
-                        <Select
-                          :model-value="row.status"
-                          :options="coverageStatuses"
-                          option-label="label"
-                          option-value="value"
-                          :aria-label="`${row.label} selection`"
-                          class="w-full"
-                          @update:model-value="updateCoverageStatus(row.code, $event)"
-                        />
-                      </template>
-                    </Column>
-                  </DataTable>
-                </section>
-              </template>
-              <Message v-else severity="error" :closable="false">
-                Coverage definitions could not be loaded, so this quote cannot be saved safely.
-              </Message>
-            </section>
-          </TabPanel>
           <slot name="extra-panels" />
         </TabPanels>
       </Tabs>
@@ -1744,6 +1729,70 @@ async function save(action: "draft" | "issue" = "draft") {
   border-bottom: 0;
 }
 
+.home-property-field-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: var(--p-text-color);
+}
+
+.home-coverage-controls {
+  display: grid;
+  flex: 0 1 58%;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.home-coverage-required {
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.home-endorsement-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+
+.home-endorsement-row:last-child {
+  border-bottom: 0;
+}
+
+.home-endorsement-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.home-endorsement-heading > .home-property-field-label {
+  flex: 1;
+}
+
+.home-endorsement-heading > :deep(.p-select) {
+  flex: 0 1 58%;
+  min-width: 0;
+}
+
+.home-endorsement-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem;
+}
+
+.home-property-wide-section {
+  width: 100%;
+}
+
+.home-property-wide-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .home-mortgage-label {
   flex: 1;
   min-width: 0;
@@ -1765,6 +1814,10 @@ async function save(action: "draft" | "issue" = "draft") {
 @media (min-width: 1280px) {
   .home-property-edit-columns {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .home-property-wide-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

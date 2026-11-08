@@ -535,24 +535,19 @@ it("renders catalogue-driven property and coverage definitions and saves an inco
   expect(wrapper.text()).toContain("Distance to Fire Hall (km)");
   expect(wrapper.text()).toContain("Other Property Information");
   expect(wrapper.find(".home-property-edit-columns").exists()).toBe(true);
-  expect(
-    wrapper.find('[aria-label="Risk Address"] .home-property-field-list').exists(),
-  ).toBe(true);
+  expect(wrapper.find('[aria-label="Risk Address"] .home-property-field-list').exists()).toBe(true);
   expect(
     wrapper.find('[aria-label="Base Home Information"] .home-property-field-list').exists(),
   ).toBe(true);
   expect(
     wrapper.find('[aria-label="Other Property Information"] .home-property-field-list').exists(),
   ).toBe(true);
-  expect(wrapper.findAll(".home-property-field-row")).toHaveLength(14);
   expect(wrapper.text()).toContain("Year built");
   expect(wrapper.text()).toContain("Occupied Since");
   expect(wrapper.text()).toContain("Basement Area (sq. ft.)");
   expect(wrapper.text()).toContain("Distance to Hydrant (m)");
-  await wrapper
-    .findAllComponents(Tab)
-    .find((item) => item.props("value") === "coverages")!
-    .trigger("click");
+  expect(wrapper.find('[aria-label="Coverages"]').exists()).toBe(true);
+  expect(wrapper.find('[aria-label="Endorsements"]').exists()).toBe(true);
   expect(wrapper.text()).toContain("Always included");
   expect(wrapper.text()).not.toContain("All Risk Contents");
   const baseDeductible = wrapper
@@ -755,7 +750,7 @@ it("waits for a policy type before adding required rows after an ambiguous impor
   await choosePolicyType("tenant");
   await wrapper
     .findAllComponents(Tab)
-    .find((item) => item.props("value") === "coverages")!
+    .find((item) => item.props("value") === "property")!
     .trigger("click");
   expect(wrapper.text()).toContain("Always included");
   expect(wrapper.text()).not.toContain("Other source coverages");
