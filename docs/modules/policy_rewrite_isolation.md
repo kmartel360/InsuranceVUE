@@ -99,6 +99,21 @@ and estimated agent commission uses the quote's stored commission basis.
 
 ## Impact log
 
+### Shared Policy Information panel for Home
+
+- **Change:** `RewriteHomeQuoteForm.vue` now renders `RewritePolicyInformationPanel.vue`
+  (the same panel Auto uses) with the agreement selector, statement month and notes
+  in the same layout. The panel gained `hideRiskAddress`; Home sets it because the
+  risk location belongs to the Property tab, and the Home payload always sends
+  `risk_same_as_mailing: true` with every `risk_*` field null.
+- **Data:** forward migration `rewrite_snapshot_contract_key_001` renames the
+  legacy `auto_contract` snapshot key to `contract_data` in revisions, changes,
+  cancellations and quote renewal-source snapshots, so saved Auto snapshots show
+  their Drivers and Vehicles tabs again.
+- **Evidence:** type-check passes; the full frontend suite passes 510 tests,
+  including the Auto quote form tests after their stale `autoOptions` mock was
+  corrected to `quoteOptions`.
+
 ### Complete rewrite detail transaction history
 
 - **Change:** policy detail now combines opening NBS/RWL, PCH/PCH_REV and lifecycle

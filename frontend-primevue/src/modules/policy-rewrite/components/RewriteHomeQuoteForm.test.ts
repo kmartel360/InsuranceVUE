@@ -6,10 +6,7 @@ import Select from "primevue/select";
 import Tab from "primevue/tab";
 import TabPanel from "primevue/tabpanel";
 import type { Account, AccountMember } from "@/services/accountsApi";
-import type {
-  PolicyRewriteQuote,
-  PolicyRewriteQuoteInput,
-} from "@/services/policyRewriteApi";
+import type { PolicyRewriteQuote, PolicyRewriteQuoteInput } from "@/services/policyRewriteApi";
 import type {
   RewriteHomeContract,
   RewriteHomeCoverageCatalogue,
@@ -167,39 +164,97 @@ function catalogue(policyType?: RewriteHomePolicyType): RewriteHomeCoverageCatal
           },
         ]
       : [],
-    coverages: policyType === "homeowner"
-      ? [
-          { source_code: "dwelling", label: "Dwelling", kind: "limit", required: true },
-          { source_code: "detached_structures", label: "Detached Private Structures", kind: "limit", required: true },
-          { source_code: "contents", label: "Contents", kind: "limit", required: true },
-          { source_code: "additional_living", label: "Additional Living Expenses", kind: "limit", required: true },
-          {
-            source_code: "liability",
-            label: "Personal Liability",
-            kind: "limit",
-            required: true,
-            limit_presets: [1000000, 2000000, 3000000, 4000000, 5000000],
-          },
-        ]
-      : policyType === "condo"
+    coverages:
+      policyType === "homeowner"
         ? [
+            { source_code: "dwelling", label: "Dwelling", kind: "limit", required: true },
+            {
+              source_code: "detached_structures",
+              label: "Detached Private Structures",
+              kind: "limit",
+              required: true,
+            },
             { source_code: "contents", label: "Contents", kind: "limit", required: true },
-            { source_code: "additional_living", label: "Additional Living Expenses", kind: "limit", required: true },
-            { source_code: "liability", label: "Personal Liability", kind: "limit", required: true },
-            { source_code: "improvements", label: "Improvements & Betterments", kind: "limit", required: true },
-            { source_code: "loss_assessment", label: "Loss Assessment", kind: "limit", required: true },
-            { source_code: "contingent_liability", label: "Contingent Liability", kind: "limit", required: true },
-            { source_code: "unit_owners_protection", label: "Unit Owner's Protection", kind: "boolean", required: true },
+            {
+              source_code: "additional_living",
+              label: "Additional Living Expenses",
+              kind: "limit",
+              required: true,
+            },
+            {
+              source_code: "liability",
+              label: "Personal Liability",
+              kind: "limit",
+              required: true,
+              limit_presets: [1000000, 2000000, 3000000, 4000000, 5000000],
+            },
           ]
-        : policyType === "tenant"
+        : policyType === "condo"
           ? [
               { source_code: "contents", label: "Contents", kind: "limit", required: true },
-              { source_code: "additional_living", label: "Additional Living Expenses", kind: "limit", required: true },
-              { source_code: "liability", label: "Personal Liability", kind: "limit", required: true },
+              {
+                source_code: "additional_living",
+                label: "Additional Living Expenses",
+                kind: "limit",
+                required: true,
+              },
+              {
+                source_code: "liability",
+                label: "Personal Liability",
+                kind: "limit",
+                required: true,
+              },
+              {
+                source_code: "improvements",
+                label: "Improvements & Betterments",
+                kind: "limit",
+                required: true,
+              },
+              {
+                source_code: "loss_assessment",
+                label: "Loss Assessment",
+                kind: "limit",
+                required: true,
+              },
+              {
+                source_code: "contingent_liability",
+                label: "Contingent Liability",
+                kind: "limit",
+                required: true,
+              },
+              {
+                source_code: "unit_owners_protection",
+                label: "Unit Owner's Protection",
+                kind: "boolean",
+                required: true,
+              },
             ]
-          : [],
+          : policyType === "tenant"
+            ? [
+                { source_code: "contents", label: "Contents", kind: "limit", required: true },
+                {
+                  source_code: "additional_living",
+                  label: "Additional Living Expenses",
+                  kind: "limit",
+                  required: true,
+                },
+                {
+                  source_code: "liability",
+                  label: "Personal Liability",
+                  kind: "limit",
+                  required: true,
+                },
+              ]
+            : [],
     endorsements: policyType
-      ? [{ code: "sewer_backup", source_code: "sewer_backup", label: "Sewer backup", value_fields: ["limit", "deductible"] }]
+      ? [
+          {
+            code: "sewer_backup",
+            source_code: "sewer_backup",
+            label: "Sewer backup",
+            value_fields: ["limit", "deductible"],
+          },
+        ]
       : [],
   };
 }
@@ -375,9 +430,7 @@ async function choosePolicyType(policyType: RewriteHomePolicyType) {
 }
 
 async function click(label: string) {
-  const button = wrapper
-    .findAllComponents(Button)
-    .find((item) => item.props("label") === label)!;
+  const button = wrapper.findAllComponents(Button).find((item) => item.props("label") === label)!;
   button.vm.$emit("click");
   await flushPromises();
 }
@@ -488,6 +541,30 @@ it("keeps PDF extraction in a preview until explicitly applied and never saves i
       ]),
     },
   });
+});
+
+it("waits for a policy type before adding required rows after an ambiguous import", async () => {
+  mocks.parseQuote.mockResolvedValue({
+    ...homePreview(),
+    policy_type: null,
+    coverages: [],
+  });
+  await open();
+  const input = wrapper.find('input[type="file"]');
+  const file = new File(["quote"], "home-quote.pdf", { type: "application/pdf" });
+  Object.defineProperty(input.element, "files", { configurable: true, value: [file] });
+  await input.trigger("change");
+  await flushPromises();
+  await click("Apply extracted details");
+
+  expect(wrapper.text()).not.toContain("Required coverages not found in the PDF");
+  await choosePolicyType("tenant");
+  await wrapper
+    .findAllComponents(Tab)
+    .find((item) => item.props("value") === "coverages")!
+    .trigger("click");
+  expect(wrapper.text()).toContain("Always included");
+  expect(wrapper.text()).not.toContain("Other source coverages");
 });
 
 it("loads saved Home contract values and updates the same quote with its version", async () => {

@@ -23,8 +23,7 @@ const OPTIONAL_ENDORSEMENTS_WITH_DEDUCTIBLES = new Set([
 ]);
 const propertyRows = computed(() =>
   Object.entries(props.contract.property).filter(
-    (entry): entry is [string, string | number | boolean] =>
-      entry[1] !== null && entry[1] !== "",
+    (entry): entry is [string, string | number | boolean] => entry[1] !== null && entry[1] !== "",
   ),
 );
 
@@ -80,11 +79,7 @@ const selectionSeverity = (status: string) =>
         v-if="propertyRows.length"
         class="m-0 grid grid-cols-1 gap-x-6 gap-y-3 rounded-md border border-surface-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-3"
       >
-        <div
-          v-for="[key, value] in propertyRows"
-          :key="key"
-          class="min-w-0"
-        >
+        <div v-for="[key, value] in propertyRows" :key="key" class="min-w-0">
           <dt class="text-sm text-surface-500">{{ fieldLabel(key) }}</dt>
           <dd class="m-0 break-words text-sm text-surface-900">
             {{ propertyValue(key, value) }}

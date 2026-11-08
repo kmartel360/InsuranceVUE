@@ -183,7 +183,7 @@
           </div>
 
           <!-- Risk Address -->
-          <div class="flex flex-col gap-2 pt-2 border-t border-surface-100">
+          <div v-if="!hideRiskAddress" class="flex flex-col gap-2 pt-2 border-t border-surface-100">
             <div class="flex items-center gap-2">
               <Checkbox
                 v-model="form.risk_same_as_mailing"
@@ -267,8 +267,9 @@ const props = withDefaults(
     saveLoading?: boolean;
     lockedIdentity?: boolean;
     renewalIdentity?: boolean;
+    hideRiskAddress?: boolean;
   }>(),
-  { readonly: false },
+  { readonly: false, hideRiskAddress: false },
 );
 
 const emit = defineEmits<{

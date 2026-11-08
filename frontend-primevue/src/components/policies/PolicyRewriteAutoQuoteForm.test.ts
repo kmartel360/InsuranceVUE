@@ -42,7 +42,7 @@ vi.mock("@/modules/policy-rewrite/services/autoCoverageCatalogueApi", () => ({
 vi.mock("@/services/policyRewriteApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/policyRewriteApi")>()),
   policyRewriteApi: {
-    autoOptions: mocks.options,
+    quoteOptions: mocks.options,
     createAutoQuote: mocks.create,
     updateAutoQuote: mocks.update,
     parseAutoQuotePdf: mocks.parsePdf,

@@ -3,11 +3,9 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import Button from "primevue/button";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
-import DatePicker from "primevue/datepicker";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
-import MultiSelect from "primevue/multiselect";
 import Select from "primevue/select";
 import Tabs from "primevue/tabs";
 import Tab from "primevue/tab";
@@ -21,8 +19,11 @@ import {
   type PolicyRewriteAgreementOption,
   type PolicyRewriteQuote,
   type PolicyRewriteQuoteInput,
+  type RewritePolicyInformation,
+  type RewritePolicyInformationDraft,
   defaultRewritePolicyInformation,
 } from "@/services/policyRewriteApi";
+import PolicyInformationPanel from "./RewritePolicyInformationPanel.vue";
 import {
   homeReferenceApi,
   type RewriteHomeCatalogueItem,
@@ -157,7 +158,8 @@ function initialForm(quote?: PolicyRewriteQuote<RewriteHomeContract> | null): Ho
       savedProperty?.base_deductible ??
       savedProperty?.all_peril_deductible ??
       savedProperty?.contents_deductible ??
-      contract?.coverages.find((coverage) => coverage.code === "all_peril_deductible")?.deductible ??
+      contract?.coverages.find((coverage) => coverage.code === "all_peril_deductible")
+        ?.deductible ??
       null,
   };
   return {
@@ -174,10 +176,7 @@ function initialForm(quote?: PolicyRewriteQuote<RewriteHomeContract> | null): Ho
       .filter((coverage) => coverage.code !== "all_peril_deductible")
       .map((coverage) => ({
         ...coverage,
-        code:
-          coverage.code === "all_risk_contents"
-            ? "other:all_risk_contents"
-            : coverage.code,
+        code: coverage.code === "all_risk_contents" ? "other:all_risk_contents" : coverage.code,
         source_pages: [...coverage.source_pages],
       })),
   };
@@ -189,6 +188,11 @@ const catalogue = ref<Awaited<ReturnType<typeof homeReferenceApi.getCoverageCata
 );
 const agreements = ref<PolicyRewriteAgreementOption[]>([]);
 const agreementId = ref<number | null>(props.quote?.commission_agreement_id ?? null);
+const information = ref<RewritePolicyInformation>({
+  ...defaultRewritePolicyInformation(),
+  ...props.quote?.policy_information,
+});
+const companyId = ref<number | null>(props.quote?.insurance_company_id ?? null);
 const loadingCatalogue = ref(false);
 const loadingOptions = ref(false);
 const importing = ref(false);
@@ -211,30 +215,76 @@ let optionsRequest = 0;
 const selectedAgreement = computed(
   () => agreements.value.find((agreement) => agreement.id === agreementId.value) ?? null,
 );
-const eligibleAgreements = computed(() => agreements.value.filter((agreement) => agreement.eligible));
-const agreementOptions = computed(() =>
-  agreements.value.map((agreement) => ({
-    label: [
-      agreement.insurance_company_name,
-      agreement.line_of_business_name,
-      agreement.label,
-      `${(agreement.commission_rate * 100).toFixed(2)}%`,
-      agreement.eligible ? "" : "(not eligible)",
-    ]
-      .filter(Boolean)
-      .join(" · "),
-    value: agreement.id,
-    disabled: !agreement.eligible,
-  })),
+const eligibleAgreements = computed(() =>
+  agreements.value.filter((agreement) => agreement.eligible),
 );
-const memberOptions = computed(() =>
-  props.members.map((member) => ({
-    label:
-      member.company_name ||
-      [member.first_name, member.last_name].filter(Boolean).join(" ") ||
-      `Member ${member.id}`,
-    value: member.id,
-  })),
+const policyInformationDraft = computed<RewritePolicyInformationDraft>({
+  get: () => ({
+    ...information.value,
+    policy_number: form.policyNumber,
+    insurance_company_id: companyId.value,
+    start_date: dateToIso(form.startDate),
+    expiry_date: dateToIso(form.expiryDate),
+    premium: form.premium,
+    named_insured_ids: [...form.namedInsuredIds],
+  }),
+  set: (value) => {
+    const {
+      policy_number,
+      insurance_company_id,
+      start_date,
+      expiry_date,
+      premium,
+      named_insured_ids,
+      ...addresses
+    } = value;
+    form.policyNumber = policy_number;
+    form.startDate = start_date ? isoToDate(start_date) : new Date(NaN);
+    form.expiryDate = expiry_date ? isoToDate(expiry_date) : new Date(NaN);
+    form.premium = premium;
+    form.namedInsuredIds = [...named_insured_ids];
+    information.value = addresses;
+    if (companyId.value !== insurance_company_id) {
+      companyId.value = insurance_company_id;
+      agreementId.value = null;
+      const choices = eligibleAgreements.value.filter(
+        (item) => item.insurance_company_id === insurance_company_id,
+      );
+      if (choices.length === 1) agreementId.value = choices[0].id;
+    }
+  },
+});
+const companyChoices = computed(() => {
+  const choices = new Map(
+    agreements.value.map((item) => [
+      item.insurance_company_id,
+      { id: item.insurance_company_id, name: item.insurance_company_name ?? "Unnamed insurer" },
+    ]),
+  );
+  if (props.quote && !choices.has(props.quote.insurance_company_id)) {
+    choices.set(props.quote.insurance_company_id, {
+      id: props.quote.insurance_company_id,
+      name: props.quote.insurance_company_name ?? "Previously selected insurer",
+    });
+  }
+  return [...choices.values()];
+});
+const agreementOptions = computed(() =>
+  agreements.value
+    .filter((agreement) => !companyId.value || agreement.insurance_company_id === companyId.value)
+    .map((agreement) => ({
+      label: [
+        agreement.insurance_company_name,
+        agreement.line_of_business_name,
+        agreement.label,
+        `${(agreement.commission_rate * 100).toFixed(2)}%`,
+        agreement.eligible ? "" : "(not eligible)",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      value: agreement.id,
+      disabled: !agreement.eligible,
+    })),
 );
 const propertyFields = computed(
   () => catalogue.value?.property_fields.filter((field) => field.key) ?? [],
@@ -373,6 +423,9 @@ watch(
   },
 );
 watch(busy, (value) => emit("busy", value));
+watch(agreementId, () => {
+  if (selectedAgreement.value) companyId.value = selectedAgreement.value.insurance_company_id;
+});
 onMounted(() => {
   void loadCatalogue(form.policyType);
   if (!props.changeDraft) void loadOptions();
@@ -447,7 +500,10 @@ function deductibleOptions(row: HomeCoverageDraft) {
   const base = numberFieldValue("base_deductible");
   const options: Array<{ label: string; value: number | null }> = [
     {
-      label: base == null ? "Use base deductible (not recorded)" : `Use base deductible (${formatCurrency(base)})`,
+      label:
+        base == null
+          ? "Use base deductible (not recorded)"
+          : `Use base deductible (${formatCurrency(base)})`,
       value: null,
     },
     ...deductibleValues.map((value) => ({ label: formatCurrency(value), value })),
@@ -533,17 +589,19 @@ async function applyImport() {
   const importedCodes = new Set(preview.coverages.map((row) => row.code));
   form.property = { ...form.property, ...preview.property };
   form.coverages = preview.coverages.map((row) => parseImportedCoverage(row, allowedCodes));
-  addCatalogueRows(catalogue.value);
+  if (policyType) addCatalogueRows(catalogue.value);
   if (preview.term.effective_date) form.startDate = isoToDate(preview.term.effective_date);
   if (preview.term.expiry_date) form.expiryDate = isoToDate(preview.term.expiry_date);
   if (preview.premium.annual != null) form.premium = preview.premium.annual;
-  const missingRequired = catalogue.value.coverages
-    .filter((item) => item.required)
-    .filter((item) => {
-      const code = coverageCode(item);
-      return !!code && !importedCodes.has(code);
-    })
-    .map((item) => item.label);
+  const missingRequired = policyType
+    ? catalogue.value.coverages
+        .filter((item) => item.required)
+        .filter((item) => {
+          const code = coverageCode(item);
+          return !!code && !importedCodes.has(code);
+        })
+        .map((item) => item.label)
+    : [];
   importWarnings.value = [
     ...preview.warnings,
     ...(missingRequired.length
@@ -592,7 +650,8 @@ function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
       policy_type: form.policyType,
       property: {
         ...form.property,
-        liability_limit: form.coverages.find((coverage) => coverage.code === "liability")?.limit_amount ?? null,
+        liability_limit:
+          form.coverages.find((coverage) => coverage.code === "liability")?.limit_amount ?? null,
         contents_deductible: null,
         all_peril_deductible: null,
         all_risk_contents: null,
@@ -606,15 +665,24 @@ function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
           source_pages: [...coverage.source_pages],
         })),
     },
-    policy_information: source?.policy_information ?? defaultRewritePolicyInformation(),
+    // Home risk location lives on the Property tab, not in policy information.
+    policy_information: {
+      ...information.value,
+      risk_same_as_mailing: true,
+      risk_address1: null,
+      risk_address2: null,
+      risk_city: null,
+      risk_province: null,
+      risk_postal_code: null,
+    },
     policy_number: props.changeDraft
-      ? source?.policy_number ?? null
+      ? (source?.policy_number ?? null)
       : form.policyNumber.trim() || null,
-    premium: props.changeDraft ? source?.premium ?? null : form.premium,
+    premium: props.changeDraft ? (source?.premium ?? null) : form.premium,
     statement_month: props.changeDraft
-      ? source?.statement_month ?? null
+      ? (source?.statement_month ?? null)
       : form.statementMonth || null,
-    notes: props.changeDraft ? source?.notes ?? null : form.notes.trim() || null,
+    notes: props.changeDraft ? (source?.notes ?? null) : form.notes.trim() || null,
   };
 }
 
@@ -625,7 +693,11 @@ async function save(action: "draft" | "issue" = "draft") {
   formError.value = "";
   const startDate = dateToIso(form.startDate);
   const expiryDate = dateToIso(form.expiryDate);
-  if (!startDate || !expiryDate || new Date(`${expiryDate}T00:00:00`) <= new Date(`${startDate}T00:00:00`)) {
+  if (
+    !startDate ||
+    !expiryDate ||
+    new Date(`${expiryDate}T00:00:00`) <= new Date(`${startDate}T00:00:00`)
+  ) {
     formError.value = "Expiry date must be after the effective date.";
     activeTab.value = "policy-information";
     return;
@@ -634,7 +706,8 @@ async function save(action: "draft" | "issue" = "draft") {
   try {
     quotePayload = payload();
   } catch (cause: unknown) {
-    formError.value = cause instanceof Error ? cause.message : "Complete the required quote details.";
+    formError.value =
+      cause instanceof Error ? cause.message : "Complete the required quote details.";
     return;
   }
   saving.value = true;
@@ -705,13 +778,7 @@ async function save(action: "draft" | "issue" = "draft") {
           @click="emit('cancel')"
         />
         <Button
-          :label="
-            changeDraft
-              ? 'Save change draft'
-              : quote
-                ? 'Save changes'
-                : 'Save as Quote'
-          "
+          :label="changeDraft ? 'Save change draft' : quote ? 'Save changes' : 'Save as Quote'"
           icon="pi pi-check"
           size="small"
           :loading="saving && saveAction === 'draft'"
@@ -785,14 +852,12 @@ async function save(action: "draft" | "issue" = "draft") {
         <h3 class="m-0 text-sm font-semibold text-surface-900">PDF import preview</h3>
         <p class="m-0 mt-1 text-sm text-surface-700">
           {{ importPreview.carrier || "Carrier not identified" }}
-          <span v-if="importPreview.policy_type">
-            · {{ importPolicyTypeLabel }}
-          </span>
+          <span v-if="importPreview.policy_type"> · {{ importPolicyTypeLabel }} </span>
           · {{ importPreview.coverages.length }} coverage item(s)
         </p>
         <p class="m-0 mt-2 text-sm text-surface-700">
-          Applying replaces the draft's property, coverage, term, and annual premium values. It
-          does not save the quote or select an insurer agreement.
+          Applying replaces the draft's property, coverage, term, and annual premium values. It does
+          not save the quote or select an insurer agreement.
         </p>
       </div>
       <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-surface-700">
@@ -834,142 +899,73 @@ async function save(action: "draft" | "issue" = "draft") {
         </TabList>
         <TabPanels>
           <TabPanel value="policy-information" class="pt-4">
-            <section class="grid grid-cols-1 gap-6 bg-surface-50 p-4 xl:grid-cols-2">
-              <div class="space-y-4">
-                <h3 class="m-0 text-base font-semibold text-surface-900">Policy Details</h3>
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-policy-number">
-                      Policy number
-                    </label>
-                    <InputText
-                      id="home-policy-number"
-                      v-model="form.policyNumber"
-                      class="w-full"
-                      :disabled="!!changeDraft"
-                    />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-policy-premium">
-                      Annual premium
-                    </label>
-                    <InputNumber
-                      v-model="form.premium"
-                      input-id="home-policy-premium"
-                      mode="currency"
-                      currency="CAD"
-                      locale="en-CA"
-                      :min="0"
-                      :min-fraction-digits="2"
-                      class="w-full"
-                      :disabled="!!changeDraft"
-                    />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-start-date">
-                      Effective date
-                    </label>
-                    <DatePicker
-                      v-model="form.startDate"
-                      input-id="home-start-date"
-                      date-format="yy-mm-dd"
-                      show-icon
-                      class="w-full"
-                      :disabled="!!changeDraft"
-                    />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-expiry-date">
-                      Expiry date
-                    </label>
-                    <DatePicker
-                      v-model="form.expiryDate"
-                      input-id="home-expiry-date"
-                      date-format="yy-mm-dd"
-                      show-icon
-                      class="w-full"
-                      :disabled="!!changeDraft"
-                    />
-                  </div>
-                  <div class="flex flex-col gap-1 sm:col-span-2">
-                    <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-named-insureds">
-                      Named insureds
-                    </label>
-                    <MultiSelect
-                      v-model="form.namedInsuredIds"
-                      input-id="home-named-insureds"
-                      :options="memberOptions"
-                      option-label="label"
-                      option-value="value"
-                      display="chip"
-                      filter
-                      placeholder="Select one or more account members"
-                      class="w-full"
-                    />
-                    <p class="m-0 text-sm text-surface-700">
-                      At least one named insured is required before review.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div v-if="!changeDraft" class="space-y-4">
-                <h3 class="m-0 text-base font-semibold text-surface-900">Insurer Agreement</h3>
+            <PolicyInformationPanel
+              v-model="policyInformationDraft"
+              :account="account"
+              :members="members"
+              :company-choices="companyChoices"
+              :locked-identity="!!changeDraft"
+              :renewal-identity="!!quote?.renewal_of_id"
+              hide-risk-address
+              @save-draft="save()"
+            >
+              <template #agreement>
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-agreement">
-                    Eligible Home agreement
-                  </label>
+                  <label
+                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                    >Insurer agreement</label
+                  >
                   <Select
                     v-model="agreementId"
-                    input-id="home-agreement"
                     :options="agreementOptions"
                     option-label="label"
                     option-value="value"
                     option-disabled="disabled"
                     placeholder="Select an eligible insurer agreement"
                     :loading="loadingOptions"
-                    filter
+                    :disabled="!!changeDraft || !!quote?.renewal_of_id"
                     class="w-full"
                   />
+                  <p v-if="optionError" class="text-sm text-red-700 m-0">{{ optionError }}</p>
+                  <Button
+                    v-if="optionError"
+                    label="Retry agreements"
+                    text
+                    size="small"
+                    :loading="loadingOptions"
+                    @click="loadOptions"
+                  />
                   <p
-                    v-if="selectedAgreement && !selectedAgreement.eligible"
-                    class="m-0 text-sm text-red-700"
+                    v-else-if="selectedAgreement && !selectedAgreement.eligible"
+                    class="text-sm text-red-700 m-0"
                   >
                     {{ selectedAgreement.eligibility_error || "This agreement is not eligible." }}
                   </p>
                   <p
                     v-else-if="!loadingOptions && !eligibleAgreements.length"
-                    class="m-0 text-sm text-amber-800"
+                    class="text-sm text-amber-700 m-0"
                   >
-                    No eligible Home agreement chain applies to this account and effective date.
-                  </p>
-                  <p v-else class="m-0 text-sm text-surface-700">
-                    Agreement choices are evaluated for this account and effective date.
+                    No eligible Home {{ quote?.renewal_of_id ? "RWL" : "NBS" }} agreement chain
+                    applies to this account and date.
                   </p>
                 </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-statement-month">
-                    Statement month
-                  </label>
-                  <InputText
-                    id="home-statement-month"
-                    v-model="form.statementMonth"
-                    type="month"
-                    class="w-full"
-                  />
-                  <p class="m-0 text-sm text-surface-700">
-                    Optional before issue. Without it, the opening financial transaction remains
-                    pending.
-                  </p>
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-notes">
-                    Notes
-                  </label>
-                  <Textarea id="home-notes" v-model="form.notes" rows="3" class="w-full" />
-                </div>
+              </template>
+              <div v-if="!changeDraft" class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                  >Statement month</label
+                >
+                <InputText v-model="form.statementMonth" type="month" class="w-full" />
+                <p class="text-sm text-surface-500 m-0">
+                  Optional before issue. Without it, the financial transaction remains pending.
+                </p>
               </div>
-            </section>
+              <div v-if="!changeDraft" class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                  >Notes</label
+                >
+                <Textarea v-model="form.notes" rows="3" class="w-full" />
+              </div>
+            </PolicyInformationPanel>
           </TabPanel>
 
           <TabPanel value="property" class="pt-4">
@@ -983,7 +979,10 @@ async function save(action: "draft" | "issue" = "draft") {
                   </p>
                 </div>
                 <div class="flex min-w-60 flex-col gap-1">
-                  <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-policy-type">
+                  <label
+                    class="text-xs font-semibold uppercase tracking-wider text-surface-500"
+                    for="home-policy-type"
+                  >
                     Home policy type
                   </label>
                   <Select
@@ -1002,7 +1001,12 @@ async function save(action: "draft" | "issue" = "draft") {
                 The risk address is captured from this quote. Current Account addresses are not
                 substituted into a saved contract snapshot.
               </Message>
-              <div v-if="loadingCatalogue" class="space-y-3" role="status" aria-label="Loading property fields">
+              <div
+                v-if="loadingCatalogue"
+                class="space-y-3"
+                role="status"
+                aria-label="Loading property fields"
+              >
                 <div class="h-10 animate-pulse rounded bg-surface-200" />
                 <div class="h-10 animate-pulse rounded bg-surface-200" />
               </div>
@@ -1023,7 +1027,12 @@ async function save(action: "draft" | "issue" = "draft") {
                   <Select
                     v-if="field.kind === 'enum'"
                     :model-value="fieldValue(field.key!)"
-                    :options="field.options?.map((option) => ({ label: fieldLabel(option), value: option })) ?? []"
+                    :options="
+                      field.options?.map((option) => ({
+                        label: fieldLabel(option),
+                        value: option,
+                      })) ?? []
+                    "
                     option-label="label"
                     option-value="value"
                     :input-id="`home-property-${field.key}`"
@@ -1073,7 +1082,10 @@ async function save(action: "draft" | "issue" = "draft") {
                 “Not determined” is different from “not offered.” Review the source quote and
                 confirm each selection; the rewrite does not calculate rates.
               </p>
-              <div v-if="!form.policyType" class="rounded-md border border-surface-200 bg-white p-4">
+              <div
+                v-if="!form.policyType"
+                class="rounded-md border border-surface-200 bg-white p-4"
+              >
                 <p class="m-0 text-sm text-surface-700">
                   Choose Homeowner, Condo, or Tenant on the Property tab to load applicable
                   coverages.
@@ -1089,11 +1101,7 @@ async function save(action: "draft" | "issue" = "draft") {
                     </p>
                   </div>
                   <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div
-                      v-for="field in policyFields"
-                      :key="field.key"
-                      class="flex flex-col gap-1"
-                    >
+                    <div v-for="field in policyFields" :key="field.key" class="flex flex-col gap-1">
                       <label
                         class="text-xs font-semibold uppercase tracking-wider text-surface-500"
                         :for="`home-policy-field-${field.key}`"
@@ -1118,11 +1126,22 @@ async function save(action: "draft" | "issue" = "draft") {
                   <div>
                     <h3 class="m-0 text-base font-semibold text-surface-900">Coverages</h3>
                     <p class="m-0 mt-1 text-sm text-surface-700">
-                      Only options applicable to {{ policyTypes.find((item) => item.value === form.policyType)?.label }} are shown.
+                      Only options applicable to
+                      {{ policyTypes.find((item) => item.value === form.policyType)?.label }} are
+                      shown.
                     </p>
                   </div>
-                  <DataTable :value="coverageItems" data-key="source_code" size="small" class="text-sm">
-                    <template #empty><span class="text-sm text-surface-700">No coverages for this policy type.</span></template>
+                  <DataTable
+                    :value="coverageItems"
+                    data-key="source_code"
+                    size="small"
+                    class="text-sm"
+                  >
+                    <template #empty
+                      ><span class="text-sm text-surface-700"
+                        >No coverages for this policy type.</span
+                      ></template
+                    >
                     <Column header="Coverage" style="min-width: 180px">
                       <template #body="{ data: item }">
                         <span class="font-semibold text-surface-900">{{ item.label }}</span>
@@ -1130,10 +1149,7 @@ async function save(action: "draft" | "issue" = "draft") {
                     </Column>
                     <Column header="Selection" style="min-width: 190px">
                       <template #body="{ data: item }">
-                        <span
-                          v-if="item.required"
-                          class="text-sm font-semibold text-emerald-700"
-                        >
+                        <span v-if="item.required" class="text-sm font-semibold text-emerald-700">
                           Always included
                         </span>
                         <Select
@@ -1144,7 +1160,9 @@ async function save(action: "draft" | "issue" = "draft") {
                           option-value="value"
                           :aria-label="`${item.label} selection`"
                           class="w-full"
-                          @update:model-value="updateCoverageStatus(coverageFor(item)!.code, $event)"
+                          @update:model-value="
+                            updateCoverageStatus(coverageFor(item)!.code, $event)
+                          "
                         />
                       </template>
                     </Column>
@@ -1164,7 +1182,13 @@ async function save(action: "draft" | "issue" = "draft") {
                           option-value="value"
                           :aria-label="`${item.label} limit`"
                           class="w-full"
-                          @update:model-value="updateCoverageValue(coverageFor(item)!.code, 'limit_amount', $event ?? null)"
+                          @update:model-value="
+                            updateCoverageValue(
+                              coverageFor(item)!.code,
+                              'limit_amount',
+                              $event ?? null,
+                            )
+                          "
                         />
                         <InputNumber
                           v-else-if="coverageFor(item) && item.kind === 'limit'"
@@ -1175,21 +1199,17 @@ async function save(action: "draft" | "issue" = "draft") {
                           :min="0"
                           :aria-label="`${item.label} limit`"
                           class="w-full"
-                          @update:model-value="updateCoverageValue(coverageFor(item)!.code, 'limit_amount', $event)"
+                          @update:model-value="
+                            updateCoverageValue(coverageFor(item)!.code, 'limit_amount', $event)
+                          "
                         />
                         <span
                           v-if="
-                            !coverageFor(item) ||
-                            (item.kind !== 'limit' && item.kind !== 'boolean')
+                            !coverageFor(item) || (item.kind !== 'limit' && item.kind !== 'boolean')
                           "
                           class="text-surface-300"
                           >—</span
                         >
-                      </template>
-                    </Column>
-                    <Column header="Deductible" style="min-width: 150px">
-                      <template #body="{ data: item }">
-                        <span class="text-surface-300">—</span>
                       </template>
                     </Column>
                   </DataTable>
@@ -1203,7 +1223,11 @@ async function save(action: "draft" | "issue" = "draft") {
                     </p>
                   </div>
                   <DataTable :value="endorsementItems" data-key="code" size="small" class="text-sm">
-                    <template #empty><span class="text-sm text-surface-700">No endorsements for this policy type.</span></template>
+                    <template #empty
+                      ><span class="text-sm text-surface-700"
+                        >No endorsements for this policy type.</span
+                      ></template
+                    >
                     <Column header="Endorsement" style="min-width: 180px">
                       <template #body="{ data: item }">
                         <span class="font-semibold text-surface-900">{{ item.label }}</span>
@@ -1219,7 +1243,9 @@ async function save(action: "draft" | "issue" = "draft") {
                           option-value="value"
                           :aria-label="`${item.label} selection`"
                           class="w-full"
-                          @update:model-value="updateCoverageStatus(coverageFor(item)!.code, $event)"
+                          @update:model-value="
+                            updateCoverageStatus(coverageFor(item)!.code, $event)
+                          "
                         />
                       </template>
                     </Column>
@@ -1234,7 +1260,9 @@ async function save(action: "draft" | "issue" = "draft") {
                           :min="0"
                           :aria-label="`${item.label} limit`"
                           class="w-full"
-                          @update:model-value="updateCoverageValue(coverageFor(item)!.code, 'limit_amount', $event)"
+                          @update:model-value="
+                            updateCoverageValue(coverageFor(item)!.code, 'limit_amount', $event)
+                          "
                         />
                         <span v-else class="text-surface-300">—</span>
                       </template>
@@ -1249,7 +1277,13 @@ async function save(action: "draft" | "issue" = "draft") {
                           option-value="value"
                           :aria-label="`${item.label} deductible`"
                           class="w-full"
-                          @update:model-value="updateCoverageValue(coverageFor(item)!.code, 'deductible', $event ?? null)"
+                          @update:model-value="
+                            updateCoverageValue(
+                              coverageFor(item)!.code,
+                              'deductible',
+                              $event ?? null,
+                            )
+                          "
                         />
                         <span v-else class="text-surface-300">—</span>
                       </template>
@@ -1259,7 +1293,9 @@ async function save(action: "draft" | "issue" = "draft") {
 
                 <section v-if="extraCoverages.length" class="space-y-3">
                   <div>
-                    <h3 class="m-0 text-base font-semibold text-surface-900">Other source coverages</h3>
+                    <h3 class="m-0 text-base font-semibold text-surface-900">
+                      Other source coverages
+                    </h3>
                     <p class="m-0 mt-1 text-sm text-surface-700">
                       Unclassified source rows are retained for review; they are not mapped to a
                       catalogue coverage.
