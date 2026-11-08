@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Button from "primevue/button";
 import AutoComplete from "primevue/autocomplete";
+import Checkbox from "primevue/checkbox";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
 import Tab from "primevue/tab";
@@ -566,6 +567,12 @@ it("renders catalogue-driven property and coverage definitions and saves an inco
   expect(liabilityLimit).toBeDefined();
   liabilityLimit!.vm.$emit("update:modelValue", 2000000);
   await flushPromises();
+  const sewerBackupToggle = wrapper
+    .findAllComponents(Checkbox)
+    .find((item) => item.props("inputId") === "home-endorsement-sewer_backup");
+  expect(sewerBackupToggle).toBeDefined();
+  sewerBackupToggle!.vm.$emit("update:modelValue", true);
+  await flushPromises();
   const endorsementDeductible = wrapper
     .findAllComponents(Select)
     .find((item) =>
@@ -607,7 +614,7 @@ it("renders catalogue-driven property and coverage definitions and saves an inco
               status: "included",
               limit_amount: 2000000,
             }),
-            expect.objectContaining({ code: "sewer_backup", status: "unknown", deductible: 2500 }),
+            expect.objectContaining({ code: "sewer_backup", status: "included", deductible: 2500 }),
           ],
         }),
       ],
@@ -685,6 +692,10 @@ it("keeps PDF extraction in a preview until explicitly applied and never saves i
 
   await click("Apply extracted details");
   expect(wrapper.text()).toContain("Required coverages not found in the PDF");
+  const sewerBackupToggle = wrapper
+    .findAllComponents(Checkbox)
+    .find((item) => item.props("inputId") === "home-endorsement-sewer_backup");
+  expect(sewerBackupToggle?.props("modelValue")).toBe(false);
   expect(
     wrapper
       .findAllComponents(Select)
@@ -725,11 +736,56 @@ it("keeps PDF extraction in a preview until explicitly applied and never saves i
             expect.objectContaining({ code: "other:carrier_special", source_pages: [2] }),
             expect.objectContaining({ code: "contents", status: "included" }),
             expect.objectContaining({ code: "liability", status: "included" }),
+            expect.objectContaining({ code: "sewer_backup", status: "unavailable" }),
           ]),
         }),
       ],
     },
   });
+});
+
+it("marks a parsed Home endorsement as taken when the parser finds it included", async () => {
+  mocks.parseQuote.mockResolvedValue({
+    ...homePreview(),
+    coverages: [
+      ...homePreview().coverages,
+      {
+        code: "sewer_backup",
+        label: "Sewer backup",
+        status: "included",
+        limit_amount: 25000,
+        deductible: 1000,
+        premium: null,
+        source_pages: [2],
+      },
+    ],
+  });
+  await open();
+  await choosePolicyType("homeowner");
+  const input = wrapper.find('input[type="file"]');
+  Object.defineProperty(input.element, "files", {
+    configurable: true,
+    value: [new File(["quote"], "home-quote.pdf", { type: "application/pdf" })],
+  });
+  await input.trigger("change");
+  await flushPromises();
+  await click("Apply extracted details");
+
+  const sewerBackupToggle = wrapper
+    .findAllComponents(Checkbox)
+    .find((item) => item.props("inputId") === "home-endorsement-sewer_backup");
+  expect(sewerBackupToggle?.props("modelValue")).toBe(true);
+
+  await click("Save as Quote");
+  const payload = mocks.create.mock.calls[0]?.[1] as PolicyRewriteQuoteInput<RewriteHomeContract>;
+  expect(payload.contract_data.locations[0]?.coverages).toContainEqual(
+    expect.objectContaining({
+      code: "sewer_backup",
+      status: "included",
+      limit_amount: 25000,
+      deductible: 1000,
+    }),
+  );
 });
 
 it("waits for a policy type before adding required rows after an ambiguous import", async () => {
@@ -886,7 +942,7 @@ it("loads saved Home contract values and updates the same quote with its version
             }),
             coverages: expect.arrayContaining([
               expect.objectContaining({ code: "other:all_risk_contents", status: "unknown" }),
-              expect.objectContaining({ code: "sewer_backup", status: "unknown" }),
+              expect.objectContaining({ code: "sewer_backup", status: "unavailable" }),
             ]),
           }),
         ],

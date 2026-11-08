@@ -32,16 +32,21 @@ it("lists generic rewrite quotes with an optional line filter", async () => {
   expect(mocks.get).toHaveBeenLastCalledWith("/accounts/123456/policy-rewrite/quotes", {
     params: { coverage_type: "home" },
   });
+
+  expect(await policyRewriteApi.listQuotes("123456", "template")).toEqual(quotes);
+  expect(mocks.get).toHaveBeenLastCalledWith("/accounts/123456/policy-rewrite/quotes", {
+    params: { coverage_type: "template" },
+  });
 });
 
-it("loads quote options for a selected registered line", async () => {
+it.each(["home", "template"] as const)("loads quote options for %s lines", async (coverageType) => {
   const options = { start_date: "2026-12-01", agreements: [], lines_of_business: [] };
   mocks.get.mockResolvedValue({ data: { success: true, data: options } });
 
-  expect(await policyRewriteApi.quoteOptions("123456", "2026-12-01", "home")).toEqual(options);
+  expect(await policyRewriteApi.quoteOptions("123456", "2026-12-01", coverageType)).toEqual(options);
   expect(mocks.get).toHaveBeenCalledExactlyOnceWith(
     "/accounts/123456/policy-rewrite/quote-options",
-    { params: { start_date: "2026-12-01", coverage_type: "home" } },
+    { params: { start_date: "2026-12-01", coverage_type: coverageType } },
   );
 });
 

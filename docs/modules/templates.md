@@ -93,7 +93,7 @@ Immutable audit record for every generation attempt (success or failure).
 | `policy_id` | `INTEGER` | YES | |
 | `generated_by` | `VARCHAR(128)` | YES | Email/username |
 | `generated_at` | `DATETIME` | NO | Indexed |
-| `field_values_snapshot` | `TEXT` | YES | JSON dump of the full resolved context at generation time |
+| `field_values_snapshot` | `TEXT` | YES | JSON of the mapped `database_fields` values only. Values typed into the generate dialog (`custom_fields`, e.g. banking details) are never stored; failed attempts store `NULL`. Existing rows were scrubbed by migration `scrub_generation_log_inputs_001`. |
 | `success` | `BOOLEAN` | NO | |
 | `error_message` | `TEXT` | YES | Populated on failure |
 
@@ -240,7 +240,7 @@ The catalog is loaded once from disk and cached in memory. To add/remove fields 
      → Rendered: docxtpl (Word) or pdftk + fdfgen (PDF AcroForm)
      → Output saved: docs/clientdocuments/{customer_code}/{general|policy_id}/{uuid}.pdf
      → Document record created (linked to client/policy, searchable)
-     → DocumentGenerationLog record written (success + field_values_snapshot)
+     → DocumentGenerationLog record written (success + database-field-only snapshot; typed-in values are never stored)
      → download_url returned to frontend
 ```
 

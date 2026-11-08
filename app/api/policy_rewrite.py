@@ -323,9 +323,18 @@ def get_policy_rewrite_quote_options(customer_code):
     except ValueError:
         return _error("A valid start_date in YYYY-MM-DD format is required.", 422)
 
-    lines = models.LineOfBusiness.query.filter_by(
-        coverage_type=coverage_type, is_active=True
-    ).order_by(models.LineOfBusiness.name).all()
+    lines_query = models.LineOfBusiness.query.filter_by(is_active=True)
+    if coverage_type == "template":
+        lines_query = lines_query.join(
+            models.CoverageTemplate,
+            models.LineOfBusiness.coverage_template_id == models.CoverageTemplate.id,
+        ).filter(models.CoverageTemplate.is_active.is_(True))
+    else:
+        lines_query = lines_query.filter_by(
+            coverage_type=coverage_type,
+            coverage_template_id=None,
+        )
+    lines = lines_query.order_by(models.LineOfBusiness.name).all()
     line_ids = [line.id for line in lines]
     lines_by_id = {line.id: line for line in lines}
     agreements = []
@@ -408,10 +417,18 @@ def list_policy_rewrite_auto_quotes(customer_code):
         return _error("Quote list validation failed.", 422, details=options[1])
     query = models.PolicyRewriteQuote.query.filter_by(client_customer_code=customer_code)
     if "coverage_type" in options:
-        query = query.join(
-            models.LineOfBusiness,
-            models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
-        ).filter(models.LineOfBusiness.coverage_type == options["coverage_type"])
+        if options["coverage_type"] == "template":
+            query = query.filter(
+                models.PolicyRewriteQuote.contract_data["template_version_id"].as_string().is_not(None)
+            )
+        else:
+            query = query.join(
+                models.LineOfBusiness,
+                models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
+            ).filter(
+                models.LineOfBusiness.coverage_type == options["coverage_type"],
+                models.LineOfBusiness.coverage_template_id.is_(None),
+            )
     quotes = query.order_by(
         models.PolicyRewriteQuote.updated_at.desc(), models.PolicyRewriteQuote.id.desc(),
     ).all()

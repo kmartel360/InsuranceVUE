@@ -126,9 +126,16 @@ and estimated agent commission uses the quote's stored commission basis.
 - **API:** quotes now include `contract_type` and `contract_warnings`;
   `GET /api/policy-rewrite/lines/<id>/template` and
   `GET /api/policy-rewrite/template-versions/<id>` serve live and frozen structures.
+- **Quote discovery:** `coverage_type=template` on quote options returns active
+  lines with active assigned templates; Auto/Home options and list filters omit
+  template-assigned lines, honoring template-adapter precedence. The
+  `coverage_type=template` quote-list filter uses the saved `template_version_id`,
+  so it finds template contracts independently of the line's display
+  `coverage_type`. Unfiltered account quote lists already include all contract
+  types.
 - **Evidence:** `tests/test_policy_rewrite_template_lines.py` (dispatch, pruning,
-  warnings, version de-duplication, endpoints, and quote → issue → change →
-  renewal).
+  warnings, version de-duplication, endpoints, quote options/listing, and quote
+  → issue → change → renewal).
 
 ### Shared Policy Information panel for Home
 

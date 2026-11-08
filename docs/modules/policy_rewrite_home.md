@@ -62,12 +62,16 @@ A specific deductible extracted for an endorsement takes precedence and is prese
 inherited value is not copied into the endorsement row, so a later base-deductible edit does
 not overwrite a source-specific endorsement deductible.
 
+Endorsements have a binary selection: checked means taken; unchecked means declined. When
+applying a PDF import, an endorsement is taken only when the parser explicitly identifies it as
+included. An endorsement missing from the parsed quote, or not identified as included, is
+recorded as declined.
+
 ## Optional endorsements
 
 The catalogue offers Sewer Backup, Overland Water, Ground Water, Above Ground Water Damage,
 Service Line, By-Laws, and Claims Forgiveness. Service Line and By-Laws apply to Homeowner
-and Condo; the other listed endorsements apply to all three policy types. Endorsements remain
-optional and are not assumed to be included.
+and Condo; the other listed endorsements apply to all three policy types.
 
 All Risk Contents is not a separate catalogue item because it duplicates Contents for this
 rewrite workflow. New PDF rows labelled All Risk Contents map to Contents. An older saved

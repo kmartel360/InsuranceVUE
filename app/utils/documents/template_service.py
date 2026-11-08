@@ -338,6 +338,27 @@ class TemplateService:
             raise ValueError(f"Failed to save template: {str(e)}")
     
     @staticmethod
+    def audit_snapshot(template: DocumentTemplate,
+                       context: Dict[str, Any],
+                       custom_values: Optional[Dict[str, Any]]) -> str:
+        """Return the generation-log snapshot: mapped database fields only.
+
+        Values typed into the generate dialog (e.g. banking details) are one-off
+        and must never be persisted, so custom fields are excluded.
+        """
+        mappings = template.field_mappings or {}
+        database_names = {
+            m.get('variable_name') for m in mappings.get('database_fields', []) or []
+        }
+        typed_names = {f.get('name') for f in mappings.get('custom_fields', []) or []}
+        typed_names.update((custom_values or {}).keys())
+        snapshot = {
+            key: value for key, value in context.items()
+            if key in database_names and key not in typed_names
+        }
+        return json.dumps(snapshot, default=str)
+
+    @staticmethod
     def build_context(template: DocumentTemplate, 
                      client_code: Optional[str],
                      policy_id: Optional[int],
@@ -828,7 +849,7 @@ class TemplateService:
                 policy_id=policy_id,
                 generated_by=generated_by,
                 generated_at=datetime.utcnow(),
-                field_values_snapshot=json.dumps(context, default=str),
+                field_values_snapshot=TemplateService.audit_snapshot(template, context, custom_values),
                 success=True
             )
             
@@ -847,7 +868,7 @@ class TemplateService:
                 policy_id=policy_id,
                 generated_by=generated_by,
                 generated_at=datetime.utcnow(),
-                field_values_snapshot=json.dumps(custom_values),
+                field_values_snapshot=None,
                 success=False,
                 error_message=str(e)
             )

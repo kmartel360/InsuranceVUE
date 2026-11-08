@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import Button from "primevue/button";
+import Checkbox from "primevue/checkbox";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
@@ -380,6 +381,9 @@ const policyFields = computed(
 );
 const coverageItems = computed(() => catalogue.value?.coverages ?? []);
 const endorsementItems = computed(() => catalogue.value?.endorsements ?? []);
+const endorsementCodes = computed(
+  () => new Set(endorsementItems.value.map(coverageCode).filter((code): code is string => !!code)),
+);
 const extraCoverages = computed(() =>
   activeLocation.value.coverages.filter((coverage) => coverage.code.startsWith("other:")),
 );
@@ -409,6 +413,9 @@ const propertyLimitByCoverage: Record<string, string> = {
 };
 
 function addCatalogueRows(result: NonNullable<typeof catalogue.value>) {
+  const endorsementCodes = new Set(
+    result.endorsements.map(coverageCode).filter((code): code is string => !!code),
+  );
   const allowedCodes = new Set(
     [...result.coverages, ...result.endorsements]
       .map(coverageCode)
@@ -427,6 +434,9 @@ function addCatalogueRows(result: NonNullable<typeof catalogue.value>) {
     const existing = byCode.get(code);
     if (existing) {
       if (required) existing.status = "included";
+      else if (endorsementCodes.has(code) && existing.status !== "included") {
+        existing.status = "unavailable";
+      }
       if (existing.limit_amount == null && propertyLimit != null) {
         existing.limit_amount = propertyLimit;
       }
@@ -435,7 +445,7 @@ function addCatalogueRows(result: NonNullable<typeof catalogue.value>) {
     const row: HomeCoverageDraft = {
       code,
       label: item.label,
-      status: required ? "included" : "unknown",
+      status: required ? "included" : endorsementCodes.has(code) ? "unavailable" : "unknown",
       limit_amount: propertyLimit,
       deductible: null,
       premium: null,
@@ -705,6 +715,11 @@ function updateCoverageStatus(code: string, value: string | null | undefined) {
   if (row) row.status = value;
 }
 
+function updateEndorsementStatus(code: string, taken: unknown) {
+  if (typeof taken !== "boolean") return;
+  updateCoverageStatus(code, taken ? "included" : "unavailable");
+}
+
 function locationIsEmpty(location: HomeLocationDraft) {
   if (location.mortgages.length) return false;
   if (Object.values(location.property).some((value) => value !== null && value !== "")) {
@@ -715,8 +730,13 @@ function locationIsEmpty(location: HomeLocationDraft) {
   const definitions = [...catalogue.value.coverages, ...catalogue.value.endorsements];
   return location.coverages.every((coverage) => {
     const definition = definitions.find((item) => coverageCode(item) === coverage.code);
+    const defaultStatus = definition?.required
+      ? "included"
+      : endorsementCodes.value.has(coverage.code)
+        ? "unavailable"
+        : "unknown";
     return (
-      coverage.status === (definition?.required ? "included" : "unknown") &&
+      coverage.status === defaultStatus &&
       coverage.limit_amount == null &&
       coverage.deductible == null &&
       coverage.premium == null &&
@@ -1548,32 +1568,39 @@ async function save(action: "draft" | "issue" = "draft") {
                           Endorsements
                         </h4>
                         <p class="mb-0 mt-1 text-xs text-surface-600">
-                          Record only options supported by the quoted documents.
+                          Check endorsements that are taken. Unchecked or unrecognized in the PDF
+                          means declined.
                         </p>
                       </div>
                       <div class="home-property-field-list">
                         <div
                           v-for="item in endorsementItems"
-                          :key="item.code"
+                          :key="coverageCode(item) ?? item.label"
                           class="home-endorsement-row"
                         >
                           <div class="home-endorsement-heading">
-                            <span class="home-property-field-label">{{ item.label }}</span>
-                            <Select
+                            <Checkbox
                               v-if="coverageFor(item)"
-                              :model-value="coverageFor(item)!.status"
-                              :options="coverageStatuses"
-                              option-label="label"
-                              option-value="value"
-                              :aria-label="`${item.label} selection`"
-                              fluid
+                              :input-id="`home-endorsement-${coverageFor(item)!.code}`"
+                              :model-value="coverageFor(item)!.status === 'included'"
+                              :aria-label="`Take ${item.label}`"
+                              binary
                               @update:model-value="
-                                updateCoverageStatus(coverageFor(item)!.code, $event)
+                                updateEndorsementStatus(coverageFor(item)!.code, $event)
                               "
                             />
+                            <label
+                              v-if="coverageFor(item)"
+                              class="home-endorsement-label"
+                              :for="`home-endorsement-${coverageFor(item)!.code}`"
+                            >
+                              {{ item.label }}
+                            </label>
                           </div>
                           <div
-                            v-if="coverageFor(item) && item.value_fields?.length"
+                            v-if="
+                              coverageFor(item)?.status === 'included' && item.value_fields?.length
+                            "
                             class="home-endorsement-values"
                           >
                             <InputNumber
@@ -1769,13 +1796,12 @@ async function save(action: "draft" | "issue" = "draft") {
   gap: 0.75rem;
 }
 
-.home-endorsement-heading > .home-property-field-label {
+.home-endorsement-label {
   flex: 1;
-}
-
-.home-endorsement-heading > :deep(.p-select) {
-  flex: 0 1 58%;
   min-width: 0;
+  font-size: 0.8rem;
+  color: var(--p-text-color);
+  cursor: pointer;
 }
 
 .home-endorsement-values {
