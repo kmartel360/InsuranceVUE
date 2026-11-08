@@ -6,6 +6,7 @@ import Column from "primevue/column";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
+import AutoComplete from "primevue/autocomplete";
 import Select from "primevue/select";
 import Tabs from "primevue/tabs";
 import Tab from "primevue/tab";
@@ -13,7 +14,9 @@ import TabList from "primevue/tablist";
 import TabPanel from "primevue/tabpanel";
 import TabPanels from "primevue/tabpanels";
 import Textarea from "primevue/textarea";
+import { useToast } from "primevue/usetoast";
 import type { Account, AccountMember } from "@/services/accountsApi";
+import { additionalInterestsApi, type AdditionalInterest } from "@/services/contactsApi";
 import {
   policyRewriteApi,
   type PolicyRewriteAgreementOption,
@@ -24,12 +27,14 @@ import {
   defaultRewritePolicyInformation,
 } from "@/services/policyRewriteApi";
 import PolicyInformationPanel from "./RewritePolicyInformationPanel.vue";
+import RewriteHomePropertyField from "./RewriteHomePropertyField.vue";
 import {
   homeReferenceApi,
   type RewriteHomeCatalogueItem,
   type RewriteHomeContract,
   type RewriteHomeCoverage,
   type RewriteHomeLocation,
+  type RewriteHomeMortgage,
   type RewriteHomePolicyType,
   type RewriteHomeProperty,
   type RewriteHomeQuotePreview,
@@ -43,6 +48,7 @@ interface HomeLocationDraft {
   policy_type: RewriteHomePolicyType | null;
   property: HomePropertyDraft;
   coverages: HomeCoverageDraft[];
+  mortgages: RewriteHomeMortgage[];
   allowedCoverageCodes?: string[];
 }
 interface HomeQuoteDraft {
@@ -177,6 +183,7 @@ function emptyLocation(): HomeLocationDraft {
     policy_type: null,
     property: emptyProperty(),
     coverages: [],
+    mortgages: [],
   };
 }
 
@@ -195,6 +202,7 @@ function locationFromContract(location: RewriteHomeLocation): HomeLocationDraft 
     location_id: location.location_id,
     policy_type: location.policy_type,
     property,
+    mortgages: (location.mortgages ?? []).map((mortgage) => ({ ...mortgage })),
     coverages: location.coverages
       .filter((coverage) => coverage.code !== "all_peril_deductible")
       .map((coverage) => ({
@@ -223,6 +231,8 @@ function initialForm(quote?: PolicyRewriteQuote<RewriteHomeContract> | null): Ho
 }
 
 const form = reactive<HomeQuoteDraft>(initialForm(props.quote));
+const toast = useToast();
+const mortgageSuggestions = ref<AdditionalInterest[]>([]);
 const activeLocation = computed(() =>
   form.locations.find((location) => location.location_id === form.activeLocationId)!,
 );
@@ -352,6 +362,21 @@ const agreementOptions = computed(() =>
 const propertyFields = computed(
   () => catalogue.value?.property_fields.filter((field) => field.key) ?? [],
 );
+const riskAddressKeys = ["risk_address", "risk_city", "risk_province", "risk_postal_code"];
+const baseHomeInformationKeys = [
+  "replacement_cost_guaranteed",
+  "occupancy_type",
+  "dwelling_occupied_since",
+  "family_count",
+  "metres_to_hydrant",
+  "kilometres_to_firehall",
+];
+const riskAddressFields = computed(() => fieldsInOrder(riskAddressKeys));
+const baseHomeInformationFields = computed(() => fieldsInOrder(baseHomeInformationKeys));
+const remainingPropertyFields = computed(() => {
+  const groupedKeys = new Set([...riskAddressKeys, ...baseHomeInformationKeys]);
+  return propertyFields.value.filter((field) => !groupedKeys.has(field.key ?? ""));
+});
 const policyFields = computed(
   () => catalogue.value?.policy_fields.filter((field) => field.key) ?? [],
 );
@@ -502,26 +527,99 @@ function numberFieldValue(key: string) {
   return typeof value === "number" ? value : null;
 }
 
-function booleanFieldValue(key: string) {
-  const value = activeLocation.value.property[key];
-  return typeof value === "boolean" ? value : null;
-}
-
-function textFieldValue(key: string) {
-  const value = activeLocation.value.property[key];
-  return typeof value === "string" ? value : "";
-}
-
 function setFieldValue(key: string, value: string | number | boolean | null) {
   activeLocation.value.property[key] = value;
 }
 
-function fieldLabel(value: string) {
-  return value
-    .split("_")
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+function propertyFieldLabel(field: RewriteHomeCatalogueItem) {
+  const labels: Record<string, string> = {
+    replacement_cost_guaranteed: "Guaranteed Replacement Cost",
+    occupancy_type: "Occupancy Type",
+    dwelling_occupied_since: "Occupied Since",
+    family_count: "Number of Families",
+  };
+  return labels[field.key ?? ""] ?? field.label;
+}
+
+function fieldsInOrder(keys: string[]) {
+  const fields = new Map(propertyFields.value.map((field) => [field.key, field]));
+  return keys.flatMap((key) => {
+    const field = fields.get(key);
+    return field ? [field] : [];
+  });
+}
+
+function mortgageHasDetails(mortgage: RewriteHomeMortgage) {
+  return [mortgage.name, mortgage.address, mortgage.city, mortgage.province, mortgage.postal_code]
+    .some((value) => value?.trim());
+}
+
+function addMortgage() {
+  activeLocation.value.mortgages.push({
+    name: "",
+    address: null,
+    city: null,
+    province: null,
+    postal_code: null,
+  });
+}
+
+function removeMortgage(index: number) {
+  activeLocation.value.mortgages.splice(index, 1);
+}
+
+async function searchMortgageCompanies(event: { query: string }) {
+  try {
+    const result = await additionalInterestsApi.list({ search: event.query, per_page: 20 });
+    mortgageSuggestions.value = result.data;
+  } catch (error: unknown) {
+    mortgageSuggestions.value = [];
+    const response = error as { response?: { data?: { message?: string } } };
+    toast.add({
+      severity: "error",
+      summary: "Could not load mortgage companies",
+      detail:
+        response.response?.data?.message ?? "Try the search again or enter the name manually.",
+      life: 5000,
+    });
+  }
+}
+
+function updateMortgageName(index: number, value: unknown) {
+  if (typeof value === "string") {
+    activeLocation.value.mortgages[index]!.name = value;
+  }
+}
+
+function selectMortgageCompany(index: number, interest: AdditionalInterest) {
+  const address = [interest.address1, interest.address2].filter(Boolean).join(", ");
+  activeLocation.value.mortgages[index] = {
+    name: interest.name,
+    address: address || null,
+    city: interest.city,
+    province: interest.province,
+    postal_code: interest.postal_code,
+  };
+}
+
+function mortgagePayload(location: HomeLocationDraft) {
+  const incomplete = location.mortgages.some(
+    (mortgage) => mortgageHasDetails(mortgage) && !mortgage.name.trim(),
+  );
+  if (incomplete) {
+    form.activeLocationId = location.location_id;
+    activeTab.value = "property";
+    throw new Error("Enter a mortgage company name for each mortgage with details.");
+  }
+  return location.mortgages
+    .filter((mortgage) => mortgage.name.trim())
+    .map((mortgage) => ({
+      name: mortgage.name.trim(),
+      address: mortgage.address?.trim() || null,
+      city: mortgage.city?.trim() || null,
+      province: mortgage.province?.trim() || null,
+      postal_code: mortgage.postal_code?.trim() || null,
+    }));
 }
 
 function coverageValue(row: HomeCoverageDraft, key: "limit_amount" | "deductible") {
@@ -605,6 +703,7 @@ function updateCoverageStatus(code: string, value: string | null | undefined) {
 }
 
 function locationIsEmpty(location: HomeLocationDraft) {
+  if (location.mortgages.length) return false;
   if (Object.values(location.property).some((value) => value !== null && value !== "")) {
     return false;
   }
@@ -788,6 +887,7 @@ function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
           all_peril_deductible: null,
           all_risk_contents: null,
         },
+        mortgages: mortgagePayload(location),
         coverages: location.coverages
         .filter(
           (coverage) =>
@@ -1211,68 +1311,151 @@ async function save(action: "draft" | "issue" = "draft") {
                 <div class="h-10 animate-pulse rounded bg-surface-200" />
                 <div class="h-10 animate-pulse rounded bg-surface-200" />
               </div>
-              <div v-else-if="catalogue" class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div
-                  v-for="field in propertyFields"
-                  :key="field.key"
-                  class="flex min-w-0 flex-col gap-1"
-                  :class="field.key === 'risk_address' ? 'md:col-span-2' : ''"
-                >
-                  <label
-                    class="text-xs font-semibold uppercase tracking-wider text-surface-500"
-                    :for="`home-property-${field.key}`"
-                  >
-                    {{ field.label }}<span v-if="field.required" aria-hidden="true"> *</span>
-                    <span v-if="field.required" class="sr-only"> required</span>
-                  </label>
-                  <Select
-                    v-if="field.kind === 'enum'"
-                    :model-value="fieldValue(field.key!)"
-                    :options="
-                      field.options?.map((option) => ({
-                        label: fieldLabel(option),
-                        value: option,
-                      })) ?? []
-                    "
-                    option-label="label"
-                    option-value="value"
-                    :input-id="`home-property-${field.key}`"
-                    placeholder="Select an option"
-                    class="w-full"
-                    @update:model-value="setFieldValue(field.key!, $event ?? null)"
-                  />
-                  <Select
-                    v-else-if="field.kind === 'boolean'"
-                    :model-value="booleanFieldValue(field.key!)"
-                    :options="booleanOptions"
-                    option-label="label"
-                    option-value="value"
-                    :input-id="`home-property-${field.key}`"
-                    class="w-full"
-                    @update:model-value="setFieldValue(field.key!, $event ?? null)"
-                  />
-                  <InputNumber
-                    v-else-if="
-                      field.kind === 'year' || field.kind === 'integer' || field.kind === 'decimal'
-                    "
-                    :model-value="numberFieldValue(field.key!)"
-                    :input-id="`home-property-${field.key}`"
-                    :use-grouping="false"
-                    :min="field.kind === 'year' ? 1600 : 0"
-                    :max="field.kind === 'year' ? 2100 : undefined"
-                    :max-fraction-digits="field.kind === 'decimal' ? 2 : 0"
-                    class="w-full"
-                    @update:model-value="setFieldValue(field.key!, $event ?? null)"
-                  />
-                  <InputText
-                    v-else
-                    :model-value="textFieldValue(field.key!)"
-                    :type="field.kind === 'date' ? 'date' : 'text'"
-                    :id="`home-property-${field.key}`"
-                    class="w-full"
-                    @update:model-value="setFieldValue(field.key!, $event ?? null)"
-                  />
+              <div v-else-if="catalogue" class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                <div class="flex min-w-0 flex-col gap-6">
+                  <section aria-label="Risk Address">
+                    <h4 class="m-0 mb-3 text-sm font-semibold text-surface-900">Risk Address</h4>
+                    <div class="grid grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-2">
+                      <div
+                        v-for="field in riskAddressFields"
+                        :key="field.key"
+                        :class="field.key === 'risk_address' ? 'md:col-span-2' : ''"
+                      >
+                        <RewriteHomePropertyField
+                          :field="field"
+                          :input-id="`home-property-${field.key}`"
+                          :label="propertyFieldLabel(field)"
+                          :model-value="fieldValue(field.key!)"
+                          :boolean-options="booleanOptions"
+                          @update:model-value="setFieldValue(field.key!, $event)"
+                        />
+                      </div>
+                    </div>
+                  </section>
+
+                  <section aria-label="Base Home Information">
+                    <h4 class="m-0 mb-3 text-sm font-semibold text-surface-900">
+                      Base Home Information
+                    </h4>
+                    <div class="grid grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-2">
+                      <div
+                        v-for="field in baseHomeInformationFields"
+                        :key="field.key"
+                      >
+                        <RewriteHomePropertyField
+                          :field="field"
+                          :input-id="`home-property-${field.key}`"
+                          :label="propertyFieldLabel(field)"
+                          :model-value="fieldValue(field.key!)"
+                          :boolean-options="booleanOptions"
+                          @update:model-value="setFieldValue(field.key!, $event)"
+                        />
+                      </div>
+                    </div>
+                  </section>
+
+                  <section aria-label="Mortgage companies">
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 class="m-0 text-sm font-semibold text-surface-900">
+                          Mortgage Companies
+                        </h4>
+                        <p class="m-0 mt-1 text-sm text-surface-700">
+                          Add each mortgage lender for this location.
+                        </p>
+                      </div>
+                      <Button
+                        label="Add mortgage"
+                        icon="pi pi-plus"
+                        severity="secondary"
+                        outlined
+                        size="small"
+                        @click="addMortgage"
+                      />
+                    </div>
+                    <div
+                      v-if="activeLocation.mortgages.length"
+                      class="divide-y divide-surface-100 overflow-hidden rounded-lg border border-surface-200"
+                    >
+                      <div
+                        v-for="(mortgage, index) in activeLocation.mortgages"
+                        :key="index"
+                        class="flex min-w-0 items-start gap-2 bg-surface-0 p-3"
+                      >
+                        <div class="flex min-w-0 flex-1 flex-col gap-1">
+                          <label
+                            class="text-xs font-semibold uppercase tracking-wider text-surface-500"
+                            :for="`home-mortgage-${index}`"
+                          >
+                            Mortgage company {{ index + 1 }}
+                          </label>
+                          <AutoComplete
+                            :model-value="mortgage.name"
+                            :suggestions="mortgageSuggestions"
+                            option-label="name"
+                            :input-id="`home-mortgage-${index}`"
+                            :aria-label="`Mortgage company ${index + 1}`"
+                            placeholder="Search or enter a lender"
+                            class="w-full"
+                            fluid
+                            force-selection
+                            @complete="searchMortgageCompanies"
+                            @item-select="selectMortgageCompany(index, $event.value)"
+                            @update:model-value="updateMortgageName(index, $event)"
+                          />
+                          <p
+                            v-if="mortgage.address || mortgage.city || mortgage.province || mortgage.postal_code"
+                            class="m-0 text-sm text-surface-700"
+                          >
+                            {{
+                              [
+                                mortgage.address,
+                                mortgage.city,
+                                mortgage.province,
+                                mortgage.postal_code,
+                              ]
+                                .filter(Boolean)
+                                .join(", ")
+                            }}
+                          </p>
+                        </div>
+                        <Button
+                          icon="pi pi-times"
+                          text
+                          rounded
+                          severity="danger"
+                          size="small"
+                          :aria-label="`Remove mortgage company ${index + 1}`"
+                          @click="removeMortgage(index)"
+                        />
+                      </div>
+                    </div>
+                    <p v-else class="m-0 text-sm text-surface-700">
+                      No mortgage companies recorded for this location.
+                    </p>
+                  </section>
                 </div>
+
+                <section aria-label="Other Property Information" class="min-w-0">
+                  <h4 class="m-0 mb-3 text-sm font-semibold text-surface-900">
+                    Other Property Information
+                  </h4>
+                  <div class="grid grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-2">
+                    <div
+                      v-for="field in remainingPropertyFields"
+                      :key="field.key"
+                    >
+                      <RewriteHomePropertyField
+                        :field="field"
+                        :input-id="`home-property-${field.key}`"
+                        :label="propertyFieldLabel(field)"
+                        :model-value="fieldValue(field.key!)"
+                        :boolean-options="booleanOptions"
+                        @update:model-value="setFieldValue(field.key!, $event)"
+                      />
+                    </div>
+                  </div>
+                </section>
                 <p v-if="!propertyFields.length" class="m-0 text-sm text-surface-700">
                   Choose a Home type for this location to load property fields.
                 </p>

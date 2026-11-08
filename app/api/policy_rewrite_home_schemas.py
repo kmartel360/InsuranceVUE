@@ -1,6 +1,6 @@
 """Line-specific Home contract schemas for the shared rewrite lifecycle."""
 
-from marshmallow import RAISE, Schema, fields, pre_load, validate, validates_schema
+from marshmallow import RAISE, Schema, fields, pre_load, validate, validates, validates_schema
 from marshmallow import ValidationError as MarshmallowValidationError
 
 from app.services.policy.rewrite_home.coverage_catalogue import (
@@ -80,6 +80,22 @@ class RewriteHomeCoverageInputSchema(Schema):
     notes = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2000))
 
 
+class RewriteHomeMortgageInputSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    name = fields.String(required=True, validate=validate.Length(min=1, max=256))
+    address = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=1024))
+    city = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
+    province = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
+    postal_code = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=32))
+
+    @validates("name")
+    def validate_name(self, value, **kwargs):
+        if not value.strip():
+            raise MarshmallowValidationError("Mortgage company name cannot be blank.")
+
+
 class RewriteHomeLocationInputSchema(Schema):
     class Meta:
         unknown = RAISE
@@ -88,6 +104,7 @@ class RewriteHomeLocationInputSchema(Schema):
     policy_type = fields.String(required=True, validate=validate.OneOf(_POLICY_TYPE_VALUES))
     property = fields.Nested(RewriteHomePropertyInputSchema, required=True)
     coverages = fields.List(fields.Nested(RewriteHomeCoverageInputSchema), load_default=list)
+    mortgages = fields.List(fields.Nested(RewriteHomeMortgageInputSchema), load_default=list)
 
     @validates_schema
     def validate_coverage_rows(self, data, **kwargs):
@@ -201,6 +218,7 @@ class PolicyRewriteHomeContractInputSchema(Schema):
                     "policy_type": data["policy_type"],
                     "property": data["property"],
                     "coverages": data.get("coverages", []),
+                    "mortgages": data.get("mortgages", []),
                 }
             ],
         }

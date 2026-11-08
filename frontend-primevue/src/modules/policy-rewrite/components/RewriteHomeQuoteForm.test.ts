@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Button from "primevue/button";
+import AutoComplete from "primevue/autocomplete";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
 import Tab from "primevue/tab";
@@ -23,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   catalogue: vi.fn(),
   parseQuote: vi.fn(),
+  additionalInterests: vi.fn(),
+  toastAdd: vi.fn(),
 }));
 
 vi.mock("@/services/policyRewriteApi", async (importOriginal) => ({
@@ -39,6 +42,12 @@ vi.mock("../services/homeReferenceApi", async (importOriginal) => ({
     getCoverageCatalogue: mocks.catalogue,
     parseQuote: mocks.parseQuote,
   },
+}));
+vi.mock("@/services/contactsApi", () => ({
+  additionalInterestsApi: { list: mocks.additionalInterests },
+}));
+vi.mock("primevue/usetoast", () => ({
+  useToast: () => ({ add: mocks.toastAdd }),
 }));
 
 const account: Account = {
@@ -145,12 +154,32 @@ function catalogue(policyType?: RewriteHomePolicyType): RewriteHomeCoverageCatal
     property_fields: policyType
       ? [
           { key: "risk_address", label: "Risk address", kind: "text", required: true },
+          { key: "risk_city", label: "City", kind: "text", required: true },
+          { key: "risk_province", label: "Province", kind: "text", required: true },
+          { key: "risk_postal_code", label: "Postal Code", kind: "text", required: true },
+          {
+            key: "replacement_cost_guaranteed",
+            label: "Guaranteed Replacement Cost",
+            kind: "boolean",
+          },
+          {
+            key: "occupancy_type",
+            label: "Occupancy",
+            kind: "enum",
+            options: ["owner_occupied", "tenant_occupied", "seasonal"],
+          },
+          { key: "family_count", label: "Family Count", kind: "integer" },
           { key: "year_built", label: "Year built", kind: "year" },
           { key: "num_stories", label: "Number of Stories", kind: "integer" },
           { key: "basement_area_sqft", label: "Basement Area (sq. ft.)", kind: "integer" },
           { key: "dwelling_occupied_since", label: "Dwelling Occupied Since", kind: "date" },
           { key: "in_law_suite", label: "In-Law Suite", kind: "boolean" },
           { key: "metres_to_hydrant", label: "Distance to Hydrant (m)", kind: "decimal" },
+          {
+            key: "kilometres_to_firehall",
+            label: "Distance to Fire Hall (km)",
+            kind: "decimal",
+          },
         ]
       : [],
     policy_fields: policyType
@@ -431,6 +460,21 @@ beforeEach(() => {
   });
   mocks.create.mockResolvedValue(homeQuote());
   mocks.update.mockResolvedValue(homeQuote());
+  mocks.additionalInterests.mockResolvedValue({
+    data: [
+      {
+        id: 33,
+        name: "First Mortgage",
+        address1: "10 King Street",
+        address2: "Suite 2",
+        city: "Toronto",
+        province: "ON",
+        postal_code: "M1M 1M1",
+        created_at: null,
+      },
+    ],
+    pagination: { page: 1, per_page: 20, total: 1, pages: 1 },
+  });
 });
 
 afterEach(() => {
@@ -479,8 +523,19 @@ it("renders catalogue-driven property and coverage definitions and saves an inco
     .find((item) => item.props("value") === "property")!
     .trigger("click");
   expect(wrapper.text()).toContain("Risk address");
+  expect(wrapper.text()).toContain("City");
+  expect(wrapper.text()).toContain("Province");
+  expect(wrapper.text()).toContain("Postal Code");
+  expect(wrapper.text()).toContain("Base Home Information");
+  expect(wrapper.text()).toContain("Guaranteed Replacement Cost");
+  expect(wrapper.text()).toContain("Occupancy Type");
+  expect(wrapper.text()).toContain("Occupied Since");
+  expect(wrapper.text()).toContain("Number of Families");
+  expect(wrapper.text()).toContain("Distance to Hydrant (m)");
+  expect(wrapper.text()).toContain("Distance to Fire Hall (km)");
+  expect(wrapper.text()).toContain("Other Property Information");
   expect(wrapper.text()).toContain("Year built");
-  expect(wrapper.text()).toContain("Dwelling Occupied Since");
+  expect(wrapper.text()).toContain("Occupied Since");
   expect(wrapper.text()).toContain("Basement Area (sq. ft.)");
   expect(wrapper.text()).toContain("Distance to Hydrant (m)");
   await wrapper
@@ -553,6 +608,58 @@ it("renders catalogue-driven property and coverage definitions and saves an inco
     },
   });
   expect(wrapper.emitted("saved")).toHaveLength(1);
+});
+
+it("searches and saves multiple mortgage companies for the active location", async () => {
+  await open();
+  await choosePolicyType("homeowner");
+  await wrapper
+    .findAllComponents(Tab)
+    .find((item) => item.props("value") === "property")!
+    .trigger("click");
+
+  await click("Add mortgage");
+  const firstMortgage = wrapper.findAllComponents(AutoComplete)[0]!;
+  firstMortgage.vm.$emit("complete", { query: "First" });
+  await flushPromises();
+  expect(mocks.additionalInterests).toHaveBeenCalledWith({ search: "First", per_page: 20 });
+  firstMortgage.vm.$emit("item-select", {
+    value: {
+      id: 33,
+      name: "First Mortgage",
+      address1: "10 King Street",
+      address2: "Suite 2",
+      city: "Toronto",
+      province: "ON",
+      postal_code: "M1M 1M1",
+      created_at: null,
+    },
+  });
+  await flushPromises();
+
+  await click("Add mortgage");
+  const secondMortgage = wrapper.findAllComponents(AutoComplete)[1]!;
+  secondMortgage.vm.$emit("update:modelValue", "Second Mortgage");
+  await flushPromises();
+  await click("Save as Quote");
+
+  const payload = mocks.create.mock.calls[0]?.[1] as PolicyRewriteQuoteInput<RewriteHomeContract>;
+  expect(payload.contract_data.locations[0]?.mortgages).toEqual([
+    {
+      name: "First Mortgage",
+      address: "10 King Street, Suite 2",
+      city: "Toronto",
+      province: "ON",
+      postal_code: "M1M 1M1",
+    },
+    {
+      name: "Second Mortgage",
+      address: null,
+      city: null,
+      province: null,
+      postal_code: null,
+    },
+  ]);
 });
 
 it("keeps PDF extraction in a preview until explicitly applied and never saves it automatically", async () => {

@@ -57,6 +57,15 @@ export interface RewriteHomeLocation {
   policy_type: RewriteHomePolicyType;
   property: RewriteHomeProperty;
   coverages: RewriteHomeCoverage[];
+  mortgages?: RewriteHomeMortgage[];
+}
+
+export interface RewriteHomeMortgage {
+  name: string;
+  address: string | null;
+  city: string | null;
+  province: string | null;
+  postal_code: string | null;
 }
 
 export interface RewriteHomeLegacyContract {
@@ -145,6 +154,7 @@ export function normalizeRewriteHomeContract(value: unknown): RewriteHomeContrac
           policy_type: contract.policy_type,
           property: contract.property,
           coverages: contract.coverages,
+          mortgages: [],
         },
       ],
     };
@@ -152,7 +162,13 @@ export function normalizeRewriteHomeContract(value: unknown): RewriteHomeContrac
   if (contract.schema_version === 2 && Array.isArray(contract.locations)) {
     const locations = contract.locations;
     if (locations.length > 0 && locations.every(isHomeLocation)) {
-      return { schema_version: 2, locations };
+      return {
+        schema_version: 2,
+        locations: locations.map((location) => ({
+          ...location,
+          mortgages: location.mortgages ?? [],
+        })),
+      };
     }
   }
   throw new Error("The saved Home contract is invalid.");
@@ -174,7 +190,20 @@ function isHomeLocation(value: unknown): value is RewriteHomeLocation {
     isPolicyType(location.policy_type) &&
     isProperty(location.property) &&
     Array.isArray(location.coverages) &&
-    location.coverages.every(isHomeCoverage)
+    location.coverages.every(isHomeCoverage) &&
+    (location.mortgages === undefined ||
+      (Array.isArray(location.mortgages) && location.mortgages.every(isHomeMortgage)))
+  );
+}
+
+function isHomeMortgage(value: unknown): value is RewriteHomeMortgage {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const mortgage = value as Record<string, unknown>;
+  return (
+    typeof mortgage.name === "string" &&
+    ["address", "city", "province", "postal_code"].every(
+      (key) => mortgage[key] === null || typeof mortgage[key] === "string",
+    )
   );
 }
 

@@ -47,6 +47,10 @@ occupancy date and type, mortgage/family/unit counts, in-law suite, basement, ga
 distances to the hydrant and fire hall. It also exposes the extracted coverage type, single
 limit, and guaranteed replacement cost indicators. Unavailable source values remain blank.
 
+Each insured location can also record multiple mortgage companies. Lenders can be selected
+from the shared additional-interest directory or entered by name; selected directory entries
+retain their address details in the saved contract.
+
 ## Deductibles
 
 The base deductible choices are $500, $1,000, $1,500, $2,000, $2,500, and $5,000. The

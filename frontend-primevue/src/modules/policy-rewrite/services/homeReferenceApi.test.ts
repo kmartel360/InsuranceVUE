@@ -46,7 +46,24 @@ it("normalizes a saved single-location contract for the multi-location editor", 
         policy_type: "tenant",
         property: { risk_address: "10 Main Street" },
         coverages: [],
+        mortgages: [],
       },
     ],
   });
+});
+
+it("adds an empty mortgage list to saved multi-location contracts that predate mortgage details", () => {
+  expect(
+    normalizeRewriteHomeContract({
+      schema_version: 2,
+      locations: [
+        {
+          location_id: "location-1",
+          policy_type: "homeowner",
+          property: { risk_address: "10 Main Street" },
+          coverages: [],
+        },
+      ],
+    }).locations[0]?.mortgages,
+  ).toEqual([]);
 });

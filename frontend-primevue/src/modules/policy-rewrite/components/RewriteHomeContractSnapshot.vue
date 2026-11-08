@@ -28,7 +28,10 @@ const OPTIONAL_ENDORSEMENTS_WITH_DEDUCTIBLES = new Set([
 ]);
 function propertyRows(location: RewriteHomeLocation) {
   return Object.entries(location.property).filter(
-    (entry): entry is [string, string | number | boolean] => entry[1] !== null && entry[1] !== "",
+    (entry): entry is [string, string | number | boolean] =>
+      (typeof entry[1] === "string" && entry[1] !== "") ||
+      typeof entry[1] === "number" ||
+      typeof entry[1] === "boolean",
   );
 }
 
@@ -102,6 +105,34 @@ const selectionSeverity = (status: string) =>
           </div>
         </dl>
         <p v-else class="m-0 text-sm text-surface-500">No property details were recorded.</p>
+      </section>
+
+      <section v-if="location.mortgages?.length" aria-label="Mortgage companies">
+        <h4 class="m-0 mb-2 text-sm font-semibold text-surface-900">Mortgage Companies</h4>
+        <div class="divide-y divide-surface-100 overflow-hidden rounded-lg border border-surface-200">
+          <div
+            v-for="(mortgage, mortgageIndex) in location.mortgages"
+            :key="`${mortgage.name}-${mortgageIndex}`"
+            class="bg-surface-0 px-4 py-3"
+          >
+            <p class="m-0 font-semibold text-surface-900">{{ mortgage.name }}</p>
+            <p
+              v-if="mortgage.address || mortgage.city || mortgage.province || mortgage.postal_code"
+              class="m-0 mt-0.5 text-sm text-surface-700"
+            >
+              {{
+                [
+                  mortgage.address,
+                  mortgage.city,
+                  mortgage.province,
+                  mortgage.postal_code,
+                ]
+                  .filter(Boolean)
+                  .join(", ")
+              }}
+            </p>
+          </div>
+        </div>
       </section>
 
       <section class="space-y-4">

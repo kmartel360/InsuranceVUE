@@ -145,6 +145,15 @@ const issuedSnapshot: RewriteContractSnapshot<RewriteHomeContract> = {
         location_id: "home-1",
         policy_type: "homeowner",
         property: { ...property, risk_address: "Issued snapshot address" },
+        mortgages: [
+          {
+            name: "Issued Mortgage Company",
+            address: "10 King Street",
+            city: "Ottawa",
+            province: "ON",
+            postal_code: "K1A 0B1",
+          },
+        ],
         coverages: [
           {
             code: "sewer_backup",
@@ -206,6 +215,8 @@ it("renders the issued Home snapshot rather than substituting the quote record",
   expect(wrapper.text()).toContain("2 insured locations");
   expect(wrapper.text()).toContain("Issued snapshot address");
   expect(wrapper.text()).toContain("Second location address");
+  expect(wrapper.text()).toContain("Issued Mortgage Company");
+  expect(wrapper.text()).toContain("10 King Street");
   expect(wrapper.text()).not.toContain("Current quote address");
   expect(wrapper.text()).toContain("Dwelling Limit");
   expect(wrapper.text()).toContain("Base (");
