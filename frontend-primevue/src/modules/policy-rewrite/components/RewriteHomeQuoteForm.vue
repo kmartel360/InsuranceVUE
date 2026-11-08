@@ -76,6 +76,12 @@ const coverageStatuses: Array<{ value: RewriteHomeCoverage["status"]; label: str
   { value: "included", label: "Included" },
   { value: "unavailable", label: "Not offered" },
 ];
+const booleanOptions: Array<{ value: boolean | null; label: string }> = [
+  { value: null, label: "Not recorded" },
+  { value: true, label: "Yes" },
+  { value: false, label: "No" },
+];
+
 function todayLocal() {
   const today = new Date();
   return new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -438,6 +444,11 @@ function fieldValue(key: string) {
 function numberFieldValue(key: string) {
   const value = form.property[key];
   return typeof value === "number" ? value : null;
+}
+
+function booleanFieldValue(key: string) {
+  const value = form.property[key];
+  return typeof value === "boolean" ? value : null;
 }
 
 function textFieldValue(key: string) {
@@ -1040,19 +1051,33 @@ async function save(action: "draft" | "issue" = "draft") {
                     class="w-full"
                     @update:model-value="setFieldValue(field.key!, $event ?? null)"
                   />
+                  <Select
+                    v-else-if="field.kind === 'boolean'"
+                    :model-value="booleanFieldValue(field.key!)"
+                    :options="booleanOptions"
+                    option-label="label"
+                    option-value="value"
+                    :input-id="`home-property-${field.key}`"
+                    class="w-full"
+                    @update:model-value="setFieldValue(field.key!, $event ?? null)"
+                  />
                   <InputNumber
-                    v-else-if="field.kind === 'year' || field.kind === 'integer'"
+                    v-else-if="
+                      field.kind === 'year' || field.kind === 'integer' || field.kind === 'decimal'
+                    "
                     :model-value="numberFieldValue(field.key!)"
                     :input-id="`home-property-${field.key}`"
                     :use-grouping="false"
                     :min="field.kind === 'year' ? 1600 : 0"
                     :max="field.kind === 'year' ? 2100 : undefined"
+                    :max-fraction-digits="field.kind === 'decimal' ? 2 : 0"
                     class="w-full"
                     @update:model-value="setFieldValue(field.key!, $event ?? null)"
                   />
                   <InputText
                     v-else
                     :model-value="textFieldValue(field.key!)"
+                    :type="field.kind === 'date' ? 'date' : 'text'"
                     :input-id="`home-property-${field.key}`"
                     class="w-full"
                     @update:model-value="setFieldValue(field.key!, $event ?? null)"

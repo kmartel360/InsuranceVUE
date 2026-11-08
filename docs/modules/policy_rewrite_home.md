@@ -23,6 +23,14 @@ adds it with unknown amounts rather than inferring a limit or deductible.
 Liability limits are offered as $1M, $2M, $3M, $4M, or $5M. A nonstandard value explicitly
 extracted from a source quote remains available for review rather than being discarded.
 
+## Property details
+
+The Property tab includes all structured dwelling details extracted by the Home quote parser:
+risk location, year/structure/construction, roof, living area and stories, bathrooms,
+occupancy date and type, mortgage/family/unit counts, in-law suite, basement, garage, and
+distances to the hydrant and fire hall. It also exposes the extracted coverage type, single
+limit, and guaranteed replacement cost indicators. Unavailable source values remain blank.
+
 ## Deductibles
 
 The base deductible choices are $500, $1,000, $1,500, $2,000, $2,500, and $5,000. The

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Button from "primevue/button";
+import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
 import Tab from "primevue/tab";
 import TabPanel from "primevue/tabpanel";
@@ -144,6 +145,11 @@ function catalogue(policyType?: RewriteHomePolicyType): RewriteHomeCoverageCatal
       ? [
           { key: "risk_address", label: "Risk address", kind: "text", required: true },
           { key: "year_built", label: "Year built", kind: "year" },
+          { key: "num_stories", label: "Number of Stories", kind: "integer" },
+          { key: "basement_area_sqft", label: "Basement Area (sq. ft.)", kind: "integer" },
+          { key: "dwelling_occupied_since", label: "Dwelling Occupied Since", kind: "date" },
+          { key: "in_law_suite", label: "In-Law Suite", kind: "boolean" },
+          { key: "metres_to_hydrant", label: "Distance to Hydrant (m)", kind: "decimal" },
         ]
       : [],
     policy_fields: policyType
@@ -334,7 +340,31 @@ function homePreview(): RewriteHomeQuotePreview {
     schema_version: 1,
     line_of_business: "home",
     policy_type: "homeowner",
-    property: { ...property, risk_address: "11 Imported Street", year_built: 1998 },
+    property: {
+      ...property,
+      risk_address: "11 Imported Street",
+      year_built: 1998,
+      num_stories: 1,
+      num_full_baths: 1,
+      num_half_baths: 1,
+      occupancy_type: "owner_occupied",
+      structure_type: "Detached",
+      dwelling_occupied_since: "2024-08-08",
+      mortgage_count: 0,
+      family_count: 1,
+      number_of_units: 1,
+      in_law_suite: false,
+      basement_present: false,
+      garage_type: "Built-in",
+      garage_spaces: 1,
+      basement_area_sqft: 700,
+      finished_basement_percent: 90,
+      metres_to_hydrant: 150,
+      kilometres_to_firehall: 5,
+      coverage_type: "All Risk / All Risk",
+      single_limit: true,
+      replacement_cost_guaranteed: true,
+    },
     term: { effective_date: "2026-12-01", expiry_date: "2027-12-01" },
     carrier: "Extracted carrier",
     premium: { annual: 1900, tax: null, total: null },
@@ -444,6 +474,9 @@ it("renders catalogue-driven property and coverage definitions and saves an inco
     .trigger("click");
   expect(wrapper.text()).toContain("Risk address");
   expect(wrapper.text()).toContain("Year built");
+  expect(wrapper.text()).toContain("Dwelling Occupied Since");
+  expect(wrapper.text()).toContain("Basement Area (sq. ft.)");
+  expect(wrapper.text()).toContain("Distance to Hydrant (m)");
   await wrapper
     .findAllComponents(Tab)
     .find((item) => item.props("value") === "coverages")!
@@ -523,6 +556,21 @@ it("keeps PDF extraction in a preview until explicitly applied and never saves i
 
   await click("Apply extracted details");
   expect(wrapper.text()).toContain("Required coverages not found in the PDF");
+  expect(
+    wrapper
+      .findAllComponents(Select)
+      .find((item) => item.props("inputId") === "home-property-in_law_suite")
+      ?.props("modelValue"),
+  ).toBe(false);
+  expect(
+    wrapper
+      .findAllComponents(InputNumber)
+      .find((item) => item.props("inputId") === "home-property-metres_to_hydrant")
+      ?.props("modelValue"),
+  ).toBe(150);
+  const occupiedSince = wrapper.find('input[type="date"]').element;
+  expect(occupiedSince).toBeInstanceOf(HTMLInputElement);
+  expect((occupiedSince as HTMLInputElement).value).toBe("2024-08-08");
   expect(mocks.create).not.toHaveBeenCalled();
   await click("Save as Quote");
   const payload = mocks.create.mock.calls[0]?.[1] as PolicyRewriteQuoteInput<RewriteHomeContract>;
@@ -532,7 +580,14 @@ it("keeps PDF extraction in a preview until explicitly applied and never saves i
     premium: 1900,
     contract_data: {
       policy_type: "homeowner",
-      property: { risk_address: "11 Imported Street", year_built: 1998 },
+      property: {
+        risk_address: "11 Imported Street",
+        year_built: 1998,
+        num_stories: 1,
+        dwelling_occupied_since: "2024-08-08",
+        in_law_suite: false,
+        metres_to_hydrant: 150,
+      },
       coverages: expect.arrayContaining([
         expect.objectContaining({ code: "dwelling", source_pages: [1] }),
         expect.objectContaining({ code: "other:carrier_special", source_pages: [2] }),
