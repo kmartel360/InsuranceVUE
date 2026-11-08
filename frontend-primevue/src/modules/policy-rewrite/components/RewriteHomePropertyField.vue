@@ -51,53 +51,95 @@ function update(value: unknown) {
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-col gap-1">
+  <div class="home-property-field-row">
     <label
-      class="text-xs font-semibold uppercase tracking-wider text-surface-500"
       :for="inputId"
     >
       {{ label }}<span v-if="field.required" aria-hidden="true"> *</span>
       <span v-if="field.required" class="sr-only"> required</span>
     </label>
-    <Select
-      v-if="field.kind === 'enum'"
-      :model-value="modelValue"
-      :options="enumOptions"
-      option-label="label"
-      option-value="value"
-      :input-id="inputId"
-      placeholder="Select an option"
-      class="w-full"
-      @update:model-value="update"
-    />
-    <Select
-      v-else-if="field.kind === 'boolean'"
-      :model-value="booleanValue"
-      :options="booleanOptions"
-      option-label="label"
-      option-value="value"
-      :input-id="inputId"
-      class="w-full"
-      @update:model-value="update"
-    />
-    <InputNumber
-      v-else-if="field.kind === 'year' || field.kind === 'integer' || field.kind === 'decimal'"
-      :model-value="numberValue"
-      :input-id="inputId"
-      :use-grouping="false"
-      :min="field.kind === 'year' ? 1600 : 0"
-      :max="field.kind === 'year' ? 2100 : undefined"
-      :max-fraction-digits="field.kind === 'decimal' ? 2 : 0"
-      class="w-full"
-      @update:model-value="update"
-    />
-    <InputText
-      v-else
-      :model-value="textValue"
-      :type="field.kind === 'date' ? 'date' : 'text'"
-      :id="inputId"
-      class="w-full"
-      @update:model-value="update"
-    />
+    <div class="home-property-field-control">
+      <Select
+        v-if="field.kind === 'enum'"
+        :model-value="modelValue"
+        :options="enumOptions"
+        option-label="label"
+        option-value="value"
+        :input-id="inputId"
+        placeholder="Select an option"
+        fluid
+        @update:model-value="update"
+      />
+      <Select
+        v-else-if="field.kind === 'boolean'"
+        :model-value="booleanValue"
+        :options="booleanOptions"
+        option-label="label"
+        option-value="value"
+        :input-id="inputId"
+        fluid
+        @update:model-value="update"
+      />
+      <InputNumber
+        v-else-if="field.kind === 'year' || field.kind === 'integer' || field.kind === 'decimal'"
+        :model-value="numberValue"
+        :input-id="inputId"
+        :use-grouping="false"
+        :min="field.kind === 'year' ? 1600 : 0"
+        :max="field.kind === 'year' ? 2100 : undefined"
+        :max-fraction-digits="field.kind === 'decimal' ? 2 : 0"
+        fluid
+        @update:model-value="update"
+      />
+      <InputText
+        v-else
+        :model-value="textValue"
+        :type="field.kind === 'date' ? 'date' : 'text'"
+        :id="inputId"
+        fluid
+        @update:model-value="update"
+      />
+    </div>
   </div>
 </template>
+
+<style scoped>
+.home-property-field-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.4rem 0.65rem;
+  min-height: 38px;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+
+.home-property-field-row:last-child {
+  border-bottom: 0;
+}
+
+.home-property-field-row > label {
+  flex: 1;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--p-text-color);
+}
+
+.home-property-field-control {
+  flex: 0 1 58%;
+  min-width: 0;
+}
+
+.home-property-field-control :deep(.p-inputtext),
+.home-property-field-control :deep(.p-select-label),
+.home-property-field-control :deep(.p-inputnumber-input) {
+  padding: 0.3rem 0.45rem;
+  font-size: 0.8rem;
+  min-width: 0;
+}
+
+.home-property-field-control :deep(.p-select-dropdown) {
+  width: 1.8rem;
+}
+</style>

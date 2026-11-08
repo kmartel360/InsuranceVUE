@@ -1210,7 +1210,7 @@ async function save(action: "draft" | "issue" = "draft") {
           </TabPanel>
 
           <TabPanel value="property" class="pt-4">
-            <section class="space-y-5 bg-surface-50 p-4">
+            <section class="space-y-5">
               <div class="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h3 class="m-0 text-base font-semibold text-surface-900">Insured Locations</h3>
@@ -1311,59 +1311,49 @@ async function save(action: "draft" | "issue" = "draft") {
                 <div class="h-10 animate-pulse rounded bg-surface-200" />
                 <div class="h-10 animate-pulse rounded bg-surface-200" />
               </div>
-              <div v-else-if="catalogue" class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+              <div v-else-if="catalogue" class="home-property-edit-columns">
                 <div class="flex min-w-0 flex-col gap-6">
                   <section aria-label="Risk Address">
-                    <h4 class="m-0 mb-3 text-sm font-semibold text-surface-900">Risk Address</h4>
-                    <div class="grid grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-2">
-                      <div
+                    <h4 class="m-0 mb-2 text-xs font-semibold uppercase text-surface-500">
+                      Risk Address
+                    </h4>
+                    <div class="home-property-field-list">
+                      <RewriteHomePropertyField
                         v-for="field in riskAddressFields"
-                        :key="field.key"
-                        :class="field.key === 'risk_address' ? 'md:col-span-2' : ''"
-                      >
-                        <RewriteHomePropertyField
-                          :field="field"
-                          :input-id="`home-property-${field.key}`"
-                          :label="propertyFieldLabel(field)"
-                          :model-value="fieldValue(field.key!)"
-                          :boolean-options="booleanOptions"
-                          @update:model-value="setFieldValue(field.key!, $event)"
-                        />
-                      </div>
+                        :key="field.key!"
+                        :field="field"
+                        :input-id="`home-property-${field.key}`"
+                        :label="propertyFieldLabel(field)"
+                        :model-value="fieldValue(field.key!)"
+                        :boolean-options="booleanOptions"
+                        @update:model-value="setFieldValue(field.key!, $event)"
+                      />
                     </div>
                   </section>
 
                   <section aria-label="Base Home Information">
-                    <h4 class="m-0 mb-3 text-sm font-semibold text-surface-900">
+                    <h4 class="m-0 mb-2 text-xs font-semibold uppercase text-surface-500">
                       Base Home Information
                     </h4>
-                    <div class="grid grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-2">
-                      <div
+                    <div class="home-property-field-list">
+                      <RewriteHomePropertyField
                         v-for="field in baseHomeInformationFields"
-                        :key="field.key"
-                      >
-                        <RewriteHomePropertyField
-                          :field="field"
-                          :input-id="`home-property-${field.key}`"
-                          :label="propertyFieldLabel(field)"
-                          :model-value="fieldValue(field.key!)"
-                          :boolean-options="booleanOptions"
-                          @update:model-value="setFieldValue(field.key!, $event)"
-                        />
-                      </div>
+                        :key="field.key!"
+                        :field="field"
+                        :input-id="`home-property-${field.key}`"
+                        :label="propertyFieldLabel(field)"
+                        :model-value="fieldValue(field.key!)"
+                        :boolean-options="booleanOptions"
+                        @update:model-value="setFieldValue(field.key!, $event)"
+                      />
                     </div>
                   </section>
 
                   <section aria-label="Mortgage companies">
-                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h4 class="m-0 text-sm font-semibold text-surface-900">
-                          Mortgage Companies
-                        </h4>
-                        <p class="m-0 mt-1 text-sm text-surface-700">
-                          Add each mortgage lender for this location.
-                        </p>
-                      </div>
+                    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <h4 class="m-0 text-xs font-semibold uppercase text-surface-500">
+                        Mortgage Companies
+                      </h4>
                       <Button
                         label="Add mortgage"
                         icon="pi pi-plus"
@@ -1375,49 +1365,45 @@ async function save(action: "draft" | "issue" = "draft") {
                     </div>
                     <div
                       v-if="activeLocation.mortgages.length"
-                      class="divide-y divide-surface-100 overflow-hidden rounded-lg border border-surface-200"
+                      class="home-property-field-list"
                     >
                       <div
                         v-for="(mortgage, index) in activeLocation.mortgages"
                         :key="index"
-                        class="flex min-w-0 items-start gap-2 bg-surface-0 p-3"
+                        class="home-property-field-row"
                       >
-                        <div class="flex min-w-0 flex-1 flex-col gap-1">
-                          <label
-                            class="text-xs font-semibold uppercase tracking-wider text-surface-500"
-                            :for="`home-mortgage-${index}`"
-                          >
-                            Mortgage company {{ index + 1 }}
-                          </label>
+                        <label
+                          class="home-mortgage-label"
+                          :for="`home-mortgage-${index}`"
+                        >
+                          Mortgage {{ index + 1 }}
+                        </label>
+                        <div class="home-mortgage-control">
                           <AutoComplete
                             :model-value="mortgage.name"
                             :suggestions="mortgageSuggestions"
                             option-label="name"
                             :input-id="`home-mortgage-${index}`"
                             :aria-label="`Mortgage company ${index + 1}`"
-                            placeholder="Search or enter a lender"
-                            class="w-full"
+                            placeholder="Search or enter company"
                             fluid
-                            force-selection
                             @complete="searchMortgageCompanies"
                             @item-select="selectMortgageCompany(index, $event.value)"
                             @update:model-value="updateMortgageName(index, $event)"
                           />
-                          <p
+                          <small
                             v-if="mortgage.address || mortgage.city || mortgage.province || mortgage.postal_code"
-                            class="m-0 text-sm text-surface-700"
-                          >
-                            {{
-                              [
-                                mortgage.address,
-                                mortgage.city,
-                                mortgage.province,
-                                mortgage.postal_code,
-                              ]
-                                .filter(Boolean)
-                                .join(", ")
-                            }}
-                          </p>
+                            class="mt-1 block truncate text-xs text-surface-500"
+                          >{{
+                            [
+                              mortgage.address,
+                              mortgage.city,
+                              mortgage.province,
+                              mortgage.postal_code,
+                            ]
+                              .filter(Boolean)
+                              .join(", ")
+                          }}</small>
                         </div>
                         <Button
                           icon="pi pi-times"
@@ -1430,30 +1416,27 @@ async function save(action: "draft" | "issue" = "draft") {
                         />
                       </div>
                     </div>
-                    <p v-else class="m-0 text-sm text-surface-700">
-                      No mortgage companies recorded for this location.
+                    <p v-else class="m-0 text-sm text-surface-500">
+                      No mortgage companies recorded.
                     </p>
                   </section>
                 </div>
 
                 <section aria-label="Other Property Information" class="min-w-0">
-                  <h4 class="m-0 mb-3 text-sm font-semibold text-surface-900">
+                  <h4 class="m-0 mb-2 text-xs font-semibold uppercase text-surface-500">
                     Other Property Information
                   </h4>
-                  <div class="grid grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-2">
-                    <div
+                  <div class="home-property-field-list">
+                    <RewriteHomePropertyField
                       v-for="field in remainingPropertyFields"
-                      :key="field.key"
-                    >
-                      <RewriteHomePropertyField
-                        :field="field"
-                        :input-id="`home-property-${field.key}`"
-                        :label="propertyFieldLabel(field)"
-                        :model-value="fieldValue(field.key!)"
-                        :boolean-options="booleanOptions"
-                        @update:model-value="setFieldValue(field.key!, $event)"
-                      />
-                    </div>
+                      :key="field.key!"
+                      :field="field"
+                      :input-id="`home-property-${field.key}`"
+                      :label="propertyFieldLabel(field)"
+                      :model-value="fieldValue(field.key!)"
+                      :boolean-options="booleanOptions"
+                      @update:model-value="setFieldValue(field.key!, $event)"
+                    />
                   </div>
                 </section>
                 <p v-if="!propertyFields.length" class="m-0 text-sm text-surface-700">
@@ -1542,6 +1525,7 @@ async function save(action: "draft" | "issue" = "draft") {
                       <template #body="{ data: item }">
                         <span class="font-semibold text-surface-900">{{ item.label }}</span>
                       </template>
+
                     </Column>
                     <Column header="Selection" style="min-width: 190px">
                       <template #body="{ data: item }">
@@ -1561,6 +1545,7 @@ async function save(action: "draft" | "issue" = "draft") {
                           "
                         />
                       </template>
+
                     </Column>
                     <Column header="Limit / Value" style="min-width: 150px">
                       <template #body="{ data: item }">
@@ -1727,3 +1712,59 @@ async function save(action: "draft" | "issue" = "draft") {
     </fieldset>
   </div>
 </template>
+
+<style scoped>
+.home-property-edit-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding: 1rem;
+  background: var(--p-surface-50);
+}
+
+.home-property-field-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 6px;
+  background: var(--p-content-background);
+}
+
+.home-property-field-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 38px;
+  padding: 0.4rem 0.65rem;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+
+.home-property-field-row:last-child {
+  border-bottom: 0;
+}
+
+.home-mortgage-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: var(--p-text-color);
+}
+
+.home-mortgage-control {
+  flex: 0 1 58%;
+  min-width: 0;
+}
+
+.home-mortgage-control :deep(.p-inputtext) {
+  min-width: 0;
+  padding: 0.3rem 0.45rem;
+  font-size: 0.8rem;
+}
+
+@media (min-width: 1280px) {
+  .home-property-edit-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+</style>

@@ -534,6 +534,17 @@ it("renders catalogue-driven property and coverage definitions and saves an inco
   expect(wrapper.text()).toContain("Distance to Hydrant (m)");
   expect(wrapper.text()).toContain("Distance to Fire Hall (km)");
   expect(wrapper.text()).toContain("Other Property Information");
+  expect(wrapper.find(".home-property-edit-columns").exists()).toBe(true);
+  expect(
+    wrapper.find('[aria-label="Risk Address"] .home-property-field-list').exists(),
+  ).toBe(true);
+  expect(
+    wrapper.find('[aria-label="Base Home Information"] .home-property-field-list').exists(),
+  ).toBe(true);
+  expect(
+    wrapper.find('[aria-label="Other Property Information"] .home-property-field-list').exists(),
+  ).toBe(true);
+  expect(wrapper.findAll(".home-property-field-row")).toHaveLength(14);
   expect(wrapper.text()).toContain("Year built");
   expect(wrapper.text()).toContain("Occupied Since");
   expect(wrapper.text()).toContain("Basement Area (sq. ft.)");
