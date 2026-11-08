@@ -29,7 +29,7 @@ const mocks = vi.hoisted(() => ({
   ],
 }));
 vi.mock("@/services/policyRewriteApi", () => ({
-  policyRewriteApi: { listAutoQuotes: mocks.listRewrite },
+  policyRewriteApi: { listQuotes: mocks.listRewrite },
 }));
 vi.mock("@/services/clientsApi", () => ({
   clientsApi: { get: mocks.get, listRelationshipTypes: mocks.relationships },
@@ -100,6 +100,7 @@ function rewriteRecord(
     id,
     version: 1,
     status,
+    coverage_type: "auto",
     client_customer_code: "123456",
     policy_number: `RW-${id}`,
     insurance_company_id: 1,
@@ -117,7 +118,7 @@ function rewriteRecord(
     premium: 0,
     statement_month: null,
     named_insureds: [],
-    auto_contract: { drivers: [], vehicles: [] },
+    contract_data: { drivers: [], vehicles: [] },
     commission_basis: {
       company: { id: 3, name: "Test insurer", rate: "0.12", label: null },
       line_of_business: { id: 2, name: "Auto" },
@@ -244,6 +245,22 @@ it("does not replace a newer issued-policy refresh with an older quote response"
     policies: [expect.objectContaining({ id: 1, status: "issued" })],
   });
 });
+it("loads all rewrite lines so Home quotes and policies reach their account surfaces", async () => {
+  const homeQuote = {
+    ...rewriteRecord(4, "quote"),
+    coverage_type: "home",
+    line_of_business_name: "Home",
+  };
+  const homePolicy = {
+    ...rewriteRecord(5, "issued"),
+    coverage_type: "home",
+    line_of_business_name: "Home",
+  };
+  const component = await open(true, [homeQuote, homePolicy]);
+  expect(mocks.listRewrite).toHaveBeenCalledWith("123456");
+  expect(component.findComponent(ClientQuotesTab).props("rewriteQuotes")).toEqual([homeQuote]);
+  expect(component.findComponent(RewriteAccountPolicies).props("policies")).toEqual([homePolicy]);
+});
 it("offers an explicit retry without financial indicators on the policy row", async () => {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
@@ -291,6 +308,7 @@ it("keeps financial readiness off policy rows with rewrite-only action links", a
   expect(mocks.push).toHaveBeenLastCalledWith({
     name: "policy-rewrite-auto-changes",
     params: { customerCode: "123456", quoteId: 2 },
+    query: { action: "new" },
   });
 });
 it("retains incomplete aggregate premium without a policy-row financial badge", () => {

@@ -21,11 +21,16 @@ import {
   type PolicyRewriteChanges,
   type PolicyRewriteChangeResult,
   type PolicyRewriteChangeTransaction,
+  type RewriteAutoContract,
   defaultRewritePolicyInformation,
 } from "@/services/policyRewriteApi";
 import PolicyRewriteAutoQuoteForm from "@/components/policies/PolicyRewriteAutoQuoteForm.vue";
+import RewriteHomeQuoteForm from "../components/RewriteHomeQuoteForm.vue";
+import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapshot.vue";
+import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewriteContractDetails from "../components/RewriteContractDetails.vue";
 import RewriteChangeComparison from "../components/RewriteChangeComparison.vue";
+import type { RewriteHomeContract } from "../services/homeReferenceApi";
 import { useTabStore } from "@/stores/tabs";
 import { formatCurrency } from "@/utils/formatters";
 import { historyEffectiveDate } from "../services/transactionHistory";
@@ -41,8 +46,10 @@ const router = useRouter();
 const tabs = useTabStore();
 const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
-const quote = ref<PolicyRewriteQuote | null>(null);
-const detail = ref<PolicyRewriteChanges | null>(null);
+type RewriteLineContract = RewriteAutoContract | RewriteHomeContract;
+
+const quote = ref<PolicyRewriteQuote<RewriteLineContract> | null>(null);
+const detail = ref<PolicyRewriteChanges<RewriteLineContract> | null>(null);
 const selectedId = ref<number | null>(null);
 const selected = computed(() => detail.value?.changes.find((row) => row.id === selectedId.value));
 const loading = ref(true);
@@ -73,19 +80,20 @@ const baseSnapshot = computed(() => {
     ? detail.value?.changes.find((row) => row.id === source)?.contract_snapshot
     : detail.value?.opening_contract;
 });
+const isHome = computed(() => quote.value?.coverage_type === "home");
 const differences = computed(() => {
   if (!baseSnapshot.value || !selected.value) return [];
   const before = baseSnapshot.value;
   const after = selected.value.contract_snapshot;
   return (
-    ["named_insureds", "policy_information", "resolved_addresses", "auto_contract"] as const
+    ["named_insureds", "policy_information", "resolved_addresses", "contract_data"] as const
   ).flatMap((key) => {
     const difference = snapshotChanges(before[key], after[key]);
     return difference
       ? [
           {
             key,
-            label: key.replaceAll("_", " "),
+            label: key === "contract_data" ? `${isHome.value ? "Home" : "Auto"} contract` : key.replaceAll("_", " "),
             before: { [key]: difference.before },
             after: { [key]: difference.after },
           },
@@ -93,17 +101,63 @@ const differences = computed(() => {
       : [];
   });
 });
-const editorQuote = computed<PolicyRewriteQuote | null>(() => {
+const editorQuote = computed<PolicyRewriteQuote<RewriteLineContract> | null>(() => {
   if (!quote.value || !selected.value || !detail.value) return null;
   const snapshot = selected.value.contract_snapshot;
   return {
     ...quote.value,
     version: detail.value.version,
     named_insureds: snapshot.named_insureds,
-    auto_contract: snapshot.auto_contract,
+    contract_data: snapshot.contract_data,
     policy_information: { ...defaultRewritePolicyInformation(), ...snapshot.policy_information },
     commission_basis: snapshot.commission_basis,
   };
+});
+function isHomeContract(value: unknown): value is RewriteHomeContract {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const contract = value as Record<string, unknown>;
+  return (
+    contract.schema_version === 1 &&
+    ["homeowner", "condo", "tenant"].includes(String(contract.policy_type)) &&
+    typeof contract.property === "object" &&
+    contract.property !== null &&
+    Array.isArray(contract.coverages)
+  );
+}
+function isAutoContract(value: unknown): value is RewriteAutoContract {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const contract = value as Record<string, unknown>;
+  return Array.isArray(contract.vehicles) && Array.isArray(contract.drivers);
+}
+const homeEditorQuote = computed(() => {
+  const current = editorQuote.value;
+  const contract = current?.contract_data;
+  if (!current || current.coverage_type !== "home" || !isHomeContract(contract)) return null;
+  return { ...current, contract_data: contract };
+});
+const autoEditorQuote = computed<PolicyRewriteQuote<RewriteAutoContract> | null>(() => {
+  const current = editorQuote.value;
+  const contract = current?.contract_data;
+  if (!current || current.coverage_type === "home" || !isAutoContract(contract)) return null;
+  return { ...current, contract_data: contract };
+});
+const autoLatestSnapshot = computed(() => {
+  const snapshot = detail.value?.latest_contract;
+  if (!snapshot || !isAutoContract(snapshot.contract_data)) return null;
+  return { ...snapshot, contract_data: snapshot.contract_data };
+});
+const autoSelectedSnapshot = computed(() => {
+  const snapshot = selected.value?.contract_snapshot;
+  if (!snapshot || !isAutoContract(snapshot.contract_data)) return null;
+  return { ...snapshot, contract_data: snapshot.contract_data };
+});
+const homeSelectedContract = computed(() => {
+  const contract = selected.value?.contract_snapshot.contract_data;
+  return isHome.value && isHomeContract(contract) ? contract : null;
+});
+const homeLatestContract = computed(() => {
+  const contract = detail.value?.latest_contract.contract_data;
+  return isHome.value && isHomeContract(contract) ? contract : null;
 });
 const canFinalizeAtConfirmation = computed(() =>
   confirmation.value === "issue"
@@ -123,7 +177,7 @@ function message(cause: unknown) {
     (cause instanceof Error ? cause.message : "The policy change could not be saved.")
   );
 }
-function apply(result: PolicyRewriteChangeResult) {
+function apply(result: PolicyRewriteChangeResult<RewriteLineContract>) {
   if (!detail.value) return;
   const changedVersion = detail.value.version !== result.version;
   detail.value.version = result.version;
@@ -152,9 +206,18 @@ async function load() {
     const [loadedAccount, loadedMembers, loadedQuote, changes] = await Promise.all([
       accountsApi.get(props.customerCode),
       membersApi.listForAccount(props.customerCode),
-      policyRewriteApi.getAutoQuote(props.customerCode, quoteId.value),
-      policyRewriteApi.listAutoChanges(props.customerCode, quoteId.value),
+      policyRewriteApi.getQuote<RewriteLineContract>(props.customerCode, quoteId.value),
+      policyRewriteApi.listChanges<RewriteLineContract>(props.customerCode, quoteId.value),
     ]);
+    if (loadedQuote.coverage_type !== "auto" && loadedQuote.coverage_type !== "home") {
+      throw new Error("Policy changes are not available for this contract type.");
+    }
+    if (
+      (loadedQuote.coverage_type === "home" && !isHomeContract(loadedQuote.contract_data)) ||
+      (loadedQuote.coverage_type === "auto" && !isAutoContract(loadedQuote.contract_data))
+    ) {
+      throw new Error("The saved policy contract is invalid. No changes were loaded.");
+    }
     account.value = loadedAccount;
     members.value = loadedMembers;
     quote.value = loadedQuote;
@@ -166,7 +229,7 @@ async function load() {
     editing.value = false;
     tabs.setTitle(
       router.currentRoute.value.fullPath,
-      `${loadedQuote.policy_number || "Auto"} · Changes`,
+      `${loadedQuote.policy_number || (loadedQuote.coverage_type === "home" ? "Home" : "Auto")} · Changes`,
     );
     const today = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Toronto",
@@ -200,7 +263,7 @@ async function start() {
   error.value = "";
   try {
     apply(
-      await policyRewriteApi.startAutoChange(
+      await policyRewriteApi.startChange<RewriteLineContract>(
         props.customerCode,
         quoteId.value,
         detail.value.version,
@@ -214,19 +277,27 @@ async function start() {
     busy.value = false;
   }
 }
-async function saveDraft(payload: PolicyRewriteQuoteInput) {
+async function saveDraft(payload: PolicyRewriteQuoteInput<RewriteLineContract>) {
   if (!detail.value || !selected.value) throw new Error("Reload this policy before saving.");
   apply(
-    await policyRewriteApi.updateAutoChange(props.customerCode, quoteId.value, selected.value.id, {
+    await policyRewriteApi.updateChange<RewriteLineContract>(
+      props.customerCode,
+      quoteId.value,
+      selected.value.id,
+      {
       version: detail.value.version,
       effective_at: effectiveAt.value,
       premium: changePremium.value,
       notes: notes.value.trim() || null,
       named_insured_ids: payload.named_insured_ids,
-      auto_contract: payload.auto_contract,
+      contract_data: payload.contract_data,
       policy_information: payload.policy_information ?? defaultRewritePolicyInformation(),
-    }),
+      },
+    ),
   );
+}
+function saveHomeDraft(payload: PolicyRewriteQuoteInput<RewriteHomeContract>) {
+  return saveDraft(payload);
 }
 async function review() {
   if (!detail.value || !selected.value || disabled.value) return false;
@@ -235,7 +306,7 @@ async function review() {
   notice.value = "";
   try {
     apply(
-      await policyRewriteApi.commandAutoChange(
+      await policyRewriteApi.commandChange<RewriteLineContract>(
         props.customerCode,
         quoteId.value,
         selected.value.id,
@@ -256,11 +327,11 @@ async function review() {
 async function issueSavedChange() {
   if (await review()) confirm("issue");
 }
-async function prepareIssue(payload: PolicyRewriteQuoteInput) {
+async function prepareIssue(payload: PolicyRewriteQuoteInput<RewriteLineContract>) {
   await saveDraft(payload);
   if (!detail.value || !selected.value) throw new Error("Reload this policy before issuing.");
   apply(
-    await policyRewriteApi.commandAutoChange(
+    await policyRewriteApi.commandChange<RewriteLineContract>(
       props.customerCode,
       quoteId.value,
       selected.value.id,
@@ -268,6 +339,9 @@ async function prepareIssue(payload: PolicyRewriteQuoteInput) {
       { version: detail.value.version },
     ),
   );
+}
+function prepareHomeIssue(payload: PolicyRewriteQuoteInput<RewriteHomeContract>) {
+  return prepareIssue(payload);
 }
 function draftSaved(action?: "issue") {
   editorBusy.value = false;
@@ -294,7 +368,7 @@ async function submitConfirmation() {
   busy.value = true;
   error.value = "";
   try {
-    const result = await policyRewriteApi.commandAutoChange(
+    const result = await policyRewriteApi.commandChange<RewriteLineContract>(
       props.customerCode,
       quoteId.value,
       selected.value.id,
@@ -338,7 +412,7 @@ async function finalize() {
   busy.value = true;
   error.value = "";
   try {
-    await policyRewriteApi.finalizeAutoChangeTransaction(
+    await policyRewriteApi.finalizeChangeTransaction(
       props.customerCode,
       quoteId.value,
       financialTarget.value.id,
@@ -386,7 +460,7 @@ onActivated(() => {
         />
         <div>
           <h2 class="text-2xl font-bold text-surface-900 m-0">
-            {{ quote?.policy_number || "Auto policy" }} ·
+            {{ quote?.policy_number || `${isHome ? "Home" : "Auto"} policy` }} ·
             {{ newChange ? "Policy Change" : "Policy changes" }}
           </h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
@@ -443,13 +517,25 @@ onActivated(() => {
         >Changes are sequential. To enter an earlier change, explicitly reverse later issued changes
         first, latest first. Drafts never alter coverage.</Message
       >
-      <RewriteContractDetails v-if="!selected" :snapshot="detail.latest_contract">
-        <template #changes
-          ><p class="text-sm text-surface-500">
+      <template v-if="!selected">
+        <template v-if="isHome && homeLatestContract">
+          <RewritePolicyInformationSnapshot :snapshot="detail.latest_contract" />
+          <RewriteHomeContractSnapshot :contract="homeLatestContract" />
+          <p class="text-sm text-surface-500">
             No change draft selected. Start a draft to make changes.
-          </p></template
-        >
-      </RewriteContractDetails>
+          </p>
+        </template>
+        <RewriteContractDetails v-else-if="autoLatestSnapshot" :snapshot="autoLatestSnapshot">
+          <template #changes
+            ><p class="text-sm text-surface-500">
+              No change draft selected. Start a draft to make changes.
+            </p></template
+          >
+        </RewriteContractDetails>
+        <Message v-else severity="error" :closable="false">
+          The saved contract snapshot is invalid. No change draft can be edited.
+        </Message>
+      </template>
       <section
         v-if="selected"
         class="space-y-4 border-t border-surface-200 pt-4"
@@ -493,7 +579,7 @@ onActivated(() => {
           >This draft is based on superseded coverage and is retained for reference. Start a new
           draft from the current contract and reapply the intended changes explicitly.</Message
         >
-        <template v-if="editing && editorQuote && account">
+        <template v-if="editing && account">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <label class="flex flex-col gap-1 text-sm text-surface-700"
               >Effective time (Toronto)<InputText
@@ -522,11 +608,12 @@ onActivated(() => {
             are the term's saved rates, not current agreement rates.</Message
           >
           <PolicyRewriteAutoQuoteForm
+            v-if="autoEditorQuote"
             :key="editorKey"
             :customer-code="customerCode"
             :account="account"
             :members="members"
-            :quote="editorQuote"
+            :quote="autoEditorQuote"
             :change-draft="{
               effectiveDate: effectiveAt.slice(0, 10),
               save: saveDraft,
@@ -550,6 +637,38 @@ onActivated(() => {
                   :after="selected.contract_snapshot" /></TabPanel
             ></template>
           </PolicyRewriteAutoQuoteForm>
+          <RewriteHomeQuoteForm
+            v-else-if="homeEditorQuote"
+            :key="editorKey"
+            :customer-code="customerCode"
+            :account="account"
+            :members="members"
+            :quote="homeEditorQuote"
+            :change-draft="{
+              save: saveHomeDraft,
+              issue: prepareHomeIssue,
+            }"
+            @busy="editorBusy = $event"
+            @saved="draftSaved"
+            @cancel="editing = false"
+          >
+            <template #heading>
+              <h3 class="m-0 text-lg font-semibold text-surface-900">Edit Home change draft</h3>
+            </template>
+            <template #extra-tabs><Tab value="changes">Changes</Tab></template>
+            <template #extra-panels>
+              <TabPanel value="changes" class="pt-4">
+                <RewriteChangeComparison
+                  :differences="differences"
+                  :before="baseSnapshot"
+                  :after="selected.contract_snapshot"
+                />
+              </TabPanel>
+            </template>
+          </RewriteHomeQuoteForm>
+          <Message v-else severity="error" :closable="false">
+            This contract type is not supported by the change editor.
+          </Message>
         </template>
         <template v-else>
           <p class="text-sm text-surface-700">
@@ -565,7 +684,69 @@ onActivated(() => {
           <p v-if="selected.notes" class="text-sm text-surface-700 whitespace-pre-wrap">
             {{ selected.notes }}
           </p>
-          <RewriteContractDetails :snapshot="selected.contract_snapshot" :initial-tab="detailTab">
+          <template v-if="isHome">
+            <template v-if="homeSelectedContract">
+              <RewritePolicyInformationSnapshot :snapshot="selected.contract_snapshot" />
+              <RewriteHomeContractSnapshot :contract="homeSelectedContract" />
+              <section class="space-y-3" aria-label="Home policy change comparison">
+                <h4 class="m-0 text-sm font-semibold text-surface-900">Change comparison</h4>
+                <RewriteChangeComparison
+                  :differences="differences"
+                  :before="baseSnapshot"
+                  :after="selected.contract_snapshot"
+                />
+              </section>
+              <section
+                v-if="selected.transactions.length"
+                class="space-y-3"
+                aria-label="Change financial transactions"
+              >
+                <h4 class="m-0 text-sm font-semibold text-surface-900">Financial transactions</h4>
+                <div
+                  v-for="transaction in selected.transactions"
+                  :key="transaction.id"
+                  class="flex flex-wrap items-center gap-3 border-t border-surface-200 pt-3"
+                >
+                  <span class="text-sm font-semibold text-surface-900">
+                    {{ transaction.transaction_type === "PCH_REV" ? "Reversal" : "Policy change" }}
+                    #{{ transaction.id }}
+                  </span>
+                  <Tag
+                    :value="transaction.status === 'confirmed' ? 'Finalized' : 'Pending'"
+                    :severity="transaction.status === 'confirmed' ? 'success' : 'warn'"
+                  />
+                  <span class="text-sm text-surface-700">
+                    Premium
+                    {{ transaction.premium == null ? "Pending" : formatCurrency(transaction.premium) }}
+                    · Statement {{ transaction.statement_month || "Pending" }}
+                  </span>
+                  <span v-if="transaction.status === 'confirmed'" class="text-sm text-surface-700">
+                    Gross {{ formatCurrency(transaction.gross_commission) }} · Brokerage
+                    {{ formatCurrency(transaction.brokerage_amount) }} · Branch
+                    {{ formatCurrency(transaction.branch_amount) }} · Agent
+                    {{ formatCurrency(transaction.agent_amount) }}
+                  </span>
+                  <Button
+                    v-else
+                    label="Finalize financials"
+                    icon="pi pi-calculator"
+                    severity="secondary"
+                    size="small"
+                    :disabled="disabled"
+                    @click="openFinancials(transaction)"
+                  />
+                </div>
+              </section>
+            </template>
+            <Message v-else severity="error" :closable="false">
+              This saved Home change snapshot is invalid. No contract details are shown.
+            </Message>
+          </template>
+          <RewriteContractDetails
+            v-else-if="autoSelectedSnapshot"
+            :snapshot="autoSelectedSnapshot"
+            :initial-tab="detailTab"
+          >
             <template #changes
               ><RewriteChangeComparison
                 :differences="differences"
@@ -620,6 +801,9 @@ onActivated(() => {
               </section>
             </template>
           </RewriteContractDetails>
+          <Message v-else severity="error" :closable="false">
+            This saved contract snapshot is invalid. No contract details are shown.
+          </Message>
         </template>
       </section>
     </template>

@@ -6,21 +6,21 @@ import { type Policy, type Client, type AccountMember } from "@/services/clients
 import { policiesApi } from "@/services/policiesApi";
 import EditQuoteDialog from "@/components/policies/EditQuoteDialog.vue";
 import IssueQuoteDialog from "@/components/policies/IssueQuoteDialog.vue";
-import RewriteAutoIssueDialog from "@/modules/policy-rewrite/components/RewriteAutoIssueDialog.vue";
+import RewriteIssueDialog from "@/modules/policy-rewrite/components/RewriteIssueDialog.vue";
 import NewPolicyDialog from "@/components/policies/NewPolicyDialog.vue";
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 import { useTabStore } from "@/stores/tabs";
 import { formatDate, formatCurrency } from "@/utils/formatters";
 import { autoApi } from "@/services/autoPolicyApi";
 import { homeApi } from "@/services/homePolicyApi";
-import { policyRewriteApi, type PolicyRewriteQuote } from "@/services/policyRewriteApi";
+import { policyRewriteApi, type PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 
 const props = defineProps<{
   quotes: Policy[];
   customerCode: string;
   client?: Client;
   accountMembers?: AccountMember[];
-  rewriteQuotes?: PolicyRewriteQuote[];
+  rewriteQuotes?: PolicyRewriteLineQuote[];
   rewriteLoading?: boolean;
   rewriteLoadError?: string;
 }>();
@@ -37,7 +37,7 @@ const issuingQuote = ref<Policy | null>(null);
 const showDeleteConfirm = ref(false);
 const deletingQuote = ref<Policy | null>(null);
 const deleteLoading = ref(false);
-const withdrawingRewriteQuote = ref<PolicyRewriteQuote | null>(null);
+const withdrawingRewriteQuote = ref<PolicyRewriteLineQuote | null>(null);
 const withdrawRewriteLoading = ref(false);
 const withdrawRewriteError = ref("");
 const withdrawRewriteConflict = ref(false);
@@ -48,7 +48,7 @@ const unissuedRewriteQuotes = computed(() =>
 );
 const rewriteActionId = ref<number | null>(null);
 const showRewriteIssueDialog = ref(false);
-const issuingRewriteQuote = ref<PolicyRewriteQuote | null>(null);
+const issuingRewriteQuote = ref<PolicyRewriteLineQuote | null>(null);
 const showRewriteQuotes = computed(() =>
   Boolean(
     props.client?.policy_rewrite_enabled ||
@@ -57,10 +57,19 @@ const showRewriteQuotes = computed(() =>
   ),
 );
 
-function openNewRewriteQuote() {
+function openNewAutoRewriteQuote() {
   tabStore.pendingNewTab = true;
   router.push({
     name: "policy-rewrite-auto-quote-new",
+    params: { customerCode: props.customerCode },
+    query: { returnTo: router.currentRoute.value.fullPath },
+  });
+}
+
+function openNewHomeRewriteQuote() {
+  tabStore.pendingNewTab = true;
+  router.push({
+    name: "policy-rewrite-home-quote-new",
     params: { customerCode: props.customerCode },
     query: { returnTo: router.currentRoute.value.fullPath },
   });
@@ -76,30 +85,41 @@ function openNewPolicyQuote(lineOfBusinessId: number) {
   });
 }
 
-function openEditRewriteQuote(quote: PolicyRewriteQuote) {
+function openEditRewriteQuote(quote: PolicyRewriteLineQuote) {
   tabStore.pendingNewTab = true;
   router.push({
-    name: "policy-rewrite-auto-quote-edit",
+    name:
+      quote.coverage_type === "home"
+        ? "policy-rewrite-home-quote-edit"
+        : "policy-rewrite-auto-quote-edit",
     params: { customerCode: props.customerCode, quoteId: quote.id },
     query: { returnTo: router.currentRoute.value.fullPath },
   });
 }
 
-function openRewriteDetail(quote: PolicyRewriteQuote) {
+function openRewriteDetail(quote: PolicyRewriteLineQuote) {
   tabStore.pendingNewTab = true;
   return router.push({
-    name: "policy-rewrite-auto-detail",
+    name:
+      quote.coverage_type === "home"
+        ? quote.status === "quote"
+          ? "policy-rewrite-home-quote-edit"
+          : "policy-rewrite-home-detail"
+        : "policy-rewrite-auto-detail",
     params: { customerCode: props.customerCode, quoteId: quote.id },
+    ...(quote.coverage_type === "home" && quote.status === "quote"
+      ? { query: { returnTo: router.currentRoute.value.fullPath } }
+      : {}),
   });
 }
 
 
-function issueRewriteQuote(quote: PolicyRewriteQuote) {
+function issueRewriteQuote(quote: PolicyRewriteLineQuote) {
   issuingRewriteQuote.value = quote;
   showRewriteIssueDialog.value = true;
 }
 
-function openWithdrawRewriteQuote(quote: PolicyRewriteQuote) {
+function openWithdrawRewriteQuote(quote: PolicyRewriteLineQuote) {
   if (quote.status !== "quote") return;
   withdrawingRewriteQuote.value = quote;
   withdrawRewriteError.value = "";
@@ -116,7 +136,7 @@ async function withdrawRewriteQuote() {
   withdrawRewriteLoading.value = true;
   withdrawRewriteError.value = "";
   try {
-    await policyRewriteApi.withdrawAutoQuote(props.customerCode, quote.id, quote.version);
+    await policyRewriteApi.withdrawQuote(props.customerCode, quote.id, quote.version);
     withdrawingRewriteQuote.value = null;
     toast.add({ severity: "success", summary: "Draft withdrawn", detail: "The quote was archived. Its saved revisions remain available.", life: 3500 });
     emit("reload");
@@ -129,7 +149,7 @@ async function withdrawRewriteQuote() {
   }
 }
 
-function onRewriteIssued(quote: PolicyRewriteQuote) {
+function onRewriteIssued(quote: PolicyRewriteLineQuote) {
   showRewriteIssueDialog.value = false;
   toast.add({
     severity: "success",
@@ -355,11 +375,19 @@ async function onDeleteQuote() {
         />
         <Button
           v-if="client?.policy_rewrite_available"
-          label="New Auto Quote (Pilot)"
+          label="New Auto Quote"
           icon="pi pi-plus"
           size="small"
           outlined
-          @click="openNewRewriteQuote"
+          @click="openNewAutoRewriteQuote"
+        />
+        <Button
+          v-if="client?.policy_rewrite_available"
+          label="New Home Quote"
+          icon="pi pi-plus"
+          size="small"
+          outlined
+          @click="openNewHomeRewriteQuote"
         />
       </div>
     </div>
@@ -367,7 +395,7 @@ async function onDeleteQuote() {
     <section v-if="showRewriteQuotes" class="mb-6">
       <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-3">
         <div>
-          <h3 class="text-base font-semibold text-surface-900 m-0">Policy-rewrite Auto quotes</h3>
+          <h3 class="text-base font-semibold text-surface-900 m-0">Policy-rewrite quotes</h3>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
             These quotes use the new contract workflow and are not written to legacy policy records.
           </p>
@@ -403,7 +431,7 @@ async function onDeleteQuote() {
       >
         <template #empty>
           <div class="text-center py-5 text-surface-400 text-sm">
-            No unissued or withdrawn policy-rewrite Auto quotes.
+            No unissued or withdrawn policy-rewrite quotes.
           </div>
         </template>
         <Column field="policy_number" header="Policy #" style="min-width: 150px">
@@ -413,7 +441,7 @@ async function onDeleteQuote() {
               class="text-sm font-semibold text-primary hover:underline"
               @click="openRewriteDetail(quote)"
             >
-              {{ quote.policy_number || `Auto quote ${quote.id}` }}
+              {{ quote.policy_number || `Rewrite quote ${quote.id}` }}
             </button>
           </template>
         </Column>
@@ -614,7 +642,7 @@ async function onDeleteQuote() {
       @success="onIssueSuccess"
       @error="onIssueError"
     />
-    <RewriteAutoIssueDialog
+    <RewriteIssueDialog
       v-if="issuingRewriteQuote"
       v-model="showRewriteIssueDialog"
       :quote="issuingRewriteQuote"
@@ -623,7 +651,7 @@ async function onDeleteQuote() {
       @reload="reloadRewriteIssue"
     />
     <Dialog :visible="!!withdrawingRewriteQuote" header="Withdraw rewrite draft?" modal :style="{ width: 'min(94vw, 440px)' }" :closable="!withdrawRewriteLoading" @update:visible="!withdrawRewriteLoading && (withdrawingRewriteQuote = null)">
-      <p class="m-0 text-sm text-surface-700">Withdraw <strong>{{ withdrawingRewriteQuote?.policy_number || `Auto quote ${withdrawingRewriteQuote?.id}` }}</strong>? The draft and saved revisions remain in Quotes as withdrawn. No coverage or financial transaction changes.</p>
+      <p class="m-0 text-sm text-surface-700">Withdraw <strong>{{ withdrawingRewriteQuote?.policy_number || `Rewrite quote ${withdrawingRewriteQuote?.id}` }}</strong>? The draft and saved revisions remain in Quotes as withdrawn. No coverage or financial transaction changes.</p>
       <Message v-if="withdrawRewriteError" severity="error" :closable="false" class="mt-3">{{ withdrawRewriteError }}</Message>
       <Button v-if="withdrawRewriteConflict" label="Reload quotes" icon="pi pi-refresh" severity="secondary" class="mt-3" @click="emit('reload')" />
       <template #footer><Button label="Keep Draft" severity="secondary" :disabled="withdrawRewriteLoading" @click="withdrawingRewriteQuote = null" /><Button label="Withdraw Draft" icon="pi pi-times-circle" severity="danger" :loading="withdrawRewriteLoading" :disabled="withdrawRewriteConflict" @click="withdrawRewriteQuote" /></template>

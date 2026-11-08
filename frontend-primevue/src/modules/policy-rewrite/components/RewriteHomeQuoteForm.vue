@@ -1,0 +1,1157 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import Button from "primevue/button";
+import DataTable from "primevue/datatable";
+import Column from "primevue/column";
+import DatePicker from "primevue/datepicker";
+import InputNumber from "primevue/inputnumber";
+import InputText from "primevue/inputtext";
+import Message from "primevue/message";
+import MultiSelect from "primevue/multiselect";
+import Select from "primevue/select";
+import Tabs from "primevue/tabs";
+import Tab from "primevue/tab";
+import TabList from "primevue/tablist";
+import TabPanel from "primevue/tabpanel";
+import TabPanels from "primevue/tabpanels";
+import Textarea from "primevue/textarea";
+import type { Account, AccountMember } from "@/services/accountsApi";
+import {
+  policyRewriteApi,
+  type PolicyRewriteAgreementOption,
+  type PolicyRewriteQuote,
+  type PolicyRewriteQuoteInput,
+  defaultRewritePolicyInformation,
+} from "@/services/policyRewriteApi";
+import {
+  homeReferenceApi,
+  type RewriteHomeCatalogueItem,
+  type RewriteHomeContract,
+  type RewriteHomeCoverage,
+  type RewriteHomePolicyType,
+  type RewriteHomeProperty,
+  type RewriteHomeQuotePreview,
+} from "../services/homeReferenceApi";
+
+type HomePropertyDraft = RewriteHomeProperty & Record<string, string | number | boolean | null>;
+type HomeCoverageDraft = RewriteHomeCoverage;
+interface HomeQuoteDraft {
+  policyType: RewriteHomePolicyType | null;
+  startDate: Date;
+  expiryDate: Date;
+  namedInsuredIds: number[];
+  policyNumber: string;
+  premium: number | null;
+  statementMonth: string;
+  notes: string;
+  property: HomePropertyDraft;
+  coverages: HomeCoverageDraft[];
+}
+
+const props = defineProps<{
+  customerCode: string;
+  members: AccountMember[];
+  quote?: PolicyRewriteQuote<RewriteHomeContract> | null;
+  account: Account;
+  changeDraft?: {
+    save: (payload: PolicyRewriteQuoteInput<RewriteHomeContract>) => Promise<void>;
+    issue?: (payload: PolicyRewriteQuoteInput<RewriteHomeContract>) => Promise<void>;
+  };
+}>();
+const emit = defineEmits<{
+  cancel: [];
+  saved: [action?: "issue"];
+  busy: [value: boolean];
+  reload: [];
+}>();
+
+const policyTypes = [
+  { value: "homeowner", label: "Homeowner" },
+  { value: "condo", label: "Condo" },
+  { value: "tenant", label: "Tenant" },
+] satisfies Array<{ value: RewriteHomePolicyType; label: string }>;
+const coverageStatuses: Array<{ value: RewriteHomeCoverage["status"]; label: string }> = [
+  { value: "unknown", label: "Not determined" },
+  { value: "included", label: "Included" },
+  { value: "unavailable", label: "Not offered" },
+];
+const booleanOptions: Array<{ value: boolean | null; label: string }> = [
+  { value: null, label: "Not recorded" },
+  { value: true, label: "Yes" },
+  { value: false, label: "No" },
+];
+
+function todayLocal() {
+  const today = new Date();
+  return new Date(today.getFullYear(), today.getMonth(), today.getDate());
+}
+
+function isoToDate(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function dateToIso(value: Date | null) {
+  if (!value || Number.isNaN(value.getTime())) return "";
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  const day = String(value.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function initialExpiry(start: Date) {
+  const expiry = new Date(start);
+  expiry.setFullYear(expiry.getFullYear() + 1);
+  return expiry;
+}
+
+function emptyProperty(): HomePropertyDraft {
+  return {
+    risk_address: null,
+    risk_city: null,
+    risk_province: null,
+    risk_postal_code: null,
+    year_built: null,
+    construction_type: null,
+    roof_type: null,
+    roof_year: null,
+    square_footage: null,
+    num_stories: null,
+    num_full_baths: null,
+    num_half_baths: null,
+    occupancy_type: null,
+    structure_type: null,
+    dwelling_occupied_since: null,
+    mortgage_count: null,
+    family_count: null,
+    number_of_units: null,
+    in_law_suite: null,
+    basement_present: null,
+    garage_type: null,
+    garage_spaces: null,
+    basement_area_sqft: null,
+    finished_basement_percent: null,
+    metres_to_hydrant: null,
+    kilometres_to_firehall: null,
+    coverage_type: null,
+    single_limit: null,
+    replacement_cost_guaranteed: null,
+    dwelling_limit: null,
+    detached_structures: null,
+    improvements_limit: null,
+    loss_assessment: null,
+    unit_owners_protection: null,
+    contents_limit: null,
+    contents_deductible: null,
+    additional_living: null,
+    liability_limit: null,
+    all_risk_contents: null,
+    all_peril_deductible: null,
+  };
+}
+
+function initialForm(quote?: PolicyRewriteQuote<RewriteHomeContract> | null): HomeQuoteDraft {
+  const start = quote ? isoToDate(quote.start_date) : todayLocal();
+  const contract = quote?.contract_data;
+  const property: HomePropertyDraft = { ...emptyProperty(), ...contract?.property };
+  return {
+    policyType: contract?.policy_type ?? null,
+    startDate: start,
+    expiryDate: quote ? isoToDate(quote.expiry_date) : initialExpiry(start),
+    namedInsuredIds: quote?.named_insureds.map((member) => member.member_id) ?? [],
+    policyNumber: quote?.policy_number ?? "",
+    premium: quote?.premium ?? null,
+    statementMonth: quote?.statement_month ?? "",
+    notes: quote?.notes ?? "",
+    property,
+    coverages: (contract?.coverages ?? []).map((coverage) => ({
+      ...coverage,
+      source_pages: [...coverage.source_pages],
+    })),
+  };
+}
+
+const form = reactive<HomeQuoteDraft>(initialForm(props.quote));
+const catalogue = ref<Awaited<ReturnType<typeof homeReferenceApi.getCoverageCatalogue>> | null>(
+  null,
+);
+const agreements = ref<PolicyRewriteAgreementOption[]>([]);
+const agreementId = ref<number | null>(props.quote?.commission_agreement_id ?? null);
+const loadingCatalogue = ref(false);
+const loadingOptions = ref(false);
+const importing = ref(false);
+const saving = ref(false);
+const conflict = ref(false);
+const activeTab = ref("policy-information");
+const formError = ref("");
+const optionError = ref("");
+const importError = ref("");
+const importWarnings = ref<string[]>([]);
+const importPreview = ref<RewriteHomeQuotePreview | null>(null);
+const importPolicyTypeLabel = computed(() => {
+  const policyType = importPreview.value?.policy_type;
+  return policyTypes.find((item) => item.value === policyType)?.label ?? "";
+});
+const pdfInput = ref<HTMLInputElement | null>(null);
+let catalogueRequest = 0;
+let optionsRequest = 0;
+
+const selectedAgreement = computed(
+  () => agreements.value.find((agreement) => agreement.id === agreementId.value) ?? null,
+);
+const eligibleAgreements = computed(() => agreements.value.filter((agreement) => agreement.eligible));
+const agreementOptions = computed(() =>
+  agreements.value.map((agreement) => ({
+    label: [
+      agreement.insurance_company_name,
+      agreement.line_of_business_name,
+      agreement.label,
+      `${(agreement.commission_rate * 100).toFixed(2)}%`,
+      agreement.eligible ? "" : "(not eligible)",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    value: agreement.id,
+    disabled: !agreement.eligible,
+  })),
+);
+const memberOptions = computed(() =>
+  props.members.map((member) => ({
+    label:
+      member.company_name ||
+      [member.first_name, member.last_name].filter(Boolean).join(" ") ||
+      `Member ${member.id}`,
+    value: member.id,
+  })),
+);
+const propertyFields = computed(
+  () => catalogue.value?.property_fields.filter((field) => field.key) ?? [],
+);
+const coverageItems = computed(() => catalogue.value?.coverages ?? []);
+const endorsementItems = computed(() => catalogue.value?.endorsements ?? []);
+const knownCoverageCodes = computed(
+  () =>
+    new Set(
+      [...coverageItems.value, ...endorsementItems.value]
+        .map(coverageCode)
+        .filter((code): code is string => !!code),
+    ),
+);
+const extraCoverages = computed(() =>
+  form.coverages.filter(
+    (coverage) =>
+      coverage.code.startsWith("other:") || !knownCoverageCodes.value.has(coverage.code),
+  ),
+);
+const busy = computed(
+  () => saving.value || importing.value || loadingCatalogue.value || loadingOptions.value,
+);
+const saveAction = ref<"draft" | "issue">("draft");
+
+function coverageCode(item: RewriteHomeCatalogueItem) {
+  return item.source_code ?? item.code ?? item.key ?? null;
+}
+
+function coverageFor(item: RewriteHomeCatalogueItem) {
+  const code = coverageCode(item);
+  if (!code) return null;
+  return form.coverages.find((coverage) => coverage.code === code) ?? null;
+}
+
+function addCatalogueRows(result: NonNullable<typeof catalogue.value>) {
+  const known = new Set(form.coverages.map((coverage) => coverage.code));
+  for (const item of [...result.coverages, ...result.endorsements]) {
+    const code = coverageCode(item);
+    if (!code || known.has(code)) continue;
+    form.coverages.push({
+      code,
+      label: item.label,
+      status: "unknown",
+      limit_amount: null,
+      deductible: null,
+      premium: null,
+      source_pages: [],
+    });
+    known.add(code);
+  }
+}
+
+async function loadCatalogue(policyType: RewriteHomePolicyType | null) {
+  const currentRequest = ++catalogueRequest;
+  loadingCatalogue.value = true;
+  formError.value = "";
+  try {
+    const result = await homeReferenceApi.getCoverageCatalogue(policyType ?? undefined);
+    if (catalogueRequest !== currentRequest) return;
+    catalogue.value = result;
+    if (policyType) addCatalogueRows(result);
+  } catch (cause: unknown) {
+    if (catalogueRequest !== currentRequest) return;
+    const response = cause as { response?: { data?: { message?: string } } };
+    formError.value =
+      response.response?.data?.message ??
+      (cause instanceof Error ? cause.message : "Could not load Home coverage definitions.");
+    catalogue.value = null;
+  } finally {
+    if (catalogueRequest === currentRequest) loadingCatalogue.value = false;
+  }
+}
+
+async function loadOptions() {
+  const currentRequest = ++optionsRequest;
+  const startDate = dateToIso(form.startDate);
+  if (!startDate) {
+    agreements.value = [];
+    optionError.value = "Enter a valid effective date to load insurer agreements.";
+    return;
+  }
+  loadingOptions.value = true;
+  optionError.value = "";
+  try {
+    const result = await policyRewriteApi.quoteOptions(props.customerCode, startDate, "home");
+    if (optionsRequest !== currentRequest) return;
+    agreements.value = result.agreements;
+    if (!agreementId.value && eligibleAgreements.value.length === 1) {
+      agreementId.value = eligibleAgreements.value[0]?.id ?? null;
+    }
+  } catch (cause: unknown) {
+    if (optionsRequest !== currentRequest) return;
+    const response = cause as { response?: { data?: { message?: string } } };
+    optionError.value =
+      response.response?.data?.message ?? "Could not load Home insurer agreements.";
+    agreements.value = [];
+  } finally {
+    if (optionsRequest === currentRequest) loadingOptions.value = false;
+  }
+}
+
+watch(
+  () => form.policyType,
+  (value) => void loadCatalogue(value),
+);
+watch(
+  () => dateToIso(form.startDate),
+  () => {
+    if (!props.changeDraft) void loadOptions();
+  },
+);
+watch(busy, (value) => emit("busy", value));
+onMounted(() => {
+  void loadCatalogue(form.policyType);
+  if (!props.changeDraft) void loadOptions();
+});
+
+function fieldValue(key: string) {
+  return form.property[key] ?? null;
+}
+
+function numberFieldValue(key: string) {
+  const value = form.property[key];
+  return typeof value === "number" ? value : null;
+}
+
+function textFieldValue(key: string) {
+  const value = form.property[key];
+  return typeof value === "string" ? value : "";
+}
+
+function setFieldValue(key: string, value: string | number | boolean | null) {
+  form.property[key] = value;
+}
+
+function fieldLabel(value: string) {
+  return value
+    .split("_")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function coverageValue(row: HomeCoverageDraft, key: "limit_amount" | "deductible") {
+  const value = row[key];
+  return value == null ? null : Number(value);
+}
+
+function updateCoverageValue(
+  code: string,
+  key: "limit_amount" | "deductible",
+  value: number | null,
+) {
+  const row = form.coverages.find((coverage) => coverage.code === code);
+  if (row) row[key] = value;
+}
+
+function booleanFieldValue(key: string) {
+  const value = form.property[key];
+  return typeof value === "boolean" ? value : null;
+}
+
+function updateBooleanFieldValue(key: string, value: unknown) {
+  if (value !== null && typeof value !== "boolean") return;
+  form.property[key] = value;
+}
+
+function updateCoverageStatus(code: string, value: string | null | undefined) {
+  if (value !== "unknown" && value !== "included" && value !== "unavailable") return;
+  const row = form.coverages.find((coverage) => coverage.code === code);
+  if (row) row.status = value;
+}
+
+function parseImportedCoverage(
+  row: RewriteHomeCoverage,
+  allowedCodes: Set<string>,
+): HomeCoverageDraft {
+  const code = allowedCodes.has(row.code)
+    ? row.code
+    : row.code.startsWith("other:")
+      ? row.code
+      : `other:${row.code}`;
+  return { ...row, code, source_pages: [...row.source_pages] };
+}
+
+async function importPdf(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  importError.value = "";
+  importWarnings.value = [];
+  importing.value = true;
+  try {
+    importPreview.value = await homeReferenceApi.parseQuote(file);
+  } catch (cause: unknown) {
+    const response = cause as { response?: { data?: { message?: string } } };
+    importError.value =
+      response.response?.data?.message ??
+      (cause instanceof Error ? cause.message : "Could not parse this Home quote PDF.");
+  } finally {
+    importing.value = false;
+  }
+}
+
+async function applyImport() {
+  const preview = importPreview.value;
+  if (!preview) return;
+  const policyType = preview.policy_type ?? form.policyType;
+  if (preview.policy_type) form.policyType = preview.policy_type;
+  if (!catalogue.value || catalogue.value.selected_policy_type !== policyType) {
+    await loadCatalogue(policyType);
+  }
+  if (!catalogue.value) {
+    formError.value = "Load the Home coverage definitions before applying this import.";
+    return;
+  }
+  const allowedCodes = new Set(
+    [...catalogue.value.coverages, ...catalogue.value.endorsements]
+      .map(coverageCode)
+      .filter((code): code is string => !!code),
+  );
+  form.property = { ...form.property, ...preview.property };
+  form.coverages = preview.coverages.map((row) => parseImportedCoverage(row, allowedCodes));
+  if (preview.term.effective_date) form.startDate = isoToDate(preview.term.effective_date);
+  if (preview.term.expiry_date) form.expiryDate = isoToDate(preview.term.expiry_date);
+  if (preview.premium.annual != null) form.premium = preview.premium.annual;
+  importWarnings.value = [...preview.warnings];
+  importPreview.value = null;
+  activeTab.value = "property";
+  formError.value = "";
+}
+
+function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
+  if (!catalogue.value || catalogue.value.selected_policy_type !== form.policyType) {
+    throw new Error("Load the Home coverage definitions before saving.");
+  }
+  if (!props.changeDraft && !selectedAgreement.value?.eligible) {
+    throw new Error("Select an eligible Home insurer agreement.");
+  }
+  if (props.changeDraft && !props.quote) {
+    throw new Error("Reload the issued Home policy before editing a change.");
+  }
+  if (!form.policyType) {
+    activeTab.value = "property";
+    throw new Error("Choose Homeowner, Condo, or Tenant before saving.");
+  }
+  const allowedCodes = knownCoverageCodes.value;
+  const agreement = selectedAgreement.value;
+  const source = props.quote;
+  const insuranceCompanyId = agreement?.insurance_company_id ?? source?.insurance_company_id;
+  const lineOfBusinessId = agreement?.line_of_business_id ?? source?.line_of_business_id;
+  const commissionAgreementId = agreement?.id ?? source?.commission_agreement_id;
+  if (insuranceCompanyId == null || lineOfBusinessId == null || commissionAgreementId == null) {
+    throw new Error("Select an eligible Home insurer agreement.");
+  }
+  return {
+    insurance_company_id: insuranceCompanyId,
+    line_of_business_id: lineOfBusinessId,
+    commission_agreement_id: commissionAgreementId,
+    start_date: dateToIso(form.startDate),
+    expiry_date: dateToIso(form.expiryDate),
+    named_insured_ids: [...form.namedInsuredIds],
+    contract_data: {
+      schema_version: 1,
+      policy_type: form.policyType,
+      property: { ...form.property },
+      coverages: form.coverages
+        .filter((coverage) => allowedCodes.has(coverage.code) || coverage.code.startsWith("other:"))
+        .map((coverage) => ({
+          ...coverage,
+          limit_amount: coverage.status === "unavailable" ? null : coverage.limit_amount,
+          deductible: coverage.status === "unavailable" ? null : coverage.deductible,
+          source_pages: [...coverage.source_pages],
+        })),
+    },
+    policy_information: source?.policy_information ?? defaultRewritePolicyInformation(),
+    policy_number: props.changeDraft
+      ? source?.policy_number ?? null
+      : form.policyNumber.trim() || null,
+    premium: props.changeDraft ? source?.premium ?? null : form.premium,
+    statement_month: props.changeDraft
+      ? source?.statement_month ?? null
+      : form.statementMonth || null,
+    notes: props.changeDraft ? source?.notes ?? null : form.notes.trim() || null,
+  };
+}
+
+async function save(action: "draft" | "issue" = "draft") {
+  if (busy.value || conflict.value) return;
+  if (action === "issue" && !props.changeDraft?.issue) return;
+  saveAction.value = action;
+  formError.value = "";
+  const startDate = dateToIso(form.startDate);
+  const expiryDate = dateToIso(form.expiryDate);
+  if (!startDate || !expiryDate || new Date(`${expiryDate}T00:00:00`) <= new Date(`${startDate}T00:00:00`)) {
+    formError.value = "Expiry date must be after the effective date.";
+    activeTab.value = "policy-information";
+    return;
+  }
+  let quotePayload: PolicyRewriteQuoteInput<RewriteHomeContract>;
+  try {
+    quotePayload = payload();
+  } catch (cause: unknown) {
+    formError.value = cause instanceof Error ? cause.message : "Complete the required quote details.";
+    return;
+  }
+  saving.value = true;
+  try {
+    if (props.changeDraft) {
+      if (action === "issue") {
+        if (!props.changeDraft.issue) {
+          throw new Error("Issue Change is unavailable. Save the draft instead.");
+        }
+        await props.changeDraft.issue(quotePayload);
+      } else {
+        await props.changeDraft.save(quotePayload);
+      }
+    } else if (props.quote) {
+      await policyRewriteApi.updateQuote(props.customerCode, props.quote.id, {
+        ...quotePayload,
+        version: props.quote.version,
+      });
+    } else {
+      await policyRewriteApi.createQuote(props.customerCode, quotePayload);
+    }
+    emit("saved", action === "issue" ? "issue" : undefined);
+  } catch (cause: unknown) {
+    const response = cause as {
+      response?: { status?: number; data?: { message?: string; details?: unknown } };
+    };
+    conflict.value = response.response?.status === 409;
+    formError.value =
+      response.response?.data?.message ??
+      (cause instanceof Error ? cause.message : "Could not save this Home quote.");
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+
+<template>
+  <div class="space-y-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <slot name="heading" />
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <input
+          ref="pdfInput"
+          type="file"
+          accept=".pdf,application/pdf"
+          class="hidden"
+          aria-label="Home quote PDF"
+          :disabled="busy"
+          @change="importPdf"
+        />
+        <Button
+          v-if="!changeDraft"
+          label="Import from PDF"
+          icon="pi pi-upload"
+          severity="secondary"
+          outlined
+          size="small"
+          :loading="importing"
+          :disabled="busy"
+          @click="pdfInput?.click()"
+        />
+        <Button
+          label="Cancel"
+          severity="secondary"
+          outlined
+          size="small"
+          :disabled="busy"
+          @click="emit('cancel')"
+        />
+        <Button
+          :label="
+            changeDraft
+              ? 'Save change draft'
+              : quote
+                ? 'Save changes'
+                : 'Save as Quote'
+          "
+          icon="pi pi-check"
+          size="small"
+          :loading="saving && saveAction === 'draft'"
+          :disabled="
+            busy ||
+            conflict ||
+            !form.policyType ||
+            !catalogue ||
+            catalogue.selected_policy_type !== form.policyType ||
+            (!changeDraft && !selectedAgreement?.eligible)
+          "
+          @click="save()"
+        />
+        <Button
+          v-if="changeDraft?.issue"
+          label="Issue Change"
+          icon="pi pi-send"
+          size="small"
+          severity="secondary"
+          outlined
+          :loading="saving && saveAction === 'issue'"
+          :disabled="
+            busy ||
+            conflict ||
+            !form.policyType ||
+            !catalogue ||
+            catalogue.selected_policy_type !== form.policyType
+          "
+          @click="save('issue')"
+        />
+      </div>
+    </div>
+
+    <Message v-if="importError" severity="error" :closable="false">{{ importError }}</Message>
+    <Message v-if="formError" severity="error" :closable="false">
+      {{ formError }}
+      <Button
+        v-if="conflict"
+        label="Reload quote and discard local edits"
+        text
+        size="small"
+        class="ml-2"
+        @click="emit('reload')"
+      />
+    </Message>
+    <Message v-if="optionError" severity="error" :closable="false">
+      {{ optionError }}
+      <Button
+        label="Retry"
+        icon="pi pi-refresh"
+        text
+        size="small"
+        class="ml-2"
+        :loading="loadingOptions"
+        @click="loadOptions"
+      />
+    </Message>
+    <Message v-if="importWarnings.length" severity="warn" :closable="false">
+      <p class="m-0 mb-2">Review the imported details; extraction can be incomplete.</p>
+      <ul class="m-0 pl-4">
+        <li v-for="warning in importWarnings" :key="warning">{{ warning }}</li>
+      </ul>
+    </Message>
+
+    <section
+      v-if="importPreview"
+      class="space-y-3 rounded-md border border-surface-200 bg-surface-0 p-4"
+      aria-label="Home quote import preview"
+    >
+      <div>
+        <h3 class="m-0 text-sm font-semibold text-surface-900">PDF import preview</h3>
+        <p class="m-0 mt-1 text-sm text-surface-700">
+          {{ importPreview.carrier || "Carrier not identified" }}
+          <span v-if="importPreview.policy_type">
+            · {{ importPolicyTypeLabel }}
+          </span>
+          · {{ importPreview.coverages.length }} coverage item(s)
+        </p>
+        <p class="m-0 mt-2 text-sm text-surface-700">
+          Applying replaces the draft's property, coverage, term, and annual premium values. It
+          does not save the quote or select an insurer agreement.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-surface-700">
+        <span>Annual premium: {{ importPreview.premium.annual ?? "Not identified" }}</span>
+        <span>Tax: {{ importPreview.premium.tax ?? "Not identified" }}</span>
+        <span>Total: {{ importPreview.premium.total ?? "Not identified" }}</span>
+      </div>
+      <Message v-if="importPreview.warnings.length" severity="warn" :closable="false">
+        <ul class="m-0 pl-4">
+          <li v-for="warning in importPreview.warnings" :key="warning">{{ warning }}</li>
+        </ul>
+      </Message>
+      <div class="flex flex-wrap gap-2">
+        <Button
+          label="Apply extracted details"
+          icon="pi pi-check"
+          size="small"
+          :disabled="busy"
+          @click="applyImport"
+        />
+        <Button
+          label="Discard preview"
+          severity="secondary"
+          text
+          size="small"
+          :disabled="busy"
+          @click="importPreview = null"
+        />
+      </div>
+    </section>
+
+    <fieldset :disabled="busy" class="m-0 min-w-0 border-0 p-0">
+      <Tabs v-model:value="activeTab">
+        <TabList class="overflow-x-auto">
+          <Tab value="policy-information">Policy Information</Tab>
+          <Tab value="property">Property</Tab>
+          <Tab value="coverages">Coverages &amp; Endorsements</Tab>
+          <slot name="extra-tabs" />
+        </TabList>
+        <TabPanels>
+          <TabPanel value="policy-information" class="pt-4">
+            <section class="grid grid-cols-1 gap-6 bg-surface-50 p-4 xl:grid-cols-2">
+              <div class="space-y-4">
+                <h3 class="m-0 text-base font-semibold text-surface-900">Policy Details</h3>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-policy-number">
+                      Policy number
+                    </label>
+                    <InputText
+                      id="home-policy-number"
+                      v-model="form.policyNumber"
+                      class="w-full"
+                      :disabled="!!changeDraft"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-policy-premium">
+                      Annual premium
+                    </label>
+                    <InputNumber
+                      v-model="form.premium"
+                      input-id="home-policy-premium"
+                      mode="currency"
+                      currency="CAD"
+                      locale="en-CA"
+                      :min="0"
+                      :min-fraction-digits="2"
+                      class="w-full"
+                      :disabled="!!changeDraft"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-start-date">
+                      Effective date
+                    </label>
+                    <DatePicker
+                      v-model="form.startDate"
+                      input-id="home-start-date"
+                      date-format="yy-mm-dd"
+                      show-icon
+                      class="w-full"
+                      :disabled="!!changeDraft"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-expiry-date">
+                      Expiry date
+                    </label>
+                    <DatePicker
+                      v-model="form.expiryDate"
+                      input-id="home-expiry-date"
+                      date-format="yy-mm-dd"
+                      show-icon
+                      class="w-full"
+                      :disabled="!!changeDraft"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1 sm:col-span-2">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-named-insureds">
+                      Named insureds
+                    </label>
+                    <MultiSelect
+                      v-model="form.namedInsuredIds"
+                      input-id="home-named-insureds"
+                      :options="memberOptions"
+                      option-label="label"
+                      option-value="value"
+                      display="chip"
+                      filter
+                      placeholder="Select one or more account members"
+                      class="w-full"
+                    />
+                    <p class="m-0 text-sm text-surface-700">
+                      At least one named insured is required before review.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="!changeDraft" class="space-y-4">
+                <h3 class="m-0 text-base font-semibold text-surface-900">Insurer Agreement</h3>
+                <div class="flex flex-col gap-1">
+                  <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-agreement">
+                    Eligible Home agreement
+                  </label>
+                  <Select
+                    v-model="agreementId"
+                    input-id="home-agreement"
+                    :options="agreementOptions"
+                    option-label="label"
+                    option-value="value"
+                    option-disabled="disabled"
+                    placeholder="Select an eligible insurer agreement"
+                    :loading="loadingOptions"
+                    filter
+                    class="w-full"
+                  />
+                  <p
+                    v-if="selectedAgreement && !selectedAgreement.eligible"
+                    class="m-0 text-sm text-red-700"
+                  >
+                    {{ selectedAgreement.eligibility_error || "This agreement is not eligible." }}
+                  </p>
+                  <p
+                    v-else-if="!loadingOptions && !eligibleAgreements.length"
+                    class="m-0 text-sm text-amber-800"
+                  >
+                    No eligible Home agreement chain applies to this account and effective date.
+                  </p>
+                  <p v-else class="m-0 text-sm text-surface-700">
+                    Agreement choices are evaluated for this account and effective date.
+                  </p>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-statement-month">
+                    Statement month
+                  </label>
+                  <InputText
+                    id="home-statement-month"
+                    v-model="form.statementMonth"
+                    type="month"
+                    class="w-full"
+                  />
+                  <p class="m-0 text-sm text-surface-700">
+                    Optional before issue. Without it, the opening financial transaction remains
+                    pending.
+                  </p>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-notes">
+                    Notes
+                  </label>
+                  <Textarea id="home-notes" v-model="form.notes" rows="3" class="w-full" />
+                </div>
+              </div>
+            </section>
+          </TabPanel>
+
+          <TabPanel value="property" class="pt-4">
+            <section class="space-y-5 bg-surface-50 p-4">
+              <div class="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h3 class="m-0 text-base font-semibold text-surface-900">Insured Property</h3>
+                  <p class="m-0 mt-1 text-sm text-surface-700">
+                    Required risk-location details are checked at review; incomplete drafts can be
+                    saved.
+                  </p>
+                </div>
+                <div class="flex min-w-60 flex-col gap-1">
+                  <label class="text-xs font-semibold uppercase tracking-wider text-surface-500" for="home-policy-type">
+                    Home policy type
+                  </label>
+                  <Select
+                    v-model="form.policyType"
+                    input-id="home-policy-type"
+                    :options="catalogue?.policy_types ?? policyTypes"
+                    option-label="label"
+                    option-value="value"
+                    placeholder="Choose a policy type"
+                    class="w-full"
+                    :disabled="!!changeDraft"
+                  />
+                </div>
+              </div>
+              <Message severity="info" :closable="false">
+                The risk address is captured from this quote. Current Account addresses are not
+                substituted into a saved contract snapshot.
+              </Message>
+              <div v-if="loadingCatalogue" class="space-y-3" role="status" aria-label="Loading property fields">
+                <div class="h-10 animate-pulse rounded bg-surface-200" />
+                <div class="h-10 animate-pulse rounded bg-surface-200" />
+              </div>
+              <div v-else-if="catalogue" class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div
+                  v-for="field in propertyFields"
+                  :key="field.key"
+                  class="flex min-w-0 flex-col gap-1"
+                  :class="field.key === 'risk_address' ? 'md:col-span-2' : ''"
+                >
+                  <label
+                    class="text-xs font-semibold uppercase tracking-wider text-surface-500"
+                    :for="`home-property-${field.key}`"
+                  >
+                    {{ field.label }}<span v-if="field.required" aria-hidden="true"> *</span>
+                    <span v-if="field.required" class="sr-only"> required</span>
+                  </label>
+                  <Select
+                    v-if="field.kind === 'enum'"
+                    :model-value="fieldValue(field.key!)"
+                    :options="field.options?.map((option) => ({ label: fieldLabel(option), value: option })) ?? []"
+                    option-label="label"
+                    option-value="value"
+                    :input-id="`home-property-${field.key}`"
+                    placeholder="Select an option"
+                    class="w-full"
+                    @update:model-value="setFieldValue(field.key!, $event ?? null)"
+                  />
+                  <InputNumber
+                    v-else-if="field.kind === 'year' || field.kind === 'integer'"
+                    :model-value="numberFieldValue(field.key!)"
+                    :input-id="`home-property-${field.key}`"
+                    :use-grouping="false"
+                    :min="field.kind === 'year' ? 1600 : 0"
+                    :max="field.kind === 'year' ? 2100 : undefined"
+                    class="w-full"
+                    @update:model-value="setFieldValue(field.key!, $event ?? null)"
+                  />
+                  <InputText
+                    v-else
+                    :model-value="textFieldValue(field.key!)"
+                    :input-id="`home-property-${field.key}`"
+                    class="w-full"
+                    @update:model-value="setFieldValue(field.key!, $event ?? null)"
+                  />
+                </div>
+                <p v-if="!propertyFields.length" class="m-0 text-sm text-surface-700">
+                  Choose a Home policy type to load property fields.
+                </p>
+              </div>
+              <Message v-else severity="error" :closable="false">
+                Home property definitions could not be loaded. Retry the workspace before saving.
+                <Button
+                  label="Retry"
+                  icon="pi pi-refresh"
+                  severity="secondary"
+                  text
+                  size="small"
+                  @click="loadCatalogue(form.policyType)"
+                />
+              </Message>
+            </section>
+          </TabPanel>
+
+          <TabPanel value="coverages" class="pt-4">
+            <section class="space-y-6 bg-surface-50 p-4">
+              <p class="m-0 text-sm text-surface-700">
+                “Not determined” is different from “not offered.” Review the source quote and
+                confirm each selection; the rewrite does not calculate rates.
+              </p>
+              <div v-if="!form.policyType" class="rounded-md border border-surface-200 bg-white p-4">
+                <p class="m-0 text-sm text-surface-700">
+                  Choose Homeowner, Condo, or Tenant on the Property tab to load applicable
+                  coverages.
+                </p>
+              </div>
+              <template v-else-if="catalogue">
+                <section class="space-y-3">
+                  <div>
+                    <h3 class="m-0 text-base font-semibold text-surface-900">Coverages</h3>
+                    <p class="m-0 mt-1 text-sm text-surface-700">
+                      Only options applicable to {{ policyTypes.find((item) => item.value === form.policyType)?.label }} are shown.
+                    </p>
+                  </div>
+                  <DataTable :value="coverageItems" data-key="source_code" size="small" class="text-sm">
+                    <template #empty><span class="text-sm text-surface-700">No coverages for this policy type.</span></template>
+                    <Column header="Coverage" style="min-width: 180px">
+                      <template #body="{ data: item }">
+                        <span class="font-semibold text-surface-900">{{ item.label }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Selection" style="min-width: 190px">
+                      <template #body="{ data: item }">
+                        <Select
+                          v-if="coverageFor(item)"
+                          :model-value="coverageFor(item)!.status"
+                          :options="coverageStatuses"
+                          option-label="label"
+                          option-value="value"
+                          :aria-label="`${item.label} selection`"
+                          class="w-full"
+                          @update:model-value="updateCoverageStatus(coverageFor(item)!.code, $event)"
+                        />
+                      </template>
+                    </Column>
+                    <Column header="Limit / Value" style="min-width: 150px">
+                      <template #body="{ data: item }">
+                        <Select
+                          v-if="coverageFor(item) && item.kind === 'boolean' && item.key"
+                          :model-value="booleanFieldValue(item.key)"
+                          :options="booleanOptions"
+                          option-label="label"
+                          option-value="value"
+                          :aria-label="`${item.label} value`"
+                          class="w-full"
+                          @update:model-value="updateBooleanFieldValue(item.key, $event)"
+                        />
+                        <InputNumber
+                          v-if="coverageFor(item) && item.kind === 'limit'"
+                          :model-value="coverageValue(coverageFor(item)!, 'limit_amount')"
+                          mode="currency"
+                          currency="CAD"
+                          locale="en-CA"
+                          :min="0"
+                          :aria-label="`${item.label} limit`"
+                          class="w-full"
+                          @update:model-value="updateCoverageValue(coverageFor(item)!.code, 'limit_amount', $event)"
+                        />
+                        <span
+                          v-if="
+                            !coverageFor(item) ||
+                            (item.kind !== 'limit' && !(item.kind === 'boolean' && item.key))
+                          "
+                          class="text-surface-300"
+                          >—</span
+                        >
+                      </template>
+                    </Column>
+                    <Column header="Deductible" style="min-width: 150px">
+                      <template #body="{ data: item }">
+                        <InputNumber
+                          v-if="coverageFor(item) && item.kind === 'deductible'"
+                          :model-value="coverageValue(coverageFor(item)!, 'deductible')"
+                          mode="currency"
+                          currency="CAD"
+                          locale="en-CA"
+                          :min="0"
+                          :aria-label="`${item.label} deductible`"
+                          class="w-full"
+                          @update:model-value="updateCoverageValue(coverageFor(item)!.code, 'deductible', $event)"
+                        />
+                        <span v-else class="text-surface-300">—</span>
+                      </template>
+                    </Column>
+                  </DataTable>
+                </section>
+
+                <section class="space-y-3">
+                  <div>
+                    <h3 class="m-0 text-base font-semibold text-surface-900">Endorsements</h3>
+                    <p class="m-0 mt-1 text-sm text-surface-700">
+                      Keep values only when supported by the quoted documents.
+                    </p>
+                  </div>
+                  <DataTable :value="endorsementItems" data-key="code" size="small" class="text-sm">
+                    <template #empty><span class="text-sm text-surface-700">No endorsements for this policy type.</span></template>
+                    <Column header="Endorsement" style="min-width: 180px">
+                      <template #body="{ data: item }">
+                        <span class="font-semibold text-surface-900">{{ item.label }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Selection" style="min-width: 190px">
+                      <template #body="{ data: item }">
+                        <Select
+                          v-if="coverageFor(item)"
+                          :model-value="coverageFor(item)!.status"
+                          :options="coverageStatuses"
+                          option-label="label"
+                          option-value="value"
+                          :aria-label="`${item.label} selection`"
+                          class="w-full"
+                          @update:model-value="updateCoverageStatus(coverageFor(item)!.code, $event)"
+                        />
+                      </template>
+                    </Column>
+                    <Column header="Limit" style="min-width: 150px">
+                      <template #body="{ data: item }">
+                        <InputNumber
+                          v-if="coverageFor(item) && item.value_fields?.includes('limit')"
+                          :model-value="coverageValue(coverageFor(item)!, 'limit_amount')"
+                          mode="currency"
+                          currency="CAD"
+                          locale="en-CA"
+                          :min="0"
+                          :aria-label="`${item.label} limit`"
+                          class="w-full"
+                          @update:model-value="updateCoverageValue(coverageFor(item)!.code, 'limit_amount', $event)"
+                        />
+                        <span v-else class="text-surface-300">—</span>
+                      </template>
+                    </Column>
+                    <Column header="Deductible" style="min-width: 150px">
+                      <template #body="{ data: item }">
+                        <InputNumber
+                          v-if="coverageFor(item) && item.value_fields?.includes('deductible')"
+                          :model-value="coverageValue(coverageFor(item)!, 'deductible')"
+                          mode="currency"
+                          currency="CAD"
+                          locale="en-CA"
+                          :min="0"
+                          :aria-label="`${item.label} deductible`"
+                          class="w-full"
+                          @update:model-value="updateCoverageValue(coverageFor(item)!.code, 'deductible', $event)"
+                        />
+                        <span v-else class="text-surface-300">—</span>
+                      </template>
+                    </Column>
+                  </DataTable>
+                </section>
+
+                <section v-if="extraCoverages.length" class="space-y-3">
+                  <div>
+                    <h3 class="m-0 text-base font-semibold text-surface-900">Other source coverages</h3>
+                    <p class="m-0 mt-1 text-sm text-surface-700">
+                      Unclassified source rows are retained for review; they are not mapped to a
+                      catalogue coverage.
+                    </p>
+                  </div>
+                  <DataTable :value="extraCoverages" data-key="code" size="small" class="text-sm">
+                    <Column field="label" header="Source coverage" style="min-width: 180px" />
+                    <Column field="code" header="Source code" style="min-width: 160px" />
+                    <Column header="Selection" style="min-width: 190px">
+                      <template #body="{ data: row }">
+                        <Select
+                          :model-value="row.status"
+                          :options="coverageStatuses"
+                          option-label="label"
+                          option-value="value"
+                          :aria-label="`${row.label} selection`"
+                          class="w-full"
+                          @update:model-value="updateCoverageStatus(row.code, $event)"
+                        />
+                      </template>
+                    </Column>
+                  </DataTable>
+                </section>
+              </template>
+              <Message v-else severity="error" :closable="false">
+                Coverage definitions could not be loaded, so this quote cannot be saved safely.
+              </Message>
+            </section>
+          </TabPanel>
+          <slot name="extra-panels" />
+        </TabPanels>
+      </Tabs>
+    </fieldset>
+  </div>
+</template>

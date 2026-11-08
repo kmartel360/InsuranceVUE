@@ -1,4 +1,4 @@
-"""API for Auto quotes stored in the isolated policy-rewrite workflow."""
+"""API for quotes stored in the isolated policy-rewrite workflow."""
 
 import logging
 from pathlib import Path
@@ -22,10 +22,9 @@ from app.services.policy.rewrite_auto_quote_service import (
     require_new_quote_rollout,
     resolve_commission_basis,
     saved_financial_amounts,
-    snapshot_auto_drivers,
     snapshot_named_insureds,
-    validate_auto_contract,
 )
+from app.services.policy import rewrite_lines
 from app.utils.core.audit import create_audit_log
 from app.utils.optimistic_locking import (
     VersionMismatchError,
@@ -35,10 +34,11 @@ from app.utils.optimistic_locking import (
 )
 from . import api_bp
 from .policy_rewrite_schemas import (
-    PolicyRewriteAutoQuoteInputSchema,
-    PolicyRewriteAutoQuoteUpdateSchema,
     PolicyRewriteAutoIssueSchema,
     PolicyRewriteAutoQuoteWithdrawSchema,
+    PolicyRewriteQuoteInputSchema,
+    PolicyRewriteQuoteUpdateSchema,
+    PolicyRewriteQuoteListSchema,
     PolicyRewriteFinancialFinalizeSchema,
     RewriteAutoCoverageCatalogueQuerySchema,
     RewriteAutoDriverHistoryQuerySchema,
@@ -47,8 +47,8 @@ from .utils import account_in_scope, member_in_scope
 
 
 logger = logging.getLogger(__name__)
-_create_schema = PolicyRewriteAutoQuoteInputSchema()
-_update_schema = PolicyRewriteAutoQuoteUpdateSchema()
+_create_schema = PolicyRewriteQuoteInputSchema()
+_update_schema = PolicyRewriteQuoteUpdateSchema()
 
 
 def _error(message, status, *, label="Policy rewrite request failed", details=None):
@@ -140,7 +140,7 @@ def policy_rewrite_auto_driver_history(member_id):
 def _serialize_transaction(transaction):
     if transaction is None:
         return None
-    return {
+    result = {
         "id": transaction.id,
         "transaction_type": transaction.transaction_type,
         "effective_date": transaction.effective_date.isoformat(),
@@ -153,13 +153,14 @@ def _serialize_transaction(transaction):
             for field in ("gross_commission", "brokerage_amount", "branch_amount", "agent_amount")
         },
     }
+    return result
 
 
 def _serialize_quote(quote, transaction=None, transactions=None):
     from app.services.policy import rewrite_cancellation_service as cancellations
     line = db.session.get(models.LineOfBusiness, quote.line_of_business_id)
 
-    return {
+    result = {
         "id": quote.id,
         "version": quote.version,
         "client_customer_code": quote.client_customer_code,
@@ -176,6 +177,7 @@ def _serialize_quote(quote, transaction=None, transactions=None):
         "insurance_company_name": quote.commission_basis["company"]["name"],
         "line_of_business_id": quote.line_of_business_id,
         "line_of_business_name": quote.commission_basis["line_of_business"]["name"],
+        "coverage_type": line.coverage_type if line else None,
         "line_of_business_segment": line.business_segment if line else None,
         "commission_agreement_id": quote.commission_agreement_id,
         "brokerage_branch_agreement_id": quote.brokerage_branch_agreement_id,
@@ -188,7 +190,7 @@ def _serialize_quote(quote, transaction=None, transactions=None):
         "premium": float(quote.premium) if quote.premium is not None else None,
         "statement_month": quote.statement_month,
         "named_insureds": quote.named_insureds,
-        "auto_contract": quote.auto_contract,
+        "contract_data": quote.contract_data,
         "policy_information": quote.policy_information,
         "commission_basis": quote.commission_basis,
         "notes": quote.notes,
@@ -198,6 +200,7 @@ def _serialize_quote(quote, transaction=None, transactions=None):
         "transaction": _serialize_transaction(transaction),
         **({"financial_summary": financial_summary(transactions + cancellations.transactions(quote))} if transactions is not None else {}),
     }
+    return result
 
 
 def _account_for_user(customer_code):
@@ -228,8 +231,10 @@ def _load_payload(schema, payload):
 
 
 def _prepare_quote_data(account, data, user_id, *, renewal=None):
-    from app.services.policy.rewrite_auto_quote_service import validate_personal_auto_term
-    validate_personal_auto_term(data["line_of_business_id"], data["start_date"], data["expiry_date"], data["auto_contract"])
+    line = models.LineOfBusiness.query.filter_by(
+        id=data["line_of_business_id"], is_active=True,
+    ).one_or_none()
+    submitted_contract = data["contract_data"]
     company = models.InsuranceCompany.query.filter_by(
         id=data["insurance_company_id"]
     ).one_or_none()
@@ -247,8 +252,13 @@ def _prepare_quote_data(account, data, user_id, *, renewal=None):
         } if renewal else {}),
     )
     named_insureds = snapshot_named_insureds(account, data["named_insured_ids"])
-    validate_auto_contract(account, named_insureds, data["auto_contract"])
-    auto_contract = snapshot_auto_drivers(account, data["auto_contract"])
+    contract_data = rewrite_lines.prepare_contract(
+        account,
+        line,
+        named_insureds,
+        submitted_contract,
+    )
+    rewrite_lines.validate_term(line, contract_data, data["start_date"], data["expiry_date"])
     result = {
         "insurance_company_id": company.id,
         "line_of_business_id": data["line_of_business_id"],
@@ -264,7 +274,7 @@ def _prepare_quote_data(account, data, user_id, *, renewal=None):
         "premium": data["premium"],
         "statement_month": data["statement_month"],
         "named_insureds": named_insureds,
-        "auto_contract": _json_safe(auto_contract),
+        "contract_data": _json_safe(contract_data),
         "commission_basis": basis,
         "notes": data["notes"],
         "created_by_user_id": user_id,
@@ -292,20 +302,27 @@ def _contract_snapshot(quote):
 
 
 @api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/auto-options",
+    "/accounts/<customer_code>/policy-rewrite/quote-options",
     methods=["GET"],
 )
-def get_policy_rewrite_auto_quote_options(customer_code):
+def get_policy_rewrite_quote_options(customer_code):
     account, _user = _account_for_user(customer_code)
     if not account:
         return _error("Account not found.", 404)
+    coverage_type = request.args.get("coverage_type", "").strip()
+    if coverage_type not in rewrite_lines.registered_keys():
+        return _error(
+            "A supported coverage_type is required.",
+            422,
+            label="Validation failed",
+        )
     try:
         start_date = date.fromisoformat(request.args.get("start_date", ""))
     except ValueError:
         return _error("A valid start_date in YYYY-MM-DD format is required.", 422)
 
     lines = models.LineOfBusiness.query.filter_by(
-        coverage_type="auto", is_active=True
+        coverage_type=coverage_type, is_active=True
     ).order_by(models.LineOfBusiness.name).all()
     line_ids = [line.id for line in lines]
     lines_by_id = {line.id: line for line in lines}
@@ -369,7 +386,7 @@ def get_policy_rewrite_auto_quote_options(customer_code):
         "data": {
             "start_date": start_date.isoformat(),
             "agreements": agreements,
-            "auto_lines_of_business": [
+            "lines_of_business": [
                 {"id": line.id, "name": line.name} for line in lines
             ],
         },
@@ -377,18 +394,25 @@ def get_policy_rewrite_auto_quote_options(customer_code):
 
 
 @api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/auto-quotes",
+    "/accounts/<customer_code>/policy-rewrite/quotes",
     methods=["GET"],
 )
 def list_policy_rewrite_auto_quotes(customer_code):
     account, _user = _account_for_user(customer_code)
     if not account:
         return _error("Account not found.", 404)
-    quotes = (
-        models.PolicyRewriteQuote.query.filter_by(client_customer_code=customer_code)
-        .order_by(models.PolicyRewriteQuote.updated_at.desc(), models.PolicyRewriteQuote.id.desc())
-        .all()
-    )
+    options = _load_payload(PolicyRewriteQuoteListSchema(), request.args.to_dict())
+    if isinstance(options, tuple):
+        return _error("Quote list validation failed.", 422, details=options[1])
+    query = models.PolicyRewriteQuote.query.filter_by(client_customer_code=customer_code)
+    if "coverage_type" in options:
+        query = query.join(
+            models.LineOfBusiness,
+            models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
+        ).filter(models.LineOfBusiness.coverage_type == options["coverage_type"])
+    quotes = query.order_by(
+        models.PolicyRewriteQuote.updated_at.desc(), models.PolicyRewriteQuote.id.desc(),
+    ).all()
     transactions = {quote.id: [] for quote in quotes}
     if quotes:
         for row in models.PolicyRewriteTransaction.query.filter(
@@ -405,7 +429,7 @@ def list_policy_rewrite_auto_quotes(customer_code):
 
 
 @api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/auto-quotes",
+    "/accounts/<customer_code>/policy-rewrite/quotes",
     methods=["POST"],
 )
 def create_policy_rewrite_auto_quote(customer_code):
@@ -432,7 +456,7 @@ def create_policy_rewrite_auto_quote(customer_code):
             entity_type="policy_rewrite_quote",
             entity_id=quote.id,
             changes={"status": "quote", "transaction_type": "NBS"},
-            note="Policy-rewrite Auto quote created.",
+            note="Policy-rewrite quote created.",
         )
         db.session.commit()
     except PolicyRewriteQuoteError as err:
@@ -447,7 +471,7 @@ def create_policy_rewrite_auto_quote(customer_code):
 
 
 @api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>",
+    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>",
     methods=["GET"],
 )
 def get_policy_rewrite_auto_quote(customer_code, quote_id):
@@ -465,7 +489,7 @@ def get_policy_rewrite_auto_quote(customer_code, quote_id):
 
 
 @api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>/withdraw",
+    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/withdraw",
     methods=["POST"],
 )
 def withdraw_policy_rewrite_auto_quote(customer_code, quote_id):
@@ -515,7 +539,7 @@ def withdraw_policy_rewrite_auto_quote(customer_code, quote_id):
 
 
 @api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>/revisions",
+    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/revisions",
     methods=["GET"],
 )
 def get_policy_rewrite_auto_revisions(customer_code, quote_id):
@@ -565,7 +589,7 @@ def get_policy_rewrite_auto_revisions(customer_code, quote_id):
 
 
 @api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>",
+    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>",
     methods=["PUT"],
 )
 def update_policy_rewrite_auto_quote(customer_code, quote_id):
@@ -628,7 +652,7 @@ def update_policy_rewrite_auto_quote(customer_code, quote_id):
 
 
 @api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>/review",
+    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/review",
     methods=["POST"],
 )
 def review_policy_rewrite_auto_quote(customer_code, quote_id):
@@ -651,8 +675,10 @@ def review_policy_rewrite_auto_quote(customer_code, quote_id):
         if quote.renewal_of_id:
             from app.services.policy.rewrite_renewal_service import validate_draft
             validate_draft(quote, account)
-        validate_auto_contract(
-            account, quote.named_insureds, quote.auto_contract, for_review=True
+        line = models.LineOfBusiness.query.filter_by(id=quote.line_of_business_id).one_or_none()
+        rewrite_lines.prepare_contract(
+            account, line, quote.named_insureds, quote.contract_data,
+            for_review=True, validated=True,
         )
         revision = models.PolicyRewriteRevision.query.filter_by(
             quote_id=quote.id,
@@ -699,7 +725,7 @@ def review_policy_rewrite_auto_quote(customer_code, quote_id):
 
 
 @api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>/issue",
+    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/issue",
     methods=["POST"],
 )
 def issue_policy_rewrite_auto_quote(customer_code, quote_id):
@@ -719,8 +745,9 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
         if quote.status != "quote":
             db.session.rollback()
             return _error("This quote has already been issued.", 409)
-        from app.services.policy.rewrite_auto_quote_service import validate_personal_auto_term
-        validate_personal_auto_term(quote.line_of_business_id, quote.start_date, quote.expiry_date, quote.auto_contract)
+        line = db.session.get(models.LineOfBusiness, quote.line_of_business_id)
+        if rewrite_lines.is_supported(line):
+            rewrite_lines.validate_term(line, quote.contract_data, quote.start_date, quote.expiry_date)
         if quote.renewal_of_id:
             from app.services.policy.rewrite_renewal_service import validate_draft
             validate_draft(quote, account, for_issue=True)
@@ -803,7 +830,7 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
 
 
 @api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>/finalize-financials",
+    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/finalize-financials",
     methods=["POST"],
 )
 def finalize_policy_rewrite_financials(customer_code, quote_id):

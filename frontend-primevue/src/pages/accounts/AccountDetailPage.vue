@@ -501,7 +501,7 @@ import ClientMembersCard from "@/components/accounts/ClientMembersCard.vue";
 import ClientPoliciesTab from "@/components/accounts/ClientPoliciesTab.vue";
 import ClientQuotesTab from "@/components/accounts/ClientQuotesTab.vue";
 import RewriteAccountPolicies from "@/modules/policy-rewrite/components/RewriteAccountPolicies.vue";
-import { policyRewriteApi, type PolicyRewriteQuote } from "@/services/policyRewriteApi";
+import { policyRewriteApi, type PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 import ClientActivitiesTab from "@/components/accounts/ClientActivitiesTab.vue";
 import ClientDocumentsTab from "@/components/accounts/ClientDocumentsTab.vue";
 import ClientFinancialsTab from "@/components/accounts/ClientFinancialsTab.vue";
@@ -568,7 +568,7 @@ const client = ref<Client | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const activeTab = ref("policies");
-const rewriteRecords = ref<PolicyRewriteQuote[]>([]);
+const rewriteRecords = ref<PolicyRewriteLineQuote[]>([]);
 const rewriteLoading = ref(false);
 const rewriteLoadError = ref("");
 const issuedRewritePolicies = computed(() =>
@@ -1079,7 +1079,7 @@ async function loadRewriteRecords() {
   rewriteLoadError.value = "";
   rewriteRecords.value = [];
   try {
-    const records = await policyRewriteApi.listAutoQuotes(code);
+    const records = await policyRewriteApi.listQuotes(code);
     if (request === rewriteRequest && code === customerCode.value) rewriteRecords.value = records;
   } catch (cause: unknown) {
     if (request !== rewriteRequest || code !== customerCode.value) return;

@@ -8,7 +8,7 @@ import TabPanel from "primevue/tabpanel";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import type { RewriteContractSnapshot } from "@/services/policyRewriteApi";
-import { formatCurrency, formatDate } from "@/utils/formatters";
+import { formatDate } from "@/utils/formatters";
 import {
   driverIdentity,
   driverName,
@@ -17,6 +17,7 @@ import {
 } from "../services/driverPresentation";
 import RewriteSnapshotFields from "./RewriteSnapshotFields.vue";
 import RewriteAutoVehicleDetails from "./RewriteAutoVehicleDetails.vue";
+import RewritePolicyInformationSnapshot from "./RewritePolicyInformationSnapshot.vue";
 
 const props = defineProps<{ snapshot: RewriteContractSnapshot; initialTab?: string }>();
 const activeTab = ref(props.initialTab ?? "policy-information");
@@ -41,73 +42,20 @@ watch(
   <Tabs v-model:value="activeTab">
     <TabList>
       <Tab value="policy-information">Policy Information</Tab>
-      <Tab value="drivers">Drivers ({{ snapshot.auto_contract.drivers.length }})</Tab>
+      <Tab value="drivers">Drivers ({{ snapshot.contract_data.drivers.length }})</Tab>
       <Tab value="vehicles"
-        >Vehicles &amp; Coverages ({{ snapshot.auto_contract.vehicles.length }})</Tab
+        >Vehicles &amp; Coverages ({{ snapshot.contract_data.vehicles.length }})</Tab
       >
       <Tab v-if="$slots.changes" value="changes">Changes</Tab>
       <Tab v-if="$slots.financials" value="financials">Financials</Tab>
     </TabList>
     <TabPanels>
       <TabPanel value="policy-information" class="pt-4">
-        <div class="contract-information bg-surface-50 p-4">
-          <section class="min-w-0">
-            <h4 class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">
-              Policy Details
-            </h4>
-            <div class="white-panel">
-              <RewriteSnapshotFields
-                :value="{
-                  policy_number: snapshot.policy_number,
-                  insurer: snapshot.commission_basis.company.name,
-                  line_of_business: snapshot.commission_basis.line_of_business.name,
-                  term: `${formatDate(snapshot.start_date)} - ${formatDate(snapshot.expiry_date)}`,
-                  opening_premium:
-                    snapshot.premium == null ? '-' : formatCurrency(snapshot.premium),
-                  statement_month_at_review: snapshot.statement_month,
-                }"
-                compact
-                missing-value="-"
-              />
-            </div>
-          </section>
-          <section class="min-w-0">
-            <h4 class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">
-              Named Insureds
-            </h4>
-            <ul class="white-panel m-0 py-3 pl-8 pr-3 space-y-2 text-sm text-surface-700">
-              <li v-for="insured in snapshot.named_insureds" :key="insured.member_id">
-                {{
-                  insured.company_name ||
-                  [insured.first_name, insured.last_name].filter(Boolean).join(" ") ||
-                  "-"
-                }}
-                <span v-if="insured.date_of_birth">
-                  · DOB {{ formatDate(insured.date_of_birth) }}</span
-                >
-              </li>
-              <li v-if="!snapshot.named_insureds.length">-</li>
-            </ul>
-          </section>
-          <section class="min-w-0">
-            <h4 class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">Addresses</h4>
-            <div class="white-panel p-3 space-y-3">
-              <section v-for="(address, kind) in snapshot.resolved_addresses" :key="kind">
-                <h5 class="m-0 mb-1 text-sm font-semibold text-surface-700">
-                  {{ kind === "mailing" ? "Mailing address" : "Risk address" }}
-                </h5>
-                <p class="m-0 text-sm text-surface-700 break-words">
-                  {{ Object.values(address).filter(Boolean).join(", ") || "-" }}
-                </p>
-              </section>
-              <p v-if="!snapshot.resolved_addresses" class="m-0 text-sm text-surface-700">-</p>
-            </div>
-          </section>
-        </div>
+        <RewritePolicyInformationSnapshot :snapshot="snapshot" />
       </TabPanel>
       <TabPanel value="drivers" class="pt-4">
         <DataTable
-          :value="snapshot.auto_contract.drivers"
+          :value="snapshot.contract_data.drivers"
           v-model:expanded-rows="expandedDrivers"
           data-key="member_id"
           size="small"
@@ -175,7 +123,7 @@ watch(
                     <RewriteSnapshotFields
                       v-for="(assignment, index) in driverAssignments(
                         driver,
-                        snapshot.auto_contract.vehicles,
+                        snapshot.contract_data.vehicles,
                       )"
                       :key="index"
                       :value="assignment"
@@ -183,7 +131,7 @@ watch(
                       missing-value="-"
                     />
                     <p
-                      v-if="!driverAssignments(driver, snapshot.auto_contract.vehicles).length"
+                      v-if="!driverAssignments(driver, snapshot.contract_data.vehicles).length"
                       class="m-0 p-3 text-sm text-surface-700"
                     >
                       -
@@ -210,7 +158,7 @@ watch(
       </TabPanel>
       <TabPanel value="vehicles" class="pt-4">
         <DataTable
-          :value="snapshot.auto_contract.vehicles"
+          :value="snapshot.contract_data.vehicles"
           v-model:expanded-rows="expandedVehicles"
           data-key="vehicle_key"
           size="small"
@@ -260,7 +208,6 @@ watch(
   border-radius: 6px;
   background: var(--p-content-background);
 }
-.contract-information,
 .contract-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -269,12 +216,6 @@ watch(
 @media (min-width: 1280px) {
   .contract-columns {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .contract-information {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .contract-information > section:first-child {
-    grid-row: span 2;
   }
 }
 </style>

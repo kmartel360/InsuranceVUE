@@ -128,6 +128,12 @@ const router = createRouter({
           meta: { title: "Renewals", icon: "pi-calendar" },
         },
         {
+          path: "rewrite-renewals",
+          name: "rewrite-renewals",
+          component: () => import("@/pages/renewals/RewriteRenewalsPage.vue"),
+          meta: { title: "Rewrite Renewals", icon: "pi-calendar" },
+        },
+        {
           path: "social-content",
           name: "social-content",
           component: () => import("@/pages/social-content/SocialContentPage.vue"),
@@ -162,6 +168,24 @@ const router = createRouter({
           name: "book-of-business",
           component: () => import("@/pages/analytics/BookOfBusinessPage.vue"),
           meta: { title: "Book of Business", icon: "pi-book" },
+        },
+        {
+          path: "rewrite-book-of-business",
+          name: "rewrite-book-of-business",
+          component: () => import("@/pages/analytics/RewriteBookOfBusinessPage.vue"),
+          meta: { title: "Rewrite Book of Business", icon: "pi-briefcase" },
+        },
+        {
+          path: "rewrite-earnings",
+          name: "rewrite-earnings",
+          component: () => import("@/pages/analytics/RewriteEarningsPage.vue"),
+          meta: { title: "Rewrite Earnings", icon: "pi-chart-line" },
+        },
+        {
+          path: "rewrite-earnings/:month",
+          name: "rewrite-earnings-month-detail",
+          component: () => import("@/pages/analytics/RewriteEarningsMonthDetailPage.vue"),
+          meta: { title: "Rewrite Earnings Detail", icon: "pi-chart-line" },
         },
         {
           path: "reports",

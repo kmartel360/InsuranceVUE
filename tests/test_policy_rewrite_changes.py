@@ -38,7 +38,7 @@ def start(client, path, headers, effective_at="2027-01-01T00:01"):
 def edit(client, path, headers, result, premium=None, make="Toyota"):
     change = result["change"]
     snapshot = change["contract_snapshot"]
-    contract = deepcopy(snapshot["auto_contract"])
+    contract = deepcopy(snapshot["contract_data"])
     for driver in contract["drivers"]:
         driver.pop("member_snapshot", None)
         driver.setdefault("suspensions", [])
@@ -46,7 +46,7 @@ def edit(client, path, headers, result, premium=None, make="Toyota"):
     response = client.put(f"{path}/changes/{change['id']}", headers=headers, json={
         "version": result["version"], "effective_at": change["effective_at"],
         "named_insured_ids": [row["member_id"] for row in snapshot["named_insureds"]],
-        "auto_contract": contract, "policy_information": snapshot["policy_information"],
+        "contract_data": contract, "policy_information": snapshot["policy_information"],
         "premium": premium,
     })
     assert response.status_code == 200, response.json
@@ -137,12 +137,12 @@ def test_change_issue_keeps_original_contract_and_pending_finances(app, db, make
     assert transaction["premium"] == (float(premium) if premium else None)
     assert transaction["gross_commission"] is None
     assert models.PolicyRewriteRevision.query.filter_by(revision_type="issue").one().contract_snapshot == original
-    assert models.PolicyRewriteQuote.query.one().auto_contract == original["auto_contract"]
+    assert models.PolicyRewriteQuote.query.one().contract_data == original["contract_data"]
     assert models.PolicyRewriteTransaction.query.filter_by(transaction_type="NBS").count() == 1
     assert models.PolicyTerm.query.count() == models.AutoPolicy.query.count() == 0
     listing = client.get(path + "/changes", headers=admin_headers).json["data"]
-    assert listing["latest_contract"]["auto_contract"]["vehicles"][0]["make"] == "Toyota"
-    assert listing["applicable_contract"]["auto_contract"]["vehicles"][0]["make"] == "Honda"
+    assert listing["latest_contract"]["contract_data"]["vehicles"][0]["make"] == "Toyota"
+    assert listing["applicable_contract"]["contract_data"]["vehicles"][0]["make"] == "Honda"
     assert listing["premium_complete"] == (premium is not None)
     assert client.get(path, headers=admin_headers).json["data"]["transaction"]["transaction_type"] == "NBS"
 
@@ -171,7 +171,7 @@ def test_change_uses_saved_term_basis_and_exact_reversal(app, db, make_user, adm
     assert response.json["data"]["change"]["status"] == "reversed"
     listing = client.get(path + "/changes", headers=admin_headers).json["data"]
     assert listing["latest_change_id"] is None
-    assert listing["latest_contract"]["auto_contract"]["vehicles"][0]["make"] == "Honda"
+    assert listing["latest_contract"]["contract_data"]["vehicles"][0]["make"] == "Honda"
     assert listing["net_term_premium"] == 6611
 
 
@@ -194,7 +194,7 @@ def test_later_changes_must_be_explicitly_reversed_first_and_drafts_remain_indep
     assert reverse.status_code == 200
     earlier = start(client, path, admin_headers, "2027-01-15T00:01")
     assert earlier["change"]["source_change_id"] == first["change"]["id"]
-    assert earlier["change"]["contract_snapshot"]["auto_contract"]["vehicles"][0]["make"] == "Toyota"
+    assert earlier["change"]["contract_snapshot"]["contract_data"]["vehicles"][0]["make"] == "Toyota"
 
 
 def test_unknown_premium_finalizes_original_then_exact_pending_reversal(app, db, make_user, admin_headers):
@@ -253,7 +253,7 @@ def test_review_rejects_financial_only_changes_but_accepts_actual_assignment_edi
     result = edit(client, path, admin_headers, start(client, path, admin_headers), "100", "Honda")
     if assignment_role is not None:
         snapshot = deepcopy(result["change"]["contract_snapshot"])
-        for driver in snapshot["auto_contract"]["drivers"]:
+        for driver in snapshot["contract_data"]["drivers"]:
             driver.pop("member_snapshot", None)
             driver["vehicle_assignments"] = [] if assignment_role == "unassigned" else [{
                 "vehicle_key": driver["principal_vehicle_key"], "role": assignment_role,
@@ -261,13 +261,13 @@ def test_review_rejects_financial_only_changes_but_accepts_actual_assignment_edi
         response = client.put(f"{path}/changes/{result['change']['id']}", headers=admin_headers, json={
             "version": result["version"], "effective_at": result["change"]["effective_at"],
             "named_insured_ids": [row["member_id"] for row in snapshot["named_insureds"]],
-            "auto_contract": snapshot["auto_contract"], "policy_information": snapshot["policy_information"],
+            "contract_data": snapshot["contract_data"], "policy_information": snapshot["policy_information"],
             "premium": "100",
         })
         assert response.status_code == 200, response.json
         result = response.json["data"]
         if assignment_role == "principal":
-            assert result["change"]["contract_snapshot"]["auto_contract"] == original["auto_contract"]
+            assert result["change"]["contract_snapshot"]["contract_data"] == original["contract_data"]
     response = client.post(f"{path}/changes/{result['change']['id']}/review", headers=admin_headers, json={"version": result["version"]})
     if assignment_role in (None, "principal"):
         assert response.status_code == 422, response.json
@@ -275,7 +275,7 @@ def test_review_rejects_financial_only_changes_but_accepts_actual_assignment_edi
     else:
         assert response.status_code == 200, response.json
         issued = issue(client, path, admin_headers, result)
-        assignments = issued["change"]["contract_snapshot"]["auto_contract"]["drivers"][0]["vehicle_assignments"]
+        assignments = issued["change"]["contract_snapshot"]["contract_data"]["drivers"][0]["vehicle_assignments"]
         assert assignments == ([] if assignment_role == "unassigned" else [{"vehicle_key": "vehicle-1", "role": assignment_role}])
     assert models.PolicyRewriteRevision.query.filter_by(revision_type="issue").one().contract_snapshot == original
 
@@ -327,7 +327,7 @@ def test_changed_shared_profiles_and_addresses_do_not_refresh_unchanged_contract
     snapshot = result["change"]["contract_snapshot"]
     assert snapshot["named_insureds"] == initial["named_insureds"]
     assert snapshot["resolved_addresses"] == initial["resolved_addresses"]
-    assert snapshot["auto_contract"]["drivers"][0]["member_snapshot"] == initial["auto_contract"]["drivers"][0]["member_snapshot"]
+    assert snapshot["contract_data"]["drivers"][0]["member_snapshot"] == initial["contract_data"]["drivers"][0]["member_snapshot"]
 
 
 def test_stale_review_and_repeated_issue_or_reversal_never_add_rows(app, db, make_user, admin_headers):
@@ -435,7 +435,7 @@ def test_other_account_change_ids_and_financial_ids_are_not_accepted(app, db, ma
     client, path, _, _, _ = setup_policy(app, db, make_user, admin_headers)
     result = issue(client, path, admin_headers, edit(client, path, admin_headers, start(client, path, admin_headers), "10"))
     other = make_account(db)
-    other_path = f"/api/accounts/{other.customer_code}/policy-rewrite/auto-quotes/{result['change']['contract_snapshot']['quote_id']}"
+    other_path = f"/api/accounts/{other.customer_code}/policy-rewrite/quotes/{result['change']['contract_snapshot']['quote_id']}"
     assert client.get(other_path + "/changes", headers=admin_headers).status_code == 404
     assert client.post(other_path + "/changes", headers=admin_headers, json={"version": result["version"], "effective_at": "2027-02-01T00:01"}).status_code == 404
     invalid = client.post(f"{path}/changes/999999/reverse", headers=admin_headers, json={"version": result["version"], "financials": None})

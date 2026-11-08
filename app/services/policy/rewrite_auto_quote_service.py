@@ -1,7 +1,6 @@
 """Business rules for isolated Auto quotes in the policy-rewrite workflow."""
 
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from calendar import monthrange
 from copy import deepcopy
 
 import models
@@ -19,28 +18,6 @@ class PolicyRewriteQuoteError(Exception):
         self.status_code = status_code
 
 
-def validate_personal_auto_term(line_id, start_date, expiry_date, auto_contract):
-    line = db.session.get(models.LineOfBusiness, line_id)
-    if line is None or line.business_segment == "commercial" or line.coverage_type in ("home", "commercial"):
-        return
-    if any(word in line.name.lower() for word in ("commercial", "fleet", "garage", "home")):
-        return
-    if line.coverage_type != "auto" and "auto" not in line.name.lower():
-        return
-    if any(vehicle.get("is_commercial") for vehicle in (auto_contract or {}).get("vehicles", [])):
-        return
-    valid_expiries = []
-    for months in (6, 12):
-        month_index = start_date.month - 1 + months
-        year = start_date.year + month_index // 12
-        month = month_index % 12 + 1
-        if year > 9999:
-            continue
-        valid_expiries.append(start_date.replace(year=year, month=month, day=min(start_date.day, monthrange(year, month)[1])))
-    if expiry_date not in valid_expiries:
-        raise PolicyRewriteQuoteError("Personal Auto terms must be exactly 6 months or 1 year.")
-
-
 def contract_snapshot(quote):
     information = quote.policy_information or {}
     address_fields = ("address1", "address2", "city", "province", "postal_code")
@@ -50,16 +27,18 @@ def contract_snapshot(quote):
     if baseline and information == baseline["policy_information"]:
         mailing = baseline["resolved_addresses"]["mailing"]
         risk = baseline["resolved_addresses"]["risk"]
-    return {
+    snapshot = {
         "quote_id": quote.id, "policy_number": quote.policy_number,
         "insurance_company_id": quote.insurance_company_id, "line_of_business_id": quote.line_of_business_id,
         "start_date": quote.start_date.isoformat(), "expiry_date": quote.expiry_date.isoformat(),
         "premium": str(quote.premium) if quote.premium is not None else None,
         "statement_month": quote.statement_month, "named_insureds": quote.named_insureds,
-        "auto_contract": quote.auto_contract, "policy_information": information,
+        "contract_data": quote.contract_data,
+        "policy_information": information,
         "resolved_addresses": {"mailing": mailing, "risk": risk}, "commission_basis": quote.commission_basis,
         **({"_renewal": {"renewal_of_id": quote.renewal_of_id, "insurer_issued_at": quote.insurer_issued_at.isoformat() if quote.insurer_issued_at else None}} if quote.renewal_of_id else {}),
     }
+    return snapshot
 
 
 def issue_reviewed_quote(quote, snapshot, user, statement_month, issued_at):
@@ -102,20 +81,22 @@ def resolve_commission_basis(account, company_id, line_of_business_id, agreement
     insurer_date = insurer_date or start_date
     if not account.brokerage_id or not account.branch_id or not account.writing_user_id:
         raise PolicyRewriteQuoteError(
-            "The account must have a brokerage, branch, and writing agent before an Auto quote can be created."
+            "The account must have a brokerage, branch, and writing agent before a policy-rewrite quote can be created."
         )
 
     branch = models.Branch.query.filter_by(id=account.branch_id).one_or_none()
     if not branch or branch.brokerage_id != account.brokerage_id:
         raise PolicyRewriteQuoteError(
-            "The account branch must belong to its assigned brokerage before an Auto quote can be created."
+            "The account branch must belong to its assigned brokerage before a policy-rewrite quote can be created."
         )
 
     line_of_business = models.LineOfBusiness.query.filter_by(
         id=line_of_business_id, is_active=True
     ).one_or_none()
-    if not line_of_business or line_of_business.coverage_type != "auto":
-        raise PolicyRewriteQuoteError("Select an active Auto line of business.")
+    from app.services.policy.rewrite_lines import is_supported
+
+    if not line_of_business or not is_supported(line_of_business):
+        raise PolicyRewriteQuoteError("Select an active supported rewrite line of business.")
 
     company_agreement = models.CommissionCompanyAgreement.query.filter_by(
         id=agreement_id,
@@ -129,7 +110,7 @@ def resolve_commission_basis(account, company_id, line_of_business_id, agreement
         or (company_agreement.end_date and company_agreement.end_date < insurer_date)
     ):
         raise PolicyRewriteQuoteError(
-            f"The selected insurer agreement is not eligible for this Auto {transaction_type} agreement date."
+            f"The selected insurer agreement is not eligible for this {line_of_business.name} {transaction_type} agreement date."
         )
     if company_agreement.criteria:
         raise PolicyRewriteQuoteError(

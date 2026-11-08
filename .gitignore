@@ -103,6 +103,7 @@ tests/*
 !tests/README.md
 !tests/schema_fingerprint.sql
 !tests/schema_baseline.py
+!tests/test_policy_rewrite_home_lifecycle.py
 !tests/test_schema_baseline.py
 !tests/test_schema_reconciliation.py
 !tests/test_domain_safety.py

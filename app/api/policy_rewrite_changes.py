@@ -27,7 +27,7 @@ from .utils import register_error_handlers
 bp = Blueprint("policy_rewrite_changes", __name__)
 register_error_handlers(bp)
 logger = logging.getLogger(__name__)
-BASE = "/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>/changes"
+BASE = "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/changes"
 
 
 @bp.errorhandler(Exception)

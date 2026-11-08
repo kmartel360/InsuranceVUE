@@ -1,0 +1,31 @@
+import { afterEach, expect, it, vi } from "vite-plus/test";
+import { homeReferenceApi } from "./homeReferenceApi";
+
+const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+vi.mock("@/services/api", () => ({ api: mocks }));
+afterEach(() => vi.resetAllMocks());
+
+it("parses a Home PDF through the rewrite-owned preview endpoint", async () => {
+  const preview = { schema_version: 1, line_of_business: "home", policy_type: "condo" };
+  mocks.post.mockResolvedValue({ data: { success: true, data: preview } });
+  const file = new File(["pdf"], "condo.pdf", { type: "application/pdf" });
+
+  expect(await homeReferenceApi.parseQuote(file)).toEqual(preview);
+  expect(mocks.post).toHaveBeenCalledWith(
+    "/policy-rewrite/home/parse-quote",
+    expect.any(FormData),
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  expect(mocks.get).not.toHaveBeenCalled();
+});
+
+it("loads the Home coverage catalogue without using legacy Home APIs", async () => {
+  const catalogue = { schema_version: 1, selected_policy_type: "tenant", coverages: [] };
+  mocks.get.mockResolvedValue({ data: { success: true, data: catalogue } });
+
+  expect(await homeReferenceApi.getCoverageCatalogue("tenant")).toEqual(catalogue);
+  expect(mocks.get).toHaveBeenCalledWith("/policy-rewrite/home/coverage-catalogue", {
+    params: { policy_type: "tenant" },
+  });
+  expect(mocks.post).not.toHaveBeenCalled();
+});

@@ -27,7 +27,7 @@ from .utils import register_error_handlers
 bp = Blueprint("policy_rewrite_cancellations", __name__)
 register_error_handlers(bp)
 logger = logging.getLogger(__name__)
-BASE = "/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>/cancellations"
+BASE = "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/cancellations"
 
 
 @bp.errorhandler(Exception)
@@ -96,8 +96,8 @@ def list_cancellations(customer_code, quote_id):
 @bp.route(BASE + "/<int:cancellation_id>/restore", methods=["POST"])
 @bp.route(BASE + "/transactions/<int:transaction_id>/finalize", methods=["POST"])
 @bp.route(BASE + "/transactions/<int:transaction_id>/adjust", methods=["POST"])
-@bp.route("/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>/renewal-cancellation", methods=["POST"])
-@bp.route("/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>/renewal-cancellation/preview", methods=["POST"])
+@bp.route("/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/renewal-cancellation", methods=["POST"])
+@bp.route("/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/renewal-cancellation/preview", methods=["POST"])
 def command(customer_code, quote_id, cancellation_id=None, transaction_id=None):
     account, user = _account_for_user(customer_code)
     if not account:

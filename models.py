@@ -3534,6 +3534,10 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
             "(renewal_of_id IS NULL AND insurer_issued_at IS NULL AND renewal_source_snapshot IS NULL) OR "
             "(renewal_of_id IS NOT NULL AND renewal_source_snapshot IS NOT NULL)",
             name="ck_rewrite_renewal_context"),
+        CheckConstraint(
+            "renewal_status IN ('pending', 'contacted', 'quoted', 'renewed', 'lost', 'non_renewed')",
+            name="ck_policy_rewrite_quotes_renewal_status",
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -3544,6 +3548,9 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
         index=True,
     )
     status = db.Column(db.String(16), nullable=False, default="quote", server_default="quote")
+    renewal_status = db.Column(
+        db.String(16), nullable=False, default="pending", server_default="pending"
+    )
     renewal_of_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_quotes.id", ondelete="RESTRICT"), index=True)
     insurer_issued_at = db.Column(db.DateTime(timezone=True))
     renewal_source_snapshot = db.Column(db.JSON, nullable=True, default=None)
@@ -3583,7 +3590,7 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
     premium = db.Column(db.Numeric(12, 2))
     statement_month = db.Column(db.String(7))
     named_insureds = db.Column(db.JSON, nullable=False, default=list)
-    auto_contract = db.Column(db.JSON, nullable=False, default=dict)
+    contract_data = db.Column(db.JSON, nullable=False, default=dict)
     policy_information = db.Column(
         db.JSON, nullable=False, default=dict, server_default=db.text("'{}'")
     )

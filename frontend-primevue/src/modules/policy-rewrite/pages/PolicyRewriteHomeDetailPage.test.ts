@@ -1,0 +1,181 @@
+import { afterEach, expect, it, vi } from "vite-plus/test";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import PrimeVue from "primevue/config";
+import type {
+  PolicyRewriteQuote,
+  PolicyRewriteRevisionDetail,
+  RewriteContractSnapshot,
+} from "@/services/policyRewriteApi";
+import type { RewriteHomeContract, RewriteHomeProperty } from "../services/homeReferenceApi";
+import PolicyRewriteHomeDetailPage from "./PolicyRewriteHomeDetailPage.vue";
+
+const mocks = vi.hoisted(() => ({
+  quote: vi.fn(),
+  revisions: vi.fn(),
+  push: vi.fn(),
+  setTitle: vi.fn(),
+}));
+
+vi.mock("@/services/policyRewriteApi", () => ({
+  policyRewriteApi: {
+    getQuote: mocks.quote,
+    getRevisions: mocks.revisions,
+  },
+}));
+vi.mock("@/stores/tabs", () => ({
+  useTabStore: () => ({ setTitle: mocks.setTitle }),
+}));
+vi.mock("vue-router", () => ({
+  useRouter: () => ({
+    push: mocks.push,
+    currentRoute: { value: { fullPath: "/accounts/100001/policy-rewrite/home-quotes/9" } },
+  }),
+}));
+
+const commissionBasis: PolicyRewriteQuote["commission_basis"] = {
+  company: { id: 3, name: "Test insurer", rate: "0.10", label: "NBS" },
+  line_of_business: { id: 4, name: "Home" },
+  brokerage: { agreement_id: 6, id: 1, percentage: "10" },
+  branch: { id: 2, percentage: "25" },
+  agent: { agreement_id: 7, id: 3, percentage: "65", allow_chargeback: false },
+  transaction_type: "NBS",
+  effective_date: "2026-11-05",
+};
+
+const property: RewriteHomeProperty = {
+  risk_address: "Current quote address",
+  risk_city: "Ottawa",
+  risk_province: "ON",
+  risk_postal_code: "K1A 0B1",
+  year_built: 2005,
+  construction_type: null,
+  roof_type: null,
+  roof_year: null,
+  square_footage: null,
+  num_stories: null,
+  num_full_baths: null,
+  num_half_baths: null,
+  occupancy_type: null,
+  structure_type: null,
+  dwelling_occupied_since: null,
+  mortgage_count: null,
+  family_count: null,
+  number_of_units: null,
+  in_law_suite: null,
+  basement_present: null,
+  garage_type: null,
+  garage_spaces: null,
+  basement_area_sqft: null,
+  finished_basement_percent: null,
+  metres_to_hydrant: null,
+  kilometres_to_firehall: null,
+  coverage_type: null,
+  single_limit: null,
+  replacement_cost_guaranteed: null,
+  dwelling_limit: 400000,
+  detached_structures: null,
+  improvements_limit: null,
+  loss_assessment: null,
+  unit_owners_protection: null,
+  contents_limit: null,
+  contents_deductible: null,
+  additional_living: null,
+  liability_limit: null,
+  all_risk_contents: null,
+  all_peril_deductible: null,
+};
+
+const quote: PolicyRewriteQuote<RewriteHomeContract> = {
+  id: 9,
+  version: 3,
+  client_customer_code: "100001",
+  status: "issued",
+  policy_number: "HOME-9",
+  insurance_company_id: 3,
+  insurance_company_name: "Test insurer",
+  line_of_business_id: 4,
+  line_of_business_name: "Home",
+  coverage_type: "home",
+  commission_agreement_id: 5,
+  brokerage_branch_agreement_id: 6,
+  user_commission_agreement_id: 7,
+  brokerage_id: 1,
+  branch_id: 2,
+  writing_user_id: 3,
+  start_date: "2026-11-05",
+  expiry_date: "2027-11-05",
+  premium: 1800,
+  statement_month: "2026-11",
+  named_insureds: [],
+  contract_data: {
+    schema_version: 1,
+    policy_type: "homeowner",
+    property,
+    coverages: [],
+  },
+  commission_basis: commissionBasis,
+  notes: null,
+  issued_at: "2026-11-05T12:00:00Z",
+  created_at: null,
+  updated_at: null,
+  transaction: null,
+};
+
+const issuedSnapshot: RewriteContractSnapshot<RewriteHomeContract> = {
+  quote_id: 9,
+  policy_number: "HOME-9",
+  insurance_company_id: 3,
+  line_of_business_id: 4,
+  start_date: "2026-11-05",
+  expiry_date: "2027-11-05",
+  premium: "1800.00",
+  statement_month: "2026-11",
+  named_insureds: [],
+  contract_data: {
+    schema_version: 1,
+    policy_type: "homeowner",
+    property: { ...property, risk_address: "Issued snapshot address" },
+    coverages: [],
+  },
+  policy_information: {},
+  commission_basis: commissionBasis,
+};
+
+let wrapper: VueWrapper | undefined;
+
+afterEach(() => {
+  wrapper?.unmount();
+  vi.resetAllMocks();
+});
+
+it("renders the issued Home snapshot rather than substituting the quote record", async () => {
+  mocks.quote.mockResolvedValue(quote);
+  mocks.revisions.mockResolvedValue({
+    quote_id: 9,
+    version: 3,
+    status: "issued",
+    issued_at: quote.issued_at,
+    transaction: null,
+    revisions: [
+      {
+        id: 12,
+        quote_version: 3,
+        revision_type: "issue",
+        created_at: "2026-11-05T12:00:00Z",
+        created_by_user_id: 1,
+        contract_snapshot: issuedSnapshot,
+      },
+    ],
+  } satisfies PolicyRewriteRevisionDetail<RewriteHomeContract>);
+  wrapper = mount(PolicyRewriteHomeDetailPage, {
+    props: { customerCode: "100001", quoteId: "9" },
+    global: { plugins: [PrimeVue] },
+  });
+  await flushPromises();
+
+  expect(mocks.quote).toHaveBeenCalledWith("100001", 9);
+  expect(mocks.revisions).toHaveBeenCalledWith("100001", 9);
+  expect(wrapper.text()).toContain("Issued snapshot address");
+  expect(wrapper.text()).not.toContain("Current quote address");
+  expect(wrapper.text()).toContain("Dwelling Limit");
+});

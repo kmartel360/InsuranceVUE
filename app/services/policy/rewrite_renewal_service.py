@@ -10,9 +10,10 @@ from app.utils.optimistic_locking import increment_version
 from . import rewrite_change_service as changes
 from .rewrite_cancellation_service import active_cancellation
 from .rewrite_auto_quote_service import (
-    PolicyRewriteQuoteError, resolve_commission_basis, validate_personal_auto_term,
-    validate_auto_contract, contract_snapshot, issue_reviewed_quote,
+    PolicyRewriteQuoteError, resolve_commission_basis,
+    contract_snapshot, issue_reviewed_quote,
 )
+from . import rewrite_lines
 
 
 def source_contract(predecessor):
@@ -83,6 +84,13 @@ def validate_draft(quote, account, data=None, *, for_issue=False):
         raise PolicyRewriteQuoteError("An insurer-issued renewal must have a known premium, including zero.")
     if quote.insurer_issued_at and quote.insurer_issued_at > datetime.now(timezone.utc):
         raise PolicyRewriteQuoteError("Actual insurer issuance cannot be in the future.")
+    line = db.session.get(models.LineOfBusiness, quote.line_of_business_id)
+    rewrite_lines.validate_term(line, quote.contract_data, quote.start_date, quote.expiry_date)
+    if for_issue:
+        rewrite_lines.validate_contract(
+            account, line, quote.named_insureds, quote.contract_data,
+            for_review=True, validated=True,
+        )
     if for_issue:
         require_issue_window(quote.start_date)
     return predecessor
@@ -95,7 +103,11 @@ def create(predecessor, account, data, user):
         raise PolicyRewriteQuoteError("Actual insurer issuance cannot be in the future.")
     if data["expiry_date"] <= predecessor.expiry_date:
         raise PolicyRewriteQuoteError("Renewal expiry must be after its contiguous start.")
-    validate_personal_auto_term(predecessor.line_of_business_id, predecessor.expiry_date, data["expiry_date"], source_contract(predecessor)["auto_contract"])
+    line = db.session.get(models.LineOfBusiness, predecessor.line_of_business_id)
+    snapshot = source_contract(predecessor)
+    _, source_data = rewrite_lines.contract_for_snapshot(predecessor, snapshot)
+    contract_data = rewrite_lines.copy_contract_for_renewal(line, source_data)
+    rewrite_lines.validate_term(line, contract_data, predecessor.expiry_date, data["expiry_date"])
     agreement_id = data.get("commission_agreement_id")
     if agreement_id is None:
         _, agreement_id = agreement_options(predecessor, account)
@@ -105,7 +117,6 @@ def create(predecessor, account, data, user):
         account, predecessor.insurance_company_id, predecessor.line_of_business_id,
         agreement_id, predecessor.expiry_date, transaction_type="RWL",
     )
-    snapshot = source_contract(predecessor)
     quote = models.PolicyRewriteQuote(
         client_customer_code=account.customer_code, status="quote",
         renewal_of_id=predecessor.id, insurer_issued_at=issuance,
@@ -118,7 +129,7 @@ def create(predecessor, account, data, user):
         start_date=predecessor.expiry_date, expiry_date=data["expiry_date"],
         premium=data["premium"], commission_basis=basis,
         named_insureds=deepcopy(snapshot["named_insureds"]),
-        auto_contract=deepcopy(snapshot["auto_contract"]),
+        contract_data=contract_data,
         policy_information=deepcopy(snapshot["policy_information"]),
         created_by_user_id=user.id,
     )
@@ -134,7 +145,6 @@ def renew_and_issue(predecessor, account, data, user):
     validate_draft(renewal, account, for_issue=True)
     if not renewal.policy_number or not renewal.policy_number.strip():
         raise PolicyRewriteQuoteError("A policy number is required before renewal.")
-    validate_auto_contract(account, renewal.named_insureds, deepcopy(renewal.auto_contract), for_review=True)
     snapshot = contract_snapshot(renewal)
     review = models.PolicyRewriteRevision(
         quote_id=renewal.id, quote_version=renewal.version, revision_type="review",

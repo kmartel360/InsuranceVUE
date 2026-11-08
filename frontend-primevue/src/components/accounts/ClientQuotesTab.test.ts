@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { defineComponent } from "vue";
 import ClientQuotesTab from "./ClientQuotesTab.vue";
-import RewriteAutoIssueDialog from "@/modules/policy-rewrite/components/RewriteAutoIssueDialog.vue";
+import RewriteIssueDialog from "@/modules/policy-rewrite/components/RewriteIssueDialog.vue";
 import type { PolicyRewriteQuote } from "@/services/policyRewriteApi";
 
 const mocks = vi.hoisted(() => ({
@@ -26,9 +26,9 @@ vi.mock("@/stores/tabs", () => ({ useTabStore: () => ({}) }));
 vi.mock("@/services/policyRewriteApi", () => ({
   policyRewriteApi: {
     listAutoQuotes: mocks.listRewrite,
-    reviewAutoQuote: mocks.review,
-    issueAutoQuote: mocks.issue,
-    withdrawAutoQuote: mocks.withdraw,
+    reviewQuote: mocks.review,
+    issueQuote: mocks.issue,
+    withdrawQuote: mocks.withdraw,
   },
 }));
 
@@ -141,12 +141,20 @@ it("reports an invalid loaded version without submitting a deletion", async () =
 it("opens rewrite quote creation and editing as account-scoped pages", async () => {
   const component = await openDelete();
   const vm = component.vm as typeof component.vm & {
-    openNewRewriteQuote: () => void;
-    openEditRewriteQuote: (quote: { id: number }) => void;
+    openNewAutoRewriteQuote: () => void;
+    openNewHomeRewriteQuote: () => void;
+    openEditRewriteQuote: (quote: { id: number; coverage_type?: string }) => void;
+    openRewriteDetail: (quote: { id: number; coverage_type?: string; status: string }) => void;
   };
-  vm.openNewRewriteQuote();
+  vm.openNewAutoRewriteQuote();
   expect(mocks.push).toHaveBeenCalledWith({
     name: "policy-rewrite-auto-quote-new",
+    params: { customerCode: "123456" },
+    query: { returnTo: "/accounts/123456?tab=quotes" },
+  });
+  vm.openNewHomeRewriteQuote();
+  expect(mocks.push).toHaveBeenLastCalledWith({
+    name: "policy-rewrite-home-quote-new",
     params: { customerCode: "123456" },
     query: { returnTo: "/accounts/123456?tab=quotes" },
   });
@@ -154,6 +162,23 @@ it("opens rewrite quote creation and editing as account-scoped pages", async () 
   expect(mocks.push).toHaveBeenCalledWith({
     name: "policy-rewrite-auto-quote-edit",
     params: { customerCode: "123456", quoteId: 9 },
+    query: { returnTo: "/accounts/123456?tab=quotes" },
+  });
+  vm.openEditRewriteQuote({ id: 10, coverage_type: "home" });
+  expect(mocks.push).toHaveBeenLastCalledWith({
+    name: "policy-rewrite-home-quote-edit",
+    params: { customerCode: "123456", quoteId: 10 },
+    query: { returnTo: "/accounts/123456?tab=quotes" },
+  });
+  vm.openRewriteDetail({ id: 11, coverage_type: "home", status: "issued" });
+  expect(mocks.push).toHaveBeenLastCalledWith({
+    name: "policy-rewrite-home-detail",
+    params: { customerCode: "123456", quoteId: 11 },
+  });
+  vm.openRewriteDetail({ id: 12, coverage_type: "home", status: "quote" });
+  expect(mocks.push).toHaveBeenLastCalledWith({
+    name: "policy-rewrite-home-quote-edit",
+    params: { customerCode: "123456", quoteId: 12 },
     query: { returnTo: "/accounts/123456?tab=quotes" },
   });
 });
@@ -165,7 +190,7 @@ it("opens rewrite issue confirmation without issuing or navigating before confir
   };
   await vm.issueRewriteQuote({ id: 9, version: 4 });
   await flushPromises();
-  const dialog = component.findComponent(RewriteAutoIssueDialog);
+  const dialog = component.findComponent(RewriteIssueDialog);
   expect(dialog.props()).toMatchObject({
     modelValue: true,
     customerCode: "123456",
@@ -196,7 +221,7 @@ it("keeps withdrawn rewrite quotes visible but never offers edit, issue or anoth
     withdrawingRewriteQuote: PolicyRewriteQuote | null;
   };
   expect(vm.unissuedRewriteQuotes.map((quote) => quote.status)).toEqual(["withdrawn"]);
-  expect(component.text()).toContain("Policy-rewrite Auto quotes");
+  expect(component.text()).toContain("Policy-rewrite quotes");
   vm.openWithdrawRewriteQuote(archived);
   expect(vm.withdrawingRewriteQuote).toBeNull();
   expect(mocks.withdraw).not.toHaveBeenCalled();
@@ -248,10 +273,10 @@ it("reloads rewrite quotes only on explicit dialog reload without issuing or nav
   };
   vm.issueRewriteQuote({ id: 9, version: 4 });
   await flushPromises();
-  component.findComponent(RewriteAutoIssueDialog).vm.$emit("reload");
+  component.findComponent(RewriteIssueDialog).vm.$emit("reload");
   await flushPromises();
   expect(component.emitted("reload")).toEqual([[]]);
-  expect(component.findComponent(RewriteAutoIssueDialog).props()).toMatchObject({
+  expect(component.findComponent(RewriteIssueDialog).props()).toMatchObject({
     modelValue: false,
   });
   expect(mocks.issue).not.toHaveBeenCalled();
@@ -266,7 +291,7 @@ it.each(["pending", "confirmed"])(
     };
     vm.issueRewriteQuote({ id: 9, version: 4 });
     await flushPromises();
-    component.findComponent(RewriteAutoIssueDialog).vm.$emit("issued", {
+    component.findComponent(RewriteIssueDialog).vm.$emit("issued", {
       id: 9,
       status: "issued",
       transaction: { status },
@@ -274,7 +299,7 @@ it.each(["pending", "confirmed"])(
     await flushPromises();
     expect(component.emitted("reload")).toEqual([["policies"]]);
     expect(mocks.push).not.toHaveBeenCalled();
-    expect(component.findComponent(RewriteAutoIssueDialog).props()).toMatchObject({
+    expect(component.findComponent(RewriteIssueDialog).props()).toMatchObject({
       modelValue: false,
     });
   },

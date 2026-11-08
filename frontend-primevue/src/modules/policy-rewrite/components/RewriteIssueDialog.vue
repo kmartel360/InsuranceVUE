@@ -8,7 +8,7 @@ import RadioButton from "primevue/radiobutton";
 import InputText from "primevue/inputtext";
 import {
   policyRewriteApi,
-  type PolicyRewriteQuote,
+  type PolicyRewriteLineQuote,
   type RewriteContractSnapshot,
 } from "@/services/policyRewriteApi";
 import { formatCurrency, formatDate } from "@/utils/formatters";
@@ -17,14 +17,14 @@ import RewriteSnapshotFields from "./RewriteSnapshotFields.vue";
 const props = defineProps<{
   modelValue: boolean;
   customerCode: string;
-  quote: PolicyRewriteQuote;
+  quote: PolicyRewriteLineQuote;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
-  issued: [quote: PolicyRewriteQuote];
+  issued: [quote: PolicyRewriteLineQuote];
   reload: [];
 }>();
-const snapshot = ref<RewriteContractSnapshot | null>(null);
+const snapshot = ref<RewriteContractSnapshot<PolicyRewriteLineQuote["contract_data"]> | null>(null);
 const choice = ref<"pending" | "finalize" | null>(null);
 const statementMonth = ref("");
 const loading = ref(false);
@@ -55,7 +55,7 @@ watch(
     blocked.value = false;
     loading.value = true;
     try {
-      let detail = await policyRewriteApi.getAutoRevisions(customerCode, quoteId);
+      let detail = await policyRewriteApi.getRevisions(customerCode, quoteId);
       if (!active) return;
       if (detail.status !== "quote" || detail.version !== version) {
         blocked.value = true;
@@ -66,9 +66,9 @@ watch(
         (row) => row.revision_type === "review" && row.quote_version === version,
       );
       if (!review) {
-        await policyRewriteApi.reviewAutoQuote(customerCode, quoteId, version);
+        await policyRewriteApi.reviewQuote(customerCode, quoteId, version);
         if (!active) return;
-        detail = await policyRewriteApi.getAutoRevisions(customerCode, quoteId);
+        detail = await policyRewriteApi.getRevisions(customerCode, quoteId);
         if (!active) return;
         if (detail.status !== "quote" || detail.version !== version) {
           blocked.value = true;
@@ -120,7 +120,7 @@ async function submit() {
   }
   submitting.value = true;
   try {
-    const issued = await policyRewriteApi.issueAutoQuote(
+    const issued = await policyRewriteApi.issueQuote(
       props.customerCode,
       props.quote.id,
       props.quote.version,
@@ -143,7 +143,7 @@ async function submit() {
 <template>
   <Dialog
     :visible="modelValue"
-    header="Issue Auto policy"
+    header="Issue policy"
     modal
     :style="{ width: '640px', maxWidth: 'calc(100vw - 2rem)' }"
     :closable="!submitting"

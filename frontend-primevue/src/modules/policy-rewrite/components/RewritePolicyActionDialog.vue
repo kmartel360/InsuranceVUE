@@ -11,7 +11,7 @@ import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import {
   policyRewriteApi,
-  type PolicyRewriteQuote,
+  type PolicyRewriteLineQuote,
   type RewriteCancellationHistory,
   type RewriteCancellationPreview,
   type RewriteRenewalOptions,
@@ -23,10 +23,10 @@ import {
   type TransactionRow,
 } from "../services/policyPresentation";
 import { formatCurrency, formatDate } from "@/utils/formatters";
-import { autoTermEnd, personalAutoTerm } from "../services/autoTerms";
+import { autoTermEnd, personalAutoTerm, termEnd } from "../services/autoTerms";
 
 const props = defineProps<{
-  policy: PolicyRewriteQuote;
+  policy: PolicyRewriteLineQuote;
   customerCode: string;
   action: "renew" | "cancel" | "renewal-cancel" | "restore" | "finance" | "adjust";
   target?: TransactionRow | undefined;
@@ -42,7 +42,9 @@ const effectiveAt = ref(
     ? ""
     : `${today < props.policy.start_date ? props.policy.start_date : today}T00:01`,
 );
-const expiry = ref("");
+const expiry = ref(
+  props.policy.coverage_type === "home" ? termEnd(props.policy.expiry_date, 12) : "",
+);
 const restrictedTerm = computed(() => personalAutoTerm(props.policy));
 const termMonths = ref<6 | 12>(
   autoTermEnd(props.policy.start_date, 6) === props.policy.expiry_date ? 6 : 12,
@@ -207,7 +209,7 @@ async function loadOptions() {
   agreementId.value = null;
   error.value = "";
   try {
-    const loaded = await policyRewriteApi.autoRenewalOptions(props.customerCode, props.policy.id);
+    const loaded = await policyRewriteApi.renewalOptions(props.customerCode, props.policy.id);
     if (request !== optionsRequest) return;
     if (loaded.version != null && loaded.version !== props.policy.version)
       throw new Error("The policy changed. Close and reload before renewing.");
@@ -227,15 +229,22 @@ async function prepareDraft() {
   if (!agreementId.value || premium.value == null || !renewalExpiry.value || loadingOptions.value)
     return;
   await run(async () => {
-    const result = await policyRewriteApi.createAutoRenewal(props.customerCode, props.policy.id, {
-      version: props.policy.version,
-      commission_agreement_id: agreementId.value!,
-      expiry_date: renewalExpiry.value,
-      premium: premium.value!,
-    });
+    const result = await policyRewriteApi.createRenewal<Record<string, unknown>>(
+      props.customerCode,
+      props.policy.id,
+      {
+        version: props.policy.version,
+        commission_agreement_id: agreementId.value!,
+        expiry_date: renewalExpiry.value,
+        premium: premium.value!,
+      },
+    );
     emit("saved");
     await router.push({
-      name: "policy-rewrite-auto-quote-edit",
+      name:
+        props.policy.coverage_type === "home"
+          ? "policy-rewrite-home-quote-edit"
+          : "policy-rewrite-auto-quote-edit",
       params: { customerCode: props.customerCode, quoteId: result.renewal.id },
     });
     emit("close");
@@ -256,13 +265,17 @@ async function submit() {
         options.value.can_issue === false
       )
         return;
-      await policyRewriteApi.renewAutoPolicy(props.customerCode, props.policy.id, {
-        version: props.policy.version,
-        commission_agreement_id: agreementId.value,
-        expiry_date: renewalExpiry.value,
-        premium: premium.value,
-        financials,
-      });
+      await policyRewriteApi.issueRenewal<Record<string, unknown>>(
+        props.customerCode,
+        props.policy.id,
+        {
+          version: props.policy.version,
+          commission_agreement_id: agreementId.value,
+          expiry_date: renewalExpiry.value,
+          premium: premium.value,
+          financials,
+        },
+      );
     } else if (props.action === "restore") {
       if (!activeCancellation.value || !validFinance.value) return;
       await policyRewriteApi.restoreAutoCancellation(
@@ -388,7 +401,12 @@ async function submit() {
       <template v-if="action === 'renew'">
         <p class="text-sm text-surface-700">
           Same insurer and policy number. New term starts {{ formatDate(policy.expiry_date) }} at
-          Toronto 00:01. Current drivers, vehicles, coverages and addresses carry forward.
+          Toronto 00:01.
+          {{
+            policy.coverage_type === "home"
+              ? "The property, coverages and addresses carry forward."
+              : "Current drivers, vehicles, coverages and addresses carry forward."
+          }}
         </p>
         <p class="m-0 text-xs font-semibold uppercase text-surface-500">Renewal agreement</p>
         <p class="m-0 text-sm font-semibold text-surface-900">

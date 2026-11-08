@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
 import models
+from app.auth import get_current_user
 from app.extensions import db
 from app.services.policy import rewrite_renewal_service as service
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
@@ -15,14 +16,20 @@ from app.utils.core.audit import create_audit_log
 from app.utils.optimistic_locking import (
     VersionMismatchError, check_version, database_version_conflict, version_conflict_response,
 )
+from app.services.policy import rewrite_renewal_pipeline_service as pipeline
 from .policy_rewrite import _account_for_user, _quote_for_account, _error, _serialize_quote, _serialize_transaction
 from .policy_rewrite_schemas import PolicyRewriteRenewalCreateSchema, PolicyRewriteRenewalOptionsSchema, PolicyRewriteRenewalIssueSchema
+from .policy_rewrite_renewal_pipeline_schemas import (
+    RewriteRenewalPipelineQuerySchema,
+    RewriteRenewalPipelineStatusSchema,
+)
 from .utils import register_error_handlers
 
 bp = Blueprint("policy_rewrite_renewals", __name__)
 register_error_handlers(bp)
 logger = logging.getLogger(__name__)
-BASE = "/accounts/<customer_code>/policy-rewrite/auto-quotes/<int:quote_id>/renewals"
+BASE = "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/renewals"
+PIPELINE = "/policy-rewrite/renewals"
 
 
 @bp.route(BASE + "/options", methods=["GET"])
@@ -121,3 +128,73 @@ def create_renewal(customer_code, quote_id):
         db.session.rollback()
         logger.exception("Unexpected renewal creation failure")
         return _error("Renewal preparation failed. No business changes were saved.", 500)
+
+
+@bp.route(PIPELINE, methods=["GET"])
+def list_pipeline_renewals():
+    user = get_current_user()
+    if user is None:
+        return _error("Authentication required.", 401)
+    try:
+        data = RewriteRenewalPipelineQuerySchema().load(request.args.to_dict())
+    except ValidationError as error:
+        return _error("Renewal pipeline query validation failed.", 422, details=error.messages)
+    result = pipeline.list_expiring_terms(
+        user.id,
+        month=data.get("month"),
+        window=data.get("window"),
+    )
+    return jsonify({"success": True, "data": result})
+
+
+@bp.route(PIPELINE + "/<int:quote_id>/status", methods=["PATCH"])
+def update_pipeline_status(quote_id):
+    user = get_current_user()
+    if user is None:
+        return _error("Authentication required.", 401)
+    try:
+        data = RewriteRenewalPipelineStatusSchema().load(request.get_json(silent=True) or {})
+    except ValidationError as error:
+        return _error("Renewal pipeline status validation failed.", 422, details=error.messages)
+
+    quote = models.PolicyRewriteQuote.query.filter_by(
+        id=quote_id,
+        writing_user_id=user.id,
+        status="issued",
+    ).with_for_update().one_or_none()
+    if quote is None:
+        return _error("Rewrite policy not found.", 404)
+
+    try:
+        check_version(quote, data["version"])
+        previous_status = quote.renewal_status
+        changed = pipeline.set_pipeline_status(quote, data["renewal_status"])
+        if changed:
+            create_audit_log(
+                db,
+                operation="update",
+                entity_type="policy_rewrite_renewal_status",
+                entity_id=quote.id,
+                changes={
+                    "previous_renewal_status": previous_status,
+                    "renewal_status": quote.renewal_status,
+                    "version": quote.version,
+                },
+                note="Updated rewrite renewal pipeline status; coverage and transactions unchanged.",
+            )
+        db.session.commit()
+        return jsonify({"success": True, "data": {
+            "id": quote.id,
+            "version": quote.version,
+            "renewal_status": quote.renewal_status,
+        }})
+    except VersionMismatchError as error:
+        db.session.rollback()
+        return version_conflict_response(error)
+    except StaleDataError:
+        db.session.rollback()
+        return database_version_conflict()
+    except Exception:
+        db.session.rollback()
+        logger.exception("Rewrite renewal pipeline status update failed")
+        return _error("Renewal pipeline status could not be saved.", 500)

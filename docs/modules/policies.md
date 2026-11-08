@@ -361,7 +361,7 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   reviewed/issued snapshots remain unchanged. Finalized financials are read-only.
   Stale/missing reviews block confirmation; a version conflict retains inputs
   and requires explicit reload/review, with no automatic retry.
-  `POST /accounts/:code/policy-rewrite/auto-quotes/:id/issue` accepts `version`
+  `POST /accounts/:code/policy-rewrite/quotes/:id/issue` accepts `version`
   and `financials`: `null` explicitly means pending, while
   `{"statement_month": "2026-11"}` finalizes at issue. For compatibility,
   existing version-only callers retain quote-statement-month behavior.
@@ -369,7 +369,7 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   `auto_policy`, or their legacy coverage tables.
 - Issued rewrite policies with a pending NBS transaction can finalize financials
   from **View contract → Financials → Finalize financials**.
-  `POST /accounts/:code/policy-rewrite/auto-quotes/:id/finalize-financials` accepts
+  `POST /accounts/:code/policy-rewrite/quotes/:id/finalize-financials` accepts
   only a positive integer `version` and a required `YYYY-MM` `statement_month`.
   The existing account authorization applies; enrollment and the new-quote kill
   switch do not prevent servicing an issued policy.
@@ -476,11 +476,11 @@ opening premium are locked; these are not midterm change fields.
 All commands below are account-scoped, use the parent policy's positive integer
 `version`, and remain available when new-quote rollout switches are disabled:
 
-| Relative to `/api/accounts/:code/policy-rewrite/auto-quotes/:id` | Contract |
+| Relative to `/api/accounts/:code/policy-rewrite/quotes/:id` | Contract |
 |---|---|
 | `GET /changes` | Aggregate version, opening/latest/applicable contracts, net premium and change history/transactions |
 | `POST /changes` | Start draft: `version`, `effective_at` (Toronto `YYYY-MM-DDTHH:mm`) |
-| `PUT /changes/:changeId` | Full draft: `version`, `effective_at`, `named_insured_ids`, `auto_contract`, `policy_information`, signed/null `premium`, optional `notes` |
+| `PUT /changes/:changeId` | Full draft: `version`, `effective_at`, `named_insured_ids`, `contract_data`, `policy_information`, signed/null `premium`, optional `notes` |
 | `POST /changes/:changeId/review` | `version` |
 | `POST /changes/:changeId/issue` | `version`, required `financials` (`null` or `{"statement_month":"YYYY-MM"}`), optional Toronto `bound_at` |
 | `POST /changes/:changeId/reverse` | `version`, required `financials` as above; no automatic reversal of other changes |
@@ -573,7 +573,7 @@ separate facts. Cancellation history/financials have a dedicated endpoint.
   All commands use existing account scope, quote row locks, positive aggregate
   versions and transactional audit rollback; rollout-off does not disable servicing.
 
-Relative to `/api/accounts/:code/policy-rewrite/auto-quotes/:id/cancellations`:
+Relative to `/api/accounts/:code/policy-rewrite/quotes/:id/cancellations`:
 
 | Method/path | Request / response |
 |---|---|
@@ -699,7 +699,7 @@ optional RWL agreement override; insurer-issued time is no longer required:
   A renewal draft never provides coverage. No cron job or status mutation is
   needed for this effective-state result.
 
-Relative to `/api/accounts/:code/policy-rewrite/auto-quotes/:id/renewals`:
+Relative to `/api/accounts/:code/policy-rewrite/quotes/:id/renewals`:
 
 | Method/path | Contract |
 |---|---|
@@ -708,7 +708,7 @@ Relative to `/api/accounts/:code/policy-rewrite/auto-quotes/:id/renewals`:
 | `POST /` | Predecessor `version`, optional `commission_agreement_id`, explicit `expiry_date`, known `premium`; returns predecessor version and a copied renewal draft for editing |
 | `POST /issue` | Same renewal inputs plus required nullable `financials`; creates and issues the copied current contract atomically, returning the issued renewal and predecessor version |
 
-The new draft uses existing `/auto-quotes/:renewalId` update/review/issue/
+The new draft uses existing `/quotes/:renewalId` update/review/issue/
 finalize-financials commands. `transaction` is the opening NBS **or RWL** row;
 `opening_type`, `renewal_of_id`, `insurer_issued_at` and `term_state` identify
 the term without overloading the compatibility `status` issuance marker.
@@ -757,7 +757,7 @@ start, Toronto 00:01; staff cannot override its effective date or premium.
   Confirmed cancellation/restoration adjustments remain separately linked,
   explicit entries; no automatic adjustment counterpart is fabricated.
 
-Relative to `/api/accounts/:code/policy-rewrite/auto-quotes/:renewalId`:
+Relative to `/api/accounts/:code/policy-rewrite/quotes/:renewalId`:
 
 | Method/path | Contract |
 |---|---|
@@ -1153,30 +1153,66 @@ is outstanding. Standard expense-benefit amounts are likewise not invented.
 Do not treat these broker presets as a carrier availability decision or a
 claims calculator.
 
-**Rewrite Auto tables:**
+**Rewrite policy lifecycle tables:**
 
 - `policy_rewrite_quotes` — versioned account-scoped quote/issued-policy
-  aggregate with Auto contract data, policy-information addresses and frozen
-  NBS agreement basis. Migration `rewrite_quote_ui_001` adds the JSON column;
-  existing records backfill to an empty object (account-derived addresses).
+  aggregate with line-neutral `contract_data`, policy-information addresses and
+  frozen commission basis. `contract_data` is the sole ORM/API contract field.
+  Migration `rewrite_contract_data_001` renames the original JSON column without
+  rewriting its values; migration history remains intact.
 - `policy_rewrite_revisions` — immutable review and issue snapshots keyed to
   the quote version.
 - `policy_rewrite_transactions` — isolated NBS financial record, pending until
   both premium and statement month are known.
 
-**Rewrite Auto endpoints:**
+**Rewrite quote lifecycle endpoints:**
+
+All rewrite quote and lifecycle API routes use `/policy-rewrite/quotes` and
+`contract_data`; its shape is selected by the active line's `coverage_type`.
+The `auto_contract` request field is rejected, the ORM alias is removed, and
+`auto-quotes` API routes are no longer registered. Existing snapshots with only
+the removed field are not supported. Auto frontend navigation remains on its
+line-specific `auto-quotes` page URLs. Home quotes use the dedicated
+`home-quotes` workspace for Homeowner, Condo and Tenant contracts, including
+catalogue-driven property/coverage fields and explicit PDF-preview application.
+The generic list accepts an optional `coverage_type` filter; the current account
+page uses the unfiltered list so quotes and issued policies from every registered
+line appear in the shared account tabs.
+
+Changes, renewal copies and cancellation snapshot handling resolve the same
+line adapter as quote create/review/issue. Change contracts are validated and
+compared through adapter metadata; renewal copies preserve the recorded
+selections while clearing line-configured term-specific extraction/rating data.
+Cancellation keeps its line-neutral financial rules and rejects unsupported
+line snapshots. Home drafts may have incomplete property details, but review
+requires every property field marked required in the Home coverage catalogue.
+Auto and Home use these shared lifecycle APIs. Frontend quote/snapshot types,
+quote actions, issue confirmation, and policy-information snapshot display are
+line-neutral. Home issued policies open a Home-specific saved-contract view;
+until their line-specific editors are available, Home change and renewal
+controls are disabled. The Auto editor and driver/vehicle tabs remain
+line-specific.
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/accounts/<code>/policy-rewrite/auto-options?start_date=YYYY-MM-DD` | Eligible insurer agreements for the date |
-| `GET` | `/accounts/<code>/policy-rewrite/auto-quotes` | List rewrite quotes and issued policies |
-| `POST` | `/accounts/<code>/policy-rewrite/auto-quotes` | Create an enrolled account's Auto quote |
-| `GET` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>` | Read one rewrite quote |
-| `GET` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>/revisions` | Read immutable review/issue snapshots and the separate issued NBS transaction |
-| `PUT` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>` | Update an unissued quote with its version |
-| `POST` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>/review` | Validate and snapshot the current contract version |
-| `POST` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>/issue` | Issue the reviewed quote and create its NBS transaction |
-| `POST` | `/accounts/<code>/policy-rewrite/auto-quotes/<id>/withdraw` | Archive an unissued quote or renewal draft with its version |
+| `GET` | `/accounts/<code>/policy-rewrite/quotes` | List all rewrite quotes and issued policies |
+| `POST` | `/accounts/<code>/policy-rewrite/quotes` | Create an enrolled account's supported rewrite quote |
+| `GET` | `/accounts/<code>/policy-rewrite/quotes/<id>` | Read one rewrite quote and its contract data |
+| `GET` | `/accounts/<code>/policy-rewrite/quotes/<id>/revisions` | Read immutable review/issue snapshots and the opening transaction |
+| `PUT` | `/accounts/<code>/policy-rewrite/quotes/<id>` | Update an unissued quote with its version and contract data |
+| `POST` | `/accounts/<code>/policy-rewrite/quotes/<id>/review` | Validate and snapshot the current line-specific contract |
+| `POST` | `/accounts/<code>/policy-rewrite/quotes/<id>/issue` | Issue the reviewed quote through the shared NBS transaction flow |
+| `POST` | `/accounts/<code>/policy-rewrite/quotes/<id>/finalize-financials` | Confirm the opening transaction's financials |
+| `POST` | `/accounts/<code>/policy-rewrite/quotes/<id>/withdraw` | Archive an unissued quote with its version |
+
+The eligible-agreement options endpoint is line-neutral and requires a
+registered `coverage_type`:
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/accounts/<code>/policy-rewrite/quote-options?coverage_type=<type>&start_date=YYYY-MM-DD` | Eligible insurer agreements for the selected registered line and date |
+
+Auto and Home PDF/catalogue reference endpoints remain line-specific.
 
 ---
 

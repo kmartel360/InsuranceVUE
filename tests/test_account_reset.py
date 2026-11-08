@@ -140,7 +140,7 @@ def test_reset_deletes_rewrite_issued_revisions_and_financials_without_legacy_wr
     account.is_test_data = True
     db.session.commit()
     code = account.customer_code
-    path = f"/api/accounts/{code}/policy-rewrite/auto-quotes"
+    path = f"/api/accounts/{code}/policy-rewrite/quotes"
     quote = client.post(path, headers=admin_headers, json=_quote_payload(
         member, company, lob, agreement, statement_month="2026-12",
     )).json["data"]
@@ -168,7 +168,7 @@ def test_same_fake_account_and_issued_number_can_be_retested_after_reset(
             member = make_member(db, account)
         account.is_test_data = True
         db.session.commit()
-        path = f"/api/accounts/{code}/policy-rewrite/auto-quotes"
+        path = f"/api/accounts/{code}/policy-rewrite/quotes"
         response = client.post(path, headers=admin_headers, json=_quote_payload(
             member, company, lob, agreement, policy_number="FAKE-REPEAT", statement_month="2026-12",
         ))
@@ -355,12 +355,12 @@ def test_members_referenced_only_by_another_rewrite_snapshot_are_preserved(
 ):
     enable(db)
     other, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
-    path = f"/api/accounts/{other.customer_code}/policy-rewrite/auto-quotes"
+    path = f"/api/accounts/{other.customer_code}/policy-rewrite/quotes"
     quote = client.post(path, headers=admin_headers, json=_quote_payload(member, company, lob, agreement)).json["data"]
     if historical:
         assert client.post(f"{path}/{quote['id']}/review", headers=admin_headers, json={"version": quote["version"]}).status_code == 200
         row = db.session.get(models.PolicyRewriteQuote, quote["id"])
-        row.named_insureds, row.auto_contract = [], {}
+        row.named_insureds, row.contract_data = [], {}
     models.AccountMemberLink.query.filter_by(customer_code=other.customer_code, member_id=member.id).delete()
     account = make_account(db, is_test_data=True)
     db.session.add(models.AccountMemberLink(customer_code=account.customer_code, member_id=member.id, member_type="insured"))

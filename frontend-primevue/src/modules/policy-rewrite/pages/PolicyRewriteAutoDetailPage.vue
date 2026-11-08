@@ -22,9 +22,10 @@ import {
   type RewriteCancellationHistory,
 } from "@/services/policyRewriteApi";
 import { useTabStore } from "@/stores/tabs";
-import { formatCurrency, formatDate } from "@/utils/formatters";
+import { formatDate } from "@/utils/formatters";
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import RewriteAutoVehicleDetails from "../components/RewriteAutoVehicleDetails.vue";
+import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import { historyAmount, historyEffectiveDate } from "../services/transactionHistory";
 import {
   buildTransactionRows,
@@ -187,7 +188,6 @@ async function withdrawDraft() {
   }
 }
 watch(() => props.revisionId, selectRevision);
-const addresses = computed(() => Object.entries(snapshot.value?.resolved_addresses ?? {}));
 const staleReview = computed(
   () => detail.value?.status === "quote" && revision.value?.quote_version !== detail.value.version,
 );
@@ -195,19 +195,8 @@ function timestamp(value: string) {
   // Rewrite timestamps are stored as naive UTC, not browser-local wall time.
   return new Date(/(?:Z|[+-]\d\d:\d\d)$/.test(value) ? value : `${value}Z`).toLocaleString("en-CA");
 }
-function name(value: {
-  company_name?: string | null;
-  first_name?: string | null;
-  last_name?: string | null;
-}) {
-  return (
-    value.company_name ||
-    [value.first_name, value.last_name].filter(Boolean).join(" ") ||
-    "Name not recorded"
-  );
-}
 function driverAssignments(driver: RewriteAutoDriver) {
-  return savedDriverAssignments(driver, snapshot.value?.auto_contract.vehicles ?? []);
+  return savedDriverAssignments(driver, snapshot.value?.contract_data.vehicles ?? []);
 }
 function driverDetails(driver: RewriteAutoDriver) {
   return savedDriverDetails(driver, snapshot.value?.start_date);
@@ -419,110 +408,24 @@ onActivated(() => {
         <Tabs v-model:value="activeTab">
           <TabList class="overflow-x-auto">
             <Tab value="policy-information">Policy Information</Tab>
-            <Tab value="drivers">Drivers ({{ snapshot.auto_contract.drivers.length }})</Tab>
+            <Tab value="drivers">Drivers ({{ snapshot.contract_data.drivers.length }})</Tab>
             <Tab value="vehicles"
-              >Vehicles &amp; Coverages ({{ snapshot.auto_contract.vehicles.length }})</Tab
+              >Vehicles &amp; Coverages ({{ snapshot.contract_data.vehicles.length }})</Tab
             >
             <Tab v-if="detail.status === 'issued'" value="financials">Financials</Tab>
           </TabList>
           <TabPanels>
             <TabPanel value="policy-information" class="pt-4">
-              <section class="snapshot-policy-information bg-surface-50">
-                <h3 class="m-0 mb-4 text-base font-semibold text-surface-900">
-                  Policy information
-                </h3>
-                <div class="snapshot-policy-columns">
-                  <section class="snapshot-policy-details min-w-0">
-                    <h4 class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">
-                      Policy Details
-                    </h4>
-                    <dl class="snapshot-policy-fields snapshot-white-panel m-0">
-                      <div>
-                        <dt class="text-sm text-surface-500">Policy number</dt>
-                        <dd class="m-0 text-sm text-surface-700">
-                          {{ snapshot.policy_number || "Not recorded" }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-sm text-surface-500">Insurer</dt>
-                        <dd class="m-0 text-sm text-surface-700">
-                          {{ snapshot.commission_basis.company.name }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-sm text-surface-500">Line of business</dt>
-                        <dd class="m-0 text-sm text-surface-700">
-                          {{ snapshot.commission_basis.line_of_business.name }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-sm text-surface-500">Term</dt>
-                        <dd class="m-0 text-sm text-surface-700">
-                          {{ formatDate(snapshot.start_date) }} –
-                          {{ formatDate(snapshot.expiry_date) }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-sm text-surface-500">Opening premium</dt>
-                        <dd class="m-0 text-sm font-semibold text-surface-900">
-                          {{
-                            snapshot.premium === null ? "Unknown" : formatCurrency(snapshot.premium)
-                          }}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="text-sm text-surface-500">Statement month at review</dt>
-                        <dd class="m-0 text-sm text-surface-700">
-                          {{ snapshot.statement_month ?? "Not recorded" }}
-                        </dd>
-                      </div>
-                    </dl>
-                  </section>
-                  <section class="snapshot-policy-people min-w-0">
-                    <h4 class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">
-                      Named insureds
-                    </h4>
-                    <ul
-                      class="snapshot-white-panel m-0 space-y-2 py-3 pl-8 pr-3 text-sm text-surface-700"
-                    >
-                      <li v-for="insured in snapshot.named_insureds" :key="insured.member_id">
-                        {{ name(insured)
-                        }}<span v-if="insured.date_of_birth">
-                          · DOB {{ formatDate(insured.date_of_birth) }}</span
-                        >
-                      </li>
-                    </ul>
-                    <p v-if="!snapshot.named_insureds.length" class="text-sm text-surface-700">
-                      No named insureds recorded.
-                    </p>
-                  </section>
-                  <section class="snapshot-policy-addresses min-w-0">
-                    <h4 class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">
-                      Addresses
-                    </h4>
-                    <div v-if="addresses.length" class="snapshot-white-panel space-y-4 p-3">
-                      <div v-for="[kind, address] in addresses" :key="kind">
-                        <h4 class="m-0 mb-1 text-sm font-semibold text-surface-900">
-                          {{ kind === "mailing" ? "Mailing address" : "Risk address" }}
-                        </h4>
-                        <p class="m-0 whitespace-pre-line break-words text-sm text-surface-700">
-                          {{ Object.values(address).filter(Boolean).join("\n") || "Not recorded" }}
-                        </p>
-                      </div>
-                    </div>
-                    <Message v-else severity="warn" :closable="false" class="mt-4"
-                      >Resolved addresses were not captured in this revision. Current Account
-                      addresses are not substituted.</Message
-                    >
-                  </section>
-                </div>
-              </section>
+              <RewritePolicyInformationSnapshot
+                :snapshot="snapshot"
+                show-missing-address-warning
+              />
             </TabPanel>
 
             <TabPanel value="vehicles" class="pt-4">
               <section>
                 <DataTable
-                  :value="snapshot.auto_contract.vehicles"
+                  :value="snapshot.contract_data.vehicles"
                   v-model:expanded-rows="expandedVehicles"
                   data-key="vehicle_key"
                   size="small"
@@ -571,7 +474,7 @@ onActivated(() => {
                   Drivers &amp; assignments
                 </h3>
                 <DataTable
-                  :value="snapshot.auto_contract.drivers"
+                  :value="snapshot.contract_data.drivers"
                   v-model:expanded-rows="expandedDrivers"
                   data-key="member_id"
                   size="small"
@@ -1015,40 +918,8 @@ onActivated(() => {
   border-radius: 6px;
   background: var(--p-content-background);
 }
-.snapshot-policy-information,
 .snapshot-read-columns {
   padding: 1rem;
-}
-.snapshot-policy-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "details" "insureds" "addresses";
-  gap: 1.5rem;
-  align-items: start;
-}
-.snapshot-policy-details {
-  grid-area: details;
-}
-.snapshot-policy-people {
-  grid-area: insureds;
-}
-.snapshot-policy-addresses {
-  grid-area: addresses;
-}
-.snapshot-policy-fields > div {
-  display: grid;
-  grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
-  gap: 0.75rem;
-  padding: 0.4rem 0.65rem;
-  border-bottom: 1px solid var(--p-content-border-color);
-}
-.snapshot-policy-fields > div:last-child {
-  border-bottom: 0;
-}
-.snapshot-policy-fields dt,
-.snapshot-policy-fields dd {
-  font-size: 0.8rem;
-  overflow-wrap: anywhere;
 }
 .snapshot-read-columns {
   display: grid;
@@ -1058,10 +929,6 @@ onActivated(() => {
 @media (min-width: 1280px) {
   .snapshot-read-columns {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .snapshot-policy-columns {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "details insureds" "details addresses";
   }
 }
 </style>

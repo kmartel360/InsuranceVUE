@@ -10,13 +10,14 @@ from alembic.operations import Operations
 from marshmallow import ValidationError
 
 import models
-from app.api.schemas import PolicySchema, PolicyUpdateSchema, PolicyRewriteAutoQuoteInputSchema
+from app.api.schemas import PolicySchema, PolicyUpdateSchema
+from app.api.policy_rewrite_schemas import PolicyRewriteQuoteInputSchema
 from migrations.versions import remove_policy_billing_type_001 as migration
 from tests.factories import make_policy
 from tests.test_policy_rewrite_auto_quotes import _quote_payload, _rewrite_auto_setup
 
 
-@pytest.mark.parametrize("schema", [PolicySchema, PolicyUpdateSchema, PolicyRewriteAutoQuoteInputSchema])
+@pytest.mark.parametrize("schema", [PolicySchema, PolicyUpdateSchema, PolicyRewriteQuoteInputSchema])
 def test_policy_contracts_do_not_expose_or_accept_billing_type(schema):
     assert "billing_type" not in schema().fields
     with pytest.raises(ValidationError) as error:
@@ -29,7 +30,7 @@ def test_billing_removal_preserves_ledger_and_review_snapshots(
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
     response = app.test_client().post(
-        f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes",
+        f"/api/accounts/{account.customer_code}/policy-rewrite/quotes",
         json=_quote_payload(member, company, lob, agreement),
         headers=admin_headers,
     )

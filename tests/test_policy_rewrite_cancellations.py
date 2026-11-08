@@ -74,11 +74,11 @@ def test_future_cancellation_blocks_pch_immediately_and_rescinds_exactly(issued_
     blocked_update = client.put(f"{path}/changes/{draft['change']['id']}", headers=admin_headers, json={
         "version": result["version"], "effective_at": draft["change"]["effective_at"],
         "premium": "10", "named_insured_ids": [row["member_id"] for row in opening["named_insureds"]],
-        "auto_contract": {
-            **draft["change"]["contract_snapshot"]["auto_contract"],
+        "contract_data": {
+            **draft["change"]["contract_snapshot"]["contract_data"],
             "drivers": [
                 {key: value for key, value in driver.items() if key != "member_snapshot"}
-                for driver in draft["change"]["contract_snapshot"]["auto_contract"]["drivers"]
+                for driver in draft["change"]["contract_snapshot"]["contract_data"]["drivers"]
             ],
         },
         "policy_information": draft["change"]["contract_snapshot"]["policy_information"],

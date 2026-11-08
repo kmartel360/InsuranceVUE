@@ -1,0 +1,436 @@
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import PrimeVue from "primevue/config";
+import Button from "primevue/button";
+import Select from "primevue/select";
+import Tab from "primevue/tab";
+import TabPanel from "primevue/tabpanel";
+import type { Account, AccountMember } from "@/services/accountsApi";
+import type {
+  PolicyRewriteQuote,
+  PolicyRewriteQuoteInput,
+} from "@/services/policyRewriteApi";
+import type {
+  RewriteHomeContract,
+  RewriteHomeCoverageCatalogue,
+  RewriteHomePolicyType,
+  RewriteHomeProperty,
+  RewriteHomeQuotePreview,
+} from "../services/homeReferenceApi";
+import RewriteHomeQuoteForm from "./RewriteHomeQuoteForm.vue";
+
+const mocks = vi.hoisted(() => ({
+  options: vi.fn(),
+  create: vi.fn(),
+  update: vi.fn(),
+  catalogue: vi.fn(),
+  parseQuote: vi.fn(),
+}));
+
+vi.mock("@/services/policyRewriteApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/policyRewriteApi")>()),
+  policyRewriteApi: {
+    quoteOptions: mocks.options,
+    createQuote: mocks.create,
+    updateQuote: mocks.update,
+  },
+}));
+vi.mock("../services/homeReferenceApi", () => ({
+  homeReferenceApi: {
+    getCoverageCatalogue: mocks.catalogue,
+    parseQuote: mocks.parseQuote,
+  },
+}));
+
+const account: Account = {
+  customer_code: "100001",
+  customer_type: "personal",
+  name: "Jane Doe",
+  contact: null,
+  phones: [],
+  emails: [],
+  primary_phone: null,
+  primary_email: null,
+  address1: null,
+  address2: null,
+  city: null,
+  province: null,
+  postal_code: null,
+  notes: null,
+  active: true,
+  brokerage_id: 1,
+  branch_id: 2,
+  writing_user_id: 3,
+  is_prospect: false,
+  lifecycle_status: null,
+  source: null,
+  prospect_stage: null,
+  do_not_solicit: false,
+  follow_up_date: null,
+  estimated_annual_premium: null,
+  created_at: null,
+  updated_at: null,
+  version: 3,
+  total_premium: null,
+  total_premium_formatted: null,
+  total_commission: null,
+  total_commission_formatted: null,
+};
+
+const property: RewriteHomeProperty = {
+  risk_address: null,
+  risk_city: null,
+  risk_province: null,
+  risk_postal_code: null,
+  year_built: null,
+  construction_type: null,
+  roof_type: null,
+  roof_year: null,
+  square_footage: null,
+  num_stories: null,
+  num_full_baths: null,
+  num_half_baths: null,
+  occupancy_type: null,
+  structure_type: null,
+  dwelling_occupied_since: null,
+  mortgage_count: null,
+  family_count: null,
+  number_of_units: null,
+  in_law_suite: null,
+  basement_present: null,
+  garage_type: null,
+  garage_spaces: null,
+  basement_area_sqft: null,
+  finished_basement_percent: null,
+  metres_to_hydrant: null,
+  kilometres_to_firehall: null,
+  coverage_type: null,
+  single_limit: null,
+  replacement_cost_guaranteed: null,
+  dwelling_limit: null,
+  detached_structures: null,
+  improvements_limit: null,
+  loss_assessment: null,
+  unit_owners_protection: null,
+  contents_limit: null,
+  contents_deductible: null,
+  additional_living: null,
+  liability_limit: null,
+  all_risk_contents: null,
+  all_peril_deductible: null,
+};
+
+const agreement = {
+  id: 5,
+  insurance_company_id: 3,
+  insurance_company_name: "Test insurer",
+  line_of_business_id: 4,
+  line_of_business_name: "Home",
+  label: "NBS",
+  commission_rate: 0.1,
+  eligible: true,
+  eligibility_error: null,
+};
+
+function catalogue(policyType?: RewriteHomePolicyType): RewriteHomeCoverageCatalogue {
+  return {
+    schema_version: 1,
+    policy_types: [
+      { value: "homeowner", label: "Homeowner" },
+      { value: "condo", label: "Condo" },
+      { value: "tenant", label: "Tenant" },
+    ],
+    selected_policy_type: policyType ?? null,
+    property_fields: policyType
+      ? [
+          { key: "risk_address", label: "Risk address", kind: "text", required: true },
+          { key: "year_built", label: "Year built", kind: "year" },
+        ]
+      : [],
+    coverages: policyType
+      ? [
+          { source_code: "dwelling", label: "Dwelling", kind: "limit" },
+          {
+            key: "all_risk_contents",
+            source_code: "all_risk_contents",
+            label: "All Risk Contents",
+            kind: "boolean",
+          },
+        ]
+      : [],
+    endorsements: policyType
+      ? [{ code: "sewer_backup", label: "Sewer backup", kind: "limit" }]
+      : [],
+  };
+}
+
+function homeQuote(): PolicyRewriteQuote<RewriteHomeContract> {
+  return {
+    id: 9,
+    version: 7,
+    client_customer_code: "100001",
+    status: "quote",
+    policy_number: "HOME-9",
+    insurance_company_id: 3,
+    insurance_company_name: "Test insurer",
+    line_of_business_id: 4,
+    line_of_business_name: "Home",
+    coverage_type: "home",
+    commission_agreement_id: 5,
+    brokerage_branch_agreement_id: 6,
+    user_commission_agreement_id: 7,
+    brokerage_id: 1,
+    branch_id: 2,
+    writing_user_id: 3,
+    start_date: "2026-11-05",
+    expiry_date: "2027-11-05",
+    premium: 1800,
+    statement_month: "2026-11",
+    named_insureds: [],
+    contract_data: {
+      schema_version: 1,
+      policy_type: "condo",
+      property: { ...property, risk_address: "22 Lake Road", year_built: 2005 },
+      coverages: [
+        {
+          code: "dwelling",
+          label: "Dwelling",
+          status: "included",
+          limit_amount: 250000,
+          deductible: null,
+          premium: null,
+          source_pages: [],
+        },
+      ],
+    },
+    commission_basis: {
+      company: { id: 3, name: "Test insurer", rate: "0.10", label: "NBS" },
+      line_of_business: { id: 4, name: "Home" },
+      brokerage: { agreement_id: 6, id: 1, percentage: "10" },
+      branch: { id: 2, percentage: "25" },
+      agent: { agreement_id: 7, id: 3, percentage: "65", allow_chargeback: false },
+      transaction_type: "NBS",
+      effective_date: "2026-11-05",
+    },
+    notes: null,
+    issued_at: null,
+    created_at: null,
+    updated_at: null,
+    transaction: null,
+  };
+}
+
+function homePreview(): RewriteHomeQuotePreview {
+  return {
+    schema_version: 1,
+    line_of_business: "home",
+    policy_type: "homeowner",
+    property: { ...property, risk_address: "11 Imported Street", year_built: 1998 },
+    term: { effective_date: "2026-12-01", expiry_date: "2027-12-01" },
+    carrier: "Extracted carrier",
+    premium: { annual: 1900, tax: null, total: null },
+    coverages: [
+      {
+        code: "dwelling",
+        label: "Dwelling",
+        status: "included",
+        limit_amount: 400000,
+        deductible: null,
+        premium: null,
+        source_pages: [1],
+      },
+      {
+        code: "carrier_special",
+        label: "Special coverage",
+        status: "unknown",
+        limit_amount: null,
+        deductible: null,
+        premium: null,
+        source_pages: [2],
+      },
+    ],
+    warnings: ["Verify the replacement-cost limit."],
+    metadata: {
+      parser_version: 1,
+      pages: [{ number: 1, method: "text", text_chars: 100 }],
+    },
+  };
+}
+
+let wrapper: VueWrapper;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-01T12:00:00Z"));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  mocks.catalogue.mockImplementation(async (policyType?: RewriteHomePolicyType) =>
+    catalogue(policyType),
+  );
+  mocks.options.mockResolvedValue({
+    start_date: "2026-11-01",
+    agreements: [agreement],
+    lines_of_business: [{ id: 4, name: "Home" }],
+  });
+  mocks.create.mockResolvedValue(homeQuote());
+  mocks.update.mockResolvedValue(homeQuote());
+});
+
+afterEach(() => {
+  wrapper?.unmount();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+async function open(quote?: PolicyRewriteQuote<RewriteHomeContract>) {
+  wrapper = mount(RewriteHomeQuoteForm, {
+    props: {
+      customerCode: "100001",
+      members: [] as AccountMember[],
+      quote: quote ?? null,
+      account,
+    },
+    global: {
+      plugins: [PrimeVue],
+      components: { Tab, TabPanel },
+      stubs: { teleport: true },
+    },
+  });
+  await flushPromises();
+  return wrapper;
+}
+
+async function choosePolicyType(policyType: RewriteHomePolicyType) {
+  const select = wrapper
+    .findAllComponents(Select)
+    .find((item) => item.props("inputId") === "home-policy-type")!;
+  select.vm.$emit("update:modelValue", policyType);
+  await flushPromises();
+}
+
+async function click(label: string) {
+  const button = wrapper
+    .findAllComponents(Button)
+    .find((item) => item.props("label") === label)!;
+  button.vm.$emit("click");
+  await flushPromises();
+}
+
+it("renders catalogue-driven property and coverage definitions and saves an incomplete draft", async () => {
+  await open();
+  await choosePolicyType("homeowner");
+  await wrapper
+    .findAllComponents(Tab)
+    .find((item) => item.props("value") === "property")!
+    .trigger("click");
+  expect(wrapper.text()).toContain("Risk address");
+  expect(wrapper.text()).toContain("Year built");
+  await wrapper
+    .findAllComponents(Tab)
+    .find((item) => item.props("value") === "coverages")!
+    .trigger("click");
+  const booleanValue = wrapper
+    .findAllComponents(Select)
+    .find((item) =>
+      (item.props("options") as Array<{ value: unknown }> | undefined)?.some(
+        (option) => option.value === true,
+      ),
+    );
+  expect(booleanValue).toBeDefined();
+  booleanValue!.vm.$emit("update:modelValue", true);
+
+  await click("Save as Quote");
+  expect(mocks.create).toHaveBeenCalledTimes(1);
+  const payload = mocks.create.mock.calls[0]?.[1] as PolicyRewriteQuoteInput<RewriteHomeContract>;
+  expect(payload).toMatchObject({
+    line_of_business_id: 4,
+    commission_agreement_id: 5,
+    named_insured_ids: [],
+    contract_data: {
+      policy_type: "homeowner",
+      property: { risk_address: null, year_built: null, all_risk_contents: true },
+      coverages: [
+        expect.objectContaining({ code: "dwelling", status: "unknown" }),
+        expect.objectContaining({ code: "all_risk_contents", status: "unknown" }),
+        expect.objectContaining({ code: "sewer_backup", status: "unknown" }),
+      ],
+    },
+  });
+  expect(wrapper.emitted("saved")).toHaveLength(1);
+});
+
+it("keeps PDF extraction in a preview until explicitly applied and never saves it automatically", async () => {
+  mocks.parseQuote.mockResolvedValue(homePreview());
+  await open();
+  const input = wrapper.find('input[type="file"]');
+  const file = new File(["quote"], "home-quote.pdf", { type: "application/pdf" });
+  Object.defineProperty(input.element, "files", { configurable: true, value: [file] });
+  await input.trigger("change");
+  await flushPromises();
+
+  expect(wrapper.text()).toContain("PDF import preview");
+  expect(wrapper.text()).toContain("Applying replaces the draft's property");
+  expect(wrapper.text()).toContain("Verify the replacement-cost limit.");
+  expect(mocks.create).not.toHaveBeenCalled();
+
+  await click("Apply extracted details");
+  expect(mocks.create).not.toHaveBeenCalled();
+  await click("Save as Quote");
+  const payload = mocks.create.mock.calls[0]?.[1] as PolicyRewriteQuoteInput<RewriteHomeContract>;
+  expect(payload).toMatchObject({
+    start_date: "2026-12-01",
+    expiry_date: "2027-12-01",
+    premium: 1900,
+    contract_data: {
+      policy_type: "homeowner",
+      property: { risk_address: "11 Imported Street", year_built: 1998 },
+      coverages: [
+        expect.objectContaining({ code: "dwelling", source_pages: [1] }),
+        expect.objectContaining({ code: "other:carrier_special", source_pages: [2] }),
+      ],
+    },
+  });
+});
+
+it("loads saved Home contract values and updates the same quote with its version", async () => {
+  const quote = homeQuote();
+  await open(quote);
+  expect(mocks.catalogue).toHaveBeenCalledWith("condo");
+  expect(
+    wrapper
+      .findAllComponents(Select)
+      .find((item) => item.props("inputId") === "home-policy-type")!
+      .props("modelValue"),
+  ).toBe("condo");
+
+  await click("Save changes");
+  expect(mocks.update).toHaveBeenCalledWith(
+    "100001",
+    9,
+    expect.objectContaining({
+      version: 7,
+      premium: 1800,
+      contract_data: expect.objectContaining({
+        policy_type: "condo",
+        property: quote.contract_data.property,
+        coverages: expect.arrayContaining([
+          quote.contract_data.coverages[0],
+          expect.objectContaining({ code: "sewer_backup", status: "unknown" }),
+        ]),
+      }),
+    }),
+  );
+  expect(mocks.create).not.toHaveBeenCalled();
+});

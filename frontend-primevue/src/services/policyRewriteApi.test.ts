@@ -7,16 +7,74 @@ import {
 } from "./policyRewriteApi";
 import { COVERAGE_META } from "@/modules/policy-rewrite/services/autoEditor";
 
-const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
-vi.mock("@/services/api", () => ({ api: { post: mocks.post, get: mocks.get } }));
+const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn(), put: vi.fn() }));
+vi.mock("@/services/api", () => ({ api: { post: mocks.post, get: mocks.get, put: mocks.put } }));
 afterEach(() => vi.resetAllMocks());
+
+it("lists Auto records through the generic endpoint with an explicit line filter", async () => {
+  const quotes = [{ id: 9, contract_data: { vehicles: [], drivers: [] } }];
+  mocks.get.mockResolvedValue({ data: { success: true, data: quotes } });
+  expect(await policyRewriteApi.listAutoQuotes("123456")).toEqual(quotes);
+  expect(mocks.get).toHaveBeenCalledExactlyOnceWith(
+    "/accounts/123456/policy-rewrite/quotes",
+    { params: { coverage_type: "auto" } },
+  );
+});
+
+it("lists generic rewrite quotes with an optional line filter", async () => {
+  const quotes = [{ id: 10, coverage_type: "home", contract_data: { policy_type: "homeowner" } }];
+  mocks.get.mockResolvedValue({ data: { success: true, data: quotes } });
+
+  expect(await policyRewriteApi.listQuotes("123456")).toEqual(quotes);
+  expect(mocks.get).toHaveBeenLastCalledWith("/accounts/123456/policy-rewrite/quotes");
+
+  expect(await policyRewriteApi.listQuotes("123456", "home")).toEqual(quotes);
+  expect(mocks.get).toHaveBeenLastCalledWith("/accounts/123456/policy-rewrite/quotes", {
+    params: { coverage_type: "home" },
+  });
+});
+
+it("loads quote options for a selected registered line", async () => {
+  const options = { start_date: "2026-12-01", agreements: [], lines_of_business: [] };
+  mocks.get.mockResolvedValue({ data: { success: true, data: options } });
+
+  expect(await policyRewriteApi.quoteOptions("123456", "2026-12-01", "home")).toEqual(options);
+  expect(mocks.get).toHaveBeenCalledExactlyOnceWith(
+    "/accounts/123456/policy-rewrite/quote-options",
+    { params: { start_date: "2026-12-01", coverage_type: "home" } },
+  );
+});
+
+it("creates and updates through the canonical endpoint without translating contract_data", async () => {
+  const quote = { id: 9, contract_data: { vehicles: [], drivers: [] } };
+  const payload = {
+    insurance_company_id: 2,
+    line_of_business_id: 3,
+    commission_agreement_id: 4,
+    start_date: "2026-12-01",
+    expiry_date: "2027-12-01",
+    named_insured_ids: [5],
+    contract_data: quote.contract_data,
+  };
+  mocks.post.mockResolvedValue({ data: { success: true, data: quote } });
+  mocks.put.mockResolvedValue({ data: { success: true, data: quote } });
+  expect(await policyRewriteApi.createAutoQuote("123456", payload)).toEqual(quote);
+  expect(mocks.post).toHaveBeenCalledExactlyOnceWith(
+    "/accounts/123456/policy-rewrite/quotes", payload,
+  );
+  const update = { ...payload, version: 6 };
+  expect(await policyRewriteApi.updateAutoQuote("123456", 9, update)).toEqual(quote);
+  expect(mocks.put).toHaveBeenCalledExactlyOnceWith(
+    "/accounts/123456/policy-rewrite/quotes/9", update,
+  );
+});
 
 it.each([false, true])(
   "previews and commits only the scoped cancellation route (renewal=%s)",
   async (renewal) => {
     mocks.post.mockResolvedValue({ data: { success: true, data: { version: 5 } } });
     const payload = { version: 4, affected_change_ids: [7, 5], financials: null };
-    const path = `/accounts/123456/policy-rewrite/auto-quotes/9/${renewal ? "renewal-cancellation" : "cancellations"}`;
+    const path = `/accounts/123456/policy-rewrite/quotes/9/${renewal ? "renewal-cancellation" : "cancellations"}`;
     await policyRewriteApi.previewAutoCancellation("123456", 9, { version: 4 }, renewal);
     expect(mocks.post).toHaveBeenLastCalledWith(path + "/preview", { version: 4 });
     await policyRewriteApi.cancelAutoPolicy("123456", 9, payload, renewal);
@@ -34,13 +92,13 @@ it("prepares renewal with actual insurer issuance and withdraws only the selecte
   };
   await policyRewriteApi.createAutoRenewal("123456", 9, renewal);
   expect(mocks.post).toHaveBeenLastCalledWith(
-    "/accounts/123456/policy-rewrite/auto-quotes/9/renewals",
+    "/accounts/123456/policy-rewrite/quotes/9/renewals",
     renewal,
   );
   const withdrawal = { version: 5, action: "rescind" as const, financials: null };
   await policyRewriteApi.restoreAutoCancellation("123456", 9, 6, withdrawal);
   expect(mocks.post).toHaveBeenLastCalledWith(
-    "/accounts/123456/policy-rewrite/auto-quotes/9/cancellations/6/restore",
+    "/accounts/123456/policy-rewrite/quotes/9/cancellations/6/restore",
     withdrawal,
   );
 });
@@ -49,12 +107,12 @@ it("separates change and lifecycle transaction IDs on finalization", async () =>
   const payload = { version: 4, premium: -123.45, statement_month: "2026-12" };
   await policyRewriteApi.finalizeAutoChangeTransaction("123456", 9, 1, payload);
   expect(mocks.post).toHaveBeenLastCalledWith(
-    "/accounts/123456/policy-rewrite/auto-quotes/9/changes/transactions/1/finalize",
+    "/accounts/123456/policy-rewrite/quotes/9/changes/transactions/1/finalize",
     payload,
   );
   await policyRewriteApi.finalizeAutoLifecycleTransaction("123456", 9, 1, payload);
   expect(mocks.post).toHaveBeenLastCalledWith(
-    "/accounts/123456/policy-rewrite/auto-quotes/9/cancellations/transactions/1/finalize",
+    "/accounts/123456/policy-rewrite/quotes/9/cancellations/transactions/1/finalize",
     payload,
   );
 });
@@ -65,7 +123,7 @@ it.each([null, { statement_month: "2026-11" }])(
     mocks.post.mockResolvedValue({ data: { success: true, data: result } });
     expect(await policyRewriteApi.issueAutoQuote("123456", 9, 4, financials)).toEqual(result);
     expect(mocks.post).toHaveBeenCalledExactlyOnceWith(
-      "/accounts/123456/policy-rewrite/auto-quotes/9/issue",
+      "/accounts/123456/policy-rewrite/quotes/9/issue",
       { version: 4, financials },
     );
     expect(mocks.get).not.toHaveBeenCalled();
@@ -74,7 +132,7 @@ it.each([null, { statement_month: "2026-11" }])(
 it("preserves version-only issue callers without implicitly choosing pending", async () => {
   mocks.post.mockResolvedValue({ data: { success: true, data: {} } });
   await policyRewriteApi.issueAutoQuote("123456", 9, 4);
-  expect(mocks.post).toHaveBeenCalledWith("/accounts/123456/policy-rewrite/auto-quotes/9/issue", {
+  expect(mocks.post).toHaveBeenCalledWith("/accounts/123456/policy-rewrite/quotes/9/issue", {
     version: 4,
   });
 });
@@ -85,7 +143,7 @@ it("finalizes only the account-scoped rewrite transaction with month and loaded 
   const payload = { version: 5, statement_month: "2026-11" };
   expect(await policyRewriteApi.finalizeAutoFinancials("123456", 9, payload)).toEqual(result);
   expect(mocks.post).toHaveBeenCalledWith(
-    "/accounts/123456/policy-rewrite/auto-quotes/9/finalize-financials",
+    "/accounts/123456/policy-rewrite/quotes/9/finalize-financials",
     payload,
   );
   expect(mocks.get).not.toHaveBeenCalled();
@@ -95,7 +153,7 @@ it("reads stored revisions from the account-scoped rewrite endpoint", async () =
   const detail = { quote_id: 9, status: "issued", revisions: [] };
   mocks.get.mockResolvedValue({ data: { success: true, data: detail } });
   expect(await policyRewriteApi.getAutoRevisions("123456", 9)).toEqual(detail);
-  expect(mocks.get).toHaveBeenCalledWith("/accounts/123456/policy-rewrite/auto-quotes/9/revisions");
+  expect(mocks.get).toHaveBeenCalledWith("/accounts/123456/policy-rewrite/quotes/9/revisions");
   expect(mocks.post).not.toHaveBeenCalled();
 });
 it("uses rewrite-owned PDF extraction without creating any policy records", async () => {

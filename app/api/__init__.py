@@ -11,10 +11,14 @@ from . import account, policy, policy_rewrite, policy_event, insurance_company, 
 from . import test_account_reset
 from .policy_rewrite_changes import bp as policy_rewrite_changes_bp
 api_bp.register_blueprint(policy_rewrite_changes_bp)
+from .policy_rewrite_home import bp as policy_rewrite_home_bp
+api_bp.register_blueprint(policy_rewrite_home_bp)
 from .policy_rewrite_cancellations import bp as policy_rewrite_cancellations_bp
 api_bp.register_blueprint(policy_rewrite_cancellations_bp)
 from .policy_rewrite_renewals import bp as policy_rewrite_renewals_bp
 api_bp.register_blueprint(policy_rewrite_renewals_bp)
+from .policy_rewrite_analytics import bp as policy_rewrite_analytics_bp
+api_bp.register_blueprint(policy_rewrite_analytics_bp)
 
 # Import and register commission system blueprints
 from .organizations import organizations_bp

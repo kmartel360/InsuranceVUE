@@ -239,7 +239,7 @@ def preview(account):
         row["member_id"] for row in plan["policy_insureds"] + plan["auto_driver"]
     }
     candidates |= set().union(*(
-        _member_ids(row["named_insureds"]) | _member_ids(row["auto_contract"])
+        _member_ids(row["named_insureds"]) | _member_ids(row["contract_data"])
         for row in plan["policy_rewrite_quotes"]
     ))
     for row in plan["policy_rewrite_revisions"]:
@@ -248,7 +248,7 @@ def preview(account):
         candidates |= _member_ids(row["contract_snapshot"])
     external_members = set()
     for quote in _rows("policy_rewrite_quotes", tables["policy_rewrite_quotes"].c.client_customer_code != code):
-        external_members |= _member_ids(quote["named_insureds"]) | _member_ids(quote["auto_contract"])
+        external_members |= _member_ids(quote["named_insureds"]) | _member_ids(quote["contract_data"])
     external_revisions = db.session.execute(
         sa.select(models.PolicyRewriteRevision.contract_snapshot).join(
             models.PolicyRewriteQuote, models.PolicyRewriteRevision.quote_id == models.PolicyRewriteQuote.id,

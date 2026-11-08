@@ -643,8 +643,8 @@ function resetForm() {
     form.premium = props.quote.premium;
     form.statementMonth = props.quote.statement_month ?? "";
     form.notes = props.quote.notes ?? "";
-    form.vehicles = props.quote.auto_contract.vehicles.map((vehicle) => vehicleForm(vehicle));
-    form.drivers = props.quote.auto_contract.drivers.map((driver) => ({
+    form.vehicles = props.quote.contract_data.vehicles.map((vehicle) => vehicleForm(vehicle));
+    form.drivers = props.quote.contract_data.drivers.map((driver) => ({
       ...driver,
       convictions: driver.convictions?.map((item) => ({ ...item })) ?? [],
       claims: driver.claims?.map((item) => ({ ...item })) ?? [],
@@ -689,7 +689,7 @@ async function loadOptions() {
               },
             ],
           })
-        : policyRewriteApi.autoOptions(props.customerCode, dateToIso(form.startDate)),
+        : policyRewriteApi.quoteOptions(props.customerCode, dateToIso(form.startDate), "auto"),
       autoCoverageCatalogueApi.get(props.changeDraft?.effectiveDate ?? dateToIso(form.startDate)),
     ]);
     if (currentRequest !== optionsRequest) return;
@@ -1181,7 +1181,7 @@ function quotePayload(): PolicyRewriteQuoteInput {
     start_date: dateToIso(form.startDate),
     expiry_date: dateToIso(form.expiryDate),
     named_insured_ids: [...form.namedInsuredIds],
-    auto_contract: {
+    contract_data: {
       vehicles: form.vehicles.map((vehicle) => {
         if (vehicle.year == null) throw new Error("Enter a year for every vehicle.");
         return {

@@ -15,7 +15,7 @@ import type {
   PolicyRewriteChanges,
 } from "@/services/policyRewriteApi";
 import type { TransactionRow } from "../services/policyPresentation";
-import { autoTermEnd, personalAutoTerm } from "../services/autoTerms";
+import { autoTermEnd, personalAutoTerm, termEnd } from "../services/autoTerms";
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -39,15 +39,15 @@ vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/stores/tabs", () => ({ useTabStore: () => ({ pendingNewTab: false }) }));
 vi.mock("@/services/policyRewriteApi", () => ({
   policyRewriteApi: {
-    getAutoQuote: mocks.get,
-    listAutoChanges: mocks.changes,
+    getQuote: mocks.get,
+    listChanges: mocks.changes,
     listAutoCancellations: mocks.history,
     previewAutoCancellation: mocks.preview,
     cancelAutoPolicy: mocks.cancel,
     restoreAutoCancellation: mocks.restore,
-    autoRenewalOptions: mocks.options,
-    createAutoRenewal: mocks.prepare,
-    renewAutoPolicy: mocks.renew,
+    renewalOptions: mocks.options,
+    createRenewal: mocks.prepare,
+    issueRenewal: mocks.renew,
     reviewAutoQuote: mocks.review,
     issueAutoQuote: mocks.issue,
     finalizeAutoFinancials: mocks.finalize,
@@ -63,6 +63,7 @@ function policy(): PolicyRewriteQuote {
     client_customer_code: "123456",
     status: "issued",
     recorded_status: "issued",
+    coverage_type: "auto",
     term_state: "future",
     in_force: false,
     policy_number: "RW-TEST",
@@ -81,7 +82,7 @@ function policy(): PolicyRewriteQuote {
     premium: 1000.01,
     statement_month: null,
     named_insureds: [],
-    auto_contract: { vehicles: [], drivers: [] },
+    contract_data: { vehicles: [], drivers: [] },
     commission_basis: {
       company: { id: 1, name: "Saved Insurer", rate: ".15", label: "RWL 15%" },
       line_of_business: { id: 2, name: "Auto" },
@@ -135,7 +136,7 @@ function changes(): PolicyRewriteChanges {
     premium: "1000.01",
     statement_month: null,
     named_insureds: [],
-    auto_contract: p.auto_contract,
+    contract_data: p.contract_data,
     policy_information: {},
     commission_basis: p.commission_basis,
   };
@@ -246,6 +247,24 @@ it("opens the account Change action directly in focused new-change mode", async 
   await flushPromises();
   expect(mocks.push).toHaveBeenCalledWith({
     name: "policy-rewrite-auto-changes",
+    params: { customerCode: "123456", quoteId: 9 },
+    query: { action: "new" },
+  });
+});
+it("routes Home policies to Home details and enables supported Home change and renewal actions", async () => {
+  const homePolicy = { ...policy(), coverage_type: "home", line_of_business_name: "Home" };
+  list([homePolicy]);
+  await wrapper.find('[aria-label="View issued rewrite policy"]').trigger("click");
+  expect(mocks.push).toHaveBeenCalledWith({
+    name: "policy-rewrite-home-detail",
+    params: { customerCode: "123456", quoteId: 9 },
+  });
+  expect(wrapper.find('[aria-label="Policy Change"]').attributes("disabled")).toBeUndefined();
+  expect(wrapper.find('[aria-label="Renew Policy"]').attributes("disabled")).toBeUndefined();
+  await wrapper.find('[aria-label="Policy Change"]').trigger("click");
+  await flushPromises();
+  expect(mocks.push).toHaveBeenLastCalledWith({
+    name: "policy-rewrite-home-changes",
     params: { customerCode: "123456", quoteId: 9 },
     query: { action: "new" },
   });
@@ -620,6 +639,61 @@ it("does not apply personal Auto terms to commercial business segments", () => {
       line_of_business_segment: "commercial",
     }),
   ).toBe(false);
+});
+it("does not apply personal Auto terms to Home policies", () => {
+  expect(
+    personalAutoTerm({
+      coverage_type: "home",
+      line_of_business_name: "Homeowners",
+      line_of_business_segment: "personal",
+      contract_data: { property: {} },
+    }),
+  ).toBe(false);
+});
+it("defaults a Home renewal to one calendar year and prepares it in the Home editor", async () => {
+  const homePolicy = { ...policy(), coverage_type: "home", line_of_business_name: "Home" };
+  const renewal = {
+    ...homePolicy,
+    id: 12,
+    version: 5,
+    status: "quote" as const,
+    renewal_of_id: homePolicy.id,
+    start_date: homePolicy.expiry_date,
+    expiry_date: "2029-01-01",
+  };
+  mocks.options.mockResolvedValue({
+    version: homePolicy.version,
+    selected_agreement_id: 2,
+    can_issue: true,
+    start_date: homePolicy.expiry_date,
+    policy_number: homePolicy.policy_number,
+    insurer_agreement_date: null,
+    agreements: [{ id: 2, eligible: true, commission_basis: homePolicy.commission_basis }],
+  });
+  mocks.prepare.mockResolvedValue({ version: 5, renewal });
+
+  dialog("renew", homePolicy);
+  await flushPromises();
+  expect(wrapper.find("#renew-expiry").element).toHaveProperty("value", "2029-01-01");
+  expect(wrapper.text()).toContain("The property, coverages and addresses carry forward.");
+  wrapper.findComponent(InputNumber).vm.$emit("update:modelValue", 2200);
+  await click("Prepare Renewal Draft");
+
+  expect(mocks.prepare).toHaveBeenCalledExactlyOnceWith("123456", 9, {
+    version: homePolicy.version,
+    commission_agreement_id: 2,
+    expiry_date: "2029-01-01",
+    premium: 2200,
+  });
+  expect(mocks.push).toHaveBeenCalledWith({
+    name: "policy-rewrite-home-quote-edit",
+    params: { customerCode: "123456", quoteId: 12 },
+  });
+  expect(wrapper.emitted("saved")).toHaveLength(1);
+});
+it("adds calendar months without tying the shared term-date helper to Auto rules", () => {
+  expect(termEnd("2028-02-29", 12)).toBe("2029-02-28");
+  expect(termEnd("2027-01-31", 1)).toBe("2027-02-28");
 });
 it.each([6, 12] as const)(
   "renews a %s-month term in one action without creating a user-visible draft",

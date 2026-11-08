@@ -11,7 +11,7 @@ import Skeleton from "primevue/skeleton";
 import type { MenuItem } from "primevue/menuitem";
 import {
   policyRewriteApi,
-  type PolicyRewriteQuote,
+  type PolicyRewriteLineQuote,
   type RewriteCancellationHistory,
 } from "@/services/policyRewriteApi";
 import { useTabStore } from "@/stores/tabs";
@@ -25,7 +25,7 @@ import {
 import RewritePolicyActionDialog from "./RewritePolicyActionDialog.vue";
 
 const props = defineProps<{
-  policies: PolicyRewriteQuote[];
+  policies: PolicyRewriteLineQuote[];
   customerCode: string;
   loading: boolean;
   error: string;
@@ -55,19 +55,25 @@ let requestId = 0;
 const menu = ref<InstanceType<typeof Menu>>();
 const menuItems = ref<MenuItem[]>([]);
 const action = ref<"renew" | "cancel" | "renewal-cancel" | "restore" | "finance" | "adjust" | null>(null);
-const actionPolicy = ref<PolicyRewriteQuote | null>(null);
+const actionPolicy = ref<PolicyRewriteLineQuote | null>(null);
 const target = ref<TransactionRow>();
 
-function open(policy: PolicyRewriteQuote, changes = false) {
+function open(policy: PolicyRewriteLineQuote, changes = false) {
   tabs.pendingNewTab = true;
   return router.push({
-    name: changes ? "policy-rewrite-auto-changes" : "policy-rewrite-auto-detail",
+    name: changes
+      ? policy.coverage_type === "home"
+        ? "policy-rewrite-home-changes"
+        : "policy-rewrite-auto-changes"
+      : policy.coverage_type === "home"
+        ? "policy-rewrite-home-detail"
+        : "policy-rewrite-auto-detail",
     params: { customerCode: props.customerCode, quoteId: policy.id },
     ...(changes ? { query: { action: "new" } } : {}),
   });
 }
 function selectAction(
-  policy: PolicyRewriteQuote,
+  policy: PolicyRewriteLineQuote,
   selected: NonNullable<typeof action.value>,
   row?: TransactionRow,
 ) {
@@ -85,7 +91,7 @@ watch(
     historical.value = false;
   },
 );
-function status(policy: PolicyRewriteQuote): {
+function status(policy: PolicyRewriteLineQuote): {
   label: string;
   severity: "success" | "danger" | "secondary";
 } {
@@ -93,7 +99,7 @@ function status(policy: PolicyRewriteQuote): {
   if (policy.term_state === "expired") return { label: "Expired", severity: "secondary" };
   return { label: "Issued", severity: "success" };
 }
-function moreActions(policy: PolicyRewriteQuote, event: MouseEvent) {
+function moreActions(policy: PolicyRewriteLineQuote, event: MouseEvent) {
   const cancelled = policy.recorded_status === "cancelled";
   menuItems.value = [
     {
@@ -133,16 +139,16 @@ function moreActions(policy: PolicyRewriteQuote, event: MouseEvent) {
   ];
   menu.value?.show(event);
 }
-async function loadHistory(policy: PolicyRewriteQuote) {
+async function loadHistory(policy: PolicyRewriteLineQuote) {
   const id = ++requestId;
   const customerCode = props.customerCode;
   requests.set(policy.id, id);
   history.value[policy.id] = { loading: true, error: "", rows: [] };
   try {
     const [changes, cancellations, quote] = await Promise.all([
-      policyRewriteApi.listAutoChanges(customerCode, policy.id),
+      policyRewriteApi.listChanges<Record<string, unknown>>(customerCode, policy.id),
       policyRewriteApi.listAutoCancellations(customerCode, policy.id),
-      policyRewriteApi.getAutoQuote(customerCode, policy.id),
+      policyRewriteApi.getQuote<Record<string, unknown>>(customerCode, policy.id),
     ]);
     if (requests.get(policy.id) !== id || customerCode !== props.customerCode) return;
     if (
@@ -169,7 +175,7 @@ async function loadHistory(policy: PolicyRewriteQuote) {
     };
   }
 }
-function sourceBlocked(policy: PolicyRewriteQuote, row: TransactionRow): boolean {
+function sourceBlocked(policy: PolicyRewriteLineQuote, row: TransactionRow): boolean {
   const rows = history.value[policy.id]?.rows ?? [];
   const tx = row.transaction;
   let source: TransactionRow | undefined;
@@ -216,11 +222,11 @@ watch(
   <section
     v-if="policies.length || loading || error"
     class="mb-6 space-y-3"
-    aria-label="Issued rewrite Auto policies"
+    aria-label="Issued rewrite policies"
   >
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h3 class="m-0 text-base font-semibold text-surface-900">Policy-rewrite Auto policies</h3>
+        <h3 class="m-0 text-base font-semibold text-surface-900">Policy-rewrite policies</h3>
         <p class="m-0 mt-0.5 text-sm text-surface-500">
           Expand a term for recorded transactions and pending financial work.
         </p>
@@ -268,7 +274,7 @@ watch(
             class="text-sm font-semibold text-primary hover:underline"
             @click="open(data)"
           >
-            {{ data.policy_number || `Auto policy ${data.id}` }}
+            {{ data.policy_number || `${data.line_of_business_name} policy ${data.id}` }}
           </button></template
         >
       </Column>
@@ -328,18 +334,24 @@ watch(
             <Button
               icon="pi pi-pencil"
               aria-label="Policy Change"
-              title="Policy Change"
               text
               rounded
               size="small"
               severity="secondary"
-              :disabled="data.recorded_status === 'cancelled'"
+              :disabled="
+                data.recorded_status === 'cancelled' ||
+                !['auto', 'home'].includes(data.coverage_type || '')
+              "
+              :title="
+                ['auto', 'home'].includes(data.coverage_type || '')
+                  ? undefined
+                  : 'Policy changes are not available for this contract type'
+              "
               @click.stop="open(data, true)"
             />
             <Button
               icon="pi pi-calendar-plus"
               aria-label="Renew Policy"
-              title="Renew Policy"
               text
               rounded
               size="small"
@@ -347,6 +359,11 @@ watch(
               :disabled="
                 data.recorded_status === 'cancelled' ||
                 policies.some((p) => p.renewal_of_id === data.id)
+              "
+              :title="
+                data.coverage_type === 'home'
+                  ? 'Home renewals are not available in this workspace yet'
+                  : undefined
               "
               @click.stop="selectAction(data, 'renew')"
             />

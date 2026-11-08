@@ -1,0 +1,153 @@
+<script setup lang="ts">
+import { computed, onActivated, onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
+import Button from "primevue/button";
+import Message from "primevue/message";
+import Skeleton from "primevue/skeleton";
+import Tag from "primevue/tag";
+import {
+  policyRewriteApi,
+  type PolicyRewriteQuote,
+  type PolicyRewriteRevisionDetail,
+} from "@/services/policyRewriteApi";
+import { useTabStore } from "@/stores/tabs";
+import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
+import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapshot.vue";
+import type { RewriteHomeContract } from "../services/homeReferenceApi";
+
+const props = defineProps<{ customerCode: string; quoteId: string }>();
+const router = useRouter();
+const tabs = useTabStore();
+const loading = ref(true);
+const error = ref("");
+const quote = ref<PolicyRewriteQuote<RewriteHomeContract> | null>(null);
+const revisions = ref<PolicyRewriteRevisionDetail<RewriteHomeContract> | null>(null);
+
+const issuedRevision = computed(
+  () =>
+    revisions.value?.revisions.find(
+      (revision) =>
+        revision.revision_type === "change_issue" && revision.change_status === "issued",
+    ) ??
+    revisions.value?.revisions.find((revision) => revision.revision_type === "issue") ??
+    null,
+);
+const snapshot = computed(() => {
+  if (!quote.value) return null;
+  return quote.value.status === "issued"
+    ? issuedRevision.value?.contract_snapshot ?? null
+    : quote.value;
+});
+const contract = computed(() => snapshot.value?.contract_data ?? null);
+const statusLabel = computed(() =>
+  quote.value?.status === "issued" ? "Issued" : quote.value?.status === "withdrawn" ? "Withdrawn" : "Quote",
+);
+function fieldLabel(value: string) {
+  return value
+    .split("_")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+async function load() {
+  loading.value = true;
+  error.value = "";
+  quote.value = null;
+  revisions.value = null;
+  try {
+    const id = Number(props.quoteId);
+    if (!Number.isSafeInteger(id) || id < 1) throw new Error("This Home policy link is invalid.");
+    const [loadedQuote, loadedRevisions] = await Promise.all([
+      policyRewriteApi.getQuote<RewriteHomeContract>(props.customerCode, id),
+      policyRewriteApi.getRevisions<RewriteHomeContract>(props.customerCode, id),
+    ]);
+    if (loadedQuote.coverage_type !== "home") throw new Error("This quote does not use a Home contract.");
+    quote.value = loadedQuote;
+    revisions.value = loadedRevisions;
+    tabs.setTitle(
+      router.currentRoute.value.fullPath,
+      `${loadedQuote.policy_number || `Home quote ${id}`} · Contract`,
+    );
+  } catch (cause: unknown) {
+    const response = cause as { response?: { data?: { message?: string } } };
+    error.value =
+      response.response?.data?.message ??
+      (cause instanceof Error ? cause.message : "Could not load the saved Home contract.");
+  } finally {
+    loading.value = false;
+  }
+}
+
+function backToPolicies() {
+  return router.push(`/accounts/${encodeURIComponent(props.customerCode)}?tab=policies`);
+}
+
+onMounted(() => void load());
+let firstActivation = true;
+onActivated(() => {
+  if (firstActivation) {
+    firstActivation = false;
+  } else {
+    void load();
+  }
+});
+</script>
+
+<template>
+  <div class="space-y-5">
+    <div v-if="loading" class="space-y-4" role="status" aria-label="Loading Home contract">
+      <Skeleton height="3rem" />
+      <Skeleton height="18rem" />
+    </div>
+    <div v-else-if="error" class="space-y-4">
+      <Message severity="error" :closable="false">{{ error }}</Message>
+      <div class="flex flex-wrap gap-2">
+        <Button label="Back to policies" severity="secondary" @click="backToPolicies" />
+        <Button label="Retry" icon="pi pi-refresh" severity="secondary" @click="load" />
+      </div>
+    </div>
+    <template v-else-if="quote">
+      <header class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <Button
+            icon="pi pi-arrow-left"
+            aria-label="Back to account policies"
+            text
+            rounded
+            severity="secondary"
+            size="small"
+            @click="backToPolicies"
+          />
+          <div>
+            <h2 class="m-0 text-2xl font-bold text-surface-900">
+              {{ quote.policy_number || `Home quote ${quote.id}` }}
+            </h2>
+            <p class="m-0 mt-0.5 text-sm text-surface-500">
+              {{ quote.line_of_business_name }} ·
+              {{ contract?.policy_type ? fieldLabel(contract.policy_type) : "Home" }}
+            </p>
+          </div>
+        </div>
+        <Tag :value="statusLabel" :severity="quote.status === 'issued' ? 'success' : 'secondary'" />
+      </header>
+
+      <Message
+        v-if="quote.status === 'issued' && !issuedRevision"
+        severity="error"
+        :closable="false"
+      >
+        The issued Home snapshot is missing. Current draft data is not substituted for the saved
+        contract.
+      </Message>
+      <template v-if="snapshot">
+        <RewritePolicyInformationSnapshot
+          :snapshot="snapshot"
+          show-missing-address-warning
+        />
+
+        <RewriteHomeContractSnapshot v-if="contract" :contract="contract" />
+      </template>
+    </template>
+  </div>
+</template>

@@ -9,15 +9,25 @@ defineProps<{
     before: Record<string, unknown>;
     after: Record<string, unknown>;
   }[];
-  before?: RewriteContractSnapshot | undefined;
-  after?: RewriteContractSnapshot | undefined;
+  before?: RewriteContractSnapshot<unknown> | undefined;
+  after?: RewriteContractSnapshot<unknown> | undefined;
 }>();
-function vehicleNames(snapshot: RewriteContractSnapshot | undefined) {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function vehicleNames(snapshot: RewriteContractSnapshot<unknown> | undefined) {
+  const contract = snapshot?.contract_data;
+  if (!isRecord(contract) || !Array.isArray(contract.vehicles)) return {};
   return Object.fromEntries(
-    (snapshot?.auto_contract.vehicles ?? []).map((vehicle) => [
-      vehicle.vehicle_key,
-      [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ") || "Vehicle",
-    ]),
+    contract.vehicles.flatMap((vehicle) => {
+      if (!isRecord(vehicle) || typeof vehicle.vehicle_key !== "string") return [];
+      return [
+        [
+          vehicle.vehicle_key,
+          [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ") || "Vehicle",
+        ],
+      ];
+    }),
   );
 }
 </script>

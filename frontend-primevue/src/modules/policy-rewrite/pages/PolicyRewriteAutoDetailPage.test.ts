@@ -59,7 +59,7 @@ const snapshot: RewriteContractSnapshot = {
       date_of_birth: null,
     },
   ],
-  auto_contract: {
+  contract_data: {
     vehicles: [
       {
         vehicle_key: "car-1",
@@ -596,7 +596,7 @@ describe("Rewrite saved contract detail", () => {
       notes: null,
       source_change_id: null,
     };
-    changed.auto_contract.vehicles[0]!.make = "Toyota";
+    changed.contract_data.vehicles[0]!.make = "Toyota";
     data.revisions.unshift({
       id: 99,
       quote_version: 6,
@@ -722,7 +722,7 @@ describe("Rewrite saved contract detail", () => {
 
   it("distinguishes unrecorded driver history from an explicitly saved empty history", async () => {
     const data = fixture();
-    delete data.revisions[0].contract_snapshot.auto_contract.drivers[0].lapses;
+    delete data.revisions[0].contract_snapshot.contract_data.drivers[0].lapses;
     mocks.get.mockResolvedValue(data);
     await open();
     const history = wrapper.find('[aria-label="Saved driving history"]');
@@ -731,12 +731,12 @@ describe("Rewrite saved contract detail", () => {
     const convictions = panels.find((panel) => panel.find("dt").text() === "Convictions")!;
     expect(lapses.find("dd").text()).toBe("-");
     expect(convictions.find("dd").text()).toBe("None");
-    expect(data.revisions[0].contract_snapshot.auto_contract.drivers[0].lapses).toBeUndefined();
+    expect(data.revisions[0].contract_snapshot.contract_data.drivers[0].lapses).toBeUndefined();
   });
 
   it("uses only the selected snapshot's nested driver identity when top-level identity is absent", async () => {
     const data = fixture();
-    const driver = data.revisions[0].contract_snapshot.auto_contract.drivers[0];
+    const driver = data.revisions[0].contract_snapshot.contract_data.drivers[0];
     driver.first_name = null;
     driver.last_name = "";
     driver.date_of_birth = null;
@@ -770,14 +770,14 @@ describe("Rewrite saved contract detail", () => {
 
   it("keeps explicitly saved driver names ahead of nested identity and labels missing names honestly", async () => {
     const data = fixture();
-    const driver = data.revisions[0].contract_snapshot.auto_contract.drivers[0];
+    const driver = data.revisions[0].contract_snapshot.contract_data.drivers[0];
     driver.member_snapshot = {
       first_name: "Other",
       last_name: "Identity",
       company_name: null,
       date_of_birth: null,
     };
-    data.revisions[0].contract_snapshot.auto_contract.drivers.push({ member_id: 8 });
+    data.revisions[0].contract_snapshot.contract_data.drivers.push({ member_id: 8 });
     mocks.get.mockResolvedValue(data);
     await open();
     const headings = wrapper.findAll("h4").map((heading) => heading.text());
@@ -787,7 +787,7 @@ describe("Rewrite saved contract detail", () => {
 
   it("orders driver sections and fields without technical identity duplication", async () => {
     const data = fixture();
-    Object.assign(data.revisions[0].contract_snapshot.auto_contract.drivers[0], {
+    Object.assign(data.revisions[0].contract_snapshot.contract_data.drivers[0], {
       gender: "Female",
       date_of_birth: "1998-07-31",
       marital_status: "Common-law",
@@ -883,10 +883,10 @@ describe("Rewrite saved contract detail", () => {
       const data = fixture();
       const saved = data.revisions[0].contract_snapshot;
       saved.start_date = effective;
-      if (g2 === undefined) delete saved.auto_contract.drivers[0].g2_date;
-      else saved.auto_contract.drivers[0].g2_date = g2;
-      if (recorded === undefined) delete saved.auto_contract.drivers[0].years_licensed;
-      else saved.auto_contract.drivers[0].years_licensed = recorded;
+      if (g2 === undefined) delete saved.contract_data.drivers[0].g2_date;
+      else saved.contract_data.drivers[0].g2_date = g2;
+      if (recorded === undefined) delete saved.contract_data.drivers[0].years_licensed;
+      else saved.contract_data.drivers[0].years_licensed = recorded;
       mocks.get.mockResolvedValue(data);
       await open();
       const row = wrapper
@@ -894,7 +894,7 @@ describe("Rewrite saved contract detail", () => {
         .findAll("dt")
         .find((label) => label.text() === "Years licensed")!;
       expect(row.element.nextElementSibling?.textContent?.trim()).toBe(expected);
-      expect(saved.auto_contract.drivers[0].years_licensed).toBe(recorded);
+      expect(saved.contract_data.drivers[0].years_licensed).toBe(recorded);
     },
   );
 
@@ -977,7 +977,7 @@ describe("Rewrite saved contract detail", () => {
   it("preserves free-text notes and handles unknown premium independently from zero", async () => {
     const data = fixture();
     data.revisions[0].contract_snapshot.premium = null;
-    data.revisions[0].contract_snapshot.auto_contract.vehicles[0].coverages[3].notes =
+    data.revisions[0].contract_snapshot.contract_data.vehicles[0].coverages[3].notes =
       "{Not structured benefits";
     mocks.get.mockResolvedValue(data);
     await open();

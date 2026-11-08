@@ -9,6 +9,7 @@ from app.extensions import db
 from app.utils.optimistic_locking import increment_version
 from . import rewrite_change_service as changes
 from .rewrite_auto_quote_service import PolicyRewriteQuoteError, saved_financial_amounts
+from . import rewrite_lines
 
 
 def active_cancellation(quote):
@@ -76,7 +77,9 @@ def preview(quote, data, user):
         models.PolicyRewriteChange.status == "issued",
         models.PolicyRewriteChange.effective_at < effective,
     ).order_by(models.PolicyRewriteChange.effective_at.desc(), models.PolicyRewriteChange.id.desc()).first()
-    return effective, affected, changes.issued_snapshot(quote, earlier)
+    snapshot = changes.issued_snapshot(quote, earlier)
+    rewrite_lines.contract_for_snapshot(quote, snapshot)
+    return effective, affected, snapshot
 
 
 def make_transaction(quote, cancellation, kind, premium, effective_date, **links):
@@ -167,6 +170,7 @@ def renewal_preview(quote, user):
         quote_id=quote.id, transaction_type="RWL",
     ).one_or_none()
     opening = changes.issued_snapshot(quote)
+    rewrite_lines.contract_for_snapshot(quote, opening)
     if original is None:
         raise PolicyRewriteQuoteError("The renewal opening transaction is missing.", 409)
     # Validate the immutable opening evidence even when finance is still pending.
@@ -230,6 +234,7 @@ def cancel(quote, data, user, *, renewal=False):
 def restore(quote, cancellation, data, user):
     if cancellation.restored_at:
         raise PolicyRewriteQuoteError("This cancellation is already restored.", 409)
+    rewrite_lines.contract_for_snapshot(quote, cancellation.contract_snapshot)
     now = datetime.now(timezone.utc)
     expected_action = "rescind" if now < cancellation.effective_at else "reinstate"
     if data["action"] != expected_action:

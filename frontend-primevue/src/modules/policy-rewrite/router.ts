@@ -2,9 +2,41 @@ import type { RouteRecordRaw } from "vue-router";
 
 const routes: RouteRecordRaw[] = [
   {
+    path: "accounts/:customerCode/policy-rewrite/home-quotes/new",
+    name: "policy-rewrite-home-quote-new",
+    component: () => import("./pages/PolicyRewriteHomeQuotePage.vue"),
+    props: true,
+    meta: { title: "New Home Quote", icon: "pi-home" },
+  },
+  {
+    path: "accounts/:customerCode/policy-rewrite/home-quotes/:quoteId/edit",
+    name: "policy-rewrite-home-quote-edit",
+    component: () => import("./pages/PolicyRewriteHomeQuotePage.vue"),
+    props: true,
+    meta: { title: "Edit Home Quote", icon: "pi-home" },
+  },
+  {
+    path: "accounts/:customerCode/policy-rewrite/home-quotes/:quoteId",
+    name: "policy-rewrite-home-detail",
+    component: () => import("./pages/PolicyRewriteHomeDetailPage.vue"),
+    props: true,
+    meta: { title: "Home Policy", icon: "pi-home" },
+  },
+  {
+    path: "accounts/:customerCode/policy-rewrite/home-quotes/:quoteId/changes",
+    name: "policy-rewrite-home-changes",
+    component: () => import("./pages/PolicyRewriteChangesPage.vue"),
+    props: (route) => ({
+      ...route.params,
+      newChange: route.query.action === "new",
+      changeId: route.query.change ?? undefined,
+    }),
+    meta: { title: "Home Policy Changes", icon: "pi-home" },
+  },
+  {
     path: "accounts/:customerCode/policy-rewrite/auto-quotes/:quoteId/changes",
     name: "policy-rewrite-auto-changes",
-    component: () => import("./pages/PolicyRewriteAutoChangesPage.vue"),
+    component: () => import("./pages/PolicyRewriteChangesPage.vue"),
     props: (route) => ({
       ...route.params,
       newChange: route.query.action === "new",

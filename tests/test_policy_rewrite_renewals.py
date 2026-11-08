@@ -6,10 +6,16 @@ import pytest
 
 import models
 from app.extensions import db
+from app.services.policy import rewrite_lines
 from tests.test_policy_rewrite_pdf_lifecycle import (
     pdf_quote, clock, issued_policy, data, version, change, bind, evidence, MONEY,
 )
 from tests.test_account_reset import enable, preview, reset
+
+
+def expected_renewal_contract(contract_data):
+    line = models.LineOfBusiness.query.filter_by(coverage_type="auto").one()
+    return rewrite_lines.copy_contract_for_renewal(line, contract_data)
 
 
 @pytest.fixture(autouse=True)
@@ -158,7 +164,7 @@ def test_one_step_renewal_issues_current_contract_without_a_persisted_draft(issu
     })
     result = data(response, 201)["renewal"]
     assert result["status"] == "issued"
-    assert result["auto_contract"] == opening["auto_contract"]
+    assert result["contract_data"] == expected_renewal_contract(opening["contract_data"])
     assert result["named_insureds"] == opening["named_insureds"]
     assert result["transaction"]["transaction_type"] == "RWL"
     assert result["transaction"]["status"] == ("confirmed" if financials else "pending")
@@ -197,7 +203,7 @@ def test_one_step_renewal_copies_latest_issued_change_and_rejects_duplicate_or_s
                "insurer_issued_at": f"{clock + timedelta(days=12)}T12:00", "premium": "1000",
                "expiry_date": start.replace(year=start.year + 1).isoformat(), "financials": None}
     renewed = data(client.post(path + "/renewals/issue", headers=admin_headers, json=payload), 201)["renewal"]
-    assert renewed["auto_contract"] == current["auto_contract"]
+    assert renewed["contract_data"] == expected_renewal_contract(current["contract_data"])
     assert renewed["named_insureds"] == current["named_insureds"]
     assert renewed["policy_information"] == current["policy_information"]
     assert client.post(path + "/renewals/issue", headers=admin_headers, json=payload).status_code == 409
@@ -252,7 +258,7 @@ def test_real_pdf_renewal_uses_renewal_date_and_explicit_rate_override(
     assert renewal["commission_basis"]["company"]["rate"] == "0.1500"
     assert renewal["start_date"] == opening["expiry_date"]
     assert renewal["premium"] == 5000
-    assert renewal["auto_contract"] == opening["auto_contract"]
+    assert renewal["contract_data"] == expected_renewal_contract(opening["contract_data"])
     assert renewal["opening_type"] == "RWL"
     new_path, renewal = issue(client, path, admin_headers, renewal)
     assert renewal["transaction"]["transaction_type"] == "RWL"
@@ -274,17 +280,17 @@ def test_stale_renewal_requires_new_draft_and_never_overwrites_old_edits(
     client, path, opening, _, _ = issued_policy
     early, _ = renewal_agreements
     renewal = prepare(client, path, admin_headers, opening, early, f"{clock + timedelta(days=12)}T12:00")
-    stale_contract = deepcopy(renewal["auto_contract"])
+    stale_contract = deepcopy(renewal["contract_data"])
     bind(client, path, admin_headers, change(
         client, path, admin_headers, f"{clock + timedelta(days=40)}T00:01", "0", "3000000",
     ))
     new_path = path.rsplit("/", 1)[0] + f"/{renewal['id']}"
     response = client.post(new_path + "/review", headers=admin_headers, json={"version": renewal["version"]})
     assert response.status_code == 409
-    assert data(client.get(new_path, headers=admin_headers))["auto_contract"] == stale_contract
+    assert data(client.get(new_path, headers=admin_headers))["contract_data"] == stale_contract
     fresh = prepare(client, path, admin_headers, opening, early, f"{clock + timedelta(days=12)}T12:00")
     assert fresh["id"] != renewal["id"]
-    assert fresh["auto_contract"] != stale_contract
+    assert fresh["contract_data"] != stale_contract
     issue(client, path, admin_headers, fresh)
 
 
@@ -450,9 +456,9 @@ def test_renewal_edit_retains_continuity_and_known_premium(
     payload.update(
         version=renewal["version"],
         named_insured_ids=[row["member_id"] for row in renewal["named_insureds"]],
-        auto_contract=deepcopy(renewal["auto_contract"]),
+        contract_data=deepcopy(renewal["contract_data"]),
     )
-    for driver in payload["auto_contract"]["drivers"]:
+    for driver in payload["contract_data"]["drivers"]:
         driver.pop("member_snapshot", None)
     for patch in (
         {"premium": None}, {"policy_number": "DIFFERENT"},
@@ -460,11 +466,11 @@ def test_renewal_edit_retains_continuity_and_known_premium(
     ):
         assert client.put(new_path, headers=admin_headers, json={**payload, **patch}).status_code == 422
     payload["premium"] = "6000"
-    payload["auto_contract"]["vehicles"][0]["model"] = "Renewal test amendment"
+    payload["contract_data"]["vehicles"][0]["model"] = "Renewal test amendment"
     saved = data(client.put(new_path, headers=admin_headers, json=payload))
     _, issued = issue(client, path, admin_headers, saved, {"statement_month": "2027-01"})
     assert issued["transaction"]["gross_commission"] == 900
-    assert data(client.get(path, headers=admin_headers))["auto_contract"] == opening["auto_contract"]
+    assert data(client.get(path, headers=admin_headers))["contract_data"] == opening["contract_data"]
 
 
 def test_expiry_without_renewal_is_natural_and_writes_no_event(

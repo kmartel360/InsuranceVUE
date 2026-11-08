@@ -30,7 +30,7 @@ dual-write between the two policy stores.
 | Quote form and command API | `PolicyRewriteAutoQuoteForm.vue` and `services/policyRewriteApi.ts` (rewrite-only files) |
 | Marshmallow validation | `app/api/policy_rewrite_schemas.py`; old imports in `schemas.py` are compatibility re-exports only |
 | Quote/review/issue API and business rules | `app/api/policy_rewrite.py`, `app/services/policy/rewrite_auto_quote_service.py` |
-| Sequential policy changes and reversal | `app/api/policy_rewrite_changes.py`, `app/services/policy/rewrite_change_service.py`, rewrite `PolicyRewriteAutoChangesPage.vue` |
+| Sequential policy changes and reversal | `app/api/policy_rewrite_changes.py`, `app/services/policy/rewrite_change_service.py`, rewrite `PolicyRewriteChangesPage.vue` |
 | PDF extractor, preview, catalogue and source-history mapping | `app/services/policy/rewrite_auto/` |
 | Persistence | `PolicyRewriteQuote`, `PolicyRewriteChange`, `PolicyRewriteRevision`, `PolicyRewriteTransaction` in root `models.py` |
 
@@ -79,6 +79,23 @@ Never automatically port a fix merely to keep copies identical. A deliberate
 port must be reviewed and tested against that workflow's own business contract.
 Schema migrations touching shared entities or source-history columns require
 review even if neither workflow's application files changed.
+
+## Rewrite Renewals Pipeline
+
+The separate `/rewrite-renewals` page reads issued rewrite terms through
+`GET /api/policy-rewrite/renewals`. Results are scoped to the authenticated
+writing agent and include only expiring terms without an issued rewrite renewal
+or an unrestored rewrite cancellation. Month and 30/60/90-day filters mirror the
+legacy Renewals page.
+
+Pipeline status is stored on `PolicyRewriteQuote` and changed through the
+versioned `PATCH /api/policy-rewrite/renewals/:quoteId/status` command. The
+Non-Renew action changes only this rewrite pipeline status; it does not cancel
+coverage or create a financial transaction. Renew opens the rewrite renewal
+flow, which keeps changes within rewrite quotes and ledgers. The rewrite renewal
+dialog supports Auto and Home; Home renewal drafts open in the Home quote editor.
+At-risk premium includes confirmed rewrite policy changes effective by today,
+and estimated agent commission uses the quote's stored commission basis.
 
 ## Impact log
 
@@ -765,15 +782,187 @@ without consulting current profiles or normalizing against a current catalogue.
   adjustment/audit checks pass on guarded disposable PostgreSQL. Type-check,
   scoped lint and production build pass.
 
+### Rewrite Home PDF preview parser foundation
+
+- **Change:** added an isolated Home/Condo/Tenant quote-preview parser that uses
+  text and word/table coordinates when available, then OCRs only image-only pages.
+  The canonical preview includes normalized policy type, risk/building facts,
+  effective/expiry dates when explicitly found, rated coverage rows with source
+  pages, premium and uncertainty/OCR warnings. It does not expose extracted page
+  text or write data. A rewrite-owned type catalogue controls applicable Home,
+  Condo and Tenant fields/endorsements; it does not invent selections or carrier
+  eligibility.
+- **Relevant boundary:** the parser lives under `policy/rewrite_home`; it does not
+  call the legacy Home quote import, `HomePolicy` save/bind routes or Auto parser.
+  Authenticated read-only endpoints expose preview and catalogue data; the frontend
+  client lives in rewrite services. `pytesseract` and Tesseract are already declared
+  in requirements/Dockerfile; no dependency or schema migration was added.
+- **Decision:** parser/catalogue/preview API foundation only. A Home editor and
+  save flow must wait for the rewrite quote's Auto-specific `auto_contract` field
+  to become a line-neutral contract envelope, preserving common lifecycle/finance
+  behavior and avoiding legacy writes. No legacy port or dual-write.
+- **Evidence:** 14 focused backend parser/catalogue/route tests pass, including
+  the text-layer Home PDF, OCR/text-layer routing, and scanned Condo/Tenant PDFs.
+  Tesseract 5.3.4 recovered their policy types, annual premiums and type-specific
+  coverages. Two frontend API-client tests and type-check pass. No database rows
+  were written.
+
+### Line-neutral rewrite contract storage
+
+- **Change:** `PolicyRewriteQuote` now stores its line-specific JSON in the
+  `contract_data` column. The old `auto_contract` ORM attribute aliases that same
+  column, and Auto API responses and new review snapshots include both keys so
+  existing Auto consumers continue to work. Auto changes synchronize the two
+  snapshot keys. Test-account reset now scans the generic JSON column.
+- **Migration:** `rewrite_contract_data_001` renames the column without copying,
+  converting or dropping JSON values; downgrade renames it back. Existing
+  Auto quote data therefore remains byte-for-byte unchanged.
+- **Decision:** shared lifecycle row, versions, commission resolution, NBS issue
+  and opening financial commands are now available through line-neutral quote
+  routes. Auto keeps its compatibility API and validation; Home uses its own
+  schema/catalogue. Home changes, renewal, cancellation and related servicing
+  still require LOB-aware contract adapters. No legacy HomePolicy writes or live
+  database migration were performed.
+- **Evidence:** 132 Auto quote/change backend tests pass, including compatibility
+  alias checks; the Home create/review/issue isolation test passes. Migration
+  replay reaches `rewrite_contract_data_001` with zero ORM/schema drift operations.
+  Frontend type-check passes.
+
+### Rewrite line registry and adapters
+
+- **Change:** new `app/services/policy/rewrite_lines/` package. Each line is a
+  `LineAdapter` (contract loader/validator/snapshot, term policy, list identity
+  keys, renewal reset fields, PDF parser, coverage catalogue) registered under
+  `LineOfBusiness.coverage_type`. Auto and Home are registered; other lines fail
+  closed ("not supported by the policy rewrite yet"). Quote create/update,
+  review, issue and renewal term checks, and the commission resolver's
+  supported-line check, now go through the registry. Removed
+  `rewrite_contract_service.py` and `validate_personal_auto_term`.
+- **Behaviour:** personal Auto remains exactly 6 or 12 calendar months; a
+  commercial-segment Auto line or any commercial vehicle permits custom dates.
+  Home is annual by default with custom dates allowed. Line classification no
+  longer guesses from LOB names ("fleet", "garage", "home"); it uses
+  `coverage_type`/`business_segment` only. `coverage_type="commercial"` is no
+  longer accepted until a Commercial adapter exists (there is no real data).
+- **Next:** changes, renewal copies and cancellation snapshot validation are
+  generalized through adapters in step 3.
+- **No migration, no live data touched.**
+
+### Canonical rewrite API (generalization step 2)
+
+- **Change:** removed the `auto_contract` ORM/API/snapshot alias and the
+  `/policy-rewrite/auto-quotes` API routes. Quote, change, cancellation, restoration,
+  renewal, withdrawal, adjustment and financial commands now use the generic
+  `/policy-rewrite/quotes` paths. All current snapshot producers and consumers use
+  only `contract_data`; pre-canonical snapshots are deliberately not translated.
+- **Validation:** one shared quote request schema delegates contract loading to
+  the line adapter before applying term rules. Change requests use a generic
+  contract-data field; the line adapter owns shape-specific validation.
+- **Frontend boundary:** Auto editors, revision views, comparisons and typed
+  payloads use `contract_data`. Auto lists explicitly filter the generic list by
+  `coverage_type=auto`, preserving the current Auto-only workspace. Line-specific
+  browser page URLs and service/component names remain until the frontend split.
+- **Decision:** no legacy port, migration-history rewrite, remote database reset,
+  live-data mutation or ledger/commission rule change. The existing forward
+  column-rename migration is retained. Step 3 is adapter-driven change, renewal
+  and cancellation handling, not more compatibility code.
+- **Evidence:** 373 affected backend tests pass, followed by 16 focused canonical
+  field, removed-route, malformed-contract and line-filter checks. All 213 tests
+  in the six affected rewrite frontend suites pass; the wider account suite has
+  one unchanged navigation expectation failure reproduced on `HEAD`. Frontend
+  type-check and targeted lint pass. Python compilation passes (Pylance syntax
+  checks timed out). Migration replay reaches `rewrite_contract_data_001` with
+  zero ORM/schema drift.
+
+### Adapter-driven lifecycle (generalization step 3)
+
+- **Changes:** the shared change API accepts line-neutral `contract_data`.
+  The selected adapter loads, validates and snapshots edits; Auto's driver
+  assignment normalization and historical member-snapshot preservation live in
+  the Auto adapter. Review/issue validation and no-op comparison resolve the
+  adapter by the quote's explicit line type. Declared list identities now make
+  set-like line data order-independent for no-op comparisons.
+- **Renewals:** the shared service resolves the adapter, copies the canonical
+  latest issued contract and applies its configured term-specific resets.
+  Home resets coverage premium to unknown and source pages to empty while
+  preserving selections and limits; Auto resets quoted vehicle premiums to
+  unknown. The immutable
+  renewal source snapshot remains unchanged for stale-draft detection.
+- **Cancellation:** cancellation/restoration keep their shape-agnostic signed
+  financial and transaction rules. Before carrying a contract snapshot, they
+  resolve its line adapter and require the canonical object, failing closed if
+  the line or snapshot is unsupported.
+- **Home evidence:** the disposable-database lifecycle integration test now
+  creates/issues a Home quote, edits/reviews/issues a property change, prepares
+  a renewal with cleared term-specific metadata, and previews/records a
+  cancellation from the generic endpoints.
+- **Decision:** no new migration, legacy workflow change, live data/database
+  access, commission calculation change or ledger change. The shared frontend
+  shell remains step 5; these APIs are now line-neutral.
+- **Validation:** 345 focused backend rewrite tests pass, including registry,
+  Home lifecycle, changes, renewals, cancellations, Auto quotes and PDF
+  lifecycle coverage. All 213 tests in the six affected frontend suites pass;
+  frontend type-check, Python compilation and `git diff --check` pass.
+
+### Home line adapter (generalization step 4)
+
+- **Validation:** Home drafts may retain incomplete risk-property details, but
+  review now enforces the required property fields declared in the Home coverage
+  catalogue, alongside the named-insured check. Blank values are treated as
+  incomplete; review failure creates no revision and leaves the draft editable.
+- **Decision:** line-specific review validation only; no migration, legacy Home
+  workflow change, or frontend shell change.
+- **Evidence:** 19 Home contract, adapter-registry, and lifecycle tests plus
+  four tracked Home review-validation cases pass. Together they cover missing
+  and blank required details, draft recovery, and no review-revision write on
+  failure. Python compilation and scoped `git diff --check` pass.
+
+### Shared frontend shell and Home quote workspace (steps 5–6)
+
+- **Shared surfaces:** quote and snapshot types, quote listing, issue and
+  withdrawal actions, and the issue-confirmation dialog are line-neutral. The
+  policy-information snapshot is shared by the issued-policy view and Auto
+  change review; it reads only common snapshot fields. Auto driver and vehicle
+  tabs and the Auto editor remain line-specific.
+- **Account integration:** the account Quotes and Policies tabs now load all
+  rewrite lines. Home quote create/edit and saved-contract routes are separate
+  from Auto. Home change and renewal controls use the shared lifecycle workspace
+  and route Home drafts to the Home editor.
+- **Home workspace:** Homeowner, Condo and Tenant quotes use catalogue-driven
+  property, coverage and endorsement fields. Drafts may be incomplete until
+  review; PDF extraction stays in a preview until explicitly applied and never
+  chooses an insurer agreement or saves automatically.
+- **Eligible agreements:** the account-scoped
+  `/policy-rewrite/quote-options` endpoint requires a registered
+  `coverage_type` and returns active line-of-business agreements for the
+  requested start date. Auto and Home forms call this shared endpoint.
+- **Validation:** 78 Home workspace, account-integration, API and policy-action
+  tests pass across seven focused frontend suites. The earlier shared-shell
+  baseline also passed 170 tests across six suites; the quote serializer test
+  confirms that generic lifecycle responses include `coverage_type`.
+
+### Home policy changes and renewals
+
+- **Changes:** the former Auto change page is now the shared
+  `PolicyRewriteChangesPage.vue`. It uses the generic change endpoints and
+  chooses the Auto or Home editor and saved-snapshot presentation from the
+  explicit `coverage_type`. Home changes retain the saved term, insurer and
+  commission basis; review, issue, reversal, version checks and financial
+  finalization remain the shared lifecycle flow.
+- **Renewals:** the shared action dialog calls the generic renewal endpoints.
+  Home starts with a one-calendar-year expiry default while keeping the end date
+  editable; preparing a draft opens the Home quote editor. Home wording describes
+  property, coverages and addresses rather than Auto assets. Other non-Auto lines
+  continue to require an explicit expiry date.
+- **Boundary:** Home uses the existing adapter-backed APIs; no model, migration,
+  legacy Home workflow, transaction rule or commission behavior changed.
+- **Validation:** frontend type-check passes, and 77 focused Home change,
+  renewal, quote-form, detail and account-integration tests pass.
+
 ## Next acceptance milestones
 
-Isolation is a foundation, not a completed lifecycle rewrite. Continue only
-inside rewrite-owned implementation files, except explicit shared integration:
-
-1. Operator acceptance of the quote, review, issue and issued-view flow.
-2. Effective-dated change drafts, before/after review and atomic binding,
-   starting with add vehicle; unknown premium remains financially pending.
-3. Remaining Auto endorsements, cancellation/rescission/reinstatement, renewal,
-   corrections, reporting and migration acceptance.
-
-Prospect intake integration and additional LOBs remain deferred.
+The Auto and Home lifecycle slices are implemented in rewrite-owned files.
+Operator acceptance should cover Home quote, issue, property change, renewal
+draft editing and the issued snapshot before enabling the flow for production
+accounts. Additional lines remain deferred until each has an explicit adapter,
+contract editor, review/issue validation and end-to-end lifecycle coverage.

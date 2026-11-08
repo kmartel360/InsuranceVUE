@@ -268,7 +268,15 @@ class RewritePolicyInformationInputSchema(Schema):
     risk_postal_code = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=32))
 
 
-class PolicyRewriteAutoQuoteInputSchema(Schema):
+class PolicyRewriteQuoteListSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    coverage_type = fields.String(validate=validate.Length(min=1, max=50))
+
+
+class PolicyRewriteQuoteInputSchema(Schema):
+    """Line-neutral quote fields with contract_data validated by the LOB service."""
     class Meta:
         unknown = RAISE
 
@@ -279,10 +287,9 @@ class PolicyRewriteAutoQuoteInputSchema(Schema):
     expiry_date = fields.Date(required=True)
     named_insured_ids = fields.List(
         fields.Integer(strict=True, validate=validate.Range(min=1)),
-        required=True,
-        validate=validate.Length(min=1, max=50),
+        required=True, validate=validate.Length(min=1, max=50),
     )
-    auto_contract = fields.Nested(RewriteAutoContractInputSchema, required=True)
+    contract_data = fields.Dict(keys=fields.String(), values=fields.Raw(), required=True)
     policy_information = fields.Nested(RewritePolicyInformationInputSchema)
     policy_number = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
     premium = fields.Decimal(
@@ -290,24 +297,20 @@ class PolicyRewriteAutoQuoteInputSchema(Schema):
         validate=[_validate_finite_decimal, validate.Range(min=0)],
     )
     statement_month = fields.String(
-        allow_none=True, load_default=None, validate=validate.Regexp(_STATEMENT_MONTH_PATTERN)
+        allow_none=True, load_default=None, validate=validate.Regexp(_STATEMENT_MONTH_PATTERN),
     )
     notes = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=4000))
 
     @validates_schema
     def validate_dates_and_ids(self, data, **kwargs):
         if data.get("start_date") and data.get("expiry_date") <= data["start_date"]:
-            raise MarshmallowValidationError({
-                "expiry_date": ["Expiry must be after the effective date."]
-            })
+            raise MarshmallowValidationError({"expiry_date": ["Expiry must be after the effective date."]})
         member_ids = data.get("named_insured_ids") or []
         if len(member_ids) != len(set(member_ids)):
-            raise MarshmallowValidationError({
-                "named_insured_ids": ["Named insureds must not contain duplicates."]
-            })
+            raise MarshmallowValidationError({"named_insured_ids": ["Named insureds must not contain duplicates."]})
 
 
-class PolicyRewriteAutoQuoteUpdateSchema(PolicyRewriteAutoQuoteInputSchema):
+class PolicyRewriteQuoteUpdateSchema(PolicyRewriteQuoteInputSchema):
     version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
 
 
@@ -357,7 +360,7 @@ class PolicyRewriteChangeUpdateSchema(PolicyRewriteChangeStartSchema):
         fields.Integer(strict=True, validate=validate.Range(min=1)),
         required=True, validate=validate.Length(min=1, max=50),
     )
-    auto_contract = fields.Nested(RewriteAutoContractInputSchema, required=True)
+    contract_data = fields.Dict(keys=fields.String(), values=fields.Raw(), required=True)
     policy_information = fields.Nested(RewritePolicyInformationInputSchema, required=True)
     premium = fields.Decimal(
         required=True, allow_none=True, places=2, as_string=False,

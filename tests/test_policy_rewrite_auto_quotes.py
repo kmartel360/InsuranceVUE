@@ -43,24 +43,50 @@ def test_rewrite_schemas_do_not_inherit_legacy_driver_validation():
     ("2026-01-01", "2026-02-01", False),
 ])
 def test_personal_auto_requires_six_or_twelve_calendar_months(app, db, start, end, allowed):
-    from app.services.policy.rewrite_auto_quote_service import validate_personal_auto_term, PolicyRewriteQuoteError
+    from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+    from app.services.policy.rewrite_lines import validate_term
     line = models.LineOfBusiness(name="Personal Auto term test", coverage_type="auto", business_segment="personal")
     db.session.add(line)
     db.session.flush()
     if allowed:
-        validate_personal_auto_term(line.id, date.fromisoformat(start), date.fromisoformat(end), {"vehicles": []})
+        validate_term(line, {"vehicles": []}, date.fromisoformat(start), date.fromisoformat(end))
     else:
         with pytest.raises(PolicyRewriteQuoteError, match="6 months or 1 year"):
-            validate_personal_auto_term(line.id, date.fromisoformat(start), date.fromisoformat(end), {"vehicles": []})
+            validate_term(line, {"vehicles": []}, date.fromisoformat(start), date.fromisoformat(end))
 
 
-@pytest.mark.parametrize("coverage,segment,commercial_vehicle", [("home", "personal", False), ("auto", "commercial", False), ("commercial", "commercial", False), ("auto", "personal", True)])
+@pytest.mark.parametrize("coverage,segment,commercial_vehicle", [("home", "personal", False), ("auto", "commercial", False), ("auto", "personal", True)])
 def test_auto_term_restriction_does_not_apply_to_home_or_commercial(app, db, coverage, segment, commercial_vehicle):
-    from app.services.policy.rewrite_auto_quote_service import validate_personal_auto_term
+    from app.services.policy.rewrite_lines import validate_term
     line = models.LineOfBusiness(name="Auto term exception", coverage_type=coverage, business_segment=segment)
     db.session.add(line)
     db.session.flush()
-    validate_personal_auto_term(line.id, date(2026, 1, 1), date(2026, 10, 1), {"vehicles": [{"is_commercial": commercial_vehicle}]})
+    validate_term(line, {"vehicles": [{"is_commercial": commercial_vehicle}]}, date(2026, 1, 1), date(2026, 10, 1))
+
+
+@pytest.mark.parametrize("field", ["risk_address", "risk_city", "risk_province", "risk_postal_code"])
+def test_home_review_requires_catalogue_property_fields_but_allows_incomplete_drafts(field):
+    from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+    from app.services.policy.rewrite_lines import prepare_contract
+
+    line = SimpleNamespace(coverage_type="home", is_active=True, name="Homeowners")
+    contract = {
+        "schema_version": 1,
+        "policy_type": "homeowner",
+        "property": {
+            "risk_address": "10 Main Street",
+            "risk_city": "Toronto",
+            "risk_province": "ON",
+            "risk_postal_code": "M1M 1M1",
+        },
+        "coverages": [],
+    }
+    contract["property"].pop(field)
+
+    draft = prepare_contract(None, line, [{"member_id": 1}], contract)
+    assert draft["property"][field] is None
+    with pytest.raises(PolicyRewriteQuoteError, match="required Home property details"):
+        prepare_contract(None, line, [{"member_id": 1}], contract, for_review=True)
 
 
 @pytest.mark.parametrize(("lease_endorsement", "included"), [
@@ -305,6 +331,59 @@ def _rewrite_auto_setup(db, make_user, *, enrolled=True):
     return account, member, company, lob, company_agreement
 
 
+def test_quote_options_are_filtered_by_registered_coverage_type(
+    app, db, make_user, admin_headers
+):
+    account, _member, company, auto_lob, _auto_agreement = _rewrite_auto_setup(db, make_user)
+    home_lob = models.LineOfBusiness(
+        name="Rewrite Home",
+        coverage_type="home",
+        business_segment="personal",
+    )
+    db.session.add(home_lob)
+    db.session.flush()
+    home_agreement = models.CommissionCompanyAgreement(
+        insurance_company_id=company.id,
+        line_of_business_id=home_lob.id,
+        transaction_types="NBS",
+        commission_rate=Decimal("0.12"),
+        effective_date=date(2020, 1, 1),
+    )
+    db.session.add(home_agreement)
+    db.session.commit()
+    path = f"/api/accounts/{account.customer_code}/policy-rewrite/quote-options"
+
+    home = app.test_client().get(
+        path,
+        query_string={"coverage_type": "home", "start_date": "2026-12-01"},
+        headers=admin_headers,
+    )
+    assert home.status_code == 200
+    assert home.json["data"]["lines_of_business"] == [
+        {"id": home_lob.id, "name": home_lob.name}
+    ]
+    assert [row["id"] for row in home.json["data"]["agreements"]] == [home_agreement.id]
+    assert home.json["data"]["agreements"][0]["eligible"] is True
+
+    auto = app.test_client().get(
+        path,
+        query_string={"coverage_type": "auto", "start_date": "2026-12-01"},
+        headers=admin_headers,
+    )
+    assert auto.status_code == 200
+    assert auto.json["data"]["lines_of_business"] == [
+        {"id": auto_lob.id, "name": auto_lob.name}
+    ]
+    assert [row["id"] for row in auto.json["data"]["agreements"]] != [home_agreement.id]
+
+    unsupported = app.test_client().get(
+        path,
+        query_string={"coverage_type": "fleet", "start_date": "2026-12-01"},
+        headers=admin_headers,
+    )
+    assert unsupported.status_code == 422
+
+
 def _quote_payload(member, company, lob, agreement, **overrides):
     payload = {
         "insurance_company_id": company.id,
@@ -313,7 +392,7 @@ def _quote_payload(member, company, lob, agreement, **overrides):
         "start_date": "2026-12-01",
         "expiry_date": "2027-12-01",
         "named_insured_ids": [member.id],
-        "auto_contract": {
+        "contract_data": {
             "vehicles": [{
                 "vehicle_key": "vehicle-1",
                 "year": 2022,
@@ -345,7 +424,7 @@ def _financial_policy(
     models.UserCommissionAgreement.query.one().user_percentage = Decimal("65")
     db.session.commit()
     client = app.test_client()
-    base = f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes"
+    base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     response = client.post(
         base,
         json=_quote_payload(
@@ -355,6 +434,7 @@ def _financial_policy(
     )
     assert response.status_code == 201, response.json
     quote = response.json["data"]
+    assert quote["coverage_type"] == "auto"
     path = f"{base}/{quote['id']}"
     if issue:
         assert client.post(
@@ -366,6 +446,76 @@ def _financial_policy(
         assert response.status_code == 200, response.json
         quote = response.json["data"]
     return client, path, quote, account, agreement
+
+
+def test_auto_quote_and_snapshots_expose_only_contract_data(app, db, make_user, admin_headers):
+    client, path, quote, _, _ = _financial_policy(app, db, make_user, admin_headers, issue=False)
+    assert "auto_contract" not in quote
+    assert quote["contract_data"]["vehicles"][0]["make"] == "Honda"
+    stored = models.PolicyRewriteQuote.query.one()
+    assert stored.contract_data == quote["contract_data"]
+    assert not hasattr(models.PolicyRewriteQuote, "auto_contract")
+
+    response = client.post(path + "/review", json={"version": quote["version"]}, headers=admin_headers)
+    assert response.status_code == 200
+    snapshot = models.PolicyRewriteRevision.query.one().contract_snapshot
+    assert snapshot["contract_data"] == quote["contract_data"]
+    assert "auto_contract" not in snapshot
+
+
+@pytest.mark.parametrize("include_canonical", [False, True])
+def test_quote_create_and_update_reject_auto_contract_alias(
+    app, db, make_user, admin_headers, include_canonical,
+):
+    client, path, quote, account, agreement = _financial_policy(
+        app, db, make_user, admin_headers, issue=False,
+    )
+    payload = _quote_payload(
+        models.AccountMember.query.one(), models.InsuranceCompany.query.one(),
+        models.LineOfBusiness.query.one(), agreement,
+    )
+    payload["auto_contract"] = payload["contract_data"]
+    if not include_canonical:
+        payload.pop("contract_data")
+    base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
+    response = client.post(base, json=payload, headers=admin_headers)
+    assert response.status_code == 422
+    assert response.json["details"]["auto_contract"] == ["Unknown field."]
+    payload["version"] = quote["version"]
+    response = client.put(path, json=payload, headers=admin_headers)
+    assert response.status_code == 422
+    assert response.json["details"]["auto_contract"] == ["Unknown field."]
+    assert models.PolicyRewriteQuote.query.count() == 1
+    assert models.PolicyRewriteQuote.query.one().version == quote["version"]
+
+
+def test_auto_quote_api_routes_are_not_registered(app):
+    rules = [rule.rule for rule in app.url_map.iter_rules()]
+    assert not any("/policy-rewrite/auto-quotes" in rule for rule in rules)
+    assert "/api/accounts/<customer_code>/policy-rewrite/quotes" in rules
+
+
+@pytest.mark.parametrize("vehicles", [[None], ["not a vehicle"]])
+def test_generic_quote_validates_contract_shape_before_term_rules(
+    app, db, make_user, admin_headers, vehicles,
+):
+    client, path, quote, account, agreement = _financial_policy(
+        app, db, make_user, admin_headers, issue=False,
+    )
+    payload = _quote_payload(
+        models.AccountMember.query.one(), models.InsuranceCompany.query.one(),
+        models.LineOfBusiness.query.one(), agreement,
+    )
+    payload["contract_data"]["vehicles"] = vehicles
+    base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
+    response = client.post(base, json=payload, headers=admin_headers)
+    assert response.status_code == 422, response.json
+    assert "Invalid Auto contract data" in response.json["message"]
+    payload["version"] = quote["version"]
+    response = client.put(path, json=payload, headers=admin_headers)
+    assert response.status_code == 422, response.json
+    assert models.PolicyRewriteQuote.query.count() == 1
+    assert models.PolicyRewriteQuote.query.one().version == quote["version"]
 
 
 def test_withdraw_quote_retains_revisions_and_rejects_repeated_or_issued_withdrawal(app, db, make_user, admin_headers):
@@ -520,7 +670,7 @@ def test_issue_choice_still_requires_authorization_current_version_and_review(
     assert client.post(f"{path}/issue", json=payload, headers=auth_headers).status_code == 404
     other = make_account(db)
     db.session.commit()
-    foreign = f"/api/accounts/{other.customer_code}/policy-rewrite/auto-quotes/{quote['id']}"
+    foreign = f"/api/accounts/{other.customer_code}/policy-rewrite/quotes/{quote['id']}"
     assert client.post(f"{foreign}/issue", json=payload, headers=admin_headers).status_code == 404
     unreviewed = client.post(f"{path}/issue", json=payload, headers=admin_headers)
     assert unreviewed.status_code == 409
@@ -656,7 +806,7 @@ def test_finalize_rewrite_financials_uses_issued_inputs_and_preserves_contract(
     assert current["statement_month"] is None
     assert current["premium"] == float(premium)
     assert current["issued_at"] == quote["issued_at"]
-    assert current["auto_contract"] == quote["auto_contract"]
+    assert current["contract_data"] == quote["contract_data"]
     assert current["commission_basis"] == quote["commission_basis"]
     assert models.PolicyRewriteTransaction.query.count() == 1
     assert models.PolicyTerm.query.count() == models.PolicyTransaction.query.count() == models.AutoPolicy.query.count() == 0
@@ -815,7 +965,7 @@ def test_finalize_rewrite_financials_is_authenticated_and_account_scoped(
     ).status_code == 404
     other = make_account(db)
     db.session.commit()
-    foreign = f"/api/accounts/{other.customer_code}/policy-rewrite/auto-quotes/{quote['id']}"
+    foreign = f"/api/accounts/{other.customer_code}/policy-rewrite/quotes/{quote['id']}"
     assert client.post(
         f"{foreign}/finalize-financials", json=payload, headers=admin_headers,
     ).status_code == 404
@@ -847,7 +997,7 @@ def test_transplanted_auto_editor_fields_roundtrip_and_issue_the_reviewed_addres
     account.province = "ON"
     db.session.commit()
     client = app.test_client()
-    path = f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes"
+    path = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     payload = _quote_payload(member, company, lob, agreement)
     payload["policy_information"] = {
         "mailing_same_as_account": True,
@@ -859,13 +1009,13 @@ def test_transplanted_auto_editor_fields_roundtrip_and_issue_the_reviewed_addres
         "risk_province": "ON",
         "risk_postal_code": "M1M 1M1",
     }
-    payload["auto_contract"]["drivers"][0].update({
+    payload["contract_data"]["drivers"][0].update({
         "licence_class": "M2", "first_name": "Quote name", "last_name": "Snapshot",
         "licence_number": "M222", "licence_province": "ON",
         "suspensions": [{"date": "2025-01-01", "duration_months": 0}],
         "vehicle_assignments": [{"vehicle_key": "vehicle-1", "role": "secondary"}],
     })
-    payload["auto_contract"]["vehicles"][0]["coverages"] = [
+    payload["contract_data"]["vehicles"][0]["coverages"] = [
         {"coverage_code": "tpl", "state": "included", "limit_amount": "3000000"},
         {"coverage_code": "dcpd", "state": "included", "deductible": 0},
         *[
@@ -886,14 +1036,14 @@ def test_transplanted_auto_editor_fields_roundtrip_and_issue_the_reviewed_addres
     information = quote["policy_information"]
     assert information["mailing_same_as_account"] is True
     assert information["risk_address2"] == "Unit 3"
-    assert quote["auto_contract"]["drivers"][0]["first_name"] == "Quote name"
-    assert quote["auto_contract"]["drivers"][0]["licence_class"] == "M2"
-    assert quote["auto_contract"]["drivers"][0]["suspensions"][0]["duration_months"] == 0
-    assert quote["auto_contract"]["drivers"][0]["vehicle_assignments"] == [{"vehicle_key": "vehicle-1", "role": "secondary"}]
-    assert next(row for row in quote["auto_contract"]["vehicles"][0]["coverages"]
+    assert quote["contract_data"]["drivers"][0]["first_name"] == "Quote name"
+    assert quote["contract_data"]["drivers"][0]["licence_class"] == "M2"
+    assert quote["contract_data"]["drivers"][0]["suspensions"][0]["duration_months"] == 0
+    assert quote["contract_data"]["drivers"][0]["vehicle_assignments"] == [{"vehicle_key": "vehicle-1", "role": "secondary"}]
+    assert next(row for row in quote["contract_data"]["vehicles"][0]["coverages"]
                 if row["coverage_code"] == "opcf_28a")["state"] == "excluded"
     assert member.first_name != "Quote name"
-    assert quote["auto_contract"]["vehicles"][0]["coverages"][1]["deductible"] == "0.00"
+    assert quote["contract_data"]["vehicles"][0]["coverages"][1]["deductible"] == "0.00"
 
     # Older clients omit the optional address object; their updates must preserve it.
     del payload["policy_information"]
@@ -935,7 +1085,7 @@ def test_new_rewrite_quotes_are_gated_by_enrollment_and_global_switch(
         db, make_user, enrolled=False
     )
     response = app.test_client().post(
-        f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes",
+        f"/api/accounts/{account.customer_code}/policy-rewrite/quotes",
         json=_quote_payload(member, company, lob, agreement),
         headers=admin_headers,
     )
@@ -949,7 +1099,7 @@ def test_new_rewrite_quotes_are_gated_by_enrollment_and_global_switch(
     db.session.commit()
 
     response = app.test_client().post(
-        f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes",
+        f"/api/accounts/{account.customer_code}/policy-rewrite/quotes",
         json=_quote_payload(member, company, lob, agreement),
         headers=admin_headers,
     )
@@ -965,7 +1115,7 @@ def test_rewrite_quote_review_issue_view_uses_immutable_snapshots(
     account.address1 = "10 Reviewed Street"
     db.session.commit()
     client = app.test_client()
-    base = f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes"
+    base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     created = client.post(base, json=_quote_payload(
         member, company, lob, agreement, statement_month=statement_month,
     ), headers=admin_headers)
@@ -1018,7 +1168,7 @@ def test_rewrite_revision_reads_are_scoped_and_do_not_create_a_review(
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
     client = app.test_client()
-    base = f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes"
+    base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     quote = client.post(
         base, json=_quote_payload(member, company, lob, agreement), headers=admin_headers,
     ).json["data"]
@@ -1030,7 +1180,7 @@ def test_rewrite_revision_reads_are_scoped_and_do_not_create_a_review(
     assert client.get(path, headers=auth_headers).status_code == 404
     other = make_account(db)
     assert client.get(
-        f"/api/accounts/{other.customer_code}/policy-rewrite/auto-quotes/{quote['id']}/revisions",
+        f"/api/accounts/{other.customer_code}/policy-rewrite/quotes/{quote['id']}/revisions",
         headers=admin_headers,
     ).status_code == 404
     assert client.get(f"{base}/999999/revisions", headers=admin_headers).status_code == 404
@@ -1042,7 +1192,7 @@ def test_rewrite_revision_history_keeps_old_reviews_and_unknown_premium(
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
     client = app.test_client()
-    base = f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes"
+    base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     payload = _quote_payload(member, company, lob, agreement, premium=None)
     created = client.post(base, json=payload, headers=admin_headers).json["data"]
     path = f"{base}/{created['id']}"
@@ -1078,7 +1228,7 @@ def test_rewrite_auto_quote_review_and_issue_are_isolated_and_pending_without_st
     legacy_counts = (models.PolicyTerm.query.count(), models.AutoPolicy.query.count())
 
     created = client.post(
-        f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes",
+        f"/api/accounts/{account.customer_code}/policy-rewrite/quotes",
         json=_quote_payload(member, company, lob, agreement),
         headers=admin_headers,
     )
@@ -1091,14 +1241,14 @@ def test_rewrite_auto_quote_review_and_issue_are_isolated_and_pending_without_st
     assert (models.PolicyTerm.query.count(), models.AutoPolicy.query.count()) == legacy_counts
 
     reviewed = client.post(
-        f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes/{quote['id']}/review",
+        f"/api/accounts/{account.customer_code}/policy-rewrite/quotes/{quote['id']}/review",
         json={"version": quote["version"]},
         headers=admin_headers,
     )
     assert reviewed.status_code == 200, reviewed.get_json()
 
     issued = client.post(
-        f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes/{quote['id']}/issue",
+        f"/api/accounts/{account.customer_code}/policy-rewrite/quotes/{quote['id']}/issue",
         json={"version": quote["version"]},
         headers=admin_headers,
     )
@@ -1131,7 +1281,7 @@ def test_rewrite_auto_quote_requires_exact_nbs_agreement_chain(
     db.session.commit()
 
     response = app.test_client().post(
-        f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes",
+        f"/api/accounts/{account.customer_code}/policy-rewrite/quotes",
         json=_quote_payload(member, company, lob, agreement),
         headers=admin_headers,
     )
@@ -1145,7 +1295,7 @@ def test_rewrite_quote_versioning_and_commission_snapshot_survive_global_shutdow
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
     client = app.test_client()
-    path = f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes"
+    path = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     created = client.post(
         path,
         json=_quote_payload(
@@ -1204,8 +1354,8 @@ def test_rewrite_quote_versioning_and_commission_snapshot_survive_global_shutdow
     setting.set_typed_value(False)
     db.session.commit()
     options = client.get(
-        f"/api/accounts/{account.customer_code}/policy-rewrite/auto-options",
-        query_string={"start_date": "2026-12-01"},
+        f"/api/accounts/{account.customer_code}/policy-rewrite/quote-options",
+        query_string={"start_date": "2026-12-01", "coverage_type": "auto"},
         headers=admin_headers,
     )
     assert options.status_code == 200

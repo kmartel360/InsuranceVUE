@@ -3,9 +3,9 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Button from "primevue/button";
 import RadioButton from "primevue/radiobutton";
-import RewriteAutoIssueDialog from "./RewriteAutoIssueDialog.vue";
+import RewriteIssueDialog from "./RewriteIssueDialog.vue";
 import type {
-  PolicyRewriteQuote,
+  PolicyRewriteLineQuote,
   PolicyRewriteRevisionDetail,
   RewriteContractSnapshot,
 } from "@/services/policyRewriteApi";
@@ -13,12 +13,12 @@ import type {
 const mocks = vi.hoisted(() => ({ get: vi.fn(), issue: vi.fn(), review: vi.fn() }));
 vi.mock("@/services/policyRewriteApi", () => ({
   policyRewriteApi: {
-    getAutoRevisions: mocks.get,
-    issueAutoQuote: mocks.issue,
-    reviewAutoQuote: mocks.review,
+    getRevisions: mocks.get,
+    issueQuote: mocks.issue,
+    reviewQuote: mocks.review,
   },
 }));
-const quote: PolicyRewriteQuote = {
+const quote: PolicyRewriteLineQuote = {
   id: 9,
   version: 4,
   client_customer_code: "123456",
@@ -39,7 +39,8 @@ const quote: PolicyRewriteQuote = {
   premium: 6611,
   statement_month: "2026-12",
   named_insureds: [],
-  auto_contract: { vehicles: [], drivers: [] },
+  coverage_type: "auto",
+  contract_data: { vehicles: [], drivers: [] },
   commission_basis: {
     company: { id: 1, name: "Saved Insurer", rate: "0.1250", label: "Saved agreement" },
     line_of_business: { id: 2, name: "Personal Auto" },
@@ -55,8 +56,8 @@ const quote: PolicyRewriteQuote = {
   updated_at: null,
   transaction: null,
 };
-function detail(): PolicyRewriteRevisionDetail {
-  const snapshot: RewriteContractSnapshot = {
+function detail(): PolicyRewriteRevisionDetail<PolicyRewriteLineQuote["contract_data"]> {
+  const snapshot: RewriteContractSnapshot<PolicyRewriteLineQuote["contract_data"]> = {
     quote_id: 9,
     policy_number: quote.policy_number,
     insurance_company_id: 1,
@@ -66,7 +67,7 @@ function detail(): PolicyRewriteRevisionDetail {
     premium: "6611.00",
     statement_month: quote.statement_month,
     named_insureds: [],
-    auto_contract: quote.auto_contract,
+    contract_data: quote.contract_data,
     policy_information: {},
     commission_basis: quote.commission_basis,
   };
@@ -105,7 +106,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 async function open() {
-  wrapper = mount(RewriteAutoIssueDialog, {
+  wrapper = mount(RewriteIssueDialog, {
     props: { modelValue: true, quote, customerCode: "123456" },
     global: { plugins: [PrimeVue], stubs: { teleport: true } },
   });

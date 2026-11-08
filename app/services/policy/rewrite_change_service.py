@@ -10,8 +10,8 @@ from app.extensions import db
 from app.utils.optimistic_locking import increment_version
 from .rewrite_auto_quote_service import (
     PolicyRewriteQuoteError, saved_financial_amounts, snapshot_named_insureds,
-    snapshot_auto_drivers, validate_auto_contract,
 )
+from . import rewrite_lines
 
 TORONTO = ZoneInfo("America/Toronto")
 MONEY_FIELDS = ("gross_commission", "brokerage_amount", "branch_amount", "agent_amount")
@@ -88,10 +88,12 @@ def validate_sequence(quote, change, user):
 
 def start_change(quote, effective_at, user):
     tip = active_tip(quote)
+    snapshot = issued_snapshot(quote, tip)
+    rewrite_lines.contract_for_snapshot(quote, snapshot)
     change = models.PolicyRewriteChange(
         quote_id=quote.id, source_change_id=tip.id if tip else None,
         status="draft", effective_at=toronto_instant(effective_at),
-        contract_snapshot=issued_snapshot(quote, tip), created_by_user_id=user.id,
+        contract_snapshot=snapshot, created_by_user_id=user.id,
     )
     validate_sequence(quote, change, user)
     db.session.add(change)
@@ -118,35 +120,14 @@ def update_change(quote, change, data, account, user):
     source_insureds = {row["member_id"]: row for row in snapshot["named_insureds"]}
     new_insureds = snapshot_named_insureds(account, data["named_insured_ids"])
     snapshot["named_insureds"] = [deepcopy(source_insureds.get(row["member_id"], row)) for row in new_insureds]
-    contract = data["auto_contract"]
-    baseline_drivers = {row["member_id"]: row for row in issued_snapshot(quote, tip)["auto_contract"]["drivers"]}
-    for driver in contract["drivers"]:
-        baseline = baseline_drivers.get(driver["member_id"])
-        if baseline:
-            if "suspensions" not in baseline and driver.get("suspensions") in (None, []):
-                driver.pop("suspensions", None)
-            if "vehicle_assignments" not in baseline and driver.get("vehicle_assignments") is None:
-                driver.pop("vehicle_assignments", None)
-        if baseline and baseline.get("vehicle_assignments") is None:
-            assignments = [{
-                "vehicle_key": baseline["principal_vehicle_key"], "role": baseline["role"],
-            }] if baseline.get("principal_vehicle_key") and baseline.get("role") else []
-            if driver.get("vehicle_assignments") == assignments:
-                # Preserve equivalent recorded roles; editor formatting is not new coverage.
-                if "vehicle_assignments" in baseline:
-                    driver["vehicle_assignments"] = None
-                else:
-                    driver.pop("vehicle_assignments", None)
-                driver["role"] = baseline.get("role")
-                driver["principal_vehicle_key"] = baseline.get("principal_vehicle_key")
-    validate_auto_contract(account, snapshot["named_insureds"], contract)
-    source_drivers = {row["member_id"]: row for row in snapshot["auto_contract"]["drivers"]}
-    snapshot_auto_drivers(account, contract)
-    for driver in contract["drivers"]:
-        old = source_drivers.get(driver["member_id"])
-        if old and "member_snapshot" in old:
-            driver["member_snapshot"] = deepcopy(old["member_snapshot"])
-    snapshot["auto_contract"] = json_safe(contract)
+    baseline_snapshot = issued_snapshot(quote, tip)
+    _, baseline_contract = rewrite_lines.contract_for_snapshot(quote, baseline_snapshot)
+    _, source_contract = rewrite_lines.contract_for_snapshot(quote, snapshot)
+    contract = rewrite_lines.prepare_change_contract(
+        account, db.session.get(models.LineOfBusiness, quote.line_of_business_id),
+        snapshot["named_insureds"], baseline_contract, source_contract, data["contract_data"],
+    )
+    snapshot["contract_data"] = json_safe(contract)
     existing_information = {
         key: snapshot["policy_information"].get(key, True if key in ("mailing_same_as_account", "risk_same_as_mailing") else None)
         for key in data["policy_information"]
@@ -188,9 +169,19 @@ def review_change(quote, change, account, user):
         raise PolicyRewriteQuoteError("Only a draft policy change can be reviewed.", 409)
     tip = validate_sequence(quote, change, user)
     snapshot_named_insureds(account, [row["member_id"] for row in change.contract_snapshot["named_insureds"]])
-    validate_auto_contract(account, change.contract_snapshot["named_insureds"], deepcopy(change.contract_snapshot["auto_contract"]), for_review=True)
+    line = db.session.get(models.LineOfBusiness, quote.line_of_business_id)
+    rewrite_lines.validate_contract(
+        account, line, change.contract_snapshot["named_insureds"],
+        deepcopy(change.contract_snapshot["contract_data"]), for_review=True, validated=True,
+    )
     source = issued_snapshot(quote, tip)
-    if all(source.get(key) == change.contract_snapshot.get(key) for key in ("auto_contract", "named_insureds", "policy_information", "resolved_addresses")):
+    if (
+        rewrite_lines.contracts_equal(line, source["contract_data"], change.contract_snapshot["contract_data"])
+        and all(
+            source.get(key) == change.contract_snapshot.get(key)
+            for key in ("named_insureds", "policy_information", "resolved_addresses")
+        )
+    ):
         raise PolicyRewriteQuoteError("There are no contract changes to issue. Typo corrections and financial-only adjustments are not policy changes.")
     revision = models.PolicyRewriteRevision.query.filter_by(
         quote_id=quote.id, change_id=change.id, quote_version=quote.version, revision_type="change_review",
@@ -225,7 +216,11 @@ def issue_change(quote, change, data, user):
         raise PolicyRewriteQuoteError("This policy change is no longer a draft.", 409)
     validate_sequence(quote, change, user)
     snapshot_named_insureds(quote.account, [row["member_id"] for row in change.contract_snapshot["named_insureds"]])
-    validate_auto_contract(quote.account, change.contract_snapshot["named_insureds"], deepcopy(change.contract_snapshot["auto_contract"]), for_review=True)
+    line = db.session.get(models.LineOfBusiness, quote.line_of_business_id)
+    rewrite_lines.validate_contract(
+        quote.account, line, change.contract_snapshot["named_insureds"],
+        deepcopy(change.contract_snapshot["contract_data"]), for_review=True, validated=True,
+    )
     review = models.PolicyRewriteRevision.query.filter_by(
         quote_id=quote.id, change_id=change.id, quote_version=quote.version, revision_type="change_review",
     ).one_or_none()

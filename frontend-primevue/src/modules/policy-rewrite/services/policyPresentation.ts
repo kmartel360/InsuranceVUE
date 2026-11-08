@@ -34,7 +34,7 @@ export function buildTransactionRows(
     issued_at: string | null;
     notes: string | null;
   },
-  changes: PolicyRewriteChange[],
+  changes: PolicyRewriteChange<unknown>[],
   cancellations: Pick<RewriteCancellationHistory, "transactions" | "cancellations">,
 ): TransactionRow[] {
   const rows: TransactionRow[] = [];

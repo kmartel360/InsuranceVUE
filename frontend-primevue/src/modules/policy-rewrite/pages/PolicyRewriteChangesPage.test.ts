@@ -18,7 +18,8 @@ import {
   type PolicyRewriteQuoteInput,
   type RewriteContractSnapshot,
 } from "@/services/policyRewriteApi";
-import Page from "./PolicyRewriteAutoChangesPage.vue";
+import type { RewriteHomeContract } from "../services/homeReferenceApi";
+import Page from "./PolicyRewriteChangesPage.vue";
 import routes from "../router";
 import { historyEffectiveDate } from "../services/transactionHistory";
 import { snapshotChanges } from "../services/snapshotChanges";
@@ -29,9 +30,24 @@ const FormStub = defineComponent({
     quote: Object as PropType<PolicyRewriteQuote>,
     changeDraft: {
       type: Object as PropType<{
-        effectiveDate: string;
+        effectiveDate?: string;
         save: (payload: PolicyRewriteQuoteInput) => Promise<void>;
         issue: (payload: PolicyRewriteQuoteInput) => Promise<void>;
+      }>,
+      required: true,
+    },
+  },
+  emits: ["saved", "cancel", "busy"],
+  template: "<div />",
+});
+const HomeFormStub = defineComponent({
+  name: "RewriteHomeQuoteForm",
+  props: {
+    quote: Object as PropType<PolicyRewriteQuote<RewriteHomeContract>>,
+    changeDraft: {
+      type: Object as PropType<{
+        save: (payload: PolicyRewriteQuoteInput<RewriteHomeContract>) => Promise<void>;
+        issue: (payload: PolicyRewriteQuoteInput<RewriteHomeContract>) => Promise<void>;
       }>,
       required: true,
     },
@@ -56,12 +72,12 @@ vi.mock("@/services/membersApi", () => ({ membersApi: { listForAccount: mocks.me
 vi.mock("@/services/policyRewriteApi", async (original) => ({
   ...(await original<typeof import("@/services/policyRewriteApi")>()),
   policyRewriteApi: {
-    getAutoQuote: mocks.quote,
-    listAutoChanges: mocks.list,
-    startAutoChange: mocks.start,
-    updateAutoChange: mocks.update,
-    commandAutoChange: mocks.command,
-    finalizeAutoChangeTransaction: mocks.finalize,
+    getQuote: mocks.quote,
+    listChanges: mocks.list,
+    startChange: mocks.start,
+    updateChange: mocks.update,
+    commandChange: mocks.command,
+    finalizeChangeTransaction: mocks.finalize,
   },
 }));
 vi.mock("@/stores/tabs", () => ({ useTabStore: () => ({ setTitle: mocks.title }) }));
@@ -88,7 +104,7 @@ function snapshot(): RewriteContractSnapshot {
         company_name: null,
       },
     ],
-    auto_contract: {
+    contract_data: {
       drivers: [],
       vehicles: [{ vehicle_key: "one", year: 2022, make: "Honda", model: "Civic", coverages: [] }],
     },
@@ -119,6 +135,7 @@ function quote(): PolicyRewriteQuote {
     version: 5,
     client_customer_code: "123456",
     status: "issued",
+    coverage_type: "auto",
     insurance_company_name: "Saved insurer",
     line_of_business_name: "Auto",
     commission_agreement_id: 1,
@@ -134,12 +151,31 @@ function quote(): PolicyRewriteQuote {
     transaction: null,
   };
 }
+function homeContract(): RewriteHomeContract {
+  return {
+    schema_version: 1,
+    policy_type: "homeowner",
+    property: { risk_address: "11 Lake Road" } as RewriteHomeContract["property"],
+    coverages: [],
+  };
+}
+function homeSnapshot(): RewriteContractSnapshot<RewriteHomeContract> {
+  return { ...snapshot(), contract_data: homeContract() };
+}
+function homeQuote(): PolicyRewriteQuote<RewriteHomeContract> {
+  return {
+    ...quote(),
+    coverage_type: "home",
+    line_of_business_name: "Home",
+    contract_data: homeContract(),
+  };
+}
 function change(
   status: PolicyRewriteChange["status"] = "draft",
   premium: number | null = 0,
 ): PolicyRewriteChange {
   const contract = snapshot();
-  contract.auto_contract.vehicles[0]!.make = "Toyota";
+  contract.contract_data.vehicles[0]!.make = "Toyota";
   return {
     id: 10,
     source_change_id: null,
@@ -173,6 +209,11 @@ function change(
           ],
   };
 }
+function homeChange(
+  status: PolicyRewriteChange<RewriteHomeContract>["status"] = "draft",
+): PolicyRewriteChange<RewriteHomeContract> {
+  return { ...change(status), contract_snapshot: homeSnapshot() };
+}
 function detail(changes: PolicyRewriteChange[] = []): PolicyRewriteChanges {
   return {
     quote_id: 9,
@@ -184,6 +225,17 @@ function detail(changes: PolicyRewriteChange[] = []): PolicyRewriteChanges {
     as_of: "2026-11-06T20:00:00Z",
     net_term_premium: 6611,
     premium_complete: true,
+    changes,
+  };
+}
+function homeDetail(
+  changes: PolicyRewriteChange<RewriteHomeContract>[] = [],
+): PolicyRewriteChanges<RewriteHomeContract> {
+  return {
+    ...detail(),
+    latest_contract: homeSnapshot(),
+    opening_contract: homeSnapshot(),
+    applicable_contract: homeSnapshot(),
     changes,
   };
 }
@@ -219,7 +271,28 @@ async function open(changes: PolicyRewriteChange[] = [], newChange = false, chan
     props: { customerCode: "123456", quoteId: "9", newChange, ...(changeId ? { changeId } : {}) },
     global: {
       plugins: [PrimeVue],
-      stubs: { PolicyRewriteAutoQuoteForm: FormStub, teleport: true },
+      stubs: {
+        PolicyRewriteAutoQuoteForm: FormStub,
+        RewriteHomeQuoteForm: HomeFormStub,
+        teleport: true,
+      },
+    },
+  });
+  await flushPromises();
+  return wrapper;
+}
+async function openHome(changes: PolicyRewriteChange<RewriteHomeContract>[] = []) {
+  mocks.quote.mockResolvedValue(homeQuote());
+  mocks.list.mockResolvedValue(homeDetail(changes));
+  wrapper = mount(Page, {
+    props: { customerCode: "123456", quoteId: "9" },
+    global: {
+      plugins: [PrimeVue],
+      stubs: {
+        PolicyRewriteAutoQuoteForm: FormStub,
+        RewriteHomeQuoteForm: HomeFormStub,
+        teleport: true,
+      },
     },
   });
   await flushPromises();
@@ -275,15 +348,67 @@ it("routes to rewrite changes and starts an independent draft from saved coverag
   await flushPromises();
   expect(mocks.start).toHaveBeenCalledWith("123456", 9, 5, expect.stringContaining("T00:01"));
   const editor = wrapper.findComponent(FormStub);
-  expect(editor.props().quote?.auto_contract.vehicles[0]?.make).toBe("Toyota");
+  expect(editor.props().quote?.contract_data.vehicles[0]?.make).toBe("Toyota");
   expect(editor.props().quote?.premium).toBe(6611);
   expect(editor.props().changeDraft?.effectiveDate).toBe("2027-01-01");
   expect(mocks.command).not.toHaveBeenCalled();
 });
+it("routes Home changes through the shared lifecycle and saves the Home contract shape", async () => {
+  const draft = homeChange();
+  await openHome([draft]);
+  expect(typeof routes.find((route) => route.name === "policy-rewrite-home-changes")?.props).toBe(
+    "function",
+  );
+  expect(wrapper.text()).toContain("11 Lake Road");
+  await button("Edit draft").trigger("click");
+  await flushPromises();
+  const editor = wrapper.findComponent(HomeFormStub);
+  expect(editor.exists()).toBe(true);
+  expect(editor.props("quote")?.contract_data.policy_type).toBe("homeowner");
+
+  const payload: PolicyRewriteQuoteInput<RewriteHomeContract> = {
+    insurance_company_id: 1,
+    line_of_business_id: 2,
+    commission_agreement_id: 1,
+    start_date: "2026-12-01",
+    expiry_date: "2027-12-01",
+    named_insured_ids: [1],
+    contract_data: homeContract(),
+    policy_information: defaultRewritePolicyInformation(),
+    policy_number: "RW-9",
+    premium: 6611,
+    statement_month: null,
+    notes: null,
+  };
+  mocks.update.mockResolvedValue({ version: 6, change: draft });
+  await editor.props("changeDraft")!.save(payload);
+  expect(mocks.update).toHaveBeenCalledExactlyOnceWith("123456", 9, 10, {
+    version: 5,
+    effective_at: "2027-01-01T15:30",
+    premium: 0,
+    notes: "Saved change notes",
+    named_insured_ids: [1],
+    contract_data: homeContract(),
+    policy_information: defaultRewritePolicyInformation(),
+  });
+
+  mocks.update.mockResolvedValue({ version: 7, change: draft });
+  mocks.command.mockResolvedValue({
+    version: 7,
+    change: { ...draft, reviewed: true },
+  });
+  await editor.props("changeDraft")!.issue(payload);
+  editor.vm.$emit("saved", "issue");
+  await flushPromises();
+  expect(mocks.command).toHaveBeenCalledExactlyOnceWith("123456", 9, 10, "review", {
+    version: 7,
+  });
+  expect(dialog().props("visible")).toBe(true);
+});
 it("opens the requested saved draft directly in the editor without creating another draft", async () => {
   await open([change()], false, "10");
   expect(wrapper.findComponent(FormStub).exists()).toBe(true);
-  expect(wrapper.findComponent(FormStub).props("quote")?.auto_contract.vehicles[0]?.make).toBe(
+  expect(wrapper.findComponent(FormStub).props("quote")?.contract_data.vehicles[0]?.make).toBe(
     "Toyota",
   );
   expect(mocks.start).not.toHaveBeenCalled();
@@ -311,7 +436,7 @@ it("saves only editable contract fields and change metadata through the change c
     expiry_date: "2001-01-01",
     premium: 999,
     named_insured_ids: [1],
-    auto_contract: draft.contract_snapshot.auto_contract,
+    contract_data: draft.contract_snapshot.contract_data,
     policy_information: defaultRewritePolicyInformation(),
   });
   expect(mocks.update).toHaveBeenCalledWith("123456", 9, 10, {
@@ -320,7 +445,7 @@ it("saves only editable contract fields and change metadata through the change c
     premium: 0,
     notes: "Saved change notes",
     named_insured_ids: [1],
-    auto_contract: draft.contract_snapshot.auto_contract,
+    contract_data: draft.contract_snapshot.contract_data,
     policy_information: defaultRewritePolicyInformation(),
   });
 });
@@ -335,7 +460,7 @@ it("saves review explicitly and shows before/after contract evidence", async () 
   await flushPromises();
   expect(mocks.command).toHaveBeenCalledExactlyOnceWith("123456", 9, 10, "review", { version: 5 });
   expect(dialog().props("visible")).toBe(true);
-  const comparison = wrapper.find('[aria-label="auto contract changes"]');
+  const comparison = wrapper.find('[aria-label="Auto contract changes"]');
   expect(comparison.text()).toContain("Honda");
   expect(comparison.text()).toContain("Toyota");
   expect(comparison.findAll("dt").map((field) => field.text())).not.toContain("Model");
@@ -427,7 +552,7 @@ it("shows saved contract details and a separate Changes tab without a history ta
     snapshot: draft.contract_snapshot,
   });
   expect(wrapper.text()).toContain("Saved insurer");
-  const comparison = wrapper.find('[aria-label="auto contract changes"]');
+  const comparison = wrapper.find('[aria-label="Auto contract changes"]');
   expect(comparison.isVisible()).toBe(false);
   await wrapper
     .findAllComponents(Tab)
@@ -442,7 +567,7 @@ it("shows saved contract details and a separate Changes tab without a history ta
 
 it("renders the saved driver and vehicle detail panels without internal vehicle keys", async () => {
   const draft = change();
-  draft.contract_snapshot.auto_contract.drivers = [
+  draft.contract_snapshot.contract_data.drivers = [
     {
       member_id: 1,
       first_name: "Saved",
@@ -494,7 +619,7 @@ it("renders the saved driver and vehicle detail panels without internal vehicle 
     .find((tab) => tab.props("value") === "changes")!
     .trigger("click");
   await flushPromises();
-  const comparison = wrapper.find('[aria-label="auto contract changes"]');
+  const comparison = wrapper.find('[aria-label="Auto contract changes"]');
   expect(comparison.text()).not.toContain("Vehicle key");
   expect(comparison.findAll("dd").map((value) => value.text())).not.toContain("one");
 });
@@ -538,7 +663,7 @@ it("prepares the editor change for issue with the saved version and opens confir
     expiry_date: "2027-12-01",
     premium: 6611,
     named_insured_ids: [1],
-    auto_contract: draft.contract_snapshot.auto_contract,
+    contract_data: draft.contract_snapshot.contract_data,
     policy_information: defaultRewritePolicyInformation(),
   };
   mocks.update.mockResolvedValue({ version: 6, change: draft });
@@ -582,7 +707,7 @@ it.each(["save", "review"] as const)(
       expiry_date: "2027-12-01",
       premium: 6611,
       named_insured_ids: [1],
-      auto_contract: draft.contract_snapshot.auto_contract,
+      contract_data: draft.contract_snapshot.contract_data,
     };
     mocks.update.mockResolvedValue({ version: 6, change: draft });
     if (stage === "save") mocks.update.mockRejectedValue(new Error("Save conflict"));

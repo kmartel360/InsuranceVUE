@@ -123,7 +123,7 @@ function existingQuote(): PolicyRewriteQuote {
         date_of_birth: "1990-02-01",
       },
     ],
-    auto_contract: {
+    contract_data: {
       vehicles: [
         {
           vehicle_key: "vehicle-one",
@@ -371,7 +371,7 @@ it("reloads the catalogue for a changed effective date without replacing saved c
       commission_agreement_id: 5,
       insurance_company_id: 3,
       start_date: "2026-11-05",
-      auto_contract: expect.objectContaining({
+      contract_data: expect.objectContaining({
         vehicles: [
           expect.objectContaining({
             vehicle_key: "vehicle-one",
@@ -393,7 +393,7 @@ it("offers Issue Change beside draft saving and sends the validated edits to its
   await click("Issue Change");
   expect(issue).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
-      auto_contract: expect.objectContaining({ vehicles: expect.any(Array) }),
+      contract_data: expect.objectContaining({ vehicles: expect.any(Array) }),
       commission_agreement_id: 5,
     }),
   );
@@ -487,7 +487,7 @@ describe("Rewrite Auto quote workspace", () => {
   async function editDriverIdentity() {
     await tab("drivers");
     wrapper.findComponent(DriverCard).vm.$emit("update:modelValue", {
-      ...existingQuote().auto_contract.drivers[0],
+      ...existingQuote().contract_data.drivers[0],
       first_name: "Janet",
       last_name: "Smith",
       date_of_birth: "1991-02-01",
@@ -533,7 +533,7 @@ describe("Rewrite Auto quote workspace", () => {
     expect(mocks.updateMember.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.update.mock.invocationCallOrder[0]!,
     );
-    expect(mocks.update.mock.calls[0][2].auto_contract.drivers[0]).toMatchObject({
+    expect(mocks.update.mock.calls[0][2].contract_data.drivers[0]).toMatchObject({
       member_id: 2,
       first_name: "Janet",
       last_name: "Smith",
@@ -600,8 +600,8 @@ describe("Rewrite Auto quote workspace", () => {
 
   it("does not rewrite member identity merely because a saved contract snapshot differs", async () => {
     const quote = existingQuote();
-    quote.auto_contract.drivers[0]!.first_name = "Recorded name";
-    quote.auto_contract.drivers[0]!.date_of_birth = "1980-01-01";
+    quote.contract_data.drivers[0]!.first_name = "Recorded name";
+    quote.contract_data.drivers[0]!.date_of_birth = "1980-01-01";
     await open(quote);
     await click("Save changes");
     expect(mocks.update).toHaveBeenCalledOnce();
@@ -611,7 +611,7 @@ describe("Rewrite Auto quote workspace", () => {
   it("identifies earlier saved profiles if a later member update fails and does not save the quote", async () => {
     const otherMember = { ...member, id: 8, first_name: "Alex" };
     const quote = existingQuote();
-    quote.auto_contract.drivers.push({
+    quote.contract_data.drivers.push({
       member_id: 8,
       role: "occasional",
       first_name: "Alex",
@@ -621,12 +621,12 @@ describe("Rewrite Auto quote workspace", () => {
     await tab("drivers");
     const cards = wrapper.findAllComponents(DriverCard);
     cards[0]!.vm.$emit("update:modelValue", {
-      ...quote.auto_contract.drivers[0],
+      ...quote.contract_data.drivers[0],
       first_name: "Janet",
       last_name: "Doe",
     });
     cards[1]!.vm.$emit("update:modelValue", {
-      ...quote.auto_contract.drivers[1],
+      ...quote.contract_data.drivers[1],
       first_name: "Sam",
       last_name: "Doe",
     });
@@ -649,7 +649,7 @@ describe("Rewrite Auto quote workspace", () => {
     await open(existingQuote());
     await tab("drivers");
     wrapper.findComponent(DriverCard).vm.$emit("update:modelValue", {
-      ...existingQuote().auto_contract.drivers[0],
+      ...existingQuote().contract_data.drivers[0],
       first_name: "Janet",
       last_name: "Doe",
     });
@@ -661,7 +661,7 @@ describe("Rewrite Auto quote workspace", () => {
 
   it("preserves unknown recorded coverage without applying new defaults or offering a state dropdown", async () => {
     const quote = existingQuote();
-    quote.auto_contract.vehicles[0]!.coverages = [{ coverage_code: "tpl", state: "unknown" }];
+    quote.contract_data.vehicles[0]!.coverages = [{ coverage_code: "tpl", state: "unknown" }];
     await open(quote);
     expect(wrapper.text()).not.toContain("Coverage defaults applied to this draft");
     expect(mocks.update).not.toHaveBeenCalled();
@@ -804,7 +804,7 @@ describe("Rewrite Auto quote workspace", () => {
     expect(mocks.history).toHaveBeenCalledWith(8);
     expect(wrapper.findAllComponents(DriverCard), wrapper.text()).toHaveLength(2);
     await click("Save changes");
-    expect(mocks.update.mock.calls[0][2].auto_contract.drivers[1]).toMatchObject({
+    expect(mocks.update.mock.calls[0][2].contract_data.drivers[1]).toMatchObject({
       member_id: 8,
       first_name: "Alex",
       licence_class: "M2",
@@ -812,11 +812,11 @@ describe("Rewrite Auto quote workspace", () => {
       occupation: "Teacher",
       convictions: [{ conviction_type: "Speeding", severity: "Minor", date: null }],
     });
-    expect(mocks.update.mock.calls[0][2].auto_contract.drivers[1]).not.toHaveProperty(
+    expect(mocks.update.mock.calls[0][2].contract_data.drivers[1]).not.toHaveProperty(
       "principal_vehicle_id",
     );
-    expect(mocks.update.mock.calls[0][2].auto_contract.drivers[1]).not.toHaveProperty("full_name");
-    expect(mocks.update.mock.calls[0][2].auto_contract.drivers[1]).not.toHaveProperty(
+    expect(mocks.update.mock.calls[0][2].contract_data.drivers[1]).not.toHaveProperty("full_name");
+    expect(mocks.update.mock.calls[0][2].contract_data.drivers[1]).not.toHaveProperty(
       "removed_date",
     );
   });
@@ -838,12 +838,12 @@ describe("Rewrite Auto quote workspace", () => {
     expect(mocks.linkMember).not.toHaveBeenCalled();
     expect(mocks.history).not.toHaveBeenCalled();
     await click("Save changes");
-    expect(mocks.update.mock.calls[0][2].auto_contract.drivers).toHaveLength(1);
+    expect(mocks.update.mock.calls[0][2].contract_data.drivers).toHaveLength(1);
   });
 
   it("offers conflicting history choices and never copies source policy or principal-vehicle IDs", async () => {
     const quote = existingQuote();
-    quote.auto_contract.drivers = [];
+    quote.contract_data.drivers = [];
     mocks.history.mockResolvedValue({
       data: null,
       candidates: [
@@ -881,7 +881,7 @@ describe("Rewrite Auto quote workspace", () => {
     choice!.vm.$emit("click");
     await flushPromises();
     await click("Save changes");
-    expect(mocks.update.mock.calls[0][2].auto_contract.drivers).toEqual([
+    expect(mocks.update.mock.calls[0][2].contract_data.drivers).toEqual([
       expect.objectContaining({
         member_id: 2,
         first_name: "Jane",
@@ -894,7 +894,7 @@ describe("Rewrite Auto quote workspace", () => {
 
   it("shows failed history lookups without applying a success-shaped empty driver", async () => {
     const quote = existingQuote();
-    quote.auto_contract.drivers = [];
+    quote.contract_data.drivers = [];
     await open(quote);
     mocks.history.mockRejectedValue(new Error("History unavailable"));
     await tab("drivers");
@@ -948,13 +948,13 @@ describe("Rewrite Auto quote workspace", () => {
       premium: null,
     });
 
-    expect(saved.auto_contract.vehicles[0]).toMatchObject({
+    expect(saved.contract_data.vehicles[0]).toMatchObject({
       vehicle_key: "vehicle-one",
       make: "Honda",
       model: "Civic",
       quoted_premium: 1200,
     });
-    expect(saved.auto_contract.drivers).toEqual([
+    expect(saved.contract_data.drivers).toEqual([
       expect.objectContaining({ member_id: 2, principal_vehicle_key: "vehicle-one" }),
     ]);
   });
@@ -989,7 +989,7 @@ describe("Rewrite Auto quote workspace", () => {
     await flushPromises();
     await click("Apply PDF import");
     await click("Save changes");
-    expect(mocks.update.mock.calls[0][2].auto_contract.vehicles[0]).toMatchObject({
+    expect(mocks.update.mock.calls[0][2].contract_data.vehicles[0]).toMatchObject({
       make: "Honda",
       model: "Civic",
       vehicle_key: "vehicle-one",
@@ -1008,7 +1008,7 @@ describe("Rewrite Auto quote workspace", () => {
     await wrapper.find('input[aria-label="Comprehensive"]').setValue(false);
     await wrapper.find('input[aria-label="Specified Perils"]').setValue(true);
     await click("Save changes");
-    expect(mocks.update.mock.calls[0][2].auto_contract.vehicles[0].coverages).toEqual(
+    expect(mocks.update.mock.calls[0][2].contract_data.vehicles[0].coverages).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ coverage_code: "comprehensive", state: "excluded" }),
         expect.objectContaining({ coverage_code: "specified_perils", state: "included" }),
@@ -1016,7 +1016,7 @@ describe("Rewrite Auto quote workspace", () => {
     );
     await wrapper.find('input[aria-label="All Perils"]').setValue(true);
     await click("Save changes");
-    expect(mocks.update.mock.calls[1][2].auto_contract.vehicles[0].coverages).toEqual(
+    expect(mocks.update.mock.calls[1][2].contract_data.vehicles[0].coverages).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ coverage_code: "specified_perils", state: "excluded" }),
         expect.objectContaining({ coverage_code: "all_perils", state: "included" }),
@@ -1026,7 +1026,7 @@ describe("Rewrite Auto quote workspace", () => {
 
   it("preserves malformed benefits and requires an explicit correction before saving", async () => {
     const quote = existingQuote();
-    quote.auto_contract.vehicles[0]!.coverages.push({
+    quote.contract_data.vehicles[0]!.coverages.push({
       coverage_code: "accident_benefits",
       state: "included",
       notes: "{bad json",
@@ -1158,14 +1158,14 @@ describe("Rewrite Auto quote workspace", () => {
       expect.objectContaining({
         commission_agreement_id: 5,
         premium: null,
-        auto_contract: expect.objectContaining({
+        contract_data: expect.objectContaining({
           vehicles: [expect.objectContaining({ make: "Honda", model: "Civic" })],
         }),
       }),
     );
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.create.mock.calls[0][1]).not.toHaveProperty("billing_type");
-    const savedVehicle = mocks.create.mock.calls[0][1].auto_contract.vehicles[0];
+    const savedVehicle = mocks.create.mock.calls[0][1].contract_data.vehicles[0];
     expect(savedVehicle).not.toHaveProperty("vehicle_uuid");
     expect(savedVehicle).not.toHaveProperty("added_date");
     expect(savedVehicle).not.toHaveProperty("id");
@@ -1186,7 +1186,7 @@ describe("Rewrite Auto quote workspace", () => {
         premium: 0,
       }),
     );
-    expect(mocks.update.mock.calls[0][2].auto_contract.drivers[0]).not.toHaveProperty(
+    expect(mocks.update.mock.calls[0][2].contract_data.drivers[0]).not.toHaveProperty(
       "member_snapshot",
     );
     expect(mocks.create).not.toHaveBeenCalled();
@@ -1194,9 +1194,9 @@ describe("Rewrite Auto quote workspace", () => {
 
   it("uses the production asset cards without legacy actions and retains extended fields on save", async () => {
     const quote = existingQuote();
-    quote.auto_contract.vehicles[0]!.trim = "Touring";
-    quote.auto_contract.vehicles[0]!.plate = "ABC123";
-    quote.auto_contract.vehicles[0]!.coverages[0]!.endorsements = [
+    quote.contract_data.vehicles[0]!.trim = "Touring";
+    quote.contract_data.vehicles[0]!.plate = "ABC123";
+    quote.contract_data.vehicles[0]!.coverages[0]!.endorsements = [
       { code: "CUSTOM", label: "Keep me" },
     ];
     await open(quote);
@@ -1208,7 +1208,7 @@ describe("Rewrite Auto quote workspace", () => {
         .some((item) => item.props("icon") === "pi pi-arrow-right-arrow-left"),
     ).toBe(false);
     card.vm.$emit("update:modelValue", {
-      ...quote.auto_contract.vehicles[0],
+      ...quote.contract_data.vehicles[0],
       coverages: defaultCoverages().map((row) =>
         row.coverage_code === "tpl"
           ? { ...row, endorsements: [{ code: "CUSTOM", label: "Keep me" }] }
@@ -1233,7 +1233,7 @@ describe("Rewrite Auto quote workspace", () => {
       driver.findAllComponents(Select).some((item) => item.props("options")?.includes("M2")),
     ).toBe(true);
     driver.vm.$emit("update:modelValue", {
-      ...quote.auto_contract.drivers[0],
+      ...quote.contract_data.drivers[0],
       first_name: "Jane",
       last_name: "Doe",
       occupation: "Teacher",
@@ -1245,7 +1245,7 @@ describe("Rewrite Auto quote workspace", () => {
     await click("Save changes");
     expect(mocks.update, wrapper.text()).toHaveBeenCalledOnce();
     const payload = mocks.update.mock.calls[0][2];
-    expect(payload.auto_contract.vehicles[0]).toMatchObject({
+    expect(payload.contract_data.vehicles[0]).toMatchObject({
       trim: "Touring",
       plate: "ABC123",
       ownership: "financed",
@@ -1256,18 +1256,18 @@ describe("Rewrite Auto quote workspace", () => {
       is_commercial: true,
       use_class: 35,
     });
-    expect(payload.auto_contract.vehicles[0].coverages[0].endorsements).toEqual([
+    expect(payload.contract_data.vehicles[0].coverages[0].endorsements).toEqual([
       { code: "CUSTOM", label: "Keep me" },
     ]);
-    expect(payload.auto_contract.drivers[0]).toMatchObject({
+    expect(payload.contract_data.drivers[0]).toMatchObject({
       member_id: 2,
       principal_vehicle_key: "vehicle-one",
       occupation: "Teacher",
       convictions: [{ conviction_type: "Speeding", date: null, severity: "Minor" }],
       claims: [{ description: "Glass", date: null, at_fault: false }],
     });
-    expect(payload.auto_contract.drivers[0]).toHaveProperty("first_name", "Jane");
-    expect(payload.auto_contract.drivers[0]).not.toHaveProperty("member_snapshot");
+    expect(payload.contract_data.drivers[0]).toHaveProperty("first_name", "Jane");
+    expect(payload.contract_data.drivers[0]).not.toHaveProperty("member_snapshot");
   });
 
   it("persists limits, zero deductibles, optional checkboxes and OPCF duration through the real grid", async () => {
@@ -1287,7 +1287,7 @@ describe("Rewrite Auto quote workspace", () => {
     await flushPromises();
     await click("Save changes");
     expect(mocks.update, wrapper.text()).toHaveBeenCalledOnce();
-    expect(mocks.update.mock.calls[0][2].auto_contract.vehicles[0].coverages).toEqual(
+    expect(mocks.update.mock.calls[0][2].contract_data.vehicles[0].coverages).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ coverage_code: "tpl", state: "included", limit_amount: 5000000 }),
         expect.objectContaining({ coverage_code: "dcpd", state: "included", deductible: 0 }),
@@ -1443,7 +1443,7 @@ describe("Rewrite Auto quote workspace", () => {
         version: 7,
       }),
     );
-    const vehicle = payload.auto_contract.vehicles[0];
+    const vehicle = payload.contract_data.vehicles[0];
     expect(vehicle.coverages).toContainEqual(
       expect.objectContaining({
         coverage_code: "tpl",
@@ -1464,7 +1464,7 @@ describe("Rewrite Auto quote workspace", () => {
         ).notes,
       ),
     ).toMatchObject({ income_replacement: "600", death_benefit: "20k_10k" });
-    expect(payload.auto_contract.drivers).toEqual([
+    expect(payload.contract_data.drivers).toEqual([
       expect.objectContaining({
         member_id: 2,
         licence_number: "G1234",
@@ -1498,10 +1498,10 @@ describe("Rewrite Auto quote workspace", () => {
     await click("Save changes");
     const payload = mocks.update.mock.calls[0][2];
     expect(payload.premium).toBe(0);
-    expect(payload.auto_contract.vehicles[0].coverages).toContainEqual(
+    expect(payload.contract_data.vehicles[0].coverages).toContainEqual(
       expect.objectContaining({ coverage_code: "comprehensive", state: "unknown" }),
     );
-    expect(payload.auto_contract.drivers[0].claims).toEqual([
+    expect(payload.contract_data.drivers[0].claims).toEqual([
       expect.objectContaining({
         at_fault: null,
         source_charge: null,
@@ -1516,7 +1516,7 @@ describe("Rewrite Auto quote workspace", () => {
     fault.vm.$emit("update:modelValue", true);
     await flushPromises();
     await click("Save changes");
-    expect(mocks.update.mock.calls[1][2].auto_contract.drivers[0].claims[0]).toMatchObject({
+    expect(mocks.update.mock.calls[1][2].contract_data.drivers[0].claims[0]).toMatchObject({
       at_fault: true,
       source_charge: "Yes",
       payments: { collision: 0, tp_bi: null },
@@ -1535,8 +1535,8 @@ describe("Rewrite Auto quote workspace", () => {
       premium: null,
       named_insured_ids: [2],
     });
-    expect(payload.auto_contract.vehicles).toHaveLength(2);
-    expect(payload.auto_contract.drivers).toHaveLength(1);
+    expect(payload.contract_data.vehicles).toHaveLength(2);
+    expect(payload.contract_data.drivers).toHaveLength(1);
     expect(wrapper.text()).toContain("were not duplicated");
   });
 
@@ -1569,7 +1569,7 @@ describe("Rewrite Auto quote workspace", () => {
       account_version: 3,
     });
     await click("Save as Quote");
-    expect(mocks.create.mock.calls[0][1].auto_contract.drivers).toEqual([
+    expect(mocks.create.mock.calls[0][1].contract_data.drivers).toEqual([
       expect.objectContaining({
         member_id: 8,
         licence_number: "G1234",
@@ -1593,7 +1593,7 @@ describe("Rewrite Auto quote workspace", () => {
     await click("Link driver");
     await click("Save as Quote");
     expect(mocks.linkMember).not.toHaveBeenCalled();
-    expect(mocks.create.mock.calls[0][1].auto_contract.drivers[0].member_id).toBe(2);
+    expect(mocks.create.mock.calls[0][1].contract_data.drivers[0].member_id).toBe(2);
   });
 
   it("preserves unmatched drivers and does not retry member creation after a version conflict", async () => {
@@ -1662,8 +1662,8 @@ describe("Rewrite Auto quote workspace", () => {
   });
   it("edits per-vehicle roles and suspensions without requiring a principal or changing coverage", async () => {
     const quote = existingQuote();
-    quote.auto_contract.drivers[0]!.vehicle_assignments = [];
-    quote.auto_contract.drivers[0]!.suspensions = [
+    quote.contract_data.drivers[0]!.vehicle_assignments = [];
+    quote.contract_data.drivers[0]!.suspensions = [
       {
         description: "Administrative",
         date: "2025-01-01",
@@ -1690,7 +1690,7 @@ describe("Rewrite Auto quote workspace", () => {
       "OPCF 28A — excluded from this vehicle: Jane Doe",
     );
     await click("Save changes");
-    const payload = mocks.update.mock.calls[0]![2].auto_contract.drivers[0];
+    const payload = mocks.update.mock.calls[0]![2].contract_data.drivers[0];
     expect(payload.vehicle_assignments).toEqual([{ vehicle_key: "vehicle-one", role: "excluded" }]);
     expect(payload.suspensions[0].duration_months).toBe(0);
     expect(payload.lapses).toEqual([]);

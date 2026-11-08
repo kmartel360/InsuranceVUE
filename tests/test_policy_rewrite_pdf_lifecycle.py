@@ -157,14 +157,14 @@ def issued_policy(app, db, make_user, admin_headers, pdf_quote, clock):
         make_member(db, account, first_name="Synthetic", last_name=f"Driver {index + 1}")
         for index in range(len(parsed["drivers"]))
     ]
-    base = f"/api/accounts/{account.customer_code}/policy-rewrite/auto-quotes"
+    base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     # Expiry absent from the source is an explicit test operator choice, not extraction.
     expiry = parsed["expiry_date"] or clock.replace(year=clock.year + 1).isoformat()
     payload = {
         "insurance_company_id": company.id, "line_of_business_id": lob.id,
         "commission_agreement_id": agreement.id, "start_date": case["effective"],
         "expiry_date": expiry, "named_insured_ids": [members[0].id],
-        "auto_contract": anonymized_contract(parsed, members),
+        "contract_data": anonymized_contract(parsed, members),
         "policy_number": "PDF-ACCEPTANCE", "premium": parsed["premium"],
     }
     created = data(client.post(base, headers=admin_headers, json=payload), 201)
@@ -183,7 +183,7 @@ def issued_policy(app, db, make_user, admin_headers, pdf_quote, clock):
     assert_amounts(finalized["transaction"], case["premium"])
     assert evidence() == original
     issued = data(client.get(path, headers=admin_headers))
-    assert issued["auto_contract"]["vehicles"][0]["vin"].startswith("TESTVIN")
+    assert issued["contract_data"]["vehicles"][0]["vin"].startswith("TESTVIN")
     return client, path, issued, account, agreement
 
 
@@ -201,14 +201,14 @@ def change(client, path, headers, effective, premium, limit):
     }), 201)
     draft = started["change"]
     snapshot = deepcopy(draft["contract_snapshot"])
-    for driver in snapshot["auto_contract"]["drivers"]:
+    for driver in snapshot["contract_data"]["drivers"]:
         driver.pop("member_snapshot", None)
-    tpl = next(row for row in snapshot["auto_contract"]["vehicles"][0]["coverages"] if row["coverage_code"] == "tpl")
+    tpl = next(row for row in snapshot["contract_data"]["vehicles"][0]["coverages"] if row["coverage_code"] == "tpl")
     tpl["limit_amount"] = limit
     return data(client.put(f"{path}/changes/{draft['id']}", headers=headers, json={
         "version": started["version"], "effective_at": effective, "premium": premium,
         "named_insured_ids": [row["member_id"] for row in snapshot["named_insureds"]],
-        "auto_contract": snapshot["auto_contract"], "policy_information": snapshot["policy_information"],
+        "contract_data": snapshot["contract_data"], "policy_information": snapshot["policy_information"],
     }))
 
 
@@ -394,7 +394,7 @@ def test_pdf_sequential_current_future_stale_and_latest_first(issued_policy, adm
                   {"statement_month": "2027-02"})
     current = listing(client, path, admin_headers)
     def limit(snapshot):
-        return next(row["limit_amount"] for row in snapshot["auto_contract"]["vehicles"][0]["coverages"] if row["coverage_code"] == "tpl")
+        return next(row["limit_amount"] for row in snapshot["contract_data"]["vehicles"][0]["coverages"] if row["coverage_code"] == "tpl")
     assert Decimal(limit(current["applicable_contract"])) == Decimal("3000000")
     assert Decimal(limit(current["latest_contract"])) == Decimal("5000000")
     assert second["change"]["source_change_id"] == first["change"]["id"]
@@ -477,7 +477,7 @@ def test_pdf_reset_and_repeat_same_policy_identity(issued_policy, admin_headers,
         "insurance_company_id": agreement.insurance_company_id, "line_of_business_id": agreement.line_of_business_id,
         "commission_agreement_id": agreement.id, "policy_number": opening["policy_number"],
         "start_date": opening["start_date"], "expiry_date": opening["expiry_date"], "premium": opening["premium"],
-        "named_insured_ids": [members[0].id], "auto_contract": anonymized_contract(reparsed, members),
+        "named_insured_ids": [members[0].id], "contract_data": anonymized_contract(reparsed, members),
     }
     base = path.rsplit("/", 1)[0]
     created = data(client.post(base, headers=admin_headers, json=payload), 201)

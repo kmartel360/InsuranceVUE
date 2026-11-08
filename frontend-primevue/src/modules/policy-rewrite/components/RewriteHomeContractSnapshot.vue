@@ -1,0 +1,115 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import DataTable from "primevue/datatable";
+import Column from "primevue/column";
+import Tag from "primevue/tag";
+import { formatCurrency, formatDate } from "@/utils/formatters";
+import type { RewriteHomeContract } from "../services/homeReferenceApi";
+
+const props = defineProps<{ contract: RewriteHomeContract }>();
+const propertyRows = computed(() =>
+  Object.entries(props.contract.property).filter(
+    (entry): entry is [string, string | number | boolean] =>
+      entry[1] !== null && entry[1] !== "",
+  ),
+);
+
+function fieldLabel(key: string) {
+  return key
+    .split("_")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function propertyValue(key: string, value: string | number | boolean) {
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") {
+    return key.endsWith("_limit") || key === "detached_structures" || key === "all_peril_deductible"
+      ? formatCurrency(value)
+      : value.toLocaleString("en-CA");
+  }
+  if (key === "dwelling_occupied_since") return formatDate(value);
+  return value;
+}
+
+const selectionLabel = (status: string) =>
+  status === "included" ? "Included" : status === "unavailable" ? "Not offered" : "Not determined";
+const selectionSeverity = (status: string) =>
+  status === "included" ? "success" : status === "unavailable" ? "secondary" : "warn";
+</script>
+
+<template>
+  <div class="space-y-5">
+    <section class="space-y-4 bg-surface-50 p-4">
+      <div>
+        <h3 class="m-0 text-base font-semibold text-surface-900">Insured Property</h3>
+        <p class="m-0 mt-1 text-sm text-surface-700">{{ fieldLabel(contract.policy_type) }}</p>
+      </div>
+      <dl
+        v-if="propertyRows.length"
+        class="m-0 grid grid-cols-1 gap-x-6 gap-y-3 rounded-md border border-surface-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-3"
+      >
+        <div
+          v-for="[key, value] in propertyRows"
+          :key="key"
+          class="min-w-0"
+        >
+          <dt class="text-sm text-surface-500">{{ fieldLabel(key) }}</dt>
+          <dd class="m-0 break-words text-sm text-surface-900">
+            {{ propertyValue(key, value) }}
+          </dd>
+        </div>
+      </dl>
+      <p v-else class="m-0 text-sm text-surface-500">No property details were recorded.</p>
+    </section>
+
+    <section class="space-y-4 bg-surface-50 p-4">
+      <div>
+        <h3 class="m-0 text-base font-semibold text-surface-900">Coverages &amp; Endorsements</h3>
+        <p class="m-0 mt-1 text-sm text-surface-700">
+          Selections recorded in this saved contract snapshot.
+        </p>
+      </div>
+      <DataTable :value="contract.coverages" data-key="code" size="small" class="text-sm">
+        <template #empty>
+          <span class="text-sm text-surface-700">No coverage selections were recorded.</span>
+        </template>
+        <Column header="Coverage" style="min-width: 180px">
+          <template #body="{ data }">
+            <span class="font-semibold text-surface-900">{{ data.label }}</span>
+            <span v-if="data.source_pages.length" class="ml-1 text-sm text-surface-500">
+              PDF p. {{ data.source_pages.join(", ") }}
+            </span>
+          </template>
+        </Column>
+        <Column header="Selection" style="min-width: 130px">
+          <template #body="{ data }">
+            <Tag :value="selectionLabel(data.status)" :severity="selectionSeverity(data.status)" />
+          </template>
+        </Column>
+        <Column header="Limit" style="min-width: 120px">
+          <template #body="{ data }">
+            <span class="text-sm text-surface-700">
+              {{ data.limit_amount == null ? "—" : formatCurrency(data.limit_amount) }}
+            </span>
+          </template>
+        </Column>
+        <Column header="Deductible" style="min-width: 120px">
+          <template #body="{ data }">
+            <span class="text-sm text-surface-700">
+              {{ data.deductible == null ? "—" : formatCurrency(data.deductible) }}
+            </span>
+          </template>
+        </Column>
+        <Column header="Quoted premium" style="min-width: 130px">
+          <template #body="{ data }">
+            <span class="text-sm font-semibold text-surface-900">
+              {{ data.premium == null ? "—" : formatCurrency(data.premium) }}
+            </span>
+          </template>
+        </Column>
+      </DataTable>
+    </section>
+  </div>
+</template>
