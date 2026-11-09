@@ -1,5 +1,7 @@
 """Home adapter: homeowner, condo and tenant property and coverages."""
 
+from copy import deepcopy
+
 from marshmallow import ValidationError
 
 from app.api.policy_rewrite_home_schemas import PolicyRewriteHomeContractInputSchema
@@ -54,6 +56,16 @@ def _coverage_catalogue(policy_type=None):
     return get_home_coverage_catalogue(policy_type)
 
 
+def _document_context(contract):
+    return {"locations": deepcopy(contract.get("locations") or [])}
+
+
+def _document_field_definitions(contract):
+    from .document_fields import schema_fields
+
+    return schema_fields(PolicyRewriteHomeContractInputSchema())
+
+
 HOME = register(LineAdapter(
     key="home",
     label="Home",
@@ -69,4 +81,6 @@ HOME = register(LineAdapter(
     },
     parse_quote=_parse_quote,
     coverage_catalogue=_coverage_catalogue,
+    document_context=_document_context,
+    document_field_definitions=_document_field_definitions,
 ))

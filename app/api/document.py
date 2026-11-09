@@ -16,7 +16,7 @@ from .schemas import (
     DocumentUpdateSchema, DocumentReassignSchema, DocumentImportSchema,
     ClientDocumentUploadSchema,
 )
-from models import Document, DocumentCategory, Client, PolicyTerm
+from models import Document, DocumentCategory, Client, PolicyTerm, PolicyRewriteQuote
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +28,34 @@ _doc_update_schema      = DocumentUpdateSchema()
 _doc_reassign_schema    = DocumentReassignSchema()
 _doc_import_schema      = DocumentImportSchema()
 _doc_upload_schema      = ClientDocumentUploadSchema()
+
+
+def _rewrite_document_in_scope(document):
+    rewrite_links = (
+        document.policy_rewrite_quote_id,
+        document.policy_rewrite_revision_id,
+        document.policy_rewrite_cancellation_id,
+        document.policy_rewrite_document_template_id,
+    )
+    if not any(rewrite_links):
+        return True
+    if not document.policy_rewrite_quote_id:
+        return False
+
+    from app.auth import get_current_user
+    from .utils import account_in_scope
+
+    quote = PolicyRewriteQuote.query.filter_by(
+        id=document.policy_rewrite_quote_id,
+        client_customer_code=document.client_customer_code,
+    ).one_or_none()
+    account = Client.query.filter_by(customer_code=document.client_customer_code).one_or_none()
+    return quote is not None and account_in_scope(get_current_user(), account)
+
+
+def _document_not_found():
+    return jsonify({'error': 'Document not found'}), 404
+
 
 # Allowed upload extensions — only known safe document/image formats.
 _ALLOWED_EXTENSIONS = {
@@ -81,7 +109,7 @@ def list_all_documents():
         sort_order = request.args.get('order', 'desc')
         
         # Build query
-        query = Document.query
+        query = Document.query.filter(Document.policy_rewrite_quote_id.is_(None))
         
         # Apply sorting
         if sort_field == 'upload_date':
@@ -388,6 +416,7 @@ def get_client_documents(customer_code):
             category_id=category_id,
             policy_id=policy_id
         )
+        documents = [doc for doc in documents if not doc.policy_rewrite_quote_id]
         
         return jsonify({
             'data': [doc.to_dict() for doc in documents],
@@ -548,6 +577,8 @@ def get_document(document_id):
     """
     try:
         document = DocumentService.get_document(document_id)
+        if not _rewrite_document_in_scope(document):
+            return _document_not_found()
         return jsonify(document.to_dict()), 200
     
     except ValueError as e:
@@ -569,11 +600,15 @@ def view_document(document_id):
     """
     try:
         document = DocumentService.get_document(document_id)
+        if not _rewrite_document_in_scope(document):
+            return _document_not_found()
         
         # Resolve file path relative to project root
         from pathlib import Path
         project_root = Path(__file__).parent.parent.parent
         safe_base = (project_root / 'docs').resolve()
+        if document.policy_rewrite_quote_id:
+            safe_base = DocumentService._get_upload_dir().resolve()
 
         # Check if we have a pre-generated PDF version
         if document.pdf_version_path:
@@ -678,6 +713,8 @@ def download_document(document_id):
     """
     try:
         document = DocumentService.get_document(document_id)
+        if not _rewrite_document_in_scope(document):
+            return _document_not_found()
         
         # Resolve file path relative to project root
         from pathlib import Path
@@ -687,6 +724,8 @@ def download_document(document_id):
             (project_root / 'docs').resolve(),
             (project_root / 'instance').resolve(),
         ]
+        if document.policy_rewrite_quote_id:
+            allowed_bases = [DocumentService._get_upload_dir().resolve()]
         file_path = (project_root / document.file_path).resolve()
 
         if not any(_path_is_under(file_path, base) for base in allowed_bases):
@@ -726,10 +765,16 @@ def update_document(document_id):
     """
     try:
         from marshmallow import ValidationError
+        document = Document.query.get(document_id)
+        if document is None or not _rewrite_document_in_scope(document):
+            return _document_not_found()
         try:
             data = _doc_update_schema.load(request.get_json() or {})
         except ValidationError as err:
             return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
+        if document.policy_rewrite_quote_id and data.get('policy_id') is not None:
+            return jsonify({'error': 'Generated rewrite documents retain their policy revision link'}), 409
 
         document = DocumentService.update_document_metadata(
             document_id=document_id,
@@ -777,8 +822,8 @@ def delete_document(document_id):
     try:
         # Get document info before deletion
         document = Document.query.get(document_id)
-        if not document:
-            return jsonify({'error': 'Document not found'}), 404
+        if document is None or not _rewrite_document_in_scope(document):
+            return _document_not_found()
         
         filename = document.filename
         client_code = document.client_customer_code
@@ -826,10 +871,16 @@ def reassign_document_to_policy(document_id):
     """
     try:
         from marshmallow import ValidationError
+        document = Document.query.get(document_id)
+        if document is None or not _rewrite_document_in_scope(document):
+            return _document_not_found()
         try:
             data = _doc_reassign_schema.load(request.get_json() or {})
         except ValidationError as err:
             return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
+        if document.policy_rewrite_quote_id:
+            return jsonify({'error': 'Generated rewrite documents retain their policy revision link'}), 409
 
         policy_id = data.get('policy_id')
         # Convert 0 to None for general folder
@@ -1663,8 +1714,10 @@ def merge_documents():
         
         for doc_id in document_ids:
             doc = Document.query.get(doc_id)
-            if not doc:
+            if not doc or not _rewrite_document_in_scope(doc):
                 return jsonify({'error': f'Document {doc_id} not found'}), 404
+            if doc.policy_rewrite_quote_id:
+                return jsonify({'error': 'Generated rewrite documents cannot be merged into legacy documents'}), 409
             
             # Verify file exists
             file_path = base_dir / doc.file_path

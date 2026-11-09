@@ -1,0 +1,394 @@
+import importlib.util
+import io
+import json
+import shutil
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import sqlalchemy as sa
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from docx import Document as WordDocument
+from pypdf import PdfReader
+
+import models
+from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+from app.services.policy.rewrite_documents import service
+from app.utils.documents.document_service import DocumentService
+from tests.auth_support import established_session_headers
+from tests.test_policy_rewrite_auto_quotes import _financial_policy
+
+
+def _word_file(text):
+    word = WordDocument()
+    word.add_paragraph(text)
+    stream = io.BytesIO()
+    word.save(stream)
+    stream.seek(0)
+    return stream
+
+
+@pytest.fixture
+def backend(app, db, make_user, admin_headers, tmp_path, monkeypatch):
+    client, path, quote, account, _agreement = _financial_policy(
+        app, db, make_user, admin_headers,
+    )
+    revision = models.PolicyRewriteRevision.query.filter_by(
+        quote_id=quote["id"], revision_type="issue",
+    ).one()
+    category = models.DocumentCategory(
+        name="Rewrite documents", category_type="client_document", is_active=True,
+    )
+    db.session.add(category)
+    db.session.commit()
+    monkeypatch.setattr(service, "_template_directory", lambda: tmp_path / "templates")
+    monkeypatch.setattr(DocumentService, "_get_upload_dir", classmethod(lambda cls: tmp_path / "documents"))
+    return SimpleNamespace(
+        client=client, path=path, quote=db.session.get(models.PolicyRewriteQuote, quote["id"]),
+        account=account, revision=revision, category=category, root=tmp_path,
+    )
+
+
+def _upload(backend, headers, *, text="{{ policy.policy_number }}", metadata=None, file=None):
+    config = {
+        "name": "Rewrite form",
+        "purpose": "insurer_form",
+        "contract_type": "auto",
+        "document_category_id": backend.category.id,
+        **(metadata or {}),
+    }
+    return backend.client.post(
+        "/api/policy-rewrite/document-templates",
+        data={"metadata": json.dumps(config), "file": file or (_word_file(text), "form.docx")},
+        headers=headers,
+    )
+
+
+def test_template_api_round_trip_and_permissions(backend, db, admin_headers, make_user):
+    user_headers = established_session_headers(make_user(email="document-operator@example.test"))
+    assert _upload(backend, user_headers).status_code == 403
+    response = _upload(backend, admin_headers)
+    assert response.status_code == 201, response.json
+    template = response.json["data"]
+    endpoint = f"/api/policy-rewrite/document-templates/{template['id']}"
+    listed = backend.client.get("/api/policy-rewrite/document-templates", headers=admin_headers)
+    assert listed.status_code == 200
+    assert listed.json["data"][0]["id"] == template["id"]
+    detail = backend.client.get(endpoint, headers=admin_headers)
+    assert detail.status_code == 200, detail.json
+    assert detail.json["data"]["template_fields"] == ["policy"]
+    assert backend.client.get(endpoint + "/file", headers=admin_headers).data.startswith(b"PK")
+    assert backend.client.get(endpoint + "/file", headers=user_headers).status_code == 403
+    changed = backend.client.put(endpoint, json={"is_active": False}, headers=admin_headers)
+    assert changed.status_code == 200, changed.json
+    assert backend.client.get(endpoint, headers=user_headers).status_code == 404
+    assert backend.client.get("/api/policy-rewrite/document-templates", headers=user_headers).json["data"] == []
+    assert backend.client.get(
+        "/api/policy-rewrite/document-templates?include_inactive=true", headers=user_headers,
+    ).status_code == 403
+    assert models.AuditLog.query.filter_by(entity_type="policy_rewrite_document_template").count() == 2
+
+
+@pytest.mark.parametrize("metadata", [
+    {"input_fields": [{"key": "x", "label": "X", "type": "text"}, {"key": "x", "label": "X", "type": "date"}]},
+    {"field_mappings": {"x": "policy..premium"}},
+    {"field_mappings": {"policy": "policy.premium"}},
+    {"input_fields": [{"key": "holder", "label": "Holder", "type": "entity", "multiple": True, "entity_type": "additional_interest"}]},
+])
+def test_upload_rejects_invalid_definitions_without_files(backend, admin_headers, metadata):
+    response = _upload(backend, admin_headers, metadata=metadata)
+    assert response.status_code == 422, response.json
+    assert not list(backend.root.rglob("*.docx"))
+
+
+def test_bad_word_upload_and_bad_queries_fail_explicitly(backend, admin_headers):
+    response = _upload(backend, admin_headers, file=(io.BytesIO(b"not word"), "form.docx"))
+    assert response.status_code == 422
+    assert backend.client.get(
+        "/api/policy-rewrite/document-templates?line_of_business_id=invalid", headers=admin_headers,
+    ).status_code == 422
+    assert backend.client.get(
+        backend.path + "/document-fields?revision_id=invalid", headers=admin_headers,
+    ).status_code == 422
+    assert backend.client.get(
+        backend.path + "/document-fields",
+        query_string={"revision_id": backend.revision.id},
+        headers=admin_headers,
+    ).status_code == 200
+
+
+def test_shared_templates_are_available_for_every_contract_type(backend, db, admin_headers):
+    uploaded = _upload(backend, admin_headers, metadata={"contract_type": None})
+    assert uploaded.status_code == 201
+    for kind in ("auto", "home", "template"):
+        listed = backend.client.get(
+            "/api/policy-rewrite/document-templates",
+            query_string={"contract_type": kind},
+            headers=admin_headers,
+        )
+        assert [row["id"] for row in listed.json["data"]] == [uploaded.json["data"]["id"]]
+
+
+@pytest.mark.parametrize(("kind", "value"), [
+    ("text", "   "), ("text", 123), ("date", "2026-02-30"),
+    ("checkbox", "true"), ("checkbox", 1), ("number", True),
+    ("number", "NaN"), ("number", "1e100000000"), ("number", []),
+    ("entity", True), ("entity", "1"),
+])
+def test_runtime_inputs_are_strict_and_errors_do_not_echo_values(kind, value):
+    definition = {"key": "entry", "label": "Entry", "type": kind, "required": True}
+    if kind == "entity":
+        definition["entity_type"] = "additional_interest"
+    with pytest.raises(PolicyRewriteQuoteError, match="Invalid or missing document inputs"):
+        service._validate_inputs(SimpleNamespace(input_fields=[definition]), {"entry": value})
+
+
+def test_typed_runtime_input_values_and_optional_contacts():
+    template = SimpleNamespace(input_fields=[
+        {"key": "date", "label": "Date", "type": "date", "required": True},
+        {"key": "amount", "label": "Amount", "type": "number"},
+        {"key": "checked", "label": "Checked", "type": "checkbox"},
+        {"key": "holder", "label": "Holder", "type": "entity", "entity_type": "additional_interest"},
+    ])
+    loaded = service._validate_inputs(template, {"date": "2026-11-08", "amount": "12.34", "checked": False})
+    assert loaded["date"] == "2026-11-08"
+    assert str(loaded["amount"]) == "12.34"
+    assert loaded["checked"] is False
+    assert loaded["holder"]["name"] is None
+
+
+def test_renderer_failure_never_logs_input_values(backend, db, admin_headers, monkeypatch, caplog):
+    uploaded = _upload(backend, admin_headers, metadata={
+        "input_fields": [{"key": "secret", "label": "Secret", "type": "text", "sensitive": True}],
+    })
+    template_id = uploaded.json["data"]["id"]
+    secret = "PRIVATE-ONE-OFF-SECRET"
+
+    def fail(_template, _context, output):
+        output.write_bytes(b"partial")
+        raise RuntimeError(secret)
+
+    monkeypatch.setattr(service, "_render_pdf", fail)
+    response = backend.client.post(
+        f"{backend.path}/revisions/{backend.revision.id}/documents",
+        json={"template_id": template_id, "inputs": {"secret": secret}},
+        headers=admin_headers,
+    )
+    assert response.status_code == 500
+    assert secret not in caplog.text
+    assert secret not in json.dumps(response.json)
+    assert not list(backend.root.rglob("*.pdf"))
+    assert models.Document.query.filter_by(policy_rewrite_quote_id=backend.quote.id).count() == 0
+
+
+def test_word_renders_snapshot_and_transient_inputs_to_real_pdf(backend, db, admin_headers):
+    if shutil.which("soffice") is None:
+        pytest.skip("LibreOffice is required for the Word integration test.")
+    secret = "oneoff-bank-12345"
+    upload = _upload(
+        backend, admin_headers,
+        text=(
+            "{{ policy.policy_number }} / {{ input.bank }} / {{ premium_alias }}\n"
+            "{% for insured in insureds %}{{ insured.first_name }} {{ insured.last_name }}{% endfor %}"
+        ),
+        metadata={
+            "field_mappings": {"premium_alias": "policy.premium"},
+            "input_fields": [{"key": "bank", "label": "Bank", "type": "text", "required": True, "sensitive": True}],
+        },
+    )
+    assert upload.status_code == 201, upload.json
+    frozen_number = backend.revision.contract_snapshot["policy_number"]
+    backend.quote.policy_number = "MUTATED-DRAFT-NUMBER"
+    db.session.commit()
+    log_count = models.DocumentGenerationLog.query.count()
+    response = backend.client.post(
+        f"{backend.path}/revisions/{backend.revision.id}/documents",
+        json={"template_id": upload.json["data"]["id"], "inputs": {"bank": secret}},
+        headers=admin_headers,
+    )
+    assert response.status_code == 201, response.json
+    content = backend.client.get(response.json["data"]["download_url"], headers=admin_headers)
+    assert content.status_code == 200
+    text = "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(content.data)).pages)
+    assert frozen_number in text
+    assert secret in text
+    assert "MUTATED-DRAFT-NUMBER" not in text
+    document = db.session.get(models.Document, response.json["data"]["document"]["id"])
+    assert document.metadata_json is None
+    assert models.DocumentGenerationLog.query.count() == log_count
+    assert not list(backend.root.rglob("*.source.docx"))
+    assert len(list(backend.root.rglob("*.pdf"))) == 1
+
+
+def test_pdf_form_renders_separate_inline_created_contact_roles(backend, db, admin_headers):
+    if shutil.which("pdftk") is None:
+        pytest.skip("pdftk is required for the fillable PDF integration test.")
+    from reportlab.pdfgen import canvas
+
+    holders = []
+    for name in ("Certificate Holder Limited", "Additional Insured Limited"):
+        contact = backend.client.post(
+            "/api/additional-interests", json={"name": name, "city": "Toronto"}, headers=admin_headers,
+        )
+        assert contact.status_code == 201, contact.json
+        holders.append(contact.json["id"])
+    stream = io.BytesIO()
+    pdf = canvas.Canvas(stream)
+    for offset, key in enumerate(("bank", "holder", "additional", "policy")):
+        pdf.acroForm.textfield(name=key, x=50, y=700 - offset * 40, width=400)
+    pdf.showPage()
+    pdf.save()
+    stream.seek(0)
+    inputs = [
+        {"key": "bank", "label": "Bank", "type": "text", "sensitive": True, "required": True},
+        *[
+            {"key": key, "label": key, "type": "entity", "entity_type": "additional_interest", "required": True}
+            for key in ("holder", "additional")
+        ],
+    ]
+    upload = _upload(backend, admin_headers, file=(stream, "form.pdf"), metadata={
+        "purpose": "certificate",
+        "input_fields": inputs,
+        "field_mappings": {
+            "bank": "input.bank", "holder": "input.holder.name",
+            "additional": "input.additional.name", "policy": "policy.policy_number",
+        },
+    })
+    assert upload.status_code == 201, upload.json
+    detail = backend.client.get(
+        f"/api/policy-rewrite/document-templates/{upload.json['data']['id']}", headers=admin_headers,
+    )
+    assert set(detail.json["data"]["template_fields"]) == {"bank", "holder", "additional", "policy"}
+    response = backend.client.post(
+        f"{backend.path}/revisions/{backend.revision.id}/documents",
+        json={"template_id": upload.json["data"]["id"], "inputs": {
+            "bank": "not-persisted-1234", "holder": holders[0], "additional": holders[1],
+        }},
+        headers=admin_headers,
+    )
+    assert response.status_code == 201, response.json
+    content = backend.client.get(response.json["data"]["download_url"], headers=admin_headers)
+    reader = PdfReader(io.BytesIO(content.data))
+    text = "\n".join(page.extract_text() for page in reader.pages)
+    assert "not-persisted-1234" in text
+    assert "Certificate Holder Limited" in text
+    assert "Additional Insured Limited" in text
+    assert not reader.get_fields()
+    assert not list(backend.root.rglob("*.fdf"))
+    audit = models.AuditLog.query.filter_by(entity_type="policy_rewrite_document").one()
+    assert "not-persisted-1234" not in audit.changes
+    assert json.loads(audit.changes)["contact_ids"] == {"holder": holders[0], "additional": holders[1]}
+
+
+def test_rewrite_document_migration_round_trip_matches_models(db):
+    path = Path(__file__).resolve().parents[1] / "migrations/versions/rewrite_document_templates_001.py"
+    spec = importlib.util.spec_from_file_location("rewrite_document_migration", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    connection = db.session.connection()
+    with Operations.context(MigrationContext.configure(connection)):
+        module.downgrade()
+        module.upgrade()
+    inspector = sa.inspect(connection)
+    for name in (
+        "policy_rewrite_quote_id", "policy_rewrite_revision_id",
+        "policy_rewrite_cancellation_id", "policy_rewrite_document_template_id",
+    ):
+        assert name in {column["name"] for column in inspector.get_columns("documents")}
+        fk = next(fk for fk in inspector.get_foreign_keys("documents") if fk["constrained_columns"] == [name])
+        assert fk["options"]["ondelete"] == "SET NULL"
+    assert {column["name"] for column in inspector.get_columns("policy_rewrite_document_templates")} == {
+        column.name for column in models.PolicyRewriteDocumentTemplate.__table__.columns
+    }
+
+
+def test_generated_documents_cannot_escape_scope_or_revision_links(
+    backend, db, admin_headers, make_user, monkeypatch,
+):
+    uploaded = _upload(backend, admin_headers)
+    monkeypatch.setattr(service, "_render_pdf", lambda template, context, path: path.write_bytes(b"%PDF-1.7\nsample"))
+    response = backend.client.post(
+        f"{backend.path}/revisions/{backend.revision.id}/documents",
+        json={"template_id": uploaded.json["data"]["id"]}, headers=admin_headers,
+    )
+    assert response.status_code == 201
+    document_id = response.json["data"]["document"]["id"]
+    outsider = established_session_headers(make_user(email="document-outsider@example.test"))
+    for suffix in ("", "/view", "/download"):
+        assert backend.client.get(f"/api/documents/{document_id}{suffix}", headers=outsider).status_code == 404
+    assert backend.client.get(backend.path + "/documents", headers=outsider).status_code == 404
+    assert backend.client.post(
+        f"/api/documents/{document_id}/reassign", json={"policy_id": None}, headers=admin_headers,
+    ).status_code == 409
+    assert backend.client.put(
+        f"/api/documents/{document_id}", json={"policy_id": 999}, headers=admin_headers,
+    ).status_code == 409
+    assert backend.client.delete(f"/api/documents/{document_id}", headers=outsider).status_code == 404
+    assert db.session.get(models.Document, document_id).policy_rewrite_revision_id == backend.revision.id
+
+
+def test_audit_failure_removes_output_and_document_row(backend, db, admin_headers, monkeypatch):
+    uploaded = _upload(backend, admin_headers)
+    monkeypatch.setattr(service, "_render_pdf", lambda template, context, path: path.write_bytes(b"%PDF-1.7\nsample"))
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("audit unavailable")
+
+    monkeypatch.setattr(service, "create_audit_log", fail)
+    response = backend.client.post(
+        f"{backend.path}/revisions/{backend.revision.id}/documents",
+        json={"template_id": uploaded.json["data"]["id"]}, headers=admin_headers,
+    )
+    assert response.status_code == 500
+    assert not list(backend.root.rglob("*.pdf"))
+    assert models.Document.query.filter_by(policy_rewrite_quote_id=backend.quote.id).count() == 0
+
+
+def test_review_and_foreign_revisions_are_rejected(backend, db, admin_headers):
+    uploaded = _upload(backend, admin_headers)
+    review = models.PolicyRewriteRevision.query.filter_by(
+        quote_id=backend.quote.id, revision_type="review",
+    ).one()
+    for revision_id, status in ((review.id, 409), (999999, 404)):
+        response = backend.client.post(
+            f"{backend.path}/revisions/{revision_id}/documents",
+            json={"template_id": uploaded.json["data"]["id"]}, headers=admin_headers,
+        )
+        assert response.status_code == status, response.json
+
+
+def test_cancellation_documents_use_the_cancellation_snapshot(backend, db, admin_headers, monkeypatch):
+    from datetime import datetime, timezone
+
+    upload = _upload(
+        backend, admin_headers,
+        metadata={"purpose": "cancellation_letter"},
+        text="{{ cancellation.reason }}",
+    )
+    snapshot = backend.revision.contract_snapshot
+    cancellation = models.PolicyRewriteCancellation(
+        quote_id=backend.quote.id, cancellation_type="ordinary",
+        effective_at=datetime(2026, 12, 15, tzinfo=timezone.utc),
+        bound_at=datetime(2026, 12, 14, tzinfo=timezone.utc),
+        reason="Insured request",
+        contract_snapshot=snapshot,
+        affected_change_ids=[], invalidated_draft_ids=[],
+    )
+    db.session.add(cancellation)
+    db.session.commit()
+    seen = {}
+
+    def render(template, context, path):
+        seen.update(context["data"])
+        path.write_bytes(b"%PDF-1.7\nsample")
+
+    monkeypatch.setattr(service, "_render_pdf", render)
+    response = backend.client.post(
+        f"{backend.path}/cancellations/{cancellation.id}/documents",
+        json={"template_id": upload.json["data"]["id"]}, headers=admin_headers,
+    )
+    assert response.status_code == 201, response.json
+    assert seen["cancellation"]["reason"] == "Insured request"
+    assert response.json["data"]["document"]["policy_rewrite_cancellation_id"] == cancellation.id
+    assert response.json["data"]["document"]["policy_rewrite_revision_id"] is None

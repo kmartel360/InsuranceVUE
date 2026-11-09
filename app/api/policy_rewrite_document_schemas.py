@@ -1,0 +1,147 @@
+"""Request contracts for rewrite-only document templates and generation."""
+
+import re
+
+from marshmallow import RAISE, Schema, ValidationError, fields, validate, validates_schema
+
+
+_INPUT_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
+_PURPOSES = (
+    "declarations",
+    "change_letter",
+    "cancellation_letter",
+    "renewal_letter",
+    "pink_card",
+    "certificate",
+    "insurer_form",
+    "other",
+)
+
+
+class RewriteDocumentInputFieldSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    key = fields.String(required=True, validate=validate.Regexp(_INPUT_KEY))
+    label = fields.String(required=True, validate=validate.Length(min=1, max=160))
+    type = fields.String(
+        required=True,
+        validate=validate.OneOf(["text", "date", "number", "checkbox", "entity"]),
+    )
+    required = fields.Boolean(load_default=False)
+    sensitive = fields.Boolean(load_default=False)
+    entity_type = fields.String(
+        allow_none=True,
+        load_default=None,
+        validate=validate.OneOf(["additional_interest"]),
+    )
+    multiple = fields.Boolean(load_default=False)
+
+    @validates_schema
+    def validate_entity_kind(self, data, **kwargs):
+        if data["type"] == "entity":
+            if data.get("entity_type") != "additional_interest":
+                raise ValidationError({"entity_type": ["Entity inputs must use an allowed contact source."]})
+            if data["multiple"]:
+                raise ValidationError({"multiple": ["Document contact pickers allow one contact."]})
+        elif data.get("entity_type") is not None or data["multiple"]:
+            raise ValidationError({"entity_type": ["Only entity inputs can configure a contact source."]})
+
+
+class RewriteDocumentTemplateCreateSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    name = fields.String(required=True, validate=validate.Length(min=1, max=200))
+    description = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2000))
+    purpose = fields.String(required=True, validate=validate.OneOf(_PURPOSES))
+    contract_type = fields.String(
+        allow_none=True,
+        load_default=None,
+        validate=validate.OneOf(["auto", "home", "template"]),
+    )
+    line_of_business_id = fields.Integer(
+        allow_none=True, load_default=None, strict=True, validate=validate.Range(min=1),
+    )
+    document_category_id = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+    replaces_template_id = fields.Integer(
+        allow_none=True, load_default=None, strict=True, validate=validate.Range(min=1),
+    )
+    field_mappings = fields.Dict(
+        keys=fields.String(validate=validate.Length(min=1, max=256)),
+        values=fields.String(validate=validate.Length(min=1, max=512)),
+        load_default=dict,
+    )
+    input_fields = fields.List(
+        fields.Nested(RewriteDocumentInputFieldSchema),
+        load_default=list,
+        validate=validate.Length(max=100),
+    )
+
+    @validates_schema
+    def unique_input_keys(self, data, **kwargs):
+        keys = [field["key"] for field in data.get("input_fields", [])]
+        if len(keys) != len(set(keys)):
+            raise ValidationError({"input_fields": ["Input field keys must be unique."]})
+
+
+class RewriteDocumentTemplateUpdateSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    name = fields.String(validate=validate.Length(min=1, max=200))
+    description = fields.String(allow_none=True, validate=validate.Length(max=2000))
+    purpose = fields.String(validate=validate.OneOf(_PURPOSES))
+    contract_type = fields.String(
+        allow_none=True, validate=validate.OneOf(["auto", "home", "template"]),
+    )
+    line_of_business_id = fields.Integer(
+        allow_none=True, strict=True, validate=validate.Range(min=1),
+    )
+    document_category_id = fields.Integer(strict=True, validate=validate.Range(min=1))
+    field_mappings = fields.Dict(
+        keys=fields.String(validate=validate.Length(min=1, max=256)),
+        values=fields.String(validate=validate.Length(min=1, max=512)),
+    )
+    input_fields = fields.List(
+        fields.Nested(RewriteDocumentInputFieldSchema),
+        validate=validate.Length(max=100),
+    )
+    is_active = fields.Boolean()
+
+    @validates_schema
+    def unique_input_keys(self, data, **kwargs):
+        keys = [field["key"] for field in data.get("input_fields", [])]
+        if len(keys) != len(set(keys)):
+            raise ValidationError({"input_fields": ["Input field keys must be unique."]})
+
+
+class RewriteDocumentGenerateSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    template_id = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+    inputs = fields.Dict(keys=fields.String(), values=fields.Raw(), load_default=dict)
+
+
+class RewriteDocumentTemplateQuerySchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    purpose = fields.String(validate=validate.OneOf(_PURPOSES))
+    contract_type = fields.String(validate=validate.OneOf(["auto", "home", "template"]))
+    line_of_business_id = fields.Integer(validate=validate.Range(min=1))
+    include_inactive = fields.Boolean(load_default=False)
+
+
+class RewriteDocumentFieldQuerySchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    revision_id = fields.Integer(validate=validate.Range(min=1))
+    cancellation_id = fields.Integer(validate=validate.Range(min=1))
+
+    @validates_schema
+    def one_source(self, data, **kwargs):
+        if ("revision_id" in data) == ("cancellation_id" in data):
+            raise ValidationError("Select exactly one revision or cancellation.")

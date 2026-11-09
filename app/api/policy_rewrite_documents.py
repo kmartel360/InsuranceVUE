@@ -1,0 +1,295 @@
+"""Rewrite-only document template and generation endpoints."""
+
+import json
+import logging
+
+from flask import Blueprint, jsonify, request, send_file
+from marshmallow import ValidationError
+from sqlalchemy.exc import IntegrityError
+
+import models
+from app.auth import get_current_user
+from app.extensions import db
+from app.services.policy.rewrite_documents import service
+from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+from .policy_rewrite import _account_for_user, _error
+from .policy_rewrite_document_schemas import (
+    RewriteDocumentGenerateSchema,
+    RewriteDocumentFieldQuerySchema,
+    RewriteDocumentTemplateCreateSchema,
+    RewriteDocumentTemplateQuerySchema,
+    RewriteDocumentTemplateUpdateSchema,
+)
+from .utils import register_error_handlers, require_admin, require_auth, user_is_admin
+
+
+bp = Blueprint("policy_rewrite_documents", __name__)
+register_error_handlers(bp)
+logger = logging.getLogger(__name__)
+_create_schema = RewriteDocumentTemplateCreateSchema()
+_update_schema = RewriteDocumentTemplateUpdateSchema()
+_generate_schema = RewriteDocumentGenerateSchema()
+_QUOTE_BASE = "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>"
+
+
+def _account_quote(customer_code, quote_id):
+    account, user = _account_for_user(customer_code)
+    if account is None:
+        return None, None, None
+    quote = models.PolicyRewriteQuote.query.filter_by(
+        id=quote_id,
+        client_customer_code=customer_code,
+    ).one_or_none()
+    if quote is None:
+        return None, None, None
+    return account, user, quote
+
+
+def _load_template_upload(schema):
+    if "file" not in request.files:
+        raise PolicyRewriteQuoteError("Choose a template file to upload.", 400)
+    try:
+        raw = json.loads(request.form.get("metadata", ""))
+    except (TypeError, ValueError) as error:
+        raise PolicyRewriteQuoteError("Template metadata must be valid JSON.", 422) from error
+    return schema.load(raw)
+
+
+def _revision_or_cancellation(quote, revision_id, cancellation_id):
+    if (revision_id is None) == (cancellation_id is None):
+        return None, None, _error(
+            "Select exactly one revision or cancellation.",
+            422,
+            label="Validation failed",
+        )
+    if revision_id is not None:
+        revision = models.PolicyRewriteRevision.query.filter_by(
+            id=revision_id,
+            quote_id=quote.id,
+        ).one_or_none()
+        if revision is None:
+            return None, None, _error("Policy revision not found.", 404)
+        return revision, None, None
+    cancellation = models.PolicyRewriteCancellation.query.filter_by(
+        id=cancellation_id,
+        quote_id=quote.id,
+    ).one_or_none()
+    if cancellation is None:
+        return None, None, _error("Policy cancellation not found.", 404)
+    return None, cancellation, None
+
+
+@bp.route("/policy-rewrite/document-templates", methods=["GET"])
+def list_document_templates():
+    auth_error = require_auth()
+    if auth_error:
+        return auth_error
+    try:
+        query = RewriteDocumentTemplateQuerySchema().load(request.args.to_dict())
+    except ValidationError as error:
+        return _error("Invalid document-template query.", 422, details=error.messages)
+    include_inactive = query["include_inactive"]
+    if include_inactive and not user_is_admin(get_current_user()):
+        return _error("Admin access required.", 403, label="Forbidden")
+    templates = service.list_templates(
+        purpose=query.get("purpose"),
+        contract_type=query.get("contract_type"),
+        line_of_business_id=query.get("line_of_business_id"),
+        active_only=not include_inactive,
+    )
+    return jsonify({"success": True, "data": [service._serialize_template(row) for row in templates]})
+
+
+@bp.route("/policy-rewrite/document-templates/<int:template_id>", methods=["GET"])
+def get_document_template(template_id):
+    auth_error = require_auth()
+    if auth_error:
+        return auth_error
+    template = db.session.get(models.PolicyRewriteDocumentTemplate, template_id)
+    if template is None or not template.is_active and not user_is_admin(get_current_user()):
+        return _error("Document template not found.", 404)
+    try:
+        data = service._serialize_template(template)
+        data["template_fields"] = service.template_fields(template)
+    except PolicyRewriteQuoteError as error:
+        return _error(str(error), error.status_code)
+    return jsonify({"success": True, "data": data})
+
+
+@bp.route("/policy-rewrite/document-templates/<int:template_id>/file", methods=["GET"])
+def download_document_template(template_id):
+    admin_error = require_admin()
+    if admin_error:
+        return admin_error
+    template = db.session.get(models.PolicyRewriteDocumentTemplate, template_id)
+    if template is None:
+        return _error("Document template not found.", 404)
+    try:
+        path = service._template_path(template)
+    except PolicyRewriteQuoteError as error:
+        return _error(str(error), error.status_code)
+    if not path.is_file():
+        return _error("The template file is missing.", 404)
+    return send_file(path, as_attachment=True, download_name=template.original_filename)
+
+
+@bp.route("/policy-rewrite/document-templates", methods=["POST"])
+def upload_document_template():
+    admin_error = require_admin()
+    if admin_error:
+        return admin_error
+    try:
+        loaded = _load_template_upload(_create_schema)
+        template = service.create_template(
+            loaded,
+            request.files["file"],
+            get_current_user().email,
+        )
+        return jsonify({"success": True, "data": service._serialize_template(template)}), 201
+    except PolicyRewriteQuoteError as error:
+        return _error(str(error), error.status_code)
+    except ValidationError as error:
+        return _error(
+            "Invalid document-template metadata.",
+            422,
+            label="Validation failed",
+            details=error.messages,
+        )
+    except IntegrityError:
+        db.session.rollback()
+        return _error("A template with the same active replacement already exists.", 409)
+    except Exception:
+        db.session.rollback()
+        logger.exception("Rewrite document-template upload failed")
+        return _error("The document template could not be uploaded.", 500)
+
+
+@bp.route("/policy-rewrite/document-templates/<int:template_id>", methods=["PUT"])
+def update_document_template(template_id):
+    admin_error = require_admin()
+    if admin_error:
+        return admin_error
+    template = db.session.get(models.PolicyRewriteDocumentTemplate, template_id)
+    if template is None:
+        return _error("Document template not found.", 404)
+    try:
+        data = _update_schema.load(request.get_json() or {})
+    except ValidationError as error:
+        return _error(
+            "Invalid document-template settings.",
+            422,
+            label="Validation failed",
+            details=error.messages,
+        )
+    try:
+        template = service.update_template(template, data)
+        return jsonify({"success": True, "data": service._serialize_template(template)})
+    except PolicyRewriteQuoteError as error:
+        return _error(str(error), error.status_code)
+    except IntegrityError:
+        db.session.rollback()
+        return _error("An active branded replacement already exists.", 409)
+    except Exception:
+        db.session.rollback()
+        logger.exception("Rewrite document-template update failed (template_id=%s)", template_id)
+        return _error("The document-template settings could not be saved.", 500)
+
+
+@bp.route(_QUOTE_BASE + "/documents", methods=["GET"])
+def list_quote_documents(customer_code, quote_id):
+    account, _user, quote = _account_quote(customer_code, quote_id)
+    if account is None:
+        return _error("Account or policy not found.", 404)
+    documents = service.list_generated_documents(quote)
+    return jsonify({
+        "success": True,
+        "data": [document.to_dict() for document in documents],
+        "total": len(documents),
+    })
+
+
+@bp.route(_QUOTE_BASE + "/document-fields", methods=["GET"])
+def document_fields(customer_code, quote_id):
+    account, _user, quote = _account_quote(customer_code, quote_id)
+    if account is None:
+        return _error("Account or policy not found.", 404)
+    try:
+        query = RewriteDocumentFieldQuerySchema().load(request.args.to_dict())
+    except ValidationError as error:
+        return _error("Invalid document-fields query.", 422, details=error.messages)
+    revision_id = query.get("revision_id")
+    cancellation_id = query.get("cancellation_id")
+    revision, cancellation, error_response = _revision_or_cancellation(
+        quote, revision_id, cancellation_id,
+    )
+    if error_response:
+        return error_response
+    try:
+        context = service.build_document_context(
+            quote, revision, cancellation=cancellation,
+        )
+    except PolicyRewriteQuoteError as error:
+        return _error(str(error), error.status_code)
+    return jsonify({
+        "success": True,
+        "data": {
+            "revision_id": context["revision_id"],
+            "cancellation_id": context["cancellation_id"],
+            "revision_type": context["revision_type"],
+            "contract_type": context["contract_type"],
+            "fields": context["fields"],
+        },
+    })
+
+
+@bp.route(_QUOTE_BASE + "/revisions/<int:revision_id>/documents", methods=["POST"])
+@bp.route(_QUOTE_BASE + "/cancellations/<int:cancellation_id>/documents", methods=["POST"])
+def generate_rewrite_document(
+    customer_code, quote_id, revision_id=None, cancellation_id=None,
+):
+    account, _user, quote = _account_quote(customer_code, quote_id)
+    if account is None:
+        return _error("Account or policy not found.", 404)
+    if quote.status != "issued":
+        return _error("Documents can only be generated for an issued policy.", 409)
+    revision, cancellation, error_response = _revision_or_cancellation(
+        quote, revision_id, cancellation_id,
+    )
+    if error_response:
+        return error_response
+    try:
+        request_data = _generate_schema.load(request.get_json() or {})
+    except ValidationError as error:
+        return _error(
+            "Invalid document-generation request.",
+            422,
+            label="Validation failed",
+            details=error.messages,
+        )
+    try:
+        document = service.generate_document(
+            quote,
+            request_data["template_id"],
+            revision=revision,
+            cancellation=cancellation,
+            inputs=request_data["inputs"],
+        )
+    except PolicyRewriteQuoteError as error:
+        return _error(str(error), error.status_code)
+    except Exception as error:
+        db.session.rollback()
+        logger.error(
+            "Rewrite document generation failed (quote_id=%s, revision_id=%s, cancellation_id=%s, error_type=%s)",
+            quote_id,
+            revision_id,
+            cancellation_id,
+            type(error).__name__,
+        )
+        return _error("The document could not be generated.", 500)
+    return jsonify({
+        "success": True,
+        "data": {
+            "document": document.to_dict(),
+            "download_url": f"/api/documents/{document.id}/download",
+        },
+    }), 201

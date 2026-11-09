@@ -4,6 +4,7 @@ rewrite_contract_data_001 renamed the quote column, but review/issue revisions,
 changes, cancellations and renewal baselines still embed it as ``auto_contract``.
 """
 
+import sqlalchemy as sa
 from alembic import op
 
 
@@ -38,6 +39,12 @@ def _rename_key(old, new):
 
 
 def upgrade():
+    # This revision name exceeds Alembic's default VARCHAR(32).
+    op.alter_column(
+        "alembic_version", "version_num",
+        existing_type=sa.String(length=32), type_=sa.String(length=64),
+        existing_nullable=False,
+    )
     _rename_key("auto_contract", "contract_data")
 
 

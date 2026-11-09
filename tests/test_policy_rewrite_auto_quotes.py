@@ -1377,3 +1377,460 @@ def test_rewrite_quote_versioning_and_commission_snapshot_survive_global_shutdow
     listed = client.get(path, headers=admin_headers)
     assert listed.status_code == 200
     assert listed.json["data"][0]["id"] == quote["id"]
+
+
+def _rewrite_document_revision(snapshot, *, revision_type="issue", quote_id=12):
+    return SimpleNamespace(
+        id=34,
+        quote_id=quote_id,
+        revision_type=revision_type,
+        contract_snapshot=snapshot,
+    )
+
+
+def _rewrite_document_snapshot(contract, **overrides):
+    snapshot = {
+        "policy_number": "R-123",
+        "start_date": "2026-01-01",
+        "expiry_date": "2027-01-01",
+        "premium": "1200.00",
+        "statement_month": "2026-01",
+        "named_insureds": [{
+            "member_id": 8,
+            "first_name": "Avery",
+            "last_name": "Example",
+            "date_of_birth": "1980-02-03",
+        }],
+        "resolved_addresses": {
+            "mailing": {"address1": "1 Main St", "city": "Toronto"},
+            "risk": {"address1": "2 Main St", "city": "Toronto"},
+        },
+        "commission_basis": {
+            "company": {"name": "Example Mutual", "rate": "0.12"},
+            "line_of_business": {"name": "Rewrite Auto"},
+            "agent": {"percentage": "60"},
+        },
+        "contract_data": contract,
+    }
+    snapshot.update(overrides)
+    return snapshot
+
+
+def test_rewrite_document_context_uses_issued_revision_and_auto_adapter_fields(db):
+    from app.services.policy.rewrite_documents import build_document_context
+
+    line = models.LineOfBusiness(
+        name="Rewrite Auto", coverage_type="auto", business_segment="personal",
+    )
+    db.session.add(line)
+    db.session.flush()
+    quote = SimpleNamespace(id=12, line_of_business_id=line.id)
+    revision = _rewrite_document_revision(_rewrite_document_snapshot({
+        "vehicles": [{
+            "vehicle_key": "vehicle-private-id",
+            "year": 2020,
+            "make": "Honda",
+            "model": "Civic",
+            "coverages": [{"coverage_code": "collision", "state": "included", "deductible": 500}],
+        }],
+        "drivers": [{
+            "member_id": 8,
+            "role": "principal",
+            "member_snapshot": {
+                "first_name": "Avery",
+                "last_name": "Example",
+                "date_of_birth": "1980-02-03",
+            },
+        }],
+    }))
+
+    result = build_document_context(quote, revision)
+
+    assert result["contract_type"] == "auto"
+    assert result["data"]["policy"]["premium"] == "1200.00"
+    assert result["data"]["addresses"] == {
+        "mailing": {"address1": "1 Main St", "city": "Toronto"},
+        "risk": {"address1": "2 Main St", "city": "Toronto"},
+    }
+    assert result["data"]["contract"]["vehicles"][0]["make"] == "Honda"
+    paths = {field["path"] for field in result["fields"]}
+    assert "contract.vehicles[].make" in paths
+    assert "contract.drivers[].member_snapshot.first_name" in paths
+    assert "contract.drivers[].member_snapshot.date_of_birth" in paths
+    assert "contract.drivers[].role" in paths
+    assert "contract.vehicles[].coverages[].coverage_code" in paths
+    assert "contract.vehicles[].vehicle_key" not in paths
+    assert "insureds[].member_id" not in paths
+
+
+def test_rewrite_document_context_keeps_home_risk_addresses_line_specific(db):
+    from app.services.policy.rewrite_documents import build_document_context
+
+    line = models.LineOfBusiness(name="Rewrite Home", coverage_type="home", business_segment="personal")
+    db.session.add(line)
+    db.session.flush()
+    quote = SimpleNamespace(id=12, line_of_business_id=line.id)
+    revision = _rewrite_document_revision(_rewrite_document_snapshot({
+        "locations": [{
+            "location_id": "loc-1",
+            "property": {"risk_address": "9 Oak St", "risk_city": "Ottawa"},
+            "coverages": [{"code": "dwelling", "label": "Dwelling", "status": "included"}],
+            "mortgages": [],
+        }],
+    }))
+
+    result = build_document_context(quote, revision)
+
+    assert result["contract_type"] == "home"
+    assert "risk" not in result["data"]["addresses"]
+    assert result["data"]["contract"]["locations"][0]["property"]["risk_address"] == "9 Oak St"
+    assert "contract.locations[].property.risk_address" in {
+        field["path"] for field in result["fields"]
+    }
+
+
+def test_rewrite_document_context_uses_frozen_template_structure_labels(db):
+    from app.services.policy.rewrite_documents import build_document_context
+
+    line = models.LineOfBusiness(name="Rewrite Garage", coverage_type=None, business_segment="commercial")
+    db.session.add(line)
+    db.session.flush()
+    version = models.PolicyRewriteTemplateVersion(
+        structure_hash="a" * 64,
+        structure={
+            "template": {"id": 9, "code": "garage", "name": "Garage"},
+            "steps": [{
+                "step_id": 1,
+                "components": [{
+                    "code": "business_info",
+                    "name": "Business information",
+                    "section_type": "form",
+                    "field_schema": {"fields": [
+                        {"key": "legal_name", "label": "Legal name", "type": "text"},
+                    ]},
+                }],
+            }],
+        },
+    )
+    db.session.add(version)
+    db.session.flush()
+    quote = SimpleNamespace(id=12, line_of_business_id=line.id)
+    revision = _rewrite_document_revision(_rewrite_document_snapshot({
+        "template_version_id": version.id,
+        "coverage_template_id": 9,
+        "specialty_step_ids": [],
+        "values": {},
+    }))
+
+    result = build_document_context(quote, revision)
+
+    assert result["contract_type"] == "template"
+    field = next(field for field in result["fields"] if field["path"] == "contract.values.business_info.legal_name")
+    assert field["label"] == "Legal name"
+
+
+@pytest.mark.parametrize(
+    ("revision", "message"),
+    [
+        (_rewrite_document_revision({}, revision_type="review"), "issued revision"),
+        (_rewrite_document_revision({}, quote_id=99), "does not belong"),
+    ],
+)
+def test_rewrite_document_context_rejects_non_issued_or_foreign_revision(db, revision, message):
+    from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+    from app.services.policy.rewrite_documents import build_document_context
+
+    line = models.LineOfBusiness(name="Rewrite Auto", coverage_type="auto", business_segment="personal")
+    db.session.add(line)
+    db.session.flush()
+    quote = SimpleNamespace(id=12, line_of_business_id=line.id)
+
+    with pytest.raises(PolicyRewriteQuoteError, match=message):
+        build_document_context(quote, revision)
+
+
+def test_rewrite_document_field_catalogue_does_not_expose_sensitive_or_internal_keys(db):
+    from app.services.policy.rewrite_documents import build_document_context
+
+    line = models.LineOfBusiness(name="Rewrite Auto", coverage_type="auto", business_segment="personal")
+    db.session.add(line)
+    db.session.flush()
+    quote = SimpleNamespace(id=12, line_of_business_id=line.id)
+    revision = _rewrite_document_revision(_rewrite_document_snapshot({
+        "vehicles": [{
+            "bank_account_number": "must-not-be-listed",
+            "account_holder": "must-not-be-listed",
+            "year": 2021,
+        }],
+        "drivers": [],
+    }))
+
+    result = build_document_context(quote, revision)
+
+    paths = {field["path"] for field in result["fields"]}
+    assert "contract.vehicles[].bank_account_number" not in paths
+    assert "contract.vehicles[].account_holder" not in paths
+    assert "contract.vehicles[].year" in paths
+
+
+def test_rewrite_document_template_upload_resolves_branded_replacement(
+    app, db, tmp_path, monkeypatch,
+):
+    from docx import Document as WordDocument
+    from werkzeug.datastructures import FileStorage
+
+    from app.services.policy.rewrite_documents import service
+    from app.utils.documents.document_service import DocumentService
+
+    monkeypatch.setattr(DocumentService, "PROJECT_ROOT", tmp_path)
+    category = models.DocumentCategory(
+        name="Rewrite Template Upload Test",
+        category_type="client_document",
+        is_active=True,
+    )
+    db.session.add(category)
+    db.session.flush()
+    builtin = models.PolicyRewriteDocumentTemplate(
+        name="Built-in insurer form",
+        purpose="insurer_form",
+        contract_type="auto",
+        document_category_id=category.id,
+        original_filename="builtin.docx",
+        stored_filename="builtin.docx",
+        file_path="instance/builtin.docx",
+        file_size=1,
+        file_type="docx",
+        field_mappings={},
+        input_fields=[],
+        is_builtin=True,
+    )
+    db.session.add(builtin)
+    db.session.commit()
+
+    document = WordDocument()
+    document.add_paragraph("{{ policy.policy_number }}")
+    stream = io.BytesIO()
+    document.save(stream)
+    stream.seek(0)
+    upload = FileStorage(stream=stream, filename="branded.docx")
+
+    replacement = service.create_template(
+        {
+            "name": "Branded insurer form",
+            "purpose": "insurer_form",
+            "contract_type": "auto",
+            "document_category_id": category.id,
+            "replaces_template_id": builtin.id,
+            "field_mappings": {},
+            "input_fields": [],
+        },
+        upload,
+        "admin@example.com",
+    )
+
+    assert replacement.file_type == "docx"
+    assert replacement.replaces_template_id == builtin.id
+    assert service.effective_template(builtin.id).id == replacement.id
+    assert (tmp_path / replacement.file_path).is_file()
+
+
+def test_rewrite_document_generation_keeps_runtime_inputs_transient(
+    app, db, make_user, admin_headers, tmp_path, monkeypatch, request,
+):
+    from app.services.policy.rewrite_documents import service
+    from app.utils.documents.document_service import DocumentService
+    from tests.auth_support import established_session_headers
+
+    client, path, quote, account, _agreement = _financial_policy(
+        app, db, make_user, admin_headers,
+    )
+    revision = models.PolicyRewriteRevision.query.filter_by(
+        quote_id=quote["id"],
+        revision_type="issue",
+    ).one()
+    category = models.DocumentCategory(
+        name="Rewrite Generation Test",
+        category_type="client_document",
+        is_active=True,
+    )
+    contact = models.AdditionalInterest(
+        name="Certificate Holder Inc.",
+        address1="1 Main Street",
+        city="Toronto",
+        province="ON",
+    )
+    db.session.add_all([category, contact])
+    db.session.flush()
+    template = models.PolicyRewriteDocumentTemplate(
+        name="Transient-input form",
+        purpose="insurer_form",
+        contract_type="auto",
+        document_category_id=category.id,
+        original_filename="form.docx",
+        stored_filename="form.docx",
+        file_path="instance/form.docx",
+        file_size=1,
+        file_type="docx",
+        field_mappings={},
+        input_fields=[
+            {
+                "key": "bank_account_number",
+                "label": "Bank account number",
+                "type": "text",
+                "required": True,
+                "sensitive": True,
+            },
+            {
+                "key": "certificate_holder",
+                "label": "Certificate holder",
+                "type": "entity",
+                "required": True,
+                "entity_type": "additional_interest",
+                "multiple": False,
+            },
+        ],
+    )
+    db.session.add(template)
+    db.session.commit()
+
+    project_root = Path(__file__).resolve().parents[1]
+    storage_root = (
+        project_root / "docs" / "clientdocuments"
+        / f"rewrite-document-test-{tmp_path.name}"
+    )
+    output_paths = []
+    monkeypatch.setattr(DocumentService, "PROJECT_ROOT", project_root)
+
+    def build_directory(cls, client_customer_code, client_name=None, policy_number=None):
+        return storage_root / client_customer_code / (policy_number or "general")
+
+    monkeypatch.setattr(
+        DocumentService,
+        "build_client_directory_path",
+        classmethod(build_directory),
+    )
+
+    def cleanup_generated_files():
+        for output_path in output_paths:
+            output_path.unlink(missing_ok=True)
+        for directory in (
+            *(output_path.parent for output_path in output_paths),
+            storage_root / account.customer_code,
+            storage_root,
+        ):
+            if directory.exists():
+                directory.rmdir()
+
+    request.addfinalizer(cleanup_generated_files)
+    rendered = {}
+
+    def render(_template, context, output_path):
+        rendered.update(context["data"]["input"])
+        output_paths.append(output_path)
+        output_path.write_bytes(b"%PDF-1.7\nrewrite test")
+
+    monkeypatch.setattr(service, "_render_pdf", render)
+    runtime_inputs = {
+        "bank_account_number": "transient-account-value",
+        "certificate_holder": contact.id,
+    }
+
+    response = client.post(
+        f"{path}/revisions/{revision.id}/documents",
+        json={"template_id": template.id, "inputs": {"unknown": "rejected"}},
+        headers=admin_headers,
+    )
+    assert response.status_code == 422
+    assert not list(storage_root.rglob("*.pdf"))
+
+    def fail_after_writing(_template, _context, output_path):
+        output_paths.append(output_path)
+        output_path.write_bytes(b"%PDF-1.7\npartial")
+        raise RuntimeError("render failure")
+
+    monkeypatch.setattr(service, "_render_pdf", fail_after_writing)
+    with pytest.raises(RuntimeError, match="render failure"):
+        service.generate_document(
+            db.session.get(models.PolicyRewriteQuote, quote["id"]),
+            template.id,
+            revision=revision,
+            inputs=runtime_inputs,
+        )
+    assert not list(storage_root.rglob("*.pdf"))
+
+    monkeypatch.setattr(service, "_render_pdf", render)
+    response = client.post(
+        f"{path}/revisions/{revision.id}/documents",
+        json={"template_id": template.id, "inputs": runtime_inputs},
+        headers=admin_headers,
+    )
+    assert response.status_code == 201, response.json
+    document_id = response.json["data"]["document"]["id"]
+    stored = db.session.get(models.Document, document_id)
+    assert stored.policy_rewrite_quote_id == quote["id"]
+    assert stored.policy_rewrite_revision_id == revision.id
+    assert stored.policy_rewrite_document_template_id == template.id
+    assert stored.metadata_json is None
+    assert rendered == {
+        "bank_account_number": "transient-account-value",
+        "certificate_holder": {
+            "name": contact.name,
+            "address1": contact.address1,
+            "address2": contact.address2,
+            "city": contact.city,
+            "province": contact.province,
+            "postal_code": contact.postal_code,
+        },
+    }
+
+    audit = models.AuditLog.query.filter_by(
+        entity_type="policy_rewrite_document",
+        entity_id=str(document_id),
+    ).one()
+    assert "transient-account-value" not in audit.changes
+    assert "Certificate Holder Inc." not in audit.changes
+
+    download = client.get(
+        response.json["data"]["download_url"],
+        headers=admin_headers,
+    )
+    assert download.status_code == 200
+    assert download.data == b"%PDF-1.7\nrewrite test"
+    outsider_brokerage = models.Brokerage(name="Out-of-scope document brokerage")
+    db.session.add(outsider_brokerage)
+    db.session.flush()
+    outsider_branch = make_branch(db, brokerage=outsider_brokerage)
+    outsider = make_user(
+        email="out-of-scope-document-user@example.test",
+        brokerage_id=outsider_brokerage.id,
+        branch_id=outsider_branch.id,
+    )
+    outsider_headers = established_session_headers(outsider)
+    assert client.get(
+        f"/api/documents/{document_id}/download",
+        headers=outsider_headers,
+    ).status_code == 404
+    assert client.get(
+        f"/api/documents/{document_id}",
+        headers=outsider_headers,
+    ).status_code == 404
+
+    response = client.get(f"{path}/documents", headers=admin_headers)
+    assert response.status_code == 200
+    assert response.json["data"][0]["policy_rewrite_revision_id"] == revision.id
+    legacy_documents = client.get(
+        f"/api/accounts/{account.customer_code}/documents",
+        headers=admin_headers,
+    )
+    assert all(
+        row["id"] != document_id for row in legacy_documents.json["data"]
+    )
+
+
+def test_rewrite_document_inputs_reject_non_object_payload():
+    from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+    from app.services.policy.rewrite_documents.service import _validate_inputs
+
+    template = SimpleNamespace(input_fields=[])
+    with pytest.raises(PolicyRewriteQuoteError, match="must be an object"):
+        _validate_inputs(template, [])

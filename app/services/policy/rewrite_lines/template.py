@@ -9,6 +9,8 @@ The stored contract is::
 keep the questions they were answered against while the live template evolves.
 """
 
+from copy import deepcopy
+
 from marshmallow import EXCLUDE, Schema, ValidationError, fields
 
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
@@ -97,6 +99,40 @@ def _warnings(contract):
     return templates.missing_required(structure, contract.get("values") or {})
 
 
+def _document_context(contract):
+    structure = templates.version_structure(contract.get("template_version_id"))
+    return {
+        "coverage_template": deepcopy(structure["template"]),
+        "values": deepcopy(contract.get("values") or {}),
+    }
+
+
+def _document_field_definitions(contract):
+    structure = templates.version_structure(contract.get("template_version_id"))
+    definitions = []
+    for component in templates.components(structure):
+        prefix = f"contract.values.{component['code']}"
+        if component["section_type"] in templates.ROW_TYPES:
+            prefix += "[]"
+        for field in templates.input_fields(component):
+            key = templates.field_key(field)
+            path = f"{prefix}.{key}"
+            field_type = (field.get("type") or "text").lower()
+            value_type = (
+                "boolean" if field_type in {"checkbox", "toggle"}
+                else "currency" if field_type in {"currency", "money"}
+                else "number" if field_type in {"number", "integer"}
+                else "date" if field_type == "date"
+                else "string"
+            )
+            definitions.append({
+                "path": path,
+                "label": field.get("label") or key.replace("_", " ").title(),
+                "type": value_type,
+            })
+    return definitions
+
+
 TEMPLATE = register(LineAdapter(
     key=TEMPLATE_KEY,
     label="Coverage template",
@@ -108,4 +144,6 @@ TEMPLATE = register(LineAdapter(
     prepare_renewal=_prepare_renewal,
     contract_warnings=_warnings,
     owns_contract=lambda contract: "template_version_id" in contract,
+    document_context=_document_context,
+    document_field_definitions=_document_field_definitions,
 ))

@@ -43,6 +43,9 @@ class LineAdapter:
     contract_warnings: Callable[[dict], list[str]] | None = None
     # (contract) -> True when the stored contract belongs to this adapter.
     owns_contract: Callable[[Any], bool] | None = None
+    # (stored_contract) -> contract-specific context and stable field definitions.
+    document_context: Callable[[dict], dict] = lambda contract: deepcopy(contract)
+    document_field_definitions: Callable[[dict], list[dict]] = lambda contract: []
 
 
 _ADAPTERS: dict[str, LineAdapter] = {}

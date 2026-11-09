@@ -93,6 +93,7 @@ htmlcov/
 # Documentation builds
 docs/_build/
 tests/*
+!tests/test_policy_rewrite_documents.py
 !tests/conftest.py
 !tests/factories.py
 !tests/auth_support.py

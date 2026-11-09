@@ -2181,6 +2181,24 @@ class Document(db.Model):
         nullable=True,
         index=True
     )
+    policy_rewrite_quote_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy_rewrite_quotes.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    policy_rewrite_revision_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy_rewrite_revisions.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    policy_rewrite_cancellation_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy_rewrite_cancellations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     
     # Business/tax documents (agent's own receipts)
     user_id = db.Column(
@@ -2204,6 +2222,12 @@ class Document(db.Model):
         db.ForeignKey("document_templates.id", ondelete="SET NULL"),
         nullable=True,
         index=True
+    )
+    policy_rewrite_document_template_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy_rewrite_document_templates.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )
     
     # Common fields
@@ -2232,9 +2256,23 @@ class Document(db.Model):
     category = db.relationship('DocumentCategory', back_populates='documents')
     client = db.relationship('Account', foreign_keys=[client_customer_code])
     policy = db.relationship('PolicyTerm', foreign_keys=[policy_id])
+    policy_rewrite_quote = db.relationship(
+        "PolicyRewriteQuote", foreign_keys=[policy_rewrite_quote_id],
+    )
+    policy_rewrite_revision = db.relationship(
+        "PolicyRewriteRevision", foreign_keys=[policy_rewrite_revision_id],
+    )
+    policy_rewrite_cancellation = db.relationship(
+        "PolicyRewriteCancellation", foreign_keys=[policy_rewrite_cancellation_id],
+    )
     user = db.relationship('User', foreign_keys=[user_id])
     tax_category = db.relationship('TaxCategory', foreign_keys=[tax_category_id])
     template = db.relationship('DocumentTemplate', back_populates='documents')
+    rewrite_template = db.relationship(
+        "PolicyRewriteDocumentTemplate",
+        foreign_keys=[policy_rewrite_document_template_id],
+        back_populates="documents",
+    )
     
     def to_dict(self, include_metadata=False):
         """Convert document to dictionary.
@@ -2259,7 +2297,20 @@ class Document(db.Model):
         if self.document_type == 'client':
             result['client_customer_code'] = self.client_customer_code
             result['policy_id'] = self.policy_id
-            result['policy_number'] = self.policy.policy_number if self.policy else None
+            result['policy_rewrite_quote_id'] = self.policy_rewrite_quote_id
+            result['policy_rewrite_revision_id'] = self.policy_rewrite_revision_id
+            result['policy_rewrite_cancellation_id'] = self.policy_rewrite_cancellation_id
+            result['policy_rewrite_document_template_id'] = self.policy_rewrite_document_template_id
+            if self.policy_rewrite_revision:
+                result['policy_number'] = (
+                    self.policy_rewrite_revision.contract_snapshot or {}
+                ).get('policy_number')
+            elif self.policy_rewrite_cancellation:
+                result['policy_number'] = (
+                    self.policy_rewrite_cancellation.contract_snapshot or {}
+                ).get('policy_number')
+            else:
+                result['policy_number'] = self.policy.policy_number if self.policy else None
         
         # Add business/tax document fields
         elif self.document_type == 'business':
@@ -3764,6 +3815,78 @@ class PolicyRewriteTemplateVersion(db.Model):
     structure_hash = db.Column(db.String(64), nullable=False)
     structure = db.Column(db.JSON, nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class PolicyRewriteDocumentTemplate(db.Model):
+    """A rewrite-only DOCX or fillable-PDF generation template."""
+    __tablename__ = "policy_rewrite_document_templates"
+    __table_args__ = (
+        CheckConstraint(
+            "file_type IN ('docx', 'pdf_form')",
+            name="ck_policy_rewrite_document_templates_file_type",
+        ),
+        db.Index(
+            "uq_policy_rewrite_document_templates_active_replacement",
+            "replaces_template_id",
+            unique=True,
+            postgresql_where=db.text("is_active IS TRUE AND replaces_template_id IS NOT NULL"),
+            sqlite_where=db.text("is_active = 1 AND replaces_template_id IS NOT NULL"),
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(200), nullable=False, index=True)
+    description = db.Column(db.Text)
+    purpose = db.Column(db.String(50), nullable=False, index=True)
+    contract_type = db.Column(db.String(32), nullable=True, index=True)
+    line_of_business_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy_type.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    document_category_id = db.Column(
+        db.Integer,
+        db.ForeignKey("document_categories.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    original_filename = db.Column(db.String(255), nullable=False)
+    stored_filename = db.Column(db.String(255), nullable=False, unique=True)
+    file_path = db.Column(db.Text, nullable=False)
+    file_size = db.Column(db.Integer, nullable=False)
+    file_type = db.Column(db.String(20), nullable=False)
+    field_mappings = db.Column(db.JSON, nullable=False, default=dict)
+    input_fields = db.Column(db.JSON, nullable=False, default=list)
+    is_builtin = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    replaces_template_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy_rewrite_document_templates.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true(), index=True)
+    uploaded_by = db.Column(db.String(128))
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=datetime.utcnow,
+        onupdate=datetime.utcnow,
+    )
+
+    category = db.relationship("DocumentCategory")
+    line_of_business = db.relationship("LineOfBusiness")
+    replaces_template = db.relationship(
+        "PolicyRewriteDocumentTemplate",
+        remote_side=[id],
+        foreign_keys=[replaces_template_id],
+    )
+    documents = db.relationship(
+        "Document",
+        foreign_keys="Document.policy_rewrite_document_template_id",
+        back_populates="rewrite_template",
+    )
 
 
 class PolicyRewriteTransaction(db.Model):

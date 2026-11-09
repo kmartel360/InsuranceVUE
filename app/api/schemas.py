@@ -1692,6 +1692,9 @@ class DocumentSchema(ma.SQLAlchemySchema):
     # Client documents
     client_customer_code = ma.auto_field()
     policy_id = ma.auto_field()
+    policy_rewrite_quote_id = ma.auto_field(dump_only=True)
+    policy_rewrite_revision_id = ma.auto_field(dump_only=True)
+    policy_rewrite_cancellation_id = ma.auto_field(dump_only=True)
     # Business/tax documents
     user_id = ma.auto_field()
     tax_category_id = ma.auto_field()
@@ -1699,6 +1702,7 @@ class DocumentSchema(ma.SQLAlchemySchema):
     expense_amount = ma.auto_field()
     # Template system
     template_id = ma.auto_field()
+    policy_rewrite_document_template_id = ma.auto_field(dump_only=True)
     # Common fields
     document_category_id = ma.auto_field(required=True)
     document_type = ma.auto_field(required=True)  # client, tax, general

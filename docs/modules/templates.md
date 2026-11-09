@@ -16,6 +16,109 @@ workflow or API contract changes.
 
 ---
 
+## Rewrite policy document backend
+
+The rewrite uses separate templates (`policy_rewrite_document_templates`) and
+the services in `app/services/policy/rewrite_documents/`. Legacy templates are
+not migrated or used by the rewrite.
+
+### API
+
+All paths below are relative to `/api`. Template uploads/settings/source-file
+downloads require an admin. Other operations require authentication; policy
+operations also enforce the account's existing branch/brokerage scope.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/policy-rewrite/document-templates` | List active templates; filter by `purpose`, `contract_type`, or `line_of_business_id`. Shared templates are included. Admins may request `include_inactive=true`. |
+| POST | `/policy-rewrite/document-templates` | Upload a `.docx` or fillable `.pdf`: multipart `file` plus a JSON `metadata` string. |
+| GET | `/policy-rewrite/document-templates/<id>` | Settings and extracted Word variables/PDF field names (`template_fields`). |
+| GET | `/policy-rewrite/document-templates/<id>/file` | Download the template source (admin only). |
+| PUT | `/policy-rewrite/document-templates/<id>` | Update settings, mappings, inputs, or `is_active` with JSON. Deactivate rather than delete. |
+| GET | `/accounts/<code>/policy-rewrite/quotes/<id>/document-fields?revision_id=<id>` | Snapshot-backed field catalogue for an issued revision. Use `cancellation_id` instead for a cancellation snapshot; exactly one is required. |
+| GET | `/accounts/<code>/policy-rewrite/quotes/<id>/documents` | List generated documents for this rewrite policy. |
+| POST | `/accounts/<code>/policy-rewrite/quotes/<id>/revisions/<revision_id>/documents` | Generate from an immutable `issue` or `change_issue` revision. |
+| POST | `/accounts/<code>/policy-rewrite/quotes/<id>/cancellations/<cancellation_id>/documents` | Generate a cancellation letter from its saved cancellation snapshot. |
+
+Upload metadata includes `name`, `purpose`, `document_category_id`, optional
+`description`, `contract_type` (`auto`, `home`, `template`, or null for shared),
+`line_of_business_id`, `field_mappings`, `input_fields`, and optionally
+`replaces_template_id`. Purposes are `declarations`, `change_letter`,
+`cancellation_letter`, `renewal_letter`, `pink_card`, `certificate`,
+`insurer_form`, and `other`. A replacement must target a built-in template and
+retain its purpose and scope; a partial unique index allows at most one active
+replacement. Generating from the built-in ID automatically selects its active
+replacement.
+
+### Template context and mappings
+
+Word templates use Jinja variables and loops over `policy`, `insureds`,
+`addresses`, `company`, `line`, `commission_basis`, `contract`, and `input`;
+change/cancellation sources also expose their respective event data. Data is
+copied from the selected snapshot, not current account/member/quote values.
+Auto includes its risk address; Home keeps risk addresses inside its locations.
+Word rendering uses an escaping, strict-undefined Jinja sandbox: unavailable
+fields fail explicitly rather than producing a misleading blank document.
+
+PDF `field_mappings` map AcroForm field names to context paths, e.g.
+`{"PolicyNumber": "policy.policy_number", "VIN": "contract.vehicles[0].vin"}`.
+The catalogue uses `[]` for repeated fields; choose an explicit index for a PDF.
+Only scalar values can fill a PDF field. Word mappings optionally provide
+top-level aliases, e.g. `{"policy_number": "policy.policy_number"}`; aliases
+cannot replace reserved namespaces. Unmapped PDFs may be uploaded for
+configuration but cannot be generated until at least one field is mapped.
+
+### One-off inputs and contacts
+
+Generation accepts `{"template_id": 123, "inputs": {...}}`. Input definitions
+contain `key`, `label`, `type` (`text`, `date`, `number`, `checkbox`, or `entity`),
+optional `required`, and `sensitive` (for the future dialog's display). Dates
+use `YYYY-MM-DD`; numbers must be finite and bounded to 24 digits; checkboxes
+require JSON booleans. Unknown fields and invalid/missing required values are
+rejected.
+
+For certificate holders and additional insureds, define separate entity inputs
+with `entity_type: "additional_interest"`. Each accepts one integer contact ID;
+the renderer receives that contact's name and address under `input.<key>`.
+The shared authenticated `/additional-interests` search/create endpoints
+support selecting existing contacts and adding a new contact from the future
+dialog. Inline contact creation is an explicit persistent contact operation,
+separate from transient document inputs.
+
+**No entered input values or rendered context are saved to the database or
+generation logs.** This applies to every one-off field, not just fields marked
+sensitive. The audit contains only document/source/template IDs and selected
+contact IDs. Renderer failures log identifiers and exception type, never raw
+renderer messages or tracebacks that could contain input values. Temporary Word
+and FDF files are cleaned up; failed generation/audit persistence rolls back the
+document record and removes partial output. The generated PDF itself may be
+stored.
+
+### Storage, deployment and remaining work
+
+Template files use the configured `documents.template_storage_path` with a
+`policy_rewrite` subdirectory; generated PDFs use the existing configured client
+document storage. Output records reference the rewrite quote and exact revision
+or cancellation and template, leaving the legacy `policy_id`/`template_id`
+unset. Their FKs use `SET NULL`; no hard-delete API is added for rewrite
+templates. Scoped view/download endpoints support the configured storage root.
+Legacy lists exclude rewrite documents; reassignment/merging into legacy policy
+documents is blocked to preserve the source association and access boundary.
+
+Deploy code and apply `flask db upgrade` for
+`rewrite_document_templates_001`. The earlier
+`rewrite_snapshot_contract_key_001` now widens Alembic's version column to 64
+characters before recording its longer revision name; revision IDs are unchanged.
+Validation covers the captured-baseline-to-head upgrade plus a round-trip of the
+new document migration. Word rendering needs LibreOffice; PDF forms need
+`pdftk`/`fdfgen` (already declared in the production image/dependencies).
+
+This step adds no built-in documents, frontend screens, or lifecycle generation
+triggers. Built-in/branded template selection is supported by the backend, but
+seeding built-ins and wiring automatic **change letters only** remain next-step
+work. Declarations, cancellation/renewal letters, certificates, and other forms
+remain on demand.
+
 ## Part 1 — Client Document Templates
 
 ### Data Model

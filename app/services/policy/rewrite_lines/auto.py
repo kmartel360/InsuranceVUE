@@ -39,6 +39,37 @@ def _coverage_catalogue(effective_date, ownership="owned"):
     return get_coverage_catalogue(effective_date, ownership)
 
 
+def _document_context(contract):
+    return {
+        "vehicles": deepcopy(contract.get("vehicles") or []),
+        "drivers": deepcopy(contract.get("drivers") or []),
+    }
+
+
+def _document_field_definitions(contract):
+    from .document_fields import schema_fields
+
+    fields = schema_fields(RewriteAutoContractInputSchema())
+    fields.extend([
+        {
+            "path": "contract.drivers[].member_snapshot.first_name",
+            "label": "Driver First Name",
+            "type": "string",
+        },
+        {
+            "path": "contract.drivers[].member_snapshot.last_name",
+            "label": "Driver Last Name",
+            "type": "string",
+        },
+        {
+            "path": "contract.drivers[].member_snapshot.date_of_birth",
+            "label": "Driver Date Of Birth",
+            "type": "date",
+        },
+    ])
+    return fields
+
+
 def _prepare_change(account, named_insureds, baseline_contract, source_contract, submitted, line=None):
     contract = _load(submitted)
     baseline_drivers = {
@@ -94,4 +125,6 @@ AUTO = register(LineAdapter(
     renewal_resets={"vehicles.quoted_premium": None},
     parse_quote=_parse_quote,
     coverage_catalogue=_coverage_catalogue,
+    document_context=_document_context,
+    document_field_definitions=_document_field_definitions,
 ))

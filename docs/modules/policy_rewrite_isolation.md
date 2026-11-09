@@ -1012,6 +1012,51 @@ without consulting current profiles or normalizing against a current catalogue.
 - **Validation:** frontend type-check passes, and 77 focused Home change,
   renewal, quote-form, detail and account-integration tests pass.
 
+### Rewrite document-generation foundation
+
+- **Snapshot source:** document data is assembled from an immutable issued
+  `PolicyRewriteRevision`, never from the mutable quote or current account data.
+  Shared policy, insured, mailing-address and commission fields are combined
+  with contract data exposed by the registered Auto, Home or coverage-template
+  adapter.
+- **Field picker:** the context builder returns a path/label/type catalogue for
+  the values available to a document template. Internal identifiers and
+  banking-related fields are excluded. Home risk addresses remain line-specific
+  under each Home location rather than being exposed as a shared risk address.
+- **Decisions:** no documents besides the change letter will be generated
+  automatically for now. Certificate-holder and additional-insured pickers will
+  use the existing contacts and allow adding a contact in the dialog; the
+  certificate supports one additional insured. Typed one-off inputs are never
+  persisted, while the generated files may be saved.
+- **Boundary:** this adds only the snapshot-backed context and field catalogue.
+  It does not yet add templates, rendering, document storage, automatic
+  generation, contact creation or frontend UI.
+
+### Rewrite document backend (Step 2)
+
+- **Ownership:** separate rewrite template model, request schemas, blueprint and
+  generation service. No legacy template data is migrated and no legacy policy
+  or line-specific generator is used to resolve policy data. Common Word/PDF
+  conversion, client storage, contacts, authentication and audit remain shared.
+- **Persistence:** the unified `Document` gains nullable links to the rewrite
+  quote, issued revision/cancellation and rewrite template. Source records are
+  scoped before generation; saved files and downloads use configured storage.
+  Failures roll back the document record and remove partial output.
+- **Privacy:** template-defined one-off inputs are validated and used only in
+  memory. Generation audit stores identifiers/contact IDs only. Errors do not
+  log renderer exception text or tracebacks that could contain input values.
+- **Shared impact:** legacy document lists exclude rewrite output, and common
+  metadata/view/download/delete routes enforce its account scope. Legacy
+  reassignment and merge routes cannot detach/merge generated rewrite output.
+  Existing shared contact search/create supports future inline contact pickers.
+- **Migration compatibility:** with user approval, the snapshot-key migration
+  widens Alembic's version column before recording its longer existing ID.
+  No revision was renamed and no development/production database was reset.
+- **Not included:** built-in template assets, frontend management/dialogs, and
+  lifecycle triggers. No additional automatic generation was enabled.
+- **Reference:** `docs/modules/templates.md` documents the endpoint and input
+  contracts, field mappings, storage and deployment requirements.
+
 ## Next acceptance milestones
 
 The Auto and Home lifecycle slices are implemented in rewrite-owned files.
