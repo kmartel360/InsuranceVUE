@@ -60,6 +60,11 @@ def test_account_creation_rolls_back_when_an_initial_member_is_invalid(
     })
 
     assert response.status_code == 422, response.get_json()
+    body = response.get_json()
+    assert body["success"] is False
+    assert body["error"] == "Validation failed"
+    assert body["message"] == "The Account and its initial Members were not saved."
+    assert body["details"]
     assert db.session.get(models.Account, "912302") is None
     assert models.AccountMember.query.count() == 0
 

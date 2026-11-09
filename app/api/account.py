@@ -27,7 +27,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from app.utils.document_service import DocumentService
 from app.auth import get_current_user
-from .utils import apply_account_visibility, account_in_scope, require_admin
+from .utils import ApiError, apply_account_visibility, account_in_scope, require_admin
 
 client_schema = AccountSchema(session=db.session)
 clients_schema = AccountSchema(many=True)
@@ -547,11 +547,11 @@ def create_client(data):
         assign_creation_ownership(client, get_current_user())
     except ValidationError as err:
         db.session.rollback()
-        return jsonify({
+        raise ApiError(422, {
             'success': False, 'error': 'Validation failed',
             'message': ' '.join(message for messages in err.messages.values() for message in messages),
             'details': err.messages,
-        }), 422
+        })
     try:
         db.session.add(client)
         db.session.flush()
@@ -574,11 +574,11 @@ def create_client(data):
         db.session.commit()
     except ValidationError as err:
         db.session.rollback()
-        return jsonify({
+        raise ApiError(422, {
             'success': False, 'error': 'Validation failed',
             'message': 'The Account and its initial Members were not saved.',
             'details': err.messages,
-        }), 422
+        })
     except IntegrityError as err:
         db.session.rollback()
         constraint = getattr(getattr(err.orig, 'diag', None), 'constraint_name', None)

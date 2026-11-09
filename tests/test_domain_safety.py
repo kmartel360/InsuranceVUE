@@ -73,6 +73,20 @@ def test_creation_requires_resolvable_branch(client, db, make_user, kind):
     assert db.session.get(models.Account, "112233") is None
 
 
+def test_creation_rejection_keeps_its_structured_error_body(client, db, make_user):
+    user = make_user(user_level="agent")
+    response = client.post("/api/accounts", headers=headers_for(user), json={
+        "customer_code": "112233", "name": "Unowned",
+    })
+    body = response.get_json()
+    assert response.status_code == 422
+    assert body["success"] is False
+    assert body["error"] == "Validation failed"
+    assert body["message"]
+    assert isinstance(body["details"], dict) and body["details"]
+    assert db.session.get(models.Account, "112233") is None
+
+
 @pytest.mark.parametrize("assignment", ["foreign_branch", "wrong_brokerage", "missing_writer", "foreign_writer"])
 def test_creation_rejects_invalid_or_out_of_scope_assignment(client, db, make_user, assignment):
     branch, other = make_branch(db), make_branch(db)

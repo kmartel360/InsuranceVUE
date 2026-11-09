@@ -16,8 +16,26 @@ from sqlalchemy.orm.exc import StaleDataError
 # ERROR HANDLERS
 # ============================================================================
 
+class ApiError(HTTPException):
+    """HTTP error that carries its complete JSON body.
+
+    Views wrapped in apifairy's @response cannot return (response, status)
+    error tuples because the first element is dumped through the response
+    schema, which turns the error into a 500. They raise this instead.
+    """
+
+    def __init__(self, status_code, body):
+        super().__init__(description=body.get('message'))
+        self.code = status_code
+        self.body = body
+
+
 def register_error_handlers(bp):
     """Register error handlers for a blueprint"""
+
+    @bp.errorhandler(ApiError)
+    def handle_api_error(e):
+        return jsonify(e.body), e.code
 
     @bp.errorhandler(StaleDataError)
     def handle_database_version_conflict(e):
