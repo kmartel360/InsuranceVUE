@@ -5,6 +5,9 @@ immediately so the caller gets back a persisted instance with an id.
 """
 import itertools
 from datetime import date
+from decimal import Decimal
+
+import sqlalchemy as sa
 
 import models
 
@@ -152,3 +155,60 @@ def make_home_policy(db, **overrides):
     db.session.add(home_policy)
     db.session.commit()
     return home_policy
+
+
+def make_rewrite_quote(db, account, user, **overrides):
+    """Draft rewrite quote with the insurer, line and three commission agreements it requires."""
+    n = next(_seq)
+    company = models.InsuranceCompany(name=f"Test Rewrite Insurer {n}")
+    lob = models.LineOfBusiness(
+        name=f"Test Rewrite Line {n}", business_segment="personal", coverage_type="auto",
+    )
+    db.session.add_all([company, lob])
+    db.session.flush()
+    agreements = [
+        models.CommissionCompanyAgreement(
+            insurance_company_id=company.id, line_of_business_id=lob.id,
+            transaction_types="NBS,RWL", commission_rate=Decimal("0.12"),
+            effective_date=date(2020, 1, 1),
+        ),
+        models.BrokerageBranchAgreement(
+            brokerage_id=user.brokerage_id, branch_id=user.branch_id,
+            transaction_type="NBS", brokerage_percentage=Decimal("10"),
+        ),
+        models.UserCommissionAgreement(
+            branch_id=user.branch_id, user_id=user.id,
+            transaction_type="NBS", user_percentage=Decimal("60"),
+        ),
+    ]
+    db.session.add_all(agreements)
+    db.session.flush()
+    defaults = dict(
+        client_customer_code=account.customer_code,
+        status="quote",
+        renewal_source_snapshot=sa.null(),
+        insurance_company_id=company.id,
+        line_of_business_id=lob.id,
+        commission_agreement_id=agreements[0].id,
+        brokerage_branch_agreement_id=agreements[1].id,
+        user_commission_agreement_id=agreements[2].id,
+        brokerage_id=user.brokerage_id,
+        branch_id=user.branch_id,
+        writing_user_id=user.id,
+        start_date=date(2026, 1, 1),
+        expiry_date=date(2027, 1, 1),
+        named_insureds=[],
+        contract_data={},
+        policy_information={},
+        commission_basis={
+            "company": {"rate": "0.12"},
+            "brokerage": {"percentage": "10"},
+            "branch": {"percentage": "30"},
+            "agent": {"percentage": "60"},
+        },
+    )
+    defaults.update(overrides)
+    quote = models.PolicyRewriteQuote(**defaults)
+    db.session.add(quote)
+    db.session.commit()
+    return quote

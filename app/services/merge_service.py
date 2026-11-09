@@ -31,6 +31,7 @@ ACCOUNT_REFERENCES = (
     (models.HomePolicy, "client_customer_code", "home_policies"),
     (models.CommercialPolicyCoverage, "client_customer_code", "commercial_coverages"),
     (models.DocumentGenerationLog, "client_customer_code", "document_generation_logs"),
+    (models.PolicyRewriteQuote, "client_customer_code", "rewrite_quotes"),
     (models.GoogleContact, "matched_client_id", "google_matches"),
     (models.GoogleContact, "best_candidate_id", "google_candidates"),
 )

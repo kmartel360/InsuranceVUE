@@ -99,6 +99,29 @@ and estimated agent commission uses the quote's stored commission basis.
 
 ## Impact log
 
+### Account merge includes rewrite quotes
+
+- **Change:** `ACCOUNT_REFERENCES` in the legacy-owned `app/services/merge_service.py`
+  now lists `PolicyRewriteQuote.client_customer_code` (kind `rewrite_quotes`).
+  Merging accounts moves the source account's rewrite quotes to the surviving
+  account, shows their count in the preview and records them in the merge audit.
+  `MergeClientDialog.vue` labels the new kind. Revisions, changes, cancellations
+  and ledger rows reference the quote, so they follow it; generated documents
+  already moved through the existing `documents` reference.
+- **Why:** the quote FK is `ondelete=RESTRICT` and was not in the merge plan, so
+  merging an account that had rewrite quotes failed when the source account was
+  deleted. `test_account_merge_plan_covers_every_declared_account_fk` flagged it.
+- **Boundary:** no rewrite schema, service or migration change. The enrollment
+  flag (`policy_rewrite_enabled`) only gates creating new rewrite quotes, so moved
+  quotes stay visible and operable on a surviving account without it; the flag is
+  not merged.
+- **Open item (legacy):** the customer-code change command in
+  `app/api/account.py` still re-points a hard-coded subset of references and does
+  not cover rewrite quotes (or several other account references).
+- **Decision:** no action on the rewrite side; the rename command is deferred.
+- **Evidence:** `tests/test_merge_safety.py` (`test_account_merge_moves_policy_rewrite_quotes`
+  and the all-FKs coverage test); `MergeClientDialog` label added.
+
 ### Coverage-template line adapter (backend)
 
 - **Change:** lines with an admin-assigned `coverage_template_id` (Commercial,

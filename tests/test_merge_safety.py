@@ -13,7 +13,7 @@ import models
 from tests.auth_support import established_session_headers
 from tests.factories import (
     make_account, make_auto_policy, make_home_policy, make_member, make_policy,
-    make_policy_event,
+    make_policy_event, make_rewrite_quote,
 )
 
 
@@ -55,6 +55,24 @@ def test_account_merge_moves_identity_term_transaction_and_shells(client, auth_h
         assert row.client_customer_code == target.customer_code
     audit = models.AuditLog.query.filter_by(operation="merge", entity_type="client").one()
     assert "Source-only notes" in audit.changes
+
+
+def test_account_merge_moves_policy_rewrite_quotes(client, auth_headers, db, test_user):
+    target, source = make_account(db), make_account(db)
+    quote = make_rewrite_quote(db, source, test_user)
+    quote_id, source_code = quote.id, source.customer_code
+    response = client.post(account_url(target, source), headers=auth_headers, json={"dry_run": True})
+    preview = response.get_json()["preview"]
+    assert next(item["count"] for item in preview["records"] if item["kind"] == "rewrite_quotes") == 1
+    response = client.post(account_url(target, source), headers=auth_headers, json={
+        **account_merge_versions(target, source), "preview_token": preview["preview_token"],
+    })
+    assert response.status_code == 200, response.get_json()
+    db.session.expire_all()
+    assert db.session.get(models.Account, source_code) is None
+    assert db.session.get(models.PolicyRewriteQuote, quote_id).client_customer_code == target.customer_code
+    audit = models.AuditLog.query.filter_by(operation="merge", entity_type="client").one()
+    assert "rewrite_quotes" in audit.changes
 
 
 def test_account_merge_plan_covers_every_declared_account_fk():

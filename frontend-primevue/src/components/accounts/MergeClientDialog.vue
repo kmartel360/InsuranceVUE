@@ -202,6 +202,7 @@ function recordLabel(kind: string): string {
     home_policies: "Home policies",
     commercial_coverages: "Commercial coverages",
     document_generation_logs: "Document generation records",
+    rewrite_quotes: "Policy rewrite quotes",
     google_matches: "Google Account matches",
     google_candidates: "Google Account match candidates",
   };
