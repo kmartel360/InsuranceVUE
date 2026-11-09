@@ -19,6 +19,7 @@ _PRIVATE_OR_INTERNAL_KEYS = {
     "id",
     "location_id",
     "member_id",
+    "principal_vehicle_key",
     "quote_id",
     "source_pages",
     "source_change_id",
@@ -117,6 +118,102 @@ def _document_fields(data, definitions):
     return sorted(fields_by_path.values(), key=lambda field: field["path"])
 
 
+def _field_definitions(rows):
+    return [{"path": path, "label": label, "type": kind} for path, label, kind in rows]
+
+
+_ADDRESS_PARTS = (
+    ("address1", "Address 1"),
+    ("address2", "Address 2"),
+    ("city", "City"),
+    ("province", "Province"),
+    ("postal_code", "Postal Code"),
+)
+_SHARED_DEFINITIONS = (
+    ("policy.policy_number", "Policy Number", "string"),
+    ("policy.effective_date", "Effective Date", "date"),
+    ("policy.expiry_date", "Expiry Date", "date"),
+    ("policy.premium", "Premium", "currency"),
+    ("policy.statement_month", "Statement Month", "string"),
+    ("insureds", "Named Insureds", "array"),
+    ("insureds[].company_name", "Insured Company Name", "string"),
+    ("insureds[].first_name", "Insured First Name", "string"),
+    ("insureds[].last_name", "Insured Last Name", "string"),
+    ("insureds[].date_of_birth", "Insured Date Of Birth", "date"),
+    ("company.name", "Insurance Company", "string"),
+    ("line.name", "Line Of Business", "string"),
+    ("line.contract_type", "Contract Type", "string"),
+)
+_CHANGE_DEFINITIONS = (
+    ("change.effective_at", "Change Effective At", "string"),
+    ("change.premium", "Change Premium", "currency"),
+    ("change.notes", "Change Notes", "string"),
+)
+_CANCELLATION_DEFINITIONS = (
+    ("cancellation.effective_at", "Cancellation Effective At", "string"),
+    ("cancellation.bound_at", "Cancellation Bound At", "string"),
+    ("cancellation.cancellation_type", "Cancellation Type", "string"),
+    ("cancellation.reason", "Cancellation Reason", "string"),
+)
+
+
+def base_field_definitions(contract_type, *, change=False, cancellation=False):
+    """Paths every issued snapshot exposes, independent of the line's contract.
+
+    Commission data is deliberately not offered: it is internal and must not reach
+    client documents by accident. The insurer and line names are available above.
+    """
+    rows = list(_SHARED_DEFINITIONS)
+    rows += [(f"addresses.mailing.{key}", f"Mailing {label}", "string") for key, label in _ADDRESS_PARTS]
+    if contract_type == "auto":
+        rows += [(f"addresses.risk.{key}", f"Risk {label}", "string") for key, label in _ADDRESS_PARTS]
+    if change:
+        rows += _CHANGE_DEFINITIONS
+    if cancellation:
+        rows += _CANCELLATION_DEFINITIONS
+    return _field_definitions(rows)
+
+
+def _scope(path):
+    root = path.split(".", 1)[0]
+    return root if root in {"change", "cancellation"} else "policy"
+
+
+def build_field_catalogue(*, line_of_business_id=None, contract_type=None):
+    """List the context paths a template for this scope can map, before any policy exists.
+
+    The result is built from the same definitions that validate mappings at generation
+    time, so every path offered here is accepted for a policy on the same line.
+    """
+    from app.services.policy import rewrite_lines
+
+    line = None
+    adapter = None
+    if line_of_business_id is not None:
+        line = db.session.get(models.LineOfBusiness, line_of_business_id)
+        if line is None:
+            raise PolicyRewriteQuoteError("The selected line of business was not found.", 404)
+        adapter = rewrite_lines.adapter_for(line, require_active=False)
+        if contract_type and adapter.key != contract_type:
+            raise PolicyRewriteQuoteError("The template contract type does not match the selected line.", 422)
+    elif contract_type:
+        adapter = rewrite_lines.adapter_by_key(contract_type)
+
+    definitions = base_field_definitions(
+        adapter.key if adapter else None, change=True, cancellation=True,
+    )
+    if adapter is not None:
+        definitions += adapter.line_field_definitions(line)
+    return {
+        "contract_type": adapter.key if adapter else None,
+        "line_of_business_id": line.id if line else None,
+        "fields": [
+            {**field, "scope": _scope(field["path"])}
+            for field in _document_fields({}, definitions)
+        ],
+    }
+
+
 def build_document_context(quote, revision=None, *, cancellation=None):
     """Return rendering data from an immutable issued or cancellation snapshot.
 
@@ -185,7 +282,14 @@ def build_document_context(quote, revision=None, *, cancellation=None):
         }
 
     data = _safe_document_data(data)
-    definitions = adapter.document_field_definitions(contract)
+    definitions = [
+        *base_field_definitions(
+            adapter.key,
+            change=revision is not None and revision.revision_type == "change_issue",
+            cancellation=cancellation is not None,
+        ),
+        *adapter.document_field_definitions(contract),
+    ]
     return {
         "revision_id": revision.id if revision is not None else None,
         "cancellation_id": cancellation.id if cancellation is not None else None,

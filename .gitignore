@@ -94,6 +94,8 @@ htmlcov/
 docs/_build/
 tests/*
 !tests/test_policy_rewrite_documents.py
+!tests/test_policy_rewrite_document_catalogue.py
+!tests/test_policy_rewrite_template_lines.py
 !tests/conftest.py
 !tests/factories.py
 !tests/auth_support.py

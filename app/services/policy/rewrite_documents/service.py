@@ -15,7 +15,7 @@ from werkzeug.utils import secure_filename
 import models
 from app.extensions import db
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
-from app.services.policy.rewrite_documents.context import build_document_context
+from app.services.policy.rewrite_documents.context import build_document_context, build_field_catalogue
 from app.utils.core.audit import create_audit_log, get_operator
 from app.utils.document_service import DocumentService
 from app.utils.pdf_conversion import convert_docx_to_pdf
@@ -412,6 +412,14 @@ def _pdf_context(template, context):
     return result
 
 
+def _word_environment():
+    # Snapshots and optional inputs use None for "not provided"; Word output must be blank, not the text "None".
+    return SandboxedEnvironment(
+        undefined=StrictUndefined,
+        finalize=lambda value: "" if value is None else value,
+    )
+
+
 def _render_pdf(template, context, output_path):
     if template.file_type == "pdf_form":
         from app.utils.documents.template_service import TemplateService
@@ -430,7 +438,7 @@ def _render_pdf(template, context, output_path):
         data.update(_pdf_context(template, context))
         docx.render(
             data,
-            jinja_env=SandboxedEnvironment(undefined=StrictUndefined),
+            jinja_env=_word_environment(),
             autoescape=True,
         )
         docx.save(str(source_path))

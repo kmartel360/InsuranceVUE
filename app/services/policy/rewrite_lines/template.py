@@ -107,9 +107,14 @@ def _document_context(contract):
     }
 
 
-def _document_field_definitions(contract):
-    structure = templates.version_structure(contract.get("template_version_id"))
-    definitions = []
+_TEMPLATE_DEFINITIONS = (
+    {"path": "contract.coverage_template.code", "label": "Coverage Template Code", "type": "string"},
+    {"path": "contract.coverage_template.name", "label": "Coverage Template Name", "type": "string"},
+)
+
+
+def _structure_field_definitions(structure):
+    definitions = [dict(definition) for definition in _TEMPLATE_DEFINITIONS]
     for component in templates.components(structure):
         prefix = f"contract.values.{component['code']}"
         if component["section_type"] in templates.ROW_TYPES:
@@ -133,6 +138,20 @@ def _document_field_definitions(contract):
     return definitions
 
 
+def _document_field_definitions(contract):
+    return _structure_field_definitions(
+        templates.version_structure(contract.get("template_version_id")),
+    )
+
+
+def _line_field_definitions(line):
+    """Coverage questions of the line's live template and every specialty step it can attach."""
+    if line is None:
+        return [dict(definition) for definition in _TEMPLATE_DEFINITIONS]
+    specialty = [row["step_id"] for row in templates.specialty_catalogue()]
+    return _structure_field_definitions(templates.live_structure(line, specialty))
+
+
 TEMPLATE = register(LineAdapter(
     key=TEMPLATE_KEY,
     label="Coverage template",
@@ -146,4 +165,5 @@ TEMPLATE = register(LineAdapter(
     owns_contract=lambda contract: "template_version_id" in contract,
     document_context=_document_context,
     document_field_definitions=_document_field_definitions,
+    document_line_field_definitions=_line_field_definitions,
 ))

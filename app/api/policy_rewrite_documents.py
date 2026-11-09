@@ -14,6 +14,7 @@ from app.services.policy.rewrite_documents import service
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from .policy_rewrite import _account_for_user, _error
 from .policy_rewrite_document_schemas import (
+    RewriteDocumentFieldCatalogueQuerySchema,
     RewriteDocumentGenerateSchema,
     RewriteDocumentFieldQuerySchema,
     RewriteDocumentTemplateCreateSchema,
@@ -193,6 +194,22 @@ def update_document_template(template_id):
         db.session.rollback()
         logger.exception("Rewrite document-template update failed (template_id=%s)", template_id)
         return _error("The document-template settings could not be saved.", 500)
+
+
+@bp.route("/policy-rewrite/document-field-catalogue", methods=["GET"])
+def document_field_catalogue():
+    admin_error = require_admin()
+    if admin_error:
+        return admin_error
+    try:
+        query = RewriteDocumentFieldCatalogueQuerySchema().load(request.args.to_dict())
+    except ValidationError as error:
+        return _error("Invalid field-catalogue query.", 422, details=error.messages)
+    try:
+        catalogue = service.build_field_catalogue(**query)
+    except PolicyRewriteQuoteError as error:
+        return _error(str(error), error.status_code)
+    return jsonify({"success": True, "data": catalogue})
 
 
 @bp.route(_QUOTE_BASE + "/documents", methods=["GET"])

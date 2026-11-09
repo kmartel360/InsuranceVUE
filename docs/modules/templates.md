@@ -35,6 +35,7 @@ operations also enforce the account's existing branch/brokerage scope.
 | GET | `/policy-rewrite/document-templates/<id>` | Settings and extracted Word variables/PDF field names (`template_fields`). |
 | GET | `/policy-rewrite/document-templates/<id>/file` | Download the template source (admin only). |
 | PUT | `/policy-rewrite/document-templates/<id>` | Update settings, mappings, inputs, or `is_active` with JSON. Deactivate rather than delete. |
+| GET | `/policy-rewrite/document-field-catalogue?contract_type=<auto\|home\|template>&line_of_business_id=<id>` | Admin-only field picker for template authoring, built from the line's contract schema rather than a policy. See "Line field catalogue" below. |
 | GET | `/accounts/<code>/policy-rewrite/quotes/<id>/document-fields?revision_id=<id>` | Snapshot-backed field catalogue for an issued revision. Use `cancellation_id` instead for a cancellation snapshot; exactly one is required. |
 | GET | `/accounts/<code>/policy-rewrite/quotes/<id>/documents` | List generated documents for this rewrite policy. |
 | POST | `/accounts/<code>/policy-rewrite/quotes/<id>/revisions/<revision_id>/documents` | Generate from an immutable `issue` or `change_issue` revision. |
@@ -56,6 +57,34 @@ rescinded or reinstated is rejected with `409` because it is no longer in
 effect. Generated filenames combine the template name and policy number,
 shortened to 120 characters, with a unique suffix.
 
+### Line field catalogue
+
+`GET /policy-rewrite/document-field-catalogue` lets an admin choose mapping
+paths before any policy exists. It returns
+`{contract_type, line_of_business_id, fields: [{path, label, type, scope}]}`
+from the same definitions the generation context uses, with the same safe-key
+filter, so a path offered here is accepted when a template is saved.
+
+- Query: `contract_type` (`auto`, `home`, `template`) and/or `line_of_business_id`.
+  A line implies its contract type; a mismatch is `422`, an unknown line `404`,
+  and a line that has no rewrite adapter `422`. `contract_type=template` without a
+  line returns only the template-metadata paths, because the component fields
+  depend on the line's live coverage template.
+- Template lines list `contract.values.<component>[].<field>` for the line's live
+  template including every optional specialty step, plus
+  `contract.coverage_template.code`/`.name`. Component fields that look like
+  banking data are never listed.
+- `scope` is `policy`, `change` (valid only for `change_letter` templates) or
+  `cancellation` (valid only for `cancellation_letter` templates); the admin UI
+  should offer only scopes that suit the chosen purpose.
+- Paths use `[]` for repeated items and `type: "array"` for the list itself.
+  Arrays cannot fill a Word alias or PDF field; pick a scalar under the list and
+  give an explicit index (`contract.vehicles[0].make`). Word templates can also
+  loop over lists directly.
+- Internal identifiers (`*_id`, vehicle keys), commission data and
+  banking-related fields are never offered. The insurer and line names are
+  available as `company.name` and `line.name`.
+
 ### Template context and mappings
 
 Word templates use Jinja variables and loops over `policy`, `insureds`,
@@ -64,7 +93,10 @@ change/cancellation sources also expose their respective event data. Data is
 copied from the selected snapshot, not current account/member/quote values.
 Auto includes its risk address; Home keeps risk addresses inside its locations.
 Word rendering uses an escaping, strict-undefined Jinja sandbox: unavailable
-fields fail explicitly rather than producing a misleading blank document.
+fields fail explicitly rather than producing a misleading blank document. A
+field that exists but has no value (`null` in the snapshot, or an optional input
+left empty) renders as blank text, never the word "None"; `0` and `false` are
+kept as real values.
 
 PDF `field_mappings` map AcroForm field names to context paths, e.g.
 `{"PolicyNumber": "policy.policy_number", "VIN": "contract.vehicles[0].vin"}`.

@@ -134,6 +134,14 @@ class RewriteDocumentTemplateQuerySchema(Schema):
     include_inactive = fields.Boolean(load_default=False)
 
 
+class RewriteDocumentFieldCatalogueQuerySchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    contract_type = fields.String(validate=validate.OneOf(["auto", "home", "template"]))
+    line_of_business_id = fields.Integer(validate=validate.Range(min=1))
+
+
 class RewriteDocumentFieldQuerySchema(Schema):
     class Meta:
         unknown = RAISE

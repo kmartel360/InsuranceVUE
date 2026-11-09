@@ -46,6 +46,14 @@ class LineAdapter:
     # (stored_contract) -> contract-specific context and stable field definitions.
     document_context: Callable[[dict], dict] = lambda contract: deepcopy(contract)
     document_field_definitions: Callable[[dict], list[dict]] = lambda contract: []
+    # (line | None) -> field definitions before any policy exists, for the template admin.
+    # Adapters whose fields do not depend on a stored contract need no hook.
+    document_line_field_definitions: Callable[[Any], list[dict]] | None = None
+
+    def line_field_definitions(self, line):
+        if self.document_line_field_definitions is not None:
+            return self.document_line_field_definitions(line)
+        return self.document_field_definitions({})
 
 
 _ADAPTERS: dict[str, LineAdapter] = {}
@@ -76,6 +84,13 @@ def _contract_adapter(contract):
             if adapter.owns_contract is not None and adapter.owns_contract(contract):
                 return adapter
     return None
+
+
+def adapter_by_key(key) -> LineAdapter:
+    adapter = _ADAPTERS.get(key)
+    if adapter is None:
+        raise PolicyRewriteQuoteError(f"Unknown contract type: {key}.", 422)
+    return adapter
 
 
 def is_supported(line) -> bool:

@@ -1080,6 +1080,22 @@ without consulting current profiles or normalizing against a current catalogue.
 - **Reference:** `docs/modules/templates.md` documents the endpoint and input
   contracts, field mappings, storage and deployment requirements.
 
+### Rewrite document line catalogue (Step 3a)
+
+- **Ownership:** each line adapter can describe the document fields of its
+  contract before a policy exists (`LineAdapter.line_field_definitions`); Auto
+  and Home derive them from their contract schemas and coverage-template lines
+  from the line's live template. `adapter_by_key` resolves an adapter from an
+  explicit contract type. The shared context builder owns only the shared
+  policy/insured/address/company/line fields and the change/cancellation scopes.
+- **Endpoint:** admin-only `GET /api/policy-rewrite/document-field-catalogue`.
+  No model, migration, commission, transaction or legacy template behavior
+  changed.
+- **Privacy:** internal identifiers, commission data and banking-related fields
+  are excluded; no policy data is read.
+- **Fix:** Word templates now render empty optional values as blank rather than
+  the text "None".
+
 ## Next acceptance milestones
 
 The Auto and Home lifecycle slices are implemented in rewrite-owned files.

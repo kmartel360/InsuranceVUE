@@ -222,6 +222,36 @@ def test_word_renders_snapshot_and_transient_inputs_to_real_pdf(backend, db, adm
     assert len(list(backend.root.rglob("*.pdf"))) == 1
 
 
+def test_word_templates_render_missing_optional_values_as_blank(backend, db, admin_headers, monkeypatch):
+    rendered = []
+
+    def capture(source, output):
+        rendered.append("\n".join(paragraph.text for paragraph in WordDocument(str(source)).paragraphs))
+        output.write_bytes(b"%PDF-1.7\nsample")
+        return True
+
+    monkeypatch.setattr(service, "convert_docx_to_pdf", capture)
+    upload = _upload(
+        backend, admin_headers,
+        text="Note=[{{ input.note }}] Alias=[{{ note_alias }}] Zero=[{{ input.count }}]",
+        metadata={
+            "field_mappings": {"note_alias": "input.note"},
+            "input_fields": [
+                {"key": "note", "label": "Note", "type": "text"},
+                {"key": "count", "label": "Count", "type": "number"},
+            ],
+        },
+    )
+    assert upload.status_code == 201, upload.json
+    response = backend.client.post(
+        f"{backend.path}/revisions/{backend.revision.id}/documents",
+        json={"template_id": upload.json["data"]["id"], "inputs": {"count": 0}},
+        headers=admin_headers,
+    )
+    assert response.status_code == 201, response.json
+    assert rendered == ["Note=[] Alias=[] Zero=[0]"]
+
+
 def test_pdf_form_renders_separate_inline_created_contact_roles(backend, db, admin_headers):
     if shutil.which("pdftk") is None:
         pytest.skip("pdftk is required for the fillable PDF integration test.")
