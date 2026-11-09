@@ -12,6 +12,11 @@ const owned = {
     import: "default",
     eager: true,
   }),
+  ...import.meta.glob("../../services/policyRewriteDocumentsApi.ts", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }),
 };
 const legacy = {
   ...import.meta.glob("../auto-policy/**/*.{vue,ts}", {

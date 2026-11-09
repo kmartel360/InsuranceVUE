@@ -1,0 +1,296 @@
+import { api } from "@/services/api";
+import { documentsApi } from "@/services/documentsApi";
+
+// ─── Vocabulary ──────────────────────────────────────────────────────────────
+
+export const REWRITE_DOCUMENT_PURPOSES = [
+  { value: "declarations", label: "Declarations" },
+  { value: "change_letter", label: "Change letter" },
+  { value: "cancellation_letter", label: "Cancellation letter" },
+  { value: "renewal_letter", label: "Renewal letter" },
+  { value: "pink_card", label: "Pink card" },
+  { value: "certificate", label: "Certificate" },
+  { value: "insurer_form", label: "Insurer form" },
+  { value: "other", label: "Other" },
+] as const;
+
+export type RewriteDocumentPurpose = (typeof REWRITE_DOCUMENT_PURPOSES)[number]["value"];
+
+export const REWRITE_DOCUMENT_CONTRACT_TYPES = [
+  { value: "auto", label: "Auto" },
+  { value: "home", label: "Home" },
+  { value: "template", label: "Coverage-template lines" },
+] as const;
+
+export type RewriteDocumentContractType = (typeof REWRITE_DOCUMENT_CONTRACT_TYPES)[number]["value"];
+
+export type RewriteDocumentFileType = "docx" | "pdf_form";
+export type RewriteDocumentInputType = "text" | "date" | "number" | "checkbox" | "entity";
+
+export const REWRITE_DOCUMENT_INPUT_TYPES: { value: RewriteDocumentInputType; label: string }[] = [
+  { value: "text", label: "Text" },
+  { value: "date", label: "Date" },
+  { value: "number", label: "Number" },
+  { value: "checkbox", label: "Checkbox" },
+  { value: "entity", label: "Contact" },
+];
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+/** A one-off value typed into the generation dialog. It is never saved. */
+export interface RewriteDocumentInputField {
+  key: string;
+  label: string;
+  type: RewriteDocumentInputType;
+  required: boolean;
+  /** Masks the value in the dialog. */
+  sensitive: boolean;
+  /** Only `entity` inputs name a contact source. */
+  entity_type: "additional_interest" | null;
+  multiple: boolean;
+}
+
+export interface RewriteDocumentTemplate {
+  id: number;
+  name: string;
+  description: string | null;
+  purpose: RewriteDocumentPurpose;
+  contract_type: RewriteDocumentContractType | null;
+  line_of_business_id: number | null;
+  line_of_business_name: string | null;
+  document_category_id: number;
+  document_category_name: string | null;
+  original_filename: string;
+  file_type: RewriteDocumentFileType;
+  /** Word alias or PDF field name → context path. */
+  field_mappings: Record<string, string>;
+  input_fields: RewriteDocumentInputField[];
+  is_builtin: boolean;
+  replaces_template_id: number | null;
+  is_active: boolean;
+  uploaded_by: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface RewriteDocumentTemplateDetail extends RewriteDocumentTemplate {
+  /** Word variables used by the file, or the PDF's form field names. */
+  template_fields: string[];
+}
+
+export interface RewriteDocumentTemplateQuery {
+  purpose?: RewriteDocumentPurpose;
+  contract_type?: RewriteDocumentContractType;
+  line_of_business_id?: number;
+  /** Admin only. */
+  include_inactive?: boolean;
+}
+
+export interface RewriteDocumentTemplateSettings {
+  name: string;
+  description?: string | null;
+  purpose: RewriteDocumentPurpose;
+  /** Null or omitted shares the template with every contract type. */
+  contract_type?: RewriteDocumentContractType | null;
+  line_of_business_id?: number | null;
+  document_category_id: number;
+  /** Only a built-in template can be replaced; a branded copy keeps its purpose and scope. */
+  replaces_template_id?: number | null;
+  field_mappings?: Record<string, string>;
+  input_fields?: RewriteDocumentInputField[];
+}
+
+export type RewriteDocumentTemplateUpdate = Partial<
+  Omit<RewriteDocumentTemplateSettings, "replaces_template_id">
+> & { is_active?: boolean };
+
+export type RewriteDocumentFieldScope = "policy" | "change" | "cancellation";
+export type RewriteDocumentFieldType =
+  | "string"
+  | "number"
+  | "currency"
+  | "date"
+  | "boolean"
+  | "array";
+
+export interface RewriteDocumentCatalogueField {
+  /** `[]` marks repeated items; a mapping needs an explicit index such as `[0]`. */
+  path: string;
+  label: string;
+  type: RewriteDocumentFieldType;
+  scope: RewriteDocumentFieldScope;
+}
+
+export interface RewriteDocumentFieldCatalogue {
+  contract_type: RewriteDocumentContractType;
+  line_of_business_id: number | null;
+  fields: RewriteDocumentCatalogueField[];
+}
+
+export interface RewriteDocumentFieldCatalogueQuery {
+  contract_type?: RewriteDocumentContractType;
+  line_of_business_id?: number;
+}
+
+/** Date `YYYY-MM-DD`, number, boolean or a contact id; null when left empty. */
+export type RewriteDocumentInputValue = string | number | boolean | null;
+export type RewriteDocumentInputValues = Record<string, RewriteDocumentInputValue>;
+
+export interface RewriteGeneratedDocument {
+  id: number;
+  filename: string;
+  mime_type: string | null;
+  file_size: number | null;
+  uploaded_by: string | null;
+  uploaded_at: string | null;
+  notes: string | null;
+  policy_number: string | null;
+  policy_rewrite_quote_id: number | null;
+  policy_rewrite_revision_id: number | null;
+  policy_rewrite_cancellation_id: number | null;
+  policy_rewrite_document_template_id: number | null;
+  document_category_id: number | null;
+  category_name: string | null;
+}
+
+export interface RewriteGenerateDocumentResult {
+  document: RewriteGeneratedDocument;
+  download_url: string;
+}
+
+type ApiEnvelope<T> = { success: boolean; data: T };
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+export function rewriteDocumentPurposeLabel(purpose: RewriteDocumentPurpose): string {
+  return REWRITE_DOCUMENT_PURPOSES.find((item) => item.value === purpose)?.label ?? purpose;
+}
+
+/**
+ * Catalogue scopes a template may map from. `change.*` only exists for change
+ * letters and `cancellation.*` only for cancellation letters.
+ */
+export function catalogueScopesForPurpose(
+  purpose: RewriteDocumentPurpose,
+): RewriteDocumentFieldScope[] {
+  if (purpose === "change_letter") return ["policy", "change"];
+  if (purpose === "cancellation_letter") return ["policy", "cancellation"];
+  return ["policy"];
+}
+
+/** Generated files carry a unique suffix; users should see and save the plain name. */
+export function rewriteDocumentDisplayName(filename: string): string {
+  return filename.replace(/_[0-9a-f]{12}(\.[A-Za-z0-9]+)$/, "$1");
+}
+
+// ─── API ─────────────────────────────────────────────────────────────────────
+
+const quoteBase = (customerCode: string, quoteId: number) =>
+  `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}`;
+
+export const policyRewriteDocumentsApi = {
+  async listTemplates(
+    params: RewriteDocumentTemplateQuery = {},
+  ): Promise<RewriteDocumentTemplate[]> {
+    const response = await api.get<ApiEnvelope<RewriteDocumentTemplate[]>>(
+      "/policy-rewrite/document-templates",
+      { params },
+    );
+    return response.data.data;
+  },
+
+  async getTemplate(templateId: number): Promise<RewriteDocumentTemplateDetail> {
+    const response = await api.get<ApiEnvelope<RewriteDocumentTemplateDetail>>(
+      `/policy-rewrite/document-templates/${templateId}`,
+    );
+    return response.data.data;
+  },
+
+  async createTemplate(
+    file: File,
+    settings: RewriteDocumentTemplateSettings,
+  ): Promise<RewriteDocumentTemplate> {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("metadata", JSON.stringify(settings));
+    const response = await api.post<ApiEnvelope<RewriteDocumentTemplate>>(
+      "/policy-rewrite/document-templates",
+      form,
+    );
+    return response.data.data;
+  },
+
+  async updateTemplate(
+    templateId: number,
+    payload: RewriteDocumentTemplateUpdate,
+  ): Promise<RewriteDocumentTemplate> {
+    const response = await api.put<ApiEnvelope<RewriteDocumentTemplate>>(
+      `/policy-rewrite/document-templates/${templateId}`,
+      payload,
+    );
+    return response.data.data;
+  },
+
+  /** The uploaded template source (admin only). */
+  async downloadTemplateFile(templateId: number): Promise<Blob> {
+    const response = await api.get<Blob>(`/policy-rewrite/document-templates/${templateId}/file`, {
+      responseType: "blob",
+    });
+    return response.data;
+  },
+
+  async getFieldCatalogue(
+    params: RewriteDocumentFieldCatalogueQuery,
+  ): Promise<RewriteDocumentFieldCatalogue> {
+    const response = await api.get<ApiEnvelope<RewriteDocumentFieldCatalogue>>(
+      "/policy-rewrite/document-field-catalogue",
+      { params },
+    );
+    return response.data.data;
+  },
+
+  async listPolicyDocuments(
+    customerCode: string,
+    quoteId: number,
+  ): Promise<RewriteGeneratedDocument[]> {
+    const response = await api.get<ApiEnvelope<RewriteGeneratedDocument[]>>(
+      `${quoteBase(customerCode, quoteId)}/documents`,
+    );
+    return response.data.data;
+  },
+
+  /** Typed `inputs` are sent once and never stored by the server or the client. */
+  async generateFromRevision(
+    customerCode: string,
+    quoteId: number,
+    revisionId: number,
+    payload: { template_id: number; inputs: RewriteDocumentInputValues },
+  ): Promise<RewriteGenerateDocumentResult> {
+    const response = await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
+      `${quoteBase(customerCode, quoteId)}/revisions/${revisionId}/documents`,
+      payload,
+    );
+    return response.data.data;
+  },
+
+  async generateFromCancellation(
+    customerCode: string,
+    quoteId: number,
+    cancellationId: number,
+    payload: { template_id: number; inputs: RewriteDocumentInputValues },
+  ): Promise<RewriteGenerateDocumentResult> {
+    const response = await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
+      `${quoteBase(customerCode, quoteId)}/cancellations/${cancellationId}/documents`,
+      payload,
+    );
+    return response.data.data;
+  },
+
+  viewDocument(documentId: number): Promise<Blob> {
+    return documentsApi.view(documentId);
+  },
+
+  downloadDocument(documentId: number): Promise<Blob> {
+    return documentsApi.download(documentId);
+  },
+};
