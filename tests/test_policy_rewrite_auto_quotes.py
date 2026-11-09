@@ -64,28 +64,36 @@ def test_auto_term_restriction_does_not_apply_to_home_or_commercial(app, db, cov
     validate_term(line, {"vehicles": [{"is_commercial": commercial_vehicle}]}, date(2026, 1, 1), date(2026, 10, 1))
 
 
-@pytest.mark.parametrize("field", ["risk_address", "risk_city", "risk_province", "risk_postal_code"])
-def test_home_review_requires_catalogue_property_fields_but_allows_incomplete_drafts(field):
+@pytest.mark.parametrize("field,label", [
+    ("risk_address", "Risk Address"),
+    ("risk_city", "City"),
+    ("risk_province", "Province"),
+    ("risk_postal_code", "Postal Code"),
+])
+def test_home_review_requires_catalogue_property_fields_but_allows_incomplete_drafts(field, label):
     from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
     from app.services.policy.rewrite_lines import prepare_contract
 
     line = SimpleNamespace(coverage_type="home", is_active=True, name="Homeowners")
     contract = {
-        "schema_version": 1,
-        "policy_type": "homeowner",
-        "property": {
-            "risk_address": "10 Main Street",
-            "risk_city": "Toronto",
-            "risk_province": "ON",
-            "risk_postal_code": "M1M 1M1",
-        },
-        "coverages": [],
+        "schema_version": 2,
+        "locations": [{
+            "location_id": "home-1",
+            "policy_type": "homeowner",
+            "property": {
+                "risk_address": "10 Main Street",
+                "risk_city": "Toronto",
+                "risk_province": "ON",
+                "risk_postal_code": "M1M 1M1",
+            },
+            "coverages": [],
+        }],
     }
-    contract["property"].pop(field)
+    contract["locations"][0]["property"].pop(field)
 
     draft = prepare_contract(None, line, [{"member_id": 1}], contract)
-    assert draft["property"][field] is None
-    with pytest.raises(PolicyRewriteQuoteError, match="required Home property details"):
+    assert draft["locations"][0]["property"][field] is None
+    with pytest.raises(PolicyRewriteQuoteError, match=rf"required Home property details.*Location 1: {label}"):
         prepare_contract(None, line, [{"member_id": 1}], contract, for_review=True)
 
 

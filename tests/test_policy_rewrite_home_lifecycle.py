@@ -8,24 +8,31 @@ from tests.test_policy_rewrite_auto_quotes import _quote_payload, _rewrite_auto_
 
 def home_contract():
     return {
-        "schema_version": 1,
-        "policy_type": "homeowner",
-        "property": {
-            "risk_address": "10 Main Street",
-            "risk_city": "Toronto",
-            "risk_province": "ON",
-            "risk_postal_code": "M1M 1M1",
-            "year_built": 2000,
-        },
-        "coverages": [{
-            "code": "dwelling",
-            "label": "Residence",
-            "status": "included",
-            "limit_amount": 600000,
-            "premium": 1200,
-            "source_pages": [4],
+        "schema_version": 2,
+        "locations": [{
+            "location_id": "location-1",
+            "policy_type": "homeowner",
+            "property": {
+                "risk_address": "10 Main Street",
+                "risk_city": "Toronto",
+                "risk_province": "ON",
+                "risk_postal_code": "M1M 1M1",
+                "year_built": 2000,
+            },
+            "coverages": [{
+                "code": "dwelling",
+                "label": "Residence",
+                "status": "included",
+                "limit_amount": 600000,
+                "premium": 1200,
+                "source_pages": [4],
+            }],
         }],
     }
+
+
+def first_location(contract_data):
+    return contract_data["locations"][0]
 
 
 def test_home_quote_create_review_issue_uses_shared_lifecycle_without_legacy_writes(
@@ -54,12 +61,12 @@ def test_home_quote_create_review_issue_uses_shared_lifecycle_without_legacy_wri
     )
     assert response.status_code == 201, response.json
     quote = response.json["data"]
-    assert quote["contract_data"]["policy_type"] == "homeowner"
+    assert first_location(quote["contract_data"])["policy_type"] == "homeowner"
     assert "auto_contract" not in quote
-    assert models.PolicyRewriteQuote.query.one().contract_data["policy_type"] == "homeowner"
+    assert first_location(models.PolicyRewriteQuote.query.one().contract_data)["policy_type"] == "homeowner"
 
     incomplete_contract = home_contract()
-    incomplete_contract["property"]["risk_city"] = " "
+    first_location(incomplete_contract)["property"]["risk_city"] = " "
     payload["version"] = quote["version"]
     payload["contract_data"] = incomplete_contract
     incomplete_update = client.put(
@@ -87,7 +94,7 @@ def test_home_quote_create_review_issue_uses_shared_lifecycle_without_legacy_wri
     )
     assert updated.status_code == 200, updated.json
     quote = updated.json["data"]
-    assert quote["contract_data"]["property"]["risk_city"] == "Toronto"
+    assert first_location(quote["contract_data"])["property"]["risk_city"] == "Toronto"
 
     reviewed = client.post(
         f"{base}/{quote['id']}/review",
@@ -96,8 +103,9 @@ def test_home_quote_create_review_issue_uses_shared_lifecycle_without_legacy_wri
     )
     assert reviewed.status_code == 200, reviewed.json
     revision = models.PolicyRewriteRevision.query.one()
-    assert revision.contract_snapshot["contract_data"]["policy_type"] == "homeowner"
-    assert revision.contract_snapshot["contract_data"]["property"]["year_built"] == 2000
+    snapshot_location = first_location(revision.contract_snapshot["contract_data"])
+    assert snapshot_location["policy_type"] == "homeowner"
+    assert snapshot_location["property"]["year_built"] == 2000
     assert "auto_contract" not in revision.contract_snapshot
 
     issued = client.post(
@@ -135,7 +143,7 @@ def test_home_quote_create_review_issue_uses_shared_lifecycle_without_legacy_wri
     assert started.status_code == 201, started.json
     change = started.json["data"]["change"]
     contract = home_contract()
-    contract["property"]["year_built"] = 2001
+    first_location(contract)["property"]["year_built"] = 2001
     changed = client.put(
         f"{path}/changes/{change['id']}",
         json={
@@ -149,7 +157,8 @@ def test_home_quote_create_review_issue_uses_shared_lifecycle_without_legacy_wri
         headers=admin_headers,
     )
     assert changed.status_code == 200, changed.json
-    assert changed.json["data"]["change"]["contract_snapshot"]["contract_data"]["property"]["year_built"] == 2001
+    changed_snapshot = changed.json["data"]["change"]["contract_snapshot"]
+    assert first_location(changed_snapshot["contract_data"])["property"]["year_built"] == 2001
     reviewed_change = client.post(
         f"{path}/changes/{change['id']}/review",
         json={"version": changed.json["data"]["version"]},
@@ -199,12 +208,13 @@ def test_home_quote_create_review_issue_uses_shared_lifecycle_without_legacy_wri
         headers=admin_headers,
     )
     assert renewal.status_code == 201, renewal.json
-    renewed_contract = renewal.json["data"]["renewal"]["contract_data"]
-    assert renewed_contract["property"]["year_built"] == 2001
-    assert renewed_contract["coverages"][0]["premium"] is None
-    assert renewed_contract["coverages"][0]["source_pages"] == []
+    renewed_location = first_location(renewal.json["data"]["renewal"]["contract_data"])
+    assert renewed_location["property"]["year_built"] == 2001
+    assert renewed_location["coverages"][0]["premium"] is None
+    assert renewed_location["coverages"][0]["source_pages"] == []
     renewal_row = models.PolicyRewriteQuote.query.filter_by(renewal_of_id=quote["id"]).one()
-    assert renewal_row.renewal_source_snapshot["contract_data"]["coverages"][0]["source_pages"] == [4]
+    source_location = first_location(renewal_row.renewal_source_snapshot["contract_data"])
+    assert source_location["coverages"][0]["source_pages"] == [4]
 
     cancellation_date = date.today() + timedelta(days=1)
     cancellation_effective = f"{cancellation_date.isoformat()}T12:00"
@@ -217,7 +227,8 @@ def test_home_quote_create_review_issue_uses_shared_lifecycle_without_legacy_wri
         headers=admin_headers,
     )
     assert cancellation_preview.status_code == 200, cancellation_preview.json
-    assert cancellation_preview.json["data"]["contract_snapshot"]["contract_data"]["property"]["year_built"] == 2001
+    preview_snapshot = cancellation_preview.json["data"]["contract_snapshot"]
+    assert first_location(preview_snapshot["contract_data"])["property"]["year_built"] == 2001
     cancellation = client.post(
         f"{path}/cancellations",
         json={
@@ -230,4 +241,5 @@ def test_home_quote_create_review_issue_uses_shared_lifecycle_without_legacy_wri
         headers=admin_headers,
     )
     assert cancellation.status_code == 201, cancellation.json
-    assert cancellation.json["data"]["cancellations"][0]["contract_snapshot"]["contract_data"]["property"]["year_built"] == 2001
+    cancelled_snapshot = cancellation.json["data"]["cancellations"][0]["contract_snapshot"]
+    assert first_location(cancelled_snapshot["contract_data"])["property"]["year_built"] == 2001
