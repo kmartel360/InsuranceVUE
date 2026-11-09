@@ -50,6 +50,12 @@ retain its purpose and scope; a partial unique index allows at most one active
 replacement. Generating from the built-in ID automatically selects its active
 replacement.
 
+Generation requires an issued policy. Cancellation letters, and only
+cancellation letters, use a cancellation snapshot; a cancellation that was later
+rescinded or reinstated is rejected with `409` because it is no longer in
+effect. Generated filenames combine the template name and policy number,
+shortened to 120 characters, with a unique suffix.
+
 ### Template context and mappings
 
 Word templates use Jinja variables and loops over `policy`, `insureds`,

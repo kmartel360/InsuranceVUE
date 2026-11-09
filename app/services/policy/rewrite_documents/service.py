@@ -28,6 +28,8 @@ _CONTEXT_ROOTS = {
     "policy", "insureds", "addresses", "company", "line", "commission_basis",
     "contract", "change", "cancellation", "input",
 }
+# Keeps "<base>_<uuid12>.pdf" well inside the 255-character limit of the filename columns and filesystems.
+_MAX_FILENAME_BASE = 120
 
 
 def _template_directory():
@@ -461,6 +463,10 @@ def _check_template_for_policy(template, context, quote, *, cancellation):
 def generate_document(quote, template_id, *, revision=None, cancellation=None, inputs=None):
     if quote.status != "issued":
         raise PolicyRewriteQuoteError("Documents can only be generated for an issued policy.", 409)
+    if cancellation is not None and cancellation.restored_at is not None:
+        raise PolicyRewriteQuoteError(
+            "This cancellation has been reversed, so a cancellation letter can no longer be generated.", 409,
+        )
     template = effective_template(template_id)
     _validate_mappings(template.field_mappings or {}, template.file_type)
     context = build_document_context(quote, revision, cancellation=cancellation)
@@ -483,7 +489,10 @@ def generate_document(quote, template_id, *, revision=None, cancellation=None, i
         policy_number=policy_number,
     )
     DocumentService.ensure_directory(directory)
-    base_name = secure_filename(f"{template.name}_{policy_number}") or f"rewrite-{quote.id}"
+    base_name = (
+        secure_filename(f"{template.name}_{policy_number}")[:_MAX_FILENAME_BASE].strip("._-")
+        or f"rewrite-{quote.id}"
+    )
     stored_filename = f"{base_name}_{uuid.uuid4().hex[:12]}.pdf"
     output_path = directory / stored_filename
     category = _document_category(template)

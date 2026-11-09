@@ -2,6 +2,7 @@ import importlib.util
 import io
 import json
 import shutil
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -358,25 +359,28 @@ def test_review_and_foreign_revisions_are_rejected(backend, db, admin_headers):
         assert response.status_code == status, response.json
 
 
-def test_cancellation_documents_use_the_cancellation_snapshot(backend, db, admin_headers, monkeypatch):
-    from datetime import datetime, timezone
-
-    upload = _upload(
-        backend, admin_headers,
-        metadata={"purpose": "cancellation_letter"},
-        text="{{ cancellation.reason }}",
-    )
-    snapshot = backend.revision.contract_snapshot
+def _add_cancellation(backend, db, **overrides):
     cancellation = models.PolicyRewriteCancellation(
         quote_id=backend.quote.id, cancellation_type="ordinary",
         effective_at=datetime(2026, 12, 15, tzinfo=timezone.utc),
         bound_at=datetime(2026, 12, 14, tzinfo=timezone.utc),
         reason="Insured request",
-        contract_snapshot=snapshot,
+        contract_snapshot=backend.revision.contract_snapshot,
         affected_change_ids=[], invalidated_draft_ids=[],
+        **overrides,
     )
     db.session.add(cancellation)
     db.session.commit()
+    return cancellation
+
+
+def test_cancellation_documents_use_the_cancellation_snapshot(backend, db, admin_headers, monkeypatch):
+    upload = _upload(
+        backend, admin_headers,
+        metadata={"purpose": "cancellation_letter"},
+        text="{{ cancellation.reason }}",
+    )
+    cancellation = _add_cancellation(backend, db)
     seen = {}
 
     def render(template, context, path):
@@ -392,3 +396,47 @@ def test_cancellation_documents_use_the_cancellation_snapshot(backend, db, admin
     assert seen["cancellation"]["reason"] == "Insured request"
     assert response.json["data"]["document"]["policy_rewrite_cancellation_id"] == cancellation.id
     assert response.json["data"]["document"]["policy_rewrite_revision_id"] is None
+
+
+def test_reversed_cancellations_cannot_produce_cancellation_letters(backend, db, admin_headers, monkeypatch):
+    upload = _upload(
+        backend, admin_headers,
+        metadata={"purpose": "cancellation_letter"},
+        text="{{ cancellation.reason }}",
+    )
+    cancellation = _add_cancellation(
+        backend, db, restored_at=datetime(2026, 12, 14, 12, tzinfo=timezone.utc), restoration_type="rescind",
+    )
+
+    def render(*args):
+        pytest.fail("A reversed cancellation must not be rendered.")
+
+    monkeypatch.setattr(service, "_render_pdf", render)
+    response = backend.client.post(
+        f"{backend.path}/cancellations/{cancellation.id}/documents",
+        json={"template_id": upload.json["data"]["id"]}, headers=admin_headers,
+    )
+    assert response.status_code == 409, response.json
+    assert "reversed" in response.json["message"]
+    assert models.Document.query.filter_by(policy_rewrite_quote_id=backend.quote.id).count() == 0
+    assert not list(backend.root.rglob("*.pdf"))
+
+
+def test_long_template_names_and_policy_numbers_keep_stored_filenames_valid(
+    backend, db, admin_headers, monkeypatch,
+):
+    upload = _upload(backend, admin_headers, metadata={"name": "T" * 200})
+    assert upload.status_code == 201, upload.json
+    backend.revision.contract_snapshot = {**backend.revision.contract_snapshot, "policy_number": "P" * 64}
+    db.session.commit()
+    monkeypatch.setattr(service, "_render_pdf", lambda template, context, path: path.write_bytes(b"%PDF-1.7\nsample"))
+    response = backend.client.post(
+        f"{backend.path}/revisions/{backend.revision.id}/documents",
+        json={"template_id": upload.json["data"]["id"]}, headers=admin_headers,
+    )
+    assert response.status_code == 201, response.json
+    document = db.session.get(models.Document, response.json["data"]["document"]["id"])
+    assert document.stored_filename.endswith(".pdf")
+    assert len(document.stored_filename) <= 255
+    assert document.filename == document.stored_filename
+    assert [path.name for path in backend.root.rglob("*.pdf")] == [document.stored_filename]
