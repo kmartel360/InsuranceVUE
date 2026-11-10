@@ -1,7 +1,9 @@
 import importlib.util
 import io
 import json
+import re
 import shutil
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -260,6 +262,190 @@ def test_a_second_branded_replacement_cannot_be_reactivated(backend, db, admin_h
 
     assert set_active(second, False).status_code == 200
     assert set_active(first, True).status_code == 200
+
+
+_SUFFIX = r"_[0-9a-f]{8}"
+
+
+def _saved_template(db, response):
+    assert response.status_code in (200, 201), response.json
+    return db.session.get(models.PolicyRewriteDocumentTemplate, response.json["data"]["id"])
+
+
+def _category(db, name):
+    category = models.DocumentCategory(name=name, category_type="client_document", is_active=True)
+    db.session.add(category)
+    db.session.commit()
+    return category
+
+
+def test_uploads_keep_their_name_in_a_category_folder_and_never_overwrite(backend, db, admin_headers):
+    folder = backend.root / "templates" / "rewrite_documents"
+    name = "Certificate of Insurance (CGL).docx"
+    first = _saved_template(db, _upload(backend, admin_headers, file=(_word_file("first"), name)))
+    assert first.original_filename == "Certificate_of_Insurance_CGL.docx"
+    assert re.fullmatch(rf"Certificate_of_Insurance_CGL{_SUFFIX}\.docx", first.stored_filename)
+    assert service._template_path(first) == (folder / first.stored_filename).resolve()
+    first_bytes = (folder / first.stored_filename).read_bytes()
+
+    second = _saved_template(db, _upload(backend, admin_headers, file=(_word_file("second"), name)))
+    assert re.fullmatch(rf"Certificate_of_Insurance_CGL{_SUFFIX}\.docx", second.stored_filename)
+    assert sorted(path.name for path in folder.iterdir()) == sorted(
+        [first.stored_filename, second.stored_filename],
+    )
+    assert (folder / first.stored_filename).read_bytes() == first_bytes
+    download = backend.client.get(
+        f"/api/policy-rewrite/document-templates/{first.id}/file", headers=admin_headers,
+    )
+    assert download.data == first_bytes
+    assert "filename=Certificate_of_Insurance_CGL.docx" in download.headers["Content-Disposition"]
+
+
+@pytest.mark.parametrize(("upload_name", "original", "stored"), [
+    ("../../etc/evil.docx", "etc_evil.docx", rf"etc_evil{_SUFFIX}\.docx"),
+    ("-.docx", "-.docx", rf"template{_SUFFIX}\.docx"),
+    ("x" * 200 + ".DOCX", "x" * 200 + ".DOCX", "x" * 120 + rf"{_SUFFIX}\.docx"),
+])
+def test_stored_template_names_are_safe_and_bounded(backend, db, admin_headers, upload_name, original, stored):
+    template = _saved_template(db, _upload(backend, admin_headers, file=(_word_file("x"), upload_name)))
+    assert template.original_filename == original
+    assert re.fullmatch(stored, template.stored_filename)
+    assert service._template_path(template).parent == (backend.root / "templates" / "rewrite_documents").resolve()
+
+
+def test_pdf_uploads_keep_their_name_in_the_category_folder(backend, db, admin_headers, monkeypatch):
+    monkeypatch.setattr(service, "_validate_pdf_targets", lambda path, mappings: [])
+    template = _saved_template(
+        db, _upload(backend, admin_headers, file=(io.BytesIO(b"%PDF-1.7\nform"), "certificate.pdf")),
+    )
+    assert template.file_type == "pdf_form"
+    assert template.original_filename == "certificate.pdf"
+    assert re.fullmatch(rf"certificate{_SUFFIX}\.pdf", template.stored_filename)
+    assert service._template_path(template).read_bytes() == b"%PDF-1.7\nform"
+    assert service._template_path(template).parent == (backend.root / "templates" / "rewrite_documents").resolve()
+
+
+@pytest.mark.parametrize(("name", "folder"), [
+    ("Rewrite documents", "rewrite_documents"),
+    ("  Auto & Home -- Certificates  ", "auto_home_certificates"),
+    ("Pièces jointes", "pieces_jointes"),
+    ("证书", "category_7"),
+    ("㎉" * 100, "kcal" * 25),
+])
+def test_category_folders_are_short_ascii_names(name, folder):
+    assert service._category_folder(SimpleNamespace(id=7, name=name)) == folder
+
+
+def test_reserved_names_skip_names_used_on_disk_or_by_another_template(backend, db, admin_headers, monkeypatch):
+    elsewhere = _saved_template(db, _upload(backend, admin_headers))
+    elsewhere.stored_filename = "form_bbbbbbbb.docx"
+    db.session.commit()
+    folder = backend.root / "templates" / "rewrite_documents"
+    (folder / "form_aaaaaaaa.docx").write_bytes(b"existing")
+    suffixes = iter(["aaaaaaaa", "bbbbbbbb", "cccccccc"])
+    monkeypatch.setattr(service.uuid, "uuid4", lambda: uuid.UUID(next(suffixes) + "0" * 24))
+
+    reserved = service._reserve_template_path(backend.category, "form.docx")
+
+    assert reserved == folder / "form_cccccccc.docx"
+    assert reserved.read_bytes() == b""
+    assert (folder / "form_aaaaaaaa.docx").read_bytes() == b"existing"
+
+
+def test_name_reservation_gives_up_without_touching_existing_files(backend, db, monkeypatch):
+    folder = backend.root / "templates" / "rewrite_documents"
+    folder.mkdir(parents=True)
+    (folder / "form_aaaaaaaa.docx").write_bytes(b"existing")
+    monkeypatch.setattr(service.uuid, "uuid4", lambda: uuid.UUID("aaaaaaaa" + "0" * 24))
+
+    with pytest.raises(RuntimeError):
+        service._reserve_template_path(backend.category, "form.docx")
+
+    assert [path.name for path in folder.iterdir()] == ["form_aaaaaaaa.docx"]
+    assert (folder / "form_aaaaaaaa.docx").read_bytes() == b"existing"
+
+
+def test_changing_the_category_moves_the_file_into_the_new_category_folder(backend, db, admin_headers):
+    template = _saved_template(db, _upload(backend, admin_headers))
+    endpoint = f"/api/policy-rewrite/document-templates/{template.id}"
+    old_path = service._template_path(template)
+    content = old_path.read_bytes()
+    unchanged = backend.client.put(
+        endpoint, json={"name": "Renamed", "document_category_id": backend.category.id}, headers=admin_headers,
+    )
+    assert unchanged.status_code == 200, unchanged.json
+    assert service._template_path(template) == old_path
+    certificates = _category(db, "Certificates")
+
+    moved = backend.client.put(endpoint, json={"document_category_id": certificates.id}, headers=admin_headers)
+
+    assert moved.status_code == 200, moved.json
+    new_path = service._template_path(template)
+    assert new_path.parent == (backend.root / "templates" / "certificates").resolve()
+    assert re.fullmatch(rf"form{_SUFFIX}\.docx", template.stored_filename)
+    assert new_path.name == template.stored_filename
+    assert template.original_filename == "form.docx"
+    assert new_path.read_bytes() == content
+    assert not old_path.exists()
+    assert backend.client.get(endpoint + "/file", headers=admin_headers).data == content
+
+
+def test_a_failed_category_change_keeps_the_original_file(backend, db, admin_headers, monkeypatch):
+    template = _saved_template(db, _upload(backend, admin_headers))
+    old_path = service._template_path(template)
+    content = old_path.read_bytes()
+    certificates = _category(db, "Certificates")
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("audit unavailable")
+
+    monkeypatch.setattr(service, "create_audit_log", fail)
+    response = backend.client.put(
+        f"/api/policy-rewrite/document-templates/{template.id}",
+        json={"document_category_id": certificates.id}, headers=admin_headers,
+    )
+
+    assert response.status_code == 500, response.json
+    assert template.document_category_id == backend.category.id
+    assert service._template_path(template) == old_path
+    assert old_path.read_bytes() == content
+    assert not list((backend.root / "templates" / "certificates").glob("*"))
+
+
+def test_a_category_change_needs_the_template_file(backend, db, admin_headers):
+    template = _saved_template(db, _upload(backend, admin_headers))
+    service._template_path(template).unlink()
+    certificates = _category(db, "Certificates")
+
+    response = backend.client.put(
+        f"/api/policy-rewrite/document-templates/{template.id}",
+        json={"document_category_id": certificates.id}, headers=admin_headers,
+    )
+
+    assert response.status_code == 404, response.json
+    assert response.json["message"] == "The template file is missing."
+    assert template.document_category_id == backend.category.id
+    assert not list((backend.root / "templates" / "certificates").glob("*"))
+
+
+def test_a_category_change_never_deletes_files_outside_template_storage(backend, db, admin_headers, monkeypatch):
+    monkeypatch.setattr(DocumentService, "PROJECT_ROOT", backend.root)
+    template = _saved_template(db, _upload(backend, admin_headers))
+    outside = backend.root / "shipped" / "form.docx"
+    outside.parent.mkdir()
+    shutil.copyfile(service._template_path(template), outside)
+    template.file_path = "shipped/form.docx"
+    db.session.commit()
+    certificates = _category(db, "Certificates")
+
+    response = backend.client.put(
+        f"/api/policy-rewrite/document-templates/{template.id}",
+        json={"document_category_id": certificates.id}, headers=admin_headers,
+    )
+
+    assert response.status_code == 200, response.json
+    assert outside.is_file()
+    assert service._template_path(template).parent == (backend.root / "templates" / "certificates").resolve()
 
 
 def test_bad_word_upload_and_bad_queries_fail_explicitly(backend, admin_headers):

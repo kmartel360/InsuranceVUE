@@ -246,8 +246,23 @@ pointer to the Documents tab. It uses in-page messages rather than toasts.
 ### Storage, deployment and remaining work
 
 Template files use the configured `documents.template_storage_path` with a
-`policy_rewrite` subdirectory; generated PDFs use the existing configured client
-document storage. Output records reference the rewrite quote and exact revision
+`policy_rewrite` subdirectory, in one folder per document category:
+`policy_rewrite/<category>/<file name>_<8 hex>.<ext>`, for example
+`policy_rewrite/certificates/certificate_3f9a1c2e.pdf`. The folder is the
+category name in lowercase ASCII with underscores, at most 100 characters
+(`category_<id>` when the name has no letters or digits). The file keeps its
+uploaded name, sanitized and shortened to 120 characters, and a random
+8-character suffix. Files are created exclusively and the name is checked
+against every stored template, so an upload never overwrites another file;
+downloads still use the original file name. Changing a template's category
+copies its file into the new category's folder under a fresh suffix and deletes
+the old file only after the change is saved; files outside the template storage
+are never deleted. Renaming a category does not move files already stored.
+Templates uploaded before this layout keep their existing file until their
+category changes.
+
+Generated PDFs use the existing configured client document storage. Output
+records reference the rewrite quote and exact revision
 or cancellation and template, leaving the legacy `policy_id`/`template_id`
 unset. Their FKs use `SET NULL`; no hard-delete API is added for rewrite
 templates. Scoped view/download endpoints support the configured storage root.

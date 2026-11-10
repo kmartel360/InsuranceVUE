@@ -1181,6 +1181,32 @@ without consulting current profiles or normalizing against a current catalogue.
   route conditions and the page's payload, reset and notice handling each made a
   test fail.
 
+### Rewrite template files stored by category
+
+- **Ownership:** rewrite-only, in `rewrite_documents/service.py`. Uploaded
+  template files go to `policy_rewrite/<category>/<file name>_<8 hex>.<ext>`
+  under the configured template storage, keeping the uploaded name. The rewrite
+  service has its own category-folder helper and does not import the legacy
+  template service.
+- **Shared impact:** none. The legacy template layout, client documents and
+  generated output are unchanged, and no model, migration or frontend change was
+  needed; downloads still use the original file name.
+- **Behavior:** names are reserved by exclusive file creation and checked against
+  every stored template, so an upload never overwrites a file. A category change
+  copies the file into the new folder and removes the old one only after the
+  change is committed, never outside the template storage; it fails with `404`
+  when the template file is missing. Templates uploaded before this change keep
+  their existing file until their category changes, and renaming a category does
+  not move files.
+- **Validation:** the rewrite backend suite (`tests/test_policy_rewrite_*.py` and
+  `tests/test_rewrite_*.py`, 556 tests including 16 new storage tests in
+  `tests/test_policy_rewrite_documents.py`) passes, with the fillable-PDF
+  integration test skipped where `pdftk` is not installed. Removing the category
+  folder, the exclusive create, the database
+  name check, the retry, the move, the post-commit delete, the cleanup of a failed
+  move, the storage guard, the missing-file check or the name and folder
+  sanitizing each made a test fail.
+
 ## Next acceptance milestones
 
 The Auto and Home lifecycle slices are implemented in rewrite-owned files.

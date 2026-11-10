@@ -1,6 +1,9 @@
 """Template management, one-off input validation and rendering for rewrite documents."""
 
+import logging
 import re
+import shutil
+import unicodedata
 import uuid
 import zipfile
 from datetime import date
@@ -22,6 +25,8 @@ from app.utils.pdf_conversion import convert_docx_to_pdf
 from app.utils.settings_service import SettingsService
 
 
+logger = logging.getLogger(__name__)
+
 _ENTITY_FIELDS = ("name", "address1", "address2", "city", "province", "postal_code")
 _MAPPING_PATH = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\[\d+\])?(?:\.[A-Za-z][A-Za-z0-9_]*(?:\[\d+\])?)*")
 _CONTEXT_ROOTS = {
@@ -30,6 +35,8 @@ _CONTEXT_ROOTS = {
 }
 # Keeps "<base>_<uuid12>.pdf" well inside the 255-character limit of the filename columns and filesystems.
 _MAX_FILENAME_BASE = 120
+_MAX_CATEGORY_FOLDER = 100
+_NAME_ATTEMPTS = 5
 # These namespaces exist only on the context of one kind of letter (see build_document_context),
 # so a mapping into them could never resolve on any other purpose.
 _LETTER_NAMESPACES = {
@@ -54,6 +61,50 @@ def _template_path(template):
     if not path.is_relative_to(root) and not path.is_relative_to(_template_directory()):
         raise PolicyRewriteQuoteError("The stored document template path is invalid.", 409)
     return path
+
+
+def _storage_reference(path):
+    root = Path(DocumentService.PROJECT_ROOT).resolve()
+    return str(path.relative_to(root) if path.is_relative_to(root) else path)
+
+
+def _category_folder(category):
+    """ASCII folder name for a document category; renaming the category later does not move files."""
+    name = unicodedata.normalize("NFKD", category.name or "").encode("ascii", "ignore").decode("ascii")
+    folder = re.sub(r"[^a-z0-9]+", "_", name.lower())[:_MAX_CATEGORY_FOLDER].strip("_")
+    return folder or f"category_{category.id}"
+
+
+def _reserve_template_path(category, original_filename):
+    """Create an empty file named "<original name>_<8 hex>.<ext>" in the category's folder.
+
+    The file is created exclusively and the name is checked against every stored template, so an
+    upload never overwrites another file or reuses another template's name.
+    """
+    directory = _template_directory() / _category_folder(category)
+    DocumentService.ensure_directory(directory)
+    original = Path(original_filename)
+    stem = original.stem[:_MAX_FILENAME_BASE].strip("._-") or "template"
+    for _attempt in range(_NAME_ATTEMPTS):
+        path = directory / f"{stem}_{uuid.uuid4().hex[:8]}{original.suffix.lower()}"
+        if models.PolicyRewriteDocumentTemplate.query.filter_by(stored_filename=path.name).first() is not None:
+            continue
+        try:
+            path.touch(exist_ok=False)
+        except FileExistsError:
+            continue
+        return path
+    raise RuntimeError("No unused file name could be reserved for the document template.")
+
+
+def _discard_previous_file(path, template_id):
+    # Files outside the managed template storage are never deleted.
+    if not path.is_relative_to(_template_directory().resolve()):
+        return
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("The previous file of rewrite document template %s could not be removed.", template_id)
 
 
 def _serialize_template(template):
@@ -216,12 +267,9 @@ def create_template(data, file, uploaded_by):
     ).one_or_none():
         raise PolicyRewriteQuoteError("An active branded replacement already exists.", 409)
 
-    stored_filename = f"{uuid.uuid4().hex}.{file_type}"
-    template_directory = _template_directory()
-    DocumentService.ensure_directory(template_directory)
-    full_path = template_directory / stored_filename
-    root = Path(DocumentService.PROJECT_ROOT).resolve()
-    relative_path = full_path.relative_to(root) if full_path.is_relative_to(root) else full_path
+    full_path = _reserve_template_path(
+        db.session.get(models.DocumentCategory, data["document_category_id"]), filename,
+    )
     try:
         file.save(str(full_path))
         DocumentService.set_file_permissions(full_path)
@@ -247,8 +295,8 @@ def create_template(data, file, uploaded_by):
             line_of_business_id=data.get("line_of_business_id"),
             document_category_id=data["document_category_id"],
             original_filename=filename,
-            stored_filename=stored_filename,
-            file_path=str(relative_path),
+            stored_filename=full_path.name,
+            file_path=_storage_reference(full_path),
             file_size=size,
             file_type=file_type,
             field_mappings=data.get("field_mappings") or {},
@@ -288,10 +336,32 @@ def update_template(template, data):
     if "field_mappings" in data and template.file_type == "pdf_form":
         _validate_pdf_targets(_template_path(template), data["field_mappings"])
 
-    for key, value in data.items():
-        setattr(template, key, value)
-    create_audit_log(db, "update", "policy_rewrite_document_template", template.id)
-    db.session.commit()
+    # A new category moves the file into that category's folder. The file is copied so the stored
+    # one stays valid until the change is committed; only then is the previous file removed.
+    previous_path = moved_path = None
+    if merged["document_category_id"] != template.document_category_id:
+        previous_path = _template_path(template)
+        if not previous_path.is_file():
+            raise PolicyRewriteQuoteError("The template file is missing.", 404)
+        moved_path = _reserve_template_path(
+            db.session.get(models.DocumentCategory, merged["document_category_id"]), template.original_filename,
+        )
+    try:
+        if moved_path is not None:
+            shutil.copyfile(previous_path, moved_path)
+            DocumentService.set_file_permissions(moved_path)
+            template.stored_filename = moved_path.name
+            template.file_path = _storage_reference(moved_path)
+        for key, value in data.items():
+            setattr(template, key, value)
+        create_audit_log(db, "update", "policy_rewrite_document_template", template.id)
+        db.session.commit()
+    except Exception:
+        if moved_path is not None:
+            moved_path.unlink(missing_ok=True)
+        raise
+    if previous_path is not None:
+        _discard_previous_file(previous_path, template.id)
     return template
 
 
