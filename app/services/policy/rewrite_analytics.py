@@ -9,6 +9,7 @@ from dateutil.relativedelta import relativedelta
 
 import models
 from app.extensions import db
+from .rewrite_auto_quote_service import opening_transaction_type
 
 _TORONTO = ZoneInfo("America/Toronto")
 
@@ -55,9 +56,10 @@ def _agent_name(user):
 
 
 def _earning_row(transaction, quote, account, company, lob, ledger):
-    is_renewal = bool(quote.renewal_of_id)
-    if ledger == "policy":
-        is_renewal = transaction.transaction_type == "RWL" or is_renewal
+    is_renewal = (
+        transaction.transaction_type == "RWL"
+        or opening_transaction_type(quote) == "RWL"
+    )
     commission = transaction.agent_amount
     return {
         "id": transaction.id,

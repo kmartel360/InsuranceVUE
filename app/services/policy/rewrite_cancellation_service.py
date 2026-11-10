@@ -8,7 +8,11 @@ import models
 from app.extensions import db
 from app.utils.optimistic_locking import increment_version
 from . import rewrite_change_service as changes
-from .rewrite_auto_quote_service import PolicyRewriteQuoteError, saved_financial_amounts
+from .rewrite_auto_quote_service import (
+    PolicyRewriteQuoteError,
+    opening_transaction_type,
+    saved_financial_amounts,
+)
 from . import rewrite_lines
 
 
@@ -162,7 +166,7 @@ def propagate_inverse_premiums(source):
 
 
 def renewal_preview(quote, user):
-    if not quote.renewal_of_id:
+    if opening_transaction_type(quote) != "RWL":
         raise PolicyRewriteQuoteError("Renewal Cancellation applies only to an issued renewal term.", 409)
     effective_at = datetime.combine(quote.start_date, time(0, 1))
     effective, affected, snapshot = preview(quote, {"effective_at": effective_at}, user)

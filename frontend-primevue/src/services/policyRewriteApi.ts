@@ -575,6 +575,10 @@ export interface PolicyRewriteQuote<TContract = RewriteAutoContract> {
   opening_type?: "NBS" | "RWL";
   renewal_of_id?: number | null;
   insurer_issued_at?: string | null;
+  import_source?: "legacy_import" | null;
+  opening_premium_unrecorded?: boolean;
+  assets_unrecorded?: boolean;
+  is_historical_stub?: boolean;
   recorded_status?: "quote" | "issued" | "withdrawn" | "cancelled";
   term_state?: "quote" | "withdrawn" | "expired" | "cancelled" | "future" | "in_force";
   in_force?: boolean;
@@ -599,8 +603,8 @@ export interface PolicyRewriteQuote<TContract = RewriteAutoContract> {
   contract_warnings?: string[];
   line_of_business_segment?: "personal" | "commercial" | null;
   commission_agreement_id: number;
-  brokerage_branch_agreement_id: number;
-  user_commission_agreement_id: number;
+  brokerage_branch_agreement_id: number | null;
+  user_commission_agreement_id: number | null;
   brokerage_id: number;
   branch_id: number;
   writing_user_id: number;
@@ -619,10 +623,10 @@ export interface PolicyRewriteQuote<TContract = RewriteAutoContract> {
   commission_basis: {
     company: { id: number; name: string; rate: string; label: string | null };
     line_of_business: { id: number; name: string };
-    brokerage: { agreement_id: number; id: number; percentage: string };
+    brokerage: { agreement_id: number | null; id: number; percentage: string };
     branch: { id: number; percentage: string };
     agent: {
-      agreement_id: number;
+      agreement_id: number | null;
       id: number;
       percentage: string;
       allow_chargeback: boolean;

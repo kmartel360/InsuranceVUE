@@ -19,6 +19,7 @@ from app.services.policy.rewrite_auto_quote_service import (
     PolicyRewriteQuoteError,
     finalize_financials,
     financial_summary,
+    opening_transaction_type,
     require_new_quote_rollout,
     resolve_commission_basis,
     saved_financial_amounts,
@@ -165,12 +166,13 @@ def _serialize_quote(quote, transaction=None, transactions=None):
         "version": quote.version,
         "client_customer_code": quote.client_customer_code,
         "status": quote.status,
-        "opening_type": "RWL" if quote.renewal_of_id else "NBS",
+        "opening_type": opening_transaction_type(quote),
         "renewal_of_id": quote.renewal_of_id,
         "insurer_issued_at": quote.insurer_issued_at.isoformat() if quote.insurer_issued_at else None,
-        "opening_type": "RWL" if quote.renewal_of_id else "NBS",
-        "renewal_of_id": quote.renewal_of_id,
-        "insurer_issued_at": quote.insurer_issued_at.isoformat() if quote.insurer_issued_at else None,
+        "import_source": quote.import_source,
+        "opening_premium_unrecorded": quote.opening_premium_unrecorded,
+        "assets_unrecorded": quote.assets_unrecorded,
+        "is_historical_stub": quote.is_historical_stub,
         **cancellations.coverage_state(quote),
         "policy_number": quote.policy_number,
         "insurance_company_id": quote.insurance_company_id,
@@ -200,7 +202,12 @@ def _serialize_quote(quote, transaction=None, transactions=None):
         "created_at": quote.created_at.isoformat() if quote.created_at else None,
         "updated_at": quote.updated_at.isoformat() if quote.updated_at else None,
         "transaction": _serialize_transaction(transaction),
-        **({"financial_summary": financial_summary(transactions + cancellations.transactions(quote))} if transactions is not None else {}),
+        **({
+            "financial_summary": financial_summary(
+                transactions + cancellations.transactions(quote),
+                opening_premium_unrecorded=quote.opening_premium_unrecorded,
+            )
+        } if transactions is not None else {}),
     }
     return result
 
@@ -284,6 +291,24 @@ def _prepare_quote_data(account, data, user_id, *, renewal=None):
     if "policy_information" in data:
         result["policy_information"] = data["policy_information"]
     return result
+
+
+def _assets_ready_for_review(account, quote_data):
+    line = db.session.get(models.LineOfBusiness, quote_data["line_of_business_id"])
+    try:
+        rewrite_lines.prepare_contract(
+            account,
+            line,
+            quote_data["named_insureds"],
+            quote_data["contract_data"],
+            for_review=True,
+            validated=True,
+        )
+    except PolicyRewriteQuoteError as error:
+        if error.status_code == 422:
+            return False
+        raise
+    return True
 
 
 def _json_safe(value):
@@ -582,7 +607,7 @@ def get_policy_rewrite_auto_revisions(customer_code, quote_id):
         row.id: row.status for row in models.PolicyRewriteChange.query.filter_by(quote_id=quote.id).all()
     }
     transaction = models.PolicyRewriteTransaction.query.filter_by(
-        quote_id=quote.id, transaction_type="RWL" if quote.renewal_of_id else "NBS",
+        quote_id=quote.id, transaction_type=opening_transaction_type(quote),
     ).one_or_none()
     return jsonify({
         "success": True,
@@ -632,6 +657,8 @@ def update_policy_rewrite_auto_quote(customer_code, quote_id):
             validate_draft(quote, account, data)
         quote_data = _prepare_quote_data(account, data, user.id, renewal=quote if quote.renewal_of_id else None)
         quote_data.pop("created_by_user_id")
+        if quote.assets_unrecorded:
+            quote_data["assets_unrecorded"] = not _assets_ready_for_review(account, quote_data)
         changed_fields = [
             key for key, value in quote_data.items()
             if getattr(quote, key) != value
@@ -691,6 +718,9 @@ def review_policy_rewrite_auto_quote(customer_code, quote_id):
         if quote.status != "quote":
             db.session.rollback()
             return _error("Only a quote can be reviewed.", 409)
+        if quote.assets_unrecorded:
+            db.session.rollback()
+            return _error("Record and save the policy assets before reviewing this renewal.", 422)
         if quote.renewal_of_id:
             from app.services.policy.rewrite_renewal_service import validate_draft
             validate_draft(quote, account)
@@ -796,6 +826,8 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
                 "Review the current quote version before issuing it.", 409
             )
 
+        if quote.assets_unrecorded:
+            quote.assets_unrecorded = False
         statement_month = quote.statement_month
         if "financials" in data:
             statement_month = data["financials"]["statement_month"] if data["financials"] is not None else None

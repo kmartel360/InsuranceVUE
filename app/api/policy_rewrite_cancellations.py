@@ -11,7 +11,10 @@ from werkzeug.exceptions import HTTPException
 import models
 from app.extensions import db
 from app.services.policy import rewrite_cancellation_service as service
-from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError, financial_summary
+from app.services.policy.rewrite_auto_quote_service import (
+    PolicyRewriteQuoteError,
+    financial_summary,
+)
 from app.utils.core.audit import create_audit_log
 from app.utils.optimistic_locking import (
     VersionMismatchError, check_version, database_version_conflict, version_conflict_response,
@@ -74,7 +77,10 @@ def result(quote):
     return {
         "quote_id": quote.id, "version": quote.version,
         **service.coverage_state(quote),
-        **financial_summary(models.PolicyRewriteTransaction.query.filter_by(quote_id=quote.id).all() + ledger),
+        **financial_summary(
+            models.PolicyRewriteTransaction.query.filter_by(quote_id=quote.id).all() + ledger,
+            opening_premium_unrecorded=quote.opening_premium_unrecorded,
+        ),
         "cancellations": [serialize(row) for row in rows],
         "transactions": [serialize_transaction(row) for row in ledger],
     }

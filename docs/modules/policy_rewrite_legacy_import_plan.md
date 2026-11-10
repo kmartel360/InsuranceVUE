@@ -1,23 +1,31 @@
 # Legacy → Policy Rewrite Import Plan
 
-Status: **planned, not implemented**. This is an approved exception to the
-"no migration" boundary in [policy_rewrite_isolation.md](./policy_rewrite_isolation.md);
-record the implementation there when it lands.
+Status: **implemented; validation pending**. This is an approved exception to the
+"no migration" boundary in [policy_rewrite_isolation.md](./policy_rewrite_isolation.md).
+The targeted importer tests and migration round trip pass on disposable PostgreSQL 16.
+The captured-baseline migration check requires PostgreSQL 18, and a dry run against a
+restored database remains required; do not run the importer against live data before
+those checks pass.
 
 ## Baseline (live data, 2026-11-10, after repair batches 1–3 and A2)
 
 | Item | Count |
 |---|---|
-| Chains / terms in scope, all lines | 380 / 659 (P96393154HAB term 155 is that chain's only term, so excluding it drops the chain) |
-| — of which Auto, Commercial Auto, Home, Commercial, Garage | 367 / 637 |
+| Chains / terms in scope, all lines | 380 / 660 (P96393154HAB term 155 is that chain's only term, so excluding it drops the chain; batch 4 split KV66PG673H into two terms) |
+| — of which Auto, Commercial Auto, Home, Commercial, Garage | 367 / 638 |
 | — of which Rental / Boat / Fleet (decision 10) | 5 / 9, 6 / 10, 2 / 3 → 13 / 22 |
 | Legacy pending/quote terms (skipped) | 8 |
 | Accounts holding legacy policies | 243 |
 | Accounts receiving ≥1 imported chain (to be enrolled) | 240 — 1 already enabled, 0 test-data, 3 inactive, 0 missing (Rental/Boat/Fleet add 1 account) |
-| Active financial transactions | 874 on the five main lines + 23 on Rental/Boat/Fleet — all have statement months and allocations; writer/branch match the account; gross = premium × agreement rate = Σ allocations (re-verify the 23 Rental/Boat/Fleet rows in the dry run) |
+| Active transactions | 888: 872 financial (849 main lines + 23 Rental/Boat/Fleet) + 16 LAP/NRW. All financial rows confirmed, with statement months and 3 allocations; writer/branch match the account; gross = premium × rate = Σ allocations |
+| Chains by adapter (chains / terms) | auto 191 / 336, home 102 / 184, template 87 / 140; 0 unsupported |
 
-Adapter resolution: Auto + Commercial Auto + Fleet → `auto`; Home + Rental → `home`;
-Commercial (template 18) + Garage (template 19) + Boat (template 20) → `template`.
+Commission amounts come from `commission_allocations` (and `policy_transactions.actual_commission`),
+never from `commission_calculations`. That table is stale history: 43 transactions have
+duplicate rows (15 with differing amounts) and the app stopped writing it in `d10db19a`.
+
+Adapter resolution (verified live 2026-11-10 09:15): Auto + Commercial Auto + Fleet → `auto`;
+Home + Rental → `home`; Commercial (template 18) + Garage (template 19) + Boat (template 20) → `template`.
 
 ## Decisions
 
@@ -26,7 +34,7 @@ Commercial (template 18) + Garage (template 19) + Boat (template 20) → `templa
 | 1 | Import **full chain history** (every term), not just current terms. |
 | 2 | Legacy chains stay **visible and editable**. Import does not hide or freeze them (see Drift). |
 | 3 | **Enable accounts:** set `account.policy_rewrite_enabled = true` for every account that receives an imported chain (239 to change, 1 already on). Accounts and members are not copied (see Account enrollment). |
-| 4 | The 23 PCH dated in the unrecorded prior term go onto a **historical stub prior term** (opening premium unrecorded). |
+| 4 | The 24 PCH dated in the unrecorded prior term go onto a **historical stub prior term** (opening premium unrecorded). |
 | 5 | DQZCXLPI fixed in legacy data: XLC now sits on renewal term 780. |
 | 6 | P96393154HAB term 155 (PAD −52 / REW −52, no opening premium): **do not import** that term. |
 | 7 | Assets imported as **unrecorded** for every line; filled later via [Edit Assets](./policy_rewrite_edit_assets_plan.md). |
@@ -35,6 +43,7 @@ Commercial (template 18) + Garage (template 19) + Boat (template 20) → `templa
 | — | A chain's first rewrite term may be RWL with no predecessor NBS. |
 | 10 | **Rental, Boat and Fleet are imported** on existing adapters: Rental = Home (`coverage_type='home'`), Fleet = Auto (`coverage_type='auto'`; fleet-specific questions later), Boat = coverage template 20 (see Rental, Boat and Fleet lines). |
 | — | The 21 imported terms with no recorded opening premium import with opening premium `0` and an unrecorded flag. That is the 22 remaining B2 terms minus term 155, which is not imported; it includes Boat term 48. |
+| 11 | Ignore legacy `client_document` records during import. They stay linked to legacy terms, are not displayed in the rewrite for now, and do not block importing policies or their terms. |
 
 ## Schema changes (one Alembic migration)
 
@@ -45,12 +54,10 @@ Commercial (template 18) + Garage (template 19) + Boat (template 20) → `templa
 - `policy_rewrite_transactions` and `policy_rewrite_lifecycle_transactions`:
   `legacy_transaction_id` (unique, nullable).
 - `policy_rewrite_changes`: `legacy_transaction_id` (unique, nullable).
-- Relax `ck_rewrite_renewal_context` only as far as needed. Imported renewals keep
-  `renewal_of_id` + `renewal_source_snapshot` (the predecessor's import snapshot). A
-  chain-opening RWL has `renewal_of_id IS NULL`; allow `transaction_type = 'RWL'` on a
-  quote without `renewal_of_id` only when `import_source = 'legacy_import'`.
-  This needs an import-aware check on the opening transaction type, because the
-  current code derives NBS/RWL from `renewal_of_id`.
+- Preserve `ck_rewrite_renewal_context`: imported renewals keep `renewal_of_id` and
+  `renewal_source_snapshot` (the predecessor's import snapshot), while a chain-opening
+  term stores a SQL `NULL` snapshot. A chain-opening RWL has no `renewal_of_id`, so
+  opening transaction selection is import-aware rather than relying only on that link.
 
 ## Mapping
 
@@ -67,7 +74,8 @@ Commercial (template 18) + Garage (template 19) + Boat (template 20) → `templa
 | REI | Restore the preceding cancellation (`restoration_type='reinstate'`) + `XLC_REV` (`inverse_of_id` = that XLC). Validate that the premium exactly negates it |
 | LAP / NRW | No transaction. They set `renewal_status` (`lost` / `non_renewed`) and are kept in the import notes |
 | Term status `renewed` / `lapsed` / `expired` / `non_renewed` | `renewal_status` `renewed` / `lost` / `lost` / `non_renewed`; active/cancelled come from dates + cancellation |
-| `documents.policy_id` / `client_document.policy_id` | Set `policy_rewrite_quote_id` so documents appear only in the rewrite Documents panel |
+| `documents.policy_id` | Set `policy_rewrite_quote_id` so documents appear only in the rewrite Documents panel |
+| `client_document.policy_id` | Leave unchanged in legacy and do not display in rewrite for now; these records do not block import. |
 | Activities, billing ledger, `commission_calculations` | Stay in legacy (reachable via `legacy_policy_term_id`) |
 | Contract data | Adapter-shaped empty contract, `assets_unrecorded=true`. Template lines are bound to the line's current template version |
 
@@ -77,14 +85,15 @@ and review-time asset validation, but still enforces DB constraints
 
 ### Stub prior terms (decision 4)
 
-For the 23 PCH transactions dated one year before their chain's first term, create one
+For the 24 PCH transactions dated before their chain's first term (20 chains), create one
 `is_historical_stub` quote per affected chain covering the prior period
 (start = PCH `start_date`, expiry = first term start). It gets an opening `RWL`
 of `0` with `opening_premium_unrecorded=true`, and those PCHs attach to it. The
 original first term then links to the stub with `renewal_of_id`. The stub inherits
 the first term's insurer, LOB, policy number and insureds.
 
-Affected chains include 258450927, 500261182, 500332808, 500534723 (2 PCH),
+Affected chains: 258450927, 500261182, 500332808, 500435409 (PCH +390.29 dated
+2024-10-07, left there by batch 4), 500534723 (2 PCH),
 501089506, 501089509, 6741165687, 6741199508, 711596275, 7M7998863H,
 A000818944 (2), A000846850 (2), A000914967, A96451229PLA, A96806758PLA,
 A97117977PLA (2), A97266392PLA, KR76DS644A and X321553730.
@@ -95,7 +104,7 @@ All three use existing adapters; no new adapter code. Line settings (live, 2026-
 
 | Line (id) | Setting | Adapter | Status |
 |---|---|---|---|
-| Rental (14) | `coverage_type='home'` | `home` | **To set** in Line of Business → Coverage Form → "Home Coverage Form" (option added 2026-11-10) |
+| Rental (14) | `coverage_type='home'` | `home` | Set |
 | Boat (13) | coverage template 20 (`boat`) | `template` | Set |
 | Fleet (12) | `coverage_type='auto'` | `auto` | Set; fleet-specific questions to be added later |
 
@@ -144,7 +153,7 @@ The only account write is enrollment, which mirrors the admin endpoint
   accounts that were already enabled.
 - **Global switch:** the endpoint refuses enrollment while the
   `policy_rewrite.enabled` system setting is off. `--commit` checks the switch under a lock
-  once before importing anything. If it is off, the command aborts with no writes. The dry
+  inside each chain transaction. If it is off, that chain is blocked with no writes. The dry
   run reports the switch state but still runs. Enrollment alone does nothing
   visible until the switch is on (`is_policy_rewrite_available`).
 - **Which accounts:** derived from the chains, never from a list. Accounts with only
@@ -161,7 +170,7 @@ The only account write is enrollment, which mirrors the admin endpoint
 ## CLI
 
 ```bash
-flask policy-rewrite import-legacy [--account CODE] [--chain POLICY_ID] [--commit] [--report PATH]
+flask policy-rewrite import-legacy --operator NAME [--account-code CODE] [--chain-id POLICY_ID] [--commit] [--dry-run] [--drift-report] [--format json|csv] [--output PATH]
 ```
 
 - Dry run (default): builds every chain in a SAVEPOINT, rolls back, and writes a CSV/JSON
@@ -170,24 +179,47 @@ flask policy-rewrite import-legacy [--account CODE] [--chain POLICY_ID] [--commi
 - `--commit`: one transaction per chain; a failure rolls back only that chain.
 - Idempotent: chains whose terms already have `legacy_policy_term_id` are skipped;
   already-enabled accounts are left alone.
-- `--commit` aborts before any write if the global `policy_rewrite.enabled` switch is off.
+- `--commit` checks the global `policy_rewrite.enabled` switch under a lock inside each
+  chain transaction; a disabled switch blocks that chain without affecting other chains.
 - Writes an `audit_logs` row per chain (operator = the CLI `--operator`, required).
 - Excludes: `quote`/`pending` terms, term 155 (P96393154HAB).
 - Refuses to run if any in-scope line has no adapter (e.g. Rental not yet set to Home).
+- Ignores legacy `client_document` rows; they remain on the legacy terms and do not
+  block the policy chain.
 
 ## Pre-flight blockers (abort chain, reported)
 
-The live pre-flight on 2026-11-10 found none of these except the noted
-exceptions.
+Re-run live on 2026-11-10 09:15 across all 380 chains after the line assignments.
 
-- More than one opening transaction on a term (0 found).
-- A transaction outside its term, other than the stub-term PCH (0 after the DQZCXLPI fix).
-- No named insureds (0).
-- Account missing brokerage/branch/writer (0).
-- Policy number shared across chains for one insurer (0).
-- Overlapping terms in a chain: 1, KT38GM773H (B5, intentional), allowed by the
-  explicit allow-list.
-- A REI that does not exactly negate its preceding XLC (0).
+Clean at the 2026-11-10 baseline (0 found): unsupported line; more than one opening per term; term premium ≠ opening
+amount; negative opening; no named insureds; no commission agreement; no insurer; bad
+term dates; account missing brokerage/branch/writer; policy number shared across chains
+for one insurer; chain spanning two adapters or two accounts; REI that does not exactly
+negate a preceding XLC; LAP/NRW with a premium. Runtime preflight also blocks ignored
+LAP/NRW transactions containing financial data.
+
+Expected, handled by rules:
+- 21 terms with no opening (B2): 5, 29, 36, 38, 47, 48, 50, 51, 55, 70, 73, 104, 111, 140,
+  148, 154, 176, 198, 218, 241, 248.
+- 24 PCH before their chain's first term, in 20 chains → stub prior terms (decision 4).
+  Re-checked after batch 4: these are the only transactions outside their term.
+- 16 LAP/NRW dated exactly on term expiry → notes only.
+- KT38GM773H overlap (B5) → allow-list.
+- X400066906 term 60: XLC −6463 → REI +6463 → XLC −5024. Imports as cancellation,
+  restoration, second cancellation (only one *unrestored* cancellation per quote is
+  enforced by `uq_rewrite_active_cancellation`).
+
+**Resolved by legacy repair batch 4 (B7), committed and verified 2026-11-10:**
+
+| Chain | Fix |
+|---|---|
+| A97515618PLA | NBS 654 re-dated to the term (2026-03-10 → 2027-03-10); its stored number ARIB299135 corrected |
+| ARIB488425PH → **SXAQCZZOB** | Renamed on policy, term and transaction; NBS 684 re-dated to 2026-03-31 → 2027-03-31 |
+| 500435409 | Term 283 moved to 2025-10-07 → 2026-10-07, flat cancelled 2025-10-07; PCH 428 left for a stub prior term |
+| KV66PG673H | Term 24 (2024–25): NBS 510 (new), PCH +2642, PCH +537, renewed. New term 781 (2025–26): RWL 7764, XLC −7764, flat cancelled 2025-08-30. PCH −3761 and RII +3761 deleted |
+
+Transactions carry no expiry of their own for import purposes: changes belong to the term
+that contains their start date.
 
 ## Reconciliation (must pass before commit is considered done)
 
@@ -213,29 +245,30 @@ report the same premium. The import must therefore support:
 
 ## Implementation steps
 
-1. Migration (schema above) + model columns; update the isolation log.
+Completed:
+1. Migration (schema above) + model columns; updated the isolation log.
 2. `app/services/policy/rewrite_legacy_import/` containing:
    - Chain loader + pre-flight.
    - Mapper (term, transactions, cancellations/reinstatements, stub terms).
    - Commission-basis builder with copied amounts.
    - Document re-linking.
    - Account enrollment (lock, enable, audit), inside the chain transaction.
-3. CLI command (global-switch check, dry run, commit, report, drift report).
+3. CLI command (per-chain global-switch check, dry run, commit, report, drift report).
 4. Import-aware adjustments in rewrite services:
    - RWL opening without `renewal_of_id` for imported chains.
    - Renewals created in the rewrite from imported terms copy an unrecorded contract and
      require assets at review.
    - The UI shows "Premium unrecorded" and "Assets unrecorded" badges.
-5. Tests:
-   - Each mapping row and stub creation.
-   - REI→XLC_REV.
-   - Idempotent rerun.
-   - Per-chain rollback on failure, including rollback of that chain's account enrollment.
-   - Account enrollment: enabled once with one audit row; already-enabled accounts
-     unchanged; excluded-only accounts not enrolled; commit refused when the global
-     switch is off.
-   - Reconciliation totals.
-   - Drift report.
-   - Exclusions.
-6. Run the dry run against a restored copy of the live database, review the report, then
-   `--commit` on live.
+5. Tests added:
+   - Root-RWL behavior and analytics.
+   - Dry-run, commit, financial reconciliation, REI→XLC_REV and idempotent rerun.
+   - CLI report formatting/registration.
+   - Import migration downgrade/upgrade round trip and model-column parity.
+   - Legacy `ClientDocument` rows do not block chain import and remain unchanged; ordinary
+     policy documents still link to the rewrite term.
+Remaining:
+1. Add targeted tests for remaining transaction mappings, stubs, enrollment edge cases,
+   per-chain rollback, and drift-report differences.
+2. Run the captured-baseline migration check against disposable PostgreSQL 18.
+3. Run the dry run against a restored copy of the live database and review all blocked chains.
+   Do not commit against live data.

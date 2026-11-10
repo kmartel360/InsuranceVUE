@@ -251,6 +251,31 @@ it("opens the account Change action directly in focused new-change mode", async 
     query: { action: "new" },
   });
 });
+it("offers renewal cancellation for an imported root RWL term", async () => {
+  list([{ ...policy(), opening_type: "RWL", renewal_of_id: null }]);
+  await wrapper.find('[aria-label="More actions"]').trigger("click");
+  const items = wrapper.findComponent(Menu).props("model") as {
+    label?: string;
+  }[];
+  expect(items.find((item) => item.label === "Cancel Renewal from Start")).toBeDefined();
+});
+it("labels imported terms with unrecorded premium or assets", () => {
+  list([{
+    ...policy(),
+    opening_premium_unrecorded: true,
+    assets_unrecorded: true,
+    is_historical_stub: true,
+    financial_summary: {
+      premium_complete: false,
+      net_term_premium: null,
+      pending_transactions: 1,
+    },
+  }]);
+  expect(wrapper.text()).toContain("Premium unrecorded");
+  expect(wrapper.text()).toContain("Assets unrecorded");
+  expect(wrapper.text()).toContain("Historical stub");
+  expect(wrapper.text()).toContain("Opening premium unrecorded");
+});
 it("routes Home policies to Home details and enables supported Home change and renewal actions", async () => {
   const homePolicy = { ...policy(), coverage_type: "home", line_of_business_name: "Home" };
   list([homePolicy]);

@@ -412,4 +412,7 @@ def create_app(config_object=Config):
             return exc
         return _jsonify({'success': False, 'error': str(exc)}), 500
 
+    from app.services.policy.rewrite_legacy_import.cli import register_cli as register_legacy_import_cli
+    register_legacy_import_cli(app)
+
     return app

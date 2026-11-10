@@ -937,6 +937,32 @@ onMounted(loadData);
           </div>
         </div>
 
+        <div
+          v-if="
+            ['form', 'form_group', 'checkbox_group', 'textarea'].includes(
+              componentData.section_type ?? '',
+            )
+          "
+        >
+          <label
+            for="step-component-layout"
+            class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Layout</label
+          >
+          <Select
+            input-id="step-component-layout"
+            :model-value="componentData.field_schema.layout ?? 'standard'"
+            :options="[
+              { label: 'Standard', value: 'standard' },
+              { label: 'Compact', value: 'compact' },
+            ]"
+            option-label="label"
+            option-value="value"
+            class="w-full"
+            @update:model-value="componentData.field_schema.layout = $event"
+          />
+        </div>
+
         <div>
           <div class="flex items-center justify-between mb-2">
             <span class="text-sm font-semibold text-surface-700">Fields</span>

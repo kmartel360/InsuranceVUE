@@ -3581,6 +3581,10 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
         ),
         db.Index("uq_rewrite_issued_renewal", "renewal_of_id", unique=True,
                  postgresql_where=db.text("status = 'issued' AND renewal_of_id IS NOT NULL")),
+        db.UniqueConstraint(
+            "legacy_policy_term_id",
+            name="uq_policy_rewrite_quotes_legacy_policy_term",
+        ),
         CheckConstraint(
             "(renewal_of_id IS NULL AND insurer_issued_at IS NULL AND renewal_source_snapshot IS NULL) OR "
             "(renewal_of_id IS NOT NULL AND renewal_source_snapshot IS NOT NULL)",
@@ -3588,6 +3592,10 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
         CheckConstraint(
             "renewal_status IN ('pending', 'contacted', 'quoted', 'renewed', 'lost', 'non_renewed')",
             name="ck_policy_rewrite_quotes_renewal_status",
+        ),
+        CheckConstraint(
+            "import_source IS NULL OR import_source = 'legacy_import'",
+            name="ck_policy_rewrite_quotes_import_source",
         ),
     )
 
@@ -3605,6 +3613,17 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
     renewal_of_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_quotes.id", ondelete="RESTRICT"), index=True)
     insurer_issued_at = db.Column(db.DateTime(timezone=True))
     renewal_source_snapshot = db.Column(db.JSON, nullable=True, default=None)
+    legacy_policy_term_id = db.Column(db.Integer)
+    import_source = db.Column(db.String(32))
+    opening_premium_unrecorded = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.false()
+    )
+    assets_unrecorded = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.false()
+    )
+    is_historical_stub = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.false()
+    )
     policy_number = db.Column(db.String(64))
     insurance_company_id = db.Column(
         db.Integer, db.ForeignKey("insurance_company.id"), nullable=False
@@ -3620,12 +3639,12 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
     brokerage_branch_agreement_id = db.Column(
         db.Integer,
         db.ForeignKey("brokerage_branch_agreements.id", ondelete="RESTRICT"),
-        nullable=False,
+        nullable=True,
     )
     user_commission_agreement_id = db.Column(
         db.Integer,
         db.ForeignKey("user_commission_agreements.id", ondelete="RESTRICT"),
-        nullable=False,
+        nullable=True,
     )
     brokerage_id = db.Column(
         db.Integer, db.ForeignKey("brokerages.id", ondelete="RESTRICT"), nullable=False
@@ -3721,8 +3740,13 @@ class PolicyRewriteLifecycleTransaction(db.Model):
         db.Index("uq_rewrite_cancellation_transaction", "cancellation_id", "transaction_type", unique=True,
                  postgresql_where=db.text("transaction_type IN ('XLC', 'XLC_REV')")),
         db.UniqueConstraint("cancellation_id", "original_change_transaction_id", name="uq_rewrite_cancellation_change_void"),
+        db.UniqueConstraint(
+            "legacy_transaction_id",
+            name="uq_policy_rewrite_lifecycle_transactions_legacy_transaction",
+        ),
     )
     id = db.Column(db.Integer, primary_key=True)
+    legacy_transaction_id = db.Column(db.Integer)
     quote_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_quotes.id", ondelete="RESTRICT"), nullable=False, index=True)
     cancellation_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_cancellations.id", ondelete="RESTRICT"), nullable=False, index=True)
     transaction_type = db.Column(db.String(16), nullable=False)
@@ -3748,9 +3772,14 @@ class PolicyRewriteChange(db.Model):
     __tablename__ = "policy_rewrite_changes"
     __table_args__ = (
         CheckConstraint("status IN ('draft', 'issued', 'reversed', 'withdrawn')", name="ck_rewrite_change_status"),
+        db.UniqueConstraint(
+            "legacy_transaction_id",
+            name="uq_policy_rewrite_changes_legacy_transaction",
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)
+    legacy_transaction_id = db.Column(db.Integer)
     quote_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_quotes.id", ondelete="RESTRICT"), nullable=False, index=True)
     source_change_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_changes.id", ondelete="RESTRICT"))
     status = db.Column(db.String(16), nullable=False, default="draft")
@@ -3928,9 +3957,13 @@ class PolicyRewriteTransaction(db.Model):
         ),
         db.Index("uq_rewrite_transaction_nbs", "quote_id", unique=True, postgresql_where=db.text("transaction_type IN ('NBS', 'RWL')")),
         db.Index("uq_rewrite_transaction_change", "change_id", "transaction_type", unique=True, postgresql_where=db.text("change_id IS NOT NULL")),
+        db.UniqueConstraint(
+            "legacy_transaction_id",
+            name="uq_policy_rewrite_transactions_legacy_transaction",
+        ),
     )
-
     id = db.Column(db.Integer, primary_key=True)
+    legacy_transaction_id = db.Column(db.Integer)
     quote_id = db.Column(
         db.Integer,
         db.ForeignKey("policy_rewrite_quotes.id", ondelete="RESTRICT"),

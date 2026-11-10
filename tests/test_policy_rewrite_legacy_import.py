@@ -1,0 +1,395 @@
+from datetime import date, datetime
+from decimal import Decimal
+from types import SimpleNamespace
+
+import sqlalchemy as sa
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+
+import models
+from app.services.policy import rewrite_analytics
+from app.services.policy.rewrite_auto_quote_service import (
+    financial_summary,
+    opening_transaction_type,
+)
+from app.services.policy.rewrite_documents.service import list_generated_documents
+from app.services.policy.rewrite_legacy_import import drift_report, run_import
+from app.services.policy.rewrite_legacy_import.cli import _report_text
+from migrations.versions import legacy_policy_rewrite_import_001 as import_migration
+from tests.factories import make_account, make_member, make_policy
+
+
+def _legacy_transaction(db, term, kind, *, effective_date, premium, month):
+    gross = Decimal(premium) * Decimal("0.10")
+    transaction = models.PolicyTransaction(
+        policy_id=term.id,
+        client_customer_code=term.client_customer_code,
+        policy_number=term.policy_number,
+        transaction_type=kind,
+        transaction_date=effective_date,
+        start_date=effective_date,
+        expiry_date=term.expiry_date,
+        premium=Decimal(premium),
+        commission_rate=Decimal("0.10"),
+        gross_commission=gross,
+        actual_commission=gross * Decimal("0.60"),
+        statement_month=month,
+        status="confirmed",
+        line_of_business_id=term.line_of_business_id,
+        insurance_company_id=term.insurance_company_id,
+        commission_agreement_id=term.commission_agreement_id,
+        branch_id=term.branch_id,
+        writing_user_id=term.writing_user_id,
+    )
+    db.session.add(transaction)
+    db.session.flush()
+    for recipient, percentage, amount in (
+        ("brokerage", "10.00", gross * Decimal("0.10")),
+        ("branch", "30.00", gross * Decimal("0.30")),
+        ("agent", "60.00", gross * Decimal("0.60")),
+    ):
+        db.session.add(models.CommissionAllocation(
+            transaction_id=transaction.id,
+            recipient_type=recipient,
+            percentage=Decimal(percentage),
+            amount=amount,
+        ))
+    return transaction
+
+
+def _issued_legacy_root_renewal(db, test_user):
+    account = make_account(
+        db,
+        brokerage_id=test_user.brokerage_id,
+        branch_id=test_user.branch_id,
+        writing_user_id=test_user.id,
+    )
+    company = models.InsuranceCompany(name="Legacy import insurer")
+    line = models.LineOfBusiness(
+        name="Legacy import Auto",
+        business_segment="personal",
+        coverage_type="auto",
+    )
+    db.session.add_all([company, line])
+    db.session.flush()
+    company_agreement = models.CommissionCompanyAgreement(
+        insurance_company_id=company.id,
+        line_of_business_id=line.id,
+        transaction_types="NBS,RWL",
+        commission_rate=Decimal("0.10"),
+        effective_date=date(2020, 1, 1),
+    )
+    brokerage_agreement = models.BrokerageBranchAgreement(
+        brokerage_id=account.brokerage_id,
+        branch_id=account.branch_id,
+        transaction_type="RWL",
+        brokerage_percentage=Decimal("10.00"),
+        effective_date=date(2020, 1, 1),
+        is_active=True,
+    )
+    user_agreement = models.UserCommissionAgreement(
+        branch_id=account.branch_id,
+        user_id=test_user.id,
+        transaction_type="RWL",
+        user_percentage=Decimal("60.00"),
+        effective_date=date(2020, 1, 1),
+        is_active=True,
+    )
+    db.session.add_all([company_agreement, brokerage_agreement, user_agreement])
+    db.session.flush()
+
+    term = make_policy(
+        db,
+        account,
+        policy_number="LEGACY-RWL-1",
+        start_date=date(2026, 1, 1),
+        expiry_date=date(2027, 1, 1),
+        policy_status="active",
+        term_type="RWL",
+        premium=Decimal("1000.00"),
+        latest_premium=Decimal("1000.00"),
+        commission_rate=Decimal("0.10"),
+        issued_at=datetime(2026, 1, 1),
+        insurance_company_id=company.id,
+        line_of_business_id=line.id,
+        commission_agreement_id=company_agreement.id,
+        branch_id=account.branch_id,
+        writing_user_id=test_user.id,
+    )
+    member = make_member(db, account, member_type="insured", is_primary=True)
+    db.session.add(models.PolicyInsured(policy_id=term.id, member_id=member.id))
+    _legacy_transaction(
+        db, term, "RWL",
+        effective_date=term.start_date,
+        premium="1000.00",
+        month="2026-01",
+    )
+    _legacy_transaction(
+        db, term, "PCH",
+        effective_date=date(2026, 3, 1),
+        premium="100.00",
+        month="2026-03",
+    )
+    _legacy_transaction(
+        db, term, "XLC",
+        effective_date=date(2026, 4, 1),
+        premium="-1100.00",
+        month="2026-04",
+    )
+    _legacy_transaction(
+        db, term, "REI",
+        effective_date=date(2026, 4, 15),
+        premium="1100.00",
+        month="2026-04",
+    )
+    db.session.commit()
+    chain = db.session.get(models.Policy, term.policy_id)
+    return account, chain, term
+
+
+def test_root_imported_renewal_opening_type_and_analytics():
+    quote = SimpleNamespace(
+        import_source="legacy_import",
+        commission_basis={"transaction_type": "RWL"},
+        renewal_of_id=None,
+        policy_number="LEGACY-RWL-1",
+        client_customer_code="123456",
+    )
+    assert opening_transaction_type(quote) == "RWL"
+
+    earning = rewrite_analytics._earning_row(
+        SimpleNamespace(
+            id=1,
+            transaction_type="PCH",
+            effective_date=date(2026, 3, 1),
+            statement_month="2026-03",
+            premium=Decimal("100.00"),
+            agreement_snapshot={"company": {"rate": "0.10"}},
+            agent_amount=Decimal("6.00"),
+        ),
+        quote,
+        SimpleNamespace(name="Test Account"),
+        SimpleNamespace(name="Test Insurer"),
+        SimpleNamespace(name="Auto"),
+        "policy",
+    )
+    assert earning["is_renewal"] is True
+    assert financial_summary(
+        [SimpleNamespace(transaction_type="RWL", premium=Decimal("0.00"), status="pending")],
+        opening_premium_unrecorded=True,
+    ) == {
+        "premium_complete": False,
+        "net_term_premium": None,
+        "pending_transactions": 1,
+    }
+
+
+def test_legacy_import_dry_run_commit_reconcile_and_idempotency(app, db, test_user):
+    account, chain, term = _issued_legacy_root_renewal(db, test_user)
+    legacy_opening = models.PolicyTransaction.query.filter_by(policy_id=term.id, transaction_type="RWL").one()
+    legacy_change = models.PolicyTransaction.query.filter_by(policy_id=term.id, transaction_type="PCH").one()
+    legacy_opening.transaction_type = "REW"
+    legacy_change.transaction_type = "RII"
+    db.session.commit()
+
+    dry_run = run_import(operator="Import Operator", chain_id=chain.id)
+    assert dry_run["ready"] == 1, dry_run["chains"]
+    assert dry_run["chains"][0]["transactions_imported"] == 4
+    assert dry_run["global_switch_enabled"] is False
+    assert models.PolicyRewriteQuote.query.count() == 0
+    assert account.policy_rewrite_enabled is False
+
+    db.session.add(models.SystemSettings(
+        key="policy_rewrite.enabled",
+        value="true",
+        value_type="bool",
+        category="system",
+    ))
+    db.session.commit()
+    committed = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
+    assert committed["imported"] == 1
+    assert account.policy_rewrite_enabled is True
+
+    quote = models.PolicyRewriteQuote.query.filter_by(legacy_policy_term_id=term.id).one()
+    opening = models.PolicyRewriteTransaction.query.filter_by(
+        quote_id=quote.id,
+        transaction_type="RWL",
+    ).one()
+    assert quote.renewal_of_id is None
+    assert quote.import_source == "legacy_import"
+    assert opening.legacy_transaction_id == legacy_opening.id
+    assert models.PolicyRewriteChange.query.filter_by(
+        quote_id=quote.id,
+        legacy_transaction_id=legacy_change.id,
+    ).count() == 1
+    assert models.PolicyRewriteLifecycleTransaction.query.filter_by(
+        quote_id=quote.id,
+        transaction_type="XLC_REV",
+    ).count() == 1
+
+    report = drift_report(chain_id=chain.id)
+    assert report["imported_terms_checked"] == 1
+    assert report["differences"] == [], report["differences"]
+
+    rerun = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
+    assert rerun["skipped"] == 1
+    assert models.PolicyRewriteQuote.query.count() == 1
+
+
+def test_legacy_import_cli_report_formats():
+    report = {
+        "mode": "dry_run",
+        "chains": [{"chain_id": 42, "status": "blocked", "errors": ["missing allocation"]}],
+    }
+    assert '"chain_id": 42' in _report_text(report, "json")
+    csv_report = _report_text(report, "csv")
+    assert "chain_id" in csv_report
+    assert "missing allocation" in csv_report
+
+
+def test_legacy_import_cli_is_registered(app):
+    result = app.test_cli_runner().invoke(
+        args=["policy-rewrite", "import-legacy", "--help"],
+    )
+    assert result.exit_code == 0
+    assert "--operator" in result.output
+    assert "--commit" in result.output
+    assert "--drift-report" in result.output
+
+
+def test_legacy_import_migration_round_trip_matches_models(db):
+    connection = db.session.connection()
+    with Operations.context(MigrationContext.configure(connection)):
+        import_migration.downgrade()
+        inspector = sa.inspect(connection)
+        assert "legacy_policy_term_id" not in {
+            column["name"] for column in inspector.get_columns("policy_rewrite_quotes")
+        }
+        import_migration.upgrade()
+
+    inspector = sa.inspect(connection)
+    for model in (
+        models.PolicyRewriteQuote,
+        models.PolicyRewriteTransaction,
+        models.PolicyRewriteLifecycleTransaction,
+        models.PolicyRewriteChange,
+        models.PolicyRewriteCancellation,
+    ):
+        assert {column["name"] for column in inspector.get_columns(model.__tablename__)} == {
+            column.name for column in model.__table__.columns
+        }
+    quote_columns = {
+        column["name"]: column for column in inspector.get_columns("policy_rewrite_quotes")
+    }
+    assert quote_columns["brokerage_branch_agreement_id"]["nullable"]
+    assert quote_columns["user_commission_agreement_id"]["nullable"]
+
+
+def test_legacy_client_documents_do_not_block_full_chain_import(app, db, test_user):
+    account, chain, term = _issued_legacy_root_renewal(db, test_user)
+    term.is_active = False
+    term.policy_status = "renewed"
+    db.session.flush()
+    renewal = models.PolicyTerm(
+        client_customer_code=account.customer_code,
+        policy_number=term.policy_number,
+        start_date=date(2027, 1, 1),
+        expiry_date=date(2028, 1, 1),
+        policy_status="active",
+        term_type="RWL",
+        premium=Decimal("1200.00"),
+        latest_premium=Decimal("1200.00"),
+        commission_rate=Decimal("0.10"),
+        issued_at=datetime(2027, 1, 1),
+        insurance_company_id=term.insurance_company_id,
+        line_of_business_id=term.line_of_business_id,
+        commission_agreement_id=term.commission_agreement_id,
+        branch_id=term.branch_id,
+        writing_user_id=term.writing_user_id,
+    )
+    models.Policy.attach_renewal_term(term, renewal)
+    insured = models.PolicyInsured.query.filter_by(policy_id=term.id).one()
+    db.session.add(models.PolicyInsured(policy_id=renewal.id, member_id=insured.member_id))
+    _legacy_transaction(
+        db, renewal, "RWL",
+        effective_date=renewal.start_date,
+        premium="1200.00",
+        month="2027-01",
+    )
+    legacy_documents = [
+        models.ClientDocument(
+            client_customer_code=account.customer_code,
+            policy_id=policy_term.id,
+            filename=f"legacy-term-{policy_term.id}.pdf",
+        )
+        for policy_term in (term, renewal)
+    ]
+    category = models.DocumentCategory(name="Policy documents", category_type="client_document")
+    db.session.add(category)
+    db.session.flush()
+    current_document = models.Document(
+        client_customer_code=account.customer_code,
+        policy_id=term.id,
+        document_category_id=category.id,
+        document_type="client",
+        filename="policy.pdf",
+        stored_filename="policy.pdf",
+        file_path="fixtures/policy.pdf",
+    )
+    db.session.add_all([*legacy_documents, current_document])
+    db.session.commit()
+
+    dry_run = run_import(operator="Import Operator", chain_id=chain.id)
+    assert dry_run["ready"] == 1, dry_run["chains"]
+    assert dry_run["chains"][0]["terms_imported"] == 2
+    assert dry_run["chains"][0]["transactions_imported"] == 5
+    assert models.PolicyRewriteQuote.query.count() == 0
+    assert account.policy_rewrite_enabled is False
+    assert current_document.policy_id == term.id
+    assert current_document.policy_rewrite_quote_id is None
+
+    db.session.add(models.SystemSettings(
+        key="policy_rewrite.enabled",
+        value="true",
+        value_type="bool",
+        category="system",
+    ))
+    db.session.commit()
+    result = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
+    assert result["imported"] == 1, result["chains"]
+    assert result["chains"][0]["terms_imported"] == 2
+    assert result["chains"][0]["transactions_imported"] == 5
+    assert account.policy_rewrite_enabled is True
+
+    imported_term = models.PolicyRewriteQuote.query.filter_by(legacy_policy_term_id=term.id).one()
+    imported_renewal = models.PolicyRewriteQuote.query.filter_by(legacy_policy_term_id=renewal.id).one()
+    assert imported_term.renewal_of_id is None
+    assert imported_term.renewal_source_snapshot is None
+    assert imported_renewal.renewal_of_id == imported_term.id
+    assert imported_renewal.renewal_source_snapshot is not None
+    assert (imported_term.start_date, imported_term.expiry_date) == (term.start_date, term.expiry_date)
+    assert (imported_renewal.start_date, imported_renewal.expiry_date) == (renewal.start_date, renewal.expiry_date)
+
+    source_ids = {
+        row.id for row in models.PolicyTransaction.query.filter(
+            models.PolicyTransaction.policy_id.in_([term.id, renewal.id]),
+        ).all()
+    }
+    quote_ids = [imported_term.id, imported_renewal.id]
+    mapped_ids = {
+        row.legacy_transaction_id for row in models.PolicyRewriteTransaction.query.filter(
+            models.PolicyRewriteTransaction.quote_id.in_(quote_ids),
+        ).all()
+    } | {
+        row.legacy_transaction_id for row in models.PolicyRewriteLifecycleTransaction.query.filter(
+            models.PolicyRewriteLifecycleTransaction.quote_id.in_(quote_ids),
+        ).all()
+    }
+    assert mapped_ids == source_ids
+    for document, policy_term in zip(legacy_documents, (term, renewal)):
+        assert document.policy_id == policy_term.id
+        assert document.filename == f"legacy-term-{policy_term.id}.pdf"
+    assert current_document.policy_id is None
+    assert current_document.policy_rewrite_quote_id == imported_term.id
+    assert current_document.file_path == "fixtures/policy.pdf"
+    assert [document.id for document in list_generated_documents(imported_term)] == [current_document.id]

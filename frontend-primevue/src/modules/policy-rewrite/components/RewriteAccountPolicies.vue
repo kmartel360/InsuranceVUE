@@ -117,7 +117,7 @@ function moreActions(policy: PolicyRewriteLineQuote, event: MouseEvent) {
       disabled: cancelled,
       command: () => selectAction(policy, "cancel"),
     },
-    ...(policy.renewal_of_id
+    ...(policy.renewal_of_id || policy.opening_type === "RWL"
       ? [
           {
             label: "Cancel Renewal from Start",
@@ -295,9 +295,26 @@ watch(
           ><span class="text-sm text-surface-700">{{ data.insurance_company_name }}</span></template
         ></Column
       >
-      <Column header="Status" style="min-width: 110px">
+      <Column header="Status" style="min-width: 155px">
         <template #body="{ data }">
-          <Tag :value="status(data).label" :severity="status(data).severity" />
+          <div class="flex flex-col items-start gap-1">
+            <Tag :value="status(data).label" :severity="status(data).severity" />
+            <Tag
+              v-if="data.opening_premium_unrecorded"
+              value="Premium unrecorded"
+              severity="warn"
+            />
+            <Tag
+              v-if="data.assets_unrecorded"
+              value="Assets unrecorded"
+              severity="warn"
+            />
+            <Tag
+              v-if="data.is_historical_stub"
+              value="Historical stub"
+              severity="secondary"
+            />
+          </div>
         </template>
       </Column>
       <Column header="Term" style="min-width: 210px"
@@ -310,11 +327,13 @@ watch(
       <Column header="Premium" style="min-width: 140px">
         <template #body="{ data }"
           ><span class="text-sm font-semibold text-surface-900">{{
-            data.financial_summary
-              ? data.financial_summary.premium_complete
-                ? formatCurrency(data.financial_summary.net_term_premium)
-                : "Incomplete — premium pending"
-              : formatCurrency(data.premium)
+            data.opening_premium_unrecorded
+              ? "Opening premium unrecorded"
+              : data.financial_summary
+                ? data.financial_summary.premium_complete
+                  ? formatCurrency(data.financial_summary.net_term_premium)
+                  : "Incomplete — premium pending"
+                : formatCurrency(data.premium)
           }}</span></template
         >
       </Column>

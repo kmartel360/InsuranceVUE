@@ -1214,3 +1214,23 @@ Operator acceptance should cover Home quote, issue, property change, renewal
 draft editing and the issued snapshot before enabling the flow for production
 accounts. Additional lines remain deferred until each has an explicit adapter,
 contract editor, review/issue validation and end-to-end lifecycle coverage.
+
+### One-way legacy policy import
+
+- **Change:** the `policy-rewrite import-legacy` CLI imports issued legacy policy
+  chains into rewrite quotes with provenance, copied financials, stubs for prior
+  changes, and per-chain audit records. Dry-run is the default; commit is
+  transactional and checks the global rollout switch for each chain.
+- **Shared impact:** existing Accounts and Members remain shared. An Account is
+  enrolled only when its first chain imports successfully. Legacy policies remain
+  visible and editable; drift is reported rather than silently synchronized.
+- **Boundary:** imported records are distinct rewrite snapshots. `Document` rows
+  are relinked into the rewrite Documents panel. Legacy `ClientDocument` rows are
+  ignored and remain linked to legacy terms; they do not block policy import and
+  are not displayed in the rewrite for now. The importer does not write
+  commission calculations or change legacy policy records.
+- **Evidence:** root-RWL, dry-run/commit, reconciliation, idempotency, CLI report,
+  migration round-trip, and legacy-document-ignore tests pass on disposable
+  PostgreSQL 16. The captured-baseline migration check needs PostgreSQL 18, and a
+  restored-copy dry run remains outstanding; implementation alone does not
+  authorize live import.

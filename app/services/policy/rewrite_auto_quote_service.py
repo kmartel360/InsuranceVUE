@@ -18,6 +18,15 @@ class PolicyRewriteQuoteError(Exception):
         self.status_code = status_code
 
 
+def opening_transaction_type(quote):
+    """Return the recorded opening type, including imported root renewals."""
+    if quote.import_source == "legacy_import":
+        imported_type = (quote.commission_basis or {}).get("transaction_type")
+        if imported_type in {"NBS", "RWL"}:
+            return imported_type
+    return "RWL" if quote.renewal_of_id else "NBS"
+
+
 def contract_snapshot(quote):
     information = quote.policy_information or {}
     address_fields = ("address1", "address2", "city", "province", "postal_code")
@@ -43,7 +52,7 @@ def contract_snapshot(quote):
 
 def issue_reviewed_quote(quote, snapshot, user, statement_month, issued_at):
     transaction = models.PolicyRewriteTransaction(
-        quote_id=quote.id, transaction_type="RWL" if quote.renewal_of_id else "NBS",
+        quote_id=quote.id, transaction_type=opening_transaction_type(quote),
         effective_date=quote.start_date, premium=quote.premium, statement_month=statement_month,
         status="confirmed" if statement_month else "pending", agreement_snapshot=deepcopy(quote.commission_basis),
     )
@@ -322,9 +331,10 @@ def commission_amounts(premium, basis):
     return gross, brokerage, branch, agent
 
 
-def financial_summary(transactions):
-    complete = any(row.transaction_type in ("NBS", "RWL") for row in transactions) and all(
-        row.premium is not None for row in transactions
+def financial_summary(transactions, *, opening_premium_unrecorded=False):
+    complete = not opening_premium_unrecorded and (
+        any(row.transaction_type in ("NBS", "RWL") for row in transactions)
+        and all(row.premium is not None for row in transactions)
     )
     return {
         "premium_complete": complete,
@@ -367,7 +377,7 @@ def finalize_financials(quote, statement_month):
     if quote.status != "issued":
         raise PolicyRewriteQuoteError("Issue this policy before finalizing financials.", 409)
     transaction = models.PolicyRewriteTransaction.query.filter_by(
-        quote_id=quote.id, transaction_type="RWL" if quote.renewal_of_id else "NBS",
+        quote_id=quote.id, transaction_type=opening_transaction_type(quote),
     ).with_for_update().one_or_none()
     if transaction is None:
         raise PolicyRewriteQuoteError("The issued financial transaction is missing.", 409)

@@ -1,0 +1,183 @@
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
+import PrimeVue from "primevue/config";
+import Select from "primevue/select";
+import Button from "primevue/button";
+import Dialog from "primevue/dialog";
+import ComponentEditorPage from "./ComponentEditorPage.vue";
+import StepBuilderStepPage from "./StepBuilderStepPage.vue";
+import DynamicForm from "@/components/wizard/DynamicForm.vue";
+import type { FormComponent } from "@/services/commercialWizardApi";
+
+const mocks = vi.hoisted(() => ({
+  route: { params: { componentId: "7", stepId: "1" } },
+  get: vi.fn(),
+  list: vi.fn(),
+  steps: vi.fn(),
+  children: vi.fn(),
+  update: vi.fn(),
+  create: vi.fn(),
+  toast: vi.fn(),
+  push: vi.fn(),
+  replace: vi.fn(),
+}));
+vi.mock("vue-router", () => ({
+  useRoute: () => mocks.route,
+  useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
+}));
+vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
+vi.mock("@/services/commercialWizardApi", () => ({
+  commercialWizardApi: {
+    getComponents: mocks.list,
+    getSectionLibraryItem: mocks.get,
+    getSections: mocks.steps,
+    getSectionComponents: mocks.children,
+    updateComponent: mocks.update,
+    createComponent: mocks.create,
+  },
+}));
+let wrapper: VueWrapper;
+let component: FormComponent;
+beforeEach(() => {
+  vi.resetAllMocks();
+  let now = Date.now();
+  vi.spyOn(Date, "now").mockImplementation(() => ++now);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  mocks.route.params.componentId = "7";
+  component = {
+    id: 7,
+    name: "Coverage limits",
+    code: "limits",
+    section_type: "form",
+    is_active: true,
+    field_schema: {
+      version: "1.0",
+      fields: [{ key: "limit", name: "limit", label: "Limit", type: "currency" }],
+    },
+  };
+  mocks.get.mockImplementation(async () => ({ data: structuredClone(component) }));
+  mocks.list.mockImplementation(async () => ({
+    data: { categories: [], components: [structuredClone(component)] },
+  }));
+  mocks.steps.mockResolvedValue({
+    data: { steps: [{ id: 1, name: "Coverage", code: "coverage", order_priority: 1 }] },
+  });
+  mocks.children.mockImplementation(async () => ({
+    data: { components: [structuredClone(component)] },
+  }));
+  mocks.update.mockImplementation(async (_id: number, payload: Partial<FormComponent>) => {
+    component = { ...component, ...JSON.parse(JSON.stringify(payload)) };
+    return { data: component };
+  });
+});
+afterEach(() => {
+  wrapper?.unmount();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+const global = {
+  plugins: [PrimeVue],
+  directives: { tooltip: () => {} },
+  stubs: {
+    VueDraggable: { template: "<div><slot /></div>" },
+    teleport: true,
+    DynamicStep: true,
+    Vueform: true,
+  },
+};
+async function openEditor() {
+  wrapper = mount(ComponentEditorPage, { global });
+  await flushPromises();
+}
+async function selectLayout(inputId: string, value: string) {
+  const select = wrapper
+    .findAllComponents(Select)
+    .find((item) => item.props("inputId") === inputId)!;
+  expect(select.exists()).toBe(true);
+  select.vm.$emit("update:modelValue", value);
+  await flushPromises();
+}
+async function click(label: string) {
+  await wrapper
+    .findAllComponents(Button)
+    .find((item) => item.props("label") === label)!
+    .trigger("click");
+  await flushPromises();
+}
+it("defaults existing components to Standard and previews, saves and reloads Compact", async () => {
+  await openEditor();
+  expect(wrapper.find(".compact-form").exists()).toBe(false);
+  await selectLayout("component-layout", "compact");
+  expect(wrapper.findComponent(DynamicForm).props()).toMatchObject({
+    schema: { layout: "compact" },
+  });
+  expect(wrapper.find(".compact-form").exists()).toBe(true);
+  await click("Save");
+  expect(mocks.update).toHaveBeenCalledWith(
+    7,
+    expect.objectContaining({ field_schema: expect.objectContaining({ layout: "compact" }) }),
+  );
+  wrapper.unmount();
+  await openEditor();
+  expect(wrapper.findComponent(DynamicForm).props()).toMatchObject({
+    schema: { layout: "compact" },
+  });
+  await selectLayout("component-layout", "standard");
+  await click("Save");
+  expect(component.field_schema.layout).toBe("standard");
+  expect(wrapper.find(".compact-form").exists()).toBe(false);
+  expect(component.field_schema.fields?.[0]?.key).toBe("limit");
+});
+it("saves Compact for newly created components", async () => {
+  mocks.route.params.componentId = "new";
+  mocks.create.mockResolvedValue({ data: { id: 8 } });
+  await openEditor();
+  const nameInput = wrapper.find('input[placeholder="Internal name (for organizing the library)"]');
+  await nameInput.setValue("New coverage");
+  await selectLayout("component-layout", "compact");
+  await click("Save");
+  expect(mocks.create).toHaveBeenCalledWith(
+    expect.objectContaining({ field_schema: expect.objectContaining({ layout: "compact" }) }),
+  );
+});
+it("preserves Compact in the step editor and allows switching it back to Standard", async () => {
+  component.field_schema.layout = "compact";
+  wrapper = mount(StepBuilderStepPage, { global });
+  await flushPromises();
+  await wrapper
+    .findAllComponents(Button)
+    .find((button) => button.props("icon") === "pi pi-pencil" && !button.props("label"))!
+    .trigger("click");
+  await flushPromises();
+  const dialog = wrapper.findAllComponents(Dialog).find((item) => item.props("visible"))!;
+  expect(dialog.exists()).toBe(true);
+  expect(
+    wrapper
+      .findAllComponents(Select)
+      .find((item) => item.props("inputId") === "step-component-layout")
+      ?.props("modelValue"),
+  ).toBe("compact");
+  await click("Save Changes");
+  expect(component.field_schema.layout).toBe("compact");
+  await wrapper
+    .findAllComponents(Button)
+    .find((button) => button.props("icon") === "pi pi-pencil" && !button.props("label"))!
+    .trigger("click");
+  await flushPromises();
+  await selectLayout("step-component-layout", "standard");
+  await click("Save Changes");
+  expect(component.field_schema.layout).toBe("standard");
+  expect(component.field_schema.fields?.[0]?.key).toBe("limit");
+});

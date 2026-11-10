@@ -131,6 +131,7 @@ def create(predecessor, account, data, user):
         named_insureds=deepcopy(snapshot["named_insureds"]),
         contract_data=contract_data,
         policy_information=deepcopy(snapshot["policy_information"]),
+        assets_unrecorded=predecessor.assets_unrecorded,
         created_by_user_id=user.id,
     )
     db.session.add(quote)

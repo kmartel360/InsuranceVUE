@@ -1,5 +1,36 @@
 <template>
-  <div class="grid grid-cols-12 gap-4">
+  <div v-if="compact" class="compact-form">
+    <div class="compact-form-panels">
+      <section
+        v-for="(block, index) in renderBlocks"
+        :key="`${block.group ?? 'ungrouped'}-${index}`"
+        class="compact-form-panel"
+        :style="block.group ? groupStyle(block.group) : undefined"
+      >
+        <h4 v-if="block.group && groupLabel(block.group)" class="compact-form-heading">
+          {{ groupLabel(block.group) }}
+        </h4>
+        <div
+          v-for="(field, idx) in block.fields"
+          :key="fieldKey(field) || `${field.type}-${idx}`"
+          class="compact-form-row"
+          :class="{ 'compact-form-break': field.type === 'break' }"
+        >
+          <DynamicFormField
+            :field="field"
+            :value="getFieldValue(field)"
+            :options="getFieldOptions(field)"
+            :required="isFieldRequired(field)"
+            :hint="fieldHint(field)"
+            :calc-display="field.type === 'calculated' ? formatCalc(field) : undefined"
+            compact
+            @update:value="setFieldValue(field, $event)"
+          />
+        </div>
+      </section>
+    </div>
+  </div>
+  <div v-else class="grid grid-cols-12 gap-4">
     <template
       v-for="(block, blockIdx) in renderBlocks"
       :key="
@@ -77,6 +108,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   "update:modelValue": [value: Record<string, any>];
 }>();
+const compact = computed(() => props.schema.layout === "compact");
 
 // ─── Field key — DB stores 'name', TypeScript type has 'key' ────────────────
 
@@ -235,9 +267,9 @@ interface RenderBlock {
 const renderBlocks = computed<RenderBlock[]>(() => {
   const blocks: RenderBlock[] = [];
   for (const field of visibleFields.value) {
-    const g = (field as any).group as string | undefined;
+    const g = field.group;
     const last = blocks[blocks.length - 1];
-    if (g && last?.group === g) {
+    if (last && last.group === g && (g || compact.value)) {
       last.fields.push(field);
     } else {
       blocks.push({ group: g, fields: [field] });
@@ -247,7 +279,7 @@ const renderBlocks = computed<RenderBlock[]>(() => {
 });
 
 function groupDef(groupKey: string) {
-  return (props.schema as any).groups?.find((g: any) => g.key === groupKey);
+  return props.schema.groups?.find((group) => group.key === groupKey);
 }
 
 function groupStyle(groupKey: string): Record<string, string> {
@@ -256,6 +288,17 @@ function groupStyle(groupKey: string): Record<string, string> {
   const style: Record<string, string> = {};
   if (g.background) style.backgroundColor = g.background;
   if (g.borderColor) style.border = `1px solid ${g.borderColor}`;
+  const background = g.background;
+  if (compact.value && background && /^#[\da-f]{6}$/i.test(background)) {
+    // Builder color inputs save six-digit hex; keep their labels readable in either theme.
+    const channels = [1, 3, 5].map((offset) => {
+      const value = Number.parseInt(background.slice(offset, offset + 2), 16) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    const luminance = 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
+    style["--compact-field-color"] =
+      (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? "#000000" : "#ffffff";
+  }
   return style;
 }
 
@@ -349,3 +392,48 @@ function formatCalc(field: FormField): string {
   return `${prefix}${result.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${suffix}`;
 }
 </script>
+
+<style scoped>
+.compact-form {
+  container-type: inline-size;
+}
+.compact-form-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.compact-form-panel {
+  min-width: 0;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 6px;
+  background: var(--p-content-background);
+}
+.compact-form-panel:only-child {
+  grid-column: 1 / -1;
+}
+.compact-form-heading {
+  margin: 0;
+  padding: 0.6rem 0.65rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--compact-field-color, var(--p-text-color));
+}
+.compact-form-row {
+  min-width: 0;
+  padding: 0.4rem 0.65rem;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+.compact-form-row:last-child {
+  border-bottom: 0;
+}
+.compact-form-break {
+  padding: 0;
+  border: 0;
+}
+@container (min-width: 52rem) {
+  .compact-form-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>

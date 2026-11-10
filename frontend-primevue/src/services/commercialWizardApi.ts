@@ -115,6 +115,7 @@ export interface FormComponent {
     | "property_locations";
   vue_component_name?: string;
   field_schema: {
+    layout?: "standard" | "compact";
     type?: string;
     version?: string;
     fields?: FormField[];
