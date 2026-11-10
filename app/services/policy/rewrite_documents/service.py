@@ -502,7 +502,7 @@ def _check_template_for_policy(template, context, quote, *, cancellation):
         raise PolicyRewriteQuoteError("A change letter requires an issued policy-change revision.", 422)
 
 
-def generate_document(quote, template_id, *, revision=None, cancellation=None, inputs=None):
+def generate_document(quote, template_id, *, revision=None, cancellation=None, inputs=None, automatic=False):
     if quote.status != "issued":
         raise PolicyRewriteQuoteError("Documents can only be generated for an issued policy.", 409)
     if cancellation is not None and cancellation.restored_at is not None:
@@ -576,6 +576,7 @@ def generate_document(quote, template_id, *, revision=None, cancellation=None, i
                     for field in template.input_fields or []
                     if field["type"] == "entity" and inputs and inputs.get(field["key"]) is not None
                 },
+                **({"automatic": True} if automatic else {}),
             },
         )
         db.session.commit()

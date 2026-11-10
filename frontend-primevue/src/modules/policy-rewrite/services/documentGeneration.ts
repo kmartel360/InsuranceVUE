@@ -1,4 +1,8 @@
-import type { PolicyRewriteRevision, RewriteCancellation } from "@/services/policyRewriteApi";
+import type {
+  PolicyRewriteChangeLetters,
+  PolicyRewriteRevision,
+  RewriteCancellation,
+} from "@/services/policyRewriteApi";
 import {
   REWRITE_DOCUMENT_PURPOSES,
   type RewriteDocumentInputField,
@@ -213,4 +217,38 @@ export function documentFileIcon(filename: string): string {
   if (extension === "pdf") return "pi pi-file-pdf";
   if (extension === "docx" || extension === "doc") return "pi pi-file-word";
   return "pi pi-file";
+}
+
+export interface ChangeLetterOutcome {
+  /** Confirmation of the letters that were added, or null when none were. */
+  added: string | null;
+  /** One sentence for each letter that was skipped or could not be generated. */
+  attention: string[];
+}
+
+/** What to tell staff after issuing a change that was allowed to write its change letters. */
+export function changeLetterOutcome(
+  documents: PolicyRewriteChangeLetters | undefined,
+): ChangeLetterOutcome {
+  if (!documents) return { added: null, attention: [] };
+  const { generated, skipped, failed } = documents;
+  let added: string | null = null;
+  if (generated.length === 1) {
+    added = `Change letter "${generated[0]?.name}" was added to the policy's Documents.`;
+  } else if (generated.length > 1) {
+    added = `${generated.length} change letters were added to the policy's Documents.`;
+  }
+  const attention = [
+    ...skipped.map((letter) =>
+      letter.reason === "requires_inputs"
+        ? `"${letter.name}" needs details entered for each letter, so it was not generated automatically.`
+        : `"${letter.name}" was not generated because earlier letters took too long.`,
+    ),
+    ...failed.map((letter) =>
+      letter.name === null
+        ? `Could not generate change letters: ${letter.message}`
+        : `Could not generate "${letter.name}": ${letter.message}`,
+    ),
+  ];
+  return { added, attention };
 }

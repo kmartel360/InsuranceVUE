@@ -381,6 +381,7 @@ class PolicyRewriteChangeReverseSchema(PolicyRewriteChangeCommandSchema):
 
 class PolicyRewriteChangeIssueSchema(PolicyRewriteChangeReverseSchema):
     bound_at = fields.DateTime(allow_none=True, load_default=None, format="%Y-%m-%dT%H:%M")
+    generate_change_letter = fields.Boolean(load_default=True)
 
 
 class PolicyRewriteChangeFinalizeSchema(PolicyRewriteFinancialFinalizeSchema):

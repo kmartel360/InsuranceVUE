@@ -443,6 +443,10 @@ opening premium are locked; these are not midterm change fields.
   Issue atomically copies the reviewed snapshot into `change_issue`, writes one
   linked `PCH` transaction, advances the aggregate version and audits the operator.
   Validation, calculation, constraint or audit failures roll everything back.
+  The confirmation also offers **Generate change letter**, on by default. After
+  the change has committed, the policy's active change letter templates are
+  written to its Documents; a letter that is skipped or fails never undoes the
+  issue (see [automatic change letters](./templates.md#automatic-change-letters)).
 - Changes are **sequential**, ordered by effective instant and recorded sequence.
   A change earlier than the latest issued change is blocked. Explicitly
   **Reverse change**, latest first, before creating the earlier change.
@@ -482,7 +486,7 @@ All commands below are account-scoped, use the parent policy's positive integer
 | `POST /changes` | Start draft: `version`, `effective_at` (Toronto `YYYY-MM-DDTHH:mm`) |
 | `PUT /changes/:changeId` | Full draft: `version`, `effective_at`, `named_insured_ids`, `contract_data`, `policy_information`, signed/null `premium`, optional `notes` |
 | `POST /changes/:changeId/review` | `version` |
-| `POST /changes/:changeId/issue` | `version`, required `financials` (`null` or `{"statement_month":"YYYY-MM"}`), optional Toronto `bound_at` |
+| `POST /changes/:changeId/issue` | `version`, required `financials` (`null` or `{"statement_month":"YYYY-MM"}`), optional Toronto `bound_at`, optional boolean `generate_change_letter` (default `true`; only issue accepts it, and the response then adds a `documents` block, see [automatic change letters](./templates.md#automatic-change-letters)) |
 | `POST /changes/:changeId/reverse` | `version`, required `financials` as above; no automatic reversal of other changes |
 | `POST /changes/transactions/:transactionId/finalize` | `version`, signed `premium`, `statement_month`; reversal premium must exactly negate its finalized original |
 

@@ -8,6 +8,7 @@ import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
 import Textarea from "primevue/textarea";
 import RadioButton from "primevue/radiobutton";
+import Checkbox from "primevue/checkbox";
 import Dialog from "primevue/dialog";
 import Tag from "primevue/tag";
 import Tab from "primevue/tab";
@@ -38,6 +39,7 @@ import {
 import { useTabStore } from "@/stores/tabs";
 import { formatCurrency } from "@/utils/formatters";
 import { historyEffectiveDate } from "../services/transactionHistory";
+import { changeLetterOutcome } from "../services/documentGeneration";
 import { snapshotChanges } from "../services/snapshotChanges";
 
 const props = defineProps<{
@@ -61,6 +63,7 @@ const busy = ref(false);
 const editorBusy = ref(false);
 const error = ref("");
 const notice = ref("");
+const letterAttention = ref<string[]>([]);
 const editing = ref(false);
 const detailTab = ref("policy-information");
 const effectiveAt = ref("");
@@ -71,6 +74,7 @@ const confirmation = ref<"issue" | "reverse" | null>(null);
 const financialChoice = ref<"" | "pending" | "finalize">("");
 const month = ref("");
 const boundAt = ref("");
+const generateLetter = ref(true);
 const financialTarget = ref<PolicyRewriteChangeTransaction | null>(null);
 const finalPremium = ref<number | null>(null);
 const finalMonth = ref("");
@@ -202,6 +206,10 @@ function message(cause: unknown) {
     (cause instanceof Error ? cause.message : "The policy change could not be saved.")
   );
 }
+function setNotice(text: string, letterNotices: string[] = []) {
+  notice.value = text;
+  letterAttention.value = letterNotices;
+}
 function apply(result: PolicyRewriteChangeResult<RewriteLineContract>) {
   if (!detail.value) return;
   const changedVersion = detail.value.version !== result.version;
@@ -328,7 +336,7 @@ async function review() {
   if (!detail.value || !selected.value || disabled.value) return false;
   busy.value = true;
   error.value = "";
-  notice.value = "";
+  setNotice("");
   try {
     apply(
       await policyRewriteApi.commandChange<RewriteLineContract>(
@@ -339,7 +347,7 @@ async function review() {
         { version: detail.value.version },
       ),
     );
-    notice.value = "The saved change is ready to issue.";
+    setNotice("The saved change is ready to issue.");
     detailTab.value = "changes";
     return true;
   } catch (cause: unknown) {
@@ -378,6 +386,7 @@ function confirm(action: "issue" | "reverse") {
   financialChoice.value = "";
   month.value = "";
   boundAt.value = "";
+  generateLetter.value = true;
   error.value = "";
   confirmation.value = action;
 }
@@ -401,16 +410,26 @@ async function submitConfirmation() {
       {
         version: detail.value.version,
         financials: financialChoice.value === "finalize" ? { statement_month: month.value } : null,
-        ...(confirmation.value === "issue" ? { bound_at: boundAt.value || null } : {}),
+        ...(confirmation.value === "issue"
+          ? { bound_at: boundAt.value || null, generate_change_letter: generateLetter.value }
+          : {}),
       },
     );
     apply(result);
     confirmation.value = null;
     await load();
-    notice.value =
+    const letters = changeLetterOutcome(result.documents);
+    setNotice(
       result.change.status === "reversed"
         ? "Change reversed. Prior coverage is restored; original history is retained."
-        : "Policy change issued. Its effective time and financial status are recorded separately.";
+        : [
+            "Policy change issued. Its effective time and financial status are recorded separately.",
+            letters.added,
+          ]
+            .filter(Boolean)
+            .join(" "),
+      letters.attention,
+    );
   } catch (cause: unknown) {
     error.value = message(cause);
   } finally {
@@ -449,7 +468,7 @@ async function finalize() {
     );
     financialTarget.value = null;
     await load();
-    notice.value = "Financials finalized using the term's saved commission basis.";
+    setNotice("Financials finalized using the term's saved commission basis.");
   } catch (cause: unknown) {
     error.value = message(cause);
   } finally {
@@ -506,6 +525,14 @@ onActivated(() => {
       never retried automatically.</Message
     >
     <Message v-if="notice" severity="success" :closable="false">{{ notice }}</Message>
+    <Message v-if="letterAttention.length" severity="warn" :closable="false">
+      <ul class="m-0 pl-4">
+        <li v-for="line in letterAttention" :key="line">{{ line }}</li>
+      </ul>
+      <p class="m-0 mt-2">
+        Create any missing letters from the policy's Documents tab with Generate document.
+      </p>
+    </Message>
     <div v-if="loading" role="status" aria-label="Loading policy changes">
       <Skeleton height="20rem" />
     </div>
@@ -885,6 +912,16 @@ onActivated(() => {
             >Leave blank to record binding now. Entry time is recorded separately.</span
           ></label
         >
+        <div v-if="confirmation === 'issue'" class="flex flex-col gap-1">
+          <label class="flex items-center gap-2 text-sm text-surface-700"
+            ><Checkbox v-model="generateLetter" binary input-id="change-generate-letter" /><span
+              >Generate change letter</span
+            ></label
+          >
+          <p class="m-0 text-sm text-surface-500">
+            A letter is created only when a change letter template applies to this policy.
+          </p>
+        </div>
       </div>
       <template #footer
         ><Button

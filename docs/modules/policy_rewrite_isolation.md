@@ -1139,12 +1139,47 @@ without consulting current profiles or normalizing against a current catalogue.
   and no model or migration was added. A template whose category was later
   deactivated cannot be saved, activated or deactivated until its category is
   changed, because every update re-validates it.
-- **Not included:** built-in templates are not seeded and no document is
-  generated automatically; change-letter generation remains the next step.
+- **Not included:** built-in templates are not seeded. Change-letter generation
+  was added in Step 4 below.
 - **Validation:** frontend type-check passes; the 26 rewrite-module and
   documents-service test files (510 tests, including the isolation test) pass;
   475 backend `test_policy_rewrite_*` tests pass, with the fillable-PDF
   integration test skipped where `pdftk` is not installed.
+
+### Automatic change letters (Step 4)
+
+- **Ownership:** rewrite-only. A new `rewrite_documents/auto_generation.py`
+  selects and generates the letters, the issue route in
+  `policy_rewrite_changes.py` calls it, and the changes page and
+  `policyRewriteApi.ts` carry the opt-out and show the outcome. Legacy
+  documents, templates and generators are not involved, and no model or
+  migration was added.
+- **Shared impact:** none outside rewrite. The rewrite `generate_document`
+  service gained an optional `automatic` marker that adds `automatic: true` to
+  the audit entry; manual generation is unchanged. Commissions, transactions,
+  versioning and the issue/reverse semantics are unchanged.
+- **Behavior:** issuing a change generates every active change letter at the most
+  specific matching scope (line, then contract type, then all policies). The
+  issue dialog's "Generate change letter" checkbox is on by default and sends
+  `generate_change_letter`; only the issue command accepts it. Generation is
+  non-blocking: the change is committed first, a failing or skipped letter is
+  reported in the response's `documents` block, and staff can still generate it
+  from the policy's Documents. A template with a required one-off input is
+  skipped without falling back to a broader template, and no letter starts after
+  a 45 second budget. Generation is synchronous inside the issue request. No
+  built-in template is seeded, so nothing generates until an admin activates a
+  change letter template. Other automatic generation remains off.
+- **Privacy:** automatic letters carry no typed inputs. Failures log identifiers
+  and the exception type only, and the response never includes exception text
+  other than controlled business messages.
+- **Validation:** frontend type-check passes; the 26 rewrite-module and
+  documents-service test files (525 tests, including the isolation test) pass;
+  the rewrite backend suite (`tests/test_policy_rewrite_*.py` and
+  `tests/test_rewrite_*.py`, 540 tests including 23 new change-letter tests)
+  passes, with the fillable-PDF integration test skipped where `pdftk` is not
+  installed. Mutating the selection, skip, budget, rollback, schema-default and
+  route conditions and the page's payload, reset and notice handling each made a
+  test fail.
 
 ## Next acceptance milestones
 

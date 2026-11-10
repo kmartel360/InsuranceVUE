@@ -12,6 +12,7 @@ import models
 from app.extensions import db
 from app.services.policy import rewrite_change_service as service
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError, financial_summary
+from app.services.policy.rewrite_documents import auto_generation
 from app.utils.core.audit import create_audit_log
 from app.utils.optimistic_locking import (
     VersionMismatchError, check_version, database_version_conflict, version_conflict_response,
@@ -170,7 +171,11 @@ def command(customer_code, quote_id, change_id=None, action=None):
             note=f"Policy-rewrite Auto change {operation}.",
         )
         db.session.commit()
-        return jsonify({"success": True, "data": {"version": quote.version, "change": _serialize_change(change, quote)}}), 201 if operation == "start" else 200
+        payload = {"version": quote.version, "change": _serialize_change(change, quote)}
+        # The change is committed, so letters are generated afterwards and can never undo it.
+        if operation == "issue" and data["generate_change_letter"]:
+            payload["documents"] = auto_generation.generate_change_letters(quote, change)
+        return jsonify({"success": True, "data": payload}), 201 if operation == "start" else 200
     except VersionMismatchError as err:
         db.session.rollback()
         return version_conflict_response(err)

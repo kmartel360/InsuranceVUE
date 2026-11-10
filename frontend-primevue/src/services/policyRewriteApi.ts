@@ -741,9 +741,16 @@ export interface PolicyRewriteChangeInput<TContract = RewriteAutoContract> {
   premium: number | null;
   notes: string | null;
 }
+export interface PolicyRewriteChangeLetters {
+  generated: { template_id: number; name: string; document_id: number }[];
+  skipped: { template_id: number; name: string; reason: "requires_inputs" | "time_limit" }[];
+  failed: { template_id: number | null; name: string | null; message: string }[];
+}
 export interface PolicyRewriteChangeResult<TContract = RewriteAutoContract> {
   version: number;
   change: PolicyRewriteChange<TContract>;
+  // Present only on an issue that was allowed to generate change letters.
+  documents?: PolicyRewriteChangeLetters;
 }
 
 export interface RewriteLifecycleTransaction extends Omit<
@@ -857,6 +864,7 @@ export const policyRewriteApi = {
       version: number;
       financials?: PolicyRewriteIssueFinancials | null;
       bound_at?: string | null;
+      generate_change_letter?: boolean;
     },
   ): Promise<PolicyRewriteChangeResult<TContract>> {
     const response = await api.post<ApiEnvelope<PolicyRewriteChangeResult<TContract>>>(
@@ -1153,9 +1161,9 @@ export const policyRewriteApi = {
     customerCode: string,
     quoteId: number,
   ): Promise<PolicyRewriteRevisionDetail<TContract>> {
-    const response = await api.get<
-      ApiEnvelope<PolicyRewriteRevisionDetail<TContract>>
-    >(`/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/revisions`);
+    const response = await api.get<ApiEnvelope<PolicyRewriteRevisionDetail<TContract>>>(
+      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/revisions`,
+    );
     return response.data.data;
   },
 
@@ -1182,7 +1190,11 @@ export const policyRewriteApi = {
     return response.data.data;
   },
 
-  async withdrawQuote(customerCode: string, quoteId: number, version: number): Promise<PolicyRewriteLineQuote> {
+  async withdrawQuote(
+    customerCode: string,
+    quoteId: number,
+    version: number,
+  ): Promise<PolicyRewriteLineQuote> {
     const response = await api.post<ApiEnvelope<{ quote: PolicyRewriteLineQuote }>>(
       `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/withdraw`,
       { version },
@@ -1191,7 +1203,9 @@ export const policyRewriteApi = {
   },
 
   async reviewQuote(customerCode: string, quoteId: number, version: number): Promise<void> {
-    await api.post(`/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/review`, { version });
+    await api.post(`/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/review`, {
+      version,
+    });
   },
 
   async issueQuote(
@@ -1255,9 +1269,14 @@ export const policyRewriteApi = {
     return response.data.data;
   },
 
-  async withdrawAutoQuote(customerCode: string, quoteId: number, version: number): Promise<PolicyRewriteQuote> {
+  async withdrawAutoQuote(
+    customerCode: string,
+    quoteId: number,
+    version: number,
+  ): Promise<PolicyRewriteQuote> {
     const response = await api.post<ApiEnvelope<{ quote: PolicyRewriteQuote }>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/withdraw`, { version },
+      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/withdraw`,
+      { version },
     );
     return response.data.data.quote;
   },

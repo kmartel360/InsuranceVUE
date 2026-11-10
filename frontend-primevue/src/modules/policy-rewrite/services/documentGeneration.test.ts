@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { AdditionalInterest } from "@/services/contactsApi";
 import type {
+  PolicyRewriteChangeLetters,
   PolicyRewriteRevision,
   RewriteCancellation,
   RewriteContractSnapshot,
@@ -13,6 +14,7 @@ import type {
 import { formatDate } from "@/utils/formatters";
 import {
   buildInputValues,
+  changeLetterOutcome,
   defaultSource,
   documentErrorMessage,
   documentFileIcon,
@@ -477,5 +479,85 @@ describe("documentFileIcon", () => {
   it("falls back to a plain file icon", () => {
     expect(documentFileIcon("notes.txt")).toBe("pi pi-file");
     expect(documentFileIcon("no-extension")).toBe("pi pi-file");
+  });
+});
+
+describe("changeLetterOutcome", () => {
+  const letters = (overrides: Partial<PolicyRewriteChangeLetters>): PolicyRewriteChangeLetters => ({
+    generated: [],
+    skipped: [],
+    failed: [],
+    ...overrides,
+  });
+
+  it("says nothing when no letters apply or the response carries no documents", () => {
+    expect(changeLetterOutcome(undefined)).toEqual({ added: null, attention: [] });
+    expect(changeLetterOutcome(letters({}))).toEqual({ added: null, attention: [] });
+  });
+
+  it("names a single generated letter", () => {
+    expect(
+      changeLetterOutcome(
+        letters({ generated: [{ template_id: 1, name: "Change letter", document_id: 7 }] }),
+      ),
+    ).toEqual({
+      added: `Change letter "Change letter" was added to the policy's Documents.`,
+      attention: [],
+    });
+  });
+
+  it("counts several generated letters", () => {
+    const generated = [
+      { template_id: 1, name: "A", document_id: 7 },
+      { template_id: 2, name: "B", document_id: 8 },
+      { template_id: 3, name: "C", document_id: 9 },
+    ];
+    expect(changeLetterOutcome(letters({ generated })).added).toBe(
+      "3 change letters were added to the policy's Documents.",
+    );
+  });
+
+  it("explains each skipped letter and each failure, skipped first", () => {
+    const outcome = changeLetterOutcome(
+      letters({
+        generated: [{ template_id: 1, name: "Change letter", document_id: 7 }],
+        skipped: [
+          { template_id: 2, name: "Needs a reason", reason: "requires_inputs" },
+          { template_id: 3, name: "Late letter", reason: "time_limit" },
+        ],
+        failed: [
+          {
+            template_id: 4,
+            name: "Broken letter",
+            message: "The document could not be generated.",
+          },
+          { template_id: null, name: null, message: "The document could not be generated." },
+        ],
+      }),
+    );
+    expect(outcome.added).toBe(
+      `Change letter "Change letter" was added to the policy's Documents.`,
+    );
+    expect(outcome.attention).toEqual([
+      `"Needs a reason" needs details entered for each letter, so it was not generated automatically.`,
+      `"Late letter" was not generated because earlier letters took too long.`,
+      `Could not generate "Broken letter": The document could not be generated.`,
+      "Could not generate change letters: The document could not be generated.",
+    ]);
+  });
+
+  it("still reports problems when nothing was generated", () => {
+    expect(
+      changeLetterOutcome(
+        letters({
+          skipped: [{ template_id: 2, name: "Needs a reason", reason: "requires_inputs" }],
+        }),
+      ),
+    ).toEqual({
+      added: null,
+      attention: [
+        `"Needs a reason" needs details entered for each letter, so it was not generated automatically.`,
+      ],
+    });
   });
 });

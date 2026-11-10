@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Button from "primevue/button";
+import Checkbox from "primevue/checkbox";
+import Message from "primevue/message";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
 import RadioButton from "primevue/radiobutton";
@@ -12,6 +14,7 @@ import DataTable from "primevue/datatable";
 import { defineComponent, type PropType } from "vue";
 import {
   defaultRewritePolicyInformation,
+  type PolicyRewriteChangeLetters,
   type PolicyRewriteQuote,
   type PolicyRewriteChange,
   type PolicyRewriteChanges,
@@ -247,7 +250,18 @@ function homeDetail(
   };
 }
 let wrapper: VueWrapper;
+let restoreClock: () => void;
 beforeEach(() => {
+  // VTU stamps trigger() events with Date.now() + 1 and Vue drops events stamped at or before the
+  // time their listener was attached, so a backwards wall-clock step (seen on WSL2 under load)
+  // silently swallows clicks. Keep the clock monotonic.
+  const wallClock = Date.now.bind(Date);
+  let latest = 0;
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => {
+    latest = Math.max(latest, wallClock());
+    return latest;
+  });
+  restoreClock = () => clock.mockRestore();
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -268,6 +282,7 @@ beforeEach(() => {
   mocks.command.mockResolvedValue({ version: 5, change: { ...change(), reviewed: true } });
 });
 afterEach(() => {
+  restoreClock();
   wrapper?.unmount();
   vi.resetAllMocks();
   vi.unstubAllGlobals();
@@ -696,6 +711,7 @@ it("prepares the editor change for issue with the saved version and opens confir
     version: 7,
     financials: null,
     bound_at: null,
+    generate_change_letter: true,
   });
 });
 
@@ -744,6 +760,7 @@ it("requires an explicit financial decision and issues unknown premium as pendin
     version: 5,
     financials: null,
     bound_at: null,
+    generate_change_letter: true,
   });
 });
 it("atomically finalizes a zero-premium change with its own month", async () => {
@@ -762,6 +779,7 @@ it("atomically finalizes a zero-premium change with its own month", async () => 
     version: 5,
     financials: { statement_month: "2027-02" },
     bound_at: null,
+    generate_change_letter: true,
   });
 });
 it("retains issue inputs on conflict and never retries automatically", async () => {
@@ -777,6 +795,154 @@ it("retains issue inputs on conflict and never retries automatically", async () 
   expect(dialog().findAllComponents(RadioButton)[0]!.props().modelValue).toBe("pending");
   expect(mocks.command).toHaveBeenCalledTimes(1);
   expect(mocks.list).toHaveBeenCalledTimes(1);
+});
+function warning() {
+  return wrapper.findAllComponents(Message).find((row) => row.props().severity === "warn");
+}
+async function issuePending(documents?: PolicyRewriteChangeLetters) {
+  dialog().findAllComponents(RadioButton)[0]!.vm.$emit("update:modelValue", "pending");
+  await flushPromises();
+  mocks.command.mockResolvedValue({
+    version: 6,
+    change: change("issued", 0),
+    ...(documents ? { documents } : {}),
+  });
+  await button("Issue policy change").trigger("click");
+  await flushPromises();
+}
+it("offers the change letter by default, with its condition, when issuing", async () => {
+  await readyToIssue(0);
+  const letter = dialog().findComponent(Checkbox);
+  expect(letter.props().modelValue).toBe(true);
+  expect(letter.props().binary).toBe(true);
+  expect(dialog().text()).toContain("Generate change letter");
+  expect(dialog().text()).toContain("only when a change letter template applies");
+});
+it("does not offer a change letter when reversing a change", async () => {
+  await open([change("issued", null)]);
+  await button("Reverse change").trigger("click");
+  await flushPromises();
+  await vi.waitFor(() => expect(dialog()).toBeDefined());
+  expect(dialog().text()).toContain("does not cancel the policy");
+  expect(dialog().findComponent(Checkbox).exists()).toBe(false);
+  expect(dialog().text()).not.toContain("Generate change letter");
+});
+it("sends the opt-out when the change letter is unchecked", async () => {
+  await readyToIssue(0);
+  dialog().findComponent(Checkbox).vm.$emit("update:modelValue", false);
+  await flushPromises();
+  expect(dialog().findComponent(Checkbox).props().modelValue).toBe(false);
+  await issuePending();
+  expect(mocks.command).toHaveBeenCalledExactlyOnceWith("123456", 9, 10, "issue", {
+    version: 5,
+    financials: null,
+    bound_at: null,
+    generate_change_letter: false,
+  });
+});
+it("turns the change letter back on each time the issue dialog opens", async () => {
+  await readyToIssue(0);
+  dialog().findComponent(Checkbox).vm.$emit("update:modelValue", false);
+  await flushPromises();
+  await button("Cancel").trigger("click");
+  await flushPromises();
+  expect(wrapper.findAllComponents(Dialog).some((row) => row.props().visible)).toBe(false);
+  await button("Issue Change").trigger("click");
+  await flushPromises();
+  await vi.waitFor(() => expect(dialog()).toBeDefined());
+  expect(dialog().findComponent(Checkbox).props().modelValue).toBe(true);
+});
+it("confirms a change letter that was added to the policy's Documents", async () => {
+  await readyToIssue(0);
+  mocks.list.mockResolvedValue(detail([change("issued", 0)]));
+  await issuePending({
+    generated: [{ template_id: 3, name: "Policy change letter", document_id: 41 }],
+    skipped: [],
+    failed: [],
+  });
+  expect(wrapper.text()).toContain(
+    `Policy change issued. Its effective time and financial status are recorded separately. Change letter "Policy change letter" was added to the policy's Documents.`,
+  );
+  expect(warning()).toBeUndefined();
+});
+it("keeps the issued change and explains each letter that was skipped or failed", async () => {
+  await readyToIssue(0);
+  mocks.list.mockResolvedValue(detail([change("issued", 0)]));
+  await issuePending({
+    generated: [],
+    skipped: [{ template_id: 4, name: "Reason letter", reason: "requires_inputs" }],
+    failed: [{ template_id: 5, name: "Broken letter", message: "The template could not be read." }],
+  });
+  expect(wrapper.findAllComponents(Dialog).some((row) => row.props().visible)).toBe(false);
+  expect(mocks.list).toHaveBeenCalledTimes(2);
+  expect(wrapper.text()).toContain("Policy change issued.");
+  expect(wrapper.text()).not.toContain("was added to the policy's Documents");
+  const notice = warning()!;
+  expect(notice.props().closable).toBe(false);
+  expect(notice.findAll("li").map((row) => row.text())).toEqual([
+    `"Reason letter" needs details entered for each letter, so it was not generated automatically.`,
+    `Could not generate "Broken letter": The template could not be read.`,
+  ]);
+  expect(notice.text()).toContain(
+    "Create any missing letters from the policy's Documents tab with Generate document.",
+  );
+});
+it.each([
+  ["no documents", undefined],
+  ["no applicable letters", { generated: [], skipped: [], failed: [] }],
+])("says nothing about letters when the response has %s", async (_name, documents) => {
+  await readyToIssue(0);
+  mocks.list.mockResolvedValue(detail([change("issued", 0)]));
+  await issuePending(documents);
+  expect(wrapper.text()).toContain("Policy change issued.");
+  expect(wrapper.text()).not.toContain("change letter");
+  expect(warning()).toBeUndefined();
+});
+it("replaces the letter warnings when financials are finalized afterwards", async () => {
+  await readyToIssue(null);
+  mocks.list.mockResolvedValue(detail([change("issued", null)]));
+  await issuePending({
+    generated: [],
+    skipped: [{ template_id: 4, name: "Reason letter", reason: "time_limit" }],
+    failed: [],
+  });
+  expect(warning()!.text()).toContain(
+    `"Reason letter" was not generated because earlier letters took too long.`,
+  );
+  await button("Finalize financials").trigger("click");
+  await flushPromises();
+  dialog().findComponent(InputNumber).vm.$emit("update:modelValue", 100);
+  dialog()
+    .findAllComponents(InputText)
+    .find((input) => input.attributes("type") === "month")!
+    .vm.$emit("update:modelValue", "2027-02");
+  await flushPromises();
+  mocks.finalize.mockResolvedValue({ version: 7 });
+  await button("Confirm financials").trigger("click");
+  await flushPromises();
+  expect(wrapper.text()).toContain("Financials finalized");
+  expect(warning()).toBeUndefined();
+});
+it("clears the letter warnings when the next review starts and fails", async () => {
+  const draft = change("draft", 0);
+  draft.reviewed = true;
+  await open([draft]);
+  mocks.command.mockResolvedValue({ version: 5, change: draft });
+  button("Issue Change").vm.$emit("click");
+  await flushPromises();
+  await vi.waitFor(() => expect(dialog()).toBeDefined());
+  mocks.list.mockResolvedValue(detail([draft]));
+  await issuePending({
+    generated: [],
+    skipped: [{ template_id: 4, name: "Reason letter", reason: "time_limit" }],
+    failed: [],
+  });
+  expect(warning()).toBeDefined();
+  mocks.command.mockRejectedValue(new Error("Review conflict"));
+  await button("Issue Change").trigger("click");
+  await flushPromises();
+  expect(warning()).toBeUndefined();
+  expect(wrapper.text()).toContain("Review conflict");
 });
 it("blocks a stale draft but keeps its contract available for reference", async () => {
   const draft = { ...change(), source_change_id: 99 };
