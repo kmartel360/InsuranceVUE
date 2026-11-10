@@ -13,7 +13,7 @@ from app.services.policy.rewrite_auto_quote_service import (
     opening_transaction_type,
 )
 from app.services.policy.rewrite_documents.service import list_generated_documents
-from app.services.policy.rewrite_legacy_import import drift_report, run_import
+from app.services.policy.rewrite_legacy_import import LegacyImportError, drift_report, run_import
 from app.services.policy.rewrite_legacy_import.cli import _report_text
 from migrations.versions import legacy_policy_rewrite_import_001 as import_migration
 from tests.factories import make_account, make_member, make_policy
@@ -147,6 +147,16 @@ def _issued_legacy_root_renewal(db, test_user):
     return account, chain, term
 
 
+def _enable_rewrite_import(db):
+    db.session.add(models.SystemSettings(
+        key="policy_rewrite.enabled",
+        value="true",
+        value_type="bool",
+        category="system",
+    ))
+    db.session.commit()
+
+
 def test_root_imported_renewal_opening_type_and_analytics():
     quote = SimpleNamespace(
         import_source="legacy_import",
@@ -199,13 +209,7 @@ def test_legacy_import_dry_run_commit_reconcile_and_idempotency(app, db, test_us
     assert models.PolicyRewriteQuote.query.count() == 0
     assert account.policy_rewrite_enabled is False
 
-    db.session.add(models.SystemSettings(
-        key="policy_rewrite.enabled",
-        value="true",
-        value_type="bool",
-        category="system",
-    ))
-    db.session.commit()
+    _enable_rewrite_import(db)
     committed = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
     assert committed["imported"] == 1
     assert account.policy_rewrite_enabled is True
@@ -285,6 +289,122 @@ def test_legacy_import_migration_round_trip_matches_models(db):
     assert quote_columns["user_commission_agreement_id"]["nullable"]
 
 
+def test_legacy_import_creates_prior_term_stub_for_pre_term_change(app, db, test_user):
+    account, chain, term = _issued_legacy_root_renewal(db, test_user)
+    prior_change = _legacy_transaction(
+        db, term, "PCH",
+        effective_date=date(2025, 12, 1),
+        premium="50.00",
+        month="2025-12",
+    )
+    db.session.commit()
+    _enable_rewrite_import(db)
+
+    result = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
+
+    assert result["imported"] == 1, result["chains"]
+    row = result["chains"][0]
+    assert row["historical_stubs"] == 1
+    assert row["transactions_imported"] == 6
+    stub = models.PolicyRewriteQuote.query.filter_by(
+        import_source="legacy_import", is_historical_stub=True,
+    ).one()
+    imported_term = models.PolicyRewriteQuote.query.filter_by(legacy_policy_term_id=term.id).one()
+    assert (stub.start_date, stub.expiry_date) == (date(2025, 12, 1), term.start_date)
+    assert stub.opening_premium_unrecorded is True
+    assert stub.renewal_status == "renewed"
+    assert imported_term.renewal_of_id == stub.id
+    assert models.PolicyRewriteTransaction.query.filter_by(
+        quote_id=stub.id,
+        legacy_transaction_id=prior_change.id,
+        transaction_type="PCH",
+    ).count() == 1
+    assert drift_report(chain_id=chain.id)["differences"] == []
+
+
+def test_legacy_import_marks_missing_opening_premium_unrecorded(app, db, test_user):
+    account, chain, term = _issued_legacy_root_renewal(db, test_user)
+    opening = models.PolicyTransaction.query.filter_by(
+        policy_id=term.id, transaction_type="RWL",
+    ).one()
+    db.session.delete(opening)
+    term.premium = Decimal("0.00")
+    term.latest_premium = Decimal("0.00")
+    db.session.commit()
+    _enable_rewrite_import(db)
+
+    result = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
+
+    assert result["imported"] == 1, result["chains"]
+    quote = models.PolicyRewriteQuote.query.filter_by(legacy_policy_term_id=term.id).one()
+    imported_opening = models.PolicyRewriteTransaction.query.filter_by(
+        quote_id=quote.id, transaction_type="RWL",
+    ).one()
+    assert quote.opening_premium_unrecorded is True
+    assert quote.premium == Decimal("0.00")
+    assert imported_opening.status == "pending"
+    assert imported_opening.legacy_transaction_id is None
+    assert financial_summary(
+        [imported_opening],
+        opening_premium_unrecorded=quote.opening_premium_unrecorded,
+    )["premium_complete"] is False
+    assert drift_report(chain_id=chain.id)["differences"] == []
+
+
+def test_legacy_import_rolls_back_chain_and_enrollment_after_mapping_failure(
+    app, db, test_user, monkeypatch,
+):
+    account, chain, _term = _issued_legacy_root_renewal(db, test_user)
+    _enable_rewrite_import(db)
+
+    def fail_link_documents(_term, _quote):
+        raise LegacyImportError("Simulated document-link failure.")
+
+    monkeypatch.setattr(
+        "app.services.policy.rewrite_legacy_import.service._link_documents",
+        fail_link_documents,
+    )
+    result = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
+
+    assert result["blocked"] == 1
+    assert result["chains"][0]["errors"] == ["Simulated document-link failure."]
+    assert models.PolicyRewriteQuote.query.count() == 0
+    assert models.PolicyRewriteTransaction.query.count() == 0
+    assert models.PolicyRewriteLifecycleTransaction.query.count() == 0
+    assert account.policy_rewrite_enabled is False
+    assert models.AuditLog.query.count() == 0
+
+
+def test_legacy_import_commit_refuses_disabled_global_switch(app, db, test_user):
+    account, chain, _term = _issued_legacy_root_renewal(db, test_user)
+
+    result = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
+
+    assert result["blocked"] == 1
+    assert result["chains"][0]["errors"] == [
+        "The global policy_rewrite.enabled switch is off; no chain was imported."
+    ]
+    assert models.PolicyRewriteQuote.query.count() == 0
+    assert account.policy_rewrite_enabled is False
+    assert models.AuditLog.query.count() == 0
+
+
+def test_drift_report_detects_changed_financials(app, db, test_user):
+    _account, chain, term = _issued_legacy_root_renewal(db, test_user)
+    _enable_rewrite_import(db)
+    assert run_import(operator="Import Operator", commit=True, chain_id=chain.id)["imported"] == 1
+    opening = models.PolicyTransaction.query.filter_by(policy_id=term.id, transaction_type="RWL").one()
+    opening.premium = Decimal("1100.00")
+    db.session.commit()
+
+    report = drift_report(chain_id=chain.id)
+
+    assert {
+        (row["legacy_transaction_id"], row["field"])
+        for row in report["differences"]
+    } >= {(opening.id, "premium")}
+
+
 def test_legacy_client_documents_do_not_block_full_chain_import(app, db, test_user):
     account, chain, term = _issued_legacy_root_renewal(db, test_user)
     term.is_active = False
@@ -348,13 +468,7 @@ def test_legacy_client_documents_do_not_block_full_chain_import(app, db, test_us
     assert current_document.policy_id == term.id
     assert current_document.policy_rewrite_quote_id is None
 
-    db.session.add(models.SystemSettings(
-        key="policy_rewrite.enabled",
-        value="true",
-        value_type="bool",
-        category="system",
-    ))
-    db.session.commit()
+    _enable_rewrite_import(db)
     result = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
     assert result["imported"] == 1, result["chains"]
     assert result["chains"][0]["terms_imported"] == 2

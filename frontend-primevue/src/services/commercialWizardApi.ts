@@ -92,6 +92,7 @@ export interface FieldGroupStyle {
   label?: string;
   background?: string;
   borderColor?: string;
+  placement?: "auto" | "left" | "right" | "full";
 }
 
 /** A reusable form component from the section library (commapp_form_components). */
@@ -116,6 +117,7 @@ export interface FormComponent {
   vue_component_name?: string;
   field_schema: {
     layout?: "standard" | "compact";
+    compactColumns?: "auto" | "one" | "two";
     type?: string;
     version?: string;
     fields?: FormField[];

@@ -145,6 +145,17 @@
             />
           </div>
 
+          <CompactLayoutSettings
+            v-if="
+              componentData.field_schema.layout === 'compact' &&
+              ['form', 'form_group', 'checkbox_group', 'textarea'].includes(
+                componentData.section_type,
+              )
+            "
+            v-model:columns="componentData.field_schema.compactColumns"
+            v-model:groups="componentData.field_schema.groups"
+          />
+
           <div>
             <label
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
@@ -967,6 +978,7 @@ import Tag from "primevue/tag";
 import ProgressSpinner from "primevue/progressspinner";
 import { VueDraggable } from "vue-draggable-plus";
 import DynamicForm from "@/components/wizard/DynamicForm.vue";
+import CompactLayoutSettings from "@/components/wizard/CompactLayoutSettings.vue";
 import {
   commercialWizardApi,
   type LibraryComponent,

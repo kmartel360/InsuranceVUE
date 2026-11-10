@@ -1,33 +1,43 @@
 <template>
   <div v-if="compact" class="compact-form">
-    <div class="compact-form-panels">
-      <section
-        v-for="(block, index) in renderBlocks"
-        :key="`${block.group ?? 'ungrouped'}-${index}`"
-        class="compact-form-panel"
-        :style="block.group ? groupStyle(block.group) : undefined"
+    <div
+      class="compact-form-panels"
+      :class="{ 'compact-form-panels--one': schema.compactColumns === 'one' }"
+    >
+      <div
+        v-for="(lane, laneIndex) in compactLanes"
+        :key="laneIndex"
+        class="compact-form-lane"
+        :class="`compact-form-lane--${lane.position}`"
       >
-        <h4 v-if="block.group && groupLabel(block.group)" class="compact-form-heading">
-          {{ groupLabel(block.group) }}
-        </h4>
-        <div
-          v-for="(field, idx) in block.fields"
-          :key="fieldKey(field) || `${field.type}-${idx}`"
-          class="compact-form-row"
-          :class="{ 'compact-form-break': field.type === 'break' }"
+        <section
+          v-for="(block, index) in lane.blocks"
+          :key="`${block.group ?? 'ungrouped'}-${index}`"
+          class="compact-form-panel"
+          :style="block.group ? groupStyle(block.group) : undefined"
         >
-          <DynamicFormField
-            :field="field"
-            :value="getFieldValue(field)"
-            :options="getFieldOptions(field)"
-            :required="isFieldRequired(field)"
-            :hint="fieldHint(field)"
-            :calc-display="field.type === 'calculated' ? formatCalc(field) : undefined"
-            compact
-            @update:value="setFieldValue(field, $event)"
-          />
-        </div>
-      </section>
+          <h4 v-if="block.group && groupLabel(block.group)" class="compact-form-heading">
+            {{ groupLabel(block.group) }}
+          </h4>
+          <div
+            v-for="(field, idx) in block.fields"
+            :key="fieldKey(field) || `${field.type}-${idx}`"
+            class="compact-form-row"
+            :class="{ 'compact-form-break': field.type === 'break' }"
+          >
+            <DynamicFormField
+              :field="field"
+              :value="getFieldValue(field)"
+              :options="getFieldOptions(field)"
+              :required="isFieldRequired(field)"
+              :hint="fieldHint(field)"
+              :calc-display="field.type === 'calculated' ? formatCalc(field) : undefined"
+              compact
+              @update:value="setFieldValue(field, $event)"
+            />
+          </div>
+        </section>
+      </div>
     </div>
   </div>
   <div v-else class="grid grid-cols-12 gap-4">
@@ -282,6 +292,50 @@ function groupDef(groupKey: string) {
   return props.schema.groups?.find((group) => group.key === groupKey);
 }
 
+interface CompactLane {
+  position: "flow" | "left" | "right" | "full";
+  blocks: RenderBlock[];
+}
+const compactLanes = computed<CompactLane[]>(() => {
+  const blocks = renderBlocks.value;
+  const explicitPlacement = blocks.some((block) => {
+    const placement = block.group && groupDef(block.group)?.placement;
+    return placement && placement !== "auto";
+  });
+  if (
+    props.schema.compactColumns === "one" ||
+    (props.schema.compactColumns !== "two" && !explicitPlacement)
+  ) {
+    return [{ position: "flow", blocks }];
+  }
+  const lanes: CompactLane[] = [];
+  let left: CompactLane | undefined;
+  let right: CompactLane | undefined;
+  for (const block of blocks) {
+    const placement = block.group ? groupDef(block.group)?.placement : "auto";
+    if (placement === "full") {
+      lanes.push({ position: "full", blocks: [block] });
+      left = right = undefined;
+      continue;
+    }
+    if (!left || !right) {
+      left = { position: "left", blocks: [] };
+      right = { position: "right", blocks: [] };
+      lanes.push(left, right);
+    }
+    const target =
+      placement === "left"
+        ? left
+        : placement === "right"
+          ? right
+          : left.blocks.length <= right.blocks.length
+            ? left
+            : right;
+    target.blocks.push(block);
+  }
+  return lanes;
+});
+
 function groupStyle(groupKey: string): Record<string, string> {
   const g = groupDef(groupKey);
   if (!g) return {};
@@ -409,6 +463,21 @@ function formatCalc(field: FormField): string {
   border-radius: 6px;
   background: var(--p-content-background);
 }
+.compact-form-lane--flow {
+  display: contents;
+}
+.compact-form-lane:not(.compact-form-lane--flow) {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-width: 0;
+}
+.compact-form-lane:empty {
+  display: none;
+}
+.compact-form-lane--full {
+  grid-column: 1 / -1;
+}
 .compact-form-panel:only-child {
   grid-column: 1 / -1;
 }
@@ -432,8 +501,11 @@ function formatCalc(field: FormField): string {
   border: 0;
 }
 @container (min-width: 52rem) {
-  .compact-form-panels {
+  .compact-form-panels:not(.compact-form-panels--one) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .compact-form-panels:not(.compact-form-panels--one) > .compact-form-lane:empty {
+    display: flex;
   }
 }
 </style>

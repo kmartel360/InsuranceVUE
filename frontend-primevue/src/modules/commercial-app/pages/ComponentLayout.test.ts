@@ -7,6 +7,7 @@ import Dialog from "primevue/dialog";
 import ComponentEditorPage from "./ComponentEditorPage.vue";
 import StepBuilderStepPage from "./StepBuilderStepPage.vue";
 import DynamicForm from "@/components/wizard/DynamicForm.vue";
+import CompactLayoutSettings from "@/components/wizard/CompactLayoutSettings.vue";
 import type { FormComponent } from "@/services/commercialWizardApi";
 
 const mocks = vi.hoisted(() => ({
@@ -138,6 +139,54 @@ it("defaults existing components to Standard and previews, saves and reloads Com
   await click("Save");
   expect(component.field_schema.layout).toBe("standard");
   expect(wrapper.find(".compact-form").exists()).toBe(false);
+  expect(component.field_schema.fields?.[0]?.key).toBe("limit");
+});
+it("previews and persists column count and group placement through both editors", async () => {
+  component.field_schema = {
+    ...component.field_schema,
+    layout: "compact",
+    groups: [{ key: "limits", label: "Limits" }],
+    fields: [{ key: "limit", name: "limit", label: "Limit", type: "currency", group: "limits" }],
+  };
+  await openEditor();
+  const settings = wrapper.findComponent(CompactLayoutSettings);
+  const selects = settings.findAllComponents(Select);
+  selects[0]!.vm.$emit("update:modelValue", "two");
+  await flushPromises();
+  settings.findAllComponents(Select)[1]!.vm.$emit("update:modelValue", "right");
+  await flushPromises();
+  expect(wrapper.find(".compact-form-lane--right").text()).toContain("Limits");
+  await click("Save");
+  expect(component.field_schema).toMatchObject({
+    compactColumns: "two",
+    groups: [{ key: "limits", placement: "right" }],
+  });
+  wrapper.unmount();
+  await openEditor();
+  expect(wrapper.findComponent(CompactLayoutSettings).props()).toMatchObject({
+    columns: "two",
+    groups: [{ placement: "right" }],
+  });
+  wrapper.unmount();
+  wrapper = mount(StepBuilderStepPage, { global });
+  await flushPromises();
+  await wrapper
+    .findAllComponents(Button)
+    .find((button) => button.props("icon") === "pi pi-pencil" && !button.props("label"))!
+    .trigger("click");
+  await flushPromises();
+  const stepSettings = wrapper.findComponent(CompactLayoutSettings);
+  expect(stepSettings.props()).toMatchObject({ columns: "two", groups: [{ placement: "right" }] });
+  stepSettings.findAllComponents(Select)[1]!.vm.$emit("update:modelValue", "full");
+  await flushPromises();
+  stepSettings.findAllComponents(Select)[0]!.vm.$emit("update:modelValue", "one");
+  await flushPromises();
+  expect(stepSettings.findAllComponents(Select)[1]!.props("disabled")).toBe(true);
+  await click("Save Changes");
+  expect(component.field_schema).toMatchObject({
+    compactColumns: "one",
+    groups: [{ placement: "full" }],
+  });
   expect(component.field_schema.fields?.[0]?.key).toBe("limit");
 });
 it("saves Compact for newly created components", async () => {

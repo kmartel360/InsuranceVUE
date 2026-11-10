@@ -36,6 +36,7 @@ declare module 'vue' {
     CloseActivityDialog: typeof import('./components/CloseActivityDialog.vue')['default']
     Column: typeof import('primevue/column')['default']
     CommAppSignoffPicker: typeof import('./components/wizard/CommAppSignoffPicker.vue')['default']
+    CompactLayoutSettings: typeof import('./components/wizard/CompactLayoutSettings.vue')['default']
     ContactFormDialog: typeof import('./components/contacts/ContactFormDialog.vue')['default']
     ContactSelector: typeof import('./components/contacts/ContactSelector.vue')['default']
     DataTable: typeof import('primevue/datatable')['default']

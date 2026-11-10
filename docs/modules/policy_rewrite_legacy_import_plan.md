@@ -262,13 +262,15 @@ Completed:
 5. Tests added:
    - Root-RWL behavior and analytics.
    - Dry-run, commit, financial reconciliation, REI→XLC_REV and idempotent rerun.
+   - Historical prior-term stubs and unrecorded opening premiums.
+   - Per-chain rollback after a mapping failure, enrollment/audit rollback, and refusal
+     while the global switch is disabled.
+   - Drift detection for changed legacy financials.
    - CLI report formatting/registration.
    - Import migration downgrade/upgrade round trip and model-column parity.
    - Legacy `ClientDocument` rows do not block chain import and remain unchanged; ordinary
      policy documents still link to the rewrite term.
 Remaining:
-1. Add targeted tests for remaining transaction mappings, stubs, enrollment edge cases,
-   per-chain rollback, and drift-report differences.
-2. Run the captured-baseline migration check against disposable PostgreSQL 18.
-3. Run the dry run against a restored copy of the live database and review all blocked chains.
+1. Run the captured-baseline migration check against disposable PostgreSQL 18.
+2. Run the dry run against a restored copy of the live database and review all blocked chains.
    Do not commit against live data.

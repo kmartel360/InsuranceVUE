@@ -1230,7 +1230,8 @@ contract editor, review/issue validation and end-to-end lifecycle coverage.
   are not displayed in the rewrite for now. The importer does not write
   commission calculations or change legacy policy records.
 - **Evidence:** root-RWL, dry-run/commit, reconciliation, idempotency, CLI report,
-  migration round-trip, and legacy-document-ignore tests pass on disposable
-  PostgreSQL 16. The captured-baseline migration check needs PostgreSQL 18, and a
-  restored-copy dry run remains outstanding; implementation alone does not
+  migration round-trip, historical-stub, unrecorded-opening, rollback,
+  disabled-switch, drift, and legacy-document-ignore tests pass on disposable
+  PostgreSQL 16. The captured-baseline migration check needs PostgreSQL 18, and
+  a restored-copy dry run remains outstanding; implementation alone does not
   authorize live import.

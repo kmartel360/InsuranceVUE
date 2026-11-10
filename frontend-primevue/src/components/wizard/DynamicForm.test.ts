@@ -87,6 +87,68 @@ it.each([
     `--compact-field-color: ${foreground}`,
   );
 });
+it("arranges groups in independent left/right columns around full-width panels", async () => {
+  const groups = [
+    { key: "r1", label: "Right first", placement: "right" as const },
+    { key: "l1", label: "Left first", placement: "left" as const },
+    { key: "l2", label: "Left second", placement: "left" as const },
+    { key: "full", label: "Full width", placement: "full" as const },
+    { key: "r2", label: "Right after full", placement: "right" as const },
+  ];
+  const schema: FormComponent["field_schema"] = {
+    layout: "compact",
+    compactColumns: "two",
+    groups,
+    fields: groups.map((group) => ({
+      key: group.key,
+      label: group.label,
+      type: "text",
+      group: group.key,
+    })),
+  };
+  open(schema);
+  expect(
+    wrapper.findAll(".compact-form-lane").map((lane) => ({
+      side: lane.classes().find((name) => name.startsWith("compact-form-lane--")),
+      groups: lane.findAll("h4").map((heading) => heading.text()),
+    })),
+  ).toEqual([
+    { side: "compact-form-lane--left", groups: ["Left first", "Left second"] },
+    { side: "compact-form-lane--right", groups: ["Right first"] },
+    { side: "compact-form-lane--full", groups: ["Full width"] },
+    { side: "compact-form-lane--left", groups: [] },
+    { side: "compact-form-lane--right", groups: ["Right after full"] },
+  ]);
+  await wrapper.setProps({ schema: { ...schema, compactColumns: "one" } });
+  expect(wrapper.find(".compact-form-panels--one").exists()).toBe(true);
+  expect(wrapper.findAll("h4").map((heading) => heading.text())).toEqual(
+    groups.map((group) => group.label),
+  );
+  expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+});
+it("keeps automatic layout unchanged but respects placements when columns are Auto", () => {
+  open({ layout: "compact", groups: [{ key: "limits", placement: "right" }], fields });
+  expect(wrapper.find(".compact-form-lane--right").find("label").text()).toContain("Limit");
+  expect(wrapper.find(".compact-form-lane--left").find("label").text()).toContain("Kind");
+});
+it("keeps a single ungrouped panel intact rather than splitting fields arbitrarily", () => {
+  open({
+    layout: "compact",
+    compactColumns: "two",
+    fields: [
+      { key: "a", label: "A", type: "text" },
+      { key: "b", label: "B", type: "text" },
+    ],
+  });
+  expect(wrapper.findAll(".compact-form-panel")).toHaveLength(1);
+  expect(
+    wrapper
+      .find(".compact-form-lane--left")
+      .findAll("label")
+      .map((el) => el.text()),
+  ).toEqual(["A", "B"]);
+  expect(wrapper.find(".compact-form-lane--right").text()).toBe("");
+});
 it("does not mutate field configuration or model values when switching layout", async () => {
   const schema = { fields: structuredClone(fields) };
   const original = structuredClone(schema);

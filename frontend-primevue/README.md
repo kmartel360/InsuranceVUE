@@ -15,7 +15,22 @@ Compact uses inline labels, small controls and bordered groups with separated
 rows, following the rewrite Auto/Home forms. Consecutive ungrouped fields share
 a panel; named groups retain their order, labels and configured colors. Panels
 use two columns when the form container is at least 52rem wide, and stack below
-that width (including narrow live previews). Standard field widths/offsets remain
+that width (including narrow live previews).
+
+Compact also offers **Columns: Auto / One / Two**, saved as
+`field_schema.compactColumns`. Auto preserves the original automatic layout
+unless group placements are configured; One keeps every panel full width;
+Two uses independent left/right stacks on wide containers. Each named group's
+`placement` can be `auto`, `left`, `right` or `full`. Auto places the next panel
+in the column with fewer panels. Full-width groups separate column sections.
+On narrow screens each section stacks left first, then right, followed by its
+full-width group. Within each column, group/field order is retained. One-column
+mode follows the original field order and retains placement settings for later.
+Ungrouped fields are never split arbitrarily; assign fields to named groups to
+control their placement. Both component editors preserve these settings, and
+the main editor previews them live.
+
+Standard field widths/offsets remain
 saved but do not position individual compact rows. Helper text, required markers,
 conditional visibility, dependent options, defaults and calculations still apply.
 

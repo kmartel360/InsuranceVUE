@@ -13,6 +13,7 @@ import Skeleton from "primevue/skeleton";
 import Checkbox from "primevue/checkbox";
 import { VueDraggable } from "vue-draggable-plus";
 import DynamicStep from "@/components/wizard/DynamicStep.vue";
+import CompactLayoutSettings from "@/components/wizard/CompactLayoutSettings.vue";
 import {
   commercialWizardApi,
   type RawStep,
@@ -962,6 +963,17 @@ onMounted(loadData);
             @update:model-value="componentData.field_schema.layout = $event"
           />
         </div>
+
+        <CompactLayoutSettings
+          v-if="
+            componentData.field_schema.layout === 'compact' &&
+            ['form', 'form_group', 'checkbox_group', 'textarea'].includes(
+              componentData.section_type ?? '',
+            )
+          "
+          v-model:columns="componentData.field_schema.compactColumns"
+          v-model:groups="componentData.field_schema.groups"
+        />
 
         <div>
           <div class="flex items-center justify-between mb-2">
