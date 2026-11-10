@@ -167,6 +167,73 @@ def test_generation_rejects_a_stored_template_mapped_to_another_letters_fields(b
     assert "can only be mapped" in response.json["message"]
 
 
+_BANK_INPUT = {"key": "bank", "label": "Bank", "type": "text"}
+_HOLDER_INPUT = {"key": "holder", "label": "Holder", "type": "entity", "entity_type": "additional_interest"}
+
+
+@pytest.mark.parametrize(("inputs", "path"), [
+    ([], "input.bank"),
+    ([_BANK_INPUT], "input.other"),
+    ([_BANK_INPUT], "input.bank.name"),
+    ([_BANK_INPUT], "input.bank[0]"),
+    ([_HOLDER_INPUT], "input.holder"),
+    ([_HOLDER_INPUT], "input.holder.phone"),
+])
+def test_upload_rejects_mappings_to_inputs_the_template_does_not_declare(backend, admin_headers, inputs, path):
+    response = _upload(
+        backend, admin_headers, metadata={"input_fields": inputs, "field_mappings": {"value": path}},
+    )
+    assert response.status_code == 422, response.json
+    assert "declared" in response.json["message"]
+    assert not list(backend.root.rglob("*.docx"))
+
+
+def test_upload_accepts_mappings_to_declared_inputs(backend, admin_headers):
+    response = _upload(backend, admin_headers, metadata={
+        "input_fields": [_BANK_INPUT, _HOLDER_INPUT],
+        "field_mappings": {
+            "bank_alias": "input.bank",
+            "holder_name": "input.holder.name",
+            "holder_postal": "input.holder.postal_code",
+        },
+    })
+    assert response.status_code == 201, response.json
+
+
+def test_update_keeps_input_mappings_and_declared_inputs_consistent(backend, admin_headers):
+    created = _upload(backend, admin_headers, metadata={
+        "input_fields": [_BANK_INPUT], "field_mappings": {"value": "input.bank"},
+    })
+    assert created.status_code == 201, created.json
+    endpoint = f"/api/policy-rewrite/document-templates/{created.json['data']['id']}"
+
+    def update(body):
+        return backend.client.put(endpoint, json=body, headers=admin_headers)
+
+    assert update({"input_fields": []}).status_code == 422
+    assert update({"field_mappings": {"value": "input.other"}}).status_code == 422
+    stored = backend.client.get(endpoint, headers=admin_headers).json["data"]
+    assert ([field["key"] for field in stored["input_fields"]], stored["field_mappings"]) == (
+        ["bank"], {"value": "input.bank"},
+    )
+
+    renamed = update({
+        "input_fields": [{**_BANK_INPUT, "key": "account"}], "field_mappings": {"value": "input.account"},
+    })
+    assert renamed.status_code == 200, renamed.json
+    assert update({"field_mappings": {}, "input_fields": []}).status_code == 200
+
+
+def test_unrelated_updates_do_not_revalidate_stored_input_mappings(backend, db, admin_headers):
+    template_id = _upload(backend, admin_headers).json["data"]["id"]
+    models.PolicyRewriteDocumentTemplate.query.filter_by(id=template_id).update(
+        {"field_mappings": {"value": "input.missing"}},
+    )
+    db.session.commit()
+    endpoint = f"/api/policy-rewrite/document-templates/{template_id}"
+    assert backend.client.put(endpoint, json={"is_active": False}, headers=admin_headers).status_code == 200
+
+
 def test_a_second_branded_replacement_cannot_be_reactivated(backend, db, admin_headers):
     built_in_id = _upload(backend, admin_headers, metadata={"name": "Standard form"}).json["data"]["id"]
     models.PolicyRewriteDocumentTemplate.query.filter_by(id=built_in_id).update({"is_builtin": True})

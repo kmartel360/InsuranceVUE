@@ -109,7 +109,21 @@ def _validate_template_scope(data, *, replacement=None):
             )
 
 
-def _validate_mappings(mappings, file_type, purpose):
+def _input_paths(definitions):
+    """Context paths the declared one-off inputs expose; entity inputs expose their contact fields."""
+    paths = set()
+    for definition in definitions or []:
+        key = definition["key"]
+        if definition["type"] == "entity":
+            paths.update(f"input.{key}.{field}" for field in _ENTITY_FIELDS)
+        else:
+            paths.add(f"input.{key}")
+    return paths
+
+
+def _validate_mappings(mappings, file_type, purpose, input_fields=None):
+    """Check mappings are well formed; pass ``input_fields`` to also require declared inputs."""
+    input_paths = None if input_fields is None else _input_paths(input_fields)
     for target, path in mappings.items():
         root = path.split(".", 1)[0].split("[", 1)[0]
         if not _MAPPING_PATH.fullmatch(path) or root not in _CONTEXT_ROOTS:
@@ -117,6 +131,8 @@ def _validate_mappings(mappings, file_type, purpose):
         letter = _LETTER_NAMESPACES.get(root)
         if letter is not None and purpose != letter[0]:
             raise PolicyRewriteQuoteError(letter[1], 422)
+        if root == "input" and input_paths is not None and _normalize_indexed_path(path) not in input_paths:
+            raise PolicyRewriteQuoteError("Document mappings can only use declared one-off input fields.", 422)
         if file_type == "docx" and (
             not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", target) or target in _CONTEXT_ROOTS
         ):
@@ -219,7 +235,9 @@ def create_template(data, file, uploaded_by):
                 docx.get_undeclared_template_variables(jinja_env=SandboxedEnvironment(undefined=StrictUndefined))
             except Exception as error:
                 raise PolicyRewriteQuoteError("The uploaded Word template could not be opened.", 422) from error
-        _validate_mappings(data.get("field_mappings") or {}, file_type, data["purpose"])
+        _validate_mappings(
+            data.get("field_mappings") or {}, file_type, data["purpose"], data.get("input_fields") or [],
+        )
 
         template = models.PolicyRewriteDocumentTemplate(
             name=data["name"],
@@ -261,8 +279,11 @@ def update_template(template, data):
         if template.replaces_template_id else None
     )
     _validate_template_scope(merged, replacement=replacement)
+    # Declared inputs only matter when this update touches the mappings or the inputs themselves.
+    inputs_changed = "field_mappings" in data or "input_fields" in data
     _validate_mappings(
         data.get("field_mappings", template.field_mappings) or {}, template.file_type, merged["purpose"],
+        (data.get("input_fields", template.input_fields) or []) if inputs_changed else None,
     )
     if "field_mappings" in data and template.file_type == "pdf_form":
         _validate_pdf_targets(_template_path(template), data["field_mappings"])
@@ -388,15 +409,7 @@ def _validate_inputs(template, raw_inputs):
 
 
 def _valid_paths(context, template):
-    paths = {field["path"] for field in context["fields"]}
-    input_defs = template.input_fields or []
-    for definition in input_defs:
-        key = definition["key"]
-        if definition["type"] == "entity":
-            paths.update(f"input.{key}.{field}" for field in _ENTITY_FIELDS)
-        else:
-            paths.add(f"input.{key}")
-    return paths
+    return {field["path"] for field in context["fields"]} | _input_paths(template.input_fields)
 
 
 def _normalize_indexed_path(path):
