@@ -107,6 +107,7 @@ import { computed, watch } from "vue";
 import type { FormField, FormComponent } from "@/services/commercialWizardApi";
 import { evalFormula } from "./formulaEval";
 import DynamicFormField from "./DynamicFormField.vue";
+import { orderedCompactGroups } from "./compactGroupOrder";
 
 // ─── Props / emits ──────────────────────────────────────────────────────────
 
@@ -297,7 +298,16 @@ interface CompactLane {
   blocks: RenderBlock[];
 }
 const compactLanes = computed<CompactLane[]>(() => {
-  const blocks = renderBlocks.value;
+  const groups = orderedCompactGroups(props.schema.groups ?? [], props.schema.fields ?? []);
+  const rank = new Map(groups.map((group, index) => [group.key, index]));
+  const hasOrder = groups.some((group) => group.order !== undefined);
+  const orderedBlocks = renderBlocks.value
+    .filter((block) => block.group)
+    .sort((a, b) => (rank.get(a.group!) ?? groups.length) - (rank.get(b.group!) ?? groups.length));
+  let next = 0;
+  const blocks = hasOrder
+    ? renderBlocks.value.map((block) => (block.group ? orderedBlocks[next++]! : block))
+    : renderBlocks.value;
   const explicitPlacement = blocks.some((block) => {
     const placement = block.group && groupDef(block.group)?.placement;
     return placement && placement !== "auto";

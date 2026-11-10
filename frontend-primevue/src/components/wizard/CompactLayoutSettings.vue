@@ -1,17 +1,31 @@
 <script setup lang="ts">
-import { useId } from "vue";
+import { computed, useId } from "vue";
 import Select from "primevue/select";
-import type { FieldGroupStyle, FormComponent } from "@/services/commercialWizardApi";
+import Button from "primevue/button";
+import { orderedCompactGroups } from "./compactGroupOrder";
+import type { FieldGroupStyle, FormComponent, FormField } from "@/services/commercialWizardApi";
 
-defineProps<{
+const props = defineProps<{
   columns?: FormComponent["field_schema"]["compactColumns"];
   groups?: FieldGroupStyle[] | undefined;
+  fields?: FormField[] | undefined;
 }>();
 const emit = defineEmits<{
   "update:columns": [value: NonNullable<FormComponent["field_schema"]["compactColumns"]>];
   "update:groups": [value: FieldGroupStyle[]];
 }>();
 const id = useId();
+const orderedGroups = computed(() => orderedCompactGroups(props.groups ?? [], props.fields ?? []));
+function moveGroup(index: number, direction: -1 | 1) {
+  const groups = [...orderedGroups.value];
+  const target = index + direction;
+  if (target < 0 || target >= groups.length) return;
+  [groups[index], groups[target]] = [groups[target]!, groups[index]!];
+  emit(
+    "update:groups",
+    groups.map((group, order) => ({ ...group, order })),
+  );
+}
 function placeGroup(
   groups: FieldGroupStyle[],
   index: number,
@@ -48,7 +62,7 @@ function placeGroup(
     </div>
     <div v-if="groups?.length" class="space-y-2">
       <div
-        v-for="(group, index) in groups"
+        v-for="(group, index) in orderedGroups"
         :key="group.key"
         class="flex flex-wrap items-center gap-3"
       >
@@ -61,20 +75,40 @@ function placeGroup(
           :disabled="columns === 'one'"
           :options="[
             { label: 'Auto', value: 'auto' },
-            { label: 'Left', value: 'left' },
-            { label: 'Right', value: 'right' },
+            { label: 'Column 1', value: 'left' },
+            { label: 'Column 2', value: 'right' },
             { label: 'Full width', value: 'full' },
           ]"
           option-label="label"
           option-value="value"
           class="w-40"
-          @update:model-value="placeGroup(groups, index, $event)"
+          @update:model-value="placeGroup(orderedGroups, index, $event)"
         />
+        <div class="flex items-center gap-1">
+          <Button
+            icon="pi pi-arrow-up"
+            text
+            size="small"
+            severity="secondary"
+            :aria-label="`Move ${group.label || group.key} up`"
+            :disabled="index === 0"
+            @click="moveGroup(index, -1)"
+          />
+          <Button
+            icon="pi pi-arrow-down"
+            text
+            size="small"
+            severity="secondary"
+            :aria-label="`Move ${group.label || group.key} down`"
+            :disabled="index === orderedGroups.length - 1"
+            @click="moveGroup(index, 1)"
+          />
+        </div>
       </div>
     </div>
     <p class="m-0 text-sm text-surface-500">
-      Assign fields to groups to arrange panels. Narrow screens stack the left column before the
-      right; full-width groups start a new row.
+      Multiple groups can share a column. Use the arrows to set group order. Narrow screens stack
+      Column 1 before Column 2; full-width groups start a new section.
     </p>
   </div>
 </template>

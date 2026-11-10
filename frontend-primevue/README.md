@@ -25,10 +25,19 @@ Two uses independent left/right stacks on wide containers. Each named group's
 in the column with fewer panels. Full-width groups separate column sections.
 On narrow screens each section stacks left first, then right, followed by its
 full-width group. Within each column, group/field order is retained. One-column
-mode follows the original field order and retains placement settings for later.
+mode follows the original field order unless a group order is saved, and retains
+placement settings for later.
 Ungrouped fields are never split arbitrarily; assign fields to named groups to
 control their placement. Both component editors preserve these settings, and
 the main editor previews them live.
+
+Placement selectors use **Column 1 / Column 2** (stored as `left` / `right` for
+compatibility). Multiple groups can use either column. Up/down buttons beside
+each group save a numeric group `order`; within each column panels follow that
+order. Full-width groups remain section boundaries, so moving a group past one
+moves it into the neighboring section. Ordering also applies in One-column mode;
+Standard layout and field/storage order are unchanged. Existing components
+without saved group order continue to follow their field order.
 
 Standard field widths/offsets remain
 saved but do not position individual compact rows. Helper text, required markers,

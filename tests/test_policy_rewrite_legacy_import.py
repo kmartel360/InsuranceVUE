@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from flask import Flask
 
 import models
 from app.services.policy import rewrite_analytics
@@ -14,6 +15,7 @@ from app.services.policy.rewrite_auto_quote_service import (
 )
 from app.services.policy.rewrite_documents.service import list_generated_documents
 from app.services.policy.rewrite_legacy_import import LegacyImportError, drift_report, run_import
+from app.services.policy.rewrite_legacy_import import cli as legacy_import_cli
 from app.services.policy.rewrite_legacy_import.cli import _report_text
 from migrations.versions import legacy_policy_rewrite_import_001 as import_migration
 from tests.factories import make_account, make_member, make_policy
@@ -240,6 +242,23 @@ def test_legacy_import_dry_run_commit_reconcile_and_idempotency(app, db, test_us
     assert models.PolicyRewriteQuote.query.count() == 1
 
 
+def test_legacy_import_dry_run_preserves_skipped_status(db):
+    account = make_account(db)
+    chain = models.Policy(
+        client_customer_code=account.customer_code,
+        policy_status="pending",
+    )
+    db.session.add(chain)
+    db.session.commit()
+
+    report = run_import(operator="Import Operator", chain_id=chain.id)
+
+    assert report["candidate_chains"] == 1
+    assert report["skipped"] == 1
+    assert report["ready"] == 0
+    assert report["chains"][0]["status"] == "skipped"
+
+
 def test_legacy_import_cli_report_formats():
     report = {
         "mode": "dry_run",
@@ -259,6 +278,48 @@ def test_legacy_import_cli_is_registered(app):
     assert "--operator" in result.output
     assert "--commit" in result.output
     assert "--drift-report" in result.output
+
+
+def test_legacy_import_cli_option_bindings(monkeypatch):
+    app = Flask("legacy-import-cli-test")
+    legacy_import_cli.register_cli(app)
+    runner = app.test_cli_runner()
+    import_calls = []
+    drift_calls = []
+
+    def fake_import(**kwargs):
+        import_calls.append(kwargs)
+        return {"mode": "dry_run", "blocked": 0, "chains": []}
+
+    def fake_drift_report(**kwargs):
+        drift_calls.append(kwargs)
+        return {"mode": "drift_report", "differences": []}
+
+    monkeypatch.setattr(legacy_import_cli, "run_import", fake_import)
+    monkeypatch.setattr(legacy_import_cli, "drift_report", fake_drift_report)
+
+    dry_run = runner.invoke(
+        args=["policy-rewrite", "import-legacy", "--operator", "Test Operator", "--dry-run"],
+    )
+    assert dry_run.exit_code == 0, dry_run.output
+    assert import_calls == [{
+        "operator": "Test Operator",
+        "commit": False,
+        "account_code": None,
+        "chain_id": None,
+    }]
+
+    drift = runner.invoke(
+        args=[
+            "policy-rewrite",
+            "import-legacy",
+            "--operator",
+            "Test Operator",
+            "--drift-report",
+        ],
+    )
+    assert drift.exit_code == 0, drift.output
+    assert drift_calls == [{"account_code": None, "chain_id": None}]
 
 
 def test_legacy_import_migration_round_trip_matches_models(db):

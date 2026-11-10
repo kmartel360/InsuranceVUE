@@ -43,7 +43,12 @@ def register_cli(app):
     @click.option("--chain-id", type=click.IntRange(min=1), help="Limit the run to one legacy policy chain.")
     @click.option("--commit", is_flag=True, help="Commit each ready chain in its own transaction.")
     @click.option("--dry-run", "dry_run", is_flag=True, help="Validate and report without saving (the default).")
-    @click.option("--drift-report", is_flag=True, help="Compare imported rewrite records with current legacy data.")
+    @click.option(
+        "--drift-report",
+        "drift_report_enabled",
+        is_flag=True,
+        help="Compare imported rewrite records with current legacy data.",
+    )
     @click.option("--format", "output_format", type=click.Choice(["json", "csv"]), default="json", show_default=True)
     @click.option("--output", type=click.Path(writable=True, dir_okay=False, allow_dash=True), default="-", show_default=True)
     def import_legacy(operator, account_code, chain_id, commit, dry_run, drift_report_enabled, output_format, output):

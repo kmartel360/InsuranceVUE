@@ -973,6 +973,7 @@ onMounted(loadData);
           "
           v-model:columns="componentData.field_schema.compactColumns"
           v-model:groups="componentData.field_schema.groups"
+          :fields="componentData.field_schema.fields"
         />
 
         <div>

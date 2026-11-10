@@ -1,11 +1,13 @@
 # Legacy → Policy Rewrite Import Plan
 
-Status: **implemented; validation pending**. This is an approved exception to the
+Status: **implemented; restored-copy validation in progress**. This is an approved exception to the
 "no migration" boundary in [policy_rewrite_isolation.md](./policy_rewrite_isolation.md).
-The targeted importer tests and migration round trip pass on disposable PostgreSQL 16.
-The captured-baseline migration check requires PostgreSQL 18, and a dry run against a
-restored database remains required; do not run the importer against live data before
-those checks pass.
+The captured-baseline migration check passed on disposable PostgreSQL 18 with zero
+ORM/schema drift, and all 13 legacy-importer tests passed. A dry run against a local
+restored copy found the planned 380 eligible chains and 660 terms (plus 11 policy
+rows with no eligible terms); 320 chains are ready and 60 are blocked. The dry run
+committed no records. Review the blockers and confirm the backup snapshot before any
+commit; do not run the importer against live data.
 
 ## Baseline (live data, 2026-11-10, after repair batches 1–3 and A2)
 
@@ -270,7 +272,19 @@ Completed:
    - Import migration downgrade/upgrade round trip and model-column parity.
    - Legacy `ClientDocument` rows do not block chain import and remain unchanged; ordinary
      policy documents still link to the rewrite term.
+Restored-copy rehearsal (2026-11-10):
+- The local copy contains 380 eligible chains, 660 eligible terms, and 888 active
+  transactions in scope; 872 financial transactions have 2,616 allocation rows.
+- The importer sees 391 policy rows: 11 have no eligible terms and are reported as
+  skipped; 320 eligible chains are ready and 60 are blocked.
+- Blockers include allocation percentages not totaling 100% (72 transaction
+  validations), named-insured validation (3 terms), effective-date reconciliation
+  (2 transactions), and incomplete REI reversal allocations (1 transaction).
+- The source backup timestamp has not yet been confirmed. The detailed dry-run
+  report stays in the local rehearsal folder and must not be committed.
+
 Remaining:
-1. Run the captured-baseline migration check against disposable PostgreSQL 18.
-2. Run the dry run against a restored copy of the live database and review all blocked chains.
+1. Confirm the restored backup is the intended post-repair snapshot.
+2. Review and resolve the 60 blocked chains, then repeat the dry run.
+3. Rehearse `--commit` only on the restored copy and review the drift report.
    Do not commit against live data.

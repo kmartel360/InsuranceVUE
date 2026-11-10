@@ -93,6 +93,7 @@ export interface FieldGroupStyle {
   background?: string;
   borderColor?: string;
   placement?: "auto" | "left" | "right" | "full";
+  order?: number;
 }
 
 /** A reusable form component from the section library (commapp_form_components). */

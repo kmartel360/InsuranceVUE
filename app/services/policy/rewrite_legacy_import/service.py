@@ -938,8 +938,9 @@ def run_import(*, operator, commit=False, account_code=None, chain_id=None):
                     result = _import_chain(chain, operator.strip())
                 finally:
                     transaction.rollback()
-                result["status"] = "ready"
-                result.pop("rewrite_quote_ids", None)
+                if result["status"] == "imported":
+                    result["status"] = "ready"
+                    result.pop("rewrite_quote_ids", None)
                 results.append(result)
         except LegacyImportError as exc:
             db.session.rollback()

@@ -189,6 +189,55 @@ it("previews and persists column count and group placement through both editors"
   });
   expect(component.field_schema.fields?.[0]?.key).toBe("limit");
 });
+it("reorders groups beside column selectors and persists their order in both editors", async () => {
+  component.field_schema = {
+    layout: "compact",
+    compactColumns: "two",
+    groups: [
+      { key: "a", label: "A", placement: "left" },
+      { key: "b", label: "B", placement: "left" },
+    ],
+    fields: ["a", "b"].map((key) => ({ key, name: key, label: key, type: "text", group: key })),
+  };
+  await openEditor();
+  const settings = wrapper.findComponent(CompactLayoutSettings);
+  expect(settings.findAllComponents(Select)[1]!.props("options")).toContainEqual({
+    label: "Column 1",
+    value: "left",
+  });
+  expect(settings.find('[aria-label="Move A up"]').attributes("disabled")).toBeDefined();
+  await settings.find('[aria-label="Move B up"]').trigger("click");
+  await flushPromises();
+  expect(
+    wrapper
+      .find(".compact-form-lane--left")
+      .findAll("h4")
+      .map((el) => el.text()),
+  ).toEqual(["B", "A"]);
+  await click("Save");
+  expect(component.field_schema.groups?.map((group) => [group.key, group.order])).toEqual([
+    ["b", 0],
+    ["a", 1],
+  ]);
+  wrapper.unmount();
+  wrapper = mount(StepBuilderStepPage, { global });
+  await flushPromises();
+  await wrapper
+    .findAllComponents(Button)
+    .find((button) => button.props("icon") === "pi pi-pencil" && !button.props("label"))!
+    .trigger("click");
+  await flushPromises();
+  const step = wrapper.findComponent(CompactLayoutSettings);
+  expect(step.find('[aria-label="Move A down"]').attributes("disabled")).toBeDefined();
+  await step.find('[aria-label="Move B down"]').trigger("click");
+  await flushPromises();
+  await click("Save Changes");
+  expect(component.field_schema.groups?.map((group) => [group.key, group.order])).toEqual([
+    ["a", 0],
+    ["b", 1],
+  ]);
+  expect(component.field_schema.fields?.map((field) => field.key)).toEqual(["a", "b"]);
+});
 it("saves Compact for newly created components", async () => {
   mocks.route.params.componentId = "new";
   mocks.create.mockResolvedValue({ data: { id: 8 } });

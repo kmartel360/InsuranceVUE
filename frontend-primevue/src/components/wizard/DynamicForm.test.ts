@@ -149,6 +149,38 @@ it("keeps a single ungrouped panel intact rather than splitting fields arbitrari
   ).toEqual(["A", "B"]);
   expect(wrapper.find(".compact-form-lane--right").text()).toBe("");
 });
+it("orders multiple groups within each column without changing field data or Standard layout", async () => {
+  const schema: FormComponent["field_schema"] = {
+    layout: "compact",
+    compactColumns: "two",
+    groups: [
+      { key: "a", label: "A", placement: "left", order: 2 },
+      { key: "b", label: "B", placement: "left", order: 0 },
+      { key: "c", label: "C", placement: "right", order: 3 },
+      { key: "d", label: "D", placement: "right", order: 1 },
+    ],
+    fields: ["a", "b", "c", "d"].map((key) => ({ key, label: key, type: "text", group: key })),
+  };
+  open(schema, { a: "Saved" });
+  expect(
+    wrapper
+      .find(".compact-form-lane--left")
+      .findAll("h4")
+      .map((el) => el.text()),
+  ).toEqual(["B", "A"]);
+  expect(
+    wrapper
+      .find(".compact-form-lane--right")
+      .findAll("h4")
+      .map((el) => el.text()),
+  ).toEqual(["D", "C"]);
+  await wrapper.setProps({ schema: { ...schema, compactColumns: "one" } });
+  expect(wrapper.findAll("h4").map((el) => el.text())).toEqual(["B", "D", "A", "C"]);
+  await wrapper.setProps({ schema: { ...schema, layout: "standard" } });
+  expect(wrapper.findAll("label").map((el) => el.text())).toEqual(["a", "b", "c", "d"]);
+  expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+  expect(schema.fields?.map((field) => field.key)).toEqual(["a", "b", "c", "d"]);
+});
 it("does not mutate field configuration or model values when switching layout", async () => {
   const schema = { fields: structuredClone(fields) };
   const original = structuredClone(schema);
