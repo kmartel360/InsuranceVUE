@@ -1,0 +1,21 @@
+import type { RouteRecordRaw } from "vue-router";
+export const coverageRewritePreviewRoute: RouteRecordRaw = {
+  path: "/coverage-builder-rewrite/preview",
+  name: "coverage-builder-rewrite-preview",
+  component: () => import("./pages/CoverageRewritePreviewPage.vue"),
+  meta: { title: "Coverage Rewrite Preview", requiresAdmin: true },
+};
+export default [
+  {
+    path: "admin/coverage-builder-rewrite",
+    name: "coverage-builder-rewrite",
+    component: () => import("./pages/CoverageRewriteLibraryPage.vue"),
+    meta: { title: "Coverage Builder Rewrite", requiresAdmin: true },
+  },
+  {
+    path: "admin/coverage-builder-rewrite/:id",
+    name: "coverage-builder-rewrite-editor",
+    component: () => import("./pages/CoverageRewriteEditorPage.vue"),
+    meta: { title: "Coverage Builder Rewrite", requiresAdmin: true },
+  },
+] satisfies RouteRecordRaw[];

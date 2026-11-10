@@ -3846,6 +3846,47 @@ class PolicyRewriteTemplateVersion(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
+class CoverageBuilderRewriteComponent(VersionedMixin, db.Model):
+    """Isolated draft components for the Coverage Builder Rewrite."""
+    __tablename__ = "coverage_builder_rewrite_components"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False, default="")
+    definition = db.Column(db.JSON, nullable=False)
+    published_version = db.Column(db.Integer, nullable=False, default=0)
+    created_by = db.Column(db.String(256), nullable=False)
+    updated_by = db.Column(db.String(256), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(
+        db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+
+
+class CoverageBuilderRewriteVersion(db.Model):
+    """Immutable published definition snapshot for the Coverage Builder Rewrite."""
+    __tablename__ = "coverage_builder_rewrite_versions"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "component_id", "number", name="uq_coverage_builder_rewrite_versions_component_number"
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    component_id = db.Column(
+        db.Integer,
+        db.ForeignKey("coverage_builder_rewrite_components.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    number = db.Column(db.Integer, nullable=False)
+    name = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False, default="")
+    definition = db.Column(db.JSON, nullable=False)
+    published_by = db.Column(db.String(256), nullable=False)
+    published_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
 class PolicyRewriteDocumentTemplate(db.Model):
     """A rewrite-only DOCX or fillable-PDF generation template."""
     __tablename__ = "policy_rewrite_document_templates"

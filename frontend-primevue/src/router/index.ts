@@ -1,6 +1,9 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import commercialAppRoutes from "@/modules/commercial-app/router";
+import coverageBuilderRewriteRoutes, {
+  coverageRewritePreviewRoute,
+} from "@/modules/coverage-builder-rewrite/router";
 import documentTemplatesRoutes from "@/modules/document-templates/router";
 import autoPolicyRoutes from "@/modules/auto-policy/router";
 import policyRewriteRoutes from "@/modules/policy-rewrite/router";
@@ -19,6 +22,7 @@ declare module "vue-router" {
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
+    coverageRewritePreviewRoute,
     // ─── Auth ────────────────────────────────────────────────────
     {
       path: "/login",
@@ -231,6 +235,7 @@ const router = createRouter({
         },
         ...documentTemplatesRoutes,
         ...commercialAppRoutes,
+        ...coverageBuilderRewriteRoutes,
         ...autoPolicyRoutes,
         ...policyRewriteRoutes,
         ...homePolicyRoutes,

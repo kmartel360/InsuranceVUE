@@ -23,6 +23,8 @@ from .policy_rewrite_renewals import bp as policy_rewrite_renewals_bp
 api_bp.register_blueprint(policy_rewrite_renewals_bp)
 from .policy_rewrite_analytics import bp as policy_rewrite_analytics_bp
 api_bp.register_blueprint(policy_rewrite_analytics_bp)
+from .coverage_builder_rewrite import bp as coverage_builder_rewrite_bp
+api_bp.register_blueprint(coverage_builder_rewrite_bp)
 
 # Import and register commission system blueprints
 from .organizations import organizations_bp

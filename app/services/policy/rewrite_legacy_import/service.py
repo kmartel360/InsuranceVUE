@@ -280,7 +280,33 @@ def _term_named_insureds(term):
     try:
         return snapshot_named_insureds(term.account_rel, member_ids)
     except PolicyRewriteQuoteError as exc:
-        raise LegacyImportError(f"Term {term.id}: {exc}") from exc
+        active_error = exc
+    # Historical terms keep the insured recorded at the time, even if that member's
+    # link to this account has since ended. Members never linked to the account still block.
+    links = (
+        models.AccountMemberLink.query.filter(
+            models.AccountMemberLink.customer_code == term.client_customer_code,
+            models.AccountMemberLink.member_id.in_(member_ids),
+            models.AccountMemberLink.member_type.in_(["insured", "entity"]),
+        )
+        .join(models.AccountMember)
+        .all()
+    )
+    members = {link.member_id: link.member for link in links}
+    if len(members) != len(set(member_ids)):
+        raise LegacyImportError(
+            f"Term {term.id}: Every named insured must be an insured or entity linked to this account."
+        ) from active_error
+    return [
+        {
+            "member_id": members[member_id].id,
+            "company_name": members[member_id].company_name,
+            "first_name": members[member_id].first_name,
+            "last_name": members[member_id].last_name,
+            "date_of_birth": members[member_id].dob.isoformat() if members[member_id].dob else None,
+        }
+        for member_id in member_ids
+    ]
 
 
 def _empty_contract(line):

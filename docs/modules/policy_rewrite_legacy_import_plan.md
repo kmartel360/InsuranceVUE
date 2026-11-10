@@ -220,6 +220,22 @@ Expected, handled by rules:
 | 500435409 | Term 283 moved to 2025-10-07 → 2026-10-07, flat cancelled 2025-10-07; PCH 428 left for a stub prior term |
 | KV66PG673H | Term 24 (2024–25): NBS 510 (new), PCH +2642, PCH +537, renewed. New term 781 (2025–26): RWL 7764, XLC −7764, flat cancelled 2025-08-30. PCH −3761 and RII +3761 deleted |
 
+**Legacy repair batch 5 (B8), the last pre-flight blockers. Applied on Remote_dev_18
+and verified in a restored copy:**
+
+| Chain | Fix |
+|---|---|
+| ALS-TEO-2162 | Term 536 re-dated to 2026-05-12 → 2027-05-12 (matches NBS 747) |
+| ARIB374029PA → **KM79KP922A** | Renamed on policy, term, transaction 986 and auto record 316; term and auto record re-dated to 2026-10-22 → 2027-10-22 |
+| A50000179791 | Not changed. Terms 185 and 538 keep member 15 (Patricia Chislett), the original named insured. Member 318 has the same name but is a different person |
+| X400163702 | Jack Andaloro (member 17, no longer on the account) removed as named insured on term 544; James Andaloro remains |
+
+Named insureds are never auto-reassigned by the importer. Each must be an insured or entity
+member linked to the term's account. Unlike a new rewrite quote, a legacy term may
+keep a member whose link has since ended, so history keeps the person insured at the time.
+A member never linked to the account still blocks the chain. A future renewal of such a
+term may require an active insured.
+
 Transactions carry no expiry of their own for import purposes: changes belong to the term
 that contains their start date.
 
@@ -304,13 +320,41 @@ Restored-copy rehearsal (2026-11-10):
   deterministic handling of residual cents in the older independently rounded
   allocation path. Rewrite calculations currently assign the residual to the branch;
   retain and test that behavior rather than introducing a second rounding rule.
-- The source backup timestamp has not yet been confirmed. The detailed dry-run
-  report stays in the local rehearsal folder and must not be committed.
+- The original rehearsal backup's source timestamp was not confirmed. Detailed
+  dry-run reports stay in the local rehearsal folder and must not be committed.
+
+- With batch 5 applied to the restored copy (6 audit entries), the dry run reports 391
+  candidates: 380 ready, 0 blocked, 11 skipped, and 0 imported.
+- Batch 5 was applied on Remote_dev_18, and a fresh backup (2026-11-10 12:39) was
+  restored as the rehearsal copy. Its dry run again reported 380 ready, 0 blocked,
+  and 11 skipped.
+- Commit rehearsal on that copy: 380 chains imported and 11 skipped in about 18
+  seconds. The drift report checked 660 terms and found 0 differences. The 872 financial legacy
+  transactions (888 in scope, less 16 LAP/NRW notes) are covered. A second dry run
+  reports all 391 chains skipped, so a rerun imports nothing twice.
+- A newer backup taken at 2026-11-10 12:46:51 was restored to the separate local
+  database `policy_rehearsal_20261110_1246`. Chain 394 changed from ARIB014247PA to
+  A97605619PLA, and chain 395 changed from ARIB014247PH to P97605625HAB. Both
+  imported with their original named insured. The 11 previously skipped chains
+  remained unchanged.
+- On the new copy, the normal CLI dry run found 380 ready, 0 blocked and 11
+  skipped; the normal CLI commit imported all 380 chains. All 660 eligible terms
+  were imported, and each of the 872 financial transactions mapped exactly once.
+  An independent comparison found no differences in amounts, statement months,
+  rates or allocation percentages.
+- During final verification an unrelated in-progress coverage-builder API
+  registration prevented normal Flask startup. The drift report and repeat-commit
+  checks therefore used an isolated Flask CLI harness loading the actual importer
+  and schemas without the unrelated API initializer. Drift checked 660 terms with
+  0 differences; a second commit imported nothing and left row counts and content
+  hashes unchanged in eight tracked tables. Recheck normal Flask startup and the
+  normal CLI after that unrelated issue is resolved.
 
 Remaining:
-1. Confirm the restored backup is the intended post-repair snapshot.
-2. Resolve the 4 remaining blocked chains and repeat the dry run.
-3. Review FR-08's older rounding path and verify the rewrite's existing branch-residual
+1. Recheck normal Flask startup and the import CLI after the coverage-builder
+   startup issue is resolved.
+2. Review FR-08's older rounding path and verify the rewrite's existing branch-residual
    rule with regression tests.
-4. Rehearse `--commit` only on the restored copy and review the drift report.
-   Do not commit against live data.
+3. Spot-check imported policies in the UI on the latest rehearsal copy.
+4. Schedule the live import: back up, keep the app idle, dry run, `--commit`, then
+   `--drift-report`.

@@ -337,6 +337,41 @@ def test_legacy_import_blocks_rounded_opening_split_without_active_agreements(db
     )
 
 
+def test_legacy_import_keeps_named_insured_with_ended_link_on_same_account(app, db, test_user):
+    account, chain, term = _issued_legacy_root_renewal(db, test_user)
+    insured = models.PolicyInsured.query.filter_by(policy_id=term.id).one()
+    link = models.AccountMemberLink.query.filter_by(
+        customer_code=account.customer_code, member_id=insured.member_id,
+    ).one()
+    link.end_date = date(2026, 8, 5)
+    replacement = make_member(db, account, first_name="Same", last_name="Name", is_primary=True)
+    db.session.commit()
+    _enable_rewrite_import(db)
+
+    result = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
+
+    assert result["imported"] == 1, result["chains"]
+    quote = models.PolicyRewriteQuote.query.filter_by(legacy_policy_term_id=term.id).one()
+    assert [row["member_id"] for row in quote.named_insureds] == [insured.member_id]
+    assert replacement.id not in [row["member_id"] for row in quote.named_insureds]
+
+
+def test_legacy_import_blocks_named_insured_never_linked_to_account(db, test_user):
+    _account, chain, term = _issued_legacy_root_renewal(db, test_user)
+    other_account = make_account(db)
+    stranger = make_member(db, other_account, first_name="Other", last_name="Account")
+    db.session.add(models.PolicyInsured(policy_id=term.id, member_id=stranger.id))
+    db.session.commit()
+
+    result = run_import(operator="Import Operator", chain_id=chain.id)
+
+    assert result["blocked"] == 1
+    assert any(
+        "Every named insured must be an insured or entity linked to this account" in error
+        for error in result["chains"][0]["errors"]
+    )
+
+
 def test_legacy_import_dry_run_preserves_skipped_status(db):
     account = make_account(db)
     chain = models.Policy(

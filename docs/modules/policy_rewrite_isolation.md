@@ -99,6 +99,18 @@ and estimated agent commission uses the quote's stored commission basis.
 
 ## Impact log
 
+### Independent Coverage Builder Rewrite
+
+- **Change:** additive admin routes/navigation and a separately registered
+  coverage-builder API/library. See [Coverage Builder Rewrite](coverage_builder_rewrite.md).
+- **Boundary:** no legacy builder renderer/service changes, no Auto/Home/lifecycle
+  changes, and no policy coverage attachment or answer writes. Auth, database,
+  HTTP client, UI libraries and navigation are shared infrastructure only.
+- **Decision:** retain every existing builder and policy path. Policy integration
+  and copying legacy form definitions require separate later work.
+- **Evidence:** rewrite API/schema/versioning tests and frontend renderer/editor
+  tests; existing builder regression tests cover continued compatibility.
+
 ### Account merge includes rewrite quotes
 
 - **Change:** `ACCOUNT_REFERENCES` in the legacy-owned `app/services/merge_service.py`
