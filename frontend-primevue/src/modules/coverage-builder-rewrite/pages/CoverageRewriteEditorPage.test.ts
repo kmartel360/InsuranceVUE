@@ -6,11 +6,23 @@ import Select from "primevue/select";
 import type { ConfirmationOptions } from "primevue/confirmationoptions";
 import Editor from "./CoverageRewriteEditorPage.vue";
 import Renderer from "../components/CoverageRewriteRenderer.vue";
-import { blankDraft, newField, newGroup, newSection } from "../services/definition";
+import Preview from "../components/CoverageRewritePreview.vue";
+import AutoComplete from "primevue/autocomplete";
+import Checkbox from "primevue/checkbox";
+import {
+  blankDraft,
+  newColumn,
+  newField,
+  newGroup,
+  newRow,
+  newSection,
+} from "../services/definition";
 import type {
   ComponentDraft,
+  CoverageField,
   PublishedComponent,
   RewriteComponent,
+  SourceContext,
 } from "../services/coverageBuilderApi";
 
 const mocks = vi.hoisted(() => ({
@@ -20,6 +32,8 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   publish: vi.fn(),
   published: vi.fn(),
+  sourceContext: vi.fn(),
+  search: vi.fn(),
   replace: vi.fn(),
   toast: vi.fn(),
   confirm: vi.fn(),
@@ -43,8 +57,10 @@ vi.mock("../services/coverageBuilderApi", async (importOriginal) => ({
     save: mocks.save,
     publish: mocks.publish,
     published: mocks.published,
+    sourceContext: mocks.sourceContext,
   },
 }));
+vi.mock("@/services/accountsApi", () => ({ accountsApi: { search: mocks.search } }));
 let wrapper: VueWrapper;
 let stored: RewriteComponent;
 let frozen: PublishedComponent;
@@ -225,4 +241,422 @@ it("moves groups between columns without changing their field definitions", asyn
     column: 2,
     fields: [expect.objectContaining({ key: "limit" })],
   });
+});
+function selectBy(inputId: string) {
+  return wrapper.findAllComponents(Select).find((s) => s.props("inputId") === inputId)!;
+}
+function checkboxBy(inputId: string) {
+  return wrapper.findAllComponents(Checkbox).find((c) => c.props("inputId") === inputId)!;
+}
+async function choose(inputId: string, value: unknown) {
+  selectBy(inputId).vm.$emit("update:modelValue", value);
+  await flushPromises();
+}
+async function outline(text: string) {
+  await wrapper
+    .findAll(".outline-item")
+    .find((b) => b.text().startsWith(text))!
+    .trigger("click");
+}
+function addTable(published = false) {
+  const group = newGroup("table");
+  group.title = "Extensions";
+  const table = group.table!;
+  const form = newColumn("Form", "form", "select");
+  form.options = [{ id: crypto.randomUUID(), label: "Broad", value: "broad" }];
+  table.columns.push(form);
+  const row = {
+    ...newRow(),
+    key: "water",
+    label: "Water damage",
+    na_column_ids: [form.id],
+  };
+  table.rows.push(row);
+  stored.definition.sections[0]!.groups.push(group);
+  if (published) {
+    stored.published_version = 1;
+    frozen = {
+      ...structuredClone(stored),
+      number: 1,
+      published_at: "2026-11-10",
+      published_by: "Test",
+    };
+  }
+  return { group, table, form, row };
+}
+it("builds a coverage table with one line per coverage and saves its stable structure", async () => {
+  mocks.route.params.id = "new";
+  await open();
+  await wrapper.find("#rewrite-name").setValue("Home extensions");
+  await click("Section");
+  await click("Table");
+  await wrapper.find("#row-label").setValue("Sewer backup");
+  await wrapper.find("#row-key").setValue("sewer_backup");
+  await click("Column");
+  await wrapper.find("#column-label").setValue("Form");
+  await wrapper.find("#column-key").setValue("form");
+  await choose("column-type", "select");
+  await click("Add option");
+  await wrapper.find('[aria-label="Option 1 label"]').setValue("Broad");
+  await wrapper.find('[aria-label="Option 1 value"]').setValue("broad");
+  await outline("Coverages ·");
+  await choose("group-tone", "blue");
+  expect(selectBy("group-kind").props("disabled")).toBe(true);
+  expect(wrapper.find('[role="table"]').exists()).toBe(true);
+  expect(wrapper.find(".rewrite-group--blue").exists()).toBe(true);
+  await click("Save draft");
+  const group = mocks.create.mock.calls[0]![0].definition.sections[0].groups[0];
+  expect(group).toMatchObject({
+    kind: "table",
+    tone: "blue",
+    fields: [],
+    table: {
+      included_column: true,
+      columns: [
+        expect.objectContaining({ key: "deductible", type: "currency" }),
+        expect.objectContaining({ key: "limit", type: "currency" }),
+        expect.objectContaining({
+          key: "form",
+          type: "select",
+          options: [expect.objectContaining({ label: "Broad", value: "broad" })],
+        }),
+      ],
+      rows: [expect.objectContaining({ key: "sewer_backup", label: "Sewer backup" })],
+    },
+  });
+});
+it("switches an empty group to a table and gives rows their own N/A and option settings", async () => {
+  const { form } = addTable();
+  await open();
+  await outline("Building ·");
+  expect(selectBy("group-kind").props("disabled")).toBe(true);
+  await click("Group");
+  await choose("group-kind", "table");
+  expect(wrapper.find("#table-row-header").exists()).toBe(true);
+  await outline("Water damage");
+  checkboxBy(`row-na-${form.id}`).vm.$emit("update:modelValue", false);
+  await flushPromises();
+  checkboxBy(`row-options-${form.id}`).vm.$emit("update:modelValue", true);
+  await flushPromises();
+  await wrapper.find('[aria-label="Form option 1 label"]').setValue("Named perils");
+  await click("Save draft");
+  const [, extensions, added] = stored.definition.sections[0]!.groups;
+  expect(added).toMatchObject({ kind: "table", table: { rows: [] } });
+  const row = extensions!.table!.rows[0]!;
+  expect(row.na_column_ids).toEqual([]);
+  expect(row.option_overrides).toEqual([
+    {
+      column_id: form.id,
+      options: [expect.objectContaining({ label: "Named perils", value: "broad" })],
+    },
+  ]);
+  expect(row.option_overrides[0]!.options[0]!.id).not.toBe(form.options[0]!.id);
+});
+it("locks published row and column identities but allows presentation edits", async () => {
+  addTable(true);
+  await open();
+  await outline("Water damage");
+  expect(wrapper.find("#row-key").attributes("disabled")).toBeDefined();
+  expect(wrapper.find("#row-label").attributes("disabled")).toBeUndefined();
+  await outline("Form");
+  expect(wrapper.find("#column-key").attributes("disabled")).toBeDefined();
+  expect(selectBy("column-type").props("disabled")).toBe(true);
+  expect(wrapper.find('[aria-label="Option 1 value"]').attributes("disabled")).toBeDefined();
+  await click("Column");
+  expect(wrapper.find("#column-key").attributes("disabled")).toBeUndefined();
+});
+it("removes a column with its row references and blocks removing a row controller", async () => {
+  const { form, row } = addTable();
+  const controllerField = stored.definition.sections[0]!.groups[0]!.fields[0]!;
+  row.show_when = { field_id: controllerField.id, operator: "truthy" };
+  await open();
+  await outline("Building value");
+  await click("Remove from draft");
+  expect(wrapper.text()).toContain("Another field or row depends on this selection");
+  expect(mocks.confirm).not.toHaveBeenCalled();
+  await outline("Form");
+  await click("Remove from draft");
+  await click("Save draft");
+  const saved = stored.definition.sections[0]!.groups[1]!.table!;
+  expect(saved.columns.map((column) => column.key)).toEqual(["deductible", "limit"]);
+  expect(saved.rows[0]!.na_column_ids).not.toContain(form.id);
+  expect(stored.definition.sections[0]!.groups[0]!.fields).toHaveLength(1);
+});
+it("switches a published select to radio buttons, keeping options, and offers option values to rules", async () => {
+  const fields = stored.definition.sections[0]!.groups[0]!.fields;
+  const occupancy = {
+    ...newField(),
+    key: "occupancy",
+    label: "Occupancy",
+    type: "select" as const,
+    options: [
+      { id: crypto.randomUUID(), label: "Owner", value: "owner" },
+      { id: crypto.randomUUID(), label: "Tenant", value: "tenant" },
+    ],
+  };
+  fields.push(occupancy);
+  stored.published_version = 1;
+  frozen = {
+    ...structuredClone(stored),
+    number: 1,
+    published_at: "2026-11-10",
+    published_by: "Test",
+  };
+  await open();
+
+  await wrapper.find('[aria-label="Edit Building value"]').trigger("click");
+  expect(selectBy("field-type").props("disabled")).toBe(true);
+  expect(wrapper.text()).toContain("Published field identity and type are locked.");
+
+  await wrapper.find('[aria-label="Edit Occupancy"]').trigger("click");
+  expect(selectBy("field-type").props("disabled")).toBe(false);
+  const typeOptions = selectBy("field-type").props("options") as { value: string }[];
+  expect(typeOptions.map((o) => o.value)).toEqual(["select", "radio"]);
+  await choose("field-type", "radio");
+  expect(wrapper.find('[aria-label="Option 1 value"]').attributes("disabled")).toBeDefined();
+  await choose("field-radio-layout", "vertical");
+  expect(wrapper.find(".rewrite-radio--vertical [role=radiogroup]").exists()).toBe(true);
+
+  await wrapper.find('[aria-label="Edit Building value"]').trigger("click");
+  await choose("rule-field", occupancy.id);
+  const value = wrapper
+    .findAllComponents(Select)
+    .find((s) => s.props("ariaLabel") === "Condition value")!;
+  expect((value.props("options") as { value: string }[]).map((o) => o.value)).toEqual([
+    "owner",
+    "tenant",
+  ]);
+  value.vm.$emit("update:modelValue", "tenant");
+  await flushPromises();
+  await click("Save draft");
+  const [limit, saved] = stored.definition.sections[0]!.groups[0]!.fields;
+  expect(saved).toMatchObject({
+    id: occupancy.id,
+    key: "occupancy",
+    type: "radio",
+    radio_layout: "vertical",
+    options: occupancy.options,
+  });
+  expect(limit!.show_when).toEqual({ field_id: occupancy.id, operator: "equals", value: "tenant" });
+});
+it("clears options when a draft field changes between choice and non-choice types", async () => {
+  await open();
+  await wrapper.find('[aria-label="Edit Building value"]').trigger("click");
+  await choose("field-type", "radio");
+  expect(wrapper.text()).toContain("No options yet.");
+  await click("Add option");
+  await wrapper.find('[aria-label="Option 1 label"]').setValue("Frame");
+  await choose("field-type", "select");
+  expect(wrapper.find('[aria-label="Option 1 label"]').element).toHaveProperty("value", "Frame");
+  await choose("field-type", "text");
+  expect(wrapper.find('[aria-label="Option 1 label"]').exists()).toBe(false);
+  await click("Save draft");
+  expect(stored.definition.sections[0]!.groups[0]!.fields[0]).toMatchObject({
+    type: "text",
+    options: [],
+  });
+});
+function addSourceFields() {
+  const fields = stored.definition.sections[0]!.groups[0]!.fields;
+  const field = (type: CoverageField["type"], key: string, label: string): CoverageField => ({
+    ...newField(),
+    type,
+    key,
+    label,
+  });
+  const picker = field("member", "driver", "Driver");
+  const name = field("text", "driver_name", "Driver name");
+  const address = field("address", "risk_address", "Risk address");
+  fields.push(picker, name, address);
+  return { limit: fields[0]!, picker, name, address };
+}
+const optionValues = (inputId: string) =>
+  (selectBy(inputId).props("options") as { value: unknown }[]).map((option) => option.value);
+it("locks a text field to the chosen member and keeps the picker it reads from in place", async () => {
+  const { picker } = addSourceFields();
+  await open();
+  await wrapper.find('[aria-label="Edit Driver name"]').trigger("click");
+  expect(optionValues("field-source")).toEqual(["account", "member"]);
+  await choose("field-source", "member");
+  expect(optionValues("field-source-attribute")).toEqual([
+    "name",
+    "first_name",
+    "last_name",
+    "relationship",
+    "phone",
+    "email",
+  ]);
+  expect(selectBy("field-source-picker").props("modelValue")).toBe(picker.id);
+  expect(wrapper.find(".source-preview").text()).toBe("From Driver · Full or company name");
+  await choose("field-source-attribute", "first_name");
+  expect(wrapper.find(".source-preview").text()).toBe("From Driver · First name");
+
+  await wrapper.find('[aria-label="Edit Driver"]').trigger("click");
+  expect(selectBy("field-member-default").props("modelValue")).toBe("primary_insured");
+  await click("Remove from draft");
+  expect(wrapper.text()).toContain("A locked field reads from this member picker.");
+  expect(mocks.confirm).not.toHaveBeenCalled();
+  await choose("field-type", "text");
+  expect(selectBy("field-type").props("modelValue")).toBe("member");
+
+  await click("Save draft");
+  expect(stored.definition.sections[0]!.groups[0]!.fields[2]!.source).toEqual({
+    entity: "member",
+    attribute: "first_name",
+    picker_field_id: picker.id,
+    address_type: null,
+  });
+  await wrapper.find('[aria-label="Edit Driver name"]').trigger("click");
+  await choose("field-type", "date");
+  expect(selectBy("field-source").props("modelValue")).toBeNull();
+  expect(wrapper.find(".source-preview").exists()).toBe(false);
+});
+it("configures editable addresses and locks member addresses to an address type", async () => {
+  const { picker } = addSourceFields();
+  await open();
+  await wrapper.find('[aria-label="Edit Risk address"]').trigger("click");
+  checkboxBy("field-address-line2").vm.$emit("update:modelValue", false);
+  await choose("field-default-province", "QC");
+  await choose("field-source", "member");
+  expect(optionValues("field-source-attribute")).toEqual(["address"]);
+  expect(selectBy("field-source-address").props("modelValue")).toBe("primary");
+  expect(wrapper.find("#field-address-line2").exists()).toBe(false);
+  expect(selectBy("field-default-province")).toBeUndefined();
+  await choose("field-source-address", "mailing");
+  expect(wrapper.find(".source-preview").text()).toBe("From Driver · Mailing address");
+  await click("Save draft");
+  expect(stored.definition.sections[0]!.groups[0]!.fields[3]).toMatchObject({
+    address_line2: false,
+    default_province: "QC",
+    source: {
+      entity: "member",
+      attribute: "address",
+      picker_field_id: picker.id,
+      address_type: "mailing",
+    },
+  });
+
+  await choose("field-source", "account");
+  expect(selectBy("field-source-picker")).toBeUndefined();
+  expect(wrapper.find(".source-preview").text()).toBe("From account · Address");
+  await choose("field-source", null);
+  expect(wrapper.find(".source-preview").exists()).toBe(false);
+  expect(selectBy("field-default-province").props("modelValue")).toBe("QC");
+});
+it("asks for a member picker before a member source can be published", async () => {
+  stored.definition.sections[0]!.groups[0]!.fields.push({
+    ...newField(),
+    key: "insured_name",
+    label: "Insured name",
+  });
+  await open();
+  await wrapper.find('[aria-label="Edit Insured name"]').trigger("click");
+  await choose("field-source", "member");
+  expect(selectBy("field-source-picker")).toBeUndefined();
+  expect(wrapper.text()).toContain("Add a Member picker field first.");
+});
+it("offers member and province conditions without stale comparison values", async () => {
+  const { picker, name, address } = addSourceFields();
+  await open();
+  await wrapper.find('[aria-label="Edit Building value"]').trigger("click");
+  const operator = () =>
+    wrapper.findAllComponents(Select).find((s) => s.props("ariaLabel") === "Condition operator")!;
+  const value = () =>
+    wrapper.findAllComponents(Select).find((s) => s.props("ariaLabel") === "Condition value");
+  const setOperator = async (next: string) => {
+    operator().vm.$emit("update:modelValue", next);
+    await flushPromises();
+  };
+  const rule = () => stored.definition.sections[0]!.groups[0]!.fields[0]!.show_when;
+
+  await choose("rule-field", picker.id);
+  expect(operator().props("options")).toEqual([
+    { label: "Member chosen", value: "truthy" },
+    { label: "No member chosen", value: "falsy" },
+  ]);
+  expect(value()).toBeUndefined();
+  await setOperator("falsy");
+  await click("Save draft");
+  expect(rule()).toEqual({ field_id: picker.id, operator: "falsy" });
+
+  await choose("rule-field", address.id);
+  expect(value()!.props("options")).toHaveLength(13);
+  value()!.vm.$emit("update:modelValue", "BC");
+  await flushPromises();
+  await setOperator("truthy");
+  await click("Save draft");
+  expect(rule()).toEqual({ field_id: address.id, operator: "truthy" });
+  await setOperator("not_equals");
+  await click("Save draft");
+  expect(rule()).toEqual({ field_id: address.id, operator: "not_equals", value: "ON" });
+
+  await choose("rule-field", name.id);
+  await setOperator("falsy");
+  await setOperator("equals");
+  await click("Save draft");
+  expect(rule()).toEqual({ field_id: name.id, operator: "equals", value: "" });
+});
+it("loads a test account into the preview and resets member choices to their defaults", async () => {
+  await open();
+  await click("Test form");
+  expect(wrapper.find("#test-account").exists()).toBe(false);
+  expect(wrapper.findComponent(Preview).props()).toEqual(
+    expect.objectContaining({ context: null }),
+  );
+
+  await click("Design");
+  await wrapper.find('[aria-label="Edit Building value"]').trigger("click");
+  await choose("field-type", "member");
+  const pickerId = stored.definition.sections[0]!.groups[0]!.fields[0]!.id;
+  await click("Test form");
+  const preview = () => wrapper.findComponent(Preview);
+  preview().vm.$emit("update:modelValue", { [pickerId]: 8, other: "kept" });
+  await flushPromises();
+
+  const account = {
+    customer_code: "DOE001",
+    customer_type: "personal",
+    name: "John Doe",
+    email: null,
+    phone: null,
+    city: "Ottawa",
+    province: "ON",
+    matching_policy: null,
+  };
+  const context: SourceContext = {
+    account: {
+      customer_code: "DOE001",
+      name: "John Doe",
+      phone: null,
+      email: null,
+      address: { address1: null, address2: null, city: null, province: null, postal_code: null },
+    },
+    members: [],
+    primary_insured_id: null,
+  };
+  mocks.search.mockResolvedValue([account]);
+  mocks.sourceContext.mockRejectedValueOnce({ message: "Account not found." });
+  const search = wrapper.findComponent(AutoComplete);
+  search.vm.$emit("complete", { query: " Doe " });
+  await flushPromises();
+  expect(mocks.search).toHaveBeenCalledWith("Doe", 8);
+  expect(search.props("suggestions")).toEqual([account]);
+
+  search.vm.$emit("option-select", { value: account });
+  await flushPromises();
+  expect(wrapper.text()).toContain("Account not found.");
+  expect(preview().props()).toEqual(expect.objectContaining({ context: null }));
+
+  mocks.sourceContext.mockResolvedValue(context);
+  search.vm.$emit("option-select", { value: account });
+  await flushPromises();
+  expect(mocks.sourceContext).toHaveBeenLastCalledWith("DOE001");
+  expect(wrapper.text()).not.toContain("Account not found.");
+  expect(wrapper.text()).toContain("Locked fields and member pickers use John Doe.");
+  expect(preview().props()).toEqual(expect.objectContaining({ context }));
+  expect(preview().props()).toEqual(expect.objectContaining({ modelValue: { other: "kept" } }));
+
+  await click("Clear");
+  expect(preview().props()).toEqual(expect.objectContaining({ context: null }));
+  expect(wrapper.text()).toContain("Load an account to fill locked fields and member pickers.");
 });

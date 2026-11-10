@@ -3,11 +3,12 @@ import { onMounted, onUnmounted, ref } from "vue";
 import Button from "primevue/button";
 import Message from "primevue/message";
 import CoverageRewriteRenderer from "../components/CoverageRewriteRenderer.vue";
-import type { Answers, CoverageDefinition } from "../services/coverageBuilderApi";
-import { activeOutput, isAnswers } from "../services/definition";
+import type { Answers, CoverageDefinition, SourceContext } from "../services/coverageBuilderApi";
+import { activeOutput, isAnswers, isSourceContext } from "../services/definition";
 
 const definition = ref<CoverageDefinition | null>(null);
 const answers = ref<Answers>({});
+const context = ref<SourceContext | null>(null);
 const validate = ref(false);
 const output = ref("");
 const error = ref("");
@@ -17,6 +18,7 @@ function receive(event: MessageEvent) {
     return;
   definition.value = event.data.definition;
   answers.value = event.data.answers;
+  context.value = isSourceContext(event.data.context) ? event.data.context : null;
 }
 function update(value: Answers) {
   answers.value = value;
@@ -27,7 +29,11 @@ function check() {
   validate.value = true;
   error.value = "";
   try {
-    output.value = JSON.stringify(activeOutput(definition.value!, answers.value), null, 2);
+    output.value = JSON.stringify(
+      activeOutput(definition.value!, answers.value, context.value),
+      null,
+      2,
+    );
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : "Invalid form rules.";
   }
@@ -44,6 +50,7 @@ onUnmounted(() => window.removeEventListener("message", receive));
       <CoverageRewriteRenderer
         :definition="definition"
         :model-value="answers"
+        :context="context"
         :validate="validate"
         @update:model-value="update"
       />

@@ -10,7 +10,10 @@ from sqlalchemy.exc import SQLAlchemyError
 
 import models
 from app.extensions import db
-from app.api.coverage_builder_rewrite_schemas import validate_published_definition
+from app.api.coverage_builder_rewrite_schemas import (
+    CHOICE_FIELD_TYPES,
+    validate_published_definition,
+)
 
 
 class CoverageBuilderRewriteError(Exception):
@@ -30,21 +33,49 @@ def _fingerprint(name, description, definition):
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
+def _identity_type(field_type):
+    """Select and radio store identical option values, so swapping them keeps the identity."""
+    return "choice" if field_type in CHOICE_FIELD_TYPES else field_type
+
+
 def _field_bindings(definition):
-    fields = {}
+    """Return immutable identity bindings for every answer-bearing item in a definition.
+
+    Fields and table rows share the output-key namespace; table columns are keyed per
+    table (group). Option owners are a field ID, a column ID, or ``row_id:column_id``
+    for a row-level option override.
+    """
+    identities = {}
     options = {}
+    column_keys = {}
     for section in definition.get("sections", []):
         for group in section.get("groups", []):
             for field in group.get("fields", []):
-                fields[field["id"]] = (field["key"], field["type"])
+                identities[field["id"]] = (field["key"], _identity_type(field["type"]))
                 for option in field["options"]:
                     options[option["id"]] = (field["id"], option["value"])
-    return fields, options
+            table = group.get("table")
+            if not table:
+                continue
+            for column in table["columns"]:
+                identities[column["id"]] = (column["key"], f"column:{column['type']}")
+                if column["key"]:
+                    column_keys[(group["id"], column["key"])] = column["id"]
+                for option in column["options"]:
+                    options[option["id"]] = (column["id"], option["value"])
+            for row in table["rows"]:
+                identities[row["id"]] = (row["key"], "row")
+                for override in row["option_overrides"]:
+                    owner = f"{row['id']}:{override['column_id']}"
+                    for option in override["options"]:
+                        options[option["id"]] = (owner, option["value"])
+    return identities, options, column_keys
 
 
 def _all_published_bindings(component_id):
-    field_bindings = {}
+    identity_bindings = {}
     historical_keys = {}
+    historical_column_keys = {}
     option_bindings = {}
     versions = (
         models.CoverageBuilderRewriteVersion.query.filter_by(component_id=component_id)
@@ -52,39 +83,52 @@ def _all_published_bindings(component_id):
         .all()
     )
     for version in versions:
-        fields, options = _field_bindings(version.definition)
-        for field_id, (key, field_type) in fields.items():
-            field_bindings.setdefault(field_id, (key, field_type))
-            if key:
-                historical_keys.setdefault(key, field_id)
+        identities, options, column_keys = _field_bindings(version.definition)
+        for item_id, (key, item_type) in identities.items():
+            identity_bindings.setdefault(item_id, (key, item_type))
+            if key and not item_type.startswith("column:"):
+                historical_keys.setdefault(key, item_id)
+        for table_key, column_id in column_keys.items():
+            historical_column_keys.setdefault(table_key, column_id)
         for option_id, binding in options.items():
             option_bindings.setdefault(option_id, binding)
-    return field_bindings, historical_keys, option_bindings
+    return identity_bindings, historical_keys, historical_column_keys, option_bindings
 
 
 def validate_identity_history(component_id, definition):
-    historical_fields, historical_keys, historical_options = _all_published_bindings(component_id)
-    current_fields, current_options = _field_bindings(definition)
+    (
+        historical_identities,
+        historical_keys,
+        historical_column_keys,
+        historical_options,
+    ) = _all_published_bindings(component_id)
+    current_identities, current_options, current_column_keys = _field_bindings(definition)
     errors = {}
-    for field_id, old_binding in historical_fields.items():
-        if field_id in current_fields and current_fields[field_id] != old_binding:
-            errors[field_id] = (
-                "A published field's data key and type are immutable. "
-                "Add a new field instead."
+    for item_id, old_binding in historical_identities.items():
+        if item_id in current_identities and current_identities[item_id] != old_binding:
+            errors[item_id] = (
+                "A published field, row or column's data key and type are immutable. "
+                "Add a new one instead."
             )
-    for field_id, (key, _field_type) in current_fields.items():
+    for item_id, (key, item_type) in current_identities.items():
+        if item_type.startswith("column:"):
+            continue
         old_id = historical_keys.get(key) if key else None
-        if old_id is not None and old_id != field_id:
-            errors[field_id] = "A data key used by a published field cannot be assigned to another identity."
+        if old_id is not None and old_id != item_id:
+            errors[item_id] = "A data key used by a published field or row cannot be assigned to another identity."
+    for table_key, column_id in current_column_keys.items():
+        old_id = historical_column_keys.get(table_key)
+        if old_id is not None and old_id != column_id:
+            errors[column_id] = "A column key used in this published table cannot be assigned to another column."
     for option_id, old_binding in historical_options.items():
         if option_id in current_options and current_options[option_id] != old_binding:
             errors[option_id] = (
-                "A published option's field and stored value are immutable. "
+                "A published option's owner and stored value are immutable. "
                 "Add a new option instead."
             )
     if errors:
         raise CoverageBuilderRewriteError(
-            "Published field and option identities cannot be reassigned.",
+            "Published field, row, column and option identities cannot be reassigned.",
             409,
             details=errors,
         )

@@ -3,9 +3,16 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Checkbox from "primevue/checkbox";
-import type { Answers, CoverageDefinition } from "../services/coverageBuilderApi";
+import type { Answers, CoverageDefinition, SourceContext } from "../services/coverageBuilderApi";
 import { isAnswers } from "../services/definition";
-const props = defineProps<{ definition: CoverageDefinition; modelValue: Answers }>();
+const props = withDefaults(
+  defineProps<{
+    definition: CoverageDefinition;
+    modelValue: Answers;
+    context?: SourceContext | null;
+  }>(),
+  { context: null },
+);
 const emit = defineEmits<{ "update:modelValue": [Answers] }>();
 const router = useRouter();
 const frame = ref<HTMLIFrameElement>();
@@ -26,6 +33,7 @@ function send() {
         type: "coverage-builder-rewrite:render",
         definition: JSON.parse(JSON.stringify(props.definition)),
         answers: JSON.parse(JSON.stringify(props.modelValue)),
+        context: props.context ? JSON.parse(JSON.stringify(props.context)) : null,
       },
       location.origin,
     );
@@ -44,7 +52,7 @@ function receive(event: MessageEvent) {
     emit("update:modelValue", event.data.answers);
   }
 }
-watch(() => [props.definition, props.modelValue], send, { deep: true });
+watch(() => [props.definition, props.modelValue, props.context], send, { deep: true });
 onMounted(() => {
   window.addEventListener("message", receive);
   observer = new ResizeObserver((entries) => {

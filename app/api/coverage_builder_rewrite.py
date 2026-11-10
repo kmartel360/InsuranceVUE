@@ -14,6 +14,7 @@ from app.api.coverage_builder_rewrite_schemas import (
     RewriteSaveSchema,
 )
 from app.services import coverage_builder_rewrite as service
+from app.services import coverage_builder_rewrite_source as source_service
 from app.utils.audit import get_operator
 from .utils import register_error_handlers, require_admin
 
@@ -24,6 +25,13 @@ bp = Blueprint(
     url_prefix="/coverage-builder-rewrite/components",
 )
 register_error_handlers(bp)
+# Locked-field values for the designer's test account; read-only.
+source_bp = Blueprint(
+    "coverage_builder_rewrite_source",
+    __name__,
+    url_prefix="/coverage-builder-rewrite/source-context",
+)
+register_error_handlers(source_bp)
 logger = logging.getLogger(__name__)
 _create_schema = RewriteDraftSchema()
 _save_schema = RewriteSaveSchema()
@@ -175,3 +183,14 @@ def get_published_version(component_id, number):
     if version is None:
         return _failure("Published component version not found.", 404, label="Not found")
     return jsonify({"success": True, "data": service.serialize_snapshot(version)})
+
+
+@source_bp.route("/<customer_code>", methods=["GET"])
+def get_source_context(customer_code):
+    error = _admin_error()
+    if error:
+        return error
+    context = source_service.build_source_context(customer_code)
+    if context is None:
+        return _failure("Account not found.", 404, label="Not found")
+    return jsonify({"success": True, "data": context})

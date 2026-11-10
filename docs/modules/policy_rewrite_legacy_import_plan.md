@@ -349,12 +349,26 @@ Restored-copy rehearsal (2026-11-10):
   0 differences; a second commit imported nothing and left row counts and content
   hashes unchanged in eight tracked tables. Recheck normal Flask startup and the
   normal CLI after that unrelated issue is resolved.
+- A subsequent full-app recheck succeeded: the normal CLI drift report checked 660
+  terms with 0 differences, and a fresh restore of the 12:46 backup produced 380
+  ready, 0 blocked and 11 skipped through the normal CLI. All 18 focused importer
+  tests passed. The historical named-insured link fix is included in local commit
+  `54570225`, alongside the coverage-builder module and migration; deployment to
+  Remote_dev_18 has not been verified.
+- A release rehearsal of commit `54570225` restored the same backup to
+  `policy_rehearsal_release_20261110_1323` and upgraded it to
+  `coverage_builder_rewrite_001`. The normal CLI dry run found 380 ready, 0
+  blocked and 11 skipped; the commit imported 380 chains and 660 terms. All 872
+  source financial transactions mapped exactly once, the normal drift report found
+  0 differences, and a repeat commit imported nothing. The focused importer and
+  coverage-builder backend suites passed all 28 tests.
 
 Remaining:
-1. Recheck normal Flask startup and the import CLI after the coverage-builder
-   startup issue is resolved.
-2. Review FR-08's older rounding path and verify the rewrite's existing branch-residual
+1. Back up the target and deploy the tested backend revision and necessary migrations,
+   noting that the tested commit also includes the coverage-builder feature. Verify
+   the target migration and global rewrite switch.
+2. Keep target writes stopped and run a target dry run. Review the result before
+   `--commit`, then run `--drift-report`; each chain commits separately.
+3. Spot-check imported policies in the UI.
+4. Review FR-08's older rounding path and verify the rewrite's existing branch-residual
    rule with regression tests.
-3. Spot-check imported policies in the UI on the latest rehearsal copy.
-4. Schedule the live import: back up, keep the app idle, dry run, `--commit`, then
-   `--drift-report`.

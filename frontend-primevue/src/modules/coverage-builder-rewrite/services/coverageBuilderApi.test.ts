@@ -27,3 +27,25 @@ it("uses rewrite-only endpoints and explicit version tokens", async () => {
     version: 5,
   });
 });
+it("normalizes drafts saved before group tones and coverage tables existed", async () => {
+  const legacy = {
+    id: 3,
+    name: "Old",
+    description: "",
+    definition: {
+      schema_version: 1,
+      layout: "compact",
+      sections: [{ id: "s", title: "", columns: 1, groups: [{ id: "g", title: "", column: 1 }] }],
+    },
+  };
+  vi.spyOn(api, "get").mockResolvedValue({ data: { success: true, data: legacy } });
+  const component = await coverageBuilderApi.get(3);
+  expect(component.definition.sections[0]!.groups[0]).toEqual({
+    id: "g",
+    title: "",
+    column: 1,
+    tone: "neutral",
+    kind: "fields",
+    fields: [],
+  });
+});

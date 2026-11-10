@@ -6,32 +6,67 @@ import { useConfirm } from "primevue/useconfirm";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Select from "primevue/select";
-import InputNumber from "primevue/inputnumber";
 import Checkbox from "primevue/checkbox";
 import Dialog from "primevue/dialog";
 import Message from "primevue/message";
 import Tag from "primevue/tag";
 import Skeleton from "primevue/skeleton";
+import AutoComplete from "primevue/autocomplete";
+import { accountsApi, type AccountSearchResult } from "@/services/accountsApi";
 import CoverageRewriteRenderer from "../components/CoverageRewriteRenderer.vue";
 import CoverageRewritePreview from "../components/CoverageRewritePreview.vue";
+import CoverageRewriteOptionsEditor from "../components/CoverageRewriteOptionsEditor.vue";
+import CoverageRewriteRuleEditor from "../components/CoverageRewriteRuleEditor.vue";
 import {
   coverageBuilderApi,
   builderError,
   type Answers,
   type CoverageField,
   type CoverageGroup,
+  type CoverageOption,
   type CoverageSection,
+  type CoverageTable,
+  type GroupKind,
   type PublishedComponent,
   type RewriteComponent,
+  type SourceContext,
+  type SourceEntity,
+  type TableColumn,
+  type TableRow,
+  type VisibilityRule,
 } from "../services/coverageBuilderApi";
 import {
+  MAX_TABLE_COLUMNS,
+  MAX_TABLE_ROWS,
+  addressKey,
+  addressParts,
+  addressTypes,
   blankDraft,
-  newSection,
-  newGroup,
-  newField,
-  fieldsOf,
+  cellKey,
+  columnTypes,
   fieldTypes,
+  fieldsOf,
+  groupTones,
+  identityIds,
+  isChoiceType,
+  isLockableType,
+  isLocked,
+  memberDefaults,
   move,
+  newColumn,
+  newField,
+  newGroup,
+  newRow,
+  newSection,
+  newTable,
+  provinces,
+  radioLayouts,
+  rowsOf,
+  sourceAttribute,
+  sourceAttributes,
+  sourceCaption,
+  sourceEntities,
+  withoutMemberChoices,
 } from "../services/definition";
 
 const route = useRoute();
@@ -52,42 +87,91 @@ const historyVisible = ref(false);
 const historyVersion = ref<PublishedComponent | null>(null);
 const historyLoading = ref(false);
 const historyError = ref("");
-const publishedFields = ref(new Set<string>());
+const publishedIds = ref(new Set<string>());
 const publishedOptions = ref(new Set<string>());
 const fields = computed(() => fieldsOf(draft.value.definition));
+const groups = computed(() => draft.value.definition.sections.flatMap((section) => section.groups));
 const selectedField = computed(() => fields.value.find((field) => field.id === selectedId.value));
-const selectedGroup = computed(() =>
-  draft.value.definition.sections
-    .flatMap((section) => section.groups)
-    .find((group) => group.id === selectedId.value),
+const fieldPublished = computed(
+  () => !!selectedField.value && publishedIds.value.has(selectedField.value.id),
 );
+/** Published fields keep their type, except that choice fields may swap between Select and Radio. */
+const fieldTypeChoices = computed(() =>
+  fieldPublished.value && isChoiceType(selectedField.value!.type)
+    ? fieldTypes.filter((type) => isChoiceType(type.value))
+    : fieldTypes,
+);
+const fieldTypeLocked = computed(
+  () => fieldPublished.value && !isChoiceType(selectedField.value!.type),
+);
+const selectedGroup = computed(() => groups.value.find((group) => group.id === selectedId.value));
 const selectedSection = computed(() =>
   draft.value.definition.sections.find((section) => section.id === selectedId.value),
 );
 const fieldGroup = computed(() =>
-  draft.value.definition.sections
-    .flatMap((section) => section.groups)
-    .find((group) => group.fields.some((field) => field.id === selectedId.value)),
+  groups.value.find((group) => group.fields.some((field) => field.id === selectedId.value)),
+);
+const selectedTable = computed(
+  () =>
+    groups.value.find(
+      (group) =>
+        group.kind === "table" &&
+        !!group.table &&
+        [...group.table.rows, ...group.table.columns].some((item) => item.id === selectedId.value),
+    )?.table,
+);
+const selectedRow = computed(() =>
+  selectedTable.value?.rows.find((row) => row.id === selectedId.value),
+);
+const selectedColumn = computed(() =>
+  selectedTable.value?.columns.find((column) => column.id === selectedId.value),
 );
 const groupSection = computed(() =>
   draft.value.definition.sections.find((section) =>
     section.groups.some((group) => group.id === selectedId.value),
   ),
 );
-const controller = computed(() =>
-  fields.value.find((field) => field.id === selectedField.value?.show_when?.field_id),
-);
-const ruleFields = computed(() =>
+const ruleFields = computed(() => fields.value.filter((field) => field.id !== selectedId.value));
+const pickerFields = computed(() =>
   fields.value
-    .filter((field) => field.id !== selectedId.value)
-    .map((field) => ({ label: field.label || field.key || "Untitled field", value: field.id })),
+    .filter((field) => field.type === "member")
+    .map((field) => ({
+      label: field.label.trim() || field.key || "Member picker",
+      value: field.id,
+    })),
 );
+/** Only entities that offer an attribute of the selected field's type can lock it. */
+const sourceEntityChoices = computed(() => {
+  const type = selectedField.value?.type;
+  return sourceEntities.filter((entity) =>
+    sourceAttributes[entity.value].some((attribute) => attribute.type === type),
+  );
+});
+const sourceAttributeChoices = computed(() => {
+  const field = selectedField.value;
+  return field?.source
+    ? sourceAttributes[field.source.entity].filter((attribute) => attribute.type === field.type)
+    : [];
+});
+const selectedLocked = computed(() => !!selectedField.value && isLocked(selectedField.value));
+const usesAccountData = computed(() =>
+  fields.value.some((field) => field.type === "member" || !!field.source),
+);
+const pickerInUse = "A locked field reads from this member picker. Change its data source first.";
+const testAccount = ref<AccountSearchResult | string | null>(null);
+const accountSuggestions = ref<AccountSearchResult[]>([]);
+const testContext = ref<SourceContext | null>(null);
+const contextLoading = ref(false);
+const contextError = ref("");
+let contextRequest = 0;
 const allGroups = computed(() =>
   draft.value.definition.sections.flatMap((section, index) =>
-    section.groups.map((group) => ({
-      label: `${section.title || `Section ${index + 1}`} / ${group.title || "Group"}`,
-      value: group.id,
-    })),
+    section.groups
+      .filter((group) => group.kind !== "table")
+      .map((group) => ({
+        label: `${section.title || `Section ${index + 1}`} / ${group.title || "Group"}`,
+        value: group.id,
+      })),
   ),
 );
 const json = () => JSON.parse(JSON.stringify(draft.value));
@@ -108,16 +192,9 @@ async function load() {
       description: component.description,
       definition: component.definition,
     };
-    publishedFields.value = new Set(
-      published ? fieldsOf(published.definition).map((field) => field.id) : [],
-    );
-    publishedOptions.value = new Set(
-      published
-        ? fieldsOf(published.definition).flatMap((field) =>
-            field.options.map((option) => option.id),
-          )
-        : [],
-    );
+    const frozen = published ? identityIds(published.definition) : null;
+    publishedIds.value = frozen?.identities ?? new Set();
+    publishedOptions.value = frozen?.options ?? new Set();
     baseline.value = JSON.stringify(draft.value);
   } catch (cause) {
     error.value = builderError(cause);
@@ -161,10 +238,9 @@ function publish() {
       error.value = "";
       try {
         record.value = await coverageBuilderApi.publish(record.value.id, record.value.version);
-        publishedFields.value = new Set(fields.value.map((field) => field.id));
-        publishedOptions.value = new Set(
-          fields.value.flatMap((field) => field.options.map((option) => option.id)),
-        );
+        const frozen = identityIds(draft.value.definition);
+        publishedIds.value = frozen.identities;
+        publishedOptions.value = frozen.options;
         toast.add({
           severity: "success",
           summary: `Version ${record.value.published_version} published`,
@@ -183,10 +259,68 @@ function addSection() {
   draft.value.definition.sections.push(section);
   selectedId.value = section.id;
 }
-function addGroup(section: CoverageSection) {
-  const group = newGroup();
+function addGroup(section: CoverageSection, kind: GroupKind = "fields") {
+  const group = newGroup(kind);
   section.groups.push(group);
-  selectedId.value = group.id;
+  if (group.table) addRow(group.table);
+  else selectedId.value = group.id;
+}
+function addColumn(table: CoverageTable) {
+  if (table.columns.length >= MAX_TABLE_COLUMNS) return;
+  const column = newColumn();
+  table.columns.push(column);
+  selectedId.value = column.id;
+}
+function addRow(table: CoverageTable) {
+  if (table.rows.length >= MAX_TABLE_ROWS) return;
+  const row = newRow();
+  table.rows.push(row);
+  selectedId.value = row.id;
+}
+const groupEmpty = (group: CoverageGroup) => !group.fields.length && !group.table?.rows.length;
+function changeKind(group: CoverageGroup, kind: GroupKind) {
+  if (group.kind === kind || !groupEmpty(group)) return;
+  group.kind = kind;
+  if (kind === "table") group.table = newTable();
+  else delete group.table;
+}
+function changeColumnType(table: CoverageTable, column: TableColumn, type: TableColumn["type"]) {
+  column.type = type;
+  column.options = [];
+  const cleared: Answers = {};
+  for (const row of table.rows) {
+    row.option_overrides = row.option_overrides.filter((item) => item.column_id !== column.id);
+    cleared[cellKey(row.id, column.id)] = null;
+  }
+  answers.value = { ...answers.value, ...cleared };
+}
+const overrideFor = (row: TableRow, column: TableColumn) =>
+  row.option_overrides.find((item) => item.column_id === column.id);
+function setNotApplicable(row: TableRow, column: TableColumn, on: boolean) {
+  row.na_column_ids = on
+    ? [...row.na_column_ids, column.id]
+    : row.na_column_ids.filter((id) => id !== column.id);
+  if (on)
+    row.option_overrides = row.option_overrides.filter((item) => item.column_id !== column.id);
+}
+function setCustomOptions(row: TableRow, column: TableColumn, on: boolean) {
+  row.option_overrides = on
+    ? [
+        ...row.option_overrides,
+        {
+          column_id: column.id,
+          options: column.options.map((option) => ({ ...option, id: crypto.randomUUID() })),
+        },
+      ]
+    : row.option_overrides.filter((item) => item.column_id !== column.id);
+}
+function setOverrideOptions(row: TableRow, column: TableColumn, options: CoverageOption[]) {
+  const override = overrideFor(row, column);
+  if (override) override.options = options;
+}
+function setRule(target: { show_when?: VisibilityRule }, rule: VisibilityRule | null) {
+  if (rule) target.show_when = rule;
+  else delete target.show_when;
 }
 function addField(group: CoverageGroup) {
   const field = newField();
@@ -201,9 +335,89 @@ function changeColumns(section: CoverageSection, columns: 1 | 2) {
     });
 }
 function changeType(field: CoverageField, type: CoverageField["type"]) {
+  const previous = field.type;
+  if (
+    previous === "member" &&
+    type !== "member" &&
+    fields.value.some((item) => item.source?.picker_field_id === field.id)
+  ) {
+    error.value = pickerInUse;
+    return;
+  }
+  const sameValues = isChoiceType(previous) && isChoiceType(type);
   field.type = type;
+  if (field.source && sourceAttribute(field.source)?.type !== type) field.source = null;
+  if (sameValues) return;
   field.options = [];
-  answers.value = { ...answers.value, [field.id]: null };
+  // Untouched answers let defaults (primary insured, default province) apply to the new type.
+  const next = { ...answers.value };
+  delete next[field.id];
+  if (previous === "address")
+    for (const part of addressParts) delete next[addressKey(field.id, part)];
+  answers.value = next;
+}
+/** Picks the member picker a new member source reads: one in the same group, else the first. */
+function defaultPicker() {
+  const local = fieldGroup.value?.fields.find((item) => item.type === "member");
+  return local?.id ?? pickerFields.value[0]?.value ?? null;
+}
+function setSourceEntity(field: CoverageField, entity: SourceEntity | null) {
+  const attribute = entity
+    ? sourceAttributes[entity].find((item) => item.type === field.type)
+    : undefined;
+  field.source =
+    entity && attribute
+      ? {
+          entity,
+          attribute: attribute.value,
+          picker_field_id: entity === "member" ? defaultPicker() : null,
+          address_type: entity === "member" && attribute.type === "address" ? "primary" : null,
+        }
+      : null;
+}
+function setSourceAttribute(field: CoverageField, attribute: string) {
+  if (!field.source) return;
+  const memberAddress = field.source.entity === "member" && attribute === "address";
+  field.source = {
+    ...field.source,
+    attribute,
+    address_type: memberAddress ? (field.source.address_type ?? "primary") : null,
+  };
+}
+const accountLabel = (account: AccountSearchResult) => `${account.name} · ${account.customer_code}`;
+async function searchAccounts(event: { query: string }) {
+  try {
+    accountSuggestions.value = await accountsApi.search(event.query.trim(), 8);
+  } catch {
+    accountSuggestions.value = [];
+  }
+}
+async function chooseAccount(account: AccountSearchResult) {
+  const request = ++contextRequest;
+  contextLoading.value = true;
+  contextError.value = "";
+  try {
+    const context = await coverageBuilderApi.sourceContext(account.customer_code);
+    if (request !== contextRequest) return;
+    testContext.value = context;
+    answers.value = withoutMemberChoices(draft.value.definition, answers.value);
+  } catch (cause) {
+    if (request !== contextRequest) return;
+    testContext.value = null;
+    contextError.value = builderError(cause);
+  } finally {
+    if (request === contextRequest) contextLoading.value = false;
+  }
+}
+function clearAccount() {
+  contextRequest++;
+  testAccount.value = null;
+  accountSuggestions.value = [];
+  contextLoading.value = false;
+  contextError.value = "";
+  if (!testContext.value) return;
+  testContext.value = null;
+  answers.value = withoutMemberChoices(draft.value.definition, answers.value);
 }
 function moveField(groupId: string) {
   const group = draft.value.definition.sections
@@ -213,9 +427,6 @@ function moveField(groupId: string) {
   if (!group || !field || !fieldGroup.value || group === fieldGroup.value) return;
   fieldGroup.value.fields.splice(fieldGroup.value.fields.indexOf(field), 1);
   group.fields.push(field);
-}
-function addOption(field: CoverageField) {
-  field.options.push({ id: crypto.randomUUID(), label: "", value: "" });
 }
 function moveGroup(sectionId: string) {
   const section = draft.value.definition.sections.find((item) => item.id === sectionId);
@@ -241,21 +452,37 @@ function reload() {
 function removeSelected() {
   const field = selectedField.value,
     group = selectedGroup.value,
-    section = selectedSection.value;
-  const removing = new Set(
-    field
-      ? [field.id]
-      : group
-        ? group.fields.map((item) => item.id)
-        : section?.groups.flatMap((item) => item.fields.map((f) => f.id)),
-  );
+    section = selectedSection.value,
+    table = selectedTable.value,
+    row = selectedRow.value,
+    column = selectedColumn.value;
+  const removedGroups = group ? [group] : (section?.groups ?? []);
+  const removing = new Set([
+    ...(field ? [field.id] : []),
+    ...(row ? [row.id] : []),
+    ...removedGroups.flatMap((item) => [
+      ...item.fields.map((child) => child.id),
+      ...(item.table?.rows.map((child) => child.id) ?? []),
+    ]),
+  ]);
   if (
-    fields.value.some(
+    [...fields.value, ...rowsOf(draft.value.definition)].some(
       (item) => !removing.has(item.id) && item.show_when && removing.has(item.show_when.field_id),
     )
   ) {
     error.value =
-      "Another field depends on this selection. Remove or change its visibility rule first.";
+      "Another field or row depends on this selection. Remove or change its visibility rule first.";
+    return;
+  }
+  if (
+    fields.value.some(
+      (item) =>
+        !removing.has(item.id) &&
+        !!item.source?.picker_field_id &&
+        removing.has(item.source.picker_field_id),
+    )
+  ) {
+    error.value = pickerInUse;
     return;
   }
   confirm.require({
@@ -270,26 +497,19 @@ function removeSelected() {
         groupSection.value.groups.splice(groupSection.value.groups.indexOf(group), 1);
       if (section)
         draft.value.definition.sections.splice(draft.value.definition.sections.indexOf(section), 1);
+      if (row && table) table.rows.splice(table.rows.indexOf(row), 1);
+      if (column && table) {
+        table.columns.splice(table.columns.indexOf(column), 1);
+        for (const item of table.rows) {
+          item.na_column_ids = item.na_column_ids.filter((id) => id !== column.id);
+          item.option_overrides = item.option_overrides.filter(
+            (override) => override.column_id !== column.id,
+          );
+        }
+      }
       selectedId.value = "";
     },
   });
-}
-function setController(field: CoverageField, id: string | null) {
-  if (!id) {
-    delete field.show_when;
-    return;
-  }
-  const source = fields.value.find((item) => item.id === id);
-  field.show_when = {
-    field_id: id,
-    operator: "equals",
-    value:
-      source?.type === "checkbox"
-        ? true
-        : ["number", "currency"].includes(source?.type ?? "")
-          ? 0
-          : "",
-  };
 }
 async function openVersion(number: number) {
   if (!record.value) return;
@@ -336,7 +556,8 @@ onActivated(() => {
     baseline.value = JSON.stringify(draft.value);
     selectedId.value = "";
     answers.value = {};
-    publishedFields.value = new Set();
+    clearAccount();
+    publishedIds.value = new Set();
     publishedOptions.value = new Set();
   }
 });
@@ -451,32 +672,89 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                 >
                   {{ group.title || "Untitled group" }}
                   <span class="text-xs text-surface-500">· {{ group.column }}</span>
+                  <template v-if="group.kind === 'table'"
+                    ><i class="pi pi-table text-xs text-surface-400 ml-1" aria-hidden="true" /><span
+                      class="sr-only"
+                      >, coverage table</span
+                    ></template
+                  >
                 </button>
-                <button
-                  v-for="field in group.fields"
-                  :key="field.id"
-                  type="button"
-                  class="outline-item pl-5!"
-                  :class="{ 'outline-item--selected': selectedId === field.id }"
-                  @click="selectedId = field.id"
-                >
-                  {{ field.label || "Untitled field" }}
-                </button>
+                <template v-if="group.kind === 'table' && group.table">
+                  <p class="outline-caption">Columns</p>
+                  <button
+                    v-for="column in group.table.columns"
+                    :key="column.id"
+                    type="button"
+                    class="outline-item pl-5!"
+                    :class="{ 'outline-item--selected': selectedId === column.id }"
+                    @click="selectedId = column.id"
+                  >
+                    {{ column.label || "Untitled column" }}
+                  </button>
+                  <Button
+                    label="Column"
+                    icon="pi pi-plus"
+                    text
+                    size="small"
+                    :disabled="group.table.columns.length >= MAX_TABLE_COLUMNS"
+                    @click="addColumn(group.table)"
+                  />
+                  <p class="outline-caption">Rows</p>
+                  <button
+                    v-for="row in group.table.rows"
+                    :key="row.id"
+                    type="button"
+                    class="outline-item pl-5!"
+                    :class="{ 'outline-item--selected': selectedId === row.id }"
+                    @click="selectedId = row.id"
+                  >
+                    {{ row.label || "Untitled row" }}
+                  </button>
+                  <Button
+                    label="Row"
+                    icon="pi pi-plus"
+                    text
+                    size="small"
+                    :disabled="group.table.rows.length >= MAX_TABLE_ROWS"
+                    @click="addRow(group.table)"
+                  />
+                </template>
+                <template v-else>
+                  <button
+                    v-for="field in group.fields"
+                    :key="field.id"
+                    type="button"
+                    class="outline-item pl-5!"
+                    :class="{ 'outline-item--selected': selectedId === field.id }"
+                    @click="selectedId = field.id"
+                  >
+                    {{ field.label || "Untitled field" }}
+                  </button>
+                  <Button
+                    label="Field"
+                    icon="pi pi-plus"
+                    text
+                    size="small"
+                    @click="addField(group)"
+                  />
+                </template>
+              </div>
+              <div class="flex flex-wrap">
                 <Button
-                  label="Field"
+                  label="Group"
                   icon="pi pi-plus"
                   text
                   size="small"
-                  @click="addField(group)"
+                  @click="addGroup(section)"
+                />
+                <Button
+                  label="Table"
+                  icon="pi pi-table"
+                  text
+                  size="small"
+                  @click="addGroup(section, 'table')"
                 />
               </div>
-              <Button
-                label="Group"
-                icon="pi pi-plus"
-                text
-                size="small"
-                @click="addGroup(section)"
-              />
             </div>
           </aside>
           <main class="builder-pane min-w-0" aria-label="Form canvas">
@@ -506,7 +784,74 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               :selected-id="selectedId"
               @select="selectedId = $event"
             />
-            <CoverageRewritePreview v-else :definition="draft.definition" v-model="answers" />
+            <template v-else>
+              <div
+                v-if="usesAccountData"
+                class="test-account"
+                role="group"
+                aria-labelledby="test-account-label"
+              >
+                <label id="test-account-label" for="test-account" class="builder-label"
+                  >Test account</label
+                >
+                <div class="flex flex-wrap items-center gap-2">
+                  <AutoComplete
+                    v-model="testAccount"
+                    input-id="test-account"
+                    :suggestions="accountSuggestions"
+                    :option-label="accountLabel"
+                    :min-length="2"
+                    :delay="250"
+                    placeholder="Search accounts by name or code"
+                    class="test-account-search"
+                    input-class="w-full"
+                    @complete="searchAccounts"
+                    @option-select="chooseAccount($event.value)"
+                    @clear="clearAccount"
+                  >
+                    <template #option="{ option }">
+                      <span class="flex flex-col min-w-0">
+                        <span class="text-sm font-semibold text-surface-900 truncate">{{
+                          option.name
+                        }}</span>
+                        <span class="text-xs text-surface-500 truncate">{{
+                          [option.customer_code, option.city, option.province]
+                            .filter(Boolean)
+                            .join(" · ")
+                        }}</span>
+                      </span>
+                    </template>
+                  </AutoComplete>
+                  <Button
+                    v-if="testContext || contextLoading"
+                    label="Clear"
+                    icon="pi pi-times"
+                    size="small"
+                    severity="secondary"
+                    text
+                    @click="clearAccount"
+                  />
+                </div>
+                <p class="text-sm text-surface-500 m-0 mt-1" aria-live="polite">
+                  <template v-if="contextLoading">Loading account data…</template>
+                  <template v-else-if="testContext"
+                    >Locked fields and member pickers use
+                    {{ testContext.account.name || testContext.account.customer_code }}.</template
+                  >
+                  <template v-else
+                    >Load an account to fill locked fields and member pickers.</template
+                  >
+                </p>
+                <Message v-if="contextError" severity="error" size="small" class="mt-2">{{
+                  contextError
+                }}</Message>
+              </div>
+              <CoverageRewritePreview
+                v-model="answers"
+                :definition="draft.definition"
+                :context="testContext"
+              />
+            </template>
           </main>
           <aside class="builder-pane properties" aria-label="Selection properties">
             <h3 class="text-sm font-semibold text-surface-900 m-0 mb-3">Properties</h3>
@@ -583,6 +928,80 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                 :options="groupSection.columns === 2 ? [1, 2] : [1]"
                 class="w-full"
               />
+              <label for="group-tone" class="builder-label mt-3">Color</label
+              ><Select
+                input-id="group-tone"
+                v-model="selectedGroup.tone"
+                :options="groupTones"
+                option-label="label"
+                option-value="value"
+                class="w-full"
+              >
+                <template #value="{ value }">
+                  <span class="flex items-center gap-2"
+                    ><span
+                      class="tone-swatch"
+                      :class="`tone-swatch--${value}`"
+                      aria-hidden="true"
+                    />{{ groupTones.find((tone) => tone.value === value)?.label }}</span
+                  >
+                </template>
+                <template #option="{ option }">
+                  <span class="flex items-center gap-2"
+                    ><span
+                      class="tone-swatch"
+                      :class="`tone-swatch--${option.value}`"
+                      aria-hidden="true"
+                    />{{ option.label }}</span
+                  >
+                </template>
+              </Select>
+              <label for="group-kind" class="builder-label mt-3">Contents</label
+              ><Select
+                input-id="group-kind"
+                :model-value="selectedGroup.kind"
+                :options="[
+                  { label: 'Fields', value: 'fields' },
+                  { label: 'Coverage table', value: 'table' },
+                ]"
+                option-label="label"
+                option-value="value"
+                class="w-full"
+                :disabled="!groupEmpty(selectedGroup)"
+                @update:model-value="changeKind(selectedGroup, $event)"
+              />
+              <p v-if="!groupEmpty(selectedGroup)" class="text-sm text-surface-500">
+                Remove its {{ selectedGroup.kind === "table" ? "rows" : "fields" }} to change what
+                this group contains.
+              </p>
+              <template v-if="selectedGroup.kind === 'table' && selectedGroup.table">
+                <label for="table-row-header" class="builder-label mt-3">Row heading</label
+                ><InputText
+                  id="table-row-header"
+                  v-model="selectedGroup.table.row_header"
+                  class="w-full"
+                  maxlength="100"
+                />
+                <div class="flex items-center gap-2 mt-3">
+                  <Checkbox
+                    v-model="selectedGroup.table.included_column"
+                    input-id="table-included"
+                    binary
+                  /><label for="table-included" class="text-sm text-surface-700"
+                    >Include/decline checkbox per row</label
+                  >
+                </div>
+                <template v-if="selectedGroup.table.included_column">
+                  <label for="table-included-label" class="builder-label mt-3"
+                    >Checkbox heading</label
+                  ><InputText
+                    id="table-included-label"
+                    v-model="selectedGroup.table.included_label"
+                    class="w-full"
+                    maxlength="100"
+                  />
+                </template>
+              </template>
               <div class="flex gap-2 mt-3">
                 <Button
                   label="Up"
@@ -611,7 +1030,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               ><InputText
                 id="field-key"
                 v-model="selectedField.key"
-                :disabled="publishedFields.has(selectedField.id)"
+                :disabled="publishedIds.has(selectedField.id)"
                 class="w-full"
                 placeholder="building_value"
               />
@@ -619,15 +1038,19 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               ><Select
                 input-id="field-type"
                 :model-value="selectedField.type"
-                :options="fieldTypes"
+                :options="fieldTypeChoices"
                 option-label="label"
                 option-value="value"
                 class="w-full"
-                :disabled="publishedFields.has(selectedField.id)"
+                :disabled="fieldTypeLocked"
                 @update:model-value="changeType(selectedField, $event)"
               />
-              <p v-if="publishedFields.has(selectedField.id)" class="text-sm text-surface-500">
+              <p v-if="fieldTypeLocked" class="text-sm text-surface-500">
                 Published field identity and type are locked.
+              </p>
+              <p v-else-if="fieldPublished" class="text-sm text-surface-500">
+                Published data key is locked. Select and Radio buttons store the same values, so
+                this field can switch between them.
               </p>
               <div class="flex items-center gap-2 mt-3">
                 <Checkbox v-model="selectedField.required" input-id="field-required" binary /><label
@@ -645,43 +1068,120 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                   class="w-full"
                 />
               </template>
-              <template v-if="selectedField.type === 'select'">
-                <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-2">Options</h4>
-                <div
-                  v-for="(option, oi) in selectedField.options"
-                  :key="option.id"
-                  class="space-y-1 mb-3"
-                >
-                  <InputText
-                    v-model="option.label"
-                    :aria-label="`Option ${oi + 1} label`"
-                    placeholder="Label"
-                    class="w-full"
-                    size="small"
-                  />
-                  <div class="flex gap-1">
-                    <InputText
-                      v-model="option.value"
-                      :disabled="publishedOptions.has(option.id)"
-                      :aria-label="`Option ${oi + 1} value`"
-                      placeholder="Stored value"
-                      class="w-full min-w-0"
-                      size="small"
-                    /><Button
-                      icon="pi pi-times"
-                      :aria-label="`Remove option ${oi + 1}`"
-                      text
-                      severity="danger"
-                      @click="selectedField.options.splice(oi, 1)"
-                    />
-                  </div>
+              <template v-if="selectedField.type === 'radio'">
+                <label for="field-radio-layout" class="builder-label mt-3">Option layout</label
+                ><Select
+                  input-id="field-radio-layout"
+                  v-model="selectedField.radio_layout"
+                  :options="radioLayouts"
+                  option-label="label"
+                  option-value="value"
+                  class="w-full"
+                />
+              </template>
+              <template v-if="selectedField.type === 'member'">
+                <label for="field-member-default" class="builder-label mt-3">Start with</label
+                ><Select
+                  input-id="field-member-default"
+                  v-model="selectedField.member_default"
+                  :options="memberDefaults"
+                  option-label="label"
+                  option-value="value"
+                  class="w-full"
+                />
+              </template>
+              <template v-if="selectedField.type === 'address' && !selectedLocked">
+                <div class="flex items-center gap-2 mt-3">
+                  <Checkbox
+                    v-model="selectedField.address_line2"
+                    input-id="field-address-line2"
+                    binary
+                  /><label for="field-address-line2" class="text-sm text-surface-700"
+                    >Include address line 2</label
+                  >
                 </div>
-                <Button
-                  label="Add option"
-                  icon="pi pi-plus"
-                  text
-                  size="small"
-                  @click="addOption(selectedField)"
+                <label for="field-default-province" class="builder-label mt-3"
+                  >Default province</label
+                ><Select
+                  input-id="field-default-province"
+                  v-model="selectedField.default_province"
+                  :options="provinces"
+                  option-label="label"
+                  option-value="value"
+                  placeholder="None"
+                  show-clear
+                  class="w-full"
+                />
+              </template>
+              <template v-if="isLockableType(selectedField.type)">
+                <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-2">Data source</h4>
+                <label for="field-source" class="builder-label">Fill from</label
+                ><Select
+                  input-id="field-source"
+                  :model-value="selectedField.source?.entity ?? null"
+                  :options="sourceEntityChoices"
+                  option-label="label"
+                  option-value="value"
+                  placeholder="Nothing (staff enter it)"
+                  show-clear
+                  class="w-full"
+                  @update:model-value="setSourceEntity(selectedField, $event ?? null)"
+                />
+                <template v-if="selectedField.source">
+                  <label for="field-source-attribute" class="builder-label mt-3">Value</label
+                  ><Select
+                    input-id="field-source-attribute"
+                    :model-value="selectedField.source.attribute"
+                    :options="sourceAttributeChoices"
+                    option-label="label"
+                    option-value="value"
+                    class="w-full"
+                    @update:model-value="setSourceAttribute(selectedField, $event)"
+                  />
+                  <template v-if="selectedField.source.entity === 'member'">
+                    <label for="field-source-picker" class="builder-label mt-3">Member picker</label
+                    ><Select
+                      v-if="pickerFields.length"
+                      input-id="field-source-picker"
+                      v-model="selectedField.source.picker_field_id"
+                      :options="pickerFields"
+                      option-label="label"
+                      option-value="value"
+                      placeholder="Choose a member picker"
+                      class="w-full"
+                    />
+                    <p v-else class="text-sm text-surface-500 m-0">
+                      Add a Member picker field first.
+                    </p>
+                    <template v-if="selectedField.source.attribute === 'address'">
+                      <label for="field-source-address" class="builder-label mt-3"
+                        >Address type</label
+                      ><Select
+                        input-id="field-source-address"
+                        v-model="selectedField.source.address_type"
+                        :options="addressTypes"
+                        option-label="label"
+                        option-value="value"
+                        class="w-full"
+                      />
+                    </template>
+                  </template>
+                  <p class="source-preview">
+                    <i class="pi pi-lock" aria-hidden="true" />{{
+                      sourceCaption(selectedField, draft.definition)
+                    }}
+                  </p>
+                  <p class="text-sm text-surface-500 m-0">
+                    Staff see the value on file and can't edit it here. Required locked fields flag
+                    accounts with nothing on file.
+                  </p>
+                </template>
+              </template>
+              <template v-if="isChoiceType(selectedField.type)">
+                <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-2">Options</h4>
+                <CoverageRewriteOptionsEditor
+                  v-model="selectedField.options"
+                  :locked="publishedOptions"
                 />
               </template>
               <label for="field-group" class="builder-label mt-3">Group</label
@@ -714,71 +1214,190 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                   @click="move(fieldGroup.fields, fieldGroup.fields.indexOf(selectedField), 1)"
                 />
               </div>
-              <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-2">Visibility</h4>
-              <label for="rule-field" class="builder-label">Show when</label
+              <CoverageRewriteRuleEditor
+                :rule="selectedField.show_when"
+                :fields="ruleFields"
+                @change="setRule(selectedField, $event)"
+              />
+            </template>
+            <template v-else-if="selectedColumn && selectedTable">
+              <label for="column-label" class="builder-label">Column heading</label
+              ><InputText
+                id="column-label"
+                v-model="selectedColumn.label"
+                class="w-full"
+                maxlength="200"
+              />
+              <label for="column-key" class="builder-label mt-3">Data key</label
+              ><InputText
+                id="column-key"
+                v-model="selectedColumn.key"
+                :disabled="publishedIds.has(selectedColumn.id)"
+                class="w-full"
+                maxlength="100"
+                placeholder="deductible"
+              />
+              <label for="column-type" class="builder-label mt-3">Type</label
               ><Select
-                input-id="rule-field"
-                :model-value="selectedField.show_when?.field_id"
-                :options="ruleFields"
+                input-id="column-type"
+                :model-value="selectedColumn.type"
+                :options="columnTypes"
                 option-label="label"
                 option-value="value"
-                show-clear
-                placeholder="Always visible"
                 class="w-full"
-                @update:model-value="setController(selectedField, $event)"
+                :disabled="publishedIds.has(selectedColumn.id)"
+                @update:model-value="changeColumnType(selectedTable, selectedColumn, $event)"
               />
-              <template v-if="selectedField.show_when">
-                <Select
-                  v-model="selectedField.show_when.operator"
-                  :options="['equals', 'not_equals', 'truthy', 'falsy']"
-                  aria-label="Condition operator"
-                  class="w-full mt-2"
+              <p class="text-sm text-surface-500">
+                {{
+                  publishedIds.has(selectedColumn.id)
+                    ? "Published column key and type are locked."
+                    : "Saved on every row under this key."
+                }}
+              </p>
+              <template v-if="selectedColumn.type === 'select'">
+                <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-2">Options</h4>
+                <CoverageRewriteOptionsEditor
+                  v-model="selectedColumn.options"
+                  :locked="publishedOptions"
                 />
-                <template
-                  v-if="['equals', 'not_equals'].includes(selectedField.show_when.operator)"
+              </template>
+              <div class="flex gap-2 mt-3">
+                <Button
+                  label="Left"
+                  icon="pi pi-arrow-left"
+                  size="small"
+                  severity="secondary"
+                  :disabled="selectedTable.columns.indexOf(selectedColumn) === 0"
+                  @click="
+                    move(selectedTable.columns, selectedTable.columns.indexOf(selectedColumn), -1)
+                  "
+                />
+                <Button
+                  label="Right"
+                  icon="pi pi-arrow-right"
+                  icon-pos="right"
+                  size="small"
+                  severity="secondary"
+                  :disabled="
+                    selectedTable.columns.indexOf(selectedColumn) ===
+                    selectedTable.columns.length - 1
+                  "
+                  @click="
+                    move(selectedTable.columns, selectedTable.columns.indexOf(selectedColumn), 1)
+                  "
+                />
+              </div>
+            </template>
+            <template v-else-if="selectedRow && selectedTable">
+              <label for="row-label" class="builder-label">Coverage name</label
+              ><InputText
+                id="row-label"
+                v-model="selectedRow.label"
+                class="w-full"
+                maxlength="200"
+              />
+              <label for="row-key" class="builder-label mt-3">Data key</label
+              ><InputText
+                id="row-key"
+                v-model="selectedRow.key"
+                :disabled="publishedIds.has(selectedRow.id)"
+                class="w-full"
+                maxlength="100"
+                placeholder="water_damage"
+              />
+              <p v-if="publishedIds.has(selectedRow.id)" class="text-sm text-surface-500">
+                Published row key is locked.
+              </p>
+              <div class="flex items-center gap-2 mt-3">
+                <Checkbox v-model="selectedRow.required" input-id="row-required" binary /><label
+                  for="row-required"
+                  class="text-sm text-surface-700"
+                  >{{
+                    selectedTable.included_column
+                      ? "Require every cell when included"
+                      : "Require every cell"
+                  }}</label
                 >
-                  <Select
-                    v-if="controller?.type === 'checkbox'"
-                    v-model="selectedField.show_when.value"
-                    :options="[
-                      { label: 'Checked', value: true },
-                      { label: 'Unchecked', value: false },
-                    ]"
-                    option-label="label"
-                    option-value="value"
-                    aria-label="Condition value"
-                    class="w-full mt-2"
-                  />
-                  <InputNumber
-                    v-else-if="controller?.type === 'number' || controller?.type === 'currency'"
-                    :model-value="
-                      typeof selectedField.show_when.value === 'number'
-                        ? selectedField.show_when.value
-                        : null
-                    "
-                    aria-label="Condition value"
-                    class="w-full mt-2"
-                    @update:model-value="selectedField.show_when.value = $event ?? 0"
-                  />
-                  <InputText
-                    v-else
-                    :model-value="String(selectedField.show_when.value ?? '')"
-                    aria-label="Condition value"
-                    class="w-full mt-2"
-                    @update:model-value="selectedField.show_when.value = $event ?? ''"
+              </div>
+              <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-2">Cells</h4>
+              <p v-if="!selectedTable.columns.length" class="text-sm text-surface-500">
+                This table has no columns.
+              </p>
+              <div
+                v-for="column in selectedTable.columns"
+                :key="column.id"
+                class="row-cell-settings"
+              >
+                <p class="text-sm font-semibold text-surface-900 m-0">
+                  {{ column.label || "Untitled column" }}
+                </p>
+                <div class="flex items-center gap-2 mt-1">
+                  <Checkbox
+                    :model-value="selectedRow.na_column_ids.includes(column.id)"
+                    :input-id="`row-na-${column.id}`"
+                    binary
+                    @update:model-value="setNotApplicable(selectedRow, column, $event)"
+                  /><label :for="`row-na-${column.id}`" class="text-sm text-surface-700"
+                    >Not applicable</label
+                  >
+                </div>
+                <template
+                  v-if="column.type === 'select' && !selectedRow.na_column_ids.includes(column.id)"
+                >
+                  <div class="flex items-center gap-2 mt-1">
+                    <Checkbox
+                      :model-value="!!overrideFor(selectedRow, column)"
+                      :input-id="`row-options-${column.id}`"
+                      binary
+                      @update:model-value="setCustomOptions(selectedRow, column, $event)"
+                    /><label :for="`row-options-${column.id}`" class="text-sm text-surface-700"
+                      >Custom options for this row</label
+                    >
+                  </div>
+                  <CoverageRewriteOptionsEditor
+                    v-if="overrideFor(selectedRow, column)"
+                    class="mt-2"
+                    :model-value="overrideFor(selectedRow, column)!.options"
+                    :locked="publishedOptions"
+                    :context="column.label || 'Column'"
+                    @update:model-value="setOverrideOptions(selectedRow, column, $event)"
                   />
                 </template>
-                <p class="text-sm text-surface-500">
-                  Hidden answers are retained in the draft, but excluded from active output and
-                  validation.
-                </p>
-              </template>
+              </div>
+              <CoverageRewriteRuleEditor
+                :rule="selectedRow.show_when"
+                :fields="ruleFields"
+                @change="setRule(selectedRow, $event)"
+              />
+              <div class="flex gap-2 mt-3">
+                <Button
+                  label="Up"
+                  icon="pi pi-arrow-up"
+                  size="small"
+                  severity="secondary"
+                  :disabled="selectedTable.rows.indexOf(selectedRow) === 0"
+                  @click="move(selectedTable.rows, selectedTable.rows.indexOf(selectedRow), -1)"
+                />
+                <Button
+                  label="Down"
+                  icon="pi pi-arrow-down"
+                  size="small"
+                  severity="secondary"
+                  :disabled="
+                    selectedTable.rows.indexOf(selectedRow) === selectedTable.rows.length - 1
+                  "
+                  @click="move(selectedTable.rows, selectedTable.rows.indexOf(selectedRow), 1)"
+                />
+              </div>
             </template>
             <p v-else class="text-sm text-surface-500">
-              Select a section, group or field to edit it.
+              Select a section, group, field, column or row to edit it.
             </p>
             <Button
-              v-if="selectedSection || selectedGroup || selectedField"
+              v-if="
+                selectedSection || selectedGroup || selectedField || selectedRow || selectedColumn
+              "
               label="Remove from draft"
               icon="pi pi-trash"
               severity="danger"
@@ -837,16 +1456,16 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
 }
 .builder-pane {
   padding: 1rem;
-  border: 1px solid var(--p-surface-200);
+  border: 1px solid var(--p-content-border-color);
   border-radius: 0.5rem;
-  background: var(--p-surface-0);
+  background: var(--p-content-background);
   min-width: 0;
 }
 .builder-label {
   display: block;
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--p-surface-500);
+  color: var(--p-text-muted-color);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: 0.25rem;
@@ -860,16 +1479,85 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
   background: transparent;
   text-align: left;
   font-size: 0.875rem;
-  color: var(--p-surface-700);
+  color: var(--p-text-color);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
 .outline-item:hover {
-  background: var(--p-surface-100);
+  background: var(--p-content-hover-background);
 }
 .outline-item--selected {
-  background: var(--p-primary-50);
-  color: var(--p-primary-700);
+  background: var(--p-highlight-background);
+  color: var(--p-highlight-color);
+}
+.outline-caption {
+  margin: 0.35rem 0 0.1rem 1.25rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--p-text-muted-color);
+}
+.tone-swatch {
+  flex: none;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 0.2rem;
+  border: 1px solid var(--p-content-border-color);
+  background: var(--p-content-background);
+}
+.tone-swatch--blue {
+  border-color: var(--p-blue-500);
+  background: var(--p-blue-500);
+}
+.tone-swatch--green {
+  border-color: var(--p-green-500);
+  background: var(--p-green-500);
+}
+.tone-swatch--amber {
+  border-color: var(--p-amber-500);
+  background: var(--p-amber-500);
+}
+.tone-swatch--rose {
+  border-color: var(--p-rose-500);
+  background: var(--p-rose-500);
+}
+.tone-swatch--violet {
+  border-color: var(--p-violet-500);
+  background: var(--p-violet-500);
+}
+.row-cell-settings {
+  padding: 0.5rem 0;
+}
+.row-cell-settings + .row-cell-settings {
+  border-top: 1px solid var(--p-content-border-color);
+}
+.test-account {
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+.test-account-search {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+.source-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0.35rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 0.375rem;
+  background: var(--p-content-hover-background);
+  font-size: 0.8125rem;
+  color: var(--p-text-color);
+  overflow-wrap: anywhere;
+}
+.source-preview .pi {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--p-text-muted-color);
 }
 @container (max-width: 1100px) {
   .rewrite-workspace {
