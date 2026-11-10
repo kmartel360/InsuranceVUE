@@ -167,6 +167,15 @@ export function rewriteDocumentPurposeLabel(purpose: RewriteDocumentPurpose): st
   return REWRITE_DOCUMENT_PURPOSES.find((item) => item.value === purpose)?.label ?? purpose;
 }
 
+const FILE_TYPE_LABELS: Record<RewriteDocumentFileType, string> = {
+  docx: "Word document",
+  pdf_form: "Fillable PDF",
+};
+
+export function rewriteDocumentFileTypeLabel(fileType: RewriteDocumentFileType): string {
+  return FILE_TYPE_LABELS[fileType] ?? fileType;
+}
+
 /**
  * Catalogue scopes a template may map from. `change.*` only exists for change
  * letters and `cancellation.*` only for cancellation letters.

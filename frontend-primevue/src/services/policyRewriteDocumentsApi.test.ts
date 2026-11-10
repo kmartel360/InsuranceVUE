@@ -4,7 +4,9 @@ import {
   catalogueScopesForPurpose,
   policyRewriteDocumentsApi,
   rewriteDocumentDisplayName,
+  rewriteDocumentFileTypeLabel,
   rewriteDocumentPurposeLabel,
+  type RewriteDocumentFileType,
   type RewriteDocumentPurpose,
   type RewriteDocumentTemplateSettings,
 } from "./policyRewriteDocumentsApi";
@@ -198,6 +200,12 @@ describe("helpers", () => {
     expect(rewriteDocumentPurposeLabel("pink_card")).toBe("Pink card");
     expect(rewriteDocumentPurposeLabel("insurer_form")).toBe("Insurer form");
     expect(rewriteDocumentPurposeLabel("mystery" as RewriteDocumentPurpose)).toBe("mystery");
+  });
+
+  it("names each template file format", () => {
+    expect(rewriteDocumentFileTypeLabel("docx")).toBe("Word document");
+    expect(rewriteDocumentFileTypeLabel("pdf_form")).toBe("Fillable PDF");
+    expect(rewriteDocumentFileTypeLabel("odt" as RewriteDocumentFileType)).toBe("odt");
   });
 
   it("hides the unique suffix of a generated filename", () => {

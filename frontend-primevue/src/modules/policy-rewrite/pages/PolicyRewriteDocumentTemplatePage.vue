@@ -19,6 +19,7 @@ import { lobApi } from "@/services/organizationsApi";
 import {
   policyRewriteDocumentsApi,
   REWRITE_DOCUMENT_PURPOSES,
+  rewriteDocumentFileTypeLabel,
   rewriteDocumentPurposeLabel,
   type RewriteDocumentCatalogueField,
   type RewriteDocumentInputField,
@@ -39,6 +40,7 @@ import {
   mappingsFromRows,
   rowStatus,
   scopeFromValue,
+  scopeHelp,
   scopeOptions,
   scopeValue,
   type MappingRow,
@@ -81,7 +83,7 @@ const saveError = ref("");
 const savedScope = computed(() => (template.value ? scopeValue(template.value) : "all"));
 const isReplacement = computed(() => template.value?.replaces_template_id != null);
 const fileTypeLabel = computed(() =>
-  template.value?.file_type === "pdf_form" ? "Fillable PDF" : "Word document",
+  template.value ? rewriteDocumentFileTypeLabel(template.value.file_type) : "",
 );
 const mappingCount = computed(() => rows.value.filter((row) => !row.unused).length);
 
@@ -106,11 +108,7 @@ const scopeGroups = computed(() =>
       : undefined,
   ),
 );
-const scopeHelp = computed(() =>
-  scope.value === "all"
-    ? "Offered on every policy. Only fields every policy has can be mapped."
-    : "Offered only on matching policies. Fields specific to that contract can also be mapped.",
-);
+const scopeHelpText = computed(() => scopeHelp(scope.value));
 
 function applyTemplate(saved: RewriteDocumentTemplateDetail) {
   template.value = saved;
@@ -506,7 +504,7 @@ onMounted(() => void load());
                   :disabled="saving || isReplacement"
                   @update:model-value="changeScope"
                 />
-                <p class="m-0 mt-1 text-sm text-surface-500">{{ scopeHelp }}</p>
+                <p class="m-0 mt-1 text-sm text-surface-500">{{ scopeHelpText }}</p>
               </div>
               <p v-if="isReplacement" class="m-0 text-sm text-surface-500 md:col-span-2">
                 Replaces a built-in template. Its purpose and scope follow the built-in and cannot

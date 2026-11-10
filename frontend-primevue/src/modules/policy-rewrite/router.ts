@@ -69,6 +69,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: "Edit Auto Quote", icon: "pi-car" },
   },
   {
+    path: "admin/policy-rewrite/document-templates",
+    name: "admin-policy-rewrite-document-templates",
+    component: () => import("./pages/PolicyRewriteDocumentTemplatesPage.vue"),
+    meta: { title: "Rewrite Document Templates", icon: "pi-file-export", requiresAdmin: true },
+  },
+  {
     path: "admin/policy-rewrite/document-templates/:templateId",
     name: "admin-policy-rewrite-document-template",
     component: () => import("./pages/PolicyRewriteDocumentTemplatePage.vue"),

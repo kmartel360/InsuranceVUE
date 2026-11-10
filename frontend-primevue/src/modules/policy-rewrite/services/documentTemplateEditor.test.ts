@@ -19,6 +19,7 @@ import {
   parseMappedPath,
   rowStatus,
   scopeFromValue,
+  scopeHelp,
   scopeLabel,
   scopeOptions,
   scopeValue,
@@ -112,6 +113,16 @@ describe("template scope", () => {
     );
     expect(scopeLabel({ contract_type: null, line_of_business_id: 5 }, "Farm")).toBe("Farm");
     expect(scopeLabel({ contract_type: null, line_of_business_id: 5 }, null)).toBe("Line #5");
+  });
+
+  it("explains what a scope means for mapping fields", () => {
+    expect(scopeHelp("all")).toBe(
+      "Offered on every policy. Only fields every policy has can be mapped.",
+    );
+    expect(scopeHelp("type:auto")).toBe(
+      "Offered only on matching policies. Fields specific to that contract can also be mapped.",
+    );
+    expect(scopeHelp("line:3")).toBe(scopeHelp("type:auto"));
   });
 });
 

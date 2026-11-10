@@ -117,6 +117,13 @@ export function scopeLabel(scope: TemplateScope, lineName: string | null): strin
   return "All policies";
 }
 
+/** What a scope means for the fields a template can map. */
+export function scopeHelp(value: string): string {
+  return value === "all"
+    ? "Offered on every policy. Only fields every policy has can be mapped."
+    : "Offered only on matching policies. Fields specific to that contract can also be mapped.";
+}
+
 // ─── Indexed mapping paths ───────────────────────────────────────────────────
 // The catalogue marks repeated items with `[]` (contract.drivers[].first_name). A saved
 // mapping needs a concrete zero-based index (contract.drivers[0].first_name); the editor

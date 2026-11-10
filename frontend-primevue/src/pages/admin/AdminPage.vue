@@ -143,6 +143,11 @@ const sections: AdminSection[] = [
     iconClass: "text-violet-600",
     links: [
       { label: "Document Templates", to: "/admin/document-templates", icon: "pi-file-word" },
+      {
+        label: "Rewrite Document Templates",
+        to: "/admin/policy-rewrite/document-templates",
+        icon: "pi-file-export",
+      },
       { label: "Document Categories", to: "/admin/document-categories", icon: "pi-folder" },
     ],
   },
