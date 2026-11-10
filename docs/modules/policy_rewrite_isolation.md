@@ -1096,6 +1096,56 @@ without consulting current profiles or normalizing against a current catalogue.
 - **Fix:** Word templates now render empty optional values as blank rather than
   the text "None".
 
+### Rewrite document frontend service and Documents panel (Steps 3b–3c)
+
+- **Ownership:** `policyRewriteDocumentsApi.ts` is the single frontend surface
+  for rewrite templates, the line field catalogue and generated policy
+  documents. It, the Documents panel, the generate dialog and their helpers
+  live in the rewrite module, and the isolation test covers the service and bans
+  legacy Auto imports. The legacy client Documents screens are untouched and
+  still exclude rewrite output.
+- **Shared reuse:** the contact selector (search plus inline add), the native
+  view/download helpers and the shared Axios client are reused as-is. Adding a
+  contact from the dialog is an explicit, persistent contact operation.
+- **Shared impact:** the Auto detail page gains a Documents tab for issued
+  policies, and the Home detail page now uses tabs (Policy Information,
+  Property & Coverages, Documents). No lifecycle, ledger, commission or
+  transaction behavior changed.
+- **Privacy:** values typed into the generate dialog (banking details,
+  certificate fields) live only in the open dialog, are cleared on close and
+  after generation, and are never saved to the database, Pinia, browser storage
+  or logs.
+- **Behavior:** a change letter needs an issued policy change and a cancellation
+  letter needs a cancellation still in effect; certificates and pink cards are
+  not blocked on cancelled policies. The template list no longer shows a
+  built-in beside the active branded replacement that supersedes it.
+
+### Rewrite document template administration (Step 3d)
+
+- **Ownership:** admin-only screens at `/admin/policy-rewrite/document-templates`
+  (list and upload) and `/admin/policy-rewrite/document-templates/:templateId`
+  (settings, field mappings, one-off inputs), linked from the Admin page. They use
+  only the rewrite template API and the line field catalogue. The legacy
+  template admin and field-mapping dialogs are not used, and no legacy template
+  is shown or migrated.
+- **Server rules:** `change.*` mappings are accepted only on change letter
+  templates, `cancellation.*` only on cancellation letter templates, and `input.*`
+  only for declared one-off inputs (an entity input exposes only its contact
+  parts). Mappings that could never resolve are rejected when saved rather than
+  failing at generation time. The namespace check runs on every update; the
+  declared-input check runs when an update changes mappings or inputs.
+- **Shared impact:** none outside rewrite documents. Legacy templates,
+  documents, commissions, transactions and the Auto/Home lifecycle are unchanged,
+  and no model or migration was added. A template whose category was later
+  deactivated cannot be saved, activated or deactivated until its category is
+  changed, because every update re-validates it.
+- **Not included:** built-in templates are not seeded and no document is
+  generated automatically; change-letter generation remains the next step.
+- **Validation:** frontend type-check passes; the 26 rewrite-module and
+  documents-service test files (510 tests, including the isolation test) pass;
+  475 backend `test_policy_rewrite_*` tests pass, with the fillable-PDF
+  integration test skipped where `pdftk` is not installed.
+
 ## Next acceptance milestones
 
 The Auto and Home lifecycle slices are implemented in rewrite-owned files.

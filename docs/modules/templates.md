@@ -30,7 +30,7 @@ operations also enforce the account's existing branch/brokerage scope.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/policy-rewrite/document-templates` | List active templates; filter by `purpose`, `contract_type`, or `line_of_business_id`. Shared templates are included. Admins may request `include_inactive=true`. |
+| GET | `/policy-rewrite/document-templates` | List active templates; filter by `purpose`, `contract_type`, or `line_of_business_id`. Shared templates are included, and a built-in that has an active branded replacement is left out so one document is not listed twice. Admins may request `include_inactive=true` to get every template, including inactive ones and replaced built-ins. |
 | POST | `/policy-rewrite/document-templates` | Upload a `.docx` or fillable `.pdf`: multipart `file` plus a JSON `metadata` string. |
 | GET | `/policy-rewrite/document-templates/<id>` | Settings and extracted Word variables/PDF field names (`template_fields`). |
 | GET | `/policy-rewrite/document-templates/<id>/file` | Download the template source (admin only). |
@@ -106,11 +106,29 @@ top-level aliases, e.g. `{"policy_number": "policy.policy_number"}`; aliases
 cannot replace reserved namespaces. Unmapped PDFs may be uploaded for
 configuration but cannot be generated until at least one field is mapped.
 
+The server rejects a mapping with `422` when it could never resolve:
+
+- `change.*` paths are valid only on `change_letter` templates and
+  `cancellation.*` paths only on `cancellation_letter` templates, because those
+  namespaces exist only in that kind of letter's context.
+- `input.*` paths must name an input the template declares. A text, date,
+  number or checkbox input is `input.<key>`; an entity input exposes only its
+  contact parts, `input.<key>.<part>` with `part` one of `name`, `address1`,
+  `address2`, `city`, `province`, `postal_code`.
+- A branded replacement keeps the built-in's `purpose`, `contract_type` and
+  line exactly; they cannot be edited on a replacement.
+
+The template file itself is immutable after upload; upload a new template to
+change it. A template whose category was later deactivated cannot be saved,
+activated or deactivated until its category is changed, because every update
+re-validates the whole template.
+
 ### One-off inputs and contacts
 
 Generation accepts `{"template_id": 123, "inputs": {...}}`. Input definitions
 contain `key`, `label`, `type` (`text`, `date`, `number`, `checkbox`, or `entity`),
-optional `required`, and `sensitive` (for the future dialog's display). Dates
+optional `required`, and `sensitive` (the generate dialog masks these text
+inputs and marks them with a lock icon). Dates
 use `YYYY-MM-DD`; numbers must be finite and bounded to 24 digits; checkboxes
 require JSON booleans. Unknown fields and invalid/missing required values are
 rejected.
@@ -119,7 +137,7 @@ For certificate holders and additional insureds, define separate entity inputs
 with `entity_type: "additional_interest"`. Each accepts one integer contact ID;
 the renderer receives that contact's name and address under `input.<key>`.
 The shared authenticated `/additional-interests` search/create endpoints
-support selecting existing contacts and adding a new contact from the future
+support selecting existing contacts and adding a new contact from the generate
 dialog. Inline contact creation is an explicit persistent contact operation,
 separate from transient document inputs.
 
@@ -131,6 +149,51 @@ renderer messages or tracebacks that could contain input values. Temporary Word
 and FDF files are cleaned up; failed generation/audit persistence rolls back the
 document record and removes partial output. The generated PDF itself may be
 stored.
+
+### Admin screens and the policy Documents panel
+
+The screens live in `frontend-primevue/src/modules/policy-rewrite/` and reach the
+API only through `src/services/policyRewriteDocumentsApi.ts`. They share nothing
+with the legacy template or client-document screens, and rewrite documents are
+listed only in the policy Documents panel, not in the legacy client Documents tab.
+
+**Admin screens** (admin only; linked from Admin, Templates & Documents,
+"Rewrite Document Templates"):
+
+- `/admin/policy-rewrite/document-templates` lists each template's name, purpose,
+  scope (all policies, a contract type, or one line), format, category and
+  status, with tags for built-ins and branded replacements. The purpose filter
+  works on the loaded rows. "Show inactive templates" requests
+  `include_inactive=true`, which also reveals built-ins that a replacement hides.
+  Activate and deactivate save immediately and reload the list because they
+  change which built-in is visible. Each row can download the source file.
+- **Upload template** takes a `.docx` or fillable `.pdf`, a name (suggested from
+  the file name), purpose, scope, an active client-document category and an
+  optional description. Replacing a built-in sends the built-in's own purpose and
+  scope, as the server requires. After upload the app opens the new template on
+  its Field mappings tab so it can be finished.
+- `/admin/policy-rewrite/document-templates/:templateId` (`?tab=settings`,
+  `mappings` or `inputs`) edits one template. Settings covers name, description,
+  category, purpose and scope; purpose and scope are locked on a replacement.
+  Field mappings pairs each Word variable or PDF field with a path from the line
+  field catalogue, limited to the scopes that suit the purpose, plus the declared
+  one-off inputs, and flags fields that are still unmapped. One-off inputs edits
+  the input definitions. Save changes sends the edits from all three tabs
+  together; Discard changes reverts them. Mapping edits are blocked, rather than
+  dropped, while the field list cannot be loaded.
+
+**Policy Documents panel.** Issued Auto and Home policies have a Documents tab
+listing the generated files (view and download) and a **Generate document**
+dialog. The dialog offers the templates for the policy's contract type and line,
+grouped by purpose, then the snapshot to generate from: an issued revision for
+most documents, a policy change for change letters, and a cancellation that is
+still in effect for cancellation letters. The template's one-off inputs appear as
+a form in which sensitive text is masked and certificate holder and additional
+insured are contact pickers that can add a contact inline. Typed values exist
+only while the dialog is open. They are cleared on close and after a successful
+generation, and are never stored in the database, Pinia, browser storage or logs.
+Coverage-template lines have no policy page yet, so they have no Documents tab;
+the API already supports them.
 
 ### Storage, deployment and remaining work
 
@@ -151,11 +214,10 @@ Validation covers the captured-baseline-to-head upgrade plus a round-trip of the
 new document migration. Word rendering needs LibreOffice; PDF forms need
 `pdftk`/`fdfgen` (already declared in the production image/dependencies).
 
-This step adds no built-in documents, frontend screens, or lifecycle generation
-triggers. Built-in/branded template selection is supported by the backend, but
-seeding built-ins and wiring automatic **change letters only** remain next-step
-work. Declarations, cancellation/renewal letters, certificates, and other forms
-remain on demand.
+The backend adds no built-in documents and no lifecycle generation triggers.
+Built-in/branded template selection is supported, but seeding built-ins and
+wiring automatic **change letters only** remain next-step work. Declarations,
+cancellation/renewal letters, certificates, and other forms remain on demand.
 
 ## Part 1 — Client Document Templates
 
