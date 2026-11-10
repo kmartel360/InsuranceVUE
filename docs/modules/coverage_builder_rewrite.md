@@ -26,10 +26,12 @@ The first milestone starts with an empty library and supports:
 - A shared design/test/read-only renderer and real iframe Desktop/Mobile preview.
 - Optimistic locking, operator metadata and browsing published definitions.
 
-Policy attachment (including freezing locked values at review/issue),
-legacy-definition import, composite coverage templates, document mapping,
-defaults, calculations, user-added repeating rows, dependent
-option lists, undo/redo and specialized insurance controls are later milestones.
+Pages, forms and policy attachment (including freezing locked values at
+review/issue) follow in the order described in
+[Composition: pages and forms](#composition-pages-and-forms).
+Legacy-definition import, document mapping, defaults, calculations,
+user-added repeating rows, dependent option lists, undo/redo and specialized
+insurance controls are later milestones.
 Unsupported schema properties are rejected, not silently discarded.
 
 **No policy answers are persisted by this module.** Test answers exist only in
@@ -284,13 +286,130 @@ name/description/definition snapshot, never a pointer to mutable draft JSON.
 Subsequent saves do not rewrite that snapshot. Conflicts preserve the open local
 draft and require explicit reload/reconciliation rather than overwriting.
 
+## Composition: pages and forms
+
+A component is one reusable block of fields. A complete coverage form is
+assembled from components in two more levels. Every level has its own draft,
+immutable published versions and optimistic locking, and pins the exact published
+versions of the level below it:
+
+```text
+Component            fields, groups, tables
+  Page               ordered, pinned components
+    Form             ordered, pinned pages + page rules + offered specialty pages
+      Line of business   chooses the form for the line
+        Policy           answers + specialty pages added to that policy
+```
+
+Agreed decisions:
+
+| Topic | Decision |
+|---|---|
+| Pages | A separate reusable **page library** (like the legacy Step Builder), not pages copied into each form. |
+| Versioning | Pinned. A published page pins component versions; a published form pins page versions. Publishing a newer component never changes a published page, form or policy. |
+| Pin cascade | A component fix is three publishes (component, page, form). Page and form editors show "newer version available" with a one-click update. A bulk "update everything that uses this" helper is a later follow-up. |
+| Regular pages | Always part of the form. There is no optional flag. |
+| Page rules | A form may hide a regular page unless an earlier answer matches (for example a Flood page shown only when "in flood zone" is Yes). Rules live on the form's placement of the page, not on the page, so pages stay reusable. A page may only depend on pages before it. They reuse the field condition operators. |
+| Specialty pages | A page with `kind: specialty` (the equivalent of the legacy coverage page's specialty forms). It is not in the form's normal page order. A form lists the specialty pages it **offers**; staff add one from an "Add specialty page" dropdown on the policy. The choice is stored with that policy's coverage answers and carries through renewals. Auto-adding from an answer is a possible later rule. |
+| Attachment | Per line of business, on the Lines of Business admin page (a "Rewrite Forms" group beside Coded Forms and Admin-Built Templates). The legacy coverage template or coded form stays the default until a rewrite form is chosen. |
+
+Delivery order:
+
+| # | Milestone | Status |
+|---|---|---|
+| 1 | **Page library**: admin-only, no policy impact | built; verified in a real browser |
+| 2 | **Form builder**: pinned pages in order, offered specialty pages, whole-form preview; publishing enforces one placement of a component per form | planned |
+| 3 | **Page rules** on form placements | planned |
+| 4 | **Attachment and policy**: nullable line-of-business column, a `form` coverage adapter beside the existing template adapter, answer persistence, freezing locked values at review/issue, renewals and endorsements. Shared infrastructure, so it is logged in [policy_rewrite_isolation.md](./policy_rewrite_isolation.md) | planned |
+| 5 | Legacy-definition import, document mapping, calculations, bulk "update dependents" helper | later |
+
+### Pages
+
+Routes (administrator only):
+
+- `/admin/coverage-builder-rewrite/pages`: page library
+- `/admin/coverage-builder-rewrite/pages/new`: new page
+- `/admin/coverage-builder-rewrite/pages/:id`: draft editor
+
+Backend: routes in `app/api/coverage_builder_rewrite.py` (a second blueprint
+registered beside the component routes), `app/api/coverage_builder_rewrite_page_schemas.py`,
+`app/services/coverage_builder_rewrite_pages.py` and migration
+`coverage_builder_rewrite_002`. Frontend, in the module directory:
+`pages/CoverageRewritePageLibraryPage.vue`, `pages/CoverageRewritePageEditorPage.vue`,
+`services/pagesApi.ts` and `services/pageDefinition.ts`.
+
+API paths are under `/api/coverage-builder-rewrite/pages`, with the same
+envelope, errors, optimistic `version` token and publish flow as components:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/` | List summaries (kind, placement count, status) |
+| POST | `/` | Create draft |
+| GET | `/:id` | Draft, version summaries and resolved components |
+| PUT | `/:id` | Save full draft, with `version` token |
+| POST | `/:id/publish` | Publish saved draft, with `version` token |
+| GET | `/:id/versions/:number` | Read an immutable snapshot and its resolved components |
+
+```text
+Page draft: name + description + kind (standard | specialty) + definition
+  Definition: schema_version + components[]
+    Placement: id + key + component_id + version
+```
+
+- `id` is a permanent UUID for the placement. `key` names the placement within
+  the page (`^[a-z][a-z0-9_]*$`, unique within the page) and is the namespace for
+  that component's answers.
+- `component_id` and `version` pin one **published** component version. A version
+  that does not exist is rejected in drafts and at publish.
+- Identity is checked against every published version of the page. Once
+  published, a placement id's `key` and `component_id` cannot change. Its key
+  cannot be given to another placement and stays reserved after the placement is
+  removed. Only `version` may move (the "update available" flow). A violation is
+  a 409 whose `details` map placement ids to messages. Answers saved against an
+  earlier version stay valid because component field identities are permanent.
+- Save and publish need the `version` token. A stale token is a 409
+  `Version conflict` with `details: {current_version, provided_version}`, and the
+  open draft is kept.
+- A component can be placed at most once per page, a page has at most 50
+  placements, and a published page needs at least one.
+- `kind` is chosen at creation and can change only while the page has never been
+  published.
+- A page response includes each placement's resolved component: its name, pinned
+  version, latest published version, an `update_available` flag and the pinned
+  definition used for preview. Published snapshots store only the pins.
+- The full page response (not the list or `versions/:number`) also carries
+  `published_placements` (`[{id, key, component_id}]` for every identity a
+  published version used), which the editor uses to lock those keys, and lists
+  `versions` newest first.
+- The page preview stacks each placement's pinned component in order and uses the
+  same renderer, iframe viewport and test account as the component preview. For a
+  page, the parent posts `blocks` (`id`, `key`, `title`, `definition` per
+  placement) instead of one `definition`, and answers travel as one answers
+  object per placement id. The same-origin and exact-window checks apply.
+  Answers are kept per placement and are never persisted. The test-account picker
+  appears only when a placed component has member or account-sourced fields.
+
+Editor behaviour:
+
+- Unsaved changes are guarded by a "Leave without saving?" confirmation on route
+  changes and by the browser's `beforeunload` prompt. Reloading over unsaved work
+  asks first. After a placement is removed, focus moves to the neighbouring
+  row's remove button (or to "Add component" when the list is empty).
+- The shared Axios interceptor in `services/api.ts` rejects every 409 with the
+  response body plus `type: "VERSION_CONFLICT"` (not an `AxiosError`) and opens
+  the global "Record Changed" dialog. Code that needs a 409's `message` or
+  `details` must read that shape. `pageFailure` in `pagesApi.ts` accepts both
+  shapes, and its tests send a 409 through the real interceptor.
+
 ## Rollout
 
-Apply the additive builder migration through the normal application deployment
-process before using the library. Implementation verification uses only the
+Apply the additive builder migrations (`coverage_builder_rewrite_001` for
+components, `coverage_builder_rewrite_002` for pages) through the normal
+application deployment process before using the library. Implementation verification uses only the
 disposable test database; it does not apply migrations to an application database.
 There is no enrollment, import, seed, or policy migration in this milestone.
 
 Frontend tests live alongside the rewrite services/components/pages. Backend
-tests are in `tests/test_coverage_builder_rewrite.py`. Legacy builder regression
+tests are in `tests/test_coverage_builder_rewrite.py` and
+`tests/test_coverage_builder_rewrite_pages.py`. Legacy builder regression
 tests remain in place and should run alongside this module's focused tests.

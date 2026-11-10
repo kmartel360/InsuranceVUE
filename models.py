@@ -3887,6 +3887,59 @@ class CoverageBuilderRewriteVersion(db.Model):
     published_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
+class CoverageBuilderRewritePage(VersionedMixin, db.Model):
+    """Isolated draft page: an ordered list of pinned published component versions."""
+    __tablename__ = "coverage_builder_rewrite_pages"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('standard', 'specialty')",
+            name="ck_coverage_builder_rewrite_pages_kind",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False, default="")
+    kind = db.Column(db.String(20), nullable=False, default="standard")
+    definition = db.Column(db.JSON, nullable=False)
+    published_version = db.Column(db.Integer, nullable=False, default=0)
+    created_by = db.Column(db.String(256), nullable=False)
+    updated_by = db.Column(db.String(256), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(
+        db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+
+
+class CoverageBuilderRewritePageVersion(db.Model):
+    """Immutable published page snapshot; pins component versions, never copies them."""
+    __tablename__ = "coverage_builder_rewrite_page_versions"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "page_id", "number", name="uq_coverage_builder_rewrite_page_versions_page_number"
+        ),
+        CheckConstraint(
+            "kind IN ('standard', 'specialty')",
+            name="ck_coverage_builder_rewrite_page_versions_kind",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    page_id = db.Column(
+        db.Integer,
+        db.ForeignKey("coverage_builder_rewrite_pages.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    number = db.Column(db.Integer, nullable=False)
+    name = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False, default="")
+    kind = db.Column(db.String(20), nullable=False)
+    definition = db.Column(db.JSON, nullable=False)
+    published_by = db.Column(db.String(256), nullable=False)
+    published_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
 class PolicyRewriteDocumentTemplate(db.Model):
     """A rewrite-only DOCX or fillable-PDF generation template."""
     __tablename__ = "policy_rewrite_document_templates"

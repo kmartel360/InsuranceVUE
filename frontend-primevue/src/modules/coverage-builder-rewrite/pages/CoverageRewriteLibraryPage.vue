@@ -6,6 +6,7 @@ import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Message from "primevue/message";
 import Tag from "primevue/tag";
+import CoverageRewriteLibraryNav from "../components/CoverageRewriteLibraryNav.vue";
 import {
   coverageBuilderApi,
   builderError,
@@ -48,6 +49,7 @@ onActivated(() => {
         @click="router.push({ name: 'coverage-builder-rewrite-editor', params: { id: 'new' } })"
       />
     </div>
+    <CoverageRewriteLibraryNav />
     <Message v-if="error" severity="error" :closable="false"
       >{{ error }} <Button label="Retry" text size="small" @click="load"
     /></Message>

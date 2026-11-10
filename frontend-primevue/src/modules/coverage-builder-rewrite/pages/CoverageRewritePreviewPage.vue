@@ -5,32 +5,70 @@ import Message from "primevue/message";
 import CoverageRewriteRenderer from "../components/CoverageRewriteRenderer.vue";
 import type { Answers, CoverageDefinition, SourceContext } from "../services/coverageBuilderApi";
 import { activeOutput, isAnswers, isSourceContext } from "../services/definition";
+import {
+  isPageAnswers,
+  isPreviewBlocks,
+  pageOutput,
+  type PageAnswers,
+  type PreviewBlock,
+} from "../services/pageDefinition";
 
 const definition = ref<CoverageDefinition | null>(null);
 const answers = ref<Answers>({});
+const blocks = ref<PreviewBlock[] | null>(null);
+const pageAnswers = ref<PageAnswers>({});
 const context = ref<SourceContext | null>(null);
 const validate = ref(false);
 const output = ref("");
 const error = ref("");
 function receive(event: MessageEvent) {
   if (event.origin !== location.origin || event.source !== parent || parent === window) return;
-  if (event.data?.type !== "coverage-builder-rewrite:render" || !isAnswers(event.data.answers))
-    return;
-  definition.value = event.data.definition;
-  answers.value = event.data.answers;
-  context.value = isSourceContext(event.data.context) ? event.data.context : null;
+  const data = event.data;
+  if (data?.type !== "coverage-builder-rewrite:render") return;
+  if (data.blocks !== undefined) {
+    if (!isPreviewBlocks(data.blocks) || !isPageAnswers(data.answers)) return;
+    blocks.value = data.blocks;
+    pageAnswers.value = data.answers;
+    definition.value = null;
+  } else {
+    if (!isAnswers(data.answers)) return;
+    definition.value = data.definition;
+    answers.value = data.answers;
+    blocks.value = null;
+  }
+  context.value = isSourceContext(data.context) ? data.context : null;
 }
+const post = (value: Answers | PageAnswers) =>
+  parent.postMessage({ type: "coverage-builder-rewrite:answers", answers: value }, location.origin);
 function update(value: Answers) {
   answers.value = value;
   output.value = "";
-  parent.postMessage({ type: "coverage-builder-rewrite:answers", answers: value }, location.origin);
+  post(value);
+}
+function updateBlock(id: string, value: Answers) {
+  const next: PageAnswers = JSON.parse(JSON.stringify({ ...pageAnswers.value, [id]: value }));
+  pageAnswers.value = next;
+  output.value = "";
+  post(next);
+}
+function reset() {
+  if (blocks.value) {
+    pageAnswers.value = {};
+    output.value = "";
+    post({});
+  } else {
+    update({});
+  }
+  validate.value = false;
 }
 function check() {
   validate.value = true;
   error.value = "";
   try {
     output.value = JSON.stringify(
-      activeOutput(definition.value!, answers.value, context.value),
+      blocks.value
+        ? pageOutput(blocks.value, pageAnswers.value, context.value)
+        : activeOutput(definition.value!, answers.value, context.value),
       null,
       2,
     );
@@ -46,8 +84,31 @@ onUnmounted(() => window.removeEventListener("message", receive));
 </script>
 <template>
   <main class="p-4">
-    <template v-if="definition">
+    <template v-if="blocks || definition">
+      <div v-if="blocks" class="space-y-6">
+        <section
+          v-for="(block, index) in blocks"
+          :key="block.id"
+          :aria-labelledby="`preview-block-${block.id}`"
+          :class="{ 'pt-6 border-t border-surface-200': index > 0 }"
+        >
+          <h2
+            :id="`preview-block-${block.id}`"
+            class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-2"
+          >
+            {{ block.title }}
+          </h2>
+          <CoverageRewriteRenderer
+            :definition="block.definition"
+            :model-value="pageAnswers[block.id] ?? {}"
+            :context="context"
+            :validate="validate"
+            @update:model-value="updateBlock(block.id, $event)"
+          />
+        </section>
+      </div>
       <CoverageRewriteRenderer
+        v-else-if="definition"
         :definition="definition"
         :model-value="answers"
         :context="context"
@@ -56,15 +117,7 @@ onUnmounted(() => window.removeEventListener("message", receive));
       />
       <div class="flex flex-wrap gap-2 mt-4">
         <Button label="Check answers" size="small" @click="check" />
-        <Button
-          label="Reset test answers"
-          severity="secondary"
-          size="small"
-          @click="
-            update({});
-            validate = false;
-          "
-        />
+        <Button label="Reset test answers" severity="secondary" size="small" @click="reset" />
       </div>
       <Message v-if="error" severity="error" class="mt-3">{{ error }}</Message>
       <details v-if="output" class="mt-3 text-sm text-surface-700">

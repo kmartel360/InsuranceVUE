@@ -13,6 +13,18 @@ export default [
     meta: { title: "Coverage Builder Rewrite", requiresAdmin: true },
   },
   {
+    path: "admin/coverage-builder-rewrite/pages",
+    name: "coverage-builder-rewrite-pages",
+    component: () => import("./pages/CoverageRewritePageLibraryPage.vue"),
+    meta: { title: "Coverage Builder Rewrite Pages", requiresAdmin: true },
+  },
+  {
+    path: "admin/coverage-builder-rewrite/pages/:id",
+    name: "coverage-builder-rewrite-page-editor",
+    component: () => import("./pages/CoverageRewritePageEditorPage.vue"),
+    meta: { title: "Coverage Builder Rewrite Pages", requiresAdmin: true },
+  },
+  {
     path: "admin/coverage-builder-rewrite/:id",
     name: "coverage-builder-rewrite-editor",
     component: () => import("./pages/CoverageRewriteEditorPage.vue"),

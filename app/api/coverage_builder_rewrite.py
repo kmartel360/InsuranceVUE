@@ -13,7 +13,12 @@ from app.api.coverage_builder_rewrite_schemas import (
     RewritePublishSchema,
     RewriteSaveSchema,
 )
+from app.api.coverage_builder_rewrite_page_schemas import (
+    RewritePageDraftSchema,
+    RewritePageSaveSchema,
+)
 from app.services import coverage_builder_rewrite as service
+from app.services import coverage_builder_rewrite_pages as pages_service
 from app.services import coverage_builder_rewrite_source as source_service
 from app.utils.audit import get_operator
 from .utils import register_error_handlers, require_admin
@@ -25,6 +30,13 @@ bp = Blueprint(
     url_prefix="/coverage-builder-rewrite/components",
 )
 register_error_handlers(bp)
+# Pages pin published component versions; their library is separate from components.
+pages_bp = Blueprint(
+    "coverage_builder_rewrite_pages",
+    __name__,
+    url_prefix="/coverage-builder-rewrite/pages",
+)
+register_error_handlers(pages_bp)
 # Locked-field values for the designer's test account; read-only.
 source_bp = Blueprint(
     "coverage_builder_rewrite_source",
@@ -36,6 +48,8 @@ logger = logging.getLogger(__name__)
 _create_schema = RewriteDraftSchema()
 _save_schema = RewriteSaveSchema()
 _publish_schema = RewritePublishSchema()
+_page_create_schema = RewritePageDraftSchema()
+_page_save_schema = RewritePageSaveSchema()
 
 
 def _failure(message, status, *, label="Coverage Builder Rewrite request failed", details=None):
@@ -49,9 +63,9 @@ def _admin_error():
     return require_admin()
 
 
-def _validation_failure(error):
+def _validation_failure(error, subject="component"):
     return _failure(
-        "The component definition is invalid.",
+        f"The {subject} definition is invalid.",
         422,
         label="Validation failed",
         details=error.messages,
@@ -183,6 +197,109 @@ def get_published_version(component_id, number):
     if version is None:
         return _failure("Published component version not found.", 404, label="Not found")
     return jsonify({"success": True, "data": service.serialize_snapshot(version)})
+
+
+@pages_bp.route("", methods=["GET"])
+@pages_bp.route("/", methods=["GET"])
+def list_pages():
+    error = _admin_error()
+    if error:
+        return error
+    return jsonify({"success": True, "data": pages_service.list_pages()})
+
+
+def _page_write(action, outcome, page_id, operation, *, status=200):
+    """Run a page write and translate its failures into this module's JSON errors."""
+    try:
+        page = operation()
+        return jsonify({"success": True, "data": pages_service.serialize_page(page)}), status
+    except ValidationError as validation_error:
+        return _validation_failure(validation_error, "page")
+    except pages_service.CoverageBuilderRewriteError as service_error:
+        return _service_failure(service_error)
+    except StaleDataError:
+        db.session.rollback()
+        logger.info("Coverage Builder Rewrite page changed during %s (page_id=%s)", action, page_id)
+        return _failure(
+            "This page changed in another session. Reload the saved draft before continuing.",
+            409,
+            label="Version conflict",
+        )
+    except IntegrityError:
+        db.session.rollback()
+        logger.exception("Coverage Builder Rewrite page %s conflicted (page_id=%s)", action, page_id)
+        return _failure(f"The page could not be {outcome}.", 409)
+    except SQLAlchemyError:
+        db.session.rollback()
+        logger.exception("Coverage Builder Rewrite page %s failed (page_id=%s)", action, page_id)
+        return _failure(f"The page could not be {outcome}.", 500)
+
+
+@pages_bp.route("", methods=["POST"])
+@pages_bp.route("/", methods=["POST"])
+def create_page():
+    error = _admin_error()
+    if error:
+        return error
+    return _page_write(
+        "creation",
+        "created",
+        None,
+        lambda: pages_service.create_page(_page_create_schema.load(request.get_json()), get_operator()),
+        status=201,
+    )
+
+
+@pages_bp.route("/<int:page_id>", methods=["GET"])
+def get_page(page_id):
+    error = _admin_error()
+    if error:
+        return error
+    page = pages_service.get_page(page_id)
+    if page is None:
+        return _failure("Page not found.", 404, label="Not found")
+    return jsonify({"success": True, "data": pages_service.serialize_page(page)})
+
+
+@pages_bp.route("/<int:page_id>", methods=["PUT"])
+def save_page(page_id):
+    error = _admin_error()
+    if error:
+        return error
+    return _page_write(
+        "save",
+        "saved",
+        page_id,
+        lambda: pages_service.save_page(
+            page_id, _page_save_schema.load(request.get_json()), get_operator()
+        ),
+    )
+
+
+@pages_bp.route("/<int:page_id>/publish", methods=["POST"])
+def publish_page(page_id):
+    error = _admin_error()
+    if error:
+        return error
+    return _page_write(
+        "publish",
+        "published",
+        page_id,
+        lambda: pages_service.publish_page(
+            page_id, _publish_schema.load(request.get_json())["version"], get_operator()
+        ),
+    )
+
+
+@pages_bp.route("/<int:page_id>/versions/<int:number>", methods=["GET"])
+def get_published_page_version(page_id, number):
+    error = _admin_error()
+    if error:
+        return error
+    version = pages_service.get_published_version(page_id, number)
+    if version is None:
+        return _failure("Published page version not found.", 404, label="Not found")
+    return jsonify({"success": True, "data": pages_service.serialize_snapshot(version)})
 
 
 @source_bp.route("/<customer_code>", methods=["GET"])
