@@ -78,6 +78,26 @@ it("renders visible compact fields in bordered groups with inline field styling 
   expect(wrapper.text()).not.toContain("Notes");
   expect(wrapper.findAll(".compact-field")).toHaveLength(3);
 });
+it("uses selected preview device for Standard widths without altering runtime classes or values", async () => {
+  open(
+    { fields: [{ key: "note", label: "Note", type: "text", md: 6, lg: 4, offset: 2 }] },
+    { note: "Keep me" },
+  );
+  const field = () => wrapper.findComponent(DynamicFormField).element.parentElement!;
+  expect(field().className).toContain("md:col-span-6");
+  await wrapper.setProps({ previewDevice: "mobile" });
+  expect(field().className).toContain("col-span-12");
+  expect(field().className).not.toContain("md:");
+  expect(field().className).not.toContain("col-start-2");
+  await wrapper.setProps({ previewDevice: "desktop" });
+  expect(field().className).toContain("col-span-4");
+  expect(field().className).toContain("col-start-2");
+  expect(wrapper.find("input").element.value).toBe("Keep me");
+  expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+  await wrapper.setProps({ previewDevice: undefined });
+  expect(field().className).toContain("md:col-span-6");
+  expect(field().className).toContain("lg:col-span-4");
+});
 it.each([
   ["#f0f9ff", "#000000"],
   ["#152638", "#ffffff"],
@@ -180,6 +200,63 @@ it("orders multiple groups within each column without changing field data or Sta
   expect(wrapper.findAll("label").map((el) => el.text())).toEqual(["a", "b", "c", "d"]);
   expect(wrapper.emitted("update:modelValue")).toBeUndefined();
   expect(schema.fields?.map((field) => field.key)).toEqual(["a", "b", "c", "d"]);
+});
+it.each(["standard", "compact"] as const)(
+  "supports both checkbox label positions in %s without changing values",
+  async (layout) => {
+    const field: FormField = {
+      key: "included",
+      label: "Included",
+      type: "checkbox",
+      required: true,
+    };
+    open({ layout, fields: [field] }, { included: false });
+    expect(wrapper.find(".checkbox-label--left").exists()).toBe(false);
+    expect(wrapper.find(".checkbox-label--right").exists()).toBe(false);
+    for (const position of ["left", "right"] as const) {
+      await wrapper.setProps({
+        schema: { layout, fields: [{ ...field, checkboxLabelPosition: position }] },
+      });
+      expect(
+        wrapper.find(`.checkbox-label--${position} .checkbox-option label`).attributes("for"),
+      ).toBe("field-included");
+      expect(wrapper.find("label").text()).toContain("*");
+    }
+    expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+    wrapper.findComponent(Checkbox).vm.$emit("update:modelValue", true);
+    await flushPromises();
+    expect(wrapper.emitted("update:modelValue")?.at(-1)).toEqual([{ included: true }]);
+  },
+);
+it("applies checkbox-group label position to every option and preserves selections", async () => {
+  open(
+    {
+      layout: "compact",
+      fields: [
+        {
+          key: "extensions",
+          label: "Extensions",
+          type: "checkbox_group",
+          checkboxLabelPosition: "left",
+          options: [
+            { label: "First", value: "first" },
+            { label: "Second", value: "second" },
+          ],
+        },
+      ],
+    },
+    { extensions: ["first"] },
+  );
+  expect(wrapper.findAll(".checkbox-label--left .checkbox-option")).toHaveLength(2);
+  expect(wrapper.findAll("label").map((label) => label.attributes("for"))).toEqual([
+    "field-extensions-first",
+    "field-extensions-second",
+  ]);
+  wrapper.findAllComponents(Checkbox)[1]!.vm.$emit("update:modelValue", true);
+  await flushPromises();
+  expect(wrapper.emitted("update:modelValue")?.at(-1)).toEqual([
+    { extensions: ["first", "second"] },
+  ]);
 });
 it("does not mutate field configuration or model values when switching layout", async () => {
   const schema = { fields: structuredClone(fields) };

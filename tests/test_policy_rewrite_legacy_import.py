@@ -242,6 +242,101 @@ def test_legacy_import_dry_run_commit_reconcile_and_idempotency(app, db, test_us
     assert models.PolicyRewriteQuote.query.count() == 1
 
 
+def test_legacy_import_preserves_rounded_allocations_and_rebuilds_commission_basis(
+    app, db, test_user,
+):
+    _account, chain, term = _issued_legacy_root_renewal(db, test_user)
+    opening = models.PolicyTransaction.query.filter_by(
+        policy_id=term.id, transaction_type="RWL",
+    ).one()
+    opening_branch = models.CommissionAllocation.query.filter_by(
+        transaction_id=opening.id, recipient_type="branch",
+    ).one()
+    opening_branch.percentage = Decimal("30.01")
+    opening_branch.amount += Decimal("0.01")
+
+    change = models.PolicyTransaction.query.filter_by(
+        policy_id=term.id, transaction_type="PCH",
+    ).one()
+    change_branch = models.CommissionAllocation.query.filter_by(
+        transaction_id=change.id, recipient_type="branch",
+    ).one()
+    change_branch.percentage = Decimal("32.00")
+    change_branch.amount += Decimal("0.01")
+    db.session.commit()
+    _enable_rewrite_import(db)
+
+    result = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
+
+    assert result["imported"] == 1, result["chains"]
+    quote = models.PolicyRewriteQuote.query.filter_by(legacy_policy_term_id=term.id).one()
+    assert quote.commission_basis["brokerage"]["percentage"] == "10.00"
+    assert quote.commission_basis["branch"]["percentage"] == "30.00"
+    assert quote.commission_basis["agent"]["percentage"] == "60.00"
+
+    imported_opening = models.PolicyRewriteTransaction.query.filter_by(
+        legacy_transaction_id=opening.id,
+    ).one()
+    imported_change = models.PolicyRewriteTransaction.query.filter_by(
+        legacy_transaction_id=change.id,
+    ).one()
+    assert imported_opening.branch_amount == opening_branch.amount
+    assert imported_opening.agreement_snapshot["branch"]["percentage"] == "30.01"
+    assert imported_change.branch_amount == change_branch.amount
+    assert imported_change.agreement_snapshot["branch"]["percentage"] == "32.00"
+    assert drift_report(chain_id=chain.id)["differences"] == []
+
+
+def test_legacy_import_blocks_allocation_amount_difference_over_one_cent(db, test_user):
+    _account, chain, term = _issued_legacy_root_renewal(db, test_user)
+    opening = models.PolicyTransaction.query.filter_by(
+        policy_id=term.id, transaction_type="RWL",
+    ).one()
+    branch = models.CommissionAllocation.query.filter_by(
+        transaction_id=opening.id, recipient_type="branch",
+    ).one()
+    branch.amount += Decimal("0.02")
+    db.session.commit()
+
+    result = run_import(operator="Import Operator", chain_id=chain.id)
+
+    assert result["blocked"] == 1
+    assert any(
+        "allocation amounts do not total gross commission within $0.01" in error
+        for error in result["chains"][0]["errors"]
+    )
+
+
+def test_legacy_import_blocks_rounded_opening_split_without_active_agreements(db, test_user):
+    account, chain, term = _issued_legacy_root_renewal(db, test_user)
+    opening = models.PolicyTransaction.query.filter_by(
+        policy_id=term.id, transaction_type="RWL",
+    ).one()
+    branch = models.CommissionAllocation.query.filter_by(
+        transaction_id=opening.id, recipient_type="branch",
+    ).one()
+    branch.percentage = Decimal("30.01")
+    models.BrokerageBranchAgreement.query.filter_by(
+        brokerage_id=account.brokerage_id,
+        branch_id=account.branch_id,
+        transaction_type="RWL",
+    ).one().end_date = date(2025, 12, 31)
+    models.UserCommissionAgreement.query.filter_by(
+        branch_id=account.branch_id,
+        user_id=account.writing_user_id,
+        transaction_type="RWL",
+    ).one().end_date = date(2025, 12, 31)
+    db.session.commit()
+
+    result = run_import(operator="Import Operator", chain_id=chain.id)
+
+    assert result["blocked"] == 1
+    assert any(
+        "rounded allocation percentages and no active agreements" in error
+        for error in result["chains"][0]["errors"]
+    )
+
+
 def test_legacy_import_dry_run_preserves_skipped_status(db):
     account = make_account(db)
     chain = models.Policy(

@@ -77,9 +77,29 @@ def _allocations(transaction):
     amounts = [Decimal(row.amount) for row in rows if row.amount is not None]
     if any(not value.is_finite() for value in percentages + amounts):
         raise LegacyImportError(f"Transaction {transaction.id} has non-finite commission allocations.")
-    if sum(percentages, Decimal("0")) != Decimal("100.00"):
-        raise LegacyImportError(f"Transaction {transaction.id} allocation percentages do not total 100%.")
+    if any(value < 0 or value > 100 for value in percentages):
+        raise LegacyImportError(f"Transaction {transaction.id} has an allocation percentage outside 0-100%.")
+    if len(amounts) != len(rows):
+        raise LegacyImportError(f"Transaction {transaction.id} has an allocation without an amount.")
+    if transaction.gross_commission is None:
+        raise LegacyImportError(f"Transaction {transaction.id} has no recorded gross commission.")
+    gross_commission = Decimal(transaction.gross_commission)
+    if not gross_commission.is_finite():
+        raise LegacyImportError(f"Transaction {transaction.id} has non-finite gross commission.")
+    if abs(sum(amounts, Decimal("0")) - gross_commission) > CENT:
+        raise LegacyImportError(
+            f"Transaction {transaction.id} allocation amounts do not total gross commission within $0.01."
+        )
     return by_type
+
+
+def _agreement_active_on(agreement, effective_date):
+    return bool(
+        agreement
+        and agreement.is_active
+        and (agreement.effective_date is None or agreement.effective_date <= effective_date)
+        and (agreement.end_date is None or agreement.end_date >= effective_date)
+    )
 
 
 def _agreement_for_transaction(term, transaction):
@@ -110,14 +130,7 @@ def _agreement_reference(model, filters, transaction_type, effective_date, targe
     if not candidates:
         return None
 
-    def active(row):
-        return bool(
-            row.is_active
-            and (row.effective_date is None or row.effective_date <= effective_date)
-            and (row.end_date is None or row.end_date >= effective_date)
-        )
-
-    matching = [row for row in candidates if active(row)]
+    matching = [row for row in candidates if _agreement_active_on(row, effective_date)]
     if target_percentage is not None:
         matching = [
             row for row in matching
@@ -145,6 +158,14 @@ def _commission_basis(term, account, transaction, transaction_type, *, effective
         agent_pct = Decimal(allocation_rows["agent"].percentage)
     else:
         brokerage_pct = branch_pct = agent_pct = None
+    allocation_percentage_total = (
+        brokerage_pct + branch_pct + agent_pct
+        if allocation_rows else None
+    )
+    reconstruct_rounded_split = (
+        allocation_percentage_total is not None
+        and allocation_percentage_total != Decimal("100.00")
+    )
 
     effective_date = effective_date or term.start_date
     company_rate = (
@@ -163,14 +184,14 @@ def _commission_basis(term, account, transaction, transaction_type, *, effective
         {"brokerage_id": account.brokerage_id, "branch_id": account.branch_id},
         transaction_type,
         effective_date,
-        brokerage_pct,
+        None if reconstruct_rounded_split else brokerage_pct,
     )
     user_agreement = _agreement_reference(
         models.UserCommissionAgreement,
         {"branch_id": account.branch_id, "user_id": account.writing_user_id},
         transaction_type,
         effective_date,
-        agent_pct,
+        None if reconstruct_rounded_split else agent_pct,
     )
 
     source = "legacy_agreement"
@@ -183,16 +204,26 @@ def _commission_basis(term, account, transaction, transaction_type, *, effective
         agent_pct = Decimal(user_agreement.user_percentage)
         branch_pct = Decimal("100") - brokerage_pct - agent_pct
         source = "legacy_agreement_fallback"
+    elif reconstruct_rounded_split:
+        if (
+            _agreement_active_on(brokerage_agreement, effective_date)
+            and _agreement_active_on(user_agreement, effective_date)
+        ):
+            brokerage_pct = Decimal(brokerage_agreement.brokerage_percentage)
+            agent_pct = Decimal(user_agreement.user_percentage)
+            branch_pct = Decimal("100") - brokerage_pct - agent_pct
+            source = "legacy_agreement_rounding"
+        else:
+            raise LegacyImportError(
+                f"Term {term.id} has rounded allocation percentages and no active agreements "
+                "to establish its commission split."
+            )
     elif (
         brokerage_agreement is None
         or user_agreement is None
         or not (
-            brokerage_agreement.is_active
-            and (brokerage_agreement.effective_date is None or brokerage_agreement.effective_date <= effective_date)
-            and (brokerage_agreement.end_date is None or brokerage_agreement.end_date >= effective_date)
-            and user_agreement.is_active
-            and (user_agreement.effective_date is None or user_agreement.effective_date <= effective_date)
-            and (user_agreement.end_date is None or user_agreement.end_date >= effective_date)
+            _agreement_active_on(brokerage_agreement, effective_date)
+            and _agreement_active_on(user_agreement, effective_date)
         )
     ):
         source = "legacy_allocation"
@@ -530,7 +561,10 @@ def _create_quote(term, account, predecessor, predecessor_snapshot, named_insure
         premium=Decimal("0") if is_unrecorded else Decimal(opening.premium),
         statement_month=opening.statement_month if opening and not stub else None,
         status="pending" if is_unrecorded else "confirmed",
-        agreement_snapshot=deepcopy(basis),
+        agreement_snapshot=(
+            _transaction_basis(quote, opening)
+            if opening and not stub else deepcopy(basis)
+        ),
         legacy_transaction_id=None if stub or is_unrecorded else opening.id,
     )
     if not is_unrecorded:

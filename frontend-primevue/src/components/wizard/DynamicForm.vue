@@ -114,6 +114,7 @@ import { orderedCompactGroups } from "./compactGroupOrder";
 const props = defineProps<{
   schema: FormComponent["field_schema"];
   modelValue: Record<string, any>;
+  previewDevice?: "desktop" | "mobile";
 }>();
 
 const emit = defineEmits<{
@@ -203,6 +204,20 @@ const OFFSET: Record<number, string> = {
   11: "col-start-11",
   12: "col-start-12",
 };
+const PREVIEW_SPAN: Record<number, string> = {
+  1: "col-span-1",
+  2: "col-span-2",
+  3: "col-span-3",
+  4: "col-span-4",
+  5: "col-span-5",
+  6: "col-span-6",
+  7: "col-span-7",
+  8: "col-span-8",
+  9: "col-span-9",
+  10: "col-span-10",
+  11: "col-span-11",
+  12: "col-span-12",
+};
 
 function fieldColClass(field: FormField): string {
   if (field.type === "break") return "[grid-column:1/-1] h-0 min-h-0 overflow-hidden p-0";
@@ -213,6 +228,15 @@ function fieldColClass(field: FormField): string {
   const lg = f.lg as number | undefined;
   const offset = f.offset as number | undefined;
   const parts: string[] = ["col-span-12"];
+  if (props.previewDevice) {
+    const span = props.previewDevice === "desktop" ? (lg ?? md) : 12;
+    return [
+      PREVIEW_SPAN[span] ?? "col-span-12",
+      props.previewDevice === "desktop" && offset ? OFFSET[offset] : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
   if (sm) parts.push(SM[sm] ?? "");
   if (md < 12 || sm || lg) parts.push(MD[md] ?? "");
   if (lg) parts.push(LG[lg] ?? "");

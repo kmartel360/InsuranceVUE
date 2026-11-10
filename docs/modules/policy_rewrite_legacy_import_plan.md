@@ -277,14 +277,40 @@ Restored-copy rehearsal (2026-11-10):
   transactions in scope; 872 financial transactions have 2,616 allocation rows.
 - The importer sees 391 policy rows: 11 have no eligible terms and are reported as
   skipped; 320 eligible chains are ready and 60 are blocked.
-- Blockers include allocation percentages not totaling 100% (72 transaction
-  validations), named-insured validation (3 terms), effective-date reconciliation
-  (2 transactions), and incomplete REI reversal allocations (1 transaction).
+- Blockers include allocation percentages not totaling 100% (72 transactions
+  across 56 chains), named-insured validation (3 terms across 2 chains),
+  effective-date reconciliation (2 transactions across 2 chains), and incomplete
+  REI reversal allocations (1 transaction). All 72 percentage-blocked transactions
+  have three allocation rows whose amounts sum to gross commission within $0.01;
+  60 totals are within 0.10 percentage points of 100%, while 12 differ by more.
+  Of those 12, 11 differ from gross commission by exactly $0.01; the other balances
+  exactly but its reconstructed percentages use an older calculation total.
+- The user considers a difference of up to $0.01 between historical allocation
+  totals and gross commission immaterial. Preserve the recorded dollar allocations;
+  do not use this decision to bypass missing or invalid allocations or discrepancies
+  greater than $0.01.
+- After implementing that rule, the restored-copy dry run reports 376 ready chains,
+  4 blocked chains, 11 skipped chains, and 0 imported. No commission-allocation
+  blockers remain. The remaining blockers are 3 named-insured validation errors
+  across 2 chains and 2 effective-date mismatches across 2 chains. The database
+  currently has 2 rewrite quotes, none marked as legacy imports.
+- Financial allocations now require exactly one brokerage, branch, and agent row,
+  valid finite amounts/percentages, and dollar totals within $0.01 of gross
+  commission. Historical transaction amounts and percentages remain unchanged in
+  their snapshots. When opening percentages do not total 100%, the term's future
+  commission basis is reconstructed from active agreements; without active
+  agreements to establish the split, the chain remains blocked.
+- [FR-08](../../design_review/financial_reporting_review.md) already tracks
+  deterministic handling of residual cents in the older independently rounded
+  allocation path. Rewrite calculations currently assign the residual to the branch;
+  retain and test that behavior rather than introducing a second rounding rule.
 - The source backup timestamp has not yet been confirmed. The detailed dry-run
   report stays in the local rehearsal folder and must not be committed.
 
 Remaining:
 1. Confirm the restored backup is the intended post-repair snapshot.
-2. Review and resolve the 60 blocked chains, then repeat the dry run.
-3. Rehearse `--commit` only on the restored copy and review the drift report.
+2. Resolve the 4 remaining blocked chains and repeat the dry run.
+3. Review FR-08's older rounding path and verify the rewrite's existing branch-residual
+   rule with regression tests.
+4. Rehearse `--commit` only on the restored copy and review the drift report.
    Do not commit against live data.

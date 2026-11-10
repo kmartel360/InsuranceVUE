@@ -1075,6 +1075,26 @@ onMounted(loadData);
                         size="small"
                         placeholder="Yes, No"
                       />
+                      <Select
+                        v-else-if="['checkbox', 'checkbox_group'].includes(field.type)"
+                        :input-id="`checkbox-label-${idx}`"
+                        :aria-label="`Label position for ${field.label || field.name || idx + 1}`"
+                        :model-value="field.checkboxLabelPosition ?? 'default'"
+                        :options="[
+                          { label: 'Default', value: 'default' },
+                          { label: 'Left', value: 'left' },
+                          { label: 'Right', value: 'right' },
+                        ]"
+                        option-label="label"
+                        option-value="value"
+                        class="w-full"
+                        size="small"
+                        @update:model-value="
+                          $event === 'default'
+                            ? delete field.checkboxLabelPosition
+                            : (field.checkboxLabelPosition = $event)
+                        "
+                      />
                       <span v-else class="text-surface-300 text-xs px-1">—</span>
                     </td>
                     <td class="px-1 py-1">

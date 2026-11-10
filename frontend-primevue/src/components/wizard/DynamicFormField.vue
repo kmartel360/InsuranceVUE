@@ -1,7 +1,12 @@
 <template>
   <div
     class="dynamic-field"
-    :class="compact ? ['compact-field', `compact-field--${field.type}`] : undefined"
+    :class="[
+      compact ? ['compact-field', `compact-field--${field.type}`] : undefined,
+      ['checkbox', 'checkbox_group'].includes(field.type) && field.checkboxLabelPosition
+        ? `checkbox-label--${field.checkboxLabelPosition}`
+        : undefined,
+    ]"
   >
     <!-- Label: informational text only — flex+items-end aligns it with adjacent inputs -->
     <template v-if="field.type === 'label'">
@@ -35,7 +40,7 @@
 
     <!-- Checkbox -->
     <template v-else-if="field.type === 'checkbox'">
-      <div class="flex items-center gap-2 mt-1">
+      <div class="flex items-center gap-2 mt-1 checkbox-option">
         <Checkbox
           :inputId="`field-${fieldKey}`"
           :modelValue="value"
@@ -58,7 +63,11 @@
             <span v-html="field.label" /><span v-if="required" class="text-red-500 ml-0.5">*</span>
           </legend>
           <div class="flex flex-wrap gap-3">
-            <div v-for="opt in options" :key="opt.value" class="flex items-center gap-2">
+            <div
+              v-for="opt in options"
+              :key="opt.value"
+              class="flex items-center gap-2 checkbox-option"
+            >
               <Checkbox
                 :inputId="`field-${fieldKey}-${opt.value}`"
                 :modelValue="(value ?? []).includes(opt.value)"
@@ -74,7 +83,7 @@
             </div>
           </div>
         </fieldset>
-        <div v-else class="flex items-center gap-2 mt-1">
+        <div v-else class="flex items-center gap-2 mt-1 checkbox-option">
           <Checkbox
             :inputId="`field-${fieldKey}`"
             :modelValue="value"
@@ -417,6 +426,9 @@ const vdividerStyle = computed(() => {
 .dynamic-field {
   display: contents;
 }
+.checkbox-label--left .checkbox-option > label {
+  order: -1;
+}
 .compact-field {
   display: block;
   min-width: 0;
@@ -468,6 +480,18 @@ const vdividerStyle = computed(() => {
 .compact-field--switch > p,
 .compact-field--radio > p {
   margin-left: calc(42% + 0.4rem);
+}
+.compact-field--checkbox.checkbox-label--right > div {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.compact-field--checkbox.checkbox-label--right > div > :first-child {
+  grid-column: 1;
+}
+.compact-field--checkbox.checkbox-label--right > div > label {
+  grid-column: 2;
+}
+.compact-field--checkbox.checkbox-label--right > p {
+  margin-left: 0;
 }
 .compact-field :deep(.p-inputtext),
 .compact-field :deep(.p-select-label),

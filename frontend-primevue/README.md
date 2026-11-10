@@ -6,6 +6,19 @@ Learn more about the recommended Project Setup and IDE Support in the [Vue Docs 
 
 ## Component builder layouts
 
+The Component Editor's live preview has **Desktop / Mobile** controls. Desktop
+uses a 1100px canvas (the default); Mobile uses 390px. Scroll within the preview
+to inspect a canvas wider than the panel. Switching devices preserves preview
+values and does not change the saved component. Schema-driven Standard fields
+also use the selected device's column widths, independent of the editor window.
+
+Checkbox fields (including checkbox-group option labels) offer **Label position:
+Default / Left / Right** in both component editors. The per-field setting is
+`checkboxLabelPosition`. Default preserves the existing style: standalone
+checkbox labels are left in Compact and right in Standard; checkbox-group
+options remain right. Explicit Left/Right applies in preview and runtime without
+changing saved values or label associations.
+
 The Component Editor and the step builder's Edit Component dialog offer
 **Layout: Standard / Compact** for schema-driven forms. The choice is saved as
 `field_schema.layout` (`"standard"` or `"compact"`); an omitted setting keeps the

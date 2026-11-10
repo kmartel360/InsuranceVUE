@@ -60,6 +60,7 @@ export interface FormField {
   helper?: string; // caption below the field
   default?: any; // pre-filled value; use "{{current_date}}" for today's date
   readonly?: boolean; // disables input
+  checkboxLabelPosition?: "left" | "right";
   mask?: "phone" | "date" | "postal"; // input mask for tel/text fields
   options?: Array<{ label: string; value: string }>;
   /** Conditional visibility rule for this field. */

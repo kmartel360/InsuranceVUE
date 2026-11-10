@@ -141,6 +141,27 @@ it("defaults existing components to Standard and previews, saves and reloads Com
   expect(wrapper.find(".compact-form").exists()).toBe(false);
   expect(component.field_schema.fields?.[0]?.key).toBe("limit");
 });
+it("switches Desktop and Mobile preview without saving device settings or resetting values", async () => {
+  await openEditor();
+  const canvas = () => wrapper.find(".component-preview-canvas");
+  const form = () => wrapper.findComponent(DynamicForm);
+  expect(canvas().attributes("style")).toContain("width: 1100px");
+  expect(form().props()).toMatchObject({ previewDevice: "desktop" });
+  form().vm.$emit("update:modelValue", { limit: 500 });
+  await flushPromises();
+  await click("Mobile");
+  expect(canvas().attributes("style")).toContain("width: 390px");
+  expect(form().props()).toMatchObject({ previewDevice: "mobile", modelValue: { limit: 500 } });
+  expect(wrapper.find('button[aria-pressed="true"]').text()).toBe("Mobile");
+  await click("Hide Preview");
+  await click("Show Preview");
+  expect(form().props()).toMatchObject({ previewDevice: "mobile", modelValue: { limit: 500 } });
+  await click("Desktop");
+  expect(canvas().attributes("style")).toContain("width: 1100px");
+  await click("Save");
+  expect(component.field_schema).not.toHaveProperty("previewDevice");
+  expect(mocks.update).toHaveBeenCalledTimes(1);
+});
 it("previews and persists column count and group placement through both editors", async () => {
   component.field_schema = {
     ...component.field_schema,
@@ -237,6 +258,37 @@ it("reorders groups beside column selectors and persists their order in both edi
     ["b", 1],
   ]);
   expect(component.field_schema.fields?.map((field) => field.key)).toEqual(["a", "b"]);
+});
+it("previews and persists checkbox label position in both component editors", async () => {
+  component.field_schema = {
+    layout: "compact",
+    fields: [{ key: "included", name: "included", label: "Included", type: "checkbox" }],
+  };
+  await openEditor();
+  await selectLayout("checkbox-label-0", "right");
+  expect(wrapper.find(".checkbox-label--right").exists()).toBe(true);
+  await click("Save");
+  expect(component.field_schema.fields?.[0]?.checkboxLabelPosition).toBe("right");
+  wrapper.unmount();
+  await openEditor();
+  expect(wrapper.find(".checkbox-label--right").exists()).toBe(true);
+  wrapper.unmount();
+  wrapper = mount(StepBuilderStepPage, { global });
+  await flushPromises();
+  await wrapper
+    .findAllComponents(Button)
+    .find((button) => button.props("icon") === "pi pi-pencil" && !button.props("label"))!
+    .trigger("click");
+  await flushPromises();
+  await selectLayout("checkbox-label-0", "left");
+  await click("Save Changes");
+  expect(component.field_schema.fields?.[0]?.checkboxLabelPosition).toBe("left");
+  wrapper.unmount();
+  await openEditor();
+  await selectLayout("checkbox-label-0", "default");
+  await click("Save");
+  expect(component.field_schema.fields?.[0]?.checkboxLabelPosition).toBeUndefined();
+  expect(component.field_schema.fields?.[0]?.key).toBe("included");
 });
 it("saves Compact for newly created components", async () => {
   mocks.route.params.componentId = "new";

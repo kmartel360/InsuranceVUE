@@ -402,7 +402,32 @@
                           size="small"
                         />
                       </div>
-                      <div>
+                      <div v-if="['checkbox', 'checkbox_group'].includes(field.type)">
+                        <label
+                          :for="`checkbox-label-${idx}`"
+                          class="text-xs text-surface-500 block mb-1"
+                          >Label position</label
+                        >
+                        <Select
+                          :input-id="`checkbox-label-${idx}`"
+                          :model-value="field.checkboxLabelPosition ?? 'default'"
+                          :options="[
+                            { label: 'Default', value: 'default' },
+                            { label: 'Left', value: 'left' },
+                            { label: 'Right', value: 'right' },
+                          ]"
+                          option-label="label"
+                          option-value="value"
+                          class="w-full"
+                          size="small"
+                          @update:model-value="
+                            $event === 'default'
+                              ? delete field.checkboxLabelPosition
+                              : (field.checkboxLabelPosition = $event)
+                          "
+                        />
+                      </div>
+                      <div v-else>
                         <p
                           class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5"
                         >
@@ -920,43 +945,78 @@
       <!-- Right: live preview pane -->
       <div
         v-if="previewVisible"
-        class="w-[40%] shrink-0 border-l border-surface-200 overflow-y-auto bg-surface-50"
+        class="w-[40%] min-w-0 shrink-0 border-l border-surface-200 overflow-y-auto bg-surface-50"
       >
-        <div class="sticky top-0 bg-white border-b border-surface-200 px-4 py-2.5 z-10">
+        <div
+          class="sticky top-0 bg-white border-b border-surface-200 px-4 py-2.5 z-10 flex flex-wrap items-center justify-between gap-2"
+        >
           <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
             >Live Preview</span
           >
+          <div class="flex gap-1" role="group" aria-label="Preview device">
+            <Button
+              label="Desktop"
+              icon="pi pi-desktop"
+              size="small"
+              :severity="previewDevice === 'desktop' ? 'primary' : 'secondary'"
+              :aria-pressed="previewDevice === 'desktop'"
+              @click="previewDevice = 'desktop'"
+            />
+            <Button
+              label="Mobile"
+              icon="pi pi-mobile"
+              size="small"
+              :severity="previewDevice === 'mobile' ? 'primary' : 'secondary'"
+              :aria-pressed="previewDevice === 'mobile'"
+              @click="previewDevice = 'mobile'"
+            />
+          </div>
         </div>
-        <div class="p-5">
-          <!-- Vueform live preview -->
+        <div class="overflow-x-auto p-5" role="region" aria-label="Component preview" tabindex="0">
           <div
-            v-if="componentData.section_type === 'vueform'"
-            class="bg-white rounded-xl border border-surface-200 p-5 shadow-sm"
+            class="component-preview-canvas"
+            :style="{ width: previewDevice === 'desktop' ? '1100px' : '390px' }"
           >
-            <h4 v-if="componentData.name" class="text-base font-semibold text-surface-800 m-0 mb-4">
-              {{ componentData.name }}
-            </h4>
+            <!-- Vueform live preview -->
             <div
-              v-if="Object.keys(vueformPreviewSchema).length === 0"
-              class="text-center py-6 text-surface-400 border-2 border-dashed border-surface-200 rounded-xl"
+              v-if="componentData.section_type === 'vueform'"
+              class="bg-white rounded-xl border border-surface-200 p-5 shadow-sm"
             >
-              <p class="text-sm m-0">Paste a valid schema to preview</p>
+              <h4
+                v-if="componentData.name"
+                class="text-base font-semibold text-surface-800 m-0 mb-4"
+              >
+                {{ componentData.name }}
+              </h4>
+              <div
+                v-if="Object.keys(vueformPreviewSchema).length === 0"
+                class="text-center py-6 text-surface-400 border-2 border-dashed border-surface-200 rounded-xl"
+              >
+                <p class="text-sm m-0">Paste a valid schema to preview</p>
+              </div>
+              <Vueform v-else :schema="vueformPreviewSchema" />
             </div>
-            <Vueform v-else :schema="vueformPreviewSchema" />
-          </div>
-          <!-- Standard field preview -->
-          <div
-            v-else-if="previewSchema.fields.length === 0"
-            class="text-center py-10 text-surface-400 border-2 border-dashed border-surface-200 rounded-xl"
-          >
-            <i class="pi pi-eye text-3xl mb-3 opacity-40 block" />
-            <p class="text-sm m-0">Add fields to see the preview</p>
-          </div>
-          <div v-else class="bg-white rounded-xl border border-surface-200 p-5 shadow-sm">
-            <h4 v-if="componentData.name" class="text-base font-semibold text-surface-800 m-0 mb-4">
-              {{ componentData.name }}
-            </h4>
-            <DynamicForm :schema="previewSchema" v-model="previewData" />
+            <!-- Standard field preview -->
+            <div
+              v-else-if="previewSchema.fields.length === 0"
+              class="text-center py-10 text-surface-400 border-2 border-dashed border-surface-200 rounded-xl"
+            >
+              <i class="pi pi-eye text-3xl mb-3 opacity-40 block" />
+              <p class="text-sm m-0">Add fields to see the preview</p>
+            </div>
+            <div v-else class="bg-white rounded-xl border border-surface-200 p-5 shadow-sm">
+              <h4
+                v-if="componentData.name"
+                class="text-base font-semibold text-surface-800 m-0 mb-4"
+              >
+                {{ componentData.name }}
+              </h4>
+              <DynamicForm
+                :schema="previewSchema"
+                v-model="previewData"
+                :preview-device="previewDevice"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -999,6 +1059,7 @@ const isNew = computed(() => !componentId.value || componentId.value === "new");
 const loadingComponent = ref(false);
 const saving = ref(false);
 const previewVisible = ref(true);
+const previewDevice = ref<"desktop" | "mobile">("desktop");
 const previewData = ref<Record<string, any>>({});
 const vueformSchemaJson = ref("");
 const vueformJsonError = ref("");
