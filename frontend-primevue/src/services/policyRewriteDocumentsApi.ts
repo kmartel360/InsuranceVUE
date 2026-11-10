@@ -122,7 +122,8 @@ export interface RewriteDocumentCatalogueField {
 }
 
 export interface RewriteDocumentFieldCatalogue {
-  contract_type: RewriteDocumentContractType;
+  /** Null when the catalogue was requested without a line or contract type. */
+  contract_type: RewriteDocumentContractType | null;
   line_of_business_id: number | null;
   fields: RewriteDocumentCatalogueField[];
 }
