@@ -1,12 +1,14 @@
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
+import Tab from "primevue/tab";
 import type {
   PolicyRewriteQuote,
   PolicyRewriteRevisionDetail,
   RewriteContractSnapshot,
 } from "@/services/policyRewriteApi";
 import type { RewriteHomeContract, RewriteHomeProperty } from "../services/homeReferenceApi";
+import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import PolicyRewriteHomeDetailPage from "./PolicyRewriteHomeDetailPage.vue";
 
 const mocks = vi.hoisted(() => ({
@@ -180,30 +182,57 @@ const issuedSnapshot: RewriteContractSnapshot<RewriteHomeContract> = {
 
 let wrapper: VueWrapper | undefined;
 
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 afterEach(() => {
   wrapper?.unmount();
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
 });
+
+const issuedRevisions = (): PolicyRewriteRevisionDetail<RewriteHomeContract> => ({
+  quote_id: 9,
+  version: 3,
+  status: "issued",
+  issued_at: quote.issued_at,
+  transaction: null,
+  revisions: [
+    {
+      id: 12,
+      quote_version: 3,
+      revision_type: "issue",
+      created_at: "2026-11-05T12:00:00Z",
+      created_by_user_id: 1,
+      contract_snapshot: issuedSnapshot,
+    },
+  ],
+});
+
+async function openHome(
+  overrides: Partial<PolicyRewriteQuote<RewriteHomeContract>> = {},
+  revisions: PolicyRewriteRevisionDetail<RewriteHomeContract> = issuedRevisions(),
+) {
+  mocks.quote.mockResolvedValue({ ...quote, ...overrides });
+  mocks.revisions.mockResolvedValue(revisions);
+  wrapper = mount(PolicyRewriteHomeDetailPage, {
+    props: { customerCode: "100001", quoteId: "9" },
+    global: { plugins: [PrimeVue], stubs: { RewritePolicyDocumentsPanel: true } },
+  });
+  await flushPromises();
+}
+const tabs = () => wrapper!.findAllComponents(Tab);
 
 it("renders the issued Home snapshot rather than substituting the quote record", async () => {
   mocks.quote.mockResolvedValue(quote);
-  mocks.revisions.mockResolvedValue({
-    quote_id: 9,
-    version: 3,
-    status: "issued",
-    issued_at: quote.issued_at,
-    transaction: null,
-    revisions: [
-      {
-        id: 12,
-        quote_version: 3,
-        revision_type: "issue",
-        created_at: "2026-11-05T12:00:00Z",
-        created_by_user_id: 1,
-        contract_snapshot: issuedSnapshot,
-      },
-    ],
-  } satisfies PolicyRewriteRevisionDetail<RewriteHomeContract>);
+  mocks.revisions.mockResolvedValue(issuedRevisions());
   wrapper = mount(PolicyRewriteHomeDetailPage, {
     props: { customerCode: "100001", quoteId: "9" },
     global: { plugins: [PrimeVue] },
@@ -220,4 +249,48 @@ it("renders the issued Home snapshot rather than substituting the quote record",
   expect(wrapper.text()).not.toContain("Current quote address");
   expect(wrapper.text()).toContain("Dwelling Limit");
   expect(wrapper.text()).toContain("Base (");
+});
+
+it("splits an issued Home policy into Policy Information, Property & Coverages and Documents tabs", async () => {
+  await openHome();
+
+  expect(tabs().map((tab) => tab.text())).toEqual([
+    "Policy Information",
+    "Property & Coverages (2)",
+    "Documents",
+  ]);
+  expect(wrapper!.find(".snapshot-policy-information").exists()).toBe(true);
+  expect(wrapper!.text()).toContain("Issued snapshot address");
+});
+
+it("mounts the documents panel for this Home policy only once its tab is opened", async () => {
+  await openHome();
+  expect(wrapper!.findComponent(RewritePolicyDocumentsPanel).exists()).toBe(false);
+
+  await tabs()
+    .find((tab) => tab.props("value") === "documents")!
+    .trigger("click");
+  await flushPromises();
+
+  const panel = wrapper!.findComponent(RewritePolicyDocumentsPanel);
+  expect(panel.exists()).toBe(true);
+  expect(panel.props()).toEqual({
+    customerCode: "100001",
+    quoteId: 9,
+    contractType: "home",
+    lineOfBusinessId: 4,
+  });
+});
+
+it("does not offer Documents for a quote that is not issued", async () => {
+  await openHome({ status: "quote" });
+
+  expect(tabs().map((tab) => tab.props("value"))).toEqual(["policy-information", "property"]);
+});
+
+it("shows no tabs, and no Documents, when the issued snapshot is missing", async () => {
+  await openHome({}, { ...issuedRevisions(), revisions: [] });
+
+  expect(wrapper!.text()).toContain("The issued Home snapshot is missing");
+  expect(tabs()).toHaveLength(0);
 });

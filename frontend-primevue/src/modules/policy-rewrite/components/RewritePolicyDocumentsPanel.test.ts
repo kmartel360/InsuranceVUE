@@ -1,0 +1,330 @@
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import Button from "primevue/button";
+import PrimeVue from "primevue/config";
+import { defineComponent, h } from "vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import type { RewriteGeneratedDocument } from "@/services/policyRewriteDocumentsApi";
+import { formatDate } from "@/utils/formatters";
+import RewritePolicyDocumentsPanel from "./RewritePolicyDocumentsPanel.vue";
+
+const mocks = vi.hoisted(() => ({
+  list: vi.fn(),
+  view: vi.fn(),
+  download: vi.fn(),
+  viewNative: vi.fn(),
+  downloadNative: vi.fn(),
+  toastAdd: vi.fn(),
+}));
+
+vi.mock("@/services/policyRewriteDocumentsApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/policyRewriteDocumentsApi")>()),
+  policyRewriteDocumentsApi: {
+    listPolicyDocuments: mocks.list,
+    viewDocument: mocks.view,
+    downloadDocument: mocks.download,
+  },
+}));
+vi.mock("@/utils/native", () => ({
+  viewNative: mocks.viewNative,
+  downloadNative: mocks.downloadNative,
+}));
+vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toastAdd }) }));
+
+const generated = (overrides: Partial<RewriteGeneratedDocument>): RewriteGeneratedDocument => ({
+  id: 1,
+  filename: "Declarations_POL-9_0123456789ab.pdf",
+  mime_type: "application/pdf",
+  file_size: 1024,
+  uploaded_by: "agent@example.com",
+  uploaded_at: "2026-03-02",
+  notes: null,
+  policy_number: "POL-9",
+  policy_rewrite_quote_id: 9,
+  policy_rewrite_revision_id: 11,
+  policy_rewrite_cancellation_id: null,
+  policy_rewrite_document_template_id: 1,
+  document_category_id: 3,
+  category_name: "Policy Documents",
+  ...overrides,
+});
+
+const declarations = generated({ id: 1 });
+const changeLetter = generated({
+  id: 2,
+  filename: "Change_letter_POL-9_abcdef012345.docx",
+  uploaded_by: null,
+  uploaded_at: null,
+  category_name: null,
+});
+const pinkCard = generated({ id: 3, filename: "Pink_card_POL-9_aaaaaaaaaaaa.pdf" });
+
+const DialogStub = defineComponent({
+  name: "RewriteGenerateDocumentDialog",
+  props: {
+    modelValue: { type: Boolean, default: false },
+    customerCode: { type: String, default: "" },
+    quoteId: { type: Number, default: 0 },
+    contractType: { type: String, default: "" },
+    lineOfBusinessId: { type: Number, default: 0 },
+  },
+  emits: ["update:modelValue", "generated"],
+  setup: () => () => h("div", { class: "dialog-stub" }),
+});
+
+let wrapper: VueWrapper;
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.list.mockResolvedValue([declarations, changeLetter]);
+  mocks.view.mockResolvedValue(new Blob(["view"]));
+  mocks.download.mockResolvedValue(new Blob(["download"]));
+  mocks.viewNative.mockResolvedValue(undefined);
+  mocks.downloadNative.mockResolvedValue(null);
+});
+afterEach(() => {
+  wrapper?.unmount();
+});
+
+async function open(props: Partial<{ quoteId: number }> = {}) {
+  wrapper = mount(RewritePolicyDocumentsPanel, {
+    props: {
+      customerCode: "123456",
+      quoteId: 9,
+      contractType: "auto",
+      lineOfBusinessId: 2,
+      ...props,
+    },
+    global: {
+      plugins: [PrimeVue],
+      directives: { tooltip: {} },
+      stubs: { RewriteGenerateDocumentDialog: DialogStub },
+    },
+  });
+  await flushPromises();
+}
+const dialog = () => wrapper.findComponent(DialogStub);
+const buttonLabelled = (label: string) =>
+  wrapper.findAllComponents(Button).find((button) => button.props("label") === label)!;
+const rowButton = (action: "View" | "Download", name: string) =>
+  wrapper.find(`button[aria-label="${action} ${name}"]`);
+const rows = () => wrapper.findAll("tbody tr");
+
+describe("policy documents panel", () => {
+  it("lists the documents generated for this policy under their readable names", async () => {
+    await open();
+
+    expect(mocks.list).toHaveBeenCalledExactlyOnceWith("123456", 9);
+    expect(rows()).toHaveLength(2);
+    const [first, second] = rows();
+    expect(first!.text()).toContain("Declarations_POL-9.pdf");
+    expect(first!.text()).toContain("Policy Documents");
+    expect(first!.text()).toContain(formatDate("2026-03-02"));
+    expect(first!.text()).toContain("agent@example.com");
+    expect(first!.find("i.pi-file-pdf").exists()).toBe(true);
+    expect(second!.text()).toContain("Change_letter_POL-9.docx");
+    expect(second!.find("i.pi-file-word").exists()).toBe(true);
+    expect(wrapper.text()).not.toContain("0123456789ab");
+    expect(wrapper.text()).not.toContain("abcdef012345");
+  });
+
+  it("shows a dash where a document has no category, date or author", async () => {
+    await open();
+
+    const [, second] = rows();
+    expect(second!.findAll("span.text-surface-300")).toHaveLength(3);
+  });
+
+  it("shows a loading state until the documents arrive", async () => {
+    let release!: (value: RewriteGeneratedDocument[]) => void;
+    mocks.list.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    await open();
+
+    expect(wrapper.find('[role="status"]').exists()).toBe(true);
+    expect(wrapper.find("table").exists()).toBe(false);
+
+    release([declarations]);
+    await flushPromises();
+    expect(wrapper.find('[role="status"]').exists()).toBe(false);
+    expect(rows()).toHaveLength(1);
+  });
+
+  it("explains that no documents have been generated yet", async () => {
+    mocks.list.mockResolvedValue([]);
+    await open();
+
+    expect(wrapper.text()).toContain("No documents have been generated for this policy yet.");
+  });
+
+  describe("when the list cannot be loaded", () => {
+    it("says so instead of claiming there are no documents, and can try again", async () => {
+      mocks.list.mockRejectedValueOnce(new Error("Network down"));
+      await open();
+
+      expect(wrapper.text()).toContain("Network down");
+      expect(wrapper.text()).not.toContain("No documents have been generated");
+      expect(wrapper.find("table").exists()).toBe(false);
+
+      await buttonLabelled("Try again").trigger("click");
+      await flushPromises();
+      expect(mocks.list).toHaveBeenCalledTimes(2);
+      expect(wrapper.text()).not.toContain("Network down");
+      expect(rows()).toHaveLength(2);
+    });
+
+    it("keeps generating available", async () => {
+      mocks.list.mockRejectedValue(new Error("Network down"));
+      await open();
+
+      expect(buttonLabelled("Generate document").attributes("disabled")).toBeUndefined();
+    });
+  });
+
+  describe("generating", () => {
+    it("opens the dialog for this policy's line of business", async () => {
+      await open();
+      expect(dialog().props()).toMatchObject({
+        modelValue: false,
+        customerCode: "123456",
+        quoteId: 9,
+        contractType: "auto",
+        lineOfBusinessId: 2,
+      });
+
+      await buttonLabelled("Generate document").trigger("click");
+      expect(dialog().props("modelValue")).toBe(true);
+
+      dialog().vm.$emit("update:modelValue", false);
+      await flushPromises();
+      expect(dialog().props("modelValue")).toBe(false);
+    });
+
+    it("refreshes the list and confirms by name once a document is generated", async () => {
+      await open();
+      mocks.list.mockResolvedValue([pinkCard, declarations, changeLetter]);
+
+      dialog().vm.$emit("generated", pinkCard);
+      await flushPromises();
+
+      expect(mocks.list).toHaveBeenCalledTimes(2);
+      expect(rows()).toHaveLength(3);
+      expect(rows()[0]!.text()).toContain("Pink_card_POL-9.pdf");
+      expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          severity: "success",
+          summary: "Document generated",
+          detail: "Pink_card_POL-9.pdf",
+        }),
+      );
+    });
+
+    it("keeps the rows and offers a retry when the refresh fails", async () => {
+      await open();
+      mocks.list.mockRejectedValueOnce(new Error("Network down"));
+
+      dialog().vm.$emit("generated", pinkCard);
+      await flushPromises();
+
+      expect(rows()).toHaveLength(2);
+      expect(wrapper.text()).toContain("Network down");
+      expect(buttonLabelled("Try again").exists()).toBe(true);
+    });
+  });
+
+  describe("viewing", () => {
+    it("opens the file under its readable name", async () => {
+      await open();
+
+      await rowButton("View", "Declarations_POL-9.pdf").trigger("click");
+      await flushPromises();
+
+      expect(mocks.view).toHaveBeenCalledExactlyOnceWith(1);
+      expect(mocks.viewNative).toHaveBeenCalledExactlyOnceWith(
+        "Declarations_POL-9.pdf",
+        expect.any(Blob),
+      );
+    });
+
+    it("tells the user when the file cannot be opened", async () => {
+      mocks.view.mockRejectedValue(new Error("gone"));
+      await open();
+
+      await rowButton("View", "Declarations_POL-9.pdf").trigger("click");
+      await flushPromises();
+
+      expect(mocks.viewNative).not.toHaveBeenCalled();
+      expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ severity: "error", detail: "Could not open file" }),
+      );
+    });
+  });
+
+  describe("downloading", () => {
+    it("saves the file under its readable name without a message in the browser", async () => {
+      await open();
+
+      await rowButton("Download", "Change_letter_POL-9.docx").trigger("click");
+      await flushPromises();
+
+      expect(mocks.download).toHaveBeenCalledExactlyOnceWith(2);
+      expect(mocks.downloadNative).toHaveBeenCalledExactlyOnceWith(
+        "Change_letter_POL-9.docx",
+        expect.any(Blob),
+      );
+      expect(mocks.toastAdd).not.toHaveBeenCalled();
+    });
+
+    it("reports where a native app saved the file", async () => {
+      mocks.downloadNative.mockResolvedValue("Saved to /Documents/Declarations_POL-9.pdf");
+      await open();
+
+      await rowButton("Download", "Declarations_POL-9.pdf").trigger("click");
+      await flushPromises();
+
+      expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          severity: "success",
+          detail: "Saved to /Documents/Declarations_POL-9.pdf",
+        }),
+      );
+    });
+
+    it("tells the user when the file cannot be downloaded", async () => {
+      mocks.download.mockRejectedValue(new Error("gone"));
+      await open();
+
+      await rowButton("Download", "Declarations_POL-9.pdf").trigger("click");
+      await flushPromises();
+
+      expect(mocks.downloadNative).not.toHaveBeenCalled();
+      expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ severity: "error", detail: "Could not download file" }),
+      );
+    });
+  });
+
+  describe("when the policy changes", () => {
+    it("loads the new policy's documents and ignores a slower earlier response", async () => {
+      let releaseFirst!: (value: RewriteGeneratedDocument[]) => void;
+      mocks.list.mockReturnValueOnce(
+        new Promise((resolve) => {
+          releaseFirst = resolve;
+        }),
+      );
+      mocks.list.mockResolvedValueOnce([pinkCard]);
+      await open();
+
+      await wrapper.setProps({ quoteId: 10 });
+      await flushPromises();
+      expect(mocks.list).toHaveBeenLastCalledWith("123456", 10);
+      expect(rows()).toHaveLength(1);
+
+      releaseFirst([declarations, changeLetter]);
+      await flushPromises();
+      expect(rows()).toHaveLength(1);
+      expect(rows()[0]!.text()).toContain("Pink_card_POL-9.pdf");
+    });
+  });
+});

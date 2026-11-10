@@ -1,0 +1,571 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { defineComponent, h } from "vue";
+import PrimeVue from "primevue/config";
+import Button from "primevue/button";
+import Checkbox from "primevue/checkbox";
+import DatePicker from "primevue/datepicker";
+import Dialog from "primevue/dialog";
+import InputNumber from "primevue/inputnumber";
+import Password from "primevue/password";
+import Select from "primevue/select";
+import type { PolicyRewriteRevision, RewriteContractSnapshot } from "@/services/policyRewriteApi";
+import type {
+  RewriteDocumentInputField,
+  RewriteDocumentTemplate,
+  RewriteGeneratedDocument,
+} from "@/services/policyRewriteDocumentsApi";
+import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
+
+const mocks = vi.hoisted(() => ({
+  listTemplates: vi.fn(),
+  generateFromRevision: vi.fn(),
+  generateFromCancellation: vi.fn(),
+  getRevisions: vi.fn(),
+  listCancellations: vi.fn(),
+}));
+vi.mock("@/services/policyRewriteDocumentsApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/policyRewriteDocumentsApi")>()),
+  policyRewriteDocumentsApi: {
+    listTemplates: mocks.listTemplates,
+    generateFromRevision: mocks.generateFromRevision,
+    generateFromCancellation: mocks.generateFromCancellation,
+  },
+}));
+vi.mock("@/services/policyRewriteApi", () => ({
+  policyRewriteApi: {
+    getRevisions: mocks.getRevisions,
+    listAutoCancellations: mocks.listCancellations,
+  },
+}));
+
+const input = (overrides: Partial<RewriteDocumentInputField>): RewriteDocumentInputField => ({
+  key: "value",
+  label: "Value",
+  type: "text",
+  required: false,
+  sensitive: false,
+  entity_type: null,
+  multiple: false,
+  ...overrides,
+});
+const template = (overrides: Partial<RewriteDocumentTemplate>): RewriteDocumentTemplate => ({
+  id: 1,
+  name: "Template",
+  description: null,
+  purpose: "declarations",
+  contract_type: null,
+  line_of_business_id: null,
+  line_of_business_name: null,
+  document_category_id: 1,
+  document_category_name: null,
+  original_filename: "form.docx",
+  file_type: "docx",
+  field_mappings: {},
+  input_fields: [],
+  is_builtin: false,
+  replaces_template_id: null,
+  is_active: true,
+  uploaded_by: null,
+  created_at: null,
+  updated_at: null,
+  ...overrides,
+});
+
+const declarations = template({
+  id: 1,
+  name: "Declarations",
+  description: "The policy declarations page.",
+});
+const preAuth = template({
+  id: 2,
+  name: "Pre-authorized debit",
+  purpose: "insurer_form",
+  input_fields: [
+    input({ key: "institution", label: "Institution number", sensitive: true, required: true }),
+    input({ key: "account", label: "Account number", sensitive: true, required: true }),
+    input({ key: "start", label: "First debit", type: "date", required: true }),
+    input({ key: "limit", label: "Maximum amount", type: "number" }),
+    input({ key: "agree", label: "Customer signed", type: "checkbox", required: true }),
+  ],
+});
+const certificate = template({
+  id: 3,
+  name: "Certificate of insurance",
+  purpose: "certificate",
+  input_fields: [
+    input({
+      key: "holder",
+      label: "Certificate holder",
+      type: "entity",
+      entity_type: "additional_interest",
+      required: true,
+    }),
+    input({
+      key: "insured",
+      label: "Additional insured",
+      type: "entity",
+      entity_type: "additional_interest",
+    }),
+    input({ key: "project", label: "Project" }),
+  ],
+});
+const cancellationLetter = template({
+  id: 4,
+  name: "Cancellation letter",
+  purpose: "cancellation_letter",
+});
+const changeLetter = template({ id: 5, name: "Change letter", purpose: "change_letter" });
+const allTemplates = [declarations, preAuth, certificate, cancellationLetter, changeLetter];
+
+const baseSnapshot = { quote_id: 9, policy_number: "POL-9" } as unknown as RewriteContractSnapshot;
+const issueRevision: PolicyRewriteRevision = {
+  id: 11,
+  quote_version: 2,
+  revision_type: "issue",
+  change_id: null,
+  change_status: null,
+  created_at: "2026-01-01T10:00:00",
+  created_by_user_id: 1,
+  contract_snapshot: baseSnapshot,
+};
+const changeRevision: PolicyRewriteRevision = {
+  id: 13,
+  quote_version: 3,
+  revision_type: "change_issue",
+  change_id: 4,
+  change_status: "issued",
+  created_at: "2026-03-02T09:00:00",
+  created_by_user_id: 1,
+  contract_snapshot: baseSnapshot,
+};
+const reviewRevision: PolicyRewriteRevision = {
+  ...issueRevision,
+  id: 10,
+  revision_type: "review",
+  created_at: "2025-12-31T10:00:00",
+};
+const cancellation = {
+  id: 7,
+  cancellation_type: "ordinary",
+  effective_at: "2026-05-01",
+  bound_at: "2026-04-20",
+  reason: null,
+  restored_at: null,
+  restoration_type: null,
+  affected_change_ids: [],
+  invalidated_draft_ids: [],
+};
+const generatedDocument = {
+  id: 77,
+  filename: "Declarations_POL-9_0123456789ab.pdf",
+} as RewriteGeneratedDocument;
+
+const ContactSelectorStub = defineComponent({
+  name: "ContactSelector",
+  props: {
+    modelValue: { type: Object, default: null },
+    placeholder: { type: String, default: "" },
+  },
+  emits: ["update:modelValue"],
+  setup: () => () => h("div", { class: "contact-selector-stub" }),
+});
+
+let wrapper: VueWrapper;
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  mocks.listTemplates.mockResolvedValue(allTemplates);
+  mocks.getRevisions.mockResolvedValue({
+    quote_id: 9,
+    version: 3,
+    status: "issued",
+    issued_at: "2026-01-01T10:00:00",
+    transaction: null,
+    revisions: [reviewRevision, issueRevision, changeRevision],
+  });
+  mocks.listCancellations.mockResolvedValue({ cancellations: [cancellation] });
+  mocks.generateFromRevision.mockResolvedValue({
+    document: generatedDocument,
+    download_url: "/documents/77/download",
+  });
+  mocks.generateFromCancellation.mockResolvedValue({
+    document: generatedDocument,
+    download_url: "/documents/77/download",
+  });
+});
+afterEach(() => {
+  wrapper?.unmount();
+  vi.unstubAllGlobals();
+});
+
+async function open() {
+  wrapper = mount(RewriteGenerateDocumentDialog, {
+    props: {
+      modelValue: true,
+      customerCode: "123456",
+      quoteId: 9,
+      contractType: "auto",
+      lineOfBusinessId: 2,
+      "onUpdate:modelValue": (value: boolean) => wrapper.setProps({ modelValue: value }),
+    },
+    global: {
+      plugins: [PrimeVue],
+      stubs: { teleport: true, ContactSelector: ContactSelectorStub },
+    },
+  });
+  await flushPromises();
+}
+const selectById = (id: string) =>
+  wrapper.findAllComponents(Select).find((select) => select.props("inputId") === id)!;
+async function chooseTemplate(id: number) {
+  selectById("rewrite-doc-template").vm.$emit("update:modelValue", id);
+  await flushPromises();
+}
+const generateButton = () =>
+  wrapper.findAllComponents(Button).find((button) => button.props("label") === "Generate")!;
+async function generate() {
+  await generateButton().trigger("click");
+  await flushPromises();
+}
+const drafts = () => (wrapper.vm as unknown as { drafts: Record<string, unknown> }).drafts;
+const storedText = (storage: Storage) =>
+  Array.from({ length: storage.length }, (_, index) => {
+    const key = storage.key(index) ?? "";
+    return `${key}=${storage.getItem(key) ?? ""}`;
+  }).join("\n");
+const sourceKeys = (id = "rewrite-doc-source") =>
+  (selectById(id).props("options") as { key: string }[]).map((option) => option.key);
+
+async function fillPreAuth() {
+  await wrapper.find("#rewrite-doc-input-institution").setValue("003");
+  await wrapper.find("#rewrite-doc-input-account").setValue("1234567");
+  wrapper.findComponent(DatePicker).vm.$emit("update:modelValue", new Date(2026, 6, 1, 23, 30));
+  await flushPromises();
+}
+
+describe("generate document dialog", () => {
+  it("loads this policy's templates and issued snapshots when opened", async () => {
+    await open();
+
+    expect(mocks.listTemplates).toHaveBeenCalledExactlyOnceWith({
+      contract_type: "auto",
+      line_of_business_id: 2,
+    });
+    expect(mocks.getRevisions).toHaveBeenCalledExactlyOnceWith("123456", 9);
+    expect(mocks.listCancellations).toHaveBeenCalledExactlyOnceWith("123456", 9);
+    expect(selectById("rewrite-doc-template").props("options")).toEqual([
+      { label: "Declarations", items: [{ label: "Declarations", value: 1 }] },
+      { label: "Change letter", items: [{ label: "Change letter", value: 5 }] },
+      { label: "Cancellation letter", items: [{ label: "Cancellation letter", value: 4 }] },
+      { label: "Certificate", items: [{ label: "Certificate of insurance", value: 3 }] },
+      { label: "Insurer form", items: [{ label: "Pre-authorized debit", value: 2 }] },
+    ]);
+    expect(wrapper.findAllComponents(Select)).toHaveLength(1);
+    expect(generateButton().attributes("disabled")).toBeDefined();
+  });
+
+  it("selects the only template automatically", async () => {
+    mocks.listTemplates.mockResolvedValue([declarations]);
+    await open();
+
+    expect(selectById("rewrite-doc-template").props("modelValue")).toBe(1);
+    expect(wrapper.text()).toContain("The policy declarations page.");
+    expect(generateButton().attributes("disabled")).toBeUndefined();
+  });
+
+  it("bases a document on the newest snapshot still in effect and sends no inputs for a plain template", async () => {
+    await open();
+    await chooseTemplate(1);
+
+    expect(sourceKeys()).toEqual(["revision:13", "revision:11"]);
+    expect(selectById("rewrite-doc-source").props("modelValue")).toBe("revision:13");
+    await generate();
+
+    expect(mocks.generateFromRevision).toHaveBeenCalledExactlyOnceWith("123456", 9, 13, {
+      template_id: 1,
+      inputs: {},
+    });
+    expect(mocks.generateFromCancellation).not.toHaveBeenCalled();
+    expect(wrapper.emitted("generated")).toEqual([[generatedDocument]]);
+    expect(wrapper.emitted("update:modelValue")).toEqual([[false]]);
+  });
+
+  it("lets the user pick an earlier snapshot", async () => {
+    await open();
+    await chooseTemplate(1);
+    selectById("rewrite-doc-source").vm.$emit("update:modelValue", "revision:11");
+    await flushPromises();
+    await generate();
+
+    expect(mocks.generateFromRevision).toHaveBeenCalledExactlyOnceWith("123456", 9, 11, {
+      template_id: 1,
+      inputs: {},
+    });
+  });
+
+  it("uses an active cancellation for a cancellation letter", async () => {
+    await open();
+    await chooseTemplate(4);
+
+    expect(sourceKeys()).toEqual(["cancellation:7"]);
+    await generate();
+
+    expect(mocks.generateFromCancellation).toHaveBeenCalledExactlyOnceWith("123456", 9, 7, {
+      template_id: 4,
+      inputs: {},
+    });
+    expect(mocks.generateFromRevision).not.toHaveBeenCalled();
+  });
+
+  it("bases a change letter only on an issued policy change", async () => {
+    await open();
+    await chooseTemplate(5);
+
+    expect(sourceKeys()).toEqual(["revision:13"]);
+    await generate();
+
+    expect(mocks.generateFromRevision).toHaveBeenCalledExactlyOnceWith("123456", 9, 13, {
+      template_id: 5,
+      inputs: {},
+    });
+  });
+
+  it("explains when there is nothing to base the document on", async () => {
+    mocks.listCancellations.mockResolvedValue({ cancellations: [] });
+    await open();
+    await chooseTemplate(4);
+
+    expect(wrapper.text()).toContain("no active cancellation");
+    expect(wrapper.findAllComponents(Select)).toHaveLength(1);
+    expect(generateButton().attributes("disabled")).toBeDefined();
+  });
+
+  it("keeps other documents available when cancellations cannot be loaded", async () => {
+    mocks.listCancellations.mockRejectedValue(new Error("offline"));
+    await open();
+    await chooseTemplate(1);
+
+    expect(generateButton().attributes("disabled")).toBeUndefined();
+    await chooseTemplate(4);
+    expect(wrapper.text()).toContain("Cancellations could not be loaded");
+    expect(generateButton().attributes("disabled")).toBeDefined();
+  });
+
+  it("says so when the line has no templates", async () => {
+    mocks.listTemplates.mockResolvedValue([]);
+    await open();
+
+    expect(wrapper.text()).toContain("No document templates are available");
+    expect(wrapper.findAllComponents(Select)).toHaveLength(0);
+    expect(generateButton().attributes("disabled")).toBeDefined();
+  });
+
+  it("reports when the templates cannot be loaded", async () => {
+    mocks.listTemplates.mockRejectedValue({
+      response: { data: { message: "Document templates are unavailable." } },
+    });
+    await open();
+
+    expect(wrapper.text()).toContain("Document templates are unavailable.");
+    expect(wrapper.findAllComponents(Select)).toHaveLength(0);
+    expect(generateButton().attributes("disabled")).toBeDefined();
+  });
+
+  describe("one-off inputs", () => {
+    it("asks for each declared input and masks sensitive text", async () => {
+      await open();
+      await chooseTemplate(2);
+
+      const account = wrapper.find("#rewrite-doc-input-account");
+      expect(account.attributes("type")).toBe("password");
+      expect(account.attributes("autocomplete")).toBe("off");
+      expect(wrapper.findAllComponents(Password)).toHaveLength(2);
+      expect(wrapper.findAllComponents(DatePicker)).toHaveLength(1);
+      expect(wrapper.findAllComponents(InputNumber)).toHaveLength(1);
+      expect(wrapper.findAllComponents(Checkbox)).toHaveLength(1);
+      expect(wrapper.text()).toContain("Institution number");
+      expect(wrapper.text()).toContain("used only to fill this document and are not saved");
+    });
+
+    it("does not mask text that is not sensitive", async () => {
+      await open();
+      await chooseTemplate(3);
+
+      expect(wrapper.find("#rewrite-doc-input-project").attributes("type")).not.toBe("password");
+      expect(wrapper.findAllComponents(Password)).toHaveLength(0);
+    });
+
+    it("cannot be generated until every required input is filled", async () => {
+      await open();
+      await chooseTemplate(2);
+
+      expect(generateButton().attributes("disabled")).toBeDefined();
+      expect(wrapper.text()).toContain("Required: Institution number, Account number, First debit");
+
+      await fillPreAuth();
+
+      expect(generateButton().attributes("disabled")).toBeUndefined();
+      expect(wrapper.text()).not.toContain("Required:");
+    });
+
+    it("sends only the declared inputs in the form the server validates", async () => {
+      await open();
+      await chooseTemplate(2);
+      await fillPreAuth();
+      wrapper.findComponent(InputNumber).vm.$emit("update:modelValue", 1500.5);
+      wrapper.findComponent(Checkbox).vm.$emit("update:modelValue", true);
+      await flushPromises();
+      await generate();
+
+      expect(mocks.generateFromRevision).toHaveBeenCalledExactlyOnceWith("123456", 9, 13, {
+        template_id: 2,
+        inputs: {
+          institution: "003",
+          account: "1234567",
+          start: "2026-07-01",
+          limit: 1500.5,
+          agree: true,
+        },
+      });
+    });
+
+    it("sends the ids of the chosen certificate holder and additional insured", async () => {
+      await open();
+      await chooseTemplate(3);
+      const [holder, insured] = wrapper.findAllComponents(ContactSelectorStub);
+
+      expect(generateButton().attributes("disabled")).toBeDefined();
+      expect(wrapper.text()).toContain("Required: Certificate holder");
+      holder!.vm.$emit("update:modelValue", { id: 42, name: "Holder Inc" });
+      await flushPromises();
+      expect(generateButton().attributes("disabled")).toBeUndefined();
+      expect(insured).toBeDefined();
+      await generate();
+
+      expect(mocks.generateFromRevision).toHaveBeenCalledExactlyOnceWith("123456", 9, 13, {
+        template_id: 3,
+        inputs: { holder: 42, insured: null, project: null },
+      });
+    });
+
+    it("does not carry one template's typed values into another", async () => {
+      await open();
+      await chooseTemplate(2);
+      await fillPreAuth();
+      expect(Object.keys(drafts())).toContain("account");
+
+      await chooseTemplate(3);
+      expect(Object.keys(drafts())).toEqual(["holder", "insured", "project"]);
+
+      await chooseTemplate(2);
+      expect(wrapper.find<HTMLInputElement>("#rewrite-doc-input-account").element.value).toBe("");
+    });
+  });
+
+  describe("typed values are never kept", () => {
+    it("forgets them after a successful generation", async () => {
+      await open();
+      await chooseTemplate(2);
+      await fillPreAuth();
+      await generate();
+
+      expect(wrapper.emitted("generated")).toHaveLength(1);
+      expect(drafts()).toEqual({});
+
+      await wrapper.setProps({ modelValue: true });
+      await flushPromises();
+      await chooseTemplate(2);
+      expect(wrapper.find<HTMLInputElement>("#rewrite-doc-input-account").element.value).toBe("");
+      expect(wrapper.find<HTMLInputElement>("#rewrite-doc-input-institution").element.value).toBe(
+        "",
+      );
+    });
+
+    it("drops them as soon as the dialog is closed without generating", async () => {
+      await open();
+      await chooseTemplate(2);
+      await fillPreAuth();
+      expect(drafts()).toMatchObject({ account: "1234567" });
+
+      await wrapper.setProps({ modelValue: false });
+      await flushPromises();
+
+      expect(drafts()).toEqual({});
+    });
+
+    it("keeps them while the user fixes a failed generation, and shows the server's reason", async () => {
+      mocks.generateFromRevision.mockRejectedValue({
+        response: { status: 422, data: { message: "Invalid inputs: Account number." } },
+      });
+      await open();
+      await chooseTemplate(2);
+      await fillPreAuth();
+      await generate();
+
+      expect(wrapper.text()).toContain("Invalid inputs: Account number.");
+      expect(wrapper.emitted("generated")).toBeUndefined();
+      expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+      expect(wrapper.find<HTMLInputElement>("#rewrite-doc-input-account").element.value).toBe(
+        "1234567",
+      );
+      expect(generateButton().attributes("disabled")).toBeUndefined();
+    });
+
+    it("never writes them to the page, storage or the console", async () => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      mocks.generateFromRevision.mockRejectedValue(new Error("Request failed"));
+      await open();
+      await chooseTemplate(2);
+      await fillPreAuth();
+      await generate();
+
+      const everything = [
+        wrapper.text(),
+        storedText(localStorage),
+        storedText(sessionStorage),
+        JSON.stringify(logged.mock.calls),
+      ].join("\n");
+      expect(everything).not.toContain("1234567");
+      logged.mockRestore();
+    });
+  });
+
+  it("cannot be closed while a document is being generated", async () => {
+    let release!: (value: unknown) => void;
+    mocks.generateFromRevision.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    await open();
+    await chooseTemplate(1);
+    await generateButton().trigger("click");
+
+    wrapper.findComponent(Dialog).vm.$emit("update:visible", false);
+    await flushPromises();
+    expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+    expect(mocks.generateFromRevision).toHaveBeenCalledTimes(1);
+    await generateButton().trigger("click");
+    expect(mocks.generateFromRevision).toHaveBeenCalledTimes(1);
+
+    release({ document: generatedDocument, download_url: "/documents/77/download" });
+    await flushPromises();
+    expect(wrapper.emitted("update:modelValue")).toEqual([[false]]);
+  });
+
+  it("closes with Cancel without generating", async () => {
+    await open();
+    await wrapper
+      .findAllComponents(Button)
+      .find((button) => button.props("label") === "Cancel")!
+      .trigger("click");
+
+    expect(wrapper.emitted("update:modelValue")).toEqual([[false]]);
+    expect(mocks.generateFromRevision).not.toHaveBeenCalled();
+  });
+});

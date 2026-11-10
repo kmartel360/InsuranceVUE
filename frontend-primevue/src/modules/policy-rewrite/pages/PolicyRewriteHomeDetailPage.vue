@@ -5,6 +5,11 @@ import Button from "primevue/button";
 import Message from "primevue/message";
 import Skeleton from "primevue/skeleton";
 import Tag from "primevue/tag";
+import Tabs from "primevue/tabs";
+import TabList from "primevue/tablist";
+import Tab from "primevue/tab";
+import TabPanels from "primevue/tabpanels";
+import TabPanel from "primevue/tabpanel";
 import {
   policyRewriteApi,
   type PolicyRewriteQuote,
@@ -13,6 +18,7 @@ import {
 import { useTabStore } from "@/stores/tabs";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapshot.vue";
+import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import {
   normalizeRewriteHomeContract,
   type RewriteHomeContract,
@@ -25,6 +31,7 @@ const loading = ref(true);
 const error = ref("");
 const quote = ref<PolicyRewriteQuote<RewriteHomeContract> | null>(null);
 const revisions = ref<PolicyRewriteRevisionDetail<RewriteHomeContract> | null>(null);
+const activeTab = ref("policy-information");
 
 const issuedRevision = computed(
   () =>
@@ -148,9 +155,32 @@ onActivated(() => {
         contract.
       </Message>
       <template v-if="snapshot">
-        <RewritePolicyInformationSnapshot :snapshot="snapshot" show-missing-address-warning />
-
-        <RewriteHomeContractSnapshot v-if="contract" :contract="contract" />
+        <Tabs v-model:value="activeTab">
+          <TabList class="overflow-x-auto">
+            <Tab value="policy-information">Policy Information</Tab>
+            <Tab v-if="contract" value="property"
+              >Property &amp; Coverages ({{ contract.locations.length }})</Tab
+            >
+            <Tab v-if="quote.status === 'issued'" value="documents">Documents</Tab>
+          </TabList>
+          <TabPanels>
+            <TabPanel value="policy-information" class="pt-4">
+              <RewritePolicyInformationSnapshot :snapshot="snapshot" show-missing-address-warning />
+            </TabPanel>
+            <TabPanel v-if="contract" value="property" class="pt-4">
+              <RewriteHomeContractSnapshot :contract="contract" />
+            </TabPanel>
+            <TabPanel v-if="quote.status === 'issued'" value="documents" class="pt-4">
+              <RewritePolicyDocumentsPanel
+                v-if="activeTab === 'documents'"
+                :customer-code="customerCode"
+                :quote-id="quote.id"
+                contract-type="home"
+                :line-of-business-id="snapshot.line_of_business_id"
+              />
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
       </template>
     </template>
   </div>

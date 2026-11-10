@@ -7,6 +7,7 @@ import Tab from "primevue/tab";
 import Dialog from "primevue/dialog";
 import PolicyRewriteAutoDetailPage from "./PolicyRewriteAutoDetailPage.vue";
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
+import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import type {
   PolicyRewriteRevisionDetail,
   RewriteContractSnapshot,
@@ -205,7 +206,10 @@ async function expandSavedRows() {
 async function open(quoteId = "9", expand = true, revisionId?: string | (string | null)[]) {
   wrapper = mount(PolicyRewriteAutoDetailPage, {
     props: { customerCode: "123456", quoteId, revisionId },
-    global: { plugins: [PrimeVue], stubs: { teleport: true } },
+    global: {
+      plugins: [PrimeVue],
+      stubs: { teleport: true, RewritePolicyDocumentsPanel: true },
+    },
   });
   await flushPromises();
   if (expand) await expandSavedRows();
@@ -659,6 +663,7 @@ describe("Rewrite saved contract detail", () => {
       "Drivers (1)",
       "Vehicles & Coverages (1)",
       "Financials",
+      "Documents",
     ]);
     expect(wrapper.find(".snapshot-policy-details").exists()).toBe(true);
     expect(wrapper.find(".snapshot-policy-people").exists()).toBe(true);
@@ -1163,5 +1168,45 @@ describe("Rewrite saved contract detail", () => {
     expect(wrapper.text()).toContain("This policy link is invalid");
     const route = routes.find((route) => route.name === "policy-rewrite-auto-detail")!;
     expect(typeof route.props).toBe("function");
+  });
+});
+
+describe("Rewrite documents tab", () => {
+  const tabValues = () => wrapper.findAllComponents(Tab).map((tab) => tab.props("value"));
+
+  it("offers Documents on an issued policy and mounts the panel only once it is opened", async () => {
+    await open("9", false);
+    expect(tabValues()).toContain("documents");
+    expect(wrapper.findComponent(RewritePolicyDocumentsPanel).exists()).toBe(false);
+
+    await wrapper
+      .findAllComponents(Tab)
+      .find((tab) => tab.props("value") === "documents")!
+      .trigger("click");
+    await flushPromises();
+
+    const panel = wrapper.findComponent(RewritePolicyDocumentsPanel);
+    expect(panel.exists()).toBe(true);
+    expect(panel.props()).toEqual({
+      customerCode: "123456",
+      quoteId: 9,
+      contractType: "auto",
+      lineOfBusinessId: 2,
+    });
+    expect(wrapper.find('[aria-label="Transaction History"]').exists()).toBe(false);
+    expect(wrapper.find('[aria-label="Change Drafts"]').exists()).toBe(false);
+  });
+
+  it("does not offer Documents before the policy is issued", async () => {
+    mocks.get.mockResolvedValue({
+      ...fixture(),
+      status: "quote",
+      issued_at: null,
+      transaction: null,
+    });
+    await open("9", false);
+
+    expect(tabValues()).toContain("policy-information");
+    expect(tabValues()).not.toContain("documents");
   });
 });

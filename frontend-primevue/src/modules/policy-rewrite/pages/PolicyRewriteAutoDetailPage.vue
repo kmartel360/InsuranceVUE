@@ -26,6 +26,7 @@ import { formatDate } from "@/utils/formatters";
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import RewriteAutoVehicleDetails from "../components/RewriteAutoVehicleDetails.vue";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
+import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import { historyAmount, historyEffectiveDate } from "../services/transactionHistory";
 import {
   buildTransactionRows,
@@ -335,8 +336,20 @@ onActivated(() => {
       </div>
       <div v-if="detail" class="flex flex-wrap items-center gap-2">
         <Tag
-          :value="detail.status === 'issued' ? 'Issued' : detail.status === 'withdrawn' ? 'Withdrawn' : 'Quote'"
-          :severity="detail.status === 'issued' ? 'success' : detail.status === 'withdrawn' ? 'secondary' : 'info'"
+          :value="
+            detail.status === 'issued'
+              ? 'Issued'
+              : detail.status === 'withdrawn'
+                ? 'Withdrawn'
+                : 'Quote'
+          "
+          :severity="
+            detail.status === 'issued'
+              ? 'success'
+              : detail.status === 'withdrawn'
+                ? 'secondary'
+                : 'info'
+          "
         />
         <Tag
           v-if="detail.status === 'issued' && detail.transaction?.status === 'pending'"
@@ -376,7 +389,10 @@ onActivated(() => {
     </div>
     <template v-else-if="detail">
       <Message v-if="revisionError" severity="error" :closable="false">{{ revisionError }}</Message>
-      <Message v-if="detail.status === 'withdrawn'" severity="warn" :closable="false">This quote was withdrawn. Its saved revisions are retained for reference and it cannot be edited or issued.</Message>
+      <Message v-if="detail.status === 'withdrawn'" severity="warn" :closable="false"
+        >This quote was withdrawn. Its saved revisions are retained for reference and it cannot be
+        edited or issued.</Message
+      >
       <Message v-if="issuedRevisionMissing" severity="error" :closable="false">
         The issued snapshot is missing. This policy cannot be reconstructed from current quote or
         Member data.
@@ -429,13 +445,11 @@ onActivated(() => {
               >Vehicles &amp; Coverages ({{ snapshot.contract_data.vehicles.length }})</Tab
             >
             <Tab v-if="detail.status === 'issued'" value="financials">Financials</Tab>
+            <Tab v-if="detail.status === 'issued'" value="documents">Documents</Tab>
           </TabList>
           <TabPanels>
             <TabPanel value="policy-information" class="pt-4">
-              <RewritePolicyInformationSnapshot
-                :snapshot="snapshot"
-                show-missing-address-warning
-              />
+              <RewritePolicyInformationSnapshot :snapshot="snapshot" show-missing-address-warning />
             </TabPanel>
 
             <TabPanel value="vehicles" class="pt-4">
@@ -707,6 +721,16 @@ onActivated(() => {
                   >The issued financial transaction is missing.</Message
                 >
               </section>
+            </TabPanel>
+
+            <TabPanel v-if="detail.status === 'issued'" value="documents" class="pt-4">
+              <RewritePolicyDocumentsPanel
+                v-if="activeTab === 'documents'"
+                :customer-code="customerCode"
+                :quote-id="detail.quote_id"
+                contract-type="auto"
+                :line-of-business-id="snapshot.line_of_business_id"
+              />
             </TabPanel>
           </TabPanels>
         </Tabs>
