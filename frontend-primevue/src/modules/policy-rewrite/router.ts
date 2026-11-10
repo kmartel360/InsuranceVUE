@@ -68,6 +68,16 @@ const routes: RouteRecordRaw[] = [
     props: true,
     meta: { title: "Edit Auto Quote", icon: "pi-car" },
   },
+  {
+    path: "admin/policy-rewrite/document-templates/:templateId",
+    name: "admin-policy-rewrite-document-template",
+    component: () => import("./pages/PolicyRewriteDocumentTemplatePage.vue"),
+    props: (route) => ({
+      templateId: route.params.templateId,
+      tab: typeof route.query.tab === "string" ? route.query.tab : undefined,
+    }),
+    meta: { title: "Document Template", icon: "pi-file-export", requiresAdmin: true },
+  },
 ];
 
 export default routes;
