@@ -30,6 +30,14 @@ _CONTEXT_ROOTS = {
 }
 # Keeps "<base>_<uuid12>.pdf" well inside the 255-character limit of the filename columns and filesystems.
 _MAX_FILENAME_BASE = 120
+# These namespaces exist only on the context of one kind of letter (see build_document_context),
+# so a mapping into them could never resolve on any other purpose.
+_LETTER_NAMESPACES = {
+    "change": ("change_letter", "Change fields can only be mapped on change letter templates."),
+    "cancellation": (
+        "cancellation_letter", "Cancellation fields can only be mapped on cancellation letter templates.",
+    ),
+}
 
 
 def _template_directory():
@@ -101,10 +109,14 @@ def _validate_template_scope(data, *, replacement=None):
             )
 
 
-def _validate_mappings(mappings, file_type):
+def _validate_mappings(mappings, file_type, purpose):
     for target, path in mappings.items():
-        if not _MAPPING_PATH.fullmatch(path) or path.split(".", 1)[0].split("[", 1)[0] not in _CONTEXT_ROOTS:
+        root = path.split(".", 1)[0].split("[", 1)[0]
+        if not _MAPPING_PATH.fullmatch(path) or root not in _CONTEXT_ROOTS:
             raise PolicyRewriteQuoteError("Document mappings must use a supported context field path.", 422)
+        letter = _LETTER_NAMESPACES.get(root)
+        if letter is not None and purpose != letter[0]:
+            raise PolicyRewriteQuoteError(letter[1], 422)
         if file_type == "docx" and (
             not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", target) or target in _CONTEXT_ROOTS
         ):
@@ -207,7 +219,7 @@ def create_template(data, file, uploaded_by):
                 docx.get_undeclared_template_variables(jinja_env=SandboxedEnvironment(undefined=StrictUndefined))
             except Exception as error:
                 raise PolicyRewriteQuoteError("The uploaded Word template could not be opened.", 422) from error
-        _validate_mappings(data.get("field_mappings") or {}, file_type)
+        _validate_mappings(data.get("field_mappings") or {}, file_type, data["purpose"])
 
         template = models.PolicyRewriteDocumentTemplate(
             name=data["name"],
@@ -249,7 +261,9 @@ def update_template(template, data):
         if template.replaces_template_id else None
     )
     _validate_template_scope(merged, replacement=replacement)
-    _validate_mappings(data.get("field_mappings", template.field_mappings) or {}, template.file_type)
+    _validate_mappings(
+        data.get("field_mappings", template.field_mappings) or {}, template.file_type, merged["purpose"],
+    )
     if "field_mappings" in data and template.file_type == "pdf_form":
         _validate_pdf_targets(_template_path(template), data["field_mappings"])
 
@@ -483,7 +497,7 @@ def generate_document(quote, template_id, *, revision=None, cancellation=None, i
             "This cancellation has been reversed, so a cancellation letter can no longer be generated.", 409,
         )
     template = effective_template(template_id)
-    _validate_mappings(template.field_mappings or {}, template.file_type)
+    _validate_mappings(template.field_mappings or {}, template.file_type, template.purpose)
     context = build_document_context(quote, revision, cancellation=cancellation)
     _check_template_for_policy(template, context, quote, cancellation=cancellation is not None)
     runtime_inputs = _validate_inputs(template, {} if inputs is None else inputs)

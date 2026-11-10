@@ -103,6 +103,98 @@ def test_upload_rejects_invalid_definitions_without_files(backend, admin_headers
     assert not list(backend.root.rglob("*.docx"))
 
 
+@pytest.mark.parametrize(("purpose", "path"), [
+    ("insurer_form", "change.notes"),
+    ("declarations", "change.effective_at"),
+    ("insurer_form", "cancellation.reason"),
+    ("change_letter", "cancellation.reason"),
+    ("cancellation_letter", "change.premium"),
+])
+def test_upload_rejects_fields_only_another_letter_can_supply(backend, admin_headers, purpose, path):
+    response = _upload(
+        backend, admin_headers, metadata={"purpose": purpose, "field_mappings": {"value": path}},
+    )
+    assert response.status_code == 422, response.json
+    assert "can only be mapped" in response.json["message"]
+    assert not list(backend.root.rglob("*.docx"))
+
+
+@pytest.mark.parametrize(("purpose", "path"), [
+    ("change_letter", "change.notes"),
+    ("cancellation_letter", "cancellation.reason"),
+    ("insurer_form", "policy.policy_number"),
+])
+def test_upload_accepts_fields_its_own_letter_supplies(backend, admin_headers, purpose, path):
+    response = _upload(
+        backend, admin_headers, metadata={"purpose": purpose, "field_mappings": {"value": path}},
+    )
+    assert response.status_code == 201, response.json
+
+
+def test_update_keeps_the_purpose_and_its_mappings_consistent(backend, admin_headers):
+    created = _upload(
+        backend, admin_headers,
+        metadata={"purpose": "change_letter", "field_mappings": {"value": "change.notes"}},
+    )
+    assert created.status_code == 201, created.json
+    endpoint = f"/api/policy-rewrite/document-templates/{created.json['data']['id']}"
+
+    def update(body):
+        return backend.client.put(endpoint, json=body, headers=admin_headers)
+
+    assert update({"purpose": "insurer_form"}).status_code == 422
+    assert update({"field_mappings": {"value": "cancellation.reason"}}).status_code == 422
+    stored = backend.client.get(endpoint, headers=admin_headers).json["data"]
+    assert (stored["purpose"], stored["field_mappings"]) == ("change_letter", {"value": "change.notes"})
+
+    changed = update({"purpose": "cancellation_letter", "field_mappings": {"value": "cancellation.reason"}})
+    assert changed.status_code == 200, changed.json
+    assert changed.json["data"]["purpose"] == "cancellation_letter"
+
+
+def test_generation_rejects_a_stored_template_mapped_to_another_letters_fields(backend, db, admin_headers):
+    template_id = _upload(backend, admin_headers).json["data"]["id"]
+    models.PolicyRewriteDocumentTemplate.query.filter_by(id=template_id).update(
+        {"field_mappings": {"value": "change.notes"}},
+    )
+    db.session.commit()
+    response = backend.client.post(
+        f"{backend.path}/revisions/{backend.revision.id}/documents",
+        json={"template_id": template_id, "inputs": {}},
+        headers=admin_headers,
+    )
+    assert response.status_code == 422, response.json
+    assert "can only be mapped" in response.json["message"]
+
+
+def test_a_second_branded_replacement_cannot_be_reactivated(backend, db, admin_headers):
+    built_in_id = _upload(backend, admin_headers, metadata={"name": "Standard form"}).json["data"]["id"]
+    models.PolicyRewriteDocumentTemplate.query.filter_by(id=built_in_id).update({"is_builtin": True})
+    db.session.commit()
+
+    def branded(name):
+        response = _upload(
+            backend, admin_headers, metadata={"name": name, "replaces_template_id": built_in_id},
+        )
+        assert response.status_code == 201, response.json
+        return f"/api/policy-rewrite/document-templates/{response.json['data']['id']}"
+
+    def set_active(endpoint, active):
+        return backend.client.put(endpoint, json={"is_active": active}, headers=admin_headers)
+
+    first = branded("Branded one")
+    assert set_active(first, False).status_code == 200
+    second = branded("Branded two")
+
+    blocked = set_active(first, True)
+    assert blocked.status_code == 409, blocked.json
+    assert "active branded replacement" in blocked.json["message"]
+    assert backend.client.get(first, headers=admin_headers).json["data"]["is_active"] is False
+
+    assert set_active(second, False).status_code == 200
+    assert set_active(first, True).status_code == 200
+
+
 def test_bad_word_upload_and_bad_queries_fail_explicitly(backend, admin_headers):
     response = _upload(backend, admin_headers, file=(io.BytesIO(b"not word"), "form.docx"))
     assert response.status_code == 422
