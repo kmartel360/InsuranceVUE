@@ -8,7 +8,7 @@ export interface LineOfBusiness {
   is_active: boolean;
   commission_rate?: number | null;
   business_segment?: "personal" | "commercial" | null;
-  coverage_type?: "auto" | "commercial" | null;
+  coverage_type?: "auto" | "home" | "commercial" | null;
 }
 
 export interface CompanyAgreement {

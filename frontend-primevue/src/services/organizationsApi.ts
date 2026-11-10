@@ -9,7 +9,7 @@ export interface LineOfBusiness {
   raw_lobs: string | null;
   is_active: boolean;
   business_segment: "personal" | "commercial" | null;
-  coverage_type: "auto" | "commercial" | null;
+  coverage_type: "auto" | "home" | "commercial" | null;
   // Explicit admin-built CoverageTemplate assigned to this LOB — takes priority
   // over coverage_type/name-matching when resolving which coverage page/template to use.
   coverage_template_id: number | null;
