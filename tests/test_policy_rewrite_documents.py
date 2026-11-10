@@ -131,6 +131,39 @@ def test_shared_templates_are_available_for_every_contract_type(backend, db, adm
         assert [row["id"] for row in listed.json["data"]] == [uploaded.json["data"]["id"]]
 
 
+def test_listing_offers_a_branded_replacement_instead_of_its_built_in(backend, db, admin_headers, make_user):
+    built_in = _upload(backend, admin_headers, metadata={"name": "Standard form"})
+    assert built_in.status_code == 201, built_in.json
+    built_in_id = built_in.json["data"]["id"]
+    models.PolicyRewriteDocumentTemplate.query.filter_by(id=built_in_id).update({"is_builtin": True})
+    db.session.commit()
+    branded = _upload(
+        backend, admin_headers,
+        metadata={"name": "Branded form", "replaces_template_id": built_in_id},
+    )
+    assert branded.status_code == 201, branded.json
+    branded_id = branded.json["data"]["id"]
+    reader = established_session_headers(make_user(email="document-reader@example.test"))
+
+    def listed(headers, **query):
+        response = backend.client.get(
+            "/api/policy-rewrite/document-templates", query_string=query, headers=headers,
+        )
+        assert response.status_code == 200, response.json
+        return sorted(row["id"] for row in response.json["data"])
+
+    assert listed(reader) == [branded_id]
+    assert listed(reader, contract_type="auto") == [branded_id]
+    assert listed(admin_headers, include_inactive="true") == sorted([built_in_id, branded_id])
+
+    retired = backend.client.put(
+        f"/api/policy-rewrite/document-templates/{branded_id}",
+        json={"is_active": False}, headers=admin_headers,
+    )
+    assert retired.status_code == 200, retired.json
+    assert listed(reader) == [built_in_id]
+
+
 @pytest.mark.parametrize(("kind", "value"), [
     ("text", "   "), ("text", 123), ("date", "2026-02-30"),
     ("checkbox", "true"), ("checkbox", 1), ("number", True),

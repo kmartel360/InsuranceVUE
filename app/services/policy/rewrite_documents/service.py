@@ -264,6 +264,13 @@ def list_templates(*, purpose=None, contract_type=None, line_of_business_id=None
     query = models.PolicyRewriteDocumentTemplate.query
     if active_only:
         query = query.filter_by(is_active=True)
+        # A built-in with an active branded replacement is generated from the replacement
+        # (see effective_template), so offering both would list one document twice.
+        replaced = db.session.query(models.PolicyRewriteDocumentTemplate.replaces_template_id).filter(
+            models.PolicyRewriteDocumentTemplate.is_active.is_(True),
+            models.PolicyRewriteDocumentTemplate.replaces_template_id.isnot(None),
+        )
+        query = query.filter(models.PolicyRewriteDocumentTemplate.id.not_in(replaced))
     if purpose:
         query = query.filter_by(purpose=purpose)
     if contract_type:
