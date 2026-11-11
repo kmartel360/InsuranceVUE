@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import Button from "primevue/button";
 import Column from "primevue/column";
 import DataTable from "primevue/datatable";
@@ -20,11 +20,20 @@ import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
 const props = defineProps<{
   customerCode: string;
   quoteId: number;
-  contractType: RewriteDocumentContractType;
-  lineOfBusinessId: number;
+  contractType?: RewriteDocumentContractType;
+  lineOfBusinessId?: number;
 }>();
 
 const toast = useToast();
+const generationContext = computed(() =>
+  props.contractType && props.lineOfBusinessId
+    ? {
+        contractType: props.contractType,
+        lineOfBusinessId: props.lineOfBusinessId,
+      }
+    : null,
+);
+const canGenerate = computed(() => generationContext.value !== null);
 // null until the first response, so a failed first load is not mistaken for "no documents".
 const documents = ref<RewriteGeneratedDocument[] | null>(null);
 const loading = ref(false);
@@ -107,12 +116,17 @@ function generated(document: RewriteGeneratedDocument) {
         Documents
       </h3>
       <Button
+        v-if="canGenerate"
         label="Generate document"
         icon="pi pi-file-plus"
         size="small"
         @click="showDialog = true"
       />
     </div>
+    <Message v-if="!canGenerate" severity="info" :closable="false">
+      Document generation is not yet available for Coverage Builder Rewrite policies. Existing
+      documents can still be viewed or downloaded here.
+    </Message>
 
     <div
       v-if="loading && documents === null"
@@ -220,11 +234,12 @@ function generated(document: RewriteGeneratedDocument) {
     </DataTable>
 
     <RewriteGenerateDocumentDialog
+      v-if="generationContext"
       v-model="showDialog"
       :customer-code="customerCode"
       :quote-id="quoteId"
-      :contract-type="contractType"
-      :line-of-business-id="lineOfBusinessId"
+      :contract-type="generationContext.contractType"
+      :line-of-business-id="generationContext.lineOfBusinessId"
       @generated="generated"
     />
   </section>

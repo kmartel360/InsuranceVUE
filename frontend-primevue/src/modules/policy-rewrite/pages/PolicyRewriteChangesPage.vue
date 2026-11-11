@@ -25,11 +25,14 @@ import {
   type RewriteAutoContract,
   type PolicyRewriteFormBundle,
   type PolicyRewriteFormContract,
+  type RewritePolicyInformationDraft,
   defaultRewritePolicyInformation,
+  rewritePolicyInformationFromDraft,
 } from "@/services/policyRewriteApi";
 import PolicyRewriteAutoQuoteForm from "@/components/policies/PolicyRewriteAutoQuoteForm.vue";
 import RewriteHomeQuoteForm from "../components/RewriteHomeQuoteForm.vue";
 import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverageFormEditor.vue";
+import RewritePolicyInformationPanel from "../components/RewritePolicyInformationPanel.vue";
 import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapshot.vue";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewriteContractDetails from "../components/RewriteContractDetails.vue";
@@ -61,6 +64,7 @@ const quote = ref<PolicyRewriteQuote<RewriteLineContract> | null>(null);
 const detail = ref<PolicyRewriteChanges<RewriteLineContract> | null>(null);
 const formBundle = ref<PolicyRewriteFormBundle | null>(null);
 const formContract = ref<PolicyRewriteFormContract | null>(null);
+const formPolicyInformation = ref<RewritePolicyInformationDraft | null>(null);
 const selectedId = ref<number | null>(null);
 const selected = computed(() => detail.value?.changes.find((row) => row.id === selectedId.value));
 const loading = ref(true);
@@ -242,8 +246,20 @@ function edit() {
   changePremium.value = selected.value.premium;
   notes.value = selected.value.notes ?? "";
   editorKey.value++;
-  if (selected.value && isFormContract(selected.value.contract_snapshot.contract_data)) {
-    formContract.value = structuredClone(toRaw(selected.value.contract_snapshot.contract_data));
+  const snapshot = selected.value.contract_snapshot;
+  const contract = snapshot.contract_data;
+  if (isFormContract(contract)) {
+    formContract.value = structuredClone(toRaw(contract));
+    formPolicyInformation.value = {
+      ...defaultRewritePolicyInformation(),
+      ...snapshot.policy_information,
+      policy_number: snapshot.policy_number ?? "",
+      insurance_company_id: snapshot.insurance_company_id,
+      start_date: snapshot.start_date,
+      expiry_date: snapshot.expiry_date,
+      premium: snapshot.premium == null ? null : Number(snapshot.premium),
+      named_insured_ids: snapshot.named_insureds.map((row) => row.member_id),
+    };
   }
   editing.value = true;
 }
@@ -434,16 +450,11 @@ function prepareHomeIssue(payload: PolicyRewriteQuoteInput<RewriteHomeContract>)
   return prepareIssue(payload);
 }
 async function saveFormDraft(action: "draft" | "issue" = "draft") {
-  if (!selected.value || !formContract.value) return;
+  if (!selected.value || !formContract.value || !formPolicyInformation.value) return;
   const payload = {
-    named_insured_ids: selected.value.contract_snapshot.named_insureds.map(
-      (row) => row.member_id,
-    ),
+    named_insured_ids: formPolicyInformation.value.named_insured_ids,
     contract_data: formContract.value,
-    policy_information: {
-      ...defaultRewritePolicyInformation(),
-      ...selected.value.contract_snapshot.policy_information,
-    },
+    policy_information: rewritePolicyInformationFromDraft(formPolicyInformation.value),
   };
   editorBusy.value = true;
   error.value = "";
@@ -586,8 +597,7 @@ onActivated(() => {
         <div>
           <h2 class="text-2xl font-bold text-surface-900 m-0">
             {{
-              quote?.policy_number ||
-              `${isForm ? "Commercial" : isHome ? "Home" : "Auto"} policy`
+              quote?.policy_number || `${isForm ? "Commercial" : isHome ? "Home" : "Auto"} policy`
             }}
             ·
             {{ newChange ? "Policy Change" : "Policy changes" }}
@@ -752,10 +762,11 @@ onActivated(() => {
               >Notes (optional)<Textarea v-model="notes" rows="2" :disabled="editorBusy"
             /></label>
           </div>
-          <Message severity="info" :closable="false"
-            >Insurer, policy number, term dates and opening premium are read-only. Commission rates
-            are the term's saved rates, not current agreement rates.</Message
-          >
+          <Message severity="info" :closable="false">
+            Insurer, policy number, term dates and opening premium are read-only. Named insureds and
+            mailing address may be updated on this change. Commission rates are the term's saved
+            rates, not current agreement rates.
+          </Message>
           <PolicyRewriteAutoQuoteForm
             v-if="autoEditorQuote"
             :key="editorKey"
@@ -815,10 +826,23 @@ onActivated(() => {
               </TabPanel>
             </template>
           </RewriteHomeQuoteForm>
-          <div
-            v-else-if="isForm && formBundle && formContract"
-            class="space-y-4"
-          >
+          <div v-else-if="isForm && formBundle && formContract" class="space-y-4">
+            <RewritePolicyInformationPanel
+              v-if="formPolicyInformation"
+              v-model="formPolicyInformation"
+              :account="account"
+              :members="members"
+              :company-choices="[
+                {
+                  id: selected.contract_snapshot.insurance_company_id,
+                  name: selected.contract_snapshot.commission_basis.company.name,
+                },
+              ]"
+              locked-identity
+              hide-risk-address
+              :show-save="false"
+              :readonly="editorBusy"
+            />
             <PolicyRewriteCoverageFormEditor
               v-model="formContract"
               :form="formBundle.form"

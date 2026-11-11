@@ -84,13 +84,12 @@ afterEach(() => {
   wrapper?.unmount();
 });
 
-async function open(props: Partial<{ quoteId: number }> = {}) {
+async function open(props: Partial<{ quoteId: number }> = {}, allowGeneration = true) {
   wrapper = mount(RewritePolicyDocumentsPanel, {
     props: {
       customerCode: "123456",
       quoteId: 9,
-      contractType: "auto",
-      lineOfBusinessId: 2,
+      ...(allowGeneration ? { contractType: "auto" as const, lineOfBusinessId: 2 } : {}),
       ...props,
     },
     global: {
@@ -156,6 +155,21 @@ describe("policy documents panel", () => {
     await open();
 
     expect(wrapper.text()).toContain("No documents have been generated for this policy yet.");
+  });
+
+  it("lists form-policy documents without exposing unsupported template generation", async () => {
+    await open({}, false);
+
+    expect(rows()).toHaveLength(2);
+    expect(wrapper.text()).toContain(
+      "Document generation is not yet available for Coverage Builder Rewrite policies.",
+    );
+    expect(
+      wrapper
+        .findAllComponents(Button)
+        .some((button) => button.props("label") === "Generate document"),
+    ).toBe(false);
+    expect(dialog().exists()).toBe(false);
   });
 
   describe("when the list cannot be loaded", () => {

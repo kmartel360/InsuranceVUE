@@ -1,14 +1,27 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onActivated, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Message from "primevue/message";
 import Skeleton from "primevue/skeleton";
 import Tag from "primevue/tag";
-import { policyRewriteApi, type PolicyRewriteFormBundle, type PolicyRewriteQuote } from "@/services/policyRewriteApi";
+import Tabs from "primevue/tabs";
+import TabList from "primevue/tablist";
+import Tab from "primevue/tab";
+import TabPanels from "primevue/tabpanels";
+import TabPanel from "primevue/tabpanel";
+import {
+  policyRewriteApi,
+  type PolicyRewriteFormBundle,
+  type PolicyRewriteFormContract,
+  type PolicyRewriteQuote,
+  type PolicyRewriteRevisionDetail,
+} from "@/services/policyRewriteApi";
 import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverageFormEditor.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useTabStore } from "@/stores/tabs";
+import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
+import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 
 const props = defineProps<{ customerCode: string; quoteId: string }>();
 const router = useRouter();
@@ -16,9 +29,21 @@ const auth = useAuthStore();
 const tabs = useTabStore();
 const quote = ref<PolicyRewriteQuote<Record<string, unknown>> | null>(null);
 const bundle = ref<PolicyRewriteFormBundle | null>(null);
+const revisions = ref<PolicyRewriteRevisionDetail<PolicyRewriteFormContract> | null>(null);
+const activeTab = ref("policy-information");
 const loading = ref(true);
 const error = ref("");
 const pageKey = window.location.pathname;
+const snapshot = computed(
+  () =>
+    revisions.value?.revisions.find(
+      (revision) =>
+        revision.revision_type === "change_issue" && revision.change_status === "issued",
+    )?.contract_snapshot ??
+    revisions.value?.revisions.find((revision) => revision.revision_type === "issue")
+      ?.contract_snapshot ??
+    null,
+);
 
 async function load() {
   loading.value = true;
@@ -26,9 +51,10 @@ async function load() {
   try {
     const id = Number(props.quoteId);
     if (!Number.isSafeInteger(id) || id < 1) throw new Error("This policy link is invalid.");
-    const [loadedQuote, formBundle] = await Promise.all([
+    const [loadedQuote, formBundle, loadedRevisions] = await Promise.all([
       policyRewriteApi.getQuote(props.customerCode, id),
       policyRewriteApi.getQuoteCoverageForm(id),
+      policyRewriteApi.getRevisions<PolicyRewriteFormContract>(props.customerCode, id),
     ]);
     if (loadedQuote.contract_type !== "form") {
       throw new Error("This policy does not use a Coverage Builder Rewrite form.");
@@ -42,6 +68,7 @@ async function load() {
     }
     quote.value = loadedQuote;
     bundle.value = formBundle;
+    revisions.value = loadedRevisions;
     tabs.setTitle(pageKey, `Commercial Policy · ${loadedQuote.policy_number ?? loadedQuote.id}`);
   } catch (cause) {
     const response = cause as { response?: { data?: { message?: string } } };
@@ -70,6 +97,14 @@ function back() {
 }
 
 onMounted(() => void load());
+let firstActivation = true;
+onActivated(() => {
+  if (firstActivation) {
+    firstActivation = false;
+  } else {
+    void load();
+  }
+});
 </script>
 
 <template>
@@ -104,7 +139,8 @@ onMounted(() => void load());
             </p>
           </div>
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <Tag severity="success" value="Issued" />
           <Button
             label="Policy changes"
             icon="pi pi-file-edit"
@@ -121,33 +157,41 @@ onMounted(() => void load());
         </div>
       </header>
 
-      <section class="grid grid-cols-2 gap-4 rounded-lg border border-surface-200 p-4 sm:grid-cols-4">
-        <div>
-          <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Effective</p>
-          <p class="text-sm text-surface-700 m-0 mt-1">{{ quote.start_date }}</p>
-        </div>
-        <div>
-          <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Expiry</p>
-          <p class="text-sm text-surface-700 m-0 mt-1">{{ quote.expiry_date }}</p>
-        </div>
-        <div>
-          <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Total premium</p>
-          <p class="text-sm font-semibold text-surface-900 m-0 mt-1">
-            {{ quote.premium == null ? "—" : new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(quote.premium) }}
-          </p>
-        </div>
-        <div>
-          <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Status</p>
-          <Tag class="mt-1" severity="success" value="Issued" />
-        </div>
-      </section>
-
-      <PolicyRewriteCoverageFormEditor
-        :form="bundle.form"
-        :model-value="bundle.contract_data"
-        :source-context="bundle.source_context"
-        readonly
-      />
+      <Tabs v-model:value="activeTab">
+        <TabList class="overflow-x-auto">
+          <Tab value="policy-information">Policy Information</Tab>
+          <Tab value="coverage">Coverage</Tab>
+          <Tab value="documents">Documents</Tab>
+        </TabList>
+        <TabPanels>
+          <TabPanel value="policy-information" class="pt-4">
+            <RewritePolicyInformationSnapshot
+              v-if="snapshot"
+              :snapshot="snapshot"
+              show-missing-address-warning
+            />
+            <Message v-else severity="error" :closable="false">
+              The issued policy information snapshot is missing. Current quote data is not
+              substituted.
+            </Message>
+          </TabPanel>
+          <TabPanel value="coverage" class="pt-4">
+            <PolicyRewriteCoverageFormEditor
+              :form="bundle.form"
+              :model-value="bundle.contract_data"
+              :source-context="bundle.source_context"
+              readonly
+            />
+          </TabPanel>
+          <TabPanel value="documents" class="pt-4">
+            <RewritePolicyDocumentsPanel
+              v-if="activeTab === 'documents'"
+              :customer-code="customerCode"
+              :quote-id="quote.id"
+            />
+          </TabPanel>
+        </TabPanels>
+      </Tabs>
     </template>
   </div>
 </template>

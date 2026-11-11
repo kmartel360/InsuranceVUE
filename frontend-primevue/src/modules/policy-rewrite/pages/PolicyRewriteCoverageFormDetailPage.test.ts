@@ -1,0 +1,260 @@
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import PrimeVue from "primevue/config";
+import Tab from "primevue/tab";
+import { defineComponent } from "vue";
+import type {
+  PolicyRewriteFormBundle,
+  PolicyRewriteFormContract,
+  PolicyRewriteQuote,
+  PolicyRewriteRevisionDetail,
+  RewriteContractSnapshot,
+} from "@/services/policyRewriteApi";
+import PolicyRewriteCoverageFormDetailPage from "./PolicyRewriteCoverageFormDetailPage.vue";
+import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
+
+const mocks = vi.hoisted(() => ({
+  quote: vi.fn(),
+  formBundle: vi.fn(),
+  revisions: vi.fn(),
+  replace: vi.fn(),
+  push: vi.fn(),
+  setTitle: vi.fn(),
+}));
+
+vi.mock("@/services/policyRewriteApi", () => ({
+  policyRewriteApi: {
+    getQuote: mocks.quote,
+    getQuoteCoverageForm: mocks.formBundle,
+    getRevisions: mocks.revisions,
+  },
+}));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isAdmin: false }) }));
+vi.mock("@/stores/tabs", () => ({
+  useTabStore: () => ({ setTitle: mocks.setTitle, pendingNewTab: false }),
+}));
+vi.mock("vue-router", () => ({
+  useRouter: () => ({ replace: mocks.replace, push: mocks.push }),
+}));
+
+const contract: PolicyRewriteFormContract = {
+  schema_version: 1,
+  form_id: 31,
+  form_version: 2,
+  policy_answers: {},
+  policy_specialty_pages: [],
+  locations: [],
+};
+const snapshot: RewriteContractSnapshot<PolicyRewriteFormContract> = {
+  quote_id: 19,
+  policy_number: "COMM-19",
+  insurance_company_id: 5,
+  line_of_business_id: 2,
+  start_date: "2026-12-01",
+  expiry_date: "2027-12-01",
+  premium: "2400.00",
+  statement_month: "2026-11",
+  named_insureds: [
+    {
+      member_id: 7,
+      company_name: null,
+      first_name: "Jane",
+      last_name: "Person",
+      date_of_birth: null,
+    },
+  ],
+  contract_data: contract,
+  policy_information: {
+    mailing_same_as_account: false,
+    mailing_address1: "20 Broker Street",
+    mailing_address2: null,
+    mailing_city: "Ottawa",
+    mailing_province: "ON",
+    mailing_postal_code: "K1A 0A1",
+    risk_same_as_mailing: true,
+    risk_address1: null,
+    risk_address2: null,
+    risk_city: null,
+    risk_province: null,
+    risk_postal_code: null,
+  },
+  resolved_addresses: {
+    mailing: {
+      address1: "20 Broker Street",
+      address2: null,
+      city: "Ottawa",
+      province: "ON",
+      postal_code: "K1A 0A1",
+    },
+    risk: {
+      address1: "20 Broker Street",
+      address2: null,
+      city: "Ottawa",
+      province: "ON",
+      postal_code: "K1A 0A1",
+    },
+  },
+  commission_basis: {
+    company: { id: 5, name: "North Insurer", rate: "0.12", label: "Standard" },
+    line_of_business: { id: 2, name: "Commercial Property" },
+    brokerage: { agreement_id: 11, id: 13, percentage: "20" },
+    branch: { id: 14, percentage: "30" },
+    agent: { agreement_id: 12, id: 15, percentage: "50", allow_chargeback: false },
+    transaction_type: "NBS",
+    effective_date: "2026-12-01",
+  },
+};
+
+const quote: PolicyRewriteQuote<PolicyRewriteFormContract> = {
+  id: 19,
+  version: 4,
+  client_customer_code: "123456",
+  status: "issued",
+  policy_number: "COMM-19",
+  insurance_company_id: 5,
+  insurance_company_name: "North Insurer",
+  line_of_business_id: 2,
+  line_of_business_name: "Commercial Property",
+  coverage_type: "commercial",
+  contract_type: "form",
+  commission_agreement_id: 10,
+  brokerage_branch_agreement_id: 11,
+  user_commission_agreement_id: 12,
+  brokerage_id: 13,
+  branch_id: 14,
+  writing_user_id: 15,
+  start_date: "2026-12-01",
+  expiry_date: "2027-12-01",
+  premium: 2400,
+  statement_month: "2026-11",
+  named_insureds: snapshot.named_insureds,
+  contract_data: contract,
+  commission_basis: snapshot.commission_basis,
+  notes: null,
+  issued_at: "2026-11-11T12:00:00Z",
+  created_at: null,
+  updated_at: null,
+  transaction: null,
+};
+
+const bundle: PolicyRewriteFormBundle = {
+  form: {
+    id: 31,
+    version: 2,
+    name: "Commercial Property",
+    description: "",
+    pages: [],
+    specialty_pages: [],
+  },
+  source_context: {
+    account: {
+      customer_code: "123456",
+      name: "Current account",
+      phone: null,
+      email: null,
+      address: {
+        address1: null,
+        address2: null,
+        city: null,
+        province: null,
+        postal_code: null,
+      },
+    },
+    members: [],
+    primary_insured_id: null,
+  },
+  contract_data: contract,
+  quote_version: 4,
+  quote_status: "issued",
+};
+
+const CoverageStub = defineComponent({
+  name: "PolicyRewriteCoverageFormEditor",
+  template: "<div data-testid='coverage-panel' />",
+});
+const DocumentsStub = defineComponent({
+  name: "RewritePolicyDocumentsPanel",
+  props: {
+    customerCode: String,
+    quoteId: Number,
+    contractType: String,
+    lineOfBusinessId: Number,
+  },
+  template: "<div data-testid='documents-panel' />",
+});
+
+let wrapper: VueWrapper;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  mocks.quote.mockResolvedValue(quote);
+  mocks.formBundle.mockResolvedValue(bundle);
+  mocks.revisions.mockResolvedValue({
+    quote_id: quote.id,
+    version: quote.version,
+    status: "issued",
+    issued_at: quote.issued_at ?? "2026-11-11T12:00:00Z",
+    transaction: null,
+    revisions: [
+      {
+        id: 30,
+        quote_version: quote.version,
+        revision_type: "issue",
+        created_at: quote.issued_at ?? "2026-11-11T12:00:00Z",
+        created_by_user_id: 1,
+        contract_snapshot: snapshot,
+      },
+    ],
+  } satisfies PolicyRewriteRevisionDetail<PolicyRewriteFormContract>);
+});
+
+afterEach(() => {
+  wrapper?.unmount();
+  vi.unstubAllGlobals();
+});
+
+it("shows issued policy information, coverage and existing documents in separate tabs", async () => {
+  wrapper = mount(PolicyRewriteCoverageFormDetailPage, {
+    props: { customerCode: "123456", quoteId: "19" },
+    global: {
+      plugins: [PrimeVue],
+      stubs: {
+        PolicyRewriteCoverageFormEditor: CoverageStub,
+        RewritePolicyDocumentsPanel: DocumentsStub,
+        teleport: true,
+      },
+    },
+  });
+  await flushPromises();
+
+  expect(mocks.revisions).toHaveBeenCalledExactlyOnceWith("123456", 19);
+  expect(wrapper.findComponent(RewritePolicyInformationSnapshot).exists()).toBe(true);
+  expect(wrapper.text()).toContain("20 Broker Street");
+  expect(wrapper.findAllComponents(Tab).map((tab) => tab.props("value"))).toEqual([
+    "policy-information",
+    "coverage",
+    "documents",
+  ]);
+  expect(wrapper.find("[data-testid='coverage-panel']").exists()).toBe(true);
+  expect(wrapper.find("[data-testid='documents-panel']").exists()).toBe(false);
+
+  await wrapper
+    .findAllComponents(Tab)
+    .find((tab) => tab.props("value") === "documents")!
+    .trigger("click");
+  await flushPromises();
+
+  const documents = wrapper.findComponent(DocumentsStub);
+  expect(documents.exists()).toBe(true);
+  expect(documents.props()).toMatchObject({ customerCode: "123456", quoteId: 19 });
+  expect(documents.props("contractType")).toBeUndefined();
+  expect(documents.props("lineOfBusinessId")).toBeUndefined();
+});

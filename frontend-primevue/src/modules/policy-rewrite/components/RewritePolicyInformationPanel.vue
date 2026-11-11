@@ -60,6 +60,7 @@
       <section class="policy-details-pane min-w-0">
         <h4 class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">Policy Details</h4>
         <div class="policy-details-fields">
+          <div v-if="$slots.line" class="policy-line-field"><slot name="line" /></div>
           <div class="policy-field-row flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
               >Policy Number</label
@@ -233,7 +234,7 @@
       </section>
     </div>
     <slot />
-    <div v-if="!readonly">
+    <div v-if="!readonly && showSave">
       <Button
         :label="saveLabel ?? 'Save'"
         icon="pi pi-check"
@@ -268,8 +269,9 @@ const props = withDefaults(
     lockedIdentity?: boolean;
     renewalIdentity?: boolean;
     hideRiskAddress?: boolean;
+    showSave?: boolean;
   }>(),
-  { readonly: false, hideRiskAddress: false },
+  { readonly: false, hideRiskAddress: false, showSave: true },
 );
 
 const emit = defineEmits<{
@@ -402,6 +404,7 @@ defineExpose({ save, draftStartDate });
   padding: 0.65rem;
 }
 .policy-field-row,
+.policy-line-field :deep(.flex-col),
 .policy-agreement-field :deep(.flex-col),
 .policy-address-fields .grid > div {
   display: grid;

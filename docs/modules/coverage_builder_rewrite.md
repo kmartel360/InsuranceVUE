@@ -503,6 +503,19 @@ rewrite lifecycle work. The UI is separate from the builder and lives in
 Policy Rewrite; legacy policy screens and other commercial coverage paths are
 unchanged.
 
+Form-backed quotes keep policy metadata on a **Policy Information** tab and
+coverage answers on a separate **Coverage** tab, using the shared Auto/Home
+policy-information panel. The line of business selects the assigned form and is
+locked after the quote is first saved; changing it before save confirms before
+discarding entered form answers. Insurer agreements are filtered by line and
+insurer. Renewal identity fields remain locked, while term expiry and premium
+can be updated. Form-backed policy changes can update named insureds and mailing
+address without changing the saved insurer, policy number or term.
+
+Issued form-backed policies present **Policy Information**, **Coverage** and
+**Documents** tabs. Existing policy documents can be viewed and downloaded;
+document-template generation is not yet supported for the `form` contract type.
+
 Policy endpoints:
 
 - `GET /api/accounts/:customer_code/policy-rewrite/lines/:line_id/coverage-form`

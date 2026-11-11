@@ -274,6 +274,24 @@ export function defaultRewritePolicyInformation(): RewritePolicyInformation {
     risk_postal_code: null,
   };
 }
+export function rewritePolicyInformationFromDraft(
+  draft: RewritePolicyInformationDraft,
+): RewritePolicyInformation {
+  return {
+    mailing_same_as_account: draft.mailing_same_as_account,
+    mailing_address1: draft.mailing_address1,
+    mailing_address2: draft.mailing_address2,
+    mailing_city: draft.mailing_city,
+    mailing_province: draft.mailing_province,
+    mailing_postal_code: draft.mailing_postal_code,
+    risk_same_as_mailing: draft.risk_same_as_mailing,
+    risk_address1: draft.risk_address1,
+    risk_address2: draft.risk_address2,
+    risk_city: draft.risk_city,
+    risk_province: draft.risk_province,
+    risk_postal_code: draft.risk_postal_code,
+  };
+}
 export function rewriteCoveragesFromEditor(
   coverages: AutoVehicleCoverage[],
   recorded?: RewriteAutoCoverage[],
@@ -1226,7 +1244,10 @@ export const policyRewriteApi = {
     customerCode: string,
     quoteId: number,
     payload: { version: number; contract_data: TContract },
-  ): Promise<{ quote: PolicyRewriteQuote<TContract>; revision_type: "asset_baseline" | "asset_edit" }> {
+  ): Promise<{
+    quote: PolicyRewriteQuote<TContract>;
+    revision_type: "asset_baseline" | "asset_edit";
+  }> {
     const response = await api.put<
       ApiEnvelope<{
         quote: PolicyRewriteQuote<TContract>;

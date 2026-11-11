@@ -2,31 +2,38 @@
 import { computed, onActivated, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Button from "primevue/button";
-import DatePicker from "primevue/datepicker";
-import InputNumber from "primevue/inputnumber";
-import InputText from "primevue/inputtext";
 import Message from "primevue/message";
-import MultiSelect from "primevue/multiselect";
 import Select from "primevue/select";
 import Skeleton from "primevue/skeleton";
 import Textarea from "primevue/textarea";
+import Tabs from "primevue/tabs";
+import TabList from "primevue/tablist";
+import Tab from "primevue/tab";
+import TabPanels from "primevue/tabpanels";
+import TabPanel from "primevue/tabpanel";
+import { useConfirm } from "primevue/useconfirm";
 import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
 import { membersApi } from "@/services/membersApi";
 import {
+  defaultRewritePolicyInformation,
   policyRewriteApi,
   type PolicyRewriteAgreementOption,
   type PolicyRewriteFormBundle,
   type PolicyRewriteFormContract,
   type PolicyRewriteQuote,
   type PolicyRewriteQuoteOptions,
+  type RewritePolicyInformationDraft,
+  rewritePolicyInformationFromDraft,
 } from "@/services/policyRewriteApi";
 import { useTabStore } from "@/stores/tabs";
 import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverageFormEditor.vue";
+import RewritePolicyInformationPanel from "../components/RewritePolicyInformationPanel.vue";
 
 const props = defineProps<{ customerCode: string; quoteId?: string }>();
 const route = useRoute();
 const router = useRouter();
 const tabs = useTabStore();
+const confirm = useConfirm();
 const pageKey = route.fullPath;
 const requestedReturn = typeof route.query.returnTo === "string" ? route.query.returnTo : "";
 const resolvedReturn = requestedReturn.startsWith("/accounts/")
@@ -45,11 +52,16 @@ const bundle = ref<PolicyRewriteFormBundle | null>(null);
 const contract = ref<PolicyRewriteFormContract | null>(null);
 const lineOfBusinessId = ref<number | null>(null);
 const agreementId = ref<number | null>(null);
-const startDate = ref<Date>(new Date());
-const expiryDate = ref<Date>(new Date());
-const policyNumber = ref("");
-const premium = ref<number | null>(null);
-const namedInsuredIds = ref<number[]>([]);
+const activeTab = ref("policy-information");
+const policyInformationDraft = ref<RewritePolicyInformationDraft>({
+  ...defaultRewritePolicyInformation(),
+  policy_number: "",
+  insurance_company_id: null,
+  start_date: null,
+  expiry_date: null,
+  premium: null,
+  named_insured_ids: [],
+});
 const notes = ref("");
 const loading = ref(true);
 const saving = ref(false);
@@ -60,26 +72,47 @@ let formRequest = 0;
 
 const agreements = computed(() => options.value?.agreements ?? []);
 const selectedAgreement = computed<PolicyRewriteAgreementOption | null>(
-  () => agreements.value.find((item) => item.id === agreementId.value) ?? null,
+  () => agreementOptions.value.find((item) => item.id === agreementId.value) ?? null,
 );
 const lineOptions = computed(() => options.value?.lines_of_business ?? []);
-const insuredOptions = computed(() =>
-  members.value.map((member) => ({
-    id: member.id,
-    label:
-      member.company_name ||
-      [member.first_name, member.last_name].filter(Boolean).join(" ") ||
-      `Member ${member.id}`,
-  })),
-);
+const companyChoices = computed(() => {
+  const choices = new Map<number, string>();
+  for (const agreement of agreements.value) {
+    if (
+      agreement.line_of_business_id === lineOfBusinessId.value &&
+      agreement.insurance_company_id &&
+      agreement.insurance_company_name
+    ) {
+      choices.set(agreement.insurance_company_id, agreement.insurance_company_name);
+    }
+  }
+  if (
+    quote.value &&
+    quote.value.line_of_business_id === lineOfBusinessId.value &&
+    !choices.has(quote.value.insurance_company_id)
+  ) {
+    choices.set(quote.value.insurance_company_id, quote.value.insurance_company_name);
+  }
+  const selectedCompanyId = policyInformationDraft.value.insurance_company_id;
+  if (selectedCompanyId && !choices.has(selectedCompanyId)) {
+    choices.set(selectedCompanyId, `Insurer ${selectedCompanyId}`);
+  }
+  return [...choices].map(([id, name]) => ({ id, name }));
+});
 const agreementOptions = computed(() =>
   agreements.value
-    .filter((agreement) => agreement.line_of_business_id === lineOfBusinessId.value)
+    .filter(
+      (agreement) =>
+        agreement.line_of_business_id === lineOfBusinessId.value &&
+        agreement.insurance_company_id === policyInformationDraft.value.insurance_company_id,
+    )
     .map((agreement) => ({
       ...agreement,
-      display: `${agreement.insurance_company_name ?? "Insurer"} · ${agreement.label ?? "Agreement"} · ${(agreement.commission_rate * 100).toFixed(2)}%${agreement.eligible ? "" : " · unavailable"}`,
+      disabled: !agreement.eligible,
+      display: `${agreement.label ?? "Agreement"} · ${(agreement.commission_rate * 100).toFixed(2)}%${agreement.eligible ? "" : " · unavailable"}`,
     })),
 );
+const renewalIdentity = computed(() => Boolean(quote.value?.renewal_of_id));
 
 function dateToIso(value: Date | null) {
   if (!value || Number.isNaN(value.getTime())) return "";
@@ -130,15 +163,32 @@ async function loadOptions(forDate: Date) {
     dateToIso(forDate),
     "form",
   );
-  const matching = agreements.value.find(
-    (item) => item.id === agreementId.value && item.line_of_business_id === lineOfBusinessId.value,
+}
+async function loadRenewalAgreements(renewal: PolicyRewriteQuote<PolicyRewriteFormContract>) {
+  if (!renewal.renewal_of_id) return;
+  const renewalOptions = await policyRewriteApi.renewalOptions(
+    props.customerCode,
+    renewal.renewal_of_id,
   );
-  if (!matching) {
-    agreementId.value =
-      agreements.value.find(
-        (item) => item.line_of_business_id === lineOfBusinessId.value && item.eligible,
-      )?.id ?? null;
-  }
+  const currentOptions = options.value;
+  if (!currentOptions) throw new Error("Quote options are unavailable for this renewal.");
+  const agreements = renewalOptions.agreements.map((item) => {
+    if (item.eligible && !item.commission_basis) {
+      throw new Error(`Renewal agreement ${item.id} did not include its commission basis.`);
+    }
+    return {
+      id: item.id,
+      insurance_company_id: renewal.insurance_company_id,
+      insurance_company_name: renewal.insurance_company_name,
+      line_of_business_id: renewal.line_of_business_id,
+      line_of_business_name: renewal.line_of_business_name,
+      label: item.commission_basis?.company.label ?? null,
+      commission_rate: item.commission_basis ? Number(item.commission_basis.company.rate) : 0,
+      eligible: item.eligible,
+      eligibility_error: item.eligibility_error ?? null,
+    };
+  });
+  options.value = { ...currentOptions, agreements };
 }
 async function loadLineForm(lineId: number) {
   const request = ++formRequest;
@@ -157,6 +207,76 @@ async function loadLineForm(lineId: number) {
       response.response?.data?.message ??
       (cause instanceof Error ? cause.message : "The assigned form could not be loaded.");
   }
+}
+function formHasAnswers(value: PolicyRewriteFormContract | null) {
+  if (!value) return false;
+  return (
+    Object.keys(value.policy_answers).length > 0 ||
+    value.policy_specialty_pages.length > 0 ||
+    value.locations.some(
+      (location) =>
+        Object.keys(location.answers).length > 0 ||
+        location.specialty_pages.length > 0 ||
+        Object.values(location.address).some((part) => Boolean(part?.trim())),
+    )
+  );
+}
+async function applyLineChange(id: number | null) {
+  lineOfBusinessId.value = id;
+  agreementId.value = null;
+  policyInformationDraft.value.insurance_company_id = null;
+  activeTab.value = "policy-information";
+  if (id == null) {
+    formRequest += 1;
+    bundle.value = null;
+    contract.value = null;
+    return;
+  }
+  await loadLineForm(id);
+}
+function lineChanged(id: number | null) {
+  if (id === lineOfBusinessId.value || quote.value) return;
+  if (!formHasAnswers(contract.value)) {
+    void applyLineChange(id);
+    return;
+  }
+  confirm.require({
+    header: "Change line of business?",
+    message: "Changing the line loads a different form and discards the answers entered here.",
+    icon: "pi pi-exclamation-triangle",
+    acceptLabel: "Change line",
+    rejectLabel: "Keep current form",
+    accept: () => void applyLineChange(id),
+  });
+}
+function updatePolicyInformation(value: RewritePolicyInformationDraft) {
+  const previousCompanyId = policyInformationDraft.value.insurance_company_id;
+  const startDateChanged = value.start_date !== policyInformationDraft.value.start_date;
+  const companyChanged = value.insurance_company_id !== previousCompanyId;
+  if (
+    startDateChanged &&
+    value.start_date &&
+    value.expiry_date &&
+    isoToDate(value.expiry_date) <= isoToDate(value.start_date)
+  ) {
+    value.expiry_date = dateToIso(oneYearAfter(isoToDate(value.start_date)));
+  }
+  policyInformationDraft.value = value;
+  if (
+    companyChanged &&
+    selectedAgreement.value?.insurance_company_id !== value.insurance_company_id
+  ) {
+    agreementId.value = null;
+  }
+  if (!startDateChanged) return;
+  const start = value.start_date ? isoToDate(value.start_date) : null;
+  if (!start || Number.isNaN(start.getTime())) return;
+  void loadOptions(start).catch((cause) => {
+    const response = cause as { response?: { data?: { message?: string } } };
+    formError.value =
+      response.response?.data?.message ??
+      (cause instanceof Error ? cause.message : "Quote options could not be refreshed.");
+  });
 }
 async function load() {
   loading.value = true;
@@ -179,9 +299,18 @@ async function load() {
         );
       }
       const start = today();
-      startDate.value = start;
-      expiryDate.value = oneYearAfter(start);
+      policyInformationDraft.value = {
+        ...defaultRewritePolicyInformation(),
+        policy_number: "",
+        insurance_company_id: null,
+        start_date: dateToIso(start),
+        expiry_date: dateToIso(oneYearAfter(start)),
+        premium: null,
+        named_insured_ids: [],
+      };
       quote.value = null;
+      lineOfBusinessId.value = null;
+      agreementId.value = null;
       await loadOptions(start);
       bundle.value = null;
       contract.value = null;
@@ -201,15 +330,24 @@ async function load() {
       contract.value = formBundle.contract_data ?? loadedQuote.contract_data;
       lineOfBusinessId.value = loadedQuote.line_of_business_id;
       agreementId.value = loadedQuote.commission_agreement_id;
-      startDate.value = isoToDate(loadedQuote.start_date);
-      expiryDate.value = isoToDate(loadedQuote.expiry_date);
-      policyNumber.value = loadedQuote.policy_number ?? "";
-      premium.value = loadedQuote.premium;
-      namedInsuredIds.value = loadedQuote.named_insureds.map((row) => row.member_id);
+      policyInformationDraft.value = {
+        ...defaultRewritePolicyInformation(),
+        ...loadedQuote.policy_information,
+        policy_number: loadedQuote.policy_number ?? "",
+        insurance_company_id: loadedQuote.insurance_company_id,
+        start_date: loadedQuote.start_date,
+        expiry_date: loadedQuote.expiry_date,
+        premium: loadedQuote.premium,
+        named_insured_ids: loadedQuote.named_insureds.map((row) => row.member_id),
+      };
       notes.value = loadedQuote.notes ?? "";
-      await loadOptions(startDate.value);
+      await loadOptions(isoToDate(loadedQuote.start_date));
+      await loadRenewalAgreements(loadedQuote);
     }
-    tabs.setTitle(pageKey, `${quote.value ? "Edit" : "New"} Commercial Quote · ${loadedAccount.name}`);
+    tabs.setTitle(
+      pageKey,
+      `${quote.value ? "Edit" : "New"} Commercial Quote · ${loadedAccount.name}`,
+    );
   } catch (cause) {
     const response = cause as { response?: { data?: { message?: string } } };
     error.value =
@@ -219,44 +357,28 @@ async function load() {
     loading.value = false;
   }
 }
-async function lineChanged(id: number | null) {
-  lineOfBusinessId.value = id;
-  if (id == null) {
-    formRequest += 1;
-    bundle.value = null;
-    contract.value = null;
-    return;
-  }
-  await loadLineForm(id);
-}
-async function startDateChanged(
-  value: Date | Date[] | (Date | null)[] | null | undefined,
-) {
-  if (!(value instanceof Date) || Number.isNaN(value.getTime())) return;
-  startDate.value = value;
-  if (!expiryDate.value || expiryDate.value <= value) expiryDate.value = oneYearAfter(value);
-  try {
-    await loadOptions(value);
-  } catch (cause) {
-    const response = cause as { response?: { data?: { message?: string } } };
-    formError.value =
-      response.response?.data?.message ??
-      (cause instanceof Error ? cause.message : "Quote options could not be refreshed.");
-  }
-}
 function payload() {
   const selected = selectedAgreement.value;
-  if (!selected || !lineOfBusinessId.value || !contract.value) return null;
+  if (
+    !selected?.eligible ||
+    selected.insurance_company_id !== policyInformationDraft.value.insurance_company_id ||
+    !lineOfBusinessId.value ||
+    !contract.value
+  ) {
+    return null;
+  }
+  const draft = policyInformationDraft.value;
   return {
     insurance_company_id: selected.insurance_company_id,
     line_of_business_id: lineOfBusinessId.value,
     commission_agreement_id: selected.id,
-    start_date: dateToIso(startDate.value),
-    expiry_date: dateToIso(expiryDate.value),
-    named_insured_ids: namedInsuredIds.value,
+    start_date: draft.start_date ?? "",
+    expiry_date: draft.expiry_date ?? "",
+    named_insured_ids: draft.named_insured_ids,
     contract_data: contract.value,
-    policy_number: policyNumber.value.trim() || null,
-    premium: premium.value,
+    policy_information: rewritePolicyInformationFromDraft(draft),
+    policy_number: draft.policy_number.trim() || null,
+    premium: draft.premium,
     notes: notes.value.trim() || null,
   };
 }
@@ -268,7 +390,7 @@ async function save() {
     formError.value = "Choose a line, an eligible insurer agreement, and load its form.";
     return;
   }
-  if (namedInsuredIds.value.length === 0) {
+  if (policyInformationDraft.value.named_insured_ids.length === 0) {
     formError.value = "Select at least one named insured.";
     return;
   }
@@ -341,119 +463,107 @@ onActivated(() => {
 
       <Message v-if="formError" severity="error" :closable="false">{{ formError }}</Message>
 
-      <section class="rounded-lg border border-surface-200 p-4 sm:p-5" aria-labelledby="quote-title">
-        <h3 id="quote-title" class="text-base font-semibold text-surface-900 m-0 mb-4">
-          Policy and insurer
-        </h3>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div class="flex flex-col gap-1">
-            <label for="rewrite-form-line" class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Line of business</label
+      <Tabs v-model:value="activeTab">
+        <TabList class="overflow-x-auto">
+          <Tab value="policy-information">Policy Information</Tab>
+          <Tab v-if="bundle && contract" value="coverage">Coverage</Tab>
+        </TabList>
+        <TabPanels>
+          <TabPanel value="policy-information" class="pt-4">
+            <RewritePolicyInformationPanel
+              :model-value="policyInformationDraft"
+              :account="account"
+              :members="members"
+              :company-choices="companyChoices"
+              :renewal-identity="renewalIdentity"
+              :show-save="false"
+              hide-risk-address
+              @update:model-value="updatePolicyInformation"
             >
-            <Select
-              input-id="rewrite-form-line"
-              :model-value="lineOfBusinessId"
-              :options="lineOptions"
-              option-label="name"
-              option-value="id"
-              placeholder="Choose a line"
-              class="w-full"
-              @update:model-value="lineChanged"
+              <template #line>
+                <div class="flex flex-col gap-1">
+                  <label
+                    for="rewrite-form-line"
+                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                    >Line of business</label
+                  >
+                  <Select
+                    input-id="rewrite-form-line"
+                    :model-value="lineOfBusinessId"
+                    :options="lineOptions"
+                    option-label="name"
+                    option-value="id"
+                    placeholder="Choose a line"
+                    :disabled="!!quote || saving"
+                    class="w-full"
+                    @update:model-value="lineChanged"
+                  />
+                </div>
+              </template>
+              <template #agreement>
+                <div class="flex flex-col gap-1">
+                  <label
+                    for="rewrite-form-agreement"
+                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                    >Insurer agreement</label
+                  >
+                  <Select
+                    input-id="rewrite-form-agreement"
+                    v-model="agreementId"
+                    :options="agreementOptions"
+                    option-label="display"
+                    option-value="id"
+                    option-disabled="disabled"
+                    placeholder="Choose an agreement"
+                    :disabled="
+                      !policyInformationDraft.insurance_company_id || renewalIdentity || saving
+                    "
+                    class="w-full"
+                  />
+                  <small
+                    v-if="selectedAgreement && !selectedAgreement.eligible"
+                    class="text-red-600"
+                  >
+                    {{ selectedAgreement.eligibility_error }}
+                  </small>
+                  <small
+                    v-else-if="
+                      policyInformationDraft.insurance_company_id &&
+                      !agreementOptions.some((agreement) => agreement.eligible)
+                    "
+                    class="text-red-600"
+                  >
+                    No eligible agreement is available for this insurer and effective date.
+                  </small>
+                </div>
+              </template>
+            </RewritePolicyInformationPanel>
+            <div class="mt-4 flex max-w-3xl flex-col gap-1">
+              <label
+                for="rewrite-form-notes"
+                class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Internal notes</label
+              >
+              <Textarea id="rewrite-form-notes" v-model="notes" rows="3" class="w-full" />
+            </div>
+            <Message
+              v-if="lineOfBusinessId && !bundle && !formError"
+              severity="info"
+              :closable="false"
+              class="mt-4"
+            >
+              Loading the published form…
+            </Message>
+          </TabPanel>
+          <TabPanel v-if="bundle && contract" value="coverage" class="pt-4">
+            <PolicyRewriteCoverageFormEditor
+              v-model="contract"
+              :form="bundle.form"
+              :source-context="bundle.source_context"
             />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label for="rewrite-form-agreement" class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Insurer agreement</label
-            >
-            <Select
-              input-id="rewrite-form-agreement"
-              v-model="agreementId"
-              :options="agreementOptions"
-              option-label="display"
-              option-value="id"
-              placeholder="Choose an eligible agreement"
-              class="w-full"
-            />
-            <small v-if="selectedAgreement && !selectedAgreement.eligible" class="text-red-600">
-              {{ selectedAgreement.eligibility_error }}
-            </small>
-          </div>
-          <div class="flex flex-col gap-1">
-            <label for="rewrite-form-number" class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Policy number</label
-            >
-            <InputText id="rewrite-form-number" v-model="policyNumber" class="w-full" />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label for="rewrite-form-start" class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Effective date</label
-            >
-            <DatePicker
-              input-id="rewrite-form-start"
-              :model-value="startDate"
-              date-format="yy-mm-dd"
-              class="w-full"
-              @update:model-value="startDateChanged"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label for="rewrite-form-expiry" class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Expiry date</label
-            >
-            <DatePicker
-              input-id="rewrite-form-expiry"
-              v-model="expiryDate"
-              date-format="yy-mm-dd"
-              class="w-full"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label for="rewrite-form-premium" class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Total policy premium</label
-            >
-            <InputNumber
-              input-id="rewrite-form-premium"
-              v-model="premium"
-              mode="currency"
-              currency="CAD"
-              locale="en-CA"
-              :min="0"
-              class="w-full"
-            />
-          </div>
-          <div class="flex flex-col gap-1 sm:col-span-2 lg:col-span-3">
-            <label for="rewrite-form-insureds" class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Named insureds</label
-            >
-            <MultiSelect
-              input-id="rewrite-form-insureds"
-              v-model="namedInsuredIds"
-              :options="insuredOptions"
-              option-label="label"
-              option-value="id"
-              placeholder="Select one or more named insureds"
-              display="chip"
-              class="w-full"
-            />
-          </div>
-          <div class="flex flex-col gap-1 sm:col-span-2 lg:col-span-3">
-            <label for="rewrite-form-notes" class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Internal notes</label
-            >
-            <Textarea id="rewrite-form-notes" v-model="notes" rows="3" class="w-full" />
-          </div>
-        </div>
-      </section>
-
-      <PolicyRewriteCoverageFormEditor
-        v-if="bundle && contract"
-        v-model="contract"
-        :form="bundle.form"
-        :source-context="bundle.source_context"
-      />
-      <Message v-else-if="lineOfBusinessId && !formError" severity="info" :closable="false">
-        Loading the published form…
-      </Message>
+          </TabPanel>
+        </TabPanels>
+      </Tabs>
 
       <div class="flex flex-wrap justify-end gap-2">
         <Button label="Cancel" severity="secondary" :disabled="saving" @click="returnToAccount" />

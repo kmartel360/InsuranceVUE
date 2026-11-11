@@ -10,6 +10,7 @@ import RadioButton from "primevue/radiobutton";
 import Dialog from "primevue/dialog";
 import Tab from "primevue/tab";
 import RewriteContractDetails from "../components/RewriteContractDetails.vue";
+import RewritePolicyInformationPanel from "../components/RewritePolicyInformationPanel.vue";
 import DataTable from "primevue/datatable";
 import { defineComponent, type PropType } from "vue";
 import {
@@ -22,6 +23,7 @@ import {
   type PolicyRewriteFormBundle,
   type PolicyRewriteFormContract,
   type RewriteContractSnapshot,
+  type RewritePolicyInformationDraft,
 } from "@/services/policyRewriteApi";
 import type { RewriteHomeContract } from "../services/homeReferenceApi";
 import Page from "./PolicyRewriteChangesPage.vue";
@@ -444,6 +446,9 @@ async function openForm(changes: PolicyRewriteChange<PolicyRewriteFormContract>[
 function button(label: string) {
   return wrapper.findAllComponents(Button).find((row) => row.props().label === label)!;
 }
+function propsOf<T>(component: VueWrapper): T {
+  return component.props() as T;
+}
 function dialog() {
   return wrapper.findAllComponents(Dialog).find((row) => row.props().visible)!;
 }
@@ -563,6 +568,25 @@ it("routes form-backed commercial policies to location-aware change editing", as
   await flushPromises();
   expect(wrapper.find('[data-testid="coverage-form-editor"]').exists()).toBe(true);
   expect(wrapper.findComponent(CoverageFormStub).props("readonly")).toBe(false);
+  const policyInformation = wrapper.findComponent(RewritePolicyInformationPanel);
+  const policyInformationProps = propsOf<{
+    modelValue: RewritePolicyInformationDraft;
+    lockedIdentity: boolean;
+    hideRiskAddress: boolean;
+  }>(policyInformation);
+  const policyDraft = policyInformationProps.modelValue;
+  expect(policyInformationProps.lockedIdentity).toBe(true);
+  expect(policyInformationProps.hideRiskAddress).toBe(true);
+  policyInformation.vm.$emit("update:modelValue", {
+    ...policyDraft,
+    named_insured_ids: [7],
+    mailing_same_as_account: false,
+    mailing_address1: "20 Broker Street",
+    mailing_city: "Ottawa",
+    mailing_province: "ON",
+    mailing_postal_code: "K1A 0A1",
+  });
+  await flushPromises();
 
   mocks.update.mockResolvedValue({ version: 6, change: draft });
   await button("Save draft").trigger("click");
@@ -572,9 +596,16 @@ it("routes form-backed commercial policies to location-aware change editing", as
     effective_at: "2027-01-01T15:30",
     premium: 0,
     notes: "Saved change notes",
-    named_insured_ids: [1],
+    named_insured_ids: [7],
     contract_data: formContract(),
-    policy_information: defaultRewritePolicyInformation(),
+    policy_information: {
+      ...defaultRewritePolicyInformation(),
+      mailing_same_as_account: false,
+      mailing_address1: "20 Broker Street",
+      mailing_city: "Ottawa",
+      mailing_province: "ON",
+      mailing_postal_code: "K1A 0A1",
+    },
   });
 });
 it("opens the requested saved draft directly in the editor without creating another draft", async () => {
