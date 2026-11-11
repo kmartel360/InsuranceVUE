@@ -437,6 +437,47 @@ function addTable(published = false) {
   }
   return { group, table, form, row };
 }
+it("adds, moves, duplicates and removes blank table rows without creating data keys", async () => {
+  const { row } = addTable();
+  await open();
+  await click("Blank row");
+  expect(wrapper.find("#table-blank-row").text()).toContain("no inputs or saved values");
+  expect(wrapper.find("#row-key").exists()).toBe(false);
+  expect(wrapper.find("#row-included").exists()).toBe(false);
+  await click("Up");
+  await click("Duplicate row");
+  await click("Remove from draft");
+  await click("Save draft");
+  const rows = stored.definition.sections[0]!.groups[1]!.table!.rows;
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toMatchObject({
+    type: "spacer",
+    key: "",
+    label: "",
+    included_checkbox: false,
+    inputs: [],
+    na_column_ids: [],
+    option_overrides: [],
+  });
+  expect(rows[1]!.id).toBe(row.id);
+});
+it("saves per-row Included settings without changing other rows or the legacy table default", async () => {
+  const { table, row } = addTable(true);
+  table.included_column = false;
+  table.rows.push({ ...newRow(), key: "glass", label: "Glass" });
+  await open();
+  await outline("Water damage");
+  expect(checkboxBy("row-included").props("modelValue")).toBe(false);
+  checkboxBy("row-included").vm.$emit("update:modelValue", true);
+  await flushPromises();
+  await outline("Glass");
+  expect(checkboxBy("row-included").props("modelValue")).toBe(false);
+  await click("Save draft");
+  const saved = stored.definition.sections[0]!.groups[1]!.table!;
+  expect(saved.included_column).toBe(false);
+  expect(saved.rows[0]).toMatchObject({ id: row.id, included_checkbox: true });
+  expect(saved.rows[1]!.included_checkbox).toBeUndefined();
+});
 it("builds a coverage table with one line per coverage and saves its stable structure", async () => {
   mocks.route.params.id = "new";
   await open();

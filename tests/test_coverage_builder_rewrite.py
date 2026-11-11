@@ -464,6 +464,76 @@ def test_coverage_table_saves_defaults_tones_and_publishes(client, admin_headers
     assert response.get_json()["data"]["published_version"] == 1
 
 
+def _table_spacer():
+    return {
+        "id": _id(), "type": "spacer", "key": "", "label": "", "required": False,
+        "included_checkbox": False, "inputs": [], "na_column_ids": [], "option_overrides": [],
+    }
+
+
+def test_table_spacers_and_per_row_checkboxes_roundtrip_and_publish(client, admin_headers):
+    payload = _table_draft()
+    table = _table(payload)
+    table["rows"][0]["included_checkbox"] = False
+    table["rows"][1]["included_checkbox"] = True
+    table["rows"].insert(1, _table_spacer())
+    table["rows"].append(_table_spacer())
+    component = _create(client, admin_headers, payload)
+    saved = _table(component)
+    assert [row["type"] for row in saved["rows"]] == ["coverage", "spacer", "coverage", "spacer"]
+    assert [row["included_checkbox"] for row in saved["rows"]] == [False, False, True, False]
+    published = _publish(client, admin_headers, component)
+    assert published.status_code == 200, published.get_json()
+    snapshot = _admin(client, admin_headers, "get", f"{BASE}/{component['id']}/versions/1")
+    assert _table(snapshot.get_json()["data"]) == saved
+
+
+def test_table_spacers_reject_answer_settings_and_row_checkboxes_require_booleans(client, admin_headers):
+    invalid_settings = [
+        {"key": "gap"}, {"label": "Gap"}, {"required": True}, {"included_checkbox": True},
+        {"na_column_ids": [_id()]},
+        {"show_when": {"field_id": _id(), "operator": "truthy"}},
+    ]
+    for settings in invalid_settings:
+        payload = _table_draft()
+        _table(payload)["rows"].append({**_table_spacer(), **settings})
+        response = _admin(client, admin_headers, "post", BASE, json=payload)
+        assert response.status_code == 422, (settings, response.get_json())
+    for value in ["true", 1, None]:
+        payload = _table_draft()
+        _table(payload)["rows"][0]["included_checkbox"] = value
+        response = _admin(client, admin_headers, "post", BASE, json=payload)
+        assert response.status_code == 422, response.get_json()
+
+
+def test_table_publication_uses_actual_row_checkboxes_and_requires_a_coverage_row(client, admin_headers):
+    payload = _table_draft()
+    table = _table(payload)
+    table["included_column"] = False
+    table["columns"] = []
+    table["rows"] = [{
+        **_table_spacer(), "type": "coverage", "key": "optional", "label": "Optional",
+        "included_checkbox": True,
+    }]
+    component = _create(client, admin_headers, payload)
+    assert _publish(client, admin_headers, component).status_code == 200
+
+    table["included_label"] = ""
+    component = _create(client, admin_headers, payload)
+    assert _publish(client, admin_headers, component).status_code == 422
+
+    table["included_column"] = True
+    table["included_label"] = "Included"
+    table["rows"][0]["included_checkbox"] = False
+    component = _create(client, admin_headers, payload)
+    assert _publish(client, admin_headers, component).status_code == 422
+
+    payload = _table_draft()
+    _table(payload)["rows"] = [_table_spacer()]
+    component = _create(client, admin_headers, payload)
+    assert _publish(client, admin_headers, component).status_code == 422
+
+
 def test_coverage_table_rejects_invalid_structure(client, admin_headers):
     def rejected(mutate):
         payload = _table_draft()

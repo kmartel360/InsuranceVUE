@@ -84,6 +84,8 @@ def _field_bindings(definition):
                 for option in column["options"]:
                     options[option["id"]] = (column["id"], option["value"])
             for row in table["rows"]:
+                if row.get("type") == "spacer":
+                    continue
                 bind(row["id"], row["key"], "row", SHARED_SCOPE)
                 for row_input in row.get("inputs", []):
                     bind(

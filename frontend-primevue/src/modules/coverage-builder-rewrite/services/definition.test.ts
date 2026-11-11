@@ -203,6 +203,47 @@ function tableForm() {
   return { definition, table, hasPool, deductible, limit, form, water, pool };
 }
 describe("rewrite coverage tables", () => {
+  it("uses each row's Included setting and ignores retained flags on rows without a checkbox", () => {
+    const { definition, table, hasPool, deductible, limit, water, pool } = tableForm();
+    water.included_checkbox = false;
+    pool.included_checkbox = true;
+    const answers = {
+      [hasPool.id]: true,
+      [includedKey(water.id)]: false,
+      [cellKey(water.id, deductible.id)]: 1000,
+      [cellKey(water.id, limit.id)]: 50000,
+      [includedKey(pool.id)]: false,
+      [cellKey(pool.id, limit.id)]: 1000000,
+    };
+    for (const defaultIncluded of [true, false]) {
+      table.included_column = defaultIncluded;
+      expect(activeOutput(definition, answers)).toEqual({
+        has_pool: true,
+        water: { deductible: 1000, limit: 50000 },
+        pool: { included: false },
+      });
+      expect(answerErrors(definition, {})).toHaveProperty(
+        cellKey(water.id, deductible.id),
+        "Required.",
+      );
+    }
+    answers[includedKey(pool.id)] = true;
+    expect(activeOutput(definition, answers).pool).toEqual({ included: true, limit: 1000000 });
+  });
+  it("omits blank rows from output, validation, active coverage and published identities", () => {
+    const { definition, table, water, deductible } = tableForm();
+    const spacer = newRow("spacer");
+    table.rows.splice(1, 0, spacer);
+    const answers = {
+      [includedKey(spacer.id)]: true,
+      [cellKey(spacer.id, deductible.id)]: "not a number",
+      [includedKey(water.id)]: false,
+    };
+    expect(activeRows(definition, answers).has(spacer.id)).toBe(false);
+    expect(activeOutput(definition, answers)).toEqual({ water: { included: false } });
+    expect(answerErrors(definition, answers)).toEqual({});
+    expect(identityIds(definition).identities.has(spacer.id)).toBe(false);
+  });
   it("outputs one object per row and omits declined, N/A and hidden values", () => {
     const { definition, hasPool, deductible, limit, water, pool } = tableForm();
     const answers = {

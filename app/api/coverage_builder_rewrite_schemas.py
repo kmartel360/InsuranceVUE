@@ -200,6 +200,9 @@ class RewriteTableRowSchema(Schema):
         unknown = RAISE
 
     id = fields.String(required=True, validate=validate.Length(equal=36))
+    type = fields.String(load_default="coverage", validate=validate.OneOf(("coverage", "spacer")))
+    # Omitted on older definitions: inherit the table's included_column setting.
+    included_checkbox = StrictBoolean()
     key = fields.String(required=True, allow_none=False, validate=validate.Length(max=100))
     label = fields.String(required=True, allow_none=False, validate=validate.Length(max=200))
     required = StrictBoolean(required=True)
@@ -398,6 +401,12 @@ class _LimitExceeded(Exception):
     pass
 
 
+def row_has_included(table, row):
+    return row.get("type", "coverage") != "spacer" and row.get(
+        "included_checkbox", table["included_column"]
+    )
+
+
 def validate_definition(definition, *, publishing):
     """Return nested semantic validation errors for an already shaped definition."""
     try:
@@ -537,19 +546,32 @@ def _validate_definition(definition, publishing):
                 check_data_key(column, path, namespace=column_keys, owner="column")
             check_options(column["options"], f"{path}.options", has_options=column["type"] == "select")
             check_grouping(column, path)
+        coverage_rows = [row for row in table["rows"] if row.get("type") != "spacer"]
+        has_included = any(row_has_included(table, row) for row in coverage_rows)
         if publishing:
-            if not table["rows"]:
-                errors[f"{table_path}.rows"] = ["Add at least one row before publishing."]
-            if not table["columns"] and not table["included_column"]:
+            if not coverage_rows:
+                errors[f"{table_path}.rows"] = ["Add at least one coverage row before publishing."]
+            if not table["columns"] and not has_included:
                 errors[f"{table_path}.columns"] = [
                     "Add a column or the included checkbox before publishing."
                 ]
-            if table["included_column"] and not table["included_label"].strip():
+            if has_included and not table["included_label"].strip():
                 errors[f"{table_path}.included_label"] = ["Label the included column before publishing."]
         for row_index, row in enumerate(table["rows"]):
             count_field()
             path = f"{table_path}.rows.{row_index}"
             register_id(row["id"], f"{path}.id")
+            if row.get("type") == "spacer":
+                if row["key"] or row["label"]:
+                    errors[path] = ["Blank rows have no data key or label."]
+                if row["required"] or row.get("included_checkbox"):
+                    errors[path] = ["Blank rows cannot be required or have an Included checkbox."]
+                if (
+                    row["inputs"] or row["na_column_ids"] or row["option_overrides"]
+                    or row.get("show_when")
+                ):
+                    errors[path] = ["Blank rows cannot have inputs, cell settings or conditions."]
+                continue
             check_data_key(row, path, namespace=keys, owner=shared_owner)
             rows.append((row, path))
             check_row_inputs(row, path, column_keys)
@@ -576,7 +598,7 @@ def _validate_definition(definition, publishing):
             if not publishing:
                 continue
             applicable = [column for column in table["columns"] if column["id"] not in not_applicable]
-            if not applicable and not table["included_column"] and not row["inputs"]:
+            if not applicable and not row_has_included(table, row) and not row["inputs"]:
                 errors[f"{path}.na_column_ids"] = [
                     "A row needs an applicable column, an extra input or the included checkbox."
                 ]

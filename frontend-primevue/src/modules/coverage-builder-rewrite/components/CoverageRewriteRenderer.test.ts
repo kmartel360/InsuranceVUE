@@ -179,6 +179,55 @@ it("disables declined rows and emits included and cell answers by stable keys", 
     { [includedKey(water.id)]: true, [cellKey(water.id, limit.id)]: 50000 },
   ]);
 });
+it.each(["left", "right"] as const)(
+  "shows Included only on selected rows at the %s, independently of the old table setting",
+  async (position) => {
+    const { definition, table, water, glass } = tableSetup();
+    table.included_column = false;
+    table.included_position = position;
+    water.included_checkbox = true;
+    glass.included_checkbox = false;
+    wrapper = mount(Renderer, {
+      props: { definition, modelValue: { [includedKey(glass.id)]: false } },
+      global: { plugins: [PrimeVue] },
+    });
+    expect(wrapper.findAllComponents(Checkbox)).toHaveLength(1);
+    expect(wrapper.find('input[aria-label="Water damage Included"]').exists()).toBe(true);
+    expect(wrapper.find('input[aria-label="Glass Included"]').exists()).toBe(false);
+    expect(
+      wrapper.find('input[aria-label="Water damage Deductible"]').attributes("disabled"),
+    ).toBeDefined();
+    expect(wrapper.find('input[aria-label="Glass Limit"]').attributes("disabled")).toBeUndefined();
+    const glassName = wrapper.findAll(".rewrite-row-name").find((name) => name.text() === "Glass")!;
+    expect(glassName.element.tagName).toBe("SPAN");
+    await wrapper.setProps({ readonly: true });
+    expect(wrapper.findAllComponents(Checkbox)).toHaveLength(position === "left" ? 1 : 0);
+    const glassRow = wrapper.findAll('[role="row"]').find((row) => row.text().includes("Glass"))!;
+    expect(glassRow.findAllComponents(Checkbox)).toHaveLength(0);
+    if (position === "right") expect(glassRow.find(".rewrite-table-included").text()).toBe("");
+  },
+);
+it("renders blank rows as selectable spacers in design and empty non-input gaps in forms", async () => {
+  const { definition, table } = tableSetup();
+  const spacer = newRow("spacer");
+  table.rows.splice(1, 0, spacer);
+  wrapper = mount(Renderer, {
+    props: { definition, modelValue: {}, design: true },
+    global: { plugins: [PrimeVue] },
+  });
+  await wrapper.find('[aria-label="Edit blank row"]').trigger("click");
+  expect(wrapper.emitted("select")).toEqual([[spacer.id]]);
+  expect(wrapper.find(".rewrite-table-row--spacer").findAll("input")).toHaveLength(0);
+  await wrapper.setProps({ design: false });
+  const gap = wrapper.find(".rewrite-table-row--spacer");
+  expect(gap.attributes("aria-hidden")).toBe("true");
+  expect(gap.text()).toBe("");
+  expect(gap.findAll("input, button")).toHaveLength(0);
+  expect(wrapper.findAll('[role="row"]')).toHaveLength(3);
+  await wrapper.setProps({ readonly: true });
+  expect(wrapper.find(".rewrite-table-row--spacer").text()).toBe("");
+  expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+});
 it("selects table rows and columns in design mode and freezes them when read-only", async () => {
   const { definition, form, glass } = tableSetup();
   wrapper = mount(Renderer, {
@@ -208,6 +257,7 @@ it("hides a table group when every row is conditionally hidden", async () => {
   section.groups.unshift(controls);
   for (const row of table.rows)
     row.show_when = { field_id: pool.id, operator: "equals" as const, value: true };
+  table.rows.splice(1, 0, newRow("spacer"));
   wrapper = mount(Renderer, {
     props: { definition, modelValue: {} },
     global: { plugins: [PrimeVue] },

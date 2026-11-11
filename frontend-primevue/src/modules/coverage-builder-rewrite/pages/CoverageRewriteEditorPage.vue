@@ -83,6 +83,7 @@ import {
   provinces,
   radioLayouts,
   repeatLayouts,
+  rowHasIncluded,
   rowInputTypes,
   rowsOf,
   ruleFits,
@@ -465,13 +466,14 @@ function addColumn(table: CoverageTable) {
   activePanel.value = "properties";
   focusCompactProperty("column-label");
 }
-function addRow(table: CoverageTable) {
+function addRow(table: CoverageTable, type: NonNullable<TableRow["type"]> = "coverage") {
   if (table.rows.length >= MAX_TABLE_ROWS) return;
-  const row = newRow();
+  const row = newRow(type);
+  if (type !== "spacer") row.included_checkbox = table.included_column;
   table.rows.push(row);
   selectedId.value = row.id;
   activePanel.value = "properties";
-  focusCompactProperty("row-label");
+  focusCompactProperty(type === "spacer" ? "table-blank-row" : "row-label");
 }
 const groupEmpty = (group: CoverageGroup) => !group.fields.length && !group.table?.rows.length;
 /** Fields and repeating groups convert into each other while none of their fields is published; tables only when empty. */
@@ -674,7 +676,7 @@ async function duplicateRow(table: CoverageTable, row: TableRow) {
   const copy = JSON.parse(JSON.stringify(row)) as TableRow;
   copy.id = crypto.randomUUID();
   copy.label = row.label ? `${row.label} (copy)`.slice(0, 200) : "";
-  copy.key = uniqueDataKey(row.key || row.label, sharedDataKeys());
+  if (row.type !== "spacer") copy.key = uniqueDataKey(row.key || row.label, sharedDataKeys());
   copy.inputs = copy.inputs.map((input) => ({ ...input, id: crypto.randomUUID() }));
   copy.option_overrides = copy.option_overrides.map((override) => ({
     ...override,
@@ -684,7 +686,7 @@ async function duplicateRow(table: CoverageTable, row: TableRow) {
   selectedId.value = copy.id;
   activePanel.value = "properties";
   await nextTick();
-  document.getElementById("row-label")?.focus();
+  document.getElementById(row.type === "spacer" ? "table-blank-row" : "row-label")?.focus();
 }
 function changeColumns(section: CoverageSection, columns: 1 | 2) {
   section.columns = columns;
@@ -1216,12 +1218,16 @@ onUnmounted(() => {
                     class="outline-item pl-5!"
                     :class="{ 'outline-item--selected': selectedId === row.id }"
                     data-outline-select
-                    :aria-label="`Coverage row: ${row.label || 'Untitled row'}`"
+                    :aria-label="
+                      row.type === 'spacer'
+                        ? 'Blank row'
+                        : `Coverage row: ${row.label || 'Untitled row'}`
+                    "
                     :aria-pressed="selectedId === row.id"
                     aria-keyshortcuts="ArrowUp ArrowDown Home End"
                     @click="selectedId = row.id"
                   >
-                    {{ row.label || "Untitled row" }}
+                    {{ row.type === "spacer" ? "Blank row" : row.label || "Untitled row" }}
                   </button>
                   <Button
                     label="Row"
@@ -1230,6 +1236,14 @@ onUnmounted(() => {
                     size="small"
                     :disabled="group.table.rows.length >= MAX_TABLE_ROWS"
                     @click="addRow(group.table)"
+                  />
+                  <Button
+                    label="Blank row"
+                    icon="pi pi-plus"
+                    text
+                    size="small"
+                    :disabled="group.table.rows.length >= MAX_TABLE_ROWS"
+                    @click="addRow(group.table, 'spacer')"
                   />
                 </template>
                 <template v-else>
@@ -1669,35 +1683,25 @@ onUnmounted(() => {
                   class="w-full"
                   maxlength="100"
                 />
-                <div class="flex items-center gap-2 mt-3">
-                  <Checkbox
-                    v-model="selectedGroup.table.included_column"
-                    input-id="table-included"
-                    binary
-                  /><label for="table-included" class="text-sm text-surface-700"
-                    >Include/decline checkbox per row</label
-                  >
-                </div>
-                <template v-if="selectedGroup.table.included_column">
-                  <label for="table-included-label" class="builder-label mt-3"
-                    >Checkbox heading</label
-                  ><InputText
-                    id="table-included-label"
-                    v-model="selectedGroup.table.included_label"
-                    class="w-full"
-                    maxlength="100"
-                  />
-                  <label for="table-included-side" class="builder-label mt-3"
-                    >Checkbox position</label
-                  ><Select
-                    input-id="table-included-side"
-                    v-model="selectedGroup.table.included_position"
-                    :options="includedPositions"
-                    option-label="label"
-                    option-value="value"
-                    class="w-full"
-                  />
-                </template>
+                <p class="text-sm text-surface-500 m-0 mt-3">
+                  Select a coverage row to show or hide its Included checkbox.
+                </p>
+                <label for="table-included-label" class="builder-label mt-3">Checkbox heading</label
+                ><InputText
+                  id="table-included-label"
+                  v-model="selectedGroup.table.included_label"
+                  class="w-full"
+                  maxlength="100"
+                />
+                <label for="table-included-side" class="builder-label mt-3">Checkbox position</label
+                ><Select
+                  input-id="table-included-side"
+                  v-model="selectedGroup.table.included_position"
+                  :options="includedPositions"
+                  option-label="label"
+                  option-value="value"
+                  class="w-full"
+                />
               </template>
               <div class="flex gap-2 mt-3">
                 <Button
@@ -2092,198 +2096,226 @@ onUnmounted(() => {
               <p v-if="publishedIds.has(selectedRow.id)" class="text-sm text-surface-500 m-0 mb-3">
                 Published rows cannot be duplicated. Add a new row instead.
               </p>
-              <label for="row-label" class="builder-label">Coverage name</label
-              ><InputText
-                id="row-label"
-                v-model="selectedRow.label"
-                class="w-full"
-                maxlength="200"
-              />
-              <label for="row-key" class="builder-label mt-3">Data key</label
-              ><InputText
-                id="row-key"
-                v-model="selectedRow.key"
-                :disabled="publishedIds.has(selectedRow.id)"
-                class="w-full"
-                maxlength="100"
-                placeholder="water_damage"
-              />
-              <p v-if="publishedIds.has(selectedRow.id)" class="text-sm text-surface-500">
-                Published row key is locked.
-              </p>
-              <div class="flex items-center gap-2 mt-3">
-                <Checkbox v-model="selectedRow.required" input-id="row-required" binary /><label
-                  for="row-required"
-                  class="text-sm text-surface-700"
-                  >{{
-                    `Require every ${selectedRow.inputs.length ? "cell and input" : "cell"}${
-                      selectedTable.included_column ? " when included" : ""
-                    }`
-                  }}</label
-                >
-              </div>
-              <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-1">Extra inputs</h4>
-              <p class="text-sm text-surface-500 m-0 mb-2">
-                Sit beside the coverage name, before the columns, e.g. square footage.
-              </p>
-              <div
-                v-for="(input, index) in selectedRow.inputs"
-                :key="input.id"
-                class="row-cell-settings"
+              <p
+                v-if="selectedRow.type === 'spacer'"
+                id="table-blank-row"
+                tabindex="-1"
+                class="text-sm text-surface-700 m-0"
               >
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label :for="`row-input-label-${input.id}`" class="builder-label">Label</label
-                    ><InputText
-                      :id="`row-input-label-${input.id}`"
-                      v-model="input.label"
-                      size="small"
-                      class="w-full"
-                      maxlength="200"
-                      placeholder="Square footage"
-                    />
-                  </div>
-                  <div>
-                    <label :for="`row-input-key-${input.id}`" class="builder-label">Data key</label
-                    ><InputText
-                      :id="`row-input-key-${input.id}`"
-                      v-model="input.key"
-                      size="small"
-                      class="w-full"
-                      maxlength="100"
-                      placeholder="sq_ft"
-                      :disabled="publishedIds.has(input.id)"
-                    />
-                  </div>
-                  <div>
-                    <label :for="`row-input-type-${input.id}`" class="builder-label">Type</label
-                    ><Select
-                      :input-id="`row-input-type-${input.id}`"
-                      :model-value="input.type"
-                      :options="rowInputTypes"
-                      option-label="label"
-                      option-value="value"
-                      size="small"
-                      class="w-full"
-                      :disabled="publishedIds.has(input.id)"
-                      @update:model-value="changeRowInputType(input, $event)"
-                    />
-                  </div>
-                  <div v-if="input.type === 'number'">
-                    <label :for="`row-input-unit-${input.id}`" class="builder-label">Unit</label
-                    ><InputText
-                      :id="`row-input-unit-${input.id}`"
-                      v-model="input.unit"
-                      size="small"
-                      class="w-full"
-                      maxlength="20"
-                      placeholder="sq ft"
-                    />
-                  </div>
-                </div>
-                <div v-if="input.type === 'number'" class="flex items-center gap-2 mt-2">
+                Blank row. Adds spacing only, with no inputs or saved values.
+              </p>
+              <template v-else>
+                <label for="row-label" class="builder-label">Coverage name</label
+                ><InputText
+                  id="row-label"
+                  v-model="selectedRow.label"
+                  class="w-full"
+                  maxlength="200"
+                />
+                <label for="row-key" class="builder-label mt-3">Data key</label
+                ><InputText
+                  id="row-key"
+                  v-model="selectedRow.key"
+                  :disabled="publishedIds.has(selectedRow.id)"
+                  class="w-full"
+                  maxlength="100"
+                  placeholder="water_damage"
+                />
+                <p v-if="publishedIds.has(selectedRow.id)" class="text-sm text-surface-500">
+                  Published row key is locked.
+                </p>
+                <div class="flex items-center gap-2 mt-3">
                   <Checkbox
-                    v-model="input.use_grouping"
-                    :input-id="`row-input-grouping-${input.id}`"
+                    :model-value="rowHasIncluded(selectedTable, selectedRow)"
+                    input-id="row-included"
                     binary
-                  /><label :for="`row-input-grouping-${input.id}`" class="text-sm text-surface-700"
-                    >Use thousands separators</label
+                    @update:model-value="selectedRow.included_checkbox = $event"
+                  /><label for="row-included" class="text-sm text-surface-700"
+                    >Show Included checkbox</label
                   >
                 </div>
-                <p v-if="publishedIds.has(input.id)" class="text-sm text-surface-500 m-0 mt-1">
-                  Published input key and type are locked.
+                <p class="text-sm text-surface-500 m-0 mt-1">
+                  Without a checkbox, this row is always included when visible.
                 </p>
-                <div class="flex items-center gap-1 mt-2">
-                  <Button
-                    icon="pi pi-arrow-left"
-                    text
-                    rounded
-                    size="small"
-                    severity="secondary"
-                    :aria-label="`Move ${input.label || 'input'} left`"
-                    :disabled="index === 0"
-                    @click="move(selectedRow.inputs, index, -1)"
-                  />
-                  <Button
-                    icon="pi pi-arrow-right"
-                    text
-                    rounded
-                    size="small"
-                    severity="secondary"
-                    :aria-label="`Move ${input.label || 'input'} right`"
-                    :disabled="index === selectedRow.inputs.length - 1"
-                    @click="move(selectedRow.inputs, index, 1)"
-                  />
-                  <Button
-                    label="Remove"
-                    icon="pi pi-trash"
-                    text
-                    size="small"
-                    severity="danger"
-                    class="ml-auto"
-                    :aria-label="`Remove ${input.label || 'input'}`"
-                    @click="removeRowInput(selectedRow, input)"
-                  />
-                </div>
-              </div>
-              <Button
-                :label="`Input (${selectedRow.inputs.length}/${MAX_ROW_INPUTS})`"
-                icon="pi pi-plus"
-                text
-                size="small"
-                :disabled="selectedRow.inputs.length >= MAX_ROW_INPUTS"
-                @click="addRowInput(selectedRow)"
-              />
-              <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-2">Cells</h4>
-              <p v-if="!selectedTable.columns.length" class="text-sm text-surface-500">
-                This table has no columns.
-              </p>
-              <div
-                v-for="column in selectedTable.columns"
-                :key="column.id"
-                class="row-cell-settings"
-              >
-                <p class="text-sm font-semibold text-surface-900 m-0">
-                  {{ column.label || "Untitled column" }}
-                </p>
-                <div class="flex items-center gap-2 mt-1">
-                  <Checkbox
-                    :model-value="selectedRow.na_column_ids.includes(column.id)"
-                    :input-id="`row-na-${column.id}`"
-                    binary
-                    @update:model-value="setNotApplicable(selectedRow, column, $event)"
-                  /><label :for="`row-na-${column.id}`" class="text-sm text-surface-700"
-                    >Not applicable</label
+                <div class="flex items-center gap-2 mt-3">
+                  <Checkbox v-model="selectedRow.required" input-id="row-required" binary /><label
+                    for="row-required"
+                    class="text-sm text-surface-700"
+                    >{{
+                      `Require every ${selectedRow.inputs.length ? "cell and input" : "cell"}${
+                        rowHasIncluded(selectedTable, selectedRow) ? " when included" : ""
+                      }`
+                    }}</label
                   >
                 </div>
-                <template
-                  v-if="column.type === 'select' && !selectedRow.na_column_ids.includes(column.id)"
+                <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-1">Extra inputs</h4>
+                <p class="text-sm text-surface-500 m-0 mb-2">
+                  Sit beside the coverage name, before the columns, e.g. square footage.
+                </p>
+                <div
+                  v-for="(input, index) in selectedRow.inputs"
+                  :key="input.id"
+                  class="row-cell-settings"
                 >
-                  <div class="flex items-center gap-2 mt-1">
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label :for="`row-input-label-${input.id}`" class="builder-label">Label</label
+                      ><InputText
+                        :id="`row-input-label-${input.id}`"
+                        v-model="input.label"
+                        size="small"
+                        class="w-full"
+                        maxlength="200"
+                        placeholder="Square footage"
+                      />
+                    </div>
+                    <div>
+                      <label :for="`row-input-key-${input.id}`" class="builder-label"
+                        >Data key</label
+                      ><InputText
+                        :id="`row-input-key-${input.id}`"
+                        v-model="input.key"
+                        size="small"
+                        class="w-full"
+                        maxlength="100"
+                        placeholder="sq_ft"
+                        :disabled="publishedIds.has(input.id)"
+                      />
+                    </div>
+                    <div>
+                      <label :for="`row-input-type-${input.id}`" class="builder-label">Type</label
+                      ><Select
+                        :input-id="`row-input-type-${input.id}`"
+                        :model-value="input.type"
+                        :options="rowInputTypes"
+                        option-label="label"
+                        option-value="value"
+                        size="small"
+                        class="w-full"
+                        :disabled="publishedIds.has(input.id)"
+                        @update:model-value="changeRowInputType(input, $event)"
+                      />
+                    </div>
+                    <div v-if="input.type === 'number'">
+                      <label :for="`row-input-unit-${input.id}`" class="builder-label">Unit</label
+                      ><InputText
+                        :id="`row-input-unit-${input.id}`"
+                        v-model="input.unit"
+                        size="small"
+                        class="w-full"
+                        maxlength="20"
+                        placeholder="sq ft"
+                      />
+                    </div>
+                  </div>
+                  <div v-if="input.type === 'number'" class="flex items-center gap-2 mt-2">
                     <Checkbox
-                      :model-value="!!overrideFor(selectedRow, column)"
-                      :input-id="`row-options-${column.id}`"
+                      v-model="input.use_grouping"
+                      :input-id="`row-input-grouping-${input.id}`"
                       binary
-                      @update:model-value="setCustomOptions(selectedRow, column, $event)"
-                    /><label :for="`row-options-${column.id}`" class="text-sm text-surface-700"
-                      >Custom options for this row</label
+                    /><label
+                      :for="`row-input-grouping-${input.id}`"
+                      class="text-sm text-surface-700"
+                      >Use thousands separators</label
                     >
                   </div>
-                  <CoverageRewriteOptionsEditor
-                    v-if="overrideFor(selectedRow, column)"
-                    class="mt-2"
-                    :model-value="overrideFor(selectedRow, column)!.options"
-                    :locked="publishedOptions"
-                    :context="column.label || 'Column'"
-                    @update:model-value="setOverrideOptions(selectedRow, column, $event)"
-                  />
-                </template>
-              </div>
-              <CoverageRewriteRuleEditor
-                :rule="selectedRow.show_when"
-                :fields="ruleFields"
-                @change="setRule(selectedRow, $event)"
-              />
+                  <p v-if="publishedIds.has(input.id)" class="text-sm text-surface-500 m-0 mt-1">
+                    Published input key and type are locked.
+                  </p>
+                  <div class="flex items-center gap-1 mt-2">
+                    <Button
+                      icon="pi pi-arrow-left"
+                      text
+                      rounded
+                      size="small"
+                      severity="secondary"
+                      :aria-label="`Move ${input.label || 'input'} left`"
+                      :disabled="index === 0"
+                      @click="move(selectedRow.inputs, index, -1)"
+                    />
+                    <Button
+                      icon="pi pi-arrow-right"
+                      text
+                      rounded
+                      size="small"
+                      severity="secondary"
+                      :aria-label="`Move ${input.label || 'input'} right`"
+                      :disabled="index === selectedRow.inputs.length - 1"
+                      @click="move(selectedRow.inputs, index, 1)"
+                    />
+                    <Button
+                      label="Remove"
+                      icon="pi pi-trash"
+                      text
+                      size="small"
+                      severity="danger"
+                      class="ml-auto"
+                      :aria-label="`Remove ${input.label || 'input'}`"
+                      @click="removeRowInput(selectedRow, input)"
+                    />
+                  </div>
+                </div>
+                <Button
+                  :label="`Input (${selectedRow.inputs.length}/${MAX_ROW_INPUTS})`"
+                  icon="pi pi-plus"
+                  text
+                  size="small"
+                  :disabled="selectedRow.inputs.length >= MAX_ROW_INPUTS"
+                  @click="addRowInput(selectedRow)"
+                />
+                <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-2">Cells</h4>
+                <p v-if="!selectedTable.columns.length" class="text-sm text-surface-500">
+                  This table has no columns.
+                </p>
+                <div
+                  v-for="column in selectedTable.columns"
+                  :key="column.id"
+                  class="row-cell-settings"
+                >
+                  <p class="text-sm font-semibold text-surface-900 m-0">
+                    {{ column.label || "Untitled column" }}
+                  </p>
+                  <div class="flex items-center gap-2 mt-1">
+                    <Checkbox
+                      :model-value="selectedRow.na_column_ids.includes(column.id)"
+                      :input-id="`row-na-${column.id}`"
+                      binary
+                      @update:model-value="setNotApplicable(selectedRow, column, $event)"
+                    /><label :for="`row-na-${column.id}`" class="text-sm text-surface-700"
+                      >Not applicable</label
+                    >
+                  </div>
+                  <template
+                    v-if="
+                      column.type === 'select' && !selectedRow.na_column_ids.includes(column.id)
+                    "
+                  >
+                    <div class="flex items-center gap-2 mt-1">
+                      <Checkbox
+                        :model-value="!!overrideFor(selectedRow, column)"
+                        :input-id="`row-options-${column.id}`"
+                        binary
+                        @update:model-value="setCustomOptions(selectedRow, column, $event)"
+                      /><label :for="`row-options-${column.id}`" class="text-sm text-surface-700"
+                        >Custom options for this row</label
+                      >
+                    </div>
+                    <CoverageRewriteOptionsEditor
+                      v-if="overrideFor(selectedRow, column)"
+                      class="mt-2"
+                      :model-value="overrideFor(selectedRow, column)!.options"
+                      :locked="publishedOptions"
+                      :context="column.label || 'Column'"
+                      @update:model-value="setOverrideOptions(selectedRow, column, $event)"
+                    />
+                  </template>
+                </div>
+                <CoverageRewriteRuleEditor
+                  :rule="selectedRow.show_when"
+                  :fields="ruleFields"
+                  @change="setRule(selectedRow, $event)"
+                />
+              </template>
               <div class="flex gap-2 mt-3">
                 <Button
                   label="Up"

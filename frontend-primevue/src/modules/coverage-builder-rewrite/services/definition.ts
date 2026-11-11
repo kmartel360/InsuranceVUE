@@ -267,8 +267,10 @@ export const newColumn = (label = "", key = "", type: TableColumnType = "text"):
   use_grouping: false,
   options: [],
 });
-export const newRow = (): TableRow => ({
+export const newRow = (type: NonNullable<TableRow["type"]> = "coverage"): TableRow => ({
   id: crypto.randomUUID(),
+  type,
+  ...(type === "spacer" ? { included_checkbox: false } : {}),
   key: "",
   label: "",
   required: false,
@@ -319,6 +321,7 @@ export function normalizeDefinition(definition: CoverageDefinition): CoverageDef
         group.table.included_position ??= "right";
         for (const column of group.table.columns) column.use_grouping ??= false;
         for (const row of group.table.rows) {
+          row.type ??= "coverage";
           row.inputs ??= [];
           for (const input of row.inputs) {
             input.unit ??= "";
@@ -478,8 +481,10 @@ export const isNotApplicable = (row: TableRow, column: TableColumn) =>
 export const effectiveOptions = (row: TableRow, column: TableColumn): CoverageOption[] =>
   row.option_overrides.find((override) => override.column_id === column.id)?.options ??
   column.options;
+export const rowHasIncluded = (table: CoverageTable, row: TableRow) =>
+  row.type !== "spacer" && (row.included_checkbox ?? table.included_column);
 export const rowIncluded = (table: CoverageTable, row: TableRow, answers: Answers) =>
-  !table.included_column || answers[includedKey(row.id)] === true;
+  row.type !== "spacer" && (!rowHasIncluded(table, row) || answers[includedKey(row.id)] === true);
 /** IDs whose data key, type or stored value become immutable once published. */
 export function identityIds(definition: CoverageDefinition) {
   const identities = new Set<string>();
@@ -497,6 +502,7 @@ export function identityIds(definition: CoverageDefinition) {
       addOptions(column.options);
     }
     for (const row of table.rows) {
+      if (row.type === "spacer") continue;
       identities.add(row.id);
       row.inputs.forEach((input) => identities.add(input.id));
       row.option_overrides.forEach((override) => addOptions(override.options));
@@ -782,6 +788,7 @@ export function activeRows(
   const visible = new Set(fields.map((field) => field.id));
   const result = new Set<string>();
   for (const row of rowsOf(definition)) {
+    if (row.type === "spacer") continue;
     const rule = row.show_when;
     const controller = rule && lookup.get(rule.field_id);
     if (rule && !controller) throw new Error("A visibility rule references a missing field.");
@@ -820,7 +827,7 @@ export function activeOutput(
         if (!row.key || !rows.has(row.id)) continue;
         const value: Record<string, Answer> = {};
         const included = answers[includedKey(row.id)];
-        if (table.included_column && included !== undefined) value.included = included;
+        if (rowHasIncluded(table, row) && included !== undefined) value.included = included;
         if (rowIncluded(table, row, answers)) {
           for (const input of row.inputs) {
             const answer = answers[input.id];

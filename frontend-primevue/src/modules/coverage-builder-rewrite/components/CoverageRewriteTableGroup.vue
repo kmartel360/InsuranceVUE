@@ -15,6 +15,7 @@ import {
   effectiveOptions,
   includedKey,
   isNotApplicable,
+  rowHasIncluded,
   rowIncluded,
 } from "../services/definition";
 import { display, useRenderer } from "./rendererContext";
@@ -22,12 +23,11 @@ import { display, useRenderer } from "./rendererContext";
 const props = defineProps<{ table: CoverageTable; title: string }>();
 const state = useRenderer();
 const includedLabel = computed(() => props.table.included_label || "Included");
-const includedLeft = computed(
-  () => props.table.included_column && props.table.included_position === "left",
+const hasIncluded = computed(() =>
+  props.table.rows.some((row) => state.rows.has(row.id) && rowHasIncluded(props.table, row)),
 );
-const includedRight = computed(
-  () => props.table.included_column && props.table.included_position !== "left",
-);
+const includedLeft = computed(() => hasIncluded.value && props.table.included_position === "left");
+const includedRight = computed(() => hasIncluded.value && props.table.included_position !== "left");
 const hasInputs = computed(() => props.table.rows.some((row) => row.inputs?.length));
 // Rows with extra inputs need a wider coverage track; left checkboxes live inside it.
 const tracks = computed(() =>
@@ -101,7 +101,35 @@ const inputText = (input: RowInput) => {
     </p>
     <template v-for="row in table.rows" :key="row.id">
       <div
-        v-if="state.rows.has(row.id)"
+        v-if="row.type === 'spacer'"
+        class="rewrite-table-row rewrite-table-row--spacer"
+        :class="{ 'rewrite-table-row--selected': state.design && state.selectedId === row.id }"
+        :role="state.design && !state.readOnly ? 'row' : undefined"
+        :aria-hidden="!state.design || state.readOnly ? true : undefined"
+      >
+        <span
+          class="rewrite-table-spacer-cell"
+          :role="state.design && !state.readOnly ? 'cell' : undefined"
+          :aria-colspan="
+            state.design && !state.readOnly
+              ? table.columns.length + 1 + Number(includedRight)
+              : undefined
+          "
+        >
+          <template v-if="state.design && !state.readOnly">
+            <button
+              type="button"
+              class="rewrite-select-field"
+              aria-label="Edit blank row"
+              :aria-pressed="state.selectedId === row.id"
+              @click="state.select(row.id)"
+            />
+            <span class="text-sm text-surface-500">Blank row</span>
+          </template>
+        </span>
+      </div>
+      <div
+        v-else-if="state.rows.has(row.id)"
         role="row"
         class="rewrite-table-row"
         :class="{
@@ -120,7 +148,7 @@ const inputText = (input: RowInput) => {
             @click="state.select(row.id)"
           />
           <Checkbox
-            v-if="includedLeft"
+            v-if="includedLeft && rowHasIncluded(table, row)"
             :input-id="includedId(row)"
             :model-value="state.raw[includedKey(row.id)] === true"
             binary
@@ -130,9 +158,18 @@ const inputText = (input: RowInput) => {
             :readonly="state.readOnly"
             @update:model-value="state.setAnswer(includedKey(row.id), $event)"
           />
+          <span
+            v-else-if="includedLeft"
+            class="rewrite-row-included-placeholder"
+            aria-hidden="true"
+          />
           <component
-            :is="includedLeft && !state.readOnly ? 'label' : 'span'"
-            :for="includedLeft && !state.readOnly ? includedId(row) : undefined"
+            :is="includedLeft && rowHasIncluded(table, row) && !state.readOnly ? 'label' : 'span'"
+            :for="
+              includedLeft && rowHasIncluded(table, row) && !state.readOnly
+                ? includedId(row)
+                : undefined
+            "
             class="rewrite-row-name"
             >{{ rowName(row) }}<span v-if="row.required" class="text-red-600 ml-1">*</span
             ><small v-if="state.design && row.show_when" class="block text-surface-500"
@@ -251,19 +288,26 @@ const inputText = (input: RowInput) => {
             >{{ state.errors[cellKey(row.id, column.id)] }}</small
           >
         </div>
-        <div v-if="includedRight" role="cell" class="rewrite-table-cell rewrite-table-included">
-          <span class="rewrite-cell-label" aria-hidden="true">{{ includedLabel }}</span>
-          <span v-if="state.readOnly" class="text-sm font-semibold text-surface-900">{{
-            display(state.raw[includedKey(row.id)])
-          }}</span>
-          <Checkbox
-            v-else
-            :model-value="state.raw[includedKey(row.id)] === true"
-            binary
-            :aria-label="`${rowName(row)} ${includedLabel}`"
-            :disabled="state.design"
-            @update:model-value="state.setAnswer(includedKey(row.id), $event)"
-          />
+        <div
+          v-if="includedRight"
+          role="cell"
+          class="rewrite-table-cell rewrite-table-included"
+          :class="{ 'rewrite-table-included--empty': !rowHasIncluded(table, row) }"
+        >
+          <template v-if="rowHasIncluded(table, row)">
+            <span class="rewrite-cell-label" aria-hidden="true">{{ includedLabel }}</span>
+            <span v-if="state.readOnly" class="text-sm font-semibold text-surface-900">{{
+              display(state.raw[includedKey(row.id)])
+            }}</span>
+            <Checkbox
+              v-else
+              :model-value="state.raw[includedKey(row.id)] === true"
+              binary
+              :aria-label="`${rowName(row)} ${includedLabel}`"
+              :disabled="state.design"
+              @update:model-value="state.setAnswer(includedKey(row.id), $event)"
+            />
+          </template>
         </div>
       </div>
     </template>
@@ -287,6 +331,12 @@ const inputText = (input: RowInput) => {
 .rewrite-table-row--selected {
   outline: 2px solid var(--p-primary-color);
   outline-offset: -2px;
+}
+.rewrite-table-spacer-cell {
+  grid-column: 1 / -1;
+  min-height: var(--rewrite-control-height);
+  display: flex;
+  align-items: center;
 }
 /* The column headings read like the group title and take the same one-row band. */
 .rewrite-table-head {
@@ -350,6 +400,11 @@ const inputText = (input: RowInput) => {
 }
 .rewrite-row-included {
   flex: none;
+}
+.rewrite-row-included-placeholder {
+  flex: none;
+  width: var(--p-checkbox-width);
+  margin-right: -0.25rem;
 }
 /* With the checkbox on the left, the coverage name sits right beside it. */
 .rewrite-row-included + .rewrite-row-name {
@@ -459,6 +514,9 @@ const inputText = (input: RowInput) => {
     justify-self: start;
     min-height: auto;
   }
+  .rewrite-table-included--empty {
+    display: none;
+  }
 }
 @container coverage-table (max-width: 43rem) {
   .rewrite-table--medium .rewrite-table-head {
@@ -482,6 +540,9 @@ const inputText = (input: RowInput) => {
     justify-self: start;
     min-height: auto;
   }
+  .rewrite-table--medium .rewrite-table-included--empty {
+    display: none;
+  }
 }
 @container coverage-table (max-width: 56rem) {
   .rewrite-table--wide .rewrite-table-head {
@@ -504,6 +565,9 @@ const inputText = (input: RowInput) => {
     grid-row: 2;
     justify-self: start;
     min-height: auto;
+  }
+  .rewrite-table--wide .rewrite-table-included--empty {
+    display: none;
   }
 }
 </style>

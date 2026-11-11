@@ -132,6 +132,9 @@ export interface RowInput {
 }
 export interface TableRow {
   id: string;
+  type?: "coverage" | "spacer";
+  /** Older rows inherit the table's included_column setting. */
+  included_checkbox?: boolean;
   key: string;
   label: string;
   required: boolean;

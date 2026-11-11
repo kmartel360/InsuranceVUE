@@ -25,8 +25,8 @@ The first milestone starts with an empty library and supports:
 - Coverage tables: one line per coverage with a row label and up to six typed
   inputs (for example Coverage | Deductible | Limit), up to three extra inputs
   beside a coverage's name (for example Coverage | sq ft | Deductible | Limit),
-  an optional Included checkbox on the left or right, N/A cells, per-row select
-  options and per-row conditions.
+  an Included checkbox enabled separately for each row (on the left or right),
+  visual blank rows, N/A cells, per-row select options and per-row conditions.
 - Repeating groups: staff add and remove items (for example vehicles) between a
   minimum and maximum, stacked as titled blocks or listed one item per line.
 - Group color tones (neutral, blue, green, amber, rose, violet).
@@ -110,7 +110,8 @@ Component draft: name + description + definition
                + included_position (left | right) + columns[] + rows[]
           Column: id + key + label + type (text | number | currency | select)
                   + options[]
-          Row: id + key + label + required + na_column_ids[] + inputs[]
+          Row: id + type (coverage | spacer) + optional included_checkbox
+               + key + label + required + na_column_ids[] + inputs[]
                + option_overrides[] + optional show_when
             Input: id + key + label + type (text | number | currency) + unit
             Override: column_id + options[]
@@ -307,9 +308,22 @@ Active output nests cell answers under the row key:
  "glass": {"included": false}}
 ```
 
-- **Included**: when enabled, unchecked rows are declined. Their cells are
+- **Included**: select a coverage row and toggle **Show Included checkbox**.
+  Rows without a checkbox are always included when visible; any retained
+  Included answer on those rows is ignored and excluded from output. On rows
+  with a checkbox, unchecked rows are declined. Their cells are
   disabled, and their retained answers are excluded from output and validation.
   `included` appears in output only once it has been answered.
+  The table settings still control the shared heading and left/right position.
+  Older rows without `included_checkbox` inherit the table's `included_column`
+  setting; new rows copy that default, so existing tables keep their behavior.
+- **Blank rows**: use **+ Blank row** under the table's Rows list, then move it
+  with Up/Down. Blank rows can be duplicated or removed. They add one row of
+  spacing in design, test, preview and policy forms, with no labels, keys,
+  inputs, Included checkbox, conditions, validation or output values. They
+  count toward the table's row limit but not as a coverage when publishing;
+  a table with only blank rows cannot be published. If all real coverage rows
+  are hidden, blank rows do not keep the table visible.
 - **N/A cells** render "—" and are never output or validated. An N/A column
   cannot have row options.
 - **Row options** replace a select column's options for one row.
@@ -318,10 +332,11 @@ Active output nests cell answers under the row key:
 - **Validation**: a required row requires every applicable cell while the row is
   visible and included. In any included row, selects must hold a current option
   and numbers must be finite.
-- **Publishing** requires at least one row, a column or the Included checkbox, a
-  label for the Included checkbox, and an applicable column or Included on every
-  row. Every applicable select cell also needs options, either the column's or
-  the row's own.
+- **Publishing** requires at least one coverage row, a column or an enabled
+  Included checkbox, and a label when any row has that checkbox. Each coverage
+  row needs an applicable column, an extra input or its own Included checkbox.
+  Every applicable select cell also needs options, either the column's or the
+  row's own.
 - **Row inputs**: a row can hold up to three extra inputs (text, number or
   currency, each with an optional unit) beside its name, in the order shown.
   They answer by input ID and output under the row next to the cells, for
