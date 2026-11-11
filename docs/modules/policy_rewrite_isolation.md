@@ -65,6 +65,17 @@ in place.
 
 ## Required cross-impact review
 
+### Coverage Builder Rewrite static labels (2026-11-11)
+
+- Added a rewrite-only Label only field type in the component editor, renderer
+  and definition schema. It displays escaped text in the existing row grid,
+  without an answer, data key or published answer binding.
+- Component and form rule sources exclude labels. Shared account/member data,
+  policy snapshots and legacy builders are unchanged. Decision: no legacy port
+  or database migration.
+- Acceptance: component publication, invalid answer settings, output/rule
+  exclusion, editor authoring and design/editable/issued rendering tests.
+
 ### Coverage Builder Rewrite row layout and sourced controls (2026-11-11)
 
 - Rewrite definition schemas, field-list renderer and component editor now

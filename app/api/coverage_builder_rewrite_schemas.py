@@ -26,8 +26,10 @@ FIELD_TYPES = (
     "address",
     "member",
     "checkbox_group",
+    "label",
     "spacer",
 )
+DISPLAY_FIELD_TYPES = ("spacer", "label")
 # Single-choice field types: they share options, stored values and condition semantics.
 CHOICE_FIELD_TYPES = ("select", "radio")
 # Field types that own options; checkbox groups store a list of the ticked option values.
@@ -505,6 +507,15 @@ def _validate_definition(definition, publishing):
                 errors[f"{path}.required"] = ["Blank rows cannot be required."]
             if field.get("source"):
                 errors[f"{path}.source"] = ["Blank rows cannot read account or member data."]
+        elif field_type == "label":
+            if field.get("key"):
+                errors[f"{path}.key"] = ["Labels have no data key."]
+            if field.get("required"):
+                errors[f"{path}.required"] = ["Labels cannot be required."]
+            if field.get("source"):
+                errors[f"{path}.source"] = ["Labels cannot read account or member data."]
+            if publishing and not field.get("label", "").strip():
+                errors[f"{path}.label"] = ["Label text is required before publishing."]
         else:
             check_data_key(field, path, namespace=namespace, owner=owner)
         has_options = field_type in OPTION_FIELD_TYPES
@@ -778,8 +789,11 @@ def _validate_definition(definition, publishing):
             errors[f"{path}.show_when.field_id"] = ["A field cannot control its own visibility."]
             return None
         source, _, controller_scope = source_entry
-        if source.get("type") == "spacer":
-            errors[f"{path}.show_when.field_id"] = ["Blank rows cannot control visibility."]
+        if source.get("type") in DISPLAY_FIELD_TYPES:
+            errors[f"{path}.show_when.field_id"] = [
+                "Labels cannot control visibility." if source["type"] == "label"
+                else "Blank rows cannot control visibility."
+            ]
             return None
         if controller_scope not in (None, scope):
             errors[f"{path}.show_when.field_id"] = [
@@ -830,8 +844,11 @@ def validate_condition_value(rule, source, path, errors):
     """Validate a typed visibility condition against its controller field."""
     source_type = source["type"]
     operator = rule.get("operator")
-    if source_type == "spacer":
-        errors[f"{path}.field_id"] = ["Blank rows cannot control visibility."]
+    if source_type in DISPLAY_FIELD_TYPES:
+        errors[f"{path}.field_id"] = [
+            "Labels cannot control visibility." if source_type == "label"
+            else "Blank rows cannot control visibility."
+        ]
         return
     if source_type == "member" and operator not in ("truthy", "falsy"):
         errors[f"{path}.operator"] = [

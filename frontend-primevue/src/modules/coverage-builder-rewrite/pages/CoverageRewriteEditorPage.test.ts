@@ -985,6 +985,26 @@ it("keeps units on numbers only and strips blank rows down to a gap", async () =
     required: false,
   });
 });
+it("authors label-only text without data settings and preserves its cell layout", async () => {
+  await open();
+  await wrapper.find('[aria-label="Edit Building value"]').trigger("click");
+  await choose("field-type", "label");
+  await wrapper.find("#field-label").setValue("Building information");
+  expect(wrapper.find("#field-key").exists()).toBe(false);
+  expect(wrapper.find("#field-required").exists()).toBe(false);
+  expect(selectBy("field-label-display")).toBeUndefined();
+  expect(selectBy("field-source")).toBeUndefined();
+  await choose("field-cell-span", "full");
+  await click("Save draft");
+  expect(savedGroups()[0]!.fields[0]).toMatchObject({
+    type: "label",
+    label: "Building information",
+    key: "",
+    required: false,
+    source: null,
+    cell_span: "full",
+  });
+});
 it("lets plain number fields opt in to thousands separators", async () => {
   await open();
   await wrapper.find('[aria-label="Edit Building value"]').trigger("click");

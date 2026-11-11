@@ -66,6 +66,7 @@ import {
   groupTones,
   identityIds,
   isChoiceType,
+  isAnswerField,
   isLockableType,
   isOptionType,
   labelDisplays,
@@ -680,7 +681,7 @@ function sharedDataKeys() {
       .flatMap((group) => {
         if (group.kind === "repeat") return [group.repeat?.key ?? ""];
         if (group.kind === "table") return group.table?.rows.map((row) => row.key) ?? [];
-        return group.fields.filter((field) => field.type !== "spacer").map((field) => field.key);
+        return group.fields.filter(isAnswerField).map((field) => field.key);
       })
       .filter(Boolean),
   );
@@ -705,7 +706,7 @@ async function duplicateField(group: CoverageGroup, field: CoverageField) {
   const copy = JSON.parse(JSON.stringify(field)) as CoverageField;
   copy.id = crypto.randomUUID();
   copy.label = field.label ? `${field.label} (copy)`.slice(0, 200) : "";
-  if (field.type !== "spacer") {
+  if (isAnswerField(field)) {
     const used =
       group.kind === "repeat"
         ? new Set(group.fields.map((item) => item.key).filter(Boolean))
@@ -771,12 +772,12 @@ function changeType(field: CoverageField, type: CoverageField["type"]) {
     field.unit = "";
     field.use_grouping = false;
   }
-  if (type === "spacer") {
-    // Blank rows hold no answer, so they carry no key, label, requirement or data source.
+  if (type === "spacer" || type === "label") {
     field.key = "";
-    field.label = "";
+    if (type === "spacer") field.label = "";
     field.required = false;
     field.source = null;
+    field.label_display = "visible";
   }
   if (!titleFieldTypes.has(type)) dropTitleField(fieldGroup.value, field.id);
   if (sameValues) return;
@@ -1805,6 +1806,8 @@ onUnmounted(() => {
               <template v-if="selectedField.type !== 'spacer'">
                 <label for="field-label" class="builder-label">Label</label
                 ><InputText id="field-label" v-model="selectedField.label" class="w-full" />
+              </template>
+              <template v-if="isAnswerField(selectedField)">
                 <label for="field-key" class="builder-label mt-3">Data key</label
                 ><InputText
                   id="field-key"
@@ -1839,6 +1842,12 @@ onUnmounted(() => {
               <p v-if="selectedField.type === 'spacer'" class="text-sm text-surface-500 m-0 mt-1">
                 Leaves an empty cell. Choose Full line to leave a whole line blank.
               </p>
+              <p
+                v-else-if="selectedField.type === 'label'"
+                class="text-sm text-surface-500 m-0 mt-1"
+              >
+                Displays this text only. No input, data key or saved answer.
+              </p>
               <Message
                 v-if="fieldRepeat?.layout === 'line' && !lineFieldTypes.has(selectedField.type)"
                 severity="warn"
@@ -1848,14 +1857,14 @@ onUnmounted(() => {
                 >This type doesn't fit one line per item. Change it, or the group's layout, before
                 publishing.</Message
               >
-              <div v-if="selectedField.type !== 'spacer'" class="flex items-center gap-2 mt-3">
+              <div v-if="isAnswerField(selectedField)" class="flex items-center gap-2 mt-3">
                 <Checkbox v-model="selectedField.required" input-id="field-required" binary /><label
                   for="field-required"
                   class="text-sm text-surface-700"
                   >Required</label
                 >
               </div>
-              <template v-if="selectedField.type !== 'spacer' && fieldRepeat?.layout !== 'line'">
+              <template v-if="isAnswerField(selectedField) && fieldRepeat?.layout !== 'line'">
                 <label for="field-label-display" class="builder-label mt-3">Label display</label
                 ><Select
                   input-id="field-label-display"

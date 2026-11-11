@@ -14,6 +14,7 @@ export type FieldType =
   | "address"
   | "member"
   | "checkbox_group"
+  | "label"
   | "spacer";
 export type TableColumnType = "text" | "number" | "currency" | "select";
 export type GroupTone = "neutral" | "blue" | "green" | "amber" | "rose" | "violet";

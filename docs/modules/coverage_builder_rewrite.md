@@ -21,6 +21,7 @@ The first milestone starts with an empty library and supports:
   currency, date, checkbox, checkbox group, select, radio button, Canadian
   address and member picker fields, plus blank rows for spacing.
 - Visible, screen-reader-only, or hidden full-width field labels.
+- **Label only** fields for static text without an input or stored answer.
 - Locked fields that keep their normal controls, filled from account or member
   data and read-only.
 - Coverage tables: one line per coverage with a row label and up to six typed
@@ -190,6 +191,16 @@ options. It shares the option editor and `radio_layout` with select and radio.
 - Checkbox groups cannot be table columns, repeating line items or item titles.
 
 ## Blank rows, labels and units
+
+- **Label only** (`type: label`) displays plain text, not an input. Choose it in
+  the field Type selector and enter the text in Label. It uses the group's row
+  grid, cell width and Start on a new line settings, so it can sit beside other
+  controls or span a whole line. It remains visible in previews and issued views.
+  Labels have no data key, required flag, source, options or answer output.
+  They can be shown conditionally using an answer field, but cannot control
+  field or page visibility themselves. Text is escaped, never rendered as HTML.
+  Label text is required to publish; a component containing only labels is valid.
+  Like blank rows, labels are not supported in repeating one-item-per-line tables.
 
 - **Blank rows/cells** (`type: spacer`) add a visual gap. In a row layout they
   occupy a cell (or the configured cell width). They have no key, label, requirement, data source

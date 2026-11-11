@@ -1,7 +1,7 @@
 import type { FormDefinition, FormDraft, ResolvedPage, ResolvedPageComponent } from "./formsApi";
 import type { FormPlacement, FormVisibilityRule } from "./formsApi";
 import type { CoverageField } from "./coverageBuilderApi";
-import { topFieldsOf } from "./definition";
+import { isAnswerField, topFieldsOf } from "./definition";
 import { keyErrors, suggestKey, type KeyStyle, type PreviewBlock } from "./pageDefinition";
 import type { PageKind, PublishedPage } from "./pagesApi";
 
@@ -150,22 +150,25 @@ export function formRuleSources(
   const index = placements.findIndex((placement) => placement.id === placementId);
   if (index <= 0) return [];
   const scope = placements[index]?.scope ?? "policy";
-  return placements.slice(0, index).filter((placement) => (placement.scope ?? "policy") === scope).flatMap((placement) => {
-    const pin = pinned(placement);
-    if (!pin?.blocks) return [];
-    // Repeating items and blank rows have no single answer a page could depend on.
-    return pin.blocks.flatMap((block) =>
-      topFieldsOf(block.definition)
-        .filter((field) => field.type !== "spacer")
-        .map((field) => ({
-          key: formRuleSourceKey(placement.id, block.id, field.id),
-          label: `${pin.name} · ${block.title} · ${field.label || field.key || "Untitled field"}`,
-          page_placement_id: placement.id,
-          component_placement_id: block.id,
-          field,
-        })),
-    );
-  });
+  return placements
+    .slice(0, index)
+    .filter((placement) => (placement.scope ?? "policy") === scope)
+    .flatMap((placement) => {
+      const pin = pinned(placement);
+      if (!pin?.blocks) return [];
+      // Repeating items and display-only fields have no single answer a page could depend on.
+      return pin.blocks.flatMap((block) =>
+        topFieldsOf(block.definition)
+          .filter(isAnswerField)
+          .map((field) => ({
+            key: formRuleSourceKey(placement.id, block.id, field.id),
+            label: `${pin.name} · ${block.title} · ${field.label || field.key || "Untitled field"}`,
+            page_placement_id: placement.id,
+            component_placement_id: block.id,
+            field,
+          })),
+      );
+    });
 }
 
 /** One placement as the list section shows it. */

@@ -61,8 +61,11 @@ export const fieldTypes: { label: string; value: FieldType }[] = [
   { label: "Address", value: "address" },
   { label: "Member picker", value: "member" },
   { label: "Checkbox group", value: "checkbox_group" },
+  { label: "Label only", value: "label" },
   { label: "Blank row", value: "spacer" },
 ];
+export const isAnswerField = (field: CoverageField) =>
+  field.type !== "spacer" && field.type !== "label";
 /** Select and radio share options, stored values and condition semantics, so published fields may swap between them. */
 export const isChoiceType = (type: string) => type === "select" || type === "radio";
 /** Field types that own options; checkbox groups answer with the list of ticked option values. */
@@ -436,7 +439,7 @@ export function allowedControllers(definition: CoverageDefinition, ownerId: stri
   const scope = repeatGroupOf(definition, ownerId);
   return groupsOf(definition)
     .flatMap((group) => (group.kind !== "repeat" || group === scope ? group.fields : []))
-    .filter((field) => field.type !== "spacer" && field.id !== ownerId);
+    .filter((field) => isAnswerField(field) && field.id !== ownerId);
 }
 /**
  * The first reference that crosses a repeating group's boundary after a structural edit (moving a
@@ -557,7 +560,7 @@ export function identityIds(definition: CoverageDefinition) {
   const addOptions = (items: CoverageOption[]) => items.forEach((option) => options.add(option.id));
   for (const group of repeatGroupsOf(definition)) identities.add(group.id);
   for (const field of fieldsOf(definition)) {
-    if (field.type === "spacer") continue;
+    if (!isAnswerField(field)) continue;
     identities.add(field.id);
     addOptions(field.options);
   }
@@ -813,7 +816,7 @@ export function visibilityMatches(field: CoverageField, rule: VisibilityRule, an
 }
 /** Whether `rule` stays valid once its controller is `field`, e.g. after the controller's type changes. */
 export function ruleFits(rule: VisibilityRule, field: CoverageField) {
-  if (field.type === "spacer") return false;
+  if (!isAnswerField(field)) return false;
   if (!operatorChoices(field).some((choice) => choice.value === rule.operator)) return false;
   if (!comparesValue(rule.operator)) return true;
   if (field.type === "address") return isProvince(rule.value);
@@ -878,7 +881,7 @@ export function activeOutput(
   const output: Record<string, OutputValue> = {};
   const writeFields = (target: OutputRecord, fields: CoverageField[]) => {
     for (const field of fields) {
-      if (!field.key || !visible.has(field.id)) continue;
+      if (!isAnswerField(field) || !field.key || !visible.has(field.id)) continue;
       if (field.type === "address") {
         const value = addressValue(field, answers);
         if (addressAnswered(value)) target[field.key] = { ...value };
@@ -999,7 +1002,7 @@ export function answerErrors(
   const answers = effectiveAnswers(definition, rawAnswers, context, frozenLockedAnswers);
   const fields = activeFields(definition, answers);
   for (const field of fields) {
-    if (field.type === "spacer") continue;
+    if (!isAnswerField(field)) continue;
     if (isLocked(field)) {
       const problem = field.required ? lockedError(field, answers, context, definition) : "";
       if (problem) errors[field.id] = problem;

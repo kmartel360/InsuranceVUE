@@ -235,13 +235,19 @@ it("offers only fields from pages before the placement, with readable source lab
   });
   expect(formRuleSources([first, second], first.id, () => pin("Location"))).toEqual([]);
 });
-it("leaves repeating item fields and blank rows out of page rules", () => {
+it("leaves repeating item fields, labels and blank rows out of page rules", () => {
   const first = placement("first-page", "first", 1);
   const second = placement("second-page", "second", 2);
   const definition = definitionOf("Property");
   const vehicles = newGroup("repeat");
   vehicles.fields.push({ ...newField(), id: "make", key: "make", label: "Make" });
   definition.sections[0]!.groups[0]!.fields.push({ ...newField(), id: "gap", type: "spacer" });
+  definition.sections[0]!.groups[0]!.fields.push({
+    ...newField(),
+    id: "caption",
+    type: "label",
+    label: "Property details",
+  });
   definition.sections[0]!.groups.push(vehicles);
   const block = { id: "first-component", key: "details", title: "Property", definition };
   const sources = formRuleSources([first, second], second.id, () => ({

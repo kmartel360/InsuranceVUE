@@ -404,7 +404,7 @@ def test_page_visibility_rules_reject_forward_missing_and_mistyped_controllers(
 
 
 def test_page_rules_use_top_level_answers_and_checkbox_group_includes(client, admin_headers):
-    """Repeating item fields and blank rows never control pages; checkbox groups use includes."""
+    """Repeating and display-only fields never control pages; checkbox groups use includes."""
     payload = _component_payload(
         "Vehicles details",
         field_type="checkbox_group",
@@ -414,9 +414,10 @@ def test_page_rules_use_top_level_answers_and_checkbox_group_includes(client, ad
         "id": _id(), "key": "", "label": "", "type": "spacer", "required": False,
         "checkbox_label_position": "left", "options": [],
     }
+    caption = {**blank, "id": _id(), "type": "label", "label": "Vehicle details"}
     year = {**blank, "id": _id(), "key": "year", "label": "Year", "type": "number"}
     groups = payload["definition"]["sections"][0]["groups"]
-    groups[0]["fields"].append(blank)
+    groups[0]["fields"].extend([blank, caption])
     groups.append({
         "id": _id(),
         "title": "Vehicles",
@@ -448,7 +449,7 @@ def test_page_rules_use_top_level_answers_and_checkbox_group_includes(client, ad
     assert status(truthy)[0] == 201
     code, body = status({**rule, "operator": "equals"})
     assert code == 422 and "check whether an option is included" in str(body)
-    for field_id in (blank["id"], year["id"]):
+    for field_id in (blank["id"], caption["id"], year["id"]):
         code, body = status({**truthy, "field_id": field_id})
         assert code == 422 and "references a field" in str(body), body
 

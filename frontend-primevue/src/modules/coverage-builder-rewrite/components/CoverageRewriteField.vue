@@ -148,6 +148,9 @@ const label = computed(() => field.value.label || "Untitled field");
     <div v-if="field.type === 'spacer'" class="rewrite-spacer">
       <span v-if="state.design" class="rewrite-spacer-caption text-xs">Blank row</span>
     </div>
+    <p v-else-if="field.type === 'label'" class="rewrite-static-label text-sm text-surface-700 m-0">
+      {{ field.label || (state.design ? "Label text" : "") }}
+    </p>
     <template v-else>
       <div
         class="rewrite-field-row"
@@ -468,6 +471,12 @@ const label = computed(() => field.value.label || "Untitled field");
 }
 .rewrite-spacer-caption {
   color: var(--rewrite-muted);
+}
+.rewrite-static-label {
+  display: flex;
+  align-items: center;
+  min-height: var(--rewrite-control-height);
+  white-space: pre-wrap;
 }
 /* Every row is at least one control tall, so checkbox rows match input rows and table lines. */
 .rewrite-field-row {

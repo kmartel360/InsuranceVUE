@@ -920,6 +920,24 @@ describe("rewrite builder controls", () => {
     expect(identityIds(definition).identities.has(spacer.id)).toBe(false);
     expect(allowedControllers(definition, monitor.id)).toEqual([features]);
   });
+  it("treats labels as visible content, never answers or rule controllers", () => {
+    const { definition, features, monitor } = controls();
+    const label: CoverageField = {
+      ...newField(),
+      type: "label",
+      label: "Building details",
+      key: "ignored",
+      required: true,
+    };
+    definition.sections[0]!.groups[0]!.fields.push(label);
+    const answers = { [features.id]: ["alarm"], [label.id]: "Must not become output" };
+    expect(activeFields(definition, effectiveAnswers(definition, answers))).toContainEqual(label);
+    expect(activeOutput(definition, answers)).toEqual({ features: ["alarm"] });
+    expect(answerErrors(definition, { [features.id]: ["alarm"] })).toEqual({});
+    expect(identityIds(definition).identities.has(label.id)).toBe(false);
+    expect(allowedControllers(definition, monitor.id)).toEqual([features]);
+    expect(ruleFits({ field_id: label.id, operator: "truthy" }, label)).toBe(false);
+  });
   it("offers operators that fit the controller and checks rules after type changes", () => {
     const { features, monitor } = controls();
     expect(operatorChoices(features).map((choice) => choice.value)).toEqual([

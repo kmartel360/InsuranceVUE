@@ -12,6 +12,7 @@ import models
 from app.extensions import db
 from app.api.coverage_builder_rewrite_schemas import (
     CHOICE_FIELD_TYPES,
+    DISPLAY_FIELD_TYPES,
     validate_definition,
     validate_published_definition,
 )
@@ -49,7 +50,7 @@ def _field_bindings(definition):
     value)}`` and ``keyed`` ``[(id, scope, key)]``. Fields, table rows and repeating groups share
     the output-key scope; columns are keyed per table, row inputs per row and repeating item
     fields per group. Option owners are a field ID, a column ID, or ``row_id:column_id`` for a
-    row-level option override. Blank rows hold no answer, so they have no identity.
+    row-level option override. Blank rows and static labels have no answer identity.
     """
     identities = {}
     options = {}
@@ -66,7 +67,7 @@ def _field_bindings(definition):
             if repeat:
                 bind(group["id"], repeat["key"], "repeat", SHARED_SCOPE)
             for field in group.get("fields", []):
-                if field["type"] == "spacer":
+                if field["type"] in DISPLAY_FIELD_TYPES:
                     continue
                 if repeat:
                     # Moving a field into or out of a repeating group changes where its answers live.

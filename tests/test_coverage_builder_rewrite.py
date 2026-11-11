@@ -131,6 +131,51 @@ def test_routes_require_admin(client, auth_headers):
     assert response.get_json()["error"] == "Admin access required"
 
 
+def test_label_only_components_publish_without_answer_keys(client, admin_headers):
+    payload = _draft()
+    group = payload["definition"]["sections"][0]["groups"][0]
+    label = group["fields"][0]
+    label.update(type="label", key="", label="Building information")
+    group["fields"] = [label]
+    created = _create(client, admin_headers, payload)
+    response = _admin(client, admin_headers, "post", f"{BASE}/{created['id']}/publish",
+                      json={"version": created["version"]})
+    assert response.status_code == 200, response.get_json()
+    saved = response.get_json()["data"]["definition"]["sections"][0]["groups"][0]["fields"][0]
+    assert saved["type"] == "label"
+    assert saved["label"] == "Building information"
+    assert saved["key"] == ""
+
+    label["label"] = " "
+    empty = _create(client, admin_headers, payload)
+    rejected = _admin(client, admin_headers, "post", f"{BASE}/{empty['id']}/publish",
+                      json={"version": empty["version"]})
+    assert rejected.status_code == 422, rejected.get_json()
+    assert "Label text is required" in str(rejected.get_json())
+
+
+def test_labels_cannot_own_answers_or_control_other_fields(client, admin_headers):
+    for changes in (
+        {"key": "caption"},
+        {"required": True},
+        {"source": {"entity": "account", "attribute": "name"}},
+        {"options": [{"id": _id(), "value": "x", "label": "X"}]},
+    ):
+        payload = _draft()
+        label = payload["definition"]["sections"][0]["groups"][0]["fields"][0]
+        label.update({"type": "label", "key": "", **changes})
+        del payload["definition"]["sections"][0]["groups"][0]["fields"][1]["show_when"]
+        response = _admin(client, admin_headers, "post", BASE, json=payload)
+        assert response.status_code == 422, response.get_json()
+
+    payload = _draft()
+    label = payload["definition"]["sections"][0]["groups"][0]["fields"][0]
+    label.update(type="label", key="", label="Caption")
+    response = _admin(client, admin_headers, "post", BASE, json=payload)
+    assert response.status_code == 422, response.get_json()
+    assert "Labels cannot control visibility." in str(response.get_json())
+
+
 def test_draft_create_list_and_read_are_isolated(client, admin_headers, db):
     draft = _create(client, admin_headers)
     assert draft["version"] == 1

@@ -686,6 +686,30 @@ it("stores checkbox group answers in option order and shows them read-only", asy
   await wrapper.setProps({ readonly: true, modelValue: { [features.id]: ["sprinkler", "alarm"] } });
   expect(wrapper.get(".rewrite-readonly").text()).toBe("Alarm, Sprinklers");
 });
+it("renders label-only content without controls in design, editable and issued views", async () => {
+  const label: CoverageField = {
+    ...newField(),
+    type: "label",
+    label: "Building details <script>plain text</script>",
+    cell_span: 2,
+  };
+  const { definition } = single([label], { field_columns: 2 });
+  wrapper = mount(Renderer, {
+    props: { definition, modelValue: {}, design: true },
+    global: { plugins: [PrimeVue] },
+  });
+  expect(wrapper.get(".rewrite-static-label").text()).toBe(label.label);
+  expect(wrapper.find("input, textarea, select, script").exists()).toBe(false);
+  await wrapper.get(`[aria-label="Edit ${label.label}"]`).trigger("click");
+  expect(wrapper.emitted("select")).toEqual([[label.id]]);
+  await wrapper.setProps({ design: false });
+  expect(wrapper.get(".rewrite-static-label").text()).toBe(label.label);
+  expect(wrapper.find("input, textarea, select, button, label").exists()).toBe(false);
+  await wrapper.setProps({ readonly: true });
+  expect(wrapper.get(".rewrite-static-label").text()).toBe(label.label);
+  expect(wrapper.find("input, textarea, select, button, label").exists()).toBe(false);
+  expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+});
 it("renders blank rows, hidden labels and number units", async () => {
   const spacer: CoverageField = { ...newField(), type: "spacer" };
   const hidden: CoverageField = {

@@ -15,7 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 import models
 from app.extensions import db
 from app.api.coverage_builder_rewrite_form_schemas import validate_published_form_definition
-from app.api.coverage_builder_rewrite_schemas import validate_condition_value
+from app.api.coverage_builder_rewrite_schemas import DISPLAY_FIELD_TYPES, validate_condition_value
 from app.services.coverage_builder_rewrite import (
     CoverageBuilderRewriteError,
     fingerprint,
@@ -83,14 +83,14 @@ def validate_pins(definition):
 
 
 def _component_fields(component_definition):
-    """Fields a page rule may reference: top-level answers, not repeating items or blank rows."""
+    """Fields a page rule may reference: top-level answers, not repeating or display-only fields."""
     return [
         field
         for section in component_definition.get("sections", [])
         for group in section.get("groups", [])
         if group.get("kind", "fields") != "repeat"
         for field in group.get("fields", [])
-        if field["type"] != "spacer"
+        if field["type"] not in DISPLAY_FIELD_TYPES
     ]
 
 
