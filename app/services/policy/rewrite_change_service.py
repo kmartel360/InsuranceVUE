@@ -47,13 +47,28 @@ def active_changes(quote):
 
 
 def issued_snapshot(quote, change=None):
+    change_id = change.id if change else None
     revision = models.PolicyRewriteRevision.query.filter_by(
         quote_id=quote.id,
-        change_id=change.id if change else None,
+        change_id=change_id,
         revision_type="change_issue" if change else "issue",
     ).one_or_none()
     if revision is None:
         raise PolicyRewriteQuoteError("The issued contract snapshot is missing.", 409)
+    asset_revision = (
+        models.PolicyRewriteRevision.query.filter(
+            models.PolicyRewriteRevision.quote_id == quote.id,
+            models.PolicyRewriteRevision.change_id == change_id,
+            models.PolicyRewriteRevision.revision_type.in_(("asset_baseline", "asset_edit")),
+        )
+        .order_by(
+            models.PolicyRewriteRevision.quote_version.desc(),
+            models.PolicyRewriteRevision.id.desc(),
+        )
+        .first()
+    )
+    if asset_revision is not None:
+        revision = asset_revision
     snapshot = deepcopy(revision.contract_snapshot)
     snapshot.pop("_change", None)
     return snapshot
@@ -175,8 +190,11 @@ def review_change(quote, change, account, user):
         deepcopy(change.contract_snapshot["contract_data"]), for_review=True, validated=True,
     )
     source = issued_snapshot(quote, tip)
+    frozen_contract = rewrite_lines.freeze_locked_values(
+        account, line, deepcopy(change.contract_snapshot["contract_data"])
+    )
     if (
-        rewrite_lines.contracts_equal(line, source["contract_data"], change.contract_snapshot["contract_data"])
+        rewrite_lines.contracts_equal(line, source["contract_data"], frozen_contract)
         and all(
             source.get(key) == change.contract_snapshot.get(key)
             for key in ("named_insureds", "policy_information", "resolved_addresses")
@@ -188,6 +206,8 @@ def review_change(quote, change, account, user):
     ).one_or_none()
     if revision is None:
         snapshot = deepcopy(change.contract_snapshot)
+        snapshot["contract_data"] = json_safe(frozen_contract)
+        change.contract_snapshot = deepcopy(snapshot)
         snapshot["_change"] = {
             "id": change.id, "effective_at": local_time(change.effective_at),
             "premium": str(change.premium) if change.premium is not None else None,

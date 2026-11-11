@@ -19,6 +19,8 @@ import {
   type PolicyRewriteChange,
   type PolicyRewriteChanges,
   type PolicyRewriteQuoteInput,
+  type PolicyRewriteFormBundle,
+  type PolicyRewriteFormContract,
   type RewriteContractSnapshot,
 } from "@/services/policyRewriteApi";
 import type { RewriteHomeContract } from "../services/homeReferenceApi";
@@ -58,10 +60,22 @@ const HomeFormStub = defineComponent({
   emits: ["saved", "cancel", "busy"],
   template: "<div />",
 });
+const CoverageFormStub = defineComponent({
+  name: "PolicyRewriteCoverageFormEditor",
+  props: {
+    form: Object,
+    modelValue: Object,
+    sourceContext: Object,
+    readonly: Boolean,
+  },
+  emits: ["update:modelValue"],
+  template: '<div data-testid="coverage-form-editor" />',
+});
 const mocks = vi.hoisted(() => ({
   account: vi.fn(),
   members: vi.fn(),
   quote: vi.fn(),
+  formBundle: vi.fn(),
   list: vi.fn(),
   start: vi.fn(),
   update: vi.fn(),
@@ -76,6 +90,7 @@ vi.mock("@/services/policyRewriteApi", async (original) => ({
   ...(await original<typeof import("@/services/policyRewriteApi")>()),
   policyRewriteApi: {
     getQuote: mocks.quote,
+    getQuoteCoverageForm: mocks.formBundle,
     listChanges: mocks.list,
     startChange: mocks.start,
     updateChange: mocks.update,
@@ -180,6 +195,90 @@ function homeQuote(): PolicyRewriteQuote<RewriteHomeContract> {
     contract_data: homeContract(),
   };
 }
+function formContract(): PolicyRewriteFormContract {
+  return {
+    schema_version: 1,
+    form_id: 31,
+    form_version: 2,
+    policy_answers: { liability: { general: { limit: 1000000 } } },
+    policy_specialty_pages: [],
+    locations: [
+      {
+        location_id: "location-one",
+        address: {
+          address1: "18 Main Street",
+          address2: null,
+          city: "Ottawa",
+          province: "ON",
+          postal_code: "K1A 0A1",
+        },
+        answers: { building: { general: { construction: "Brick" } } },
+        specialty_pages: [],
+      },
+    ],
+  };
+}
+function formSnapshot(): RewriteContractSnapshot<PolicyRewriteFormContract> {
+  return { ...snapshot(), contract_data: formContract() };
+}
+function formQuote(): PolicyRewriteQuote<PolicyRewriteFormContract> {
+  return {
+    ...quote(),
+    coverage_type: "commercial",
+    contract_type: "form",
+    line_of_business_name: "Commercial Property",
+    contract_data: formContract(),
+  };
+}
+function formChange(): PolicyRewriteChange<PolicyRewriteFormContract> {
+  return {
+    ...change(),
+    contract_snapshot: formSnapshot(),
+  };
+}
+function formDetail(
+  changes: PolicyRewriteChange<PolicyRewriteFormContract>[] = [],
+): PolicyRewriteChanges<PolicyRewriteFormContract> {
+  return {
+    ...detail(),
+    latest_contract: formSnapshot(),
+    opening_contract: formSnapshot(),
+    applicable_contract: formSnapshot(),
+    changes,
+  };
+}
+function formBundle(): PolicyRewriteFormBundle {
+  return {
+    form: {
+      id: 31,
+      version: 2,
+      name: "Commercial Property",
+      description: "",
+      pages: [],
+      specialty_pages: [],
+    },
+    source_context: {
+      account: {
+        customer_code: "123456",
+        name: "Current account",
+        phone: null,
+        email: null,
+        address: {
+          address1: null,
+          address2: null,
+          city: null,
+          province: null,
+          postal_code: null,
+        },
+      },
+      members: [],
+      primary_insured_id: null,
+    },
+    contract_data: formContract(),
+    quote_version: 5,
+    quote_status: "issued",
+  };
+}
 function change(
   status: PolicyRewriteChange["status"] = "draft",
   premium: number | null = 0,
@@ -278,6 +377,7 @@ beforeEach(() => {
   mocks.account.mockResolvedValue({ customer_code: "123456", name: "Current account", version: 1 });
   mocks.members.mockResolvedValue([]);
   mocks.quote.mockResolvedValue(quote());
+  mocks.formBundle.mockResolvedValue(formBundle());
   mocks.list.mockResolvedValue(detail());
   mocks.command.mockResolvedValue({ version: 5, change: { ...change(), reviewed: true } });
 });
@@ -296,6 +396,7 @@ async function open(changes: PolicyRewriteChange[] = [], newChange = false, chan
       stubs: {
         PolicyRewriteAutoQuoteForm: FormStub,
         RewriteHomeQuoteForm: HomeFormStub,
+        PolicyRewriteCoverageFormEditor: CoverageFormStub,
         teleport: true,
       },
     },
@@ -313,6 +414,26 @@ async function openHome(changes: PolicyRewriteChange<RewriteHomeContract>[] = []
       stubs: {
         PolicyRewriteAutoQuoteForm: FormStub,
         RewriteHomeQuoteForm: HomeFormStub,
+        PolicyRewriteCoverageFormEditor: CoverageFormStub,
+        teleport: true,
+      },
+    },
+  });
+  await flushPromises();
+  return wrapper;
+}
+async function openForm(changes: PolicyRewriteChange<PolicyRewriteFormContract>[] = []) {
+  mocks.quote.mockResolvedValue(formQuote());
+  mocks.list.mockResolvedValue(formDetail(changes));
+  mocks.formBundle.mockResolvedValue(formBundle());
+  wrapper = mount(Page, {
+    props: { customerCode: "123456", quoteId: "9" },
+    global: {
+      plugins: [PrimeVue],
+      stubs: {
+        PolicyRewriteAutoQuoteForm: FormStub,
+        RewriteHomeQuoteForm: HomeFormStub,
+        PolicyRewriteCoverageFormEditor: CoverageFormStub,
         teleport: true,
       },
     },
@@ -426,6 +547,35 @@ it("routes Home changes through the shared lifecycle and saves the Home contract
     version: 7,
   });
   expect(dialog().props("visible")).toBe(true);
+});
+it("routes form-backed commercial policies to location-aware change editing", async () => {
+  const draft = formChange();
+  await openForm([draft]);
+  expect(mocks.formBundle).toHaveBeenCalledWith(9);
+  expect(typeof routes.find((route) => route.name === "policy-rewrite-form-changes")?.props).toBe(
+    "function",
+  );
+  const readonlyEditor = wrapper.findComponent(CoverageFormStub);
+  expect(readonlyEditor.exists()).toBe(true);
+  const readonlyContract = readonlyEditor.props("modelValue") as PolicyRewriteFormContract;
+  expect(readonlyContract.locations[0]?.location_id).toBe("location-one");
+  await button("Edit draft").trigger("click");
+  await flushPromises();
+  expect(wrapper.find('[data-testid="coverage-form-editor"]').exists()).toBe(true);
+  expect(wrapper.findComponent(CoverageFormStub).props("readonly")).toBe(false);
+
+  mocks.update.mockResolvedValue({ version: 6, change: draft });
+  await button("Save draft").trigger("click");
+  await flushPromises();
+  expect(mocks.update).toHaveBeenCalledExactlyOnceWith("123456", 9, 10, {
+    version: 5,
+    effective_at: "2027-01-01T15:30",
+    premium: 0,
+    notes: "Saved change notes",
+    named_insured_ids: [1],
+    contract_data: formContract(),
+    policy_information: defaultRewritePolicyInformation(),
+  });
 });
 it("opens the requested saved draft directly in the editor without creating another draft", async () => {
   await open([change()], false, "10");

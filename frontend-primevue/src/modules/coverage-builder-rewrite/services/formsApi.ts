@@ -13,6 +13,7 @@ export interface FormPlacement {
   key: string;
   page_id: number;
   version: number;
+  scope?: "policy" | "location";
   show_when?: FormVisibilityRule;
 }
 export interface FormDefinition {
@@ -61,6 +62,7 @@ export interface PublishedFormPlacement {
   id: string;
   key: string;
   page_id: number;
+  scope?: "policy" | "location";
 }
 export interface RewriteForm extends FormSummary, FormDraft {
   pages: ResolvedPage[];

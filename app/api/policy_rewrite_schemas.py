@@ -314,6 +314,14 @@ class PolicyRewriteQuoteUpdateSchema(PolicyRewriteQuoteInputSchema):
     version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
 
 
+class PolicyRewriteAssetCorrectionSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+    contract_data = fields.Dict(keys=fields.String(), values=fields.Raw(), required=True)
+
+
 class PolicyRewriteFinancialInputSchema(Schema):
     class Meta:
         unknown = RAISE

@@ -131,11 +131,17 @@ export function pageOutput(
   blocks: PreviewBlock[],
   answers: PageAnswers,
   context?: SourceContext | null,
+  frozenLockedAnswers: PageAnswers = {},
 ): Record<string, Record<string, OutputValue>> {
   const output: Record<string, Record<string, OutputValue>> = {};
   for (const block of blocks) {
     const name = block.key && !(block.key in output) ? block.key : block.id;
-    output[name] = activeOutput(block.definition, answers[block.id] ?? {}, context);
+    output[name] = activeOutput(
+      block.definition,
+      answers[block.id] ?? {},
+      context,
+      frozenLockedAnswers[block.id],
+    );
   }
   return output;
 }

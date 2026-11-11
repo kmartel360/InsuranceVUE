@@ -1064,9 +1064,17 @@ class LineOfBusinessSchema(ma.SQLAlchemySchema):
     coverage_type = ma.auto_field(required=False, allow_none=True)
     coverage_template_id = ma.auto_field(required=False, allow_none=True)
     coverage_template_name = fields.Method('get_coverage_template_name', dump_only=True)
+    coverage_builder_rewrite_form_id = ma.auto_field(required=False, allow_none=True)
+    coverage_builder_rewrite_form_name = fields.Method(
+        'get_coverage_builder_rewrite_form_name', dump_only=True
+    )
 
     def get_coverage_template_name(self, obj):
         return obj.coverage_template.name if obj.coverage_template else None
+
+    def get_coverage_builder_rewrite_form_name(self, obj):
+        form = obj.coverage_builder_rewrite_form
+        return form.name if form else None
 
 
 # Backward-compat alias

@@ -162,6 +162,7 @@ function rowsOf(list: FormList): FormRow[] {
     return {
       id: placement.id,
       key: placement.key,
+      scope: placement.scope ?? "policy",
       name: nameOf(placement),
       version: placement.version,
       newer: newerVersion(placement),
@@ -392,6 +393,7 @@ function add(list: FormList, pageId: number) {
     ]),
     page_id: summary.id,
     version: summary.published_version,
+    scope: "policy",
   };
   definition.value[list].push(placement);
   status.value = `Added ${summary.name}.`;
@@ -439,6 +441,12 @@ function setKey(list: FormList, id: string, key: string) {
   const placement = find(list, id);
   if (!placement) return;
   placement.key = key;
+  delete failures.value[id];
+}
+function setScope(list: FormList, id: string, scope: "policy" | "location") {
+  const placement = find(list, id);
+  if (!placement || frozenIds.value.has(id)) return;
+  placement.scope = scope;
   delete failures.value[id];
 }
 async function remove(list: FormList, id: string) {
@@ -643,6 +651,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               list-label="Pages in form order"
               @add="add('pages', $event)"
               @set-key="(id, key) => setKey('pages', id, key)"
+              @set-scope="(id, scope) => setScope('pages', id, scope)"
               @set-rule="setRule"
               @request-rule-sources="loadRuleSources"
               @retry-rule-sources="loadRuleSources"
@@ -669,6 +678,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               list-label="Specialty pages offered"
               @add="add('specialty_pages', $event)"
               @set-key="(id, key) => setKey('specialty_pages', id, key)"
+              @set-scope="(id, scope) => setScope('specialty_pages', id, scope)"
               @shift="(id, delta) => shift('specialty_pages', id, delta)"
               @update-pin="update('specialty_pages', $event)"
               @remove="remove('specialty_pages', $event)"

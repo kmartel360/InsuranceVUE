@@ -75,6 +75,15 @@ function openNewHomeRewriteQuote() {
   });
 }
 
+function openNewFormRewriteQuote() {
+  tabStore.pendingNewTab = true;
+  router.push({
+    name: "policy-rewrite-form-quote-new",
+    params: { customerCode: props.customerCode },
+    query: { returnTo: router.currentRoute.value.fullPath },
+  });
+}
+
 function openNewPolicyQuote(lineOfBusinessId: number) {
   showNewQuoteDialog.value = false;
   tabStore.pendingNewTab = true;
@@ -88,8 +97,9 @@ function openNewPolicyQuote(lineOfBusinessId: number) {
 function openEditRewriteQuote(quote: PolicyRewriteLineQuote) {
   tabStore.pendingNewTab = true;
   router.push({
-    name:
-      quote.coverage_type === "home"
+    name: quote.contract_type === "form"
+      ? "policy-rewrite-form-quote-edit"
+      : quote.coverage_type === "home"
         ? "policy-rewrite-home-quote-edit"
         : "policy-rewrite-auto-quote-edit",
     params: { customerCode: props.customerCode, quoteId: quote.id },
@@ -102,7 +112,11 @@ function openRewriteDetail(quote: PolicyRewriteLineQuote) {
   if (quote.status === "quote") return openEditRewriteQuote(quote);
   tabStore.pendingNewTab = true;
   return router.push({
-    name: quote.coverage_type === "home" ? "policy-rewrite-home-detail" : "policy-rewrite-auto-detail",
+    name: quote.contract_type === "form"
+      ? "policy-rewrite-form-detail"
+      : quote.coverage_type === "home"
+        ? "policy-rewrite-home-detail"
+        : "policy-rewrite-auto-detail",
     params: { customerCode: props.customerCode, quoteId: quote.id },
   });
 }
@@ -382,6 +396,14 @@ async function onDeleteQuote() {
           size="small"
           outlined
           @click="openNewHomeRewriteQuote"
+        />
+        <Button
+          v-if="client?.policy_rewrite_available"
+          label="New Commercial Quote"
+          icon="pi pi-plus"
+          size="small"
+          outlined
+          @click="openNewFormRewriteQuote"
         />
       </div>
     </div>

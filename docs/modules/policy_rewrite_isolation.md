@@ -5,7 +5,9 @@
 Develop legacy Auto and the policy lifecycle rewrite as separate implementations.
 Copy Auto-specific components and rules when needed; do not make one workflow
 import the other's implementation or automatically synchronize their copies.
-Complete the Auto lifecycle before extending the rewrite to other lines of business.
+The Auto lifecycle slice is implemented. Commercial form-backed policies have a
+separate Coverage Builder Rewrite adapter in Policy Rewrite; other lines remain
+deferred until their own lifecycle contracts are defined and tested.
 
 Accounts, members, insurers, commission agreements, authentication, authorization,
 audit, optimistic locking, the database connection, HTTP client, application
@@ -1224,8 +1226,33 @@ without consulting current profiles or normalizing against a current catalogue.
 The Auto and Home lifecycle slices are implemented in rewrite-owned files.
 Operator acceptance should cover Home quote, issue, property change, renewal
 draft editing and the issued snapshot before enabling the flow for production
-accounts. Additional lines remain deferred until each has an explicit adapter,
-contract editor, review/issue validation and end-to-end lifecycle coverage.
+accounts. Commercial Coverage Builder Rewrite forms now have a form-backed
+adapter and policy editor; this is separate from the legacy commercial path and
+the older coverage-template adapter.
+
+### Coverage Builder Rewrite form-backed policies
+
+- **Ownership:** the published Coverage Builder Rewrite form is selected on the
+  line of business. Policy Rewrite pins the form version in each contract and
+  persists policy-wide answers separately from location answers. Location IDs
+  remain stable across snapshots; one Canadian address represents one building.
+- **Lifecycle:** form-backed quotes, effective-dated changes, review/issue,
+  renewal copying, and admin asset corrections use the shared Policy Rewrite
+  lifecycle. Locked account/member values are frozen at review/issue, including
+  fields in repeating groups. Blank answers do not block issue.
+- **Asset corrections:** administrators can correct issued form-backed assets
+  without creating a policy change or financial transaction. The correction
+  appends an `asset_baseline` or `asset_edit` revision and is audited. Auto,
+  Home, legacy commercial and other commercial-template behavior is not
+  implicitly changed by the form editor.
+- **Evidence:** `tests/test_policy_rewrite_form_lines.py` covers account/member
+  and repeating-group freezing; `tests/test_policy_rewrite_form_lifecycle.py`
+  covers review/issue snapshots, admin authorization, stale versions and
+  financial/transaction invariance during correction. Frontend lifecycle and
+  renderer tests are maintained beside their components.
+
+Additional lines remain deferred until each has an explicit adapter, contract
+editor, review/issue validation and end-to-end lifecycle coverage.
 
 ### One-way legacy policy import
 

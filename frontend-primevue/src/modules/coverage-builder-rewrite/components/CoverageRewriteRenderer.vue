@@ -24,6 +24,7 @@ const props = withDefaults(
   defineProps<{
     definition: CoverageDefinition;
     modelValue: Answers;
+    lockedAnswers?: Answers;
     /** Account and member data for locked fields and member pickers. */
     context?: SourceContext | null;
     design?: boolean;
@@ -35,7 +36,9 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ "update:modelValue": [Answers]; select: [string] }>();
 // Reads use effective answers (defaults and locked values); writes always go to the raw answers.
-const answers = computed(() => effectiveAnswers(props.definition, props.modelValue, props.context));
+const answers = computed(() =>
+  effectiveAnswers(props.definition, props.modelValue, props.context, props.lockedAnswers),
+);
 const evaluation = computed(() => {
   try {
     const fields = props.design
@@ -46,7 +49,14 @@ const evaluation = computed(() => {
       rows: props.design
         ? new Set(rowsOf(props.definition).map((row) => row.id))
         : activeRows(props.definition, answers.value, fields),
-      errors: props.validate ? answerErrors(props.definition, props.modelValue, props.context) : {},
+      errors: props.validate
+        ? answerErrors(
+            props.definition,
+            props.modelValue,
+            props.context,
+            props.lockedAnswers,
+          )
+        : {},
       error: "",
     };
   } catch (error) {

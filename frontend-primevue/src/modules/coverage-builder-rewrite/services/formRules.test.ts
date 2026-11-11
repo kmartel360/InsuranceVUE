@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { blankDraft, newField, newGroup, newSection } from "./definition";
+import type { CoverageField } from "./coverageBuilderApi";
 import { evaluateFormPageVisibility, type PageVisibility } from "./formRules";
 import type { FormVisibilityRule } from "./formsApi";
 import type { PreviewPage } from "./formDefinition";
@@ -13,7 +14,7 @@ const field = (id: string, type: "checkbox" | "select" = "checkbox") => ({
   type,
   options: type === "select" ? [{ id: `${id}-option`, label: "Yes", value: "yes" }] : [],
 });
-const block = (id: string, ...fields: ReturnType<typeof field>[]): PreviewBlock => {
+const block = (id: string, ...fields: CoverageField[]): PreviewBlock => {
   const definition = blankDraft().definition;
   const section = newSection();
   const group = newGroup();
@@ -73,6 +74,7 @@ it("uses the same choice values and does not coerce controller types", () => {
     ...rule(first.id, "first-block", choice.id, "yes"),
     operator: "equals",
   });
+
   expect(
     states([first, second], {
       first: { "first-block": { [choice.id]: "yes" } },
@@ -83,6 +85,33 @@ it("uses the same choice values and does not coerce controller types", () => {
       first: { "first-block": { [choice.id]: true } },
     }).second,
   ).toBe("hidden");
+});
+
+it("evaluates page rules using frozen locked values", () => {
+  const controller = newField();
+  controller.key = "account_name";
+  controller.label = "Account name";
+  controller.type = "text";
+  controller.source = {
+    entity: "account",
+    attribute: "name",
+    picker_field_id: null,
+    address_type: null,
+  };
+  const first = page("first", [block("first-block", controller)]);
+  const second = page(
+    "second",
+    [block("second-block")],
+    rule(first.id, "first-block", controller.id, "Saved account name"),
+  );
+  expect(
+    evaluateFormPageVisibility(
+      [first, second],
+      {},
+      null,
+      { first: { "first-block": { [controller.id]: "Saved account name" } } },
+    ).states.second,
+  ).toBe("visible");
 });
 
 it("does not use a retained answer from a hidden controller field", () => {

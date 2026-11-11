@@ -149,7 +149,8 @@ export function formRuleSources(
 ): FormRuleSource[] {
   const index = placements.findIndex((placement) => placement.id === placementId);
   if (index <= 0) return [];
-  return placements.slice(0, index).flatMap((placement) => {
+  const scope = placements[index]?.scope ?? "policy";
+  return placements.slice(0, index).filter((placement) => (placement.scope ?? "policy") === scope).flatMap((placement) => {
     const pin = pinned(placement);
     if (!pin?.blocks) return [];
     // Repeating items and blank rows have no single answer a page could depend on.
@@ -171,6 +172,7 @@ export function formRuleSources(
 export interface FormRow {
   id: string;
   key: string;
+  scope?: "policy" | "location";
   name: string;
   version: number;
   /** The newer published version staff can move to, or 0 when this is the latest. */

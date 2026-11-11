@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onActivated, ref } from "vue";
+import { computed, onMounted, onActivated, ref, toRaw } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Message from "primevue/message";
@@ -23,10 +23,13 @@ import {
   type PolicyRewriteChangeResult,
   type PolicyRewriteChangeTransaction,
   type RewriteAutoContract,
+  type PolicyRewriteFormBundle,
+  type PolicyRewriteFormContract,
   defaultRewritePolicyInformation,
 } from "@/services/policyRewriteApi";
 import PolicyRewriteAutoQuoteForm from "@/components/policies/PolicyRewriteAutoQuoteForm.vue";
 import RewriteHomeQuoteForm from "../components/RewriteHomeQuoteForm.vue";
+import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverageFormEditor.vue";
 import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapshot.vue";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewriteContractDetails from "../components/RewriteContractDetails.vue";
@@ -52,10 +55,12 @@ const router = useRouter();
 const tabs = useTabStore();
 const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
-type RewriteLineContract = RewriteAutoContract | RewriteHomeContract;
+type RewriteLineContract = RewriteAutoContract | RewriteHomeContract | PolicyRewriteFormContract;
 
 const quote = ref<PolicyRewriteQuote<RewriteLineContract> | null>(null);
 const detail = ref<PolicyRewriteChanges<RewriteLineContract> | null>(null);
+const formBundle = ref<PolicyRewriteFormBundle | null>(null);
+const formContract = ref<PolicyRewriteFormContract | null>(null);
 const selectedId = ref<number | null>(null);
 const selected = computed(() => detail.value?.changes.find((row) => row.id === selectedId.value));
 const loading = ref(true);
@@ -89,6 +94,7 @@ const baseSnapshot = computed(() => {
     : detail.value?.opening_contract;
 });
 const isHome = computed(() => quote.value?.coverage_type === "home");
+const isForm = computed(() => quote.value?.contract_type === "form");
 const differences = computed(() => {
   if (!baseSnapshot.value || !selected.value) return [];
   const before = baseSnapshot.value;
@@ -184,6 +190,14 @@ const homeSelectedContract = computed(() => {
   const contract = selected.value?.contract_snapshot.contract_data;
   return isHome.value && isHomeContract(contract) ? normalizeRewriteHomeContract(contract) : null;
 });
+const formLatestContract = computed(() => {
+  const contract = detail.value?.latest_contract.contract_data;
+  return isForm.value && isFormContract(contract) ? contract : null;
+});
+const formSelectedContract = computed(() => {
+  const contract = selected.value?.contract_snapshot.contract_data;
+  return isForm.value && isFormContract(contract) ? contract : null;
+});
 const homeLatestContract = computed(() => {
   const contract = detail.value?.latest_contract.contract_data;
   return isHome.value && isHomeContract(contract) ? normalizeRewriteHomeContract(contract) : null;
@@ -228,7 +242,20 @@ function edit() {
   changePremium.value = selected.value.premium;
   notes.value = selected.value.notes ?? "";
   editorKey.value++;
+  if (selected.value && isFormContract(selected.value.contract_snapshot.contract_data)) {
+    formContract.value = structuredClone(toRaw(selected.value.contract_snapshot.contract_data));
+  }
   editing.value = true;
+}
+function isFormContract(value: unknown): value is PolicyRewriteFormContract {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const contract = value as Record<string, unknown>;
+  return (
+    contract.schema_version === 1 &&
+    typeof contract.form_id === "number" &&
+    typeof contract.form_version === "number" &&
+    Array.isArray(contract.locations)
+  );
 }
 async function load() {
   loading.value = true;
@@ -242,7 +269,15 @@ async function load() {
       policyRewriteApi.getQuote<RewriteLineContract>(props.customerCode, quoteId.value),
       policyRewriteApi.listChanges<RewriteLineContract>(props.customerCode, quoteId.value),
     ]);
-    if (loadedQuote.coverage_type !== "auto" && loadedQuote.coverage_type !== "home") {
+    const loadedForm =
+      loadedQuote.contract_type === "form"
+        ? await policyRewriteApi.getQuoteCoverageForm(quoteId.value)
+        : null;
+    if (
+      loadedQuote.coverage_type !== "auto" &&
+      loadedQuote.coverage_type !== "home" &&
+      loadedQuote.contract_type !== "form"
+    ) {
       throw new Error("Policy changes are not available for this contract type.");
     }
     if (
@@ -251,10 +286,17 @@ async function load() {
     ) {
       throw new Error("The saved policy contract is invalid. No changes were loaded.");
     }
+    if (
+      loadedQuote.contract_type === "form" &&
+      (!loadedForm || !isFormContract(changes.latest_contract.contract_data))
+    ) {
+      throw new Error("The saved Coverage Builder Rewrite contract is invalid.");
+    }
     account.value = loadedAccount;
     members.value = loadedMembers;
     quote.value = loadedQuote;
     detail.value = changes;
+    formBundle.value = loadedForm;
     if (props.newChange && props.changeId === undefined) selectedId.value = null;
     if (!changes.changes.some((row) => row.id === selectedId.value)) selectedId.value = null;
     if (selectedId.value == null && !props.newChange && props.changeId === undefined)
@@ -262,7 +304,7 @@ async function load() {
     editing.value = false;
     tabs.setTitle(
       router.currentRoute.value.fullPath,
-      `${loadedQuote.policy_number || (loadedQuote.coverage_type === "home" ? "Home" : "Auto")} · Changes`,
+      `${loadedQuote.policy_number || (loadedQuote.contract_type === "form" ? "Commercial" : loadedQuote.coverage_type === "home" ? "Home" : "Auto")} · Changes`,
     );
     const today = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Toronto",
@@ -310,7 +352,12 @@ async function start() {
     busy.value = false;
   }
 }
-async function saveDraft(payload: PolicyRewriteQuoteInput<RewriteLineContract>) {
+async function saveDraft(
+  payload: Pick<
+    PolicyRewriteQuoteInput<RewriteLineContract>,
+    "named_insured_ids" | "contract_data" | "policy_information"
+  >,
+) {
   if (!detail.value || !selected.value) throw new Error("Reload this policy before saving.");
   apply(
     await policyRewriteApi.updateChange<RewriteLineContract>(
@@ -329,7 +376,12 @@ async function saveDraft(payload: PolicyRewriteQuoteInput<RewriteLineContract>) 
     ),
   );
 }
-function saveHomeDraft(payload: PolicyRewriteQuoteInput<RewriteHomeContract>) {
+function saveHomeDraft(
+  payload: Pick<
+    PolicyRewriteQuoteInput<RewriteHomeContract>,
+    "named_insured_ids" | "contract_data" | "policy_information"
+  >,
+) {
   return saveDraft(payload);
 }
 async function review() {
@@ -360,7 +412,12 @@ async function review() {
 async function issueSavedChange() {
   if (await review()) confirm("issue");
 }
-async function prepareIssue(payload: PolicyRewriteQuoteInput<RewriteLineContract>) {
+async function prepareIssue(
+  payload: Pick<
+    PolicyRewriteQuoteInput<RewriteLineContract>,
+    "named_insured_ids" | "contract_data" | "policy_information"
+  >,
+) {
   await saveDraft(payload);
   if (!detail.value || !selected.value) throw new Error("Reload this policy before issuing.");
   apply(
@@ -375,6 +432,30 @@ async function prepareIssue(payload: PolicyRewriteQuoteInput<RewriteLineContract
 }
 function prepareHomeIssue(payload: PolicyRewriteQuoteInput<RewriteHomeContract>) {
   return prepareIssue(payload);
+}
+async function saveFormDraft(action: "draft" | "issue" = "draft") {
+  if (!selected.value || !formContract.value) return;
+  const payload = {
+    named_insured_ids: selected.value.contract_snapshot.named_insureds.map(
+      (row) => row.member_id,
+    ),
+    contract_data: formContract.value,
+    policy_information: {
+      ...defaultRewritePolicyInformation(),
+      ...selected.value.contract_snapshot.policy_information,
+    },
+  };
+  editorBusy.value = true;
+  error.value = "";
+  try {
+    if (action === "issue") await prepareIssue(payload);
+    else await saveDraft(payload);
+    draftSaved(action === "issue" ? "issue" : undefined);
+  } catch (cause: unknown) {
+    error.value = message(cause);
+  } finally {
+    editorBusy.value = false;
+  }
 }
 function draftSaved(action?: "issue") {
   editorBusy.value = false;
@@ -504,7 +585,11 @@ onActivated(() => {
         />
         <div>
           <h2 class="text-2xl font-bold text-surface-900 m-0">
-            {{ quote?.policy_number || `${isHome ? "Home" : "Auto"} policy` }} ·
+            {{
+              quote?.policy_number ||
+              `${isForm ? "Commercial" : isHome ? "Home" : "Auto"} policy`
+            }}
+            ·
             {{ newChange ? "Policy Change" : "Policy changes" }}
           </h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
@@ -570,7 +655,19 @@ onActivated(() => {
         first, latest first. Drafts never alter coverage.</Message
       >
       <template v-if="!selected">
-        <template v-if="isHome && homeLatestContract">
+        <template v-if="isForm && formLatestContract && formBundle">
+          <RewritePolicyInformationSnapshot :snapshot="detail.latest_contract" />
+          <PolicyRewriteCoverageFormEditor
+            :form="formBundle.form"
+            :model-value="formLatestContract"
+            :source-context="formBundle.source_context"
+            readonly
+          />
+          <p class="text-sm text-surface-500">
+            No change draft selected. Start a draft to make changes.
+          </p>
+        </template>
+        <template v-else-if="isHome && homeLatestContract">
           <RewritePolicyInformationSnapshot :snapshot="detail.latest_contract" />
           <RewriteHomeContractSnapshot :contract="homeLatestContract" />
           <p class="text-sm text-surface-500">
@@ -718,6 +815,40 @@ onActivated(() => {
               </TabPanel>
             </template>
           </RewriteHomeQuoteForm>
+          <div
+            v-else-if="isForm && formBundle && formContract"
+            class="space-y-4"
+          >
+            <PolicyRewriteCoverageFormEditor
+              v-model="formContract"
+              :form="formBundle.form"
+              :source-context="formBundle.source_context"
+              :readonly="editorBusy"
+            />
+            <div class="flex flex-wrap justify-end gap-2 border-t border-surface-200 pt-4">
+              <Button
+                label="Cancel"
+                severity="secondary"
+                :disabled="editorBusy"
+                @click="editing = false"
+              />
+              <Button
+                label="Save draft"
+                icon="pi pi-save"
+                severity="secondary"
+                :loading="editorBusy"
+                :disabled="editorBusy"
+                @click="saveFormDraft()"
+              />
+              <Button
+                label="Review and issue"
+                icon="pi pi-check"
+                :loading="editorBusy"
+                :disabled="editorBusy"
+                @click="saveFormDraft('issue')"
+              />
+            </div>
+          </div>
           <Message v-else severity="error" :closable="false">
             This contract type is not supported by the change editor.
           </Message>
@@ -736,7 +867,73 @@ onActivated(() => {
           <p v-if="selected.notes" class="text-sm text-surface-700 whitespace-pre-wrap">
             {{ selected.notes }}
           </p>
-          <template v-if="isHome">
+          <template v-if="isForm">
+            <template v-if="formSelectedContract && formBundle">
+              <RewritePolicyInformationSnapshot :snapshot="selected.contract_snapshot" />
+              <PolicyRewriteCoverageFormEditor
+                :form="formBundle.form"
+                :model-value="formSelectedContract"
+                :source-context="formBundle.source_context"
+                readonly
+              />
+              <section class="space-y-3" aria-label="Policy change comparison">
+                <h4 class="m-0 text-sm font-semibold text-surface-900">Change comparison</h4>
+                <RewriteChangeComparison
+                  :differences="differences"
+                  :before="baseSnapshot"
+                  :after="selected.contract_snapshot"
+                />
+              </section>
+              <section
+                v-if="selected.transactions.length"
+                class="space-y-3"
+                aria-label="Change financial transactions"
+              >
+                <h4 class="m-0 text-sm font-semibold text-surface-900">Financial transactions</h4>
+                <div
+                  v-for="transaction in selected.transactions"
+                  :key="transaction.id"
+                  class="flex flex-wrap items-center gap-3 border-t border-surface-200 pt-3"
+                >
+                  <span class="text-sm font-semibold text-surface-900">
+                    {{ transaction.transaction_type === "PCH_REV" ? "Reversal" : "Policy change" }}
+                    #{{ transaction.id }}
+                  </span>
+                  <Tag
+                    :value="transaction.status === 'confirmed' ? 'Finalized' : 'Pending'"
+                    :severity="transaction.status === 'confirmed' ? 'success' : 'warn'"
+                  />
+                  <span class="text-sm text-surface-700">
+                    Premium
+                    {{
+                      transaction.premium == null ? "Pending" : formatCurrency(transaction.premium)
+                    }}
+                    · Statement {{ transaction.statement_month || "Pending" }}
+                  </span>
+                  <span v-if="transaction.status === 'confirmed'" class="text-sm text-surface-700">
+                    Gross {{ formatCurrency(transaction.gross_commission) }} · Brokerage
+                    {{ formatCurrency(transaction.brokerage_amount) }} · Branch
+                    {{ formatCurrency(transaction.branch_amount) }} · Agent
+                    {{ formatCurrency(transaction.agent_amount) }}
+                  </span>
+                  <Button
+                    v-else
+                    label="Finalize financials"
+                    icon="pi pi-calculator"
+                    severity="secondary"
+                    size="small"
+                    :disabled="disabled"
+                    @click="openFinancials(transaction)"
+                  />
+                </div>
+              </section>
+            </template>
+            <Message v-else severity="error" :closable="false">
+              This saved Coverage Builder Rewrite change snapshot is invalid. No contract details
+              are shown.
+            </Message>
+          </template>
+          <template v-else-if="isHome">
             <template v-if="homeSelectedContract">
               <RewritePolicyInformationSnapshot :snapshot="selected.contract_snapshot" />
               <RewriteHomeContractSnapshot :contract="homeSelectedContract" />

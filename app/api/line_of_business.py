@@ -20,6 +20,18 @@ policy_type_schema = lob_schema
 policy_types_schema = lobs_schema
 
 
+def _validate_rewrite_form(form_id):
+    if form_id is None:
+        return None
+    form = models.CoverageBuilderRewriteForm.query.filter_by(id=form_id).one_or_none()
+    if form is None or form.published_version < 1:
+        return jsonify({
+            'error': 'Invalid rewrite form',
+            'message': 'Choose a form with a published version.',
+        }), 422
+    return None
+
+
 # ── GET all ──────────────────────────────────────────────────────────────────
 
 @api_bp.route('/line-of-business', methods=['GET'], endpoint='get_lines_of_business')
@@ -66,6 +78,9 @@ def create_line_of_business(lob):
     ).first()
     if existing:
         return jsonify({'error': 'Duplicate name', 'message': f'A line of business named "{lob.name}" already exists.'}), 409
+    invalid_form = _validate_rewrite_form(lob.coverage_builder_rewrite_form_id)
+    if invalid_form:
+        return invalid_form
     db.session.add(lob)
     try:
         db.session.commit()
@@ -85,6 +100,9 @@ def create_policy_type(lob):
     ).first()
     if existing:
         return jsonify({'error': 'Duplicate name', 'message': f'A line of business named "{lob.name}" already exists.'}), 409
+    invalid_form = _validate_rewrite_form(lob.coverage_builder_rewrite_form_id)
+    if invalid_form:
+        return invalid_form
     db.session.add(lob)
     try:
         db.session.commit()
@@ -103,7 +121,14 @@ def update_line_of_business(id):
     """Update a line of business"""
     existing = models.LineOfBusiness.query.get_or_404(id)
     data = request.get_json() or {}
-    for field in ['name', 'commission_rate', 'raw_lobs', 'is_active', 'business_segment', 'coverage_type', 'coverage_template_id']:
+    if 'coverage_builder_rewrite_form_id' in data:
+        invalid_form = _validate_rewrite_form(data['coverage_builder_rewrite_form_id'])
+        if invalid_form:
+            return invalid_form
+    for field in [
+        'name', 'commission_rate', 'raw_lobs', 'is_active', 'business_segment',
+        'coverage_type', 'coverage_template_id', 'coverage_builder_rewrite_form_id',
+    ]:
         if field in data:
             setattr(existing, field, data[field])
     db.session.commit()
@@ -117,7 +142,14 @@ def update_policy_type(id):
     """Update a line of business (legacy alias)"""
     existing = models.LineOfBusiness.query.get_or_404(id)
     data = request.get_json() or {}
-    for field in ['name', 'commission_rate', 'raw_lobs', 'is_active', 'business_segment', 'coverage_type', 'coverage_template_id']:
+    if 'coverage_builder_rewrite_form_id' in data:
+        invalid_form = _validate_rewrite_form(data['coverage_builder_rewrite_form_id'])
+        if invalid_form:
+            return invalid_form
+    for field in [
+        'name', 'commission_rate', 'raw_lobs', 'is_active', 'business_segment',
+        'coverage_type', 'coverage_template_id', 'coverage_builder_rewrite_form_id',
+    ]:
         if field in data:
             setattr(existing, field, data[field])
     db.session.commit()

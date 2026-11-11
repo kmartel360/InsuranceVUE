@@ -1,46 +1,47 @@
-# Policy Rewrite: admin "Edit assets" (planned, not implemented)
+# Policy Rewrite: admin Edit assets
 
-Status: approved plan, deferred. Implement after Home work resumes the migration track.
+Status: implemented for Coverage Builder Rewrite form-backed policies.
 
-## Problem
+## Behavior
 
-Legacy policies carried into the rewrite hold only financial data (terms, premiums,
-transactions). Almost none have Auto vehicles/drivers, Home locations, or
-template coverage data. Admins need to backfill that data without creating
-lifecycle or financial events.
+Administrators can correct an issued form-backed contract without creating a
+policy change or changing financial records. The correction validates against
+the contract's pinned form version, preserves policy/location answer scope and
+stable location IDs, re-freezes locked account/member values, and appends an
+immutable audit revision:
 
-## Decisions (from review)
+- The first correction creates an `asset_baseline` revision.
+- Later corrections against the same issued change create `asset_edit`
+  revisions.
+- The issued snapshot resolver uses the latest correction for that baseline.
+- Corrections do not change term dates, premium, commission basis, or the
+  transaction ledger. Unanswered form fields remain allowed.
 
-| Question | Answer |
-|---|---|
-| Scope | Rewrite records populated by legacy migration |
-| Lines | All rewrite lines (Auto, Home, coverage-template) |
-| Edits | Ongoing admin edits allowed, not a one-time baseline |
-| Events | Baseline snapshot only: no issue/change event, no financial transaction |
-| Missing data | Allow unrecorded values; keep "unknown" distinct from "excluded" |
-| Eligibility | All issued rewrite policies |
+The endpoint locks the quote and checks its optimistic version. A stale
+correction returns HTTP 409. It also checks the user's administrator role and
+account scope, and records the operator in the audit log.
 
-## Plan
+## Interfaces
 
-1. **Button**: admin-only **Edit assets** action on issued rewrite detail pages
-   (`PolicyRewriteAutoDetailPage.vue`, `PolicyRewriteHomeDetailPage.vue`, template
-   detail). Hide with `useAuthStore().isAdmin`; enforce admin on the backend.
-2. **Editor**: reuse the line-specific editors and catalogues, prefilled from the
-   current `contract_data`. Relax review-level validation so unrecorded values save.
-3. **Endpoint**: dedicated admin route, e.g. `PUT /api/policy-rewrite/quotes/<id>/assets`.
-   The existing `PUT` update route rejects non-`quote` status and must stay that way.
-   Marshmallow validation, account scoping, optimistic locking (409 on version
-   mismatch), operator audit via `get_operator()`.
-4. **Persistence**: update the quote's current `contract_data` and append an immutable
-   `PolicyRewriteRevision`. Requires a migration extending
-   `ck_policy_rewrite_revisions_type` (currently `review`, `issue`, `change_review`,
-   `change_issue`) with e.g. `asset_baseline` / `asset_edit`.
-5. **Invariants**: never change term dates, premium, commission basis, or the
-   transaction ledger; never create issue/change/cancellation events.
-6. **Display**: detail pages currently pick the issued snapshot from `change_issue` /
-   `issue` revisions; they must also consider the latest asset revision.
-   Change/renewal/cancellation services that diff against the issued snapshot must
-   treat the asset revision as the new baseline.
-7. **Tests**: role enforcement, every contract type, revision history, 409 conflicts,
-   and financial invariance (no transaction rows created or altered). Log the change
-   in `policy_rewrite_isolation.md`.
+- Policy Rewrite detail exposes **Edit assets** for a form-backed policy.
+- UI route: `/accounts/:customerCode/policy-rewrite/form-quotes/:quoteId/assets`
+- API: `PUT /api/accounts/:customer_code/policy-rewrite/quotes/:quote_id/assets`
+- Service and model ownership: `app/api/policy_rewrite.py`,
+  `app/api/policy_rewrite_schemas.py`, `app/services/policy/rewrite_lines/form.py`,
+  `PolicyRewriteRevision` in `models.py`.
+- Migration: `coverage_builder_rewrite_004` adds the line-of-business form
+  assignment and permits the two asset revision types.
+
+The correction API dispatches through the line adapter registry, while this
+milestone's editor is specifically for Coverage Builder Rewrite forms. It does
+not alter legacy policy workflows or the separate commercial coverage-template
+path.
+
+## Verification
+
+`tests/test_policy_rewrite_form_lifecycle.py` verifies review/issue snapshots,
+administrator-only access, optimistic version conflicts, and that correction
+does not create policy changes or modify transaction financials.
+`tests/test_policy_rewrite_form_lines.py` verifies that source-backed values,
+including repeating-group member values, are frozen into the contract
+snapshot.

@@ -13,6 +13,7 @@ export function evaluateFormPageVisibility(
   pages: PreviewPage[],
   answers: Record<string, PageAnswers>,
   context?: SourceContext | null,
+  frozenLockedAnswers: Record<string, PageAnswers> = {},
 ): FormPageVisibility {
   const states: Record<string, PageVisibility> = {};
   const errors: Record<string, string> = {};
@@ -79,6 +80,7 @@ export function evaluateFormPageVisibility(
         block.definition,
         answers[sourcePage.id]?.[block.id] ?? {},
         context,
+        frozenLockedAnswers[sourcePage.id]?.[block.id],
       );
       const active = activeFields(block.definition, sourceAnswers);
       states[page.id] =

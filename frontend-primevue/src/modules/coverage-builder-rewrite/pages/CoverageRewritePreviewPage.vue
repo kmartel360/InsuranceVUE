@@ -17,7 +17,9 @@ const definition = ref<CoverageDefinition | null>(null);
 const answers = ref<Answers>({});
 const blocks = ref<PreviewBlock[] | null>(null);
 const pageAnswers = ref<PageAnswers>({});
+const lockedAnswers = ref<PageAnswers>({});
 const context = ref<SourceContext | null>(null);
+const readOnly = ref(false);
 const validate = ref(false);
 const output = ref("");
 const error = ref("");
@@ -28,17 +30,25 @@ function receive(event: MessageEvent) {
   const data = event.data;
   if (data?.type !== "coverage-builder-rewrite:render") return;
   if (data.blocks !== undefined) {
-    if (!isPreviewBlocks(data.blocks) || !isPageAnswers(data.answers)) return;
+    if (
+      !isPreviewBlocks(data.blocks) ||
+      !isPageAnswers(data.answers) ||
+      (data.lockedAnswers !== undefined && !isPageAnswers(data.lockedAnswers))
+    )
+      return;
     blocks.value = data.blocks;
     pageAnswers.value = data.answers;
+    lockedAnswers.value = isPageAnswers(data.lockedAnswers) ? data.lockedAnswers : {};
     definition.value = null;
   } else {
     if (!isAnswers(data.answers)) return;
     definition.value = data.definition;
     answers.value = data.answers;
+    lockedAnswers.value = {};
     blocks.value = null;
   }
   context.value = isSourceContext(data.context) ? data.context : null;
+  readOnly.value = data.readonly === true;
   const next = typeof data.scope === "string" ? data.scope : "";
   if (next !== scope) {
     scope = next;
@@ -82,7 +92,7 @@ function check() {
   try {
     output.value = JSON.stringify(
       blocks.value
-        ? pageOutput(blocks.value, pageAnswers.value, context.value)
+        ? pageOutput(blocks.value, pageAnswers.value, context.value, lockedAnswers.value)
         : activeOutput(definition.value!, answers.value, context.value),
       null,
       2,
@@ -116,7 +126,9 @@ onUnmounted(() => window.removeEventListener("message", receive));
           <CoverageRewriteRenderer
             :definition="block.definition"
             :model-value="pageAnswers[block.id] ?? {}"
+            :locked-answers="lockedAnswers[block.id] ?? {}"
             :context="context"
+            :readonly="readOnly"
             :validate="validate"
             @update:model-value="updateBlock(block.id, $event)"
           />
@@ -127,10 +139,11 @@ onUnmounted(() => window.removeEventListener("message", receive));
         :definition="definition"
         :model-value="answers"
         :context="context"
+        :readonly="readOnly"
         :validate="validate"
         @update:model-value="update"
       />
-      <div class="flex flex-wrap gap-2 mt-4">
+      <div v-if="!readOnly" class="flex flex-wrap gap-2 mt-4">
         <Button label="Check answers" size="small" @click="check" />
         <Button label="Reset test answers" severity="secondary" size="small" @click="reset" />
       </div>

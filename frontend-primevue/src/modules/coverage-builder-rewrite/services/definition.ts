@@ -559,9 +559,10 @@ export function effectiveAnswers(
   definition: CoverageDefinition,
   answers: Answers,
   context?: SourceContext | null,
+  frozenLockedAnswers?: Answers,
 ): Answers {
-  const fields = runtimeFields(definition, answers);
-  const result: Answers = { ...answers };
+  const result: Answers = { ...answers, ...frozenLockedAnswers };
+  const fields = runtimeFields(definition, result);
   for (const field of fields) {
     if (
       field.type === "member" &&
@@ -581,6 +582,19 @@ export function effectiveAnswers(
   }
   for (const field of fields) {
     if (!isLocked(field)) continue;
+    if (Object.hasOwn(frozenLockedAnswers ?? {}, field.id)) {
+      if (field.type === "address") {
+        for (const part of addressParts) {
+          const key = addressKey(field.id, part);
+          if (typeof frozenLockedAnswers?.[key] === "string" && frozenLockedAnswers[key]) {
+            result[key] = frozenLockedAnswers[key];
+          } else {
+            delete result[key];
+          }
+        }
+      }
+      continue;
+    }
     const value = sourceValue(field, result, context);
     if (field.type === "address")
       for (const part of addressParts) {
@@ -783,8 +797,9 @@ export function activeOutput(
   definition: CoverageDefinition,
   rawAnswers: Answers,
   context?: SourceContext | null,
+  frozenLockedAnswers?: Answers,
 ): Record<string, OutputValue> {
-  const answers = effectiveAnswers(definition, rawAnswers, context);
+  const answers = effectiveAnswers(definition, rawAnswers, context, frozenLockedAnswers);
   const fields = activeFields(definition, answers);
   const visible = new Set(fields.map((field) => field.id));
   const rows = activeRows(definition, answers, fields);
@@ -906,9 +921,10 @@ export function answerErrors(
   definition: CoverageDefinition,
   rawAnswers: Answers,
   context?: SourceContext | null,
+  frozenLockedAnswers?: Answers,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
-  const answers = effectiveAnswers(definition, rawAnswers, context);
+  const answers = effectiveAnswers(definition, rawAnswers, context, frozenLockedAnswers);
   const fields = activeFields(definition, answers);
   for (const field of fields) {
     if (field.type === "spacer") continue;

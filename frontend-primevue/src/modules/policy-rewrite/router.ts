@@ -2,6 +2,45 @@ import type { RouteRecordRaw } from "vue-router";
 
 const routes: RouteRecordRaw[] = [
   {
+    path: "accounts/:customerCode/policy-rewrite/form-quotes/new",
+    name: "policy-rewrite-form-quote-new",
+    component: () => import("./pages/PolicyRewriteCoverageFormQuotePage.vue"),
+    props: true,
+    meta: { title: "New Commercial Quote", icon: "pi-building" },
+  },
+  {
+    path: "accounts/:customerCode/policy-rewrite/form-quotes/:quoteId/edit",
+    name: "policy-rewrite-form-quote-edit",
+    component: () => import("./pages/PolicyRewriteCoverageFormQuotePage.vue"),
+    props: true,
+    meta: { title: "Edit Commercial Quote", icon: "pi-building" },
+  },
+  {
+    path: "accounts/:customerCode/policy-rewrite/form-quotes/:quoteId",
+    name: "policy-rewrite-form-detail",
+    component: () => import("./pages/PolicyRewriteCoverageFormDetailPage.vue"),
+    props: true,
+    meta: { title: "Commercial Policy", icon: "pi-building" },
+  },
+  {
+    path: "accounts/:customerCode/policy-rewrite/form-quotes/:quoteId/changes",
+    name: "policy-rewrite-form-changes",
+    component: () => import("./pages/PolicyRewriteChangesPage.vue"),
+    props: (route) => ({
+      ...route.params,
+      newChange: route.query.action === "new",
+      changeId: route.query.change ?? undefined,
+    }),
+    meta: { title: "Commercial Policy Changes", icon: "pi-file-edit" },
+  },
+  {
+    path: "accounts/:customerCode/policy-rewrite/form-quotes/:quoteId/assets",
+    name: "policy-rewrite-form-assets",
+    component: () => import("./pages/PolicyRewriteCoverageFormAssetsPage.vue"),
+    props: true,
+    meta: { title: "Correct Policy Assets", icon: "pi-pencil", requiresAdmin: true },
+  },
+  {
     path: "accounts/:customerCode/policy-rewrite/home-quotes/new",
     name: "policy-rewrite-home-quote-new",
     component: () => import("./pages/PolicyRewriteHomeQuotePage.vue"),

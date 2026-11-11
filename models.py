@@ -54,6 +54,15 @@ class LineOfBusiness(db.Model):
     # coverage_type/name-matching in resolve_coverage_template() and frontend routing.
     coverage_template_id = db.Column(db.Integer, db.ForeignKey("coverage_templates.id", ondelete="SET NULL"), nullable=True)
     coverage_template = db.relationship("CoverageTemplate", foreign_keys=[coverage_template_id])
+    coverage_builder_rewrite_form_id = db.Column(
+        db.Integer,
+        db.ForeignKey("coverage_builder_rewrite_forms.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    coverage_builder_rewrite_form = db.relationship(
+        "CoverageBuilderRewriteForm",
+        foreign_keys=[coverage_builder_rewrite_form_id],
+    )
 
     def __repr__(self):
         return f"<LineOfBusiness {self.name}>"
@@ -3799,7 +3808,8 @@ class PolicyRewriteRevision(db.Model):
     __tablename__ = "policy_rewrite_revisions"
     __table_args__ = (
         CheckConstraint(
-            "revision_type IN ('review', 'issue', 'change_review', 'change_issue')",
+            "revision_type IN ('review', 'issue', 'change_review', 'change_issue', "
+            "'asset_baseline', 'asset_edit')",
             name="ck_policy_rewrite_revisions_type",
         ),
         db.Index("uq_policy_rewrite_revision_version_type", "quote_id", "quote_version", "revision_type", unique=True, postgresql_where=db.text("change_id IS NULL")),

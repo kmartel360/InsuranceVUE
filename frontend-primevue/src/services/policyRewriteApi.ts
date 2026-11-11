@@ -13,6 +13,9 @@ import {
   DRIVER_ROLE_OPTIONS,
   validateDriverAssignments,
 } from "@/modules/policy-rewrite/services/autoDriverAssignments";
+import type { SourceContext } from "@/modules/coverage-builder-rewrite/services/coverageBuilderApi";
+import type { PreviewPage } from "@/modules/coverage-builder-rewrite/services/formDefinition";
+import type { PageAnswers } from "@/modules/coverage-builder-rewrite/services/pageDefinition";
 
 export interface PolicyRewriteAgreementOption {
   id: number;
@@ -30,6 +33,50 @@ export interface PolicyRewriteQuoteOptions {
   start_date: string;
   agreements: PolicyRewriteAgreementOption[];
   lines_of_business: Array<{ id: number; name: string }>;
+}
+
+export interface PolicyRewriteFormContract {
+  schema_version: 1;
+  form_id: number;
+  form_version: number;
+  policy_answers: Record<string, PageAnswers>;
+  policy_locked_answers?: Record<string, PageAnswers>;
+  policy_specialty_pages: string[];
+  locations: Array<{
+    location_id: string;
+    address: {
+      address1: string | null;
+      address2: string | null;
+      city: string | null;
+      province: string | null;
+      postal_code: string | null;
+    };
+    answers: Record<string, PageAnswers>;
+    locked_answers?: Record<string, PageAnswers>;
+    specialty_pages: string[];
+  }>;
+}
+
+export interface PolicyRewriteFormPage extends PreviewPage {
+  key: string;
+  scope: "policy" | "location";
+}
+
+export interface PolicyRewriteFormDefinition {
+  id: number;
+  version: number;
+  name: string;
+  description: string;
+  pages: PolicyRewriteFormPage[];
+  specialty_pages: PolicyRewriteFormPage[];
+}
+
+export interface PolicyRewriteFormBundle {
+  form: PolicyRewriteFormDefinition;
+  source_context: SourceContext;
+  contract_data: PolicyRewriteFormContract | null;
+  quote_version: number | null;
+  quote_status: "quote" | "issued" | null;
 }
 
 export interface RewriteAutoCoverage {
@@ -599,7 +646,7 @@ export interface PolicyRewriteQuote<TContract = RewriteAutoContract> {
   line_of_business_id: number;
   line_of_business_name: string;
   coverage_type?: string;
-  contract_type?: "auto" | "home" | "template";
+  contract_type?: "auto" | "home" | "template" | "form";
   contract_warnings?: string[];
   line_of_business_segment?: "personal" | "commercial" | null;
   commission_agreement_id: number;
@@ -1129,7 +1176,7 @@ export const policyRewriteApi = {
   async quoteOptions(
     customerCode: string,
     startDate: string,
-    coverageType: "auto" | "home" | "template",
+    coverageType: "auto" | "home" | "template" | "form",
   ): Promise<PolicyRewriteQuoteOptions> {
     const response = await api.get<ApiEnvelope<PolicyRewriteQuoteOptions>>(
       `/accounts/${customerCode}/policy-rewrite/quote-options`,
@@ -1140,7 +1187,7 @@ export const policyRewriteApi = {
 
   async listQuotes(
     customerCode: string,
-    coverageType?: "auto" | "home" | "template",
+    coverageType?: "auto" | "home" | "template" | "form",
   ): Promise<PolicyRewriteLineQuote[]> {
     const path = `/accounts/${customerCode}/policy-rewrite/quotes`;
     const response = coverageType
@@ -1158,6 +1205,34 @@ export const policyRewriteApi = {
     const response = await api.get<ApiEnvelope<PolicyRewriteQuote<TContract>>>(
       `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}`,
     );
+    return response.data.data;
+  },
+  async getLineCoverageForm(
+    customerCode: string,
+    lineOfBusinessId: number,
+  ): Promise<PolicyRewriteFormBundle> {
+    const response = await api.get<ApiEnvelope<PolicyRewriteFormBundle>>(
+      `/accounts/${customerCode}/policy-rewrite/lines/${lineOfBusinessId}/coverage-form`,
+    );
+    return response.data.data;
+  },
+  async getQuoteCoverageForm(quoteId: number): Promise<PolicyRewriteFormBundle> {
+    const response = await api.get<ApiEnvelope<PolicyRewriteFormBundle>>(
+      `/policy-rewrite/quotes/${quoteId}/coverage-form`,
+    );
+    return response.data.data;
+  },
+  async correctAssets<TContract = Record<string, unknown>>(
+    customerCode: string,
+    quoteId: number,
+    payload: { version: number; contract_data: TContract },
+  ): Promise<{ quote: PolicyRewriteQuote<TContract>; revision_type: "asset_baseline" | "asset_edit" }> {
+    const response = await api.put<
+      ApiEnvelope<{
+        quote: PolicyRewriteQuote<TContract>;
+        revision_type: "asset_baseline" | "asset_edit";
+      }>
+    >(`/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/assets`, payload);
     return response.data.data;
   },
 

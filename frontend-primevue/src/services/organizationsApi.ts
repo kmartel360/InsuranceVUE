@@ -14,6 +14,8 @@ export interface LineOfBusiness {
   // over coverage_type/name-matching when resolving which coverage page/template to use.
   coverage_template_id: number | null;
   coverage_template_name?: string | null;
+  coverage_builder_rewrite_form_id?: number | null;
+  coverage_builder_rewrite_form_name?: string | null;
 }
 
 export interface Brokerage {

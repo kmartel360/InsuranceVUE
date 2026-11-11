@@ -467,6 +467,19 @@ describe("rewrite address and locked fields", () => {
     expect(isLocked({ ...memberName, type: "date" })).toBe(false);
     expect(isLocked({ ...memberName, source: null })).toBe(false);
   });
+  it("uses frozen locked values instead of re-resolving account and member sources", () => {
+    const { definition, mailing, memberName, context } = sourceForm();
+    const frozen = {
+      [memberName.id]: "Saved member name",
+      [mailing.id]: null,
+      [addressKey(mailing.id, "address1")]: "Saved street",
+      [addressKey(mailing.id, "city")]: null,
+    };
+    const answers = effectiveAnswers(definition, {}, context, frozen);
+    expect(answers[memberName.id]).toBe("Saved member name");
+    expect(answers[addressKey(mailing.id, "address1")]).toBe("Saved street");
+    expect(addressKey(mailing.id, "city") in answers).toBe(false);
+  });
   it("evaluates address province, address answered and member chosen conditions", () => {
     const { definition, picker, risk, ontarioOnly, riskEntered, noMember, context } = sourceForm();
     const visible = (raw: Record<string, string | number | null>) =>

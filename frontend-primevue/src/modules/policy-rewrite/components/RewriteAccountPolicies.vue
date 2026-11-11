@@ -62,12 +62,16 @@ function open(policy: PolicyRewriteLineQuote, changes = false) {
   tabs.pendingNewTab = true;
   return router.push({
     name: changes
-      ? policy.coverage_type === "home"
-        ? "policy-rewrite-home-changes"
-        : "policy-rewrite-auto-changes"
-      : policy.coverage_type === "home"
-        ? "policy-rewrite-home-detail"
-        : "policy-rewrite-auto-detail",
+      ? policy.contract_type === "form"
+        ? "policy-rewrite-form-changes"
+        : policy.coverage_type === "home"
+          ? "policy-rewrite-home-changes"
+          : "policy-rewrite-auto-changes"
+      : policy.contract_type === "form"
+        ? "policy-rewrite-form-detail"
+        : policy.coverage_type === "home"
+          ? "policy-rewrite-home-detail"
+          : "policy-rewrite-auto-detail",
     params: { customerCode: props.customerCode, quoteId: policy.id },
     ...(changes ? { query: { action: "new" } } : {}),
   });
@@ -359,9 +363,11 @@ watch(
               severity="secondary"
               :disabled="
                 data.recorded_status === 'cancelled' ||
-                !['auto', 'home'].includes(data.coverage_type || '')
+                (data.contract_type !== 'form' &&
+                  !['auto', 'home'].includes(data.coverage_type || ''))
               "
               :title="
+                data.contract_type === 'form' ||
                 ['auto', 'home'].includes(data.coverage_type || '')
                   ? undefined
                   : 'Policy changes are not available for this contract type'

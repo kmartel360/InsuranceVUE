@@ -24,12 +24,16 @@ const props = withDefaults(
     pages: PreviewPage[];
     specialty: PreviewPage[];
     modelValue: Record<string, PageAnswers>;
+    lockedAnswers?: Record<string, PageAnswers>;
+    specialtyPageIds?: string[];
     context?: SourceContext | null;
+    readonly?: boolean;
   }>(),
-  { context: null },
+  { context: null, lockedAnswers: () => ({}), specialtyPageIds: () => [], readonly: false },
 );
 const emit = defineEmits<{
   "update:modelValue": [Record<string, PageAnswers>];
+  "update:specialtyPageIds": [string[]];
   /** The page now shown, so the editor can load its components. */
   activate: [id: string];
   retry: [id: string];
@@ -43,7 +47,19 @@ const active = ref("");
 const added = ref<string[]>([]);
 const picker = ref<string | null>(null);
 const pageVisibility = computed(() =>
-  evaluateFormPageVisibility(props.pages, props.modelValue, props.context),
+  evaluateFormPageVisibility(
+    props.pages,
+    props.modelValue,
+    props.context,
+    props.lockedAnswers,
+  ),
+);
+watch(
+  () => props.specialtyPageIds,
+  (ids) => {
+    added.value = [...ids];
+  },
+  { immediate: true },
 );
 const visibilityErrors = computed(() => Object.entries(pageVisibility.value.errors));
 const checkingVisibility = computed(() =>
@@ -76,6 +92,7 @@ watch(
 watch(picker, async (id) => {
   if (id === null) return;
   added.value = [...added.value, id];
+  emit("update:specialtyPageIds", added.value);
   active.value = id;
   await nextTick();
   picker.value = null;
@@ -88,6 +105,7 @@ async function removeCurrent() {
   if (!tab?.specialty) return;
   const index = tabs.value.findIndex((item) => item.id === tab.id);
   added.value = added.value.filter((id) => id !== tab.id);
+  emit("update:specialtyPageIds", added.value);
   emit("update:modelValue", without(tab.id));
   active.value = tabs.value[index - 1]?.id ?? "";
   await nextTick();
@@ -163,7 +181,9 @@ function setAnswers(id: string, value: PageAnswers) {
             v-show="!!current.blocks"
             :blocks="current.blocks ?? noBlocks"
             :model-value="modelValue[current.id] ?? noAnswers"
+            :locked-answers="lockedAnswers[current.id] ?? noAnswers"
             :context="context"
+            :readonly="readonly"
             :scope="current.id"
             note="Test answers stay in this editor only. They are never saved with the form."
             failure-action="reload this form"

@@ -44,6 +44,10 @@ class RewriteFormPlacementSchema(Schema):
     key = fields.String(required=True, allow_none=False, validate=validate.Length(max=100))
     page_id = StrictInteger(required=True, validate=validate.Range(min=1))
     version = StrictInteger(required=True, validate=validate.Range(min=1))
+    scope = fields.String(
+        load_default="policy",
+        validate=validate.OneOf(["policy", "location"]),
+    )
     show_when = fields.Nested(RewriteFormVisibilityRuleSchema)
 
 

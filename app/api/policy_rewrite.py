@@ -1,6 +1,7 @@
 """API for quotes stored in the isolated policy-rewrite workflow."""
 
 import logging
+from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from datetime import date, datetime, timezone
@@ -9,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from flask import jsonify, request
 from marshmallow import ValidationError
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm.exc import StaleDataError
 
 import models
@@ -26,6 +27,7 @@ from app.services.policy.rewrite_auto_quote_service import (
     snapshot_named_insureds,
 )
 from app.services.policy import rewrite_lines
+from app.services import coverage_builder_rewrite_forms
 from app.utils.core.audit import create_audit_log
 from app.utils.optimistic_locking import (
     VersionMismatchError,
@@ -35,6 +37,7 @@ from app.utils.optimistic_locking import (
 )
 from . import api_bp
 from .policy_rewrite_schemas import (
+    PolicyRewriteAssetCorrectionSchema,
     PolicyRewriteAutoIssueSchema,
     PolicyRewriteAutoQuoteWithdrawSchema,
     PolicyRewriteQuoteInputSchema,
@@ -44,7 +47,7 @@ from .policy_rewrite_schemas import (
     RewriteAutoCoverageCatalogueQuerySchema,
     RewriteAutoDriverHistoryQuerySchema,
 )
-from .utils import account_in_scope, member_in_scope
+from .utils import account_in_scope, member_in_scope, user_is_admin
 
 
 logger = logging.getLogger(__name__)
@@ -349,16 +352,25 @@ def get_policy_rewrite_quote_options(customer_code):
         return _error("A valid start_date in YYYY-MM-DD format is required.", 422)
 
     lines_query = models.LineOfBusiness.query.filter_by(is_active=True)
-    if coverage_type == "template":
+    if coverage_type == "form":
+        lines_query = lines_query.join(
+            models.CoverageBuilderRewriteForm,
+            models.LineOfBusiness.coverage_builder_rewrite_form_id
+            == models.CoverageBuilderRewriteForm.id,
+        ).filter(models.CoverageBuilderRewriteForm.published_version > 0)
+    elif coverage_type == "template":
         lines_query = lines_query.join(
             models.CoverageTemplate,
             models.LineOfBusiness.coverage_template_id == models.CoverageTemplate.id,
-        ).filter(models.CoverageTemplate.is_active.is_(True))
+        ).filter(
+            models.CoverageTemplate.is_active.is_(True),
+            models.LineOfBusiness.coverage_builder_rewrite_form_id.is_(None),
+        )
     else:
         lines_query = lines_query.filter_by(
             coverage_type=coverage_type,
             coverage_template_id=None,
-        )
+        ).filter(models.LineOfBusiness.coverage_builder_rewrite_form_id.is_(None))
     lines = lines_query.order_by(models.LineOfBusiness.name).all()
     line_ids = [line.id for line in lines]
     lines_by_id = {line.id: line for line in lines}
@@ -429,6 +441,195 @@ def get_policy_rewrite_quote_options(customer_code):
     })
 
 
+def _serialize_policy_form_for_account(account, form_id, form_version):
+    version = coverage_builder_rewrite_forms.get_published_version(form_id, form_version)
+    if version is None:
+        raise PolicyRewriteQuoteError("The pinned Coverage Builder Rewrite form was not found.", 409)
+    from app.services.coverage_builder_rewrite_source import build_source_context
+
+    return {
+        "form": coverage_builder_rewrite_forms.serialize_policy_version(version),
+        "source_context": build_source_context(account.customer_code),
+    }
+
+
+@api_bp.route(
+    "/accounts/<customer_code>/policy-rewrite/lines/<int:line_id>/coverage-form",
+    methods=["GET"],
+)
+def get_policy_rewrite_line_form(customer_code, line_id):
+    account, _user = _account_for_user(customer_code)
+    if not account:
+        return _error("Account not found.", 404)
+    line = models.LineOfBusiness.query.filter_by(id=line_id, is_active=True).one_or_none()
+    form = (
+        line.coverage_builder_rewrite_form
+        if line is not None
+        else None
+    )
+    if form is None or form.published_version < 1:
+        return _error("A published Coverage Builder Rewrite form is not assigned to this line.", 404)
+    version = coverage_builder_rewrite_forms.get_published_version(
+        form.id, form.published_version
+    )
+    if version is None:
+        return _error("The assigned Coverage Builder Rewrite form version is missing.", 409)
+    try:
+        data = _serialize_policy_form_for_account(account, form.id, version.number)
+    except coverage_builder_rewrite_forms.CoverageBuilderRewriteError as error:
+        return _error(str(error), error.status_code)
+    data.update({"contract_data": None, "quote_version": None, "quote_status": None})
+    return jsonify({"success": True, "data": data})
+
+
+@api_bp.route(
+    "/policy-rewrite/quotes/<int:quote_id>/coverage-form",
+    methods=["GET"],
+)
+def get_policy_rewrite_quote_form(quote_id):
+    user = get_current_user()
+    if user is None:
+        return _error("Authentication required.", 401, label="Unauthorized")
+    quote = db.session.get(models.PolicyRewriteQuote, quote_id)
+    account = (
+        models.Account.query.filter_by(customer_code=quote.client_customer_code).one_or_none()
+        if quote is not None
+        else None
+    )
+    if quote is None or account is None or not account_in_scope(user, account):
+        return _error("Policy not found.", 404)
+    if rewrite_lines.contract_type(
+        db.session.get(models.LineOfBusiness, quote.line_of_business_id),
+        quote.contract_data,
+    ) != "form":
+        return _error("This policy does not use a Coverage Builder Rewrite form.", 409)
+    contract_data = quote.contract_data
+    if quote.status == "issued":
+        from app.services.policy import rewrite_change_service as changes
+
+        current = changes.issued_snapshot(quote, changes.active_tip(quote))
+        contract_data = current["contract_data"]
+    try:
+        data = _serialize_policy_form_for_account(
+            account,
+            contract_data.get("form_id"),
+            contract_data.get("form_version"),
+        )
+    except coverage_builder_rewrite_forms.CoverageBuilderRewriteError as error:
+        return _error(str(error), error.status_code)
+    data.update({
+        "contract_data": contract_data,
+        "quote_version": quote.version,
+        "quote_status": quote.status,
+    })
+    return jsonify({"success": True, "data": data})
+
+
+@api_bp.route(
+    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/assets",
+    methods=["PUT"],
+)
+def correct_policy_rewrite_assets(customer_code, quote_id):
+    account, user = _account_for_user(customer_code)
+    if not account:
+        return _error("Account not found.", 404)
+    if not user_is_admin(user):
+        return _error("Administrator access is required to correct issued policy assets.", 403)
+    quote = _quote_for_account(customer_code, quote_id, user)
+    if quote is None:
+        return _error("Policy-rewrite quote not found.", 404)
+    data = _load_payload(PolicyRewriteAssetCorrectionSchema(), request.get_json(silent=True) or {})
+    if isinstance(data, tuple):
+        return _error("Asset correction validation failed.", 422, details=data[1])
+
+    try:
+        check_version(quote, data["version"])
+        if quote.status != "issued" or quote.issued_at is None:
+            db.session.rollback()
+            return _error("Only issued rewrite policies can have assets corrected.", 409)
+
+        from app.services.policy import rewrite_change_service as changes
+
+        line = db.session.get(models.LineOfBusiness, quote.line_of_business_id)
+        current_snapshot = changes.issued_snapshot(quote, changes.active_tip(quote))
+        current_contract = current_snapshot["contract_data"]
+        adapter = rewrite_lines.adapter_for(
+            line,
+            require_active=False,
+            contract=current_contract,
+        )
+        corrected = adapter.load_contract(data["contract_data"])
+        if adapter.key == "form" and (
+            corrected.get("form_id") != current_contract.get("form_id")
+            or corrected.get("form_version") != current_contract.get("form_version")
+        ):
+            raise PolicyRewriteQuoteError(
+                "Asset correction must keep the policy's pinned form version.", 409
+            )
+        adapter.validate_contract(account, quote.named_insureds, corrected, False)
+        corrected = adapter.snapshot_contract(account, corrected)
+        corrected = rewrite_lines.freeze_locked_values(account, line, corrected)
+        current_snapshot["contract_data"] = _json_safe(corrected)
+        quote.contract_data = _json_safe(corrected)
+        db.session.flush()
+
+        tip = changes.active_tip(quote)
+        change_id = tip.id if tip else None
+        has_prior_asset_revision = models.PolicyRewriteRevision.query.filter(
+            models.PolicyRewriteRevision.quote_id == quote.id,
+            models.PolicyRewriteRevision.change_id == change_id,
+            models.PolicyRewriteRevision.revision_type.in_(("asset_baseline", "asset_edit")),
+        ).first() is not None
+        revision_type = "asset_edit" if has_prior_asset_revision else "asset_baseline"
+        revision = models.PolicyRewriteRevision(
+            quote_id=quote.id,
+            quote_version=quote.version,
+            change_id=change_id,
+            revision_type=revision_type,
+            contract_snapshot=deepcopy(current_snapshot),
+            created_by_user_id=user.id,
+        )
+        db.session.add(revision)
+        create_audit_log(
+            db,
+            operation="update",
+            entity_type="policy_rewrite_quote",
+            entity_id=quote.id,
+            changes={
+                "previous_version": data["version"],
+                "revision_type": revision_type,
+                "changed_fields": ["contract_data"],
+                "change_id": change_id,
+            },
+            note="Issued rewrite policy assets corrected without creating a policy transaction.",
+        )
+        db.session.commit()
+        return jsonify({
+            "success": True,
+            "data": {
+                "quote": _serialize_quote(quote),
+                "revision_type": revision_type,
+            },
+        })
+    except VersionMismatchError as err:
+        db.session.rollback()
+        return version_conflict_response(err)
+    except StaleDataError:
+        db.session.rollback()
+        return database_version_conflict()
+    except PolicyRewriteQuoteError as err:
+        db.session.rollback()
+        return _error(str(err), err.status_code)
+    except IntegrityError:
+        db.session.rollback()
+        logger.exception("Policy-rewrite asset correction failed on a database constraint")
+        return _error("The policy assets could not be corrected because of a data conflict.", 409)
+    except SQLAlchemyError:
+        db.session.rollback()
+        logger.exception("Policy-rewrite asset correction failed")
+        return _error("The policy assets could not be corrected. No changes were saved.", 500)
+
+
 @api_bp.route(
     "/accounts/<customer_code>/policy-rewrite/quotes",
     methods=["GET"],
@@ -442,7 +643,12 @@ def list_policy_rewrite_auto_quotes(customer_code):
         return _error("Quote list validation failed.", 422, details=options[1])
     query = models.PolicyRewriteQuote.query.filter_by(client_customer_code=customer_code)
     if "coverage_type" in options:
-        if options["coverage_type"] == "template":
+        if options["coverage_type"] == "form":
+            query = query.join(
+                models.LineOfBusiness,
+                models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
+            ).filter(models.LineOfBusiness.coverage_builder_rewrite_form_id.is_not(None))
+        elif options["coverage_type"] == "template":
             query = query.filter(
                 models.PolicyRewriteQuote.contract_data["template_version_id"].as_string().is_not(None)
             )
@@ -453,6 +659,7 @@ def list_policy_rewrite_auto_quotes(customer_code):
             ).filter(
                 models.LineOfBusiness.coverage_type == options["coverage_type"],
                 models.LineOfBusiness.coverage_template_id.is_(None),
+                models.LineOfBusiness.coverage_builder_rewrite_form_id.is_(None),
             )
     quotes = query.order_by(
         models.PolicyRewriteQuote.updated_at.desc(), models.PolicyRewriteQuote.id.desc(),
@@ -725,9 +932,12 @@ def review_policy_rewrite_auto_quote(customer_code, quote_id):
             from app.services.policy.rewrite_renewal_service import validate_draft
             validate_draft(quote, account)
         line = models.LineOfBusiness.query.filter_by(id=quote.line_of_business_id).one_or_none()
-        rewrite_lines.prepare_contract(
+        reviewed_contract = rewrite_lines.prepare_contract(
             account, line, quote.named_insureds, quote.contract_data,
             for_review=True, validated=True,
+        )
+        reviewed_contract = rewrite_lines.freeze_locked_values(
+            account, line, reviewed_contract
         )
         revision = models.PolicyRewriteRevision.query.filter_by(
             quote_id=quote.id,
@@ -735,11 +945,13 @@ def review_policy_rewrite_auto_quote(customer_code, quote_id):
             revision_type="review",
         ).one_or_none()
         if not revision:
+            snapshot = _contract_snapshot(quote)
+            snapshot["contract_data"] = _json_safe(reviewed_contract)
             revision = models.PolicyRewriteRevision(
                 quote_id=quote.id,
                 quote_version=quote.version,
                 revision_type="review",
-                contract_snapshot=_contract_snapshot(quote),
+                contract_snapshot=snapshot,
                 created_by_user_id=user.id,
             )
             db.session.add(revision)

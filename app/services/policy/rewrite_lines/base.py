@@ -28,6 +28,8 @@ class LineAdapter:
     # (account, named_insureds, contract, for_review) -> None; raises PolicyRewriteQuoteError.
     validate_contract: Callable[..., None] = lambda account, insureds, contract, for_review: None
     snapshot_contract: Callable[[Any, dict], dict] = lambda account, contract: contract
+    # (account, contract) -> contract with source-backed values frozen for an issued snapshot.
+    freeze_locked_values: Callable[[Any, dict], dict] = lambda account, contract: contract
     prepare_change: Callable[..., dict] | None = None
     # List name -> field that identifies an item across snapshots.
     list_identities: dict[str, str] = field(default_factory=dict)
@@ -69,9 +71,12 @@ def registered_keys() -> tuple[str, ...]:
 
 
 TEMPLATE_KEY = "template"
+FORM_KEY = "form"
 
 
 def _line_key(line):
+    if getattr(line, "coverage_builder_rewrite_form_id", None) and FORM_KEY in _ADAPTERS:
+        return FORM_KEY
     # An admin-assigned coverage template takes precedence over the coverage_type label.
     if getattr(line, "coverage_template_id", None) and TEMPLATE_KEY in _ADAPTERS:
         return TEMPLATE_KEY
@@ -124,6 +129,11 @@ def validate_contract(account, line, named_insureds, contract_data, *, for_revie
     contract = contract_data if validated else adapter.load_contract(contract_data)
     adapter.validate_contract(account, named_insureds, contract, for_review)
     return contract
+
+
+def freeze_locked_values(account, line, contract):
+    adapter = adapter_for(line, require_active=False, contract=contract)
+    return adapter.freeze_locked_values(account, contract)
 
 
 def prepare_change_contract(

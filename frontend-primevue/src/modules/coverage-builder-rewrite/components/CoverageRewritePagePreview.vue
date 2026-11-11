@@ -7,7 +7,9 @@ const props = withDefaults(
   defineProps<{
     blocks: PreviewBlock[];
     modelValue: PageAnswers;
+    lockedAnswers?: PageAnswers;
     context?: SourceContext | null;
+    readonly?: boolean;
     /** Changing it starts a fresh test session in the preview, as when another page is shown. */
     scope?: string;
     note?: string;
@@ -15,6 +17,8 @@ const props = withDefaults(
   }>(),
   {
     context: null,
+    readonly: false,
+    lockedAnswers: () => ({}),
     scope: "",
     note: "Test answers stay in this editor only. They are never saved with the page.",
     failureAction: "reload this page",
@@ -24,8 +28,10 @@ const emit = defineEmits<{ "update:modelValue": [PageAnswers] }>();
 const message = computed(() => ({
   blocks: props.blocks,
   answers: props.modelValue,
+  lockedAnswers: props.lockedAnswers,
   context: props.context,
   scope: props.scope,
+  readonly: props.readonly,
 }));
 function receive(answers: unknown) {
   if (isPageAnswers(answers)) emit("update:modelValue", answers);

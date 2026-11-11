@@ -52,7 +52,12 @@
 
           <Column field="coverage_type" header="Coverage Form" sortable>
             <template #body="{ data }">
-              <Tag v-if="data.coverage_type === 'auto'" value="Auto" severity="info" />
+              <Tag
+                v-if="data.coverage_builder_rewrite_form_id"
+                :value="`${data.coverage_builder_rewrite_form_name ?? 'Rewrite form'} (Coverage Builder)`"
+                severity="contrast"
+              />
+              <Tag v-else-if="data.coverage_type === 'auto'" value="Auto" severity="info" />
               <Tag v-else-if="data.coverage_type === 'home'" value="Home" severity="success" />
               <Tag
                 v-else-if="data.coverage_type === 'commercial'"
@@ -197,6 +202,9 @@
           <small class="text-surface-400"
             >Admin-built templates route straight to the v2 coverage page.</small
           >
+          <small v-if="rewriteFormsError" class="text-red-600" role="alert">
+            {{ rewriteFormsError }}
+          </small>
         </div>
 
         <div class="flex items-center gap-3">
@@ -242,6 +250,7 @@
 import { ref, computed, onMounted } from "vue";
 import { lobApi, type LineOfBusiness } from "@/services/organizationsApi";
 import { commercialWizardApi, type CoverageTemplate } from "@/services/commercialWizardApi";
+import { formsApi, type FormSummary } from "@/modules/coverage-builder-rewrite/services/formsApi";
 
 import Button from "primevue/button";
 import Card from "primevue/card";
@@ -261,6 +270,8 @@ const items = ref<LineOfBusiness[]>([]);
 const loading = ref(false);
 const search = ref("");
 const coverageTemplates = ref<CoverageTemplate[]>([]);
+const rewriteForms = ref<FormSummary[]>([]);
+const rewriteFormsError = ref("");
 
 const dialog = ref(false);
 const deleteDialog = ref(false);
@@ -279,6 +290,7 @@ const defaultForm = () => ({
   business_segment: null as "personal" | "commercial" | null,
   coverage_type: null as "auto" | "home" | "commercial" | null,
   coverage_template_id: null as number | null,
+  coverage_builder_rewrite_form_id: null as number | null,
 });
 
 const form = ref(defaultForm());
@@ -308,21 +320,38 @@ const coverageOptions = computed(() => [
       value: `template:${t.id}`,
     })),
   },
+  {
+    group: "Coverage Builder Rewrite",
+    items: rewriteForms.value
+      .filter((form) => form.published_version > 0)
+      .map((form) => ({
+        label: `${form.name} (v${form.published_version})`,
+        value: `rewrite-form:${form.id}`,
+      })),
+  },
 ]);
 
 // Bridges the combined select value to/from form.coverage_type + form.coverage_template_id
 const coverageFormValue = computed<string | null>({
   get() {
     if (form.value.coverage_template_id) return `template:${form.value.coverage_template_id}`;
+    if (form.value.coverage_builder_rewrite_form_id)
+      return `rewrite-form:${form.value.coverage_builder_rewrite_form_id}`;
     return form.value.coverage_type;
   },
   set(val) {
     if (val && val.startsWith("template:")) {
       form.value.coverage_type = null;
       form.value.coverage_template_id = Number(val.slice("template:".length));
+      form.value.coverage_builder_rewrite_form_id = null;
+    } else if (val && val.startsWith("rewrite-form:")) {
+      form.value.coverage_type = null;
+      form.value.coverage_template_id = null;
+      form.value.coverage_builder_rewrite_form_id = Number(val.slice("rewrite-form:".length));
     } else {
       form.value.coverage_type = val as "auto" | "home" | "commercial" | null;
       form.value.coverage_template_id = null;
+      form.value.coverage_builder_rewrite_form_id = null;
     }
   },
 });
@@ -357,6 +386,15 @@ async function fetchCoverageTemplates() {
   }
 }
 
+async function fetchRewriteForms() {
+  rewriteFormsError.value = "";
+  try {
+    rewriteForms.value = await formsApi.list();
+  } catch {
+    rewriteFormsError.value = "Coverage Builder Rewrite forms could not be loaded.";
+  }
+}
+
 // ─── Dialog helpers ───────────────────────────────────────────────────────────
 
 function openNew() {
@@ -377,6 +415,7 @@ function openEdit(item: LineOfBusiness) {
     business_segment: item.business_segment,
     coverage_type: item.coverage_type,
     coverage_template_id: item.coverage_template_id,
+    coverage_builder_rewrite_form_id: item.coverage_builder_rewrite_form_id ?? null,
   };
   formError.value = "";
   nameError.value = "";
@@ -411,6 +450,7 @@ async function save() {
       ? { coverage_type: form.value.coverage_type }
       : { coverage_type: null }),
     coverage_template_id: form.value.coverage_template_id,
+    coverage_builder_rewrite_form_id: form.value.coverage_builder_rewrite_form_id,
   };
 
   saving.value = true;
@@ -452,5 +492,6 @@ async function confirmDelete() {
 onMounted(() => {
   fetchItems();
   fetchCoverageTemplates();
+  fetchRewriteForms();
 });
 </script>

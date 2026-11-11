@@ -36,6 +36,7 @@ defineProps<{
 const emit = defineEmits<{
   add: [pageId: number];
   "set-key": [id: string, key: string];
+  "set-scope": [id: string, scope: "policy" | "location"];
   shift: [id: string, delta: -1 | 1];
   "update-pin": [id: string];
   "set-rule": [id: string, rule: FormVisibilityRule | null];
@@ -151,6 +152,20 @@ watch(picker, async (id) => {
             :invalid="!!row.error"
             :aria-describedby="row.error ? `placement-error-${row.id}` : undefined"
             @update:model-value="emit('set-key', row.id, $event ?? '')"
+          />
+          <label :for="`placement-scope-${row.id}`" class="builder-label mt-2">Answer scope</label>
+          <Select
+            :input-id="`placement-scope-${row.id}`"
+            :model-value="row.scope"
+            :options="[
+              { label: 'Policy-wide', value: 'policy' },
+              { label: 'Per location', value: 'location' },
+            ]"
+            option-label="label"
+            option-value="value"
+            class="w-full"
+            :disabled="row.frozen"
+            @update:model-value="emit('set-scope', row.id, $event)"
           />
           <p v-if="row.frozen" class="text-xs text-surface-500 m-0 mt-1">
             Locked because a published version uses this key.

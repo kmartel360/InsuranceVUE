@@ -98,6 +98,10 @@ def validate_page_rules(definition):
     """Validate page rules against fields in earlier regular pinned pages."""
     pages = definition["pages"]
     page_positions = {placement["id"]: index for index, placement in enumerate(pages)}
+    page_scopes = {
+        placement["id"]: placement.get("scope", "policy")
+        for placement in [*pages, *definition["specialty_pages"]]
+    }
     versions, components = _pinned_pages(definition)
     errors = {}
     for index, placement in enumerate(pages):
@@ -107,6 +111,11 @@ def validate_page_rules(definition):
         source_index = page_positions.get(rule["page_placement_id"])
         if source_index is None or source_index >= index:
             errors[placement["id"]] = "A page may only depend on an earlier regular page."
+            continue
+        if page_scopes.get(rule["page_placement_id"], "policy") != placement.get("scope", "policy"):
+            errors[placement["id"]] = (
+                "A page visibility rule must use an earlier page in the same answer scope."
+            )
             continue
         source_page = pages[source_index]
         source_version = versions.get((source_page["page_id"], source_page["version"]))
@@ -196,9 +205,13 @@ def validate_unique_components(definition):
 
 
 def _placement_bindings(definition):
-    """Identity of each placement: answers are stored under its key for its page."""
+    """Identity of each placement, including the scope where its answers are stored."""
     return {
-        placement["id"]: (placement["key"], placement["page_id"])
+        placement["id"]: (
+            placement["key"],
+            placement["page_id"],
+            placement.get("scope", "policy"),
+        )
         for placement in _placements(definition)
     }
 
@@ -220,22 +233,27 @@ def _identity_history(form_id):
 def published_placements(form_id):
     """Identities that are frozen for good, so editors can lock them and avoid their keys."""
     return [
-        {"id": placement_id, "key": key, "page_id": page_id}
-        for placement_id, (key, page_id) in _identity_history(form_id).items()
+        {
+            "id": placement_id,
+            "key": key,
+            "page_id": page_id,
+            "scope": scope,
+        }
+        for placement_id, (key, page_id, scope) in _identity_history(form_id).items()
     ]
 
 
 def validate_identity_history(form_id, definition):
     historical = _identity_history(form_id)
     historical_keys = {}
-    for placement_id, (key, _page_id) in historical.items():
+    for placement_id, (key, _page_id, _scope) in historical.items():
         historical_keys.setdefault(key, placement_id)
     errors = {}
     for placement_id, binding in _placement_bindings(definition).items():
         old_binding = historical.get(placement_id)
         if old_binding is not None and old_binding != binding:
             errors[placement_id] = (
-                "A published placement's key and page are immutable. Add a new placement instead."
+                "A published placement's key, page and scope are immutable. Add a new placement instead."
             )
             continue
         old_id = historical_keys.get(binding[0])
@@ -290,6 +308,7 @@ def resolve_pages(definition):
         resolved.append(
             {
                 "placement_id": placement["id"],
+                "scope": placement.get("scope", "policy"),
                 "page_id": version.page_id,
                 "name": version.name,
                 "kind": version.kind,
@@ -364,6 +383,61 @@ def get_published_version(form_id, number):
     return models.CoverageBuilderRewriteFormVersion.query.filter_by(
         form_id=form_id, number=number
     ).one_or_none()
+
+
+def serialize_policy_version(version):
+    """Resolve a published form and all pinned page/component definitions for policy use."""
+    from app.services import coverage_builder_rewrite_pages as pages_service
+
+    def resolve(placement, kind):
+        page_version = pages_service.get_published_version(
+            placement["page_id"], placement["version"]
+        )
+        if page_version is None:
+            raise CoverageBuilderRewriteError(
+                "A pinned page version in this form is missing.", 409
+            )
+        components = {
+            row["placement_id"]: row
+            for row in pages_service.resolve_components(page_version.definition)
+        }
+        blocks = []
+        for component_placement in page_version.definition["components"]:
+            component = components.get(component_placement["id"])
+            if component is None:
+                raise CoverageBuilderRewriteError(
+                    "A pinned component version in this form is missing.", 409
+                )
+            blocks.append({
+                "id": component_placement["id"],
+                "key": component_placement["key"],
+                "title": component["name"],
+                "definition": component["definition"],
+            })
+        return {
+            "id": placement["id"],
+            "key": placement["key"],
+            "scope": placement.get("scope", "policy"),
+            "name": page_version.name,
+            "kind": kind,
+            "show_when": deepcopy(placement.get("show_when")),
+            "blocks": blocks,
+        }
+
+    return {
+        "id": version.form_id,
+        "version": version.number,
+        "name": version.name,
+        "description": version.description,
+        "pages": [
+            resolve(placement, "standard")
+            for placement in version.definition["pages"]
+        ],
+        "specialty_pages": [
+            resolve(placement, "specialty")
+            for placement in version.definition["specialty_pages"]
+        ],
+    }
 
 
 def create_form(data, operator):

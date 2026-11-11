@@ -4,7 +4,9 @@
 
 This is an independent, administrator-only form-definition library. It does not
 replace the existing Component Library, Step Builder, Coverage Template Builder,
-commercial application forms, or any policy coverage screen.
+commercial application forms, or existing policy coverage screens. A published
+form can be assigned to a line of business and rendered by the separate
+Policy Rewrite workflow.
 
 The first milestone starts with an empty library and supports:
 
@@ -34,15 +36,14 @@ The first milestone starts with an empty library and supports:
 - Optimistic locking, operator metadata and browsing published definitions.
 
 Pages, forms and policy attachment (including freezing locked values at
-review/issue) follow in the order described in
-[Composition: pages and forms](#composition-pages-and-forms).
+review/issue) are described in [Composition: pages and forms](#composition-pages-and-forms).
 Legacy-definition import, document mapping, defaults, calculations,
 dependent option lists, undo/redo and specialized
 insurance controls are later milestones.
 Unsupported schema properties are rejected, not silently discarded.
 
-**No policy answers are persisted by this module.** Test answers exist only in
-editor memory and are not included in draft or publish requests.
+The standalone builder does not persist test answers. Policy answers are stored
+separately in Policy Rewrite quote and lifecycle snapshots.
 
 ## Routes and ownership
 
@@ -460,8 +461,41 @@ Delivery order:
 | 1 | **Page library**: admin-only, no policy impact | built; verified in a real browser |
 | 2 | **Form builder**: pinned pages in order, offered specialty pages, whole-form preview; publishing enforces one placement of a component per form | built; verified in a real browser |
 | 3 | **Page rules** on form placements | built; verified with backend and frontend contract tests |
-| 4 | **Attachment and policy**: nullable line-of-business column, a `form` coverage adapter beside the existing template adapter, answer persistence, freezing locked values at review/issue, renewals and endorsements. Shared infrastructure, so it is logged in [policy_rewrite_isolation.md](./policy_rewrite_isolation.md) | planned |
+| 4 | **Attachment and policy**: nullable line-of-business form assignment, a `form` coverage adapter, policy/location answer persistence, effective-dated changes, review/issue freezing, renewals and admin asset correction. Shared infrastructure, logged in [policy_rewrite_isolation.md](./policy_rewrite_isolation.md) | built; focused lifecycle tests pass |
 | 5 | Legacy-definition import, document mapping, calculations, bulk "update dependents" helper | later |
+
+### Policy Rewrite attachment
+
+An administrator assigns a published form to a line of business in Lines of
+Business. New rewrite quotes pin that published form version; later form
+publishes do not change existing contracts. The `form` line adapter persists
+policy-wide answers separately from each location's answers and stable location
+IDs. For now, one Canadian address represents one building; account addresses
+may be copied into locations but are independent values. The shared policy
+change flow adds, edits or removes locations effective-dated, and renewals carry
+forward locations from the expiring contract.
+
+The policy editor renders regular pages and policy-added specialty pages. Blank
+answers do not block issue. Account/member-backed locked values remain live while
+quoting and are frozen into review/issue snapshots; repeating-group member
+pickers and their locked fields are frozen per item as well. Form-backed changes
+use the shared review/issue lifecycle and preserve the pinned form version.
+
+Administrator-only **Edit assets** corrects an issued form-backed contract
+without creating a policy change or financial transaction. Corrections append
+`asset_baseline` / `asset_edit` revisions and become the baseline for subsequent
+rewrite lifecycle work. The UI is separate from the builder and lives in
+Policy Rewrite; legacy policy screens and other commercial coverage paths are
+unchanged.
+
+Policy endpoints:
+
+- `GET /api/accounts/:customer_code/policy-rewrite/lines/:line_id/coverage-form`
+  loads the assigned form for a new quote.
+- `GET /api/policy-rewrite/quotes/:quote_id/coverage-form` loads the pinned form
+  and current contract.
+- `PUT /api/accounts/:customer_code/policy-rewrite/quotes/:quote_id/assets`
+  saves an admin asset correction with an optimistic version token.
 
 ### Pages
 
@@ -656,13 +690,16 @@ Editor behaviour:
 
 Apply the additive builder migrations (`coverage_builder_rewrite_001` for
 components, `coverage_builder_rewrite_002` for pages, `coverage_builder_rewrite_003`
-for forms) through the normal application deployment process before using the
-library. Implementation verification uses only the
-disposable test database; it does not apply migrations to an application database.
-There is no enrollment, import, seed, or policy migration in these milestones.
+for forms and `coverage_builder_rewrite_004` for line assignment and asset
+revision types) through the normal application deployment process before using
+the library. Implementation verification uses only the disposable test
+database; it does not apply migrations to an application database. The migrations
+do not enroll, import, or seed existing policies.
 
 Frontend tests live alongside the rewrite services/components/pages. Backend
 tests are in `tests/test_coverage_builder_rewrite.py`,
 `tests/test_coverage_builder_rewrite_pages.py` and
-`tests/test_coverage_builder_rewrite_forms.py`. Legacy builder regression
-tests remain in place and should run alongside this module's focused tests.
+`tests/test_coverage_builder_rewrite_forms.py`. Policy adapter and lifecycle
+tests are in `tests/test_policy_rewrite_form_lines.py` and
+`tests/test_policy_rewrite_form_lifecycle.py`. Legacy builder regression tests
+remain in place and should run alongside this module's focused tests.
