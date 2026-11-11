@@ -290,7 +290,7 @@ export const newTable = (): CoverageTable => ({
   row_header: "Coverage",
   included_column: true,
   included_label: "Included",
-  included_position: "right",
+  included_position: "left",
   columns: [
     newColumn("Deductible", "deductible", "currency"),
     newColumn("Limit", "limit", "currency"),
@@ -318,6 +318,7 @@ export function normalizeDefinition(definition: CoverageDefinition): CoverageDef
         field.use_grouping ??= false;
       }
       if (group.table) {
+        // Tables saved before the position setting drew their checkbox column on the right.
         group.table.included_position ??= "right";
         for (const column of group.table.columns) column.use_grouping ??= false;
         for (const row of group.table.rows) {

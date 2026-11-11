@@ -1020,10 +1020,11 @@ it("adds up to three row inputs and locks published input keys and types", async
   await wrapper.find(`[aria-label="Remove input"]`).trigger("click");
   await flushPromises();
   await outline("Extensions ·");
-  await choose("table-included-side", "left");
+  expect(selectBy("table-included-side").props("modelValue")).toBe("left");
+  await choose("table-included-side", "right");
   await click("Save draft");
   const saved = savedGroups()[1]!;
-  expect(saved.table!.included_position).toBe("left");
+  expect(saved.table!.included_position).toBe("right");
   expect(saved.table!.rows[0]!.inputs).toEqual([
     expect.objectContaining({
       id: first,

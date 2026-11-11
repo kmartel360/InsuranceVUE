@@ -293,12 +293,13 @@ the preview with the test answers and is never saved.
 
 ## Coverage tables
 
-A table group lays out one coverage per row:
+A table group lays out one coverage per row. New tables put the Included
+checkbox before the coverage name:
 
 ```text
-Coverage                 Deductible   Limit      Form      Included
-Water damage — sewer     $1,000       $50,000    Broad        ☑
-Glass breakage           $250         $5,000     —            ☐
+   Coverage                 Deductible   Limit      Form
+☑  Water damage — sewer     $1,000       $50,000    Broad
+☐  Glass breakage           $250         $5,000     —
 ```
 
 Active output nests cell answers under the row key:
@@ -343,8 +344,10 @@ Active output nests cell answers under the row key:
   example `{"outbuilding": {"included": true, "sq_ft": 240, "deductible": 500}}`.
   They follow the row's Included checkbox and requirement. With a unit, the unit
   replaces the visible label and the input is named "Outbuilding Area, in sq ft".
-- **Included position**: `right` (default) draws its own column; `left` puts
-  the checkbox before the coverage name, which becomes its label.
+- **Included position**: `left` (default for new tables) puts the checkbox
+  before the coverage name, which becomes its label; `right` draws its own
+  column after the last input. Tables saved before this setting existed keep
+  `right`. Change it with the table's **Checkbox position** setting.
 - **Editing**: a table can change kind only while it is empty. Changing a
   column's type clears its options, its row overrides and its test answers.
   Changing a row input to text clears its unit.

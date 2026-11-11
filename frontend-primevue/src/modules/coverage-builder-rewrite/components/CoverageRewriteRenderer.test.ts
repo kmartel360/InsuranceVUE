@@ -126,7 +126,8 @@ function tableSetup() {
   return { definition, group, table, form, water, glass };
 }
 it("renders coverage lines on one row with headers, N/A cells and tones", () => {
-  const { definition } = tableSetup();
+  const { definition, table } = tableSetup();
+  table.included_position = "right";
   wrapper = mount(Renderer, {
     props: { definition, modelValue: {} },
     global: { plugins: [PrimeVue] },
@@ -245,7 +246,15 @@ it("selects table rows and columns in design mode and freezes them when read-onl
   expect(new Set(rowChildRoles)).toEqual(new Set(["rowheader", "columnheader", "cell"]));
   await wrapper.setProps({ readonly: true });
   expect(wrapper.findAll("button")).toHaveLength(0);
-  expect(wrapper.findAll("input")).toHaveLength(0);
+  // New tables put Included on the left; read-only rows keep that box but cannot change it.
+  const inputs = wrapper.findAll("input");
+  expect(inputs).toHaveLength(2);
+  expect(
+    inputs.every(
+      (input) =>
+        input.attributes("type") === "checkbox" && input.attributes("readonly") !== undefined,
+    ),
+  ).toBe(true);
   expect(wrapper.text()).toContain("Water damage");
 });
 it("hides a table group when every row is conditionally hidden", async () => {
