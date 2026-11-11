@@ -22,6 +22,7 @@ import {
   cellKey,
   effectiveOptions,
   fieldsOf,
+  fieldLines,
   identityIds,
   includedKey,
   isAnswers,
@@ -47,7 +48,65 @@ import {
   scopeProblem,
   topFieldsOf,
   withOperator,
+  useRowLayout,
 } from "./definition";
+
+describe("row layout", () => {
+  it("packs equal cells with full lines, explicit breaks and no answer-dependent positions", () => {
+    const fields = Array.from({ length: 7 }, () => newField());
+    fields[1]!.cell_span = 2;
+    fields[3]!.new_line = true;
+    fields[4]!.cell_span = "full";
+    fields[5]!.type = "spacer";
+    expect(
+      fieldLines(fields, 4, "rows").map((line) =>
+        line.map((cell) => [fields.indexOf(cell.field), cell.start, cell.span]),
+      ),
+    ).toEqual([
+      [
+        [0, 1, 1],
+        [1, 2, 2],
+        [2, 4, 1],
+      ],
+      [[3, 1, 1]],
+      [[4, 1, 4]],
+      [
+        [5, 1, 1],
+        [6, 2, 1],
+      ],
+    ]);
+  });
+  it("converts legacy columns by pairing rows without changing field identities or output", () => {
+    const group = newGroup();
+    delete group.field_layout;
+    group.field_columns = 2;
+    const left = { ...newField(), key: "left", label: "Left" };
+    const right = { ...newField(), column: 2 as const, key: "right", label: "Right" };
+    const second = { ...newField(), column: 2 as const, key: "second", label: "Second" };
+    group.fields = [left, right, second];
+    const before = fieldLines(group.fields, 2, group.field_layout).map((line) =>
+      line.map(({ field, start }) => [field.id, start]),
+    );
+    expect(useRowLayout(group)).toBe(true);
+    expect(group.field_layout).toBe("rows");
+    const after = fieldLines(group.fields, 2, group.field_layout).map((line) =>
+      line
+        .filter(({ field }) => field.type !== "spacer")
+        .map(({ field, start }) => [field.id, start]),
+    );
+    expect(after).toEqual(before);
+    const section = newSection();
+    section.groups = [group];
+    const definition = blankDraft().definition;
+    definition.sections = [section];
+    expect(activeOutput(definition, { [left.id]: "a", [right.id]: "b", [second.id]: "c" })).toEqual(
+      { left: "a", right: "b", second: "c" },
+    );
+    const snapshot = structuredClone(group);
+    expect(useRowLayout(group)).toBe(true);
+    expect(group).toEqual(snapshot);
+  });
+});
 
 function form() {
   const definition = blankDraft().definition;

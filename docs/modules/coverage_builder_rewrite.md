@@ -12,8 +12,8 @@ The first milestone starts with an empty library and supports:
 
 - Creating components, saving unfinished drafts, and publishing immutable versions.
 - Explicit sections (one or two columns), groups assigned to a column or spanning
-  both, and fields inside groups. A group can split its own fields into two
-  columns. One-column sections provide full-width content.
+  both, and fields inside groups. A group can place up to four controls on
+  each line. One-column sections provide full-width content.
 - Moving sections, groups and fields without changing their identities.
 - Compact and Standard presentation, checkbox label side, radio layout
   (horizontal or vertical), and separate option labels and stored values.
@@ -21,7 +21,8 @@ The first milestone starts with an empty library and supports:
   currency, date, checkbox, checkbox group, select, radio button, Canadian
   address and member picker fields, plus blank rows for spacing.
 - Visible, screen-reader-only, or hidden full-width field labels.
-- Locked fields that display account or member data and cannot be edited.
+- Locked fields that keep their normal controls, filled from account or member
+  data and read-only.
 - Coverage tables: one line per coverage with a row label and up to six typed
   inputs (for example Coverage | Deductible | Limit), up to three extra inputs
   beside a coverage's name (for example Coverage | sq ft | Deductible | Limit),
@@ -92,11 +93,13 @@ The optimistic `version` token is independent of both.
 Component draft: name + description + definition
   Definition: schema_version + layout + sections[]
     Section: id + title + columns (1 or 2) + groups[]
-      Group: id + title + column (1 or 2) + span + field_columns (1 or 2)
+      Group: id + title + column (1 or 2) + span + field_columns (1–4)
+             + field_layout (columns | rows) + optional label_placement (beside | above)
              + tone + kind (fields | table | repeat) + fields[]
              + table (only when kind = table) + repeat (only when kind = repeat)
         Field: id + key + label + type + required + label_display
-               + column (1 or 2) + unit + checkbox_label_position
+               + legacy column (1 or 2) + cell_span (1–4 | full) + new_line
+               + unit + checkbox_label_position
                + radio_layout + address_line2 + default_province
                + member_default + options[]
                + optional source + optional show_when
@@ -137,8 +140,9 @@ values, so a published field may switch either way. Removal
 from a later draft does not change older versions or allow reassignment of a
 historical field key to a new identity.
 
-Group/field array order defines order within each column. Mobile reads column 1
-then column 2 for each section. Switching a section to one column moves its groups
+Group array order defines order within each section column. Row-layout fields
+read left to right, then top to bottom, including when lines stack on mobile.
+Switching a section to one column moves its groups
 to column 1 and clears spanning. Moving a field or group never renames its data
 keys.
 
@@ -187,11 +191,11 @@ options. It shares the option editor and `radio_layout` with select and radio.
 
 ## Blank rows, labels and units
 
-- **Blank rows** (`type: spacer`) add a gap the height of a field, for example to
-  line up two field columns. They have no key, label, requirement, data source
+- **Blank rows/cells** (`type: spacer`) add a visual gap. In a row layout they
+  occupy a cell (or the configured cell width). They have no key, label, requirement, data source
   or answer, never appear in output and cannot control visibility. The editor
-  lists them as "Blank row". In a group with two field columns they only show
-  while the columns sit side by side, so stacked columns have no empty gaps.
+  lists them as "Blank row". In multi-cell groups they only show while cells
+  sit side by side, so stacked fields have no empty gaps.
 - **Label display** (`label_display`): `visible` (default), `hidden` keeps the
   control in its column with the label available to screen readers only, and
   `hidden_full_width` also lets the control take the label's space. Blank rows
@@ -204,7 +208,7 @@ options. It shares the option editor and `radio_layout` with select and radio.
   unambiguous. Enable **Use thousands separators** when larger values benefit
   from grouping. Currency inputs always retain currency formatting.
 
-## Layout: spanning groups and field columns
+## Layout: spanning groups and field lines
 
 In a two-column section, a group's **Position** is column 1, column 2 or **Both
 columns** (`span: true`, stored with `column: 1`). A spanning group takes the full
@@ -213,12 +217,33 @@ can read "Insured | Location", then a full-width coverage table, then "— |
 Discounts". Section columns sit side by side once the form is at least 52rem
 wide.
 
-A fields or stacked repeating group can split its own fields into two columns
-(`field_columns: 2`, each field choosing `column` 1 or 2). They sit side by side
-once the group is at least 40rem wide, otherwise column 1 reads before column 2.
-When conditions hide every field in one column, the other takes the full width.
-Tables and line layouts always use one field column. Going back to one column
-moves every field to column 1.
+A fields or stacked repeating group uses **Fields per line** (`field_columns`,
+1–4) and equal-width cells, not arbitrary field widths. New groups use
+`field_layout: rows`. Fields fill left to right in definition order:
+
+- **Width** (`cell_span`) is 1–4 cells or **Full line**. Full line follows the
+  group's capacity when it changes. Reducing capacity clamps numeric widths.
+- **Start on a new line** (`new_line`) breaks before that field.
+- **Labels** can sit beside or above controls per group (`label_placement`).
+  Until explicitly chosen, this inherits Compact/Standard presentation.
+- Every line is as tall as its tallest field. Hidden fields keep their cell,
+  so later fields never shift when answers change. Entirely hidden lines
+  disappear. Explicit blank cells are visual only and never enter output.
+- Responsive layout depends on the group's actual width, not the browser
+  width. Above-label groups fit two cells at 24rem, three at 36rem and four
+  at 48rem. Beside-label groups require 40rem, 60rem and 80rem respectively.
+  Four-cell lines collapse to two, then one; three-cell lines collapse to one.
+  Spanning controls clamp to available cells. Narrow layouts drop empty cells.
+- Tables and repeating **one item per line** layouts continue to lay out
+  their own columns and keep `field_columns: 1`.
+
+Older definitions without `field_layout` retain their column metadata. The
+renderer pairs their column entries into rows without changing IDs or keys.
+The first field-width, new-line or capacity edit converts that group to row
+layout, inserting visual blank cells only where needed to preserve positions.
+If conversion would exceed 50 fields including blank cells, it reports an error
+and leaves the group unchanged. Published definitions and policy snapshots are
+never rewritten; no database migration is needed.
 
 Group titles, table and line headers, field rows, table rows and repeat rows all
 share one row height (one small control plus the same padding), so a fields
@@ -251,10 +276,17 @@ code.
 ## Locked fields and member pickers
 
 Text, date and address fields can read account or member data instead of staff
-input. A locked field shows the value with a lock caption (for example "From
-Principal driver · Date of birth"), cannot be edited and has no editable
-prefill. It shows "—" until an account is loaded, then "Not on file" when the
-record has no value.
+input. During editing and testing, a locked field keeps its real controls:
+text/date inputs and every address part remain visible, filled and read-only,
+not disabled. Province uses a read-only text input because Select has no
+read-only mode. Text remains focusable and copyable; edits and postal-code
+formatting cannot override the source.
+
+A lock icon identifies each sourced control, with a caption such as "From
+Principal driver · Date of birth" below the label (or below the controls when
+the label is hidden). Empty controls show "Load an account" until context is
+loaded, then "Not on file". The design canvas uses the source caption as its
+placeholder. Issued/read-only views keep their existing text presentation.
 
 | Entity | Attributes |
 |---|---|

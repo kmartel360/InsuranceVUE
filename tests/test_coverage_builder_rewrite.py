@@ -73,6 +73,57 @@ def _create(client, admin_headers, payload=None):
     return response.get_json()["data"]
 
 
+def test_row_layout_round_trip_and_published_identity_compatibility(client, admin_headers):
+    payload = _draft()
+    group = payload["definition"]["sections"][0]["groups"][0]
+    group.update(field_layout="rows", field_columns=4, label_placement="above")
+    group["fields"][0].update(cell_span=2)
+    group["fields"][1].update(cell_span="full", new_line=True)
+    created = _create(client, admin_headers, payload)
+    saved = created["definition"]["sections"][0]["groups"][0]
+    assert saved["field_columns"] == 4
+    assert saved["field_layout"] == "rows"
+    assert saved["label_placement"] == "above"
+    assert saved["fields"][0]["cell_span"] == 2
+    assert saved["fields"][1]["cell_span"] == "full"
+    assert saved["fields"][1]["new_line"] is True
+    published = _admin(client, admin_headers, "post", f"{BASE}/{created['id']}/publish",
+                       json={"version": created["version"]})
+    assert published.status_code == 200, published.get_json()
+    # Layout edits do not redefine a published field's identity, key or type.
+    version = published.get_json()["data"]["version"]
+    group.update(field_columns=3, label_placement="beside")
+    group["fields"][0]["cell_span"] = 1
+    response = _admin(client, admin_headers, "put", f"{BASE}/{created['id']}",
+                      json={**payload, "version": version})
+    assert response.status_code == 200, response.get_json()
+
+
+def test_row_layout_rejects_bad_capacity_width_and_flags(client, admin_headers):
+    invalid_changes = [
+        {"field_columns": 5},
+        {"label_placement": "floating"},
+        {"field_layout": "free"},
+        {"field_columns": 3, "field_layout": "columns"},
+    ]
+    for changes in invalid_changes:
+        payload = _draft()
+        group = payload["definition"]["sections"][0]["groups"][0]
+        group.update({"field_layout": "rows", "field_columns": 2, **changes})
+        response = _admin(client, admin_headers, "post", BASE, json=payload)
+        assert response.status_code == 422, response.get_json()
+    for width in (0, 3, 5, True, 1.5, "2", None):
+        payload = _draft()
+        group = payload["definition"]["sections"][0]["groups"][0]
+        group.update(field_layout="rows", field_columns=2)
+        group["fields"][0]["cell_span"] = width
+        response = _admin(client, admin_headers, "post", BASE, json=payload)
+        assert response.status_code == 422, (width, response.get_json())
+    payload = _draft()
+    payload["definition"]["sections"][0]["groups"][0]["fields"][0]["new_line"] = "yes"
+    assert _admin(client, admin_headers, "post", BASE, json=payload).status_code == 422
+
+
 def test_routes_require_admin(client, auth_headers):
     assert client.get(BASE, headers={}).status_code == 401
     response = client.get(BASE, headers=auth_headers)

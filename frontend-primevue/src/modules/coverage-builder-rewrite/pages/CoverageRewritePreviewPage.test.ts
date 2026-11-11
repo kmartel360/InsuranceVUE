@@ -84,7 +84,7 @@ it("renders locked values from a valid account context and includes them in chec
   expect(post).toHaveBeenCalledWith({ type: "coverage-builder-rewrite:ready" }, location.origin);
   await render({ context });
   expect(wrapper.findComponent(Renderer).props()).toEqual(expect.objectContaining({ context }));
-  expect(wrapper.text()).toContain("John Doe");
+  expect(wrapper.get("input[readonly]").element).toHaveProperty("value", "John Doe");
   await wrapper
     .findAllComponents(Button)
     .find((button) => button.props("label") === "Check answers")!

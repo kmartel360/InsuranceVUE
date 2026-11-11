@@ -62,6 +62,7 @@ import {
   columnTypes,
   fieldTypes,
   fieldsOf,
+  fieldLines,
   groupTones,
   identityIds,
   isChoiceType,
@@ -93,6 +94,7 @@ import {
   sourceAttributes,
   sourceCaption,
   sourceEntities,
+  useRowLayout,
   titleFieldTypes,
   withoutMemberChoices,
 } from "../services/definition";
@@ -193,10 +195,28 @@ const placements = [
   { label: "Column 2", value: "2" },
   { label: "Both columns", value: "span" },
 ];
-const fieldColumnChoices = [
-  { label: "Column 1", value: 1 },
-  { label: "Column 2", value: 2 },
+const labelPlacements = [
+  { label: "Beside controls", value: "beside" },
+  { label: "Above controls", value: "above" },
 ];
+const widthChoices = computed(() => [
+  ...Array.from({ length: fieldGroup.value?.field_columns ?? 1 }, (_, index) => ({
+    label: `${index + 1} ${index ? "cells" : "cell"}`,
+    value: index + 1,
+  })),
+  { label: "Full line", value: "full" },
+]);
+const selectedCell = computed(
+  () =>
+    fieldGroup.value &&
+    fieldLines(
+      fieldGroup.value.fields,
+      fieldGroup.value.field_columns,
+      fieldGroup.value.field_layout,
+    )
+      .flat()
+      .find((cell) => cell.field.id === selectedId.value),
+);
 const includedPositions = [
   { label: "Before the coverage name", value: "left" },
   { label: "After the last column", value: "right" },
@@ -507,17 +527,45 @@ function setPlacement(group: CoverageGroup, placement: string) {
   group.span = placement === "span";
   group.column = placement === "2" ? 2 : 1;
 }
-function changeFieldColumns(group: CoverageGroup, columns: 1 | 2) {
+function enableRows(group: CoverageGroup) {
+  if (useRowLayout(group)) return true;
+  error.value =
+    "Converting this group needs more than 50 fields including blank cells. Split it into smaller groups first.";
+  return false;
+}
+function changeFieldColumns(group: CoverageGroup, columns: CoverageGroup["field_columns"]) {
+  const singleColumn =
+    group.field_layout !== "rows" &&
+    fieldLines(group.fields, group.field_columns, group.field_layout).every(
+      (line) => line.length === 1 && line[0]?.span === group.field_columns,
+    );
+  if (!enableRows(group)) return false;
   group.field_columns = columns;
-  if (columns === 1)
-    group.fields.forEach((field) => {
-      field.column = 1;
-    });
+  for (const field of group.fields) {
+    field.column = 1;
+    if (singleColumn) {
+      field.cell_span = 1;
+      field.new_line = false;
+    }
+    if (typeof field.cell_span === "number" && field.cell_span > columns) field.cell_span = columns;
+  }
+  return true;
+}
+function setFieldLayout(
+  group: CoverageGroup,
+  id: string,
+  value: NonNullable<CoverageField["cell_span"]> | boolean,
+) {
+  if (!enableRows(group)) return;
+  const field = group.fields.find((item) => item.id === id);
+  if (!field) return;
+  if (typeof value === "boolean") field.new_line = value;
+  else field.cell_span = value;
 }
 function changeRepeatLayout(group: CoverageGroup, layout: RepeatSettings["layout"]) {
   if (!group.repeat) return;
+  if (layout === "line" && !changeFieldColumns(group, 1)) return;
   group.repeat.layout = layout;
-  if (layout === "line") changeFieldColumns(group, 1);
 }
 /** Keeps min ≤ max by moving the other bound, rather than rejecting the edit. */
 function setItemBounds(
@@ -826,6 +874,8 @@ function moveField(groupId: string) {
   }
   dropTitleField(from, field.id);
   if (field.column > group.field_columns) field.column = 1;
+  if (typeof field.cell_span === "number" && field.cell_span > group.field_columns)
+    field.cell_span = group.field_columns;
 }
 function moveGroup(sectionId: string) {
   const section = draft.value.definition.sections.find((item) => item.id === sectionId);
@@ -1557,20 +1607,31 @@ onUnmounted(() => {
               <template
                 v-if="selectedGroup.kind !== 'table' && selectedGroup.repeat?.layout !== 'line'"
               >
-                <label for="group-field-columns" class="builder-label mt-3">Field columns</label
+                <label for="group-field-columns" class="builder-label mt-3">Fields per line</label
                 ><Select
                   input-id="group-field-columns"
                   :model-value="selectedGroup.field_columns"
-                  :options="[1, 2]"
+                  :options="[1, 2, 3, 4]"
                   class="w-full"
                   @update:model-value="changeFieldColumns(selectedGroup, $event)"
                 />
-                <p
-                  v-if="selectedGroup.field_columns === 2"
-                  class="text-sm text-surface-500 m-0 mt-1"
-                >
-                  Choose each field's column in its properties. Narrow screens stack column 1 first.
+                <p class="text-sm text-surface-500 m-0 mt-1">
+                  Equal cells fill left to right. Narrow screens stack each line automatically.
+                  Hidden fields leave their cell empty.
                 </p>
+                <label for="group-label-placement" class="builder-label mt-3">Labels</label>
+                <Select
+                  input-id="group-label-placement"
+                  :model-value="
+                    selectedGroup.label_placement ??
+                    (draft.definition.layout === 'compact' ? 'beside' : 'above')
+                  "
+                  :options="labelPlacements"
+                  option-label="label"
+                  option-value="value"
+                  class="w-full"
+                  @update:model-value="selectedGroup.label_placement = $event"
+                />
               </template>
               <template v-if="selectedGroup.kind === 'repeat' && selectedGroup.repeat">
                 <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-2">Repeating items</h4>
@@ -1776,7 +1837,7 @@ onUnmounted(() => {
                 this field can switch between them.
               </p>
               <p v-if="selectedField.type === 'spacer'" class="text-sm text-surface-500 m-0 mt-1">
-                Leaves an empty line the height of one field, e.g. to line fields up across columns.
+                Leaves an empty cell. Choose Full line to leave a whole line blank.
               </p>
               <Message
                 v-if="fieldRepeat?.layout === 'line' && !lineFieldTypes.has(selectedField.type)"
@@ -1811,16 +1872,37 @@ onUnmounted(() => {
                   Screen readers still announce the label.
                 </p>
               </template>
-              <template v-if="fieldGroup.field_columns === 2">
-                <label for="field-column" class="builder-label mt-3">Column</label
+              <template v-if="fieldRepeat?.layout !== 'line'">
+                <label for="field-cell-span" class="builder-label mt-3">Width</label
                 ><Select
-                  input-id="field-column"
-                  v-model="selectedField.column"
-                  :options="fieldColumnChoices"
+                  input-id="field-cell-span"
+                  :model-value="
+                    fieldGroup.field_layout === 'rows'
+                      ? (selectedField.cell_span ?? 1)
+                      : selectedCell?.span === fieldGroup.field_columns
+                        ? 'full'
+                        : 1
+                  "
+                  :options="widthChoices"
                   option-label="label"
                   option-value="value"
                   class="w-full"
+                  @update:model-value="setFieldLayout(fieldGroup, selectedField.id, $event)"
                 />
+                <div class="flex items-center gap-2 mt-3">
+                  <Checkbox
+                    input-id="field-new-line"
+                    :model-value="
+                      selectedField.new_line ??
+                      (selectedCell?.start === 1 && fieldGroup.field_layout !== 'rows')
+                    "
+                    binary
+                    @update:model-value="setFieldLayout(fieldGroup, selectedField.id, $event)"
+                  />
+                  <label for="field-new-line" class="text-sm text-surface-700"
+                    >Start on a new line</label
+                  >
+                </div>
               </template>
               <template v-if="selectedField.type === 'number'">
                 <label for="field-unit" class="builder-label mt-3">Unit</label

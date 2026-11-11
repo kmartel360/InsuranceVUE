@@ -919,23 +919,50 @@ it("adds a repeating group with item bounds, layout and title answers", async ()
   });
   expect(group.table).toBeUndefined();
 });
-it("spans a group across both columns and splits its fields into two columns", async () => {
+it("saves row capacity, group labels and field width, clamping widths when capacity shrinks", async () => {
   await open();
   await outline("Building ·");
   await choose("group-placement", "span");
   expect(wrapper.findAll(".outline-item")[1]!.text()).toContain("· both");
-  await choose("group-field-columns", 2);
+  await choose("group-field-columns", 4);
+  await choose("group-label-placement", "above");
   await wrapper.find('[aria-label="Edit Building value"]').trigger("click");
-  await choose("field-column", 2);
+  await choose("field-cell-span", 3);
+  const newLine = wrapper
+    .findAllComponents(Checkbox)
+    .find((item) => item.props("inputId") === "field-new-line")!;
+  newLine.vm.$emit("update:modelValue", true);
   await click("Save draft");
-  expect(savedGroups()[0]).toMatchObject({ span: true, column: 1, field_columns: 2 });
-  expect(savedGroups()[0]!.fields[0]!.column).toBe(2);
+  expect(savedGroups()[0]).toMatchObject({
+    span: true,
+    column: 1,
+    field_columns: 4,
+    field_layout: "rows",
+    label_placement: "above",
+  });
+  expect(savedGroups()[0]!.fields[0]).toMatchObject({ cell_span: 3, new_line: true });
   await outline("Building ·");
   await choose("group-placement", "2");
   await choose("group-field-columns", 1);
   await click("Save draft");
   expect(savedGroups()[0]).toMatchObject({ span: false, column: 2, field_columns: 1 });
   expect(savedGroups()[0]!.fields[0]!.column).toBe(1);
+  expect(savedGroups()[0]!.fields[0]!.cell_span).toBe(1);
+});
+it("reflows an old single-column group into equal cells when its capacity is edited", async () => {
+  const group = stored.definition.sections[0]!.groups[0]!;
+  delete group.field_layout;
+  group.fields.push({ ...newField(), key: "year", label: "Year" });
+  await open();
+  await outline("Building ·");
+  await choose("group-field-columns", 2);
+  await click("Save draft");
+  const saved = savedGroups()[0]!;
+  expect(saved.field_layout).toBe("rows");
+  expect(saved.fields.map((field) => [field.cell_span, field.new_line])).toEqual([
+    [1, false],
+    [1, false],
+  ]);
 });
 it("keeps units on numbers only and strips blank rows down to a gap", async () => {
   await open();

@@ -65,6 +65,20 @@ in place.
 
 ## Required cross-impact review
 
+### Coverage Builder Rewrite row layout and sourced controls (2026-11-11)
+
+- Rewrite definition schemas, field-list renderer and component editor now
+  support equal-cell lines (1–4 controls), spanning controls, explicit line
+  breaks and per-group labels. Sourced fields retain read-only input controls.
+- Coverage Builder Rewrite owns these presentation settings. Keys, answer
+  storage, source resolution and review/issue snapshots are unchanged.
+  Existing published definitions are not migrated or rewritten.
+- Legacy builders, Auto/Home editors and shared account/member APIs are
+  unchanged. Decision: no legacy port or shared-data migration.
+- Acceptance: focused schema/API, definition, renderer and editor tests cover
+  persistence, published identity compatibility, hidden-cell stability,
+  legacy conversion and sourced controls that cannot override source values.
+
 For every future legacy Auto/lifecycle change, append an entry below **in the same
 change**, even when the conclusion is "no rewrite impact." Apply the same review
 to rewrite changes affecting shared contracts.

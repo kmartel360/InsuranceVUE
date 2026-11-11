@@ -93,6 +93,13 @@ class StrictInteger(fields.Field):
         return value
 
 
+class CellSpan(fields.Field):
+    def _deserialize(self, value, attr, data, **kwargs):
+        if value == "full" or (type(value) is int and 1 <= value <= 4):
+            return value
+        raise ValidationError("Use 1 to 4 cells or 'full'.")
+
+
 class RewriteOptionSchema(Schema):
     class Meta:
         unknown = RAISE
@@ -151,6 +158,8 @@ class RewriteFieldSchema(Schema):
     # Defaults keep drafts saved before label display, field columns and units loadable.
     label_display = fields.String(load_default="visible", validate=validate.OneOf(LABEL_DISPLAYS))
     column = StrictInteger(load_default=1, validate=validate.OneOf((1, 2)))
+    cell_span = CellSpan(load_default=1)
+    new_line = StrictBoolean(load_default=False)
     unit = fields.String(
         load_default="", allow_none=False, validate=validate.Length(max=MAX_UNIT_LENGTH)
     )
@@ -275,7 +284,9 @@ class RewriteGroupSchema(Schema):
     tone = fields.String(load_default="neutral", validate=validate.OneOf(GROUP_TONES))
     kind = fields.String(load_default="fields", validate=validate.OneOf(GROUP_KINDS))
     span = StrictBoolean(load_default=False)
-    field_columns = StrictInteger(load_default=1, validate=validate.OneOf((1, 2)))
+    field_columns = StrictInteger(load_default=1, validate=validate.OneOf((1, 2, 3, 4)))
+    field_layout = fields.String(load_default="columns", validate=validate.OneOf(("columns", "rows")))
+    label_placement = fields.String(validate=validate.OneOf(("beside", "above")))
     table = fields.Nested(RewriteTableSchema)
     repeat = fields.Nested(RewriteRepeatSchema)
     fields = fields.List(fields.Nested(RewriteFieldSchema), required=True, validate=validate.Length(max=50))
@@ -485,7 +496,7 @@ def _validate_definition(definition, publishing):
                 "Thousands separators can only be configured for number inputs."
             ]
 
-    def check_field(field, path, *, namespace, owner, field_columns):
+    def check_field(field, path, *, namespace, owner, field_columns, field_layout):
         field_type = field.get("type")
         if field_type == "spacer":
             if field.get("key") or field.get("label"):
@@ -502,7 +513,11 @@ def _validate_definition(definition, publishing):
             errors[f"{path}.options"] = ["Add at least one option before publishing."]
         check_unit(field, path)
         check_grouping(field, path)
-        if field.get("column", 1) > field_columns:
+        if field_layout == "rows":
+            span = field.get("cell_span", 1)
+            if isinstance(span, int) and span > field_columns:
+                errors[f"{path}.cell_span"] = ["Cell width exceeds the number of fields per line."]
+        elif field.get("column", 1) > field_columns:
             errors[f"{path}.column"] = ["Field column exceeds its group's field column count."]
 
     def check_row_inputs(row, path, column_keys):
@@ -623,7 +638,7 @@ def _validate_definition(definition, publishing):
         )
         if repeat["min_items"] > repeat["max_items"]:
             errors[f"{repeat_path}.min_items"] = ["The minimum cannot exceed the maximum."]
-        if repeat["layout"] == "line" and group.get("field_columns", 1) == 2:
+        if repeat["layout"] == "line" and group.get("field_columns", 1) != 1:
             errors[f"{group_path}.field_columns"] = [
                 "Items listed one per line already place their fields side by side."
             ]
@@ -672,6 +687,11 @@ def _validate_definition(definition, publishing):
                     errors[f"{group_path}.column"] = ["A group spanning both columns starts in column 1."]
             kind = group.get("kind", "fields")
             field_columns = group.get("field_columns", 1)
+            field_layout = group.get("field_layout", "columns")
+            if field_layout == "columns" and field_columns > 2:
+                errors[f"{group_path}.field_columns"] = [
+                    "Use row layout for more than two fields per line."
+                ]
             if kind == "table" and field_columns != 1:
                 errors[f"{group_path}.field_columns"] = ["Coverage tables lay out their own columns."]
             repeat = group.get("repeat")
@@ -695,7 +715,8 @@ def _validate_definition(definition, publishing):
                 register_id(field.get("id"), f"{path}.id")
                 fields_by_id[field.get("id")] = (field, path, scope)
                 check_field(
-                    field, path, namespace=namespace, owner=owner, field_columns=field_columns
+                    field, path, namespace=namespace, owner=owner, field_columns=field_columns,
+                    field_layout=field_layout,
                 )
             check_table(group, group_path)
             if scope is not None:

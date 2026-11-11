@@ -80,15 +80,18 @@ function toggle(value: string, checked: boolean) {
 }
 // Groups (radio, checkbox group, address) and locked values have no single control for a <label for>.
 const labelTag = computed(() =>
-  ["radio", "checkbox_group", "address"].includes(field.value.type) || locked.value
-    ? "span"
-    : "label",
+  ["radio", "checkbox_group", "address"].includes(field.value.type) ? "span" : "label",
 );
 const labelFor = computed(() =>
   state.readOnly || labelTag.value === "span" ? undefined : `rewrite-${field.value.id}`,
 );
 const partsOf = computed(() =>
-  addressParts.filter((part) => part !== "address2" || field.value.address_line2),
+  addressParts.filter((part) => part !== "address2" || field.value.address_line2 || locked.value),
+);
+const sourceId = computed(() => `${state.uid}-${field.value.id}-source`);
+const sourceText = computed(() => sourceCaption(field.value, state.definition));
+const sourcePlaceholder = computed(() =>
+  state.design ? sourceText.value : state.context ? "Not on file" : "Load an account",
 );
 const partId = (part: AddressPart) => `${state.uid}-${field.value.id}-${part}`;
 const partError = (part: AddressPart) => state.errors[addressKey(field.value.id, part)];
@@ -153,8 +156,8 @@ const label = computed(() => field.value.label || "Untitled field");
           'rewrite-field-row--radio': field.type === 'radio' || field.type === 'checkbox_group',
           'rewrite-field-row--right':
             field.type === 'checkbox' && field.checkbox_label_position === 'right',
-          'rewrite-field-row--address': field.type === 'address' && !state.readOnly && !locked,
-          'rewrite-field-row--top': locked || field.type === 'address',
+          'rewrite-field-row--address': field.type === 'address' && !state.readOnly,
+          'rewrite-field-row--top': (locked && state.readOnly) || field.type === 'address',
           'rewrite-field-row--full': labelDisplay === 'hidden_full_width',
         }"
       >
@@ -167,10 +170,15 @@ const label = computed(() => field.value.label || "Untitled field");
           ><span :class="{ 'sr-only': labelDisplay === 'hidden' }"
             >{{ label }}<span v-if="unit" class="sr-only">, in {{ unit }}</span
             ><span v-if="field.required" class="text-red-600 ml-1">*</span></span
+          ><span
+            v-if="locked && !state.readOnly && labelDisplay === 'visible'"
+            :id="sourceId"
+            class="rewrite-locked-source"
+            >{{ sourceText }}</span
           ></component
         >
         <div
-          v-if="locked"
+          v-if="locked && state.readOnly"
           class="rewrite-locked"
           role="group"
           :aria-labelledby="labelId"
@@ -184,6 +192,20 @@ const label = computed(() => field.value.label || "Untitled field");
           <span class="rewrite-locked-source">
             <i class="pi pi-lock" aria-hidden="true" />{{ sourceCaption(field, state.definition) }}
           </span>
+        </div>
+        <div v-else-if="locked && field.type !== 'address'" class="rewrite-source-input">
+          <InputText
+            :id="`rewrite-${field.id}`"
+            :type="field.type === 'date' ? 'date' : 'text'"
+            :model-value="textAt(field.id)"
+            :placeholder="sourcePlaceholder"
+            :aria-describedby="`${sourceId}${error ? ` ${errorId}` : ''}`"
+            readonly
+            size="small"
+            class="w-full rewrite-sourced-control"
+            :invalid="!!error"
+          />
+          <i class="pi pi-lock rewrite-input-lock" aria-hidden="true" />
         </div>
         <span
           v-else-if="state.readOnly"
@@ -295,6 +317,7 @@ const label = computed(() => field.value.label || "Untitled field");
           class="rewrite-address"
           role="group"
           :aria-labelledby="labelId"
+          :aria-describedby="error ? errorId : undefined"
         >
           <div class="rewrite-address-grid">
             <div
@@ -310,7 +333,7 @@ const label = computed(() => field.value.label || "Untitled field");
                 ></label
               >
               <Select
-                v-if="part === 'province'"
+                v-if="part === 'province' && !locked"
                 :input-id="partId(part)"
                 :aria-labelledby="`${partId(part)}-label`"
                 :model-value="state.answers[addressKey(field.id, part)]"
@@ -339,13 +362,22 @@ const label = computed(() => field.value.label || "Untitled field");
                 size="small"
                 class="w-full"
                 :class="{ 'rewrite-postal': part === 'postal_code' }"
-                :disabled="state.design"
+                :disabled="state.design && !locked"
+                :readonly="locked"
+                :placeholder="locked ? sourcePlaceholder : undefined"
                 :invalid="!!partError(part)"
                 :aria-required="partRequired(part) || undefined"
-                :aria-describedby="partError(part) ? `${partId(part)}-error` : undefined"
-                @update:model-value="state.setAnswer(addressKey(field.id, part), $event ?? '')"
-                @blur="part === 'postal_code' && formatPostal()"
+                :aria-describedby="
+                  [locked ? sourceId : '', partError(part) ? `${partId(part)}-error` : '']
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                "
+                @update:model-value="
+                  !locked && state.setAnswer(addressKey(field.id, part), $event ?? '')
+                "
+                @blur="!locked && part === 'postal_code' && formatPostal()"
               />
+              <i v-if="locked" class="pi pi-lock rewrite-address-lock" aria-hidden="true" />
               <small
                 v-if="partError(part)"
                 :id="`${partId(part)}-error`"
@@ -354,6 +386,12 @@ const label = computed(() => field.value.label || "Untitled field");
                 >{{ partError(part) }}</small
               >
             </div>
+            <span
+              v-if="locked && !state.readOnly && labelDisplay !== 'visible'"
+              :id="sourceId"
+              class="rewrite-locked-source mt-1"
+              >{{ sourceText }}</span
+            >
           </div>
         </div>
         <span v-else-if="isNumber" class="rewrite-number">
@@ -489,6 +527,7 @@ const label = computed(() => field.value.label || "Untitled field");
   gap: 0.5rem 0.625rem;
 }
 .rewrite-address-part {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
@@ -533,12 +572,39 @@ const label = computed(() => field.value.label || "Untitled field");
   color: var(--rewrite-muted);
 }
 .rewrite-locked-source {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.35rem;
   font-size: 0.75rem;
   line-height: 1rem;
   color: var(--rewrite-muted);
+  font-weight: 400;
+}
+.rewrite-source-input {
+  position: relative;
+  min-width: 0;
+}
+.rewrite-input-lock,
+.rewrite-address-lock {
+  position: absolute;
+  right: 0.6rem;
+  bottom: calc((var(--rewrite-control-height) - 0.75rem) / 2);
+  font-size: 0.75rem;
+  color: var(--rewrite-muted);
+  pointer-events: none;
+}
+.rewrite-address-lock {
+  bottom: auto;
+  top: calc(1.2rem + (var(--rewrite-control-height) - 0.75rem) / 2);
+}
+.rewrite-source-input :deep(input),
+.rewrite-address-part :deep(input[readonly]) {
+  padding-right: 1.8rem;
+}
+.rewrite-source-input :deep(input::placeholder),
+.rewrite-address-part :deep(input[readonly]::placeholder) {
+  color: var(--rewrite-muted);
+  opacity: 1;
 }
 .rewrite-locked-source .pi {
   font-size: 0.65rem;

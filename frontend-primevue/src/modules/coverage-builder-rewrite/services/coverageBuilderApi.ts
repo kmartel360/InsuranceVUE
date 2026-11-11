@@ -71,8 +71,10 @@ export interface CoverageField {
   source: FieldSource | null;
   /** "hidden" keeps the label's space; "hidden_full_width" lets the input use it. */
   label_display: "visible" | "hidden" | "hidden_full_width";
-  /** The group's internal column when the group has two field columns. */
+  /** Retained for definitions authored with independent columns. */
   column: 1 | 2;
+  cell_span?: 1 | 2 | 3 | 4 | "full";
+  new_line?: boolean;
   /** Shown beside number inputs, e.g. "sq ft" or "km". */
   unit: string;
   /** Plain numbers omit grouping separators unless explicitly enabled. */
@@ -168,8 +170,11 @@ export interface CoverageGroup {
   column: 1 | 2;
   /** Spans both columns of a two-column section. */
   span: boolean;
-  /** Lays the group's fields out in one or two internal columns. */
-  field_columns: 1 | 2;
+  /** Maximum equal-width cells on one line (or the legacy column count). */
+  field_columns: 1 | 2 | 3 | 4;
+  /** Omitted on definitions authored with independent field columns. */
+  field_layout?: "columns" | "rows";
+  label_placement?: "beside" | "above";
   tone: GroupTone;
   kind: GroupKind;
   fields: CoverageField[];

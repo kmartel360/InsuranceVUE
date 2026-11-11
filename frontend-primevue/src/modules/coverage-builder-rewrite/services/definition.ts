@@ -253,6 +253,7 @@ export const newGroup = (kind: GroupKind = "fields"): CoverageGroup => ({
   column: 1,
   span: false,
   field_columns: 1,
+  field_layout: "rows",
   tone: "neutral",
   kind,
   fields: [],
@@ -347,10 +348,73 @@ export const newField = (): CoverageField => ({
   source: null,
   label_display: "visible",
   column: 1,
+  cell_span: 1,
+  new_line: false,
   unit: "",
   use_grouping: false,
   options: [],
 });
+export interface FieldCell {
+  field: CoverageField;
+  start: number;
+  span: number;
+}
+/** Layout is resolved before visibility, so answering a question cannot move its neighbours. */
+export function fieldLines(
+  fields: CoverageField[],
+  columns: CoverageGroup["field_columns"],
+  layout: CoverageGroup["field_layout"],
+): FieldCell[][] {
+  if (layout !== "rows" && columns === 2) {
+    const split = [1, 2].map((column) => fields.filter((field) => (field.column ?? 1) === column));
+    if (split.every((list) => list.some((field) => field.type !== "spacer")))
+      return Array.from({ length: Math.max(...split.map((list) => list.length)) }, (_, index) =>
+        split.flatMap((list, col) =>
+          list[index] ? [{ field: list[index]!, start: col + 1, span: 1 }] : [],
+        ),
+      );
+  }
+  const lines: FieldCell[][] = [];
+  let next: number = columns;
+  for (const field of fields) {
+    const span =
+      layout !== "rows" || field.cell_span === "full"
+        ? columns
+        : Math.min(field.cell_span ?? 1, columns);
+    if (field.new_line || next + span > columns) {
+      lines.push([]);
+      next = 0;
+    }
+    lines.at(-1)!.push({ field, start: next + 1, span });
+    next += span;
+  }
+  return lines;
+}
+/** Called on the first layout edit; legacy definitions otherwise remain byte-for-byte compatible. */
+export function useRowLayout(group: CoverageGroup): boolean {
+  if (group.field_layout === "rows") return true;
+  const fields: CoverageField[] = [];
+  for (const line of fieldLines(group.fields, group.field_columns, group.field_layout)) {
+    let next = 1;
+    for (const cell of line) {
+      while (next < cell.start) {
+        fields.push({ ...newField(), type: "spacer", new_line: next === 1 });
+        next++;
+      }
+      fields.push({
+        ...cell.field,
+        column: 1,
+        cell_span: cell.span === group.field_columns ? "full" : 1,
+        new_line: next === 1,
+      });
+      next += cell.span;
+    }
+  }
+  if (fields.length > 50) return false;
+  group.fields = fields;
+  group.field_layout = "rows";
+  return true;
+}
 export const groupsOf = (definition: CoverageDefinition) =>
   definition.sections.flatMap((section) => section.groups);
 /** Every field in the definition, including repeating item templates and blank rows. */

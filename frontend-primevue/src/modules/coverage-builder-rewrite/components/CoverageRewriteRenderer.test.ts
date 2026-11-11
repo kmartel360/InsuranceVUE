@@ -441,7 +441,12 @@ it("renders editable addresses as labelled parts with a default province and pos
     props: { definition, modelValue: {}, context, validate: true },
     global: { plugins: [PrimeVue] },
   });
-  const address = wrapper.get(".rewrite-address");
+  const address = wrapper.findAll(".rewrite-address").find((item) =>
+    wrapper
+      .get(`#${item.attributes("aria-labelledby")}`)
+      .text()
+      .includes("Risk address"),
+  )!;
   expect(address.attributes("role")).toBe("group");
   const label = wrapper.get(`#${address.attributes("aria-labelledby")}`);
   expect(label.element.tagName).toBe("SPAN");
@@ -473,30 +478,44 @@ it("renders editable addresses as labelled parts with a default province and pos
   ]);
 });
 it("shows locked account and member values with their source and follows the member picker", async () => {
-  const { definition, picker, mailing, insuredName, context } = sourceSetup();
+  const { definition, picker, insuredName, context } = sourceSetup();
   wrapper = mount(Renderer, {
     props: { definition, modelValue: {}, context },
     global: { plugins: [PrimeVue] },
   });
-  const locked = wrapper.findAll(".rewrite-locked");
-  expect(locked).toHaveLength(2);
-  expect(locked[0]!.get(".rewrite-locked-value").element.textContent).toBe("1 Main St\nOttawa, ON");
-  expect(locked[0]!.text()).toContain("From account · Address");
-  expect(locked[0]!.find(".pi-lock").exists()).toBe(true);
-  expect(wrapper.get(`#${locked[0]!.attributes("aria-labelledby")}`).text()).toContain(
-    "Mailing address",
-  );
-  expect(locked[1]!.get(".rewrite-locked-value").text()).toBe("John Doe");
-  expect(locked[1]!.text()).toContain("From Insured · Full or company name");
-  expect(wrapper.find(`#rewrite-${mailing.id}`).exists()).toBe(false);
-  expect(wrapper.find(`#rewrite-${insuredName.id}`).exists()).toBe(false);
+  const address = wrapper.findAll(".rewrite-address")[0]!;
+  const parts = address.findAll("input");
+  expect(parts).toHaveLength(5);
+  expect(parts.map((part) => (part.element as HTMLInputElement).value)).toEqual([
+    "1 Main St",
+    "",
+    "Ottawa",
+    "ON",
+    "",
+  ]);
+  for (const part of parts) {
+    expect(part.attributes("readonly")).toBeDefined();
+    expect(part.attributes("disabled")).toBeUndefined();
+  }
+  expect(address.findAll(".pi-lock")).toHaveLength(5);
+  expect(wrapper.text()).toContain("From account · Address");
+  const name = wrapper.get(`input#rewrite-${insuredName.id}`);
+  expect(name.element).toHaveProperty("value", "John Doe");
+  expect(name.attributes("readonly")).toBeDefined();
+  expect(wrapper.text()).toContain("From Insured · Full or company name");
+  await parts[0]!.setValue("Must not override");
+  await parts[0]!.trigger("blur");
+  expect(wrapper.emitted("update:modelValue")).toBeUndefined();
   const select = selectFor(`rewrite-${picker.id}`);
   expect(select.props()).toMatchObject({ modelValue: 7, disabled: false, showClear: true });
   expect((select.props("options") as unknown[]).length).toBe(2);
   select.vm.$emit("update:modelValue", 8);
   expect(wrapper.emitted("update:modelValue")?.at(-1)).toEqual([{ [picker.id]: 8 }]);
   await wrapper.setProps({ modelValue: { [picker.id]: 8 } });
-  expect(wrapper.findAll(".rewrite-locked-value")[1]!.text()).toBe("Jane Doe");
+  expect(wrapper.get(`input#rewrite-${insuredName.id}`).element).toHaveProperty(
+    "value",
+    "Jane Doe",
+  );
   select.vm.$emit("update:modelValue", undefined);
   expect(wrapper.emitted("update:modelValue")?.at(-1)).toEqual([{ [picker.id]: null }]);
 });
@@ -510,11 +529,10 @@ it("disables member pickers until an account is loaded and explains missing lock
     disabled: true,
     placeholder: "Load an account first",
   });
-  const locked = wrapper.get(".rewrite-locked");
-  expect(locked.get(".rewrite-locked-value").text()).toBe("—");
-  expect(wrapper.get(`#${locked.attributes("aria-describedby")}`).text()).toBe(
-    "Load an account to fill this field.",
-  );
+  const street = wrapper.findAll(".rewrite-address")[0]!.findAll("input")[0]!;
+  expect(street.element).toHaveProperty("value", "");
+  expect(street.attributes("placeholder")).toBe("Load an account");
+  expect(wrapper.get(`#error-${mailing.id}`).text()).toBe("Load an account to fill this field.");
   context.account.address = {
     address1: null,
     address2: null,
@@ -523,10 +541,30 @@ it("disables member pickers until an account is loaded and explains missing lock
     postal_code: null,
   };
   await wrapper.setProps({ context });
-  expect(wrapper.get(".rewrite-locked-value").text()).toBe("Not on file");
+  expect(street.attributes("placeholder")).toBe("Not on file");
   expect(wrapper.get(`#error-${mailing.id}`).text()).toBe(
     "The account has no address on file. Update the account.",
   );
+});
+it("keeps sourced dates in read-only controls and respects frozen values in issued views", async () => {
+  const { definition, insuredName, context } = sourceSetup();
+  insuredName.type = "date";
+  insuredName.source.attribute = "date_of_birth";
+  context.members[0]!.date_of_birth = "1980-04-15";
+  wrapper = mount(Renderer, {
+    props: { definition, modelValue: {}, context },
+    global: { plugins: [PrimeVue] },
+  });
+  const date = wrapper.get(`input#rewrite-${insuredName.id}`);
+  expect(date.attributes("type")).toBe("date");
+  expect(date.attributes("readonly")).toBeDefined();
+  expect(date.attributes("disabled")).toBeUndefined();
+  expect(date.element).toHaveProperty("value", "1980-04-15");
+  await wrapper.setProps({ lockedAnswers: { [insuredName.id]: "1979-01-02" } });
+  expect(date.element).toHaveProperty("value", "1979-01-02");
+  await wrapper.setProps({ readonly: true });
+  expect(wrapper.find(`input#rewrite-${insuredName.id}`).exists()).toBe(false);
+  expect(wrapper.findAll(".rewrite-locked-value").at(-1)!.text()).toBe("1979-01-02");
 });
 it("shows formatted addresses and member names when read-only", () => {
   const { definition, picker, risk, context } = sourceSetup();
@@ -692,7 +730,7 @@ it("renders blank rows, hidden labels and number units", async () => {
   expect(wrapper.find('[aria-label="Edit blank row"]').exists()).toBe(true);
   expect(wrapper.get(".rewrite-spacer-caption").text()).toBe("Blank row");
 });
-it("splits two field columns and closes the gap when one column is hidden", async () => {
+it("keeps a hidden field's cell in place without shifting its neighbours", async () => {
   const show: CoverageField = { ...newField(), key: "show", label: "Show", type: "checkbox" };
   const right: CoverageField = {
     ...newField(),
@@ -706,12 +744,42 @@ it("splits two field columns and closes the gap when one column is hidden", asyn
     props: { definition, modelValue: { [show.id]: true } },
     global: { plugins: [PrimeVue] },
   });
-  const columns = wrapper.findAll(".rewrite-field-column");
+  const columns = wrapper.findAll(".rewrite-field-cell");
   expect(columns.map((column) => column.find("label, span").text())).toEqual(["Show", "Right"]);
   await wrapper.setProps({ modelValue: { [show.id]: false } });
-  expect(wrapper.find(".rewrite-field-columns").exists()).toBe(false);
+  expect(wrapper.findAll(".rewrite-field-cell")).toHaveLength(2);
+  expect(wrapper.findAll(".rewrite-field-cell")[1]!.classes()).toContain(
+    "rewrite-field-cell--blank",
+  );
+  expect(wrapper.find(`#rewrite-${right.id}`).exists()).toBe(false);
   await wrapper.setProps({ design: true });
-  expect(wrapper.findAll(".rewrite-field-column")).toHaveLength(2);
+  expect(wrapper.findAll(".rewrite-field-cell")).toHaveLength(2);
+});
+it("drops entirely hidden lines and keeps the following line's order and width", async () => {
+  const show: CoverageField = { ...newField(), key: "show", label: "Show", type: "checkbox" };
+  const conditional: CoverageField = {
+    ...newField(),
+    key: "conditional",
+    label: "Conditional",
+    new_line: true,
+    cell_span: "full",
+    show_when: { field_id: show.id, operator: "equals", value: true },
+  };
+  const last = { ...newField(), key: "last", label: "Last", new_line: true };
+  const { definition } = single([show, conditional, last], {
+    field_columns: 4,
+    label_placement: "above",
+  });
+  wrapper = mount(Renderer, {
+    props: { definition, modelValue: { [show.id]: true } },
+    global: { plugins: [PrimeVue] },
+  });
+  expect(wrapper.findAll(".rewrite-field-line")).toHaveLength(3);
+  const lastCellStyle = wrapper.findAll(".rewrite-field-cell").at(-1)!.attributes("style");
+  await wrapper.setProps({ modelValue: { [show.id]: false } });
+  expect(wrapper.findAll(".rewrite-field-line")).toHaveLength(2);
+  expect(wrapper.findAll(".rewrite-field-cell").at(-1)!.attributes("style")).toBe(lastCellStyle);
+  expect(wrapper.findAll("input").at(-1)!.attributes("id")).toBe(`rewrite-${last.id}`);
 });
 it("keeps blank rows only while two field columns can sit side by side", async () => {
   const show: CoverageField = { ...newField(), key: "show", label: "Show", type: "checkbox" };
@@ -724,23 +792,27 @@ it("keeps blank rows only while two field columns can sit side by side", async (
     show_when: { field_id: show.id, operator: "equals", value: true },
   };
   const lonely: CoverageField = { ...spacer, id: crypto.randomUUID(), column: 2 };
-  const { definition } = single([show, spacer, right, lonely], { field_columns: 2 });
+  const { definition } = single([show, spacer, right, lonely], {
+    field_columns: 2,
+    field_layout: "columns",
+  });
   wrapper = mount(Renderer, {
     props: { definition, modelValue: { [show.id]: true } },
     global: { plugins: [PrimeVue] },
   });
   // Side by side the blank row stays in the DOM; CSS drops it once the columns stack.
-  expect(wrapper.get(".rewrite-field-columns").classes()).toContain("rewrite-field-columns--live");
+  expect(wrapper.findAll(".rewrite-field-line")).toHaveLength(2);
   expect(wrapper.findAll(".rewrite-field--spacer")).toHaveLength(2);
   await wrapper.setProps({ modelValue: { [show.id]: false } });
-  // Column 2 now holds only a blank row, so the group collapses and drops blank rows.
-  expect(wrapper.find(".rewrite-field-columns").exists()).toBe(false);
-  expect(wrapper.findAll(".rewrite-field--spacer")).toHaveLength(0);
-  expect(wrapper.findAll(".rewrite-field")).toHaveLength(1);
-  await wrapper.setProps({ design: true });
-  expect(wrapper.get(".rewrite-field-columns").classes()).not.toContain(
-    "rewrite-field-columns--live",
+  // The entirely blank line is retained for wide layouts; CSS drops it when stacked.
+  expect(wrapper.findAll(".rewrite-field-line")).toHaveLength(2);
+  expect(wrapper.findAll(".rewrite-field-line")[1]!.classes()).toContain(
+    "rewrite-field-line--empty",
   );
+  expect(wrapper.findAll(".rewrite-field--spacer")).toHaveLength(2);
+  expect(wrapper.findAll(".rewrite-field")).toHaveLength(3);
+  await wrapper.setProps({ design: true });
+  expect(wrapper.findAll(".rewrite-field-line")).toHaveLength(2);
   expect(wrapper.findAll(".rewrite-field--spacer")).toHaveLength(2);
 });
 it("gives a spanning group its own full-width band between two-column bands", () => {

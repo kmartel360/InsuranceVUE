@@ -45,7 +45,13 @@ const shown = computed(
     <p v-else-if="state.design && !group.fields.length" class="rewrite-group-empty text-sm p-3 m-0">
       No fields yet.
     </p>
-    <CoverageRewriteFieldList v-else :fields="visibleFields" :columns="group.field_columns ?? 1" />
+    <CoverageRewriteFieldList
+      v-else
+      :fields="group.fields"
+      :columns="group.field_columns ?? 1"
+      :layout="group.field_layout"
+      :label-placement="group.label_placement"
+    />
   </section>
 </template>
 <style scoped>

@@ -32,7 +32,7 @@ const domId = (itemId: string) => `${state.uid}-${itemId}`;
 
 function fieldsFor(itemId: string): CoverageField[] {
   if (itemId === DESIGN_ITEM) return props.group.fields;
-  return itemFields(props.group, itemId).filter((field) => state.visible.has(field.id));
+  return itemFields(props.group, itemId);
 }
 /** Line layout keeps every column, leaving a hidden field's cell empty so columns stay aligned. */
 function cellsFor(itemId: string) {
@@ -169,7 +169,12 @@ const lineTracks = computed(() =>
             @click="remove(itemId)"
           />
         </div>
-        <CoverageRewriteFieldList :fields="fieldsFor(itemId)" :columns="group.field_columns ?? 1" />
+        <CoverageRewriteFieldList
+          :fields="fieldsFor(itemId)"
+          :columns="group.field_columns ?? 1"
+          :layout="group.field_layout"
+          :label-placement="group.label_placement"
+        />
       </section>
     </template>
     <p
