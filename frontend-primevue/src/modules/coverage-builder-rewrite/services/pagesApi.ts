@@ -98,7 +98,7 @@ export interface PageFailure {
   placements: Record<string, string>;
 }
 /** The shared Axios interceptor rejects every 409 with the response body and a type, not the AxiosError. */
-function failureBody(error: unknown): Record<string, unknown> | undefined {
+export function failureBody(error: unknown): Record<string, unknown> | undefined {
   const body: unknown = isAxiosError(error)
     ? error.response?.data
     : error && typeof error === "object" && "type" in error && error.type === "VERSION_CONFLICT"

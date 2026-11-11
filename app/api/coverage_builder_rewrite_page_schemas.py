@@ -81,6 +81,27 @@ class RewritePageSaveSchema(RewritePageDraftSchema):
     version = StrictInteger(required=True, validate=validate.Range(min=1))
 
 
+def check_placement_identity(placement, path, ids, keys, errors, *, scope):
+    """Check a placement's id and key against those already seen in the same page or form."""
+    if not _is_uuid(placement["id"]):
+        errors[f"{path}.id"] = ["Must be a lowercase UUID."]
+    elif placement["id"] in ids:
+        errors[f"{path}.id"] = [f"ID must be unique within the {scope}."]
+    else:
+        ids.add(placement["id"])
+    key = placement["key"]
+    if not key:
+        errors[f"{path}.key"] = ["A key is required."]
+    elif not _KEY.fullmatch(key):
+        errors[f"{path}.key"] = [
+            "Use lowercase letters, digits and underscores; start with a letter."
+        ]
+    elif key in keys:
+        errors[f"{path}.key"] = [f"Key is already used at {keys[key]}."]
+    else:
+        keys[key] = f"{path}.key"
+
+
 def validate_page_definition(definition, *, publishing):
     """Return semantic validation errors, keyed by path, for an already shaped definition."""
     errors = {}
@@ -90,23 +111,7 @@ def validate_page_definition(definition, *, publishing):
     placements = definition["components"]
     for index, placement in enumerate(placements):
         path = f"components.{index}"
-        if not _is_uuid(placement["id"]):
-            errors[f"{path}.id"] = ["Must be a lowercase UUID."]
-        elif placement["id"] in ids:
-            errors[f"{path}.id"] = ["ID must be unique within the page."]
-        else:
-            ids.add(placement["id"])
-        key = placement["key"]
-        if not key:
-            errors[f"{path}.key"] = ["A key is required."]
-        elif not _KEY.fullmatch(key):
-            errors[f"{path}.key"] = [
-                "Use lowercase letters, digits and underscores; start with a letter."
-            ]
-        elif key in keys:
-            errors[f"{path}.key"] = [f"Key is already used at {keys[key]}."]
-        else:
-            keys[key] = f"{path}.key"
+        check_placement_identity(placement, path, ids, keys, errors, scope="page")
         component_id = placement["component_id"]
         if component_id in components:
             errors[f"{path}.component_id"] = [

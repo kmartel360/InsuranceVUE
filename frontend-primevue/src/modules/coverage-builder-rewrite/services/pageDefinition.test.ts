@@ -3,7 +3,9 @@ import {
   blankPage,
   isPageAnswers,
   isPreviewBlocks,
+  keyErrors,
   pageOutput,
+  pinKey,
   placementErrors,
   suggestKey,
   withoutBlockMemberChoices,
@@ -48,6 +50,23 @@ it("keeps suggested keys unique and within the API limit", () => {
   expect(long).toHaveLength(94);
   expect(suggestKey("a".repeat(200), [long])).toHaveLength(96);
   expect(placementErrors({ schema_version: 1, components: [placement("p", long)] })).toEqual({});
+});
+
+it("lets a caller choose the prefix and fallback for names with nothing usable", () => {
+  const style = { prefix: "p_", fallback: "page" };
+  expect(suggestKey("2024 Roof", [], style)).toBe("p_2024_roof");
+  expect(suggestKey("***", [], style)).toBe("page");
+  expect(suggestKey("***", ["page"], style)).toBe("page_2");
+  expect(suggestKey("2024 Roof", [])).toBe("c_2024_roof");
+});
+
+it("words the repeated-key message for the list being checked", () => {
+  const errors = keyErrors([placement("a", "x"), placement("b", "x")], "Taken on this list.");
+  expect(errors).toEqual({ b: "Taken on this list." });
+});
+
+it("identifies a pinned version as id@version", () => {
+  expect(pinKey(7, 3)).toBe("7@3");
 });
 
 it("flags blank, malformed, overlong and repeated keys on the placement that has them", () => {

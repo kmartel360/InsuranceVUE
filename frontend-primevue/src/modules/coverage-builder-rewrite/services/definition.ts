@@ -14,8 +14,11 @@ import type {
   FieldType,
   GroupKind,
   GroupTone,
+  OutputRecord,
   OutputValue,
   Province,
+  RepeatSettings,
+  RowInput,
   SourceContext,
   SourceEntity,
   SourceMember,
@@ -27,6 +30,10 @@ import type {
 
 export const MAX_TABLE_COLUMNS = 6;
 export const MAX_TABLE_ROWS = 100;
+export const MAX_ROW_INPUTS = 3;
+export const MAX_REPEAT_ITEMS = 25;
+export const MAX_LINE_FIELDS = 6;
+export const MAX_TITLE_FIELDS = 3;
 export const groupTones: { label: string; value: GroupTone }[] = [
   { label: "Neutral", value: "neutral" },
   { label: "Blue", value: "blue" },
@@ -53,9 +60,46 @@ export const fieldTypes: { label: string; value: FieldType }[] = [
   { label: "Radio buttons", value: "radio" },
   { label: "Address", value: "address" },
   { label: "Member picker", value: "member" },
+  { label: "Checkbox group", value: "checkbox_group" },
+  { label: "Blank row", value: "spacer" },
 ];
 /** Select and radio share options, stored values and condition semantics, so published fields may swap between them. */
 export const isChoiceType = (type: string) => type === "select" || type === "radio";
+/** Field types that own options; checkbox groups answer with the list of ticked option values. */
+export const isOptionType = (type: string) => isChoiceType(type) || type === "checkbox_group";
+export const labelDisplays: { label: string; value: CoverageField["label_display"] }[] = [
+  { label: "Show", value: "visible" },
+  { label: "Hide, keep its space", value: "hidden" },
+  { label: "Hide, input uses full width", value: "hidden_full_width" },
+];
+export const rowInputTypes: { label: string; value: RowInput["type"] }[] = [
+  { label: "Text", value: "text" },
+  { label: "Number", value: "number" },
+  { label: "Currency", value: "currency" },
+];
+export const repeatLayouts: { label: string; value: RepeatSettings["layout"] }[] = [
+  { label: "Stacked blocks", value: "stacked" },
+  { label: "One line per item", value: "line" },
+];
+/** Items listed one per line render their fields side by side, so only compact types fit. */
+export const lineFieldTypes = new Set<FieldType>([
+  "text",
+  "number",
+  "currency",
+  "date",
+  "select",
+  "checkbox",
+  "member",
+]);
+/** Answers that can name a repeating item, e.g. "Vehicle 1 · 2019 Honda Civic". */
+export const titleFieldTypes = new Set<FieldType>([
+  "text",
+  "number",
+  "currency",
+  "date",
+  "select",
+  "radio",
+]);
 export const radioLayouts: { label: string; value: CoverageField["radio_layout"] }[] = [
   { label: "Horizontal", value: "horizontal" },
   { label: "Vertical", value: "vertical" },
@@ -155,7 +199,8 @@ export function sourceCaption(field: CoverageField, definition: CoverageDefiniti
       ? `${addressTypes.find((type) => type.value === source.address_type)?.label} address`
       : attribute.label;
   if (source.entity === "account") return `From account · ${what}`;
-  const picker = fieldsOf(definition).find((item) => item.id === source.picker_field_id);
+  const pickerId = source.picker_field_id && templateId(source.picker_field_id);
+  const picker = fieldsOf(definition).find((item) => item.id === pickerId);
   return `From ${picker?.label.trim() || "member"} · ${what}`;
 }
 const memberTypeLabels: Record<string, string> = {
@@ -194,14 +239,25 @@ export const newSection = (): CoverageSection => ({
   columns: 2,
   groups: [],
 });
+export const newRepeat = (): RepeatSettings => ({
+  key: "",
+  item_label: "Item",
+  min_items: 1,
+  max_items: 10,
+  layout: "stacked",
+  title_field_ids: [],
+});
 export const newGroup = (kind: GroupKind = "fields"): CoverageGroup => ({
   id: crypto.randomUUID(),
-  title: kind === "table" ? "Coverages" : "New group",
+  title: kind === "table" ? "Coverages" : kind === "repeat" ? "Repeating items" : "New group",
   column: 1,
+  span: false,
+  field_columns: 1,
   tone: "neutral",
   kind,
   fields: [],
   ...(kind === "table" ? { table: newTable() } : {}),
+  ...(kind === "repeat" ? { repeat: newRepeat() } : {}),
 });
 export const newColumn = (label = "", key = "", type: TableColumnType = "text"): TableColumn => ({
   id: crypto.randomUUID(),
@@ -217,23 +273,34 @@ export const newRow = (): TableRow => ({
   required: false,
   na_column_ids: [],
   option_overrides: [],
+  inputs: [],
+});
+export const newRowInput = (): RowInput => ({
+  id: crypto.randomUUID(),
+  key: "",
+  label: "",
+  type: "number",
+  unit: "",
 });
 export const newTable = (): CoverageTable => ({
   row_header: "Coverage",
   included_column: true,
   included_label: "Included",
+  included_position: "right",
   columns: [
     newColumn("Deductible", "deductible", "currency"),
     newColumn("Limit", "limit", "currency"),
   ],
   rows: [],
 });
-/** Fills defaults for drafts saved before tones, coverage tables, radio layouts and address/member fields existed. */
+/** Fills defaults for drafts saved before later contract additions (tones through repeating groups) existed. */
 export function normalizeDefinition(definition: CoverageDefinition): CoverageDefinition {
   for (const section of definition.sections)
     for (const group of section.groups) {
       group.tone ??= "neutral";
       group.kind ??= "fields";
+      group.span ??= false;
+      group.field_columns ??= 1;
       group.fields ??= [];
       for (const field of group.fields) {
         field.radio_layout ??= "horizontal";
@@ -241,6 +308,16 @@ export function normalizeDefinition(definition: CoverageDefinition): CoverageDef
         field.default_province ??= null;
         field.member_default ??= "primary_insured";
         field.source ??= null;
+        field.label_display ??= "visible";
+        field.column ??= 1;
+        field.unit ??= "";
+      }
+      if (group.table) {
+        group.table.included_position ??= "right";
+        for (const row of group.table.rows) {
+          row.inputs ??= [];
+          for (const input of row.inputs) input.unit ??= "";
+        }
       }
     }
   return definition;
@@ -257,10 +334,129 @@ export const newField = (): CoverageField => ({
   default_province: null,
   member_default: "primary_insured",
   source: null,
+  label_display: "visible",
+  column: 1,
+  unit: "",
   options: [],
 });
+export const groupsOf = (definition: CoverageDefinition) =>
+  definition.sections.flatMap((section) => section.groups);
+/** Every field in the definition, including repeating item templates and blank rows. */
 export const fieldsOf = (definition: CoverageDefinition) =>
-  definition.sections.flatMap((section) => section.groups.flatMap((group) => group.fields));
+  groupsOf(definition).flatMap((group) => group.fields);
+export const repeatGroupsOf = (definition: CoverageDefinition) =>
+  groupsOf(definition).filter((group) => group.kind === "repeat");
+/** The repeating group a field belongs to, if any. */
+export const repeatGroupOf = (definition: CoverageDefinition, fieldId: string) =>
+  repeatGroupsOf(definition).find((group) => group.fields.some((field) => field.id === fieldId));
+/** Fields outside repeating groups, whose answers are keyed by the field ID itself. */
+export const topFieldsOf = (definition: CoverageDefinition) =>
+  groupsOf(definition).flatMap((group) => (group.kind === "repeat" ? [] : group.fields));
+/**
+ * Fields that may control `ownerId` (a field or table row): top-level answer fields, plus
+ * fields in the owner's own repeating group. Blank rows hold no answer.
+ */
+export function allowedControllers(definition: CoverageDefinition, ownerId: string) {
+  const scope = repeatGroupOf(definition, ownerId);
+  return groupsOf(definition)
+    .flatMap((group) => (group.kind !== "repeat" || group === scope ? group.fields : []))
+    .filter((field) => field.type !== "spacer" && field.id !== ownerId);
+}
+/**
+ * The first reference that crosses a repeating group's boundary after a structural edit (moving a
+ * field, converting a group): "rule" for a visibility rule, "picker" for a locked field's member
+ * picker, or "" when every reference stays in scope.
+ */
+export function scopeProblem(definition: CoverageDefinition): "rule" | "picker" | "" {
+  const reachable = (ownerId: string) =>
+    new Set(allowedControllers(definition, ownerId).map((field) => field.id));
+  for (const owner of [...fieldsOf(definition), ...rowsOf(definition)])
+    if (owner.show_when && !reachable(owner.id).has(owner.show_when.field_id)) return "rule";
+  for (const field of fieldsOf(definition)) {
+    const picker = field.source?.picker_field_id;
+    if (picker && !reachable(field.id).has(picker)) return "picker";
+  }
+  return "";
+}
+export const scopeMessages = {
+  rule: "A visibility rule can't read a field inside a different repeating group. Change the rule first.",
+  picker:
+    "A locked field can't read a member picker inside a different repeating group. Change its data source first.",
+} as const;
+/** Answers for repeating groups: the item ID list, and per-item fields keyed `itemId:fieldId`. */
+export const itemsKey = (groupId: string) => `${groupId}:items`;
+export const itemFieldId = (itemId: string, fieldId: string) => `${itemId}:${fieldId}`;
+/** The definition field a runtime field ID came from. */
+export const templateId = (id: string) => id.slice(id.lastIndexOf(":") + 1);
+/** Unanswered groups start with their minimum number of items, using stable IDs. */
+export function repeatItems(group: CoverageGroup, answers: Answers): string[] {
+  const stored = answers[itemsKey(group.id)];
+  if (Array.isArray(stored)) return stored;
+  return Array.from(
+    { length: group.repeat?.min_items ?? 0 },
+    (_, index) => `${group.id}-item-${index + 1}`,
+  );
+}
+export const addRepeatItem = (group: CoverageGroup, answers: Answers): Answers => ({
+  ...answers,
+  [itemsKey(group.id)]: [...repeatItems(group, answers), crypto.randomUUID()],
+});
+/** Removing an item drops its answers too; nothing else can refer to them. */
+export function removeRepeatItem(group: CoverageGroup, answers: Answers, itemId: string): Answers {
+  const prefix = `${itemId}:`;
+  const next = Object.fromEntries(
+    Object.entries(answers).filter(([key]) => !key.startsWith(prefix)),
+  );
+  next[itemsKey(group.id)] = repeatItems(group, answers).filter((id) => id !== itemId);
+  return next;
+}
+/**
+ * One repeating item's fields, with IDs and same-group references scoped to the item so the
+ * regular visibility, source and validation rules apply to it unchanged.
+ */
+export function itemFields(group: CoverageGroup, itemId: string): CoverageField[] {
+  const local = new Set(group.fields.map((field) => field.id));
+  const scoped = (id: string) => (local.has(id) ? itemFieldId(itemId, id) : id);
+  return group.fields.map((field) => ({
+    ...field,
+    id: itemFieldId(itemId, field.id),
+    source: field.source?.picker_field_id
+      ? { ...field.source, picker_field_id: scoped(field.source.picker_field_id) }
+      : field.source,
+    ...(field.show_when
+      ? { show_when: { ...field.show_when, field_id: scoped(field.show_when.field_id) } }
+      : {}),
+  }));
+}
+/** Top-level fields plus every repeating item's fields, as answered. */
+export const runtimeFields = (definition: CoverageDefinition, answers: Answers) =>
+  groupsOf(definition).flatMap((group) =>
+    group.kind === "repeat"
+      ? repeatItems(group, answers).flatMap((itemId) => itemFields(group, itemId))
+      : group.fields,
+  );
+const currencyFormat = new Intl.NumberFormat("en-CA", {
+  style: "currency",
+  currency: "CAD",
+  maximumFractionDigits: 0,
+});
+/** Numbered item heading plus its title answers, e.g. "Vehicle 1 · 2019 Honda Civic". */
+export function itemTitle(group: CoverageGroup, itemId: string, index: number, answers: Answers) {
+  const label = `${group.repeat?.item_label.trim() || "Item"} ${index + 1}`;
+  const parts = (group.repeat?.title_field_ids ?? []).flatMap((fieldId) => {
+    const field = group.fields.find((candidate) => candidate.id === fieldId);
+    const value = answers[itemFieldId(itemId, fieldId)];
+    if (!field || value === undefined || value === null || typeof value === "boolean") return [];
+    if (Array.isArray(value)) return [];
+    if (isChoiceType(field.type))
+      return [field.options.find((option) => option.value === value)?.label || String(value)];
+    if (field.type === "currency" && typeof value === "number")
+      return [currencyFormat.format(value)];
+    const text = String(value).trim();
+    return text ? [text] : [];
+  });
+  return parts.length ? `${label} · ${parts.join(" ")}` : label;
+}
 export const tablesOf = (definition: CoverageDefinition) =>
   definition.sections.flatMap((section) =>
     section.groups.flatMap((group) => (group.kind === "table" && group.table ? [group.table] : [])),
@@ -281,7 +477,9 @@ export function identityIds(definition: CoverageDefinition) {
   const identities = new Set<string>();
   const options = new Set<string>();
   const addOptions = (items: CoverageOption[]) => items.forEach((option) => options.add(option.id));
+  for (const group of repeatGroupsOf(definition)) identities.add(group.id);
   for (const field of fieldsOf(definition)) {
+    if (field.type === "spacer") continue;
     identities.add(field.id);
     addOptions(field.options);
   }
@@ -292,6 +490,7 @@ export function identityIds(definition: CoverageDefinition) {
     }
     for (const row of table.rows) {
       identities.add(row.id);
+      row.inputs.forEach((input) => identities.add(input.id));
       row.option_overrides.forEach((override) => addOptions(override.options));
     }
   }
@@ -353,7 +552,7 @@ export function effectiveAnswers(
   answers: Answers,
   context?: SourceContext | null,
 ): Answers {
-  const fields = fieldsOf(definition);
+  const fields = runtimeFields(definition, answers);
   const result: Answers = { ...answers };
   for (const field of fields) {
     if (
@@ -394,7 +593,10 @@ export function withoutMemberChoices(definition: CoverageDefinition, answers: An
       .filter((field) => field.type === "member")
       .map((field) => field.id),
   );
-  return Object.fromEntries(Object.entries(answers).filter(([key]) => !pickers.has(key)));
+  // Repeating item pickers are keyed `itemId:fieldId`.
+  return Object.fromEntries(
+    Object.entries(answers).filter(([key]) => !pickers.has(templateId(key))),
+  );
 }
 export function addressValue(field: CoverageField, answers: Answers): AddressValue {
   const read = (part: AddressPart) => {
@@ -429,6 +631,18 @@ function controllerValue(field: CoverageField, rule: VisibilityRule, answers: An
   return answers[field.id];
 }
 function matches(rule: VisibilityRule, value: Answer | undefined) {
+  // Checkbox groups: unanswered matches nothing, like the other types.
+  if (Array.isArray(value)) {
+    const included = typeof rule.value === "string" && value.includes(rule.value);
+    return rule.operator === "contains"
+      ? included
+      : rule.operator === "not_contains"
+        ? !included
+        : rule.operator === "truthy"
+          ? value.length > 0
+          : rule.operator === "falsy" && value.length === 0;
+  }
+  if (rule.operator === "contains" || rule.operator === "not_contains") return false;
   return rule.operator === "equals"
     ? value === rule.value
     : rule.operator === "not_equals"
@@ -437,9 +651,84 @@ function matches(rule: VisibilityRule, value: Answer | undefined) {
         ? value !== undefined && value !== null && value !== "" && value !== false && value !== 0
         : value === false || value === 0 || value === "";
 }
+export type RuleOperator = VisibilityRule["operator"];
+/** Operators that carry a comparison value; the others only test whether the controller is answered. */
+export const comparesValue = (operator: RuleOperator) =>
+  operator === "equals" ||
+  operator === "not_equals" ||
+  operator === "contains" ||
+  operator === "not_contains";
+const plainOperators: RuleOperator[] = ["equals", "not_equals", "truthy", "falsy"];
+/** Member pickers only say whether someone is chosen; addresses compare their province; checkbox groups check included options. */
+export function operatorChoices(
+  field: CoverageField | undefined,
+): { label: string; value: RuleOperator }[] {
+  if (field?.type === "member")
+    return [
+      { label: "Member chosen", value: "truthy" },
+      { label: "No member chosen", value: "falsy" },
+    ];
+  if (field?.type === "address")
+    return [
+      { label: "Province is", value: "equals" },
+      { label: "Province is not", value: "not_equals" },
+      { label: "Address entered", value: "truthy" },
+      { label: "Address empty", value: "falsy" },
+    ];
+  if (field?.type === "checkbox_group")
+    return [
+      { label: "includes", value: "contains" },
+      { label: "doesn't include", value: "not_contains" },
+      { label: "Any selected", value: "truthy" },
+      { label: "None selected", value: "falsy" },
+    ];
+  return plainOperators.map((operator) => ({ label: operator, value: operator }));
+}
+export function comparisonValue(field: CoverageField | undefined): string | number | boolean {
+  if (field?.type === "checkbox") return true;
+  if (field?.type === "number" || field?.type === "currency") return 0;
+  if (field?.type === "address") return field.default_province ?? "ON";
+  if (field && isOptionType(field.type)) return field.options[0]?.value ?? "";
+  return "";
+}
+/** The starting condition when a controller is picked. */
+export function initialCondition(field: CoverageField | undefined): {
+  operator: RuleOperator;
+  value?: string | number | boolean;
+} {
+  if (field?.type === "member") return { operator: "truthy" };
+  return {
+    operator: field?.type === "checkbox_group" ? "contains" : "equals",
+    value: comparisonValue(field),
+  };
+}
+/** Truthy and falsy rules must not carry a comparison value, so it's dropped or restored with the operator. */
+export function withOperator<T extends VisibilityRule>(
+  rule: T,
+  operator: RuleOperator,
+  field: CoverageField | undefined,
+): T {
+  const { value, ...rest } = rule;
+  return (
+    comparesValue(operator)
+      ? { ...rest, operator, value: value !== undefined ? value : comparisonValue(field) }
+      : { ...rest, operator }
+  ) as T;
+}
+export function visibilityMatches(field: CoverageField, rule: VisibilityRule, answers: Answers) {
+  return matches(rule, controllerValue(field, rule, answers));
+}
+/** Whether `rule` stays valid once its controller is `field`, e.g. after the controller's type changes. */
+export function ruleFits(rule: VisibilityRule, field: CoverageField) {
+  if (field.type === "spacer") return false;
+  if (!operatorChoices(field).some((choice) => choice.value === rule.operator)) return false;
+  if (!comparesValue(rule.operator)) return true;
+  if (field.type === "address") return isProvince(rule.value);
+  return typeof rule.value === typeof comparisonValue(field);
+}
 /** Expects effective answers (see `effectiveAnswers`). */
 export function activeFields(definition: CoverageDefinition, answers: Answers): CoverageField[] {
-  const fields = fieldsOf(definition);
+  const fields = runtimeFields(definition, answers);
   const lookup = new Map(fields.map((field) => [field.id, field]));
   const visiting = new Set<string>();
   const visible = new Map<string, boolean>();
@@ -453,7 +742,7 @@ export function activeFields(definition: CoverageDefinition, answers: Answers): 
     if (rule) {
       const source = lookup.get(rule.field_id);
       if (!source) throw new Error("A visibility rule references a missing field.");
-      result = isVisible(source) && matches(rule, controllerValue(source, rule, answers));
+      result = isVisible(source) && visibilityMatches(source, rule, answers);
     }
     visiting.delete(field.id);
     visible.set(field.id, result);
@@ -476,9 +765,7 @@ export function activeRows(
     if (rule && !controller) throw new Error("A visibility rule references a missing field.");
     if (
       !rule ||
-      (controller &&
-        visible.has(rule.field_id) &&
-        matches(rule, controllerValue(controller, rule, answers)))
+      (controller && visible.has(rule.field_id) && visibilityMatches(controller, rule, answers))
     )
       result.add(row.id);
   }
@@ -494,7 +781,16 @@ export function activeOutput(
   const visible = new Set(fields.map((field) => field.id));
   const rows = activeRows(definition, answers, fields);
   const output: Record<string, OutputValue> = {};
-  for (const group of definition.sections.flatMap((section) => section.groups)) {
+  const writeFields = (target: OutputRecord, fields: CoverageField[]) => {
+    for (const field of fields) {
+      if (!field.key || !visible.has(field.id)) continue;
+      if (field.type === "address") {
+        const value = addressValue(field, answers);
+        if (addressAnswered(value)) target[field.key] = { ...value };
+      } else if (answers[field.id] !== undefined) target[field.key] = answers[field.id]!;
+    }
+  };
+  for (const group of groupsOf(definition)) {
     if (group.kind === "table" && group.table) {
       const table = group.table;
       for (const row of table.rows) {
@@ -502,28 +798,43 @@ export function activeOutput(
         const value: Record<string, Answer> = {};
         const included = answers[includedKey(row.id)];
         if (table.included_column && included !== undefined) value.included = included;
-        if (rowIncluded(table, row, answers))
+        if (rowIncluded(table, row, answers)) {
+          for (const input of row.inputs) {
+            const answer = answers[input.id];
+            if (input.key && answer !== undefined) value[input.key] = answer;
+          }
           for (const column of table.columns) {
             const answer = answers[cellKey(row.id, column.id)];
             if (column.key && !isNotApplicable(row, column) && answer !== undefined)
               value[column.key] = answer;
           }
+        }
         if (Object.keys(value).length) output[row.key] = value;
       }
       continue;
     }
-    for (const field of group.fields) {
-      if (!field.key || !visible.has(field.id)) continue;
-      if (field.type === "address") {
-        const value = addressValue(field, answers);
-        if (addressAnswered(value)) output[field.key] = { ...value };
-      } else if (answers[field.id] !== undefined) output[field.key] = answers[field.id]!;
+    if (group.kind === "repeat" && group.repeat) {
+      // Every item is listed, even an empty one, so item positions stay meaningful.
+      if (group.repeat.key)
+        output[group.repeat.key] = repeatItems(group, answers).map((itemId) => {
+          const item: OutputRecord = {};
+          writeFields(item, itemFields(group, itemId));
+          return item;
+        });
+      continue;
     }
+    writeFields(output as OutputRecord, group.fields);
   }
   return output;
 }
 function valueError(type: string, value: Answer | undefined, options: CoverageOption[]) {
   if (value === undefined || value === null || value === "") return "";
+  if (type === "checkbox_group")
+    return Array.isArray(value) &&
+      value.every((item) => options.some((option) => option.value === item))
+      ? ""
+      : "Choose current options.";
+  if (Array.isArray(value)) return "Enter a single value.";
   if (isChoiceType(type) && !options.some((option) => option.value === value))
     return "Choose a current option.";
   if (
@@ -562,7 +873,8 @@ function lockedError(
   if (source.entity === "member") {
     const member = memberFor(source, answers, context);
     if (!member) {
-      const picker = fieldsOf(definition).find((item) => item.id === source.picker_field_id);
+      const pickerId = source.picker_field_id && templateId(source.picker_field_id);
+      const picker = fieldsOf(definition).find((item) => item.id === pickerId);
       return `Choose a member in ${picker?.label.trim() || "the member picker"}.`;
     }
     owner = member.name ?? "This member";
@@ -591,6 +903,7 @@ export function answerErrors(
   const answers = effectiveAnswers(definition, rawAnswers, context);
   const fields = activeFields(definition, answers);
   for (const field of fields) {
+    if (field.type === "spacer") continue;
     if (isLocked(field)) {
       const problem = field.required ? lockedError(field, answers, context, definition) : "";
       if (problem) errors[field.id] = problem;
@@ -606,12 +919,15 @@ export function answerErrors(
       (value === undefined ||
         value === null ||
         (typeof value === "string" && !value.trim()) ||
-        (field.type === "checkbox" && value !== true))
+        (field.type === "checkbox" && value !== true) ||
+        (field.type === "checkbox_group" && Array.isArray(value) && !value.length))
     ) {
       errors[field.id] =
         field.type === "member" && !context
           ? "Load an account to choose a member."
-          : "This field is required.";
+          : field.type === "checkbox_group"
+            ? "Choose at least one option."
+            : "This field is required.";
     } else if (
       field.type === "member" &&
       value != null &&
@@ -627,6 +943,18 @@ export function answerErrors(
   for (const table of tablesOf(definition))
     for (const row of table.rows) {
       if (!rows.has(row.id) || !rowIncluded(table, row, answers)) continue;
+      for (const input of row.inputs) {
+        const value = answers[input.id];
+        if (
+          row.required &&
+          (value === undefined || value === null || (typeof value === "string" && !value.trim()))
+        )
+          errors[input.id] = "Required.";
+        else {
+          const problem = valueError(input.type, value, []);
+          if (problem) errors[input.id] = problem;
+        }
+      }
       for (const column of table.columns) {
         if (isNotApplicable(row, column)) continue;
         const key = cellKey(row.id, column.id);
@@ -642,7 +970,29 @@ export function answerErrors(
         }
       }
     }
+  for (const group of repeatGroupsOf(definition)) {
+    const settings = group.repeat;
+    if (!settings) continue;
+    const count = repeatItems(group, answers).length;
+    const noun = (n: number) => itemNoun(settings.item_label, n);
+    if (count < settings.min_items)
+      errors[itemsKey(group.id)] =
+        `Add at least ${settings.min_items} ${noun(settings.min_items)}.`;
+    else if (count > settings.max_items)
+      errors[itemsKey(group.id)] =
+        `Keep at most ${settings.max_items} ${noun(settings.max_items)}.`;
+  }
   return errors;
+}
+/** "Vehicle" → "vehicle" / "vehicles"; acronyms such as "ATV" keep their case. */
+export function itemNoun(label: string, count: number) {
+  const trimmed = label.trim() || "Item";
+  const word = trimmed === trimmed.toUpperCase() ? trimmed : trimmed.toLowerCase();
+  if (count === 1) return word;
+  if (word === word.toUpperCase()) return `${word}s`;
+  if (/[^aeiou]y$/.test(word)) return `${word.slice(0, -1)}ies`;
+  if (/(s|x|z|ch|sh)$/.test(word)) return `${word}es`;
+  return `${word}s`;
 }
 export function isAnswers(value: unknown): value is Answers {
   return (
@@ -653,7 +1003,8 @@ export function isAnswers(value: unknown): value is Answers {
       (item) =>
         item === null ||
         ["string", "boolean"].includes(typeof item) ||
-        (typeof item === "number" && Number.isFinite(item)),
+        (typeof item === "number" && Number.isFinite(item)) ||
+        (Array.isArray(item) && item.every((entry) => typeof entry === "string")),
     )
   );
 }

@@ -2,6 +2,7 @@
 const items = [
   { name: "coverage-builder-rewrite", label: "Components" },
   { name: "coverage-builder-rewrite-pages", label: "Pages" },
+  { name: "coverage-builder-rewrite-forms", label: "Forms" },
 ];
 </script>
 <template>

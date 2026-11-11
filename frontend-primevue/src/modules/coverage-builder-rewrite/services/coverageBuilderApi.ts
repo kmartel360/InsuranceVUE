@@ -12,10 +12,12 @@ export type FieldType =
   | "select"
   | "radio"
   | "address"
-  | "member";
+  | "member"
+  | "checkbox_group"
+  | "spacer";
 export type TableColumnType = "text" | "number" | "currency" | "select";
 export type GroupTone = "neutral" | "blue" | "green" | "amber" | "rose" | "violet";
-export type GroupKind = "fields" | "table";
+export type GroupKind = "fields" | "table" | "repeat";
 export type Province =
   | "AB"
   | "BC"
@@ -32,9 +34,12 @@ export type Province =
   | "YT";
 export type SourceEntity = "account" | "member";
 export type AddressType = "primary" | "mailing" | "home" | "billing";
-export type Answer = string | number | boolean | null;
+/** Checkbox groups answer with the ticked option values; repeating groups list their item IDs. */
+export type Answer = string | number | boolean | null | string[];
 export type Answers = Record<string, Answer>;
-export type OutputValue = Answer | Record<string, Answer>;
+/** One repeating item's output: its field answers keyed by data key. */
+export type OutputRecord = Record<string, Answer | Record<string, Answer>>;
+export type OutputValue = Answer | Record<string, Answer> | OutputRecord[];
 export interface CoverageOption {
   id: string;
   label: string;
@@ -42,7 +47,7 @@ export interface CoverageOption {
 }
 export interface VisibilityRule {
   field_id: string;
-  operator: "equals" | "not_equals" | "truthy" | "falsy";
+  operator: "equals" | "not_equals" | "truthy" | "falsy" | "contains" | "not_contains";
   value?: string | number | boolean;
 }
 /** Locks a field to an account or member value; member sources read the member chosen in `picker_field_id`. */
@@ -64,6 +69,12 @@ export interface CoverageField {
   default_province: Province | null;
   member_default: "primary_insured" | "none";
   source: FieldSource | null;
+  /** "hidden" keeps the label's space; "hidden_full_width" lets the input use it. */
+  label_display: "visible" | "hidden" | "hidden_full_width";
+  /** The group's internal column when the group has two field columns. */
+  column: 1 | 2;
+  /** Shown beside number inputs, e.g. "sq ft" or "km". */
+  unit: string;
   options: CoverageOption[];
   show_when?: VisibilityRule;
 }
@@ -107,11 +118,20 @@ export interface TableColumn {
   type: TableColumnType;
   options: CoverageOption[];
 }
+/** An extra input owned by one coverage line, such as an outbuilding's square footage. */
+export interface RowInput {
+  id: string;
+  key: string;
+  label: string;
+  type: "text" | "number" | "currency";
+  unit: string;
+}
 export interface TableRow {
   id: string;
   key: string;
   label: string;
   required: boolean;
+  inputs: RowInput[];
   na_column_ids: string[];
   option_overrides: { column_id: string; options: CoverageOption[] }[];
   show_when?: VisibilityRule;
@@ -120,17 +140,34 @@ export interface CoverageTable {
   row_header: string;
   included_column: boolean;
   included_label: string;
+  /** "left" puts the included checkbox before the coverage name. */
+  included_position: "left" | "right";
   columns: TableColumn[];
   rows: TableRow[];
+}
+export interface RepeatSettings {
+  key: string;
+  item_label: string;
+  min_items: number;
+  max_items: number;
+  /** "stacked" gives each item its own block; "line" lists each item on one row. */
+  layout: "stacked" | "line";
+  /** Fields whose answers name an item, e.g. "Vehicle 1 · 2019 Honda Civic". */
+  title_field_ids: string[];
 }
 export interface CoverageGroup {
   id: string;
   title: string;
   column: 1 | 2;
+  /** Spans both columns of a two-column section. */
+  span: boolean;
+  /** Lays the group's fields out in one or two internal columns. */
+  field_columns: 1 | 2;
   tone: GroupTone;
   kind: GroupKind;
   fields: CoverageField[];
   table?: CoverageTable;
+  repeat?: RepeatSettings;
 }
 export interface CoverageSection {
   id: string;

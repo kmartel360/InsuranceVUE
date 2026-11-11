@@ -3940,6 +3940,47 @@ class CoverageBuilderRewritePageVersion(db.Model):
     published_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
 
+class CoverageBuilderRewriteForm(VersionedMixin, db.Model):
+    """Isolated draft form: ordered pinned pages, visibility rules and offered specialty pages."""
+    __tablename__ = "coverage_builder_rewrite_forms"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False, default="")
+    definition = db.Column(db.JSON, nullable=False)
+    published_version = db.Column(db.Integer, nullable=False, default=0)
+    created_by = db.Column(db.String(256), nullable=False)
+    updated_by = db.Column(db.String(256), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(
+        db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+
+
+class CoverageBuilderRewriteFormVersion(db.Model):
+    """Immutable published form snapshot; pins page versions, never copies them."""
+    __tablename__ = "coverage_builder_rewrite_form_versions"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "form_id", "number", name="uq_coverage_builder_rewrite_form_versions_form_number"
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    form_id = db.Column(
+        db.Integer,
+        db.ForeignKey("coverage_builder_rewrite_forms.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    number = db.Column(db.Integer, nullable=False)
+    name = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False, default="")
+    definition = db.Column(db.JSON, nullable=False)
+    published_by = db.Column(db.String(256), nullable=False)
+    published_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
 class PolicyRewriteDocumentTemplate(db.Model):
     """A rewrite-only DOCX or fillable-PDF generation template."""
     __tablename__ = "policy_rewrite_document_templates"

@@ -25,6 +25,18 @@ export default [
     meta: { title: "Coverage Builder Rewrite Pages", requiresAdmin: true },
   },
   {
+    path: "admin/coverage-builder-rewrite/forms",
+    name: "coverage-builder-rewrite-forms",
+    component: () => import("./pages/CoverageRewriteFormLibraryPage.vue"),
+    meta: { title: "Coverage Builder Rewrite Forms", requiresAdmin: true },
+  },
+  {
+    path: "admin/coverage-builder-rewrite/forms/:id",
+    name: "coverage-builder-rewrite-form-editor",
+    component: () => import("./pages/CoverageRewriteFormEditorPage.vue"),
+    meta: { title: "Coverage Builder Rewrite Forms", requiresAdmin: true },
+  },
+  {
     path: "admin/coverage-builder-rewrite/:id",
     name: "coverage-builder-rewrite-editor",
     component: () => import("./pages/CoverageRewriteEditorPage.vue"),

@@ -32,7 +32,7 @@ def _fingerprint(name, description, kind, definition):
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
-def _published_component_versions(pins):
+def published_component_versions(pins):
     """Map (component_id, number) to the published component version row for each pin."""
     if not pins:
         return {}
@@ -45,7 +45,7 @@ def _published_component_versions(pins):
 
 def validate_pins(definition):
     placements = definition["components"]
-    found = _published_component_versions(
+    found = published_component_versions(
         {(placement["component_id"], placement["version"]) for placement in placements}
     )
     errors = {
@@ -135,7 +135,7 @@ def has_unpublished_changes(page):
 def resolve_components(definition):
     """Return each placement's pinned component version and whether a newer one exists."""
     placements = definition.get("components", [])
-    versions = _published_component_versions(
+    versions = published_component_versions(
         {(placement["component_id"], placement["version"]) for placement in placements}
     )
     component = models.CoverageBuilderRewriteComponent

@@ -44,6 +44,8 @@ it("normalizes drafts saved before group tones and coverage tables existed", asy
     id: "g",
     title: "",
     column: 1,
+    span: false,
+    field_columns: 1,
     tone: "neutral",
     kind: "fields",
     fields: [],

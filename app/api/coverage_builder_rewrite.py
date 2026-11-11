@@ -17,7 +17,12 @@ from app.api.coverage_builder_rewrite_page_schemas import (
     RewritePageDraftSchema,
     RewritePageSaveSchema,
 )
+from app.api.coverage_builder_rewrite_form_schemas import (
+    RewriteFormDraftSchema,
+    RewriteFormSaveSchema,
+)
 from app.services import coverage_builder_rewrite as service
+from app.services import coverage_builder_rewrite_forms as forms_service
 from app.services import coverage_builder_rewrite_pages as pages_service
 from app.services import coverage_builder_rewrite_source as source_service
 from app.utils.audit import get_operator
@@ -37,6 +42,13 @@ pages_bp = Blueprint(
     url_prefix="/coverage-builder-rewrite/pages",
 )
 register_error_handlers(pages_bp)
+# Forms order pinned page versions and list the specialty pages they offer.
+forms_bp = Blueprint(
+    "coverage_builder_rewrite_forms",
+    __name__,
+    url_prefix="/coverage-builder-rewrite/forms",
+)
+register_error_handlers(forms_bp)
 # Locked-field values for the designer's test account; read-only.
 source_bp = Blueprint(
     "coverage_builder_rewrite_source",
@@ -50,6 +62,8 @@ _save_schema = RewriteSaveSchema()
 _publish_schema = RewritePublishSchema()
 _page_create_schema = RewritePageDraftSchema()
 _page_save_schema = RewritePageSaveSchema()
+_form_create_schema = RewriteFormDraftSchema()
+_form_save_schema = RewriteFormSaveSchema()
 
 
 def _failure(message, status, *, label="Coverage Builder Rewrite request failed", details=None):
@@ -208,31 +222,53 @@ def list_pages():
     return jsonify({"success": True, "data": pages_service.list_pages()})
 
 
-def _page_write(action, outcome, page_id, operation, *, status=200):
-    """Run a page write and translate its failures into this module's JSON errors."""
+def _library_write(subject, serialize, action, outcome, subject_id, operation, *, status=200):
+    """Run a page or form write and translate its failures into this module's JSON errors."""
     try:
-        page = operation()
-        return jsonify({"success": True, "data": pages_service.serialize_page(page)}), status
+        record = operation()
+        return jsonify({"success": True, "data": serialize(record)}), status
     except ValidationError as validation_error:
-        return _validation_failure(validation_error, "page")
-    except pages_service.CoverageBuilderRewriteError as service_error:
+        return _validation_failure(validation_error, subject)
+    except service.CoverageBuilderRewriteError as service_error:
         return _service_failure(service_error)
     except StaleDataError:
         db.session.rollback()
-        logger.info("Coverage Builder Rewrite page changed during %s (page_id=%s)", action, page_id)
+        logger.info(
+            "Coverage Builder Rewrite %s changed during %s (%s_id=%s)",
+            subject,
+            action,
+            subject,
+            subject_id,
+        )
         return _failure(
-            "This page changed in another session. Reload the saved draft before continuing.",
+            f"This {subject} changed in another session. Reload the saved draft before continuing.",
             409,
             label="Version conflict",
         )
     except IntegrityError:
         db.session.rollback()
-        logger.exception("Coverage Builder Rewrite page %s conflicted (page_id=%s)", action, page_id)
-        return _failure(f"The page could not be {outcome}.", 409)
+        logger.exception(
+            "Coverage Builder Rewrite %s %s conflicted (%s_id=%s)", subject, action, subject, subject_id
+        )
+        return _failure(f"The {subject} could not be {outcome}.", 409)
     except SQLAlchemyError:
         db.session.rollback()
-        logger.exception("Coverage Builder Rewrite page %s failed (page_id=%s)", action, page_id)
-        return _failure(f"The page could not be {outcome}.", 500)
+        logger.exception(
+            "Coverage Builder Rewrite %s %s failed (%s_id=%s)", subject, action, subject, subject_id
+        )
+        return _failure(f"The {subject} could not be {outcome}.", 500)
+
+
+def _page_write(action, outcome, page_id, operation, *, status=200):
+    return _library_write(
+        "page", pages_service.serialize_page, action, outcome, page_id, operation, status=status
+    )
+
+
+def _form_write(action, outcome, form_id, operation, *, status=200):
+    return _library_write(
+        "form", forms_service.serialize_form, action, outcome, form_id, operation, status=status
+    )
 
 
 @pages_bp.route("", methods=["POST"])
@@ -300,6 +336,82 @@ def get_published_page_version(page_id, number):
     if version is None:
         return _failure("Published page version not found.", 404, label="Not found")
     return jsonify({"success": True, "data": pages_service.serialize_snapshot(version)})
+
+
+@forms_bp.route("", methods=["GET"])
+@forms_bp.route("/", methods=["GET"])
+def list_forms():
+    error = _admin_error()
+    if error:
+        return error
+    return jsonify({"success": True, "data": forms_service.list_forms()})
+
+
+@forms_bp.route("", methods=["POST"])
+@forms_bp.route("/", methods=["POST"])
+def create_form():
+    error = _admin_error()
+    if error:
+        return error
+    return _form_write(
+        "creation",
+        "created",
+        None,
+        lambda: forms_service.create_form(_form_create_schema.load(request.get_json()), get_operator()),
+        status=201,
+    )
+
+
+@forms_bp.route("/<int:form_id>", methods=["GET"])
+def get_form(form_id):
+    error = _admin_error()
+    if error:
+        return error
+    form = forms_service.get_form(form_id)
+    if form is None:
+        return _failure("Form not found.", 404, label="Not found")
+    return jsonify({"success": True, "data": forms_service.serialize_form(form)})
+
+
+@forms_bp.route("/<int:form_id>", methods=["PUT"])
+def save_form(form_id):
+    error = _admin_error()
+    if error:
+        return error
+    return _form_write(
+        "save",
+        "saved",
+        form_id,
+        lambda: forms_service.save_form(
+            form_id, _form_save_schema.load(request.get_json()), get_operator()
+        ),
+    )
+
+
+@forms_bp.route("/<int:form_id>/publish", methods=["POST"])
+def publish_form(form_id):
+    error = _admin_error()
+    if error:
+        return error
+    return _form_write(
+        "publish",
+        "published",
+        form_id,
+        lambda: forms_service.publish_form(
+            form_id, _publish_schema.load(request.get_json())["version"], get_operator()
+        ),
+    )
+
+
+@forms_bp.route("/<int:form_id>/versions/<int:number>", methods=["GET"])
+def get_published_form_version(form_id, number):
+    error = _admin_error()
+    if error:
+        return error
+    version = forms_service.get_published_version(form_id, number)
+    if version is None:
+        return _failure("Published form version not found.", 404, label="Not found")
+    return jsonify({"success": True, "data": forms_service.serialize_snapshot(version)})
 
 
 @source_bp.route("/<customer_code>", methods=["GET"])

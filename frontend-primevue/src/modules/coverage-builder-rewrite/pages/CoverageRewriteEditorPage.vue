@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, onActivated, onDeactivated, ref } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, onActivated, onDeactivated, ref } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
@@ -12,6 +12,7 @@ import Message from "primevue/message";
 import Tag from "primevue/tag";
 import Skeleton from "primevue/skeleton";
 import AutoComplete from "primevue/autocomplete";
+import InputNumber from "primevue/inputnumber";
 import { accountsApi, type AccountSearchResult } from "@/services/accountsApi";
 import CoverageRewriteRenderer from "../components/CoverageRewriteRenderer.vue";
 import CoverageRewritePreview from "../components/CoverageRewritePreview.vue";
@@ -28,6 +29,8 @@ import {
   type CoverageTable,
   type GroupKind,
   type PublishedComponent,
+  type RepeatSettings,
+  type RowInput,
   type RewriteComponent,
   type SourceContext,
   type SourceEntity,
@@ -36,11 +39,14 @@ import {
   type VisibilityRule,
 } from "../services/coverageBuilderApi";
 import {
+  MAX_LINE_FIELDS,
+  MAX_REPEAT_ITEMS,
+  MAX_ROW_INPUTS,
   MAX_TABLE_COLUMNS,
   MAX_TABLE_ROWS,
-  addressKey,
-  addressParts,
+  MAX_TITLE_FIELDS,
   addressTypes,
+  allowedControllers,
   blankDraft,
   cellKey,
   columnTypes,
@@ -50,22 +56,33 @@ import {
   identityIds,
   isChoiceType,
   isLockableType,
+  isOptionType,
+  labelDisplays,
+  lineFieldTypes,
   isLocked,
   memberDefaults,
   move,
   newColumn,
   newField,
   newGroup,
+  newRepeat,
   newRow,
+  newRowInput,
   newSection,
   newTable,
   provinces,
   radioLayouts,
+  repeatLayouts,
+  rowInputTypes,
   rowsOf,
+  ruleFits,
+  scopeMessages,
+  scopeProblem,
   sourceAttribute,
   sourceAttributes,
   sourceCaption,
   sourceEntities,
+  titleFieldTypes,
   withoutMemberChoices,
 } from "../services/definition";
 
@@ -131,7 +148,44 @@ const groupSection = computed(() =>
     section.groups.some((group) => group.id === selectedId.value),
   ),
 );
-const ruleFields = computed(() => fields.value.filter((field) => field.id !== selectedId.value));
+const ruleFields = computed(() => allowedControllers(draft.value.definition, selectedId.value));
+/** Repeat settings of the selected field's group, when it is a repeating group. */
+const fieldRepeat = computed(() =>
+  fieldGroup.value?.kind === "repeat" ? fieldGroup.value.repeat : undefined,
+);
+const groupKinds: { label: string; value: GroupKind }[] = [
+  { label: "Fields", value: "fields" },
+  { label: "Repeating items", value: "repeat" },
+  { label: "Coverage table", value: "table" },
+];
+const kindChoices = computed(() =>
+  groupKinds.map((kind) => ({
+    ...kind,
+    disabled: !!selectedGroup.value && !canBecome(selectedGroup.value, kind.value),
+  })),
+);
+const placements = [
+  { label: "Column 1", value: "1" },
+  { label: "Column 2", value: "2" },
+  { label: "Both columns", value: "span" },
+];
+const fieldColumnChoices = [
+  { label: "Column 1", value: 1 },
+  { label: "Column 2", value: 2 },
+];
+const includedPositions = [
+  { label: "Before the coverage name", value: "left" },
+  { label: "After the last column", value: "right" },
+];
+const titleChoices = computed(() =>
+  selectedGroup.value?.kind === "repeat"
+    ? selectedGroup.value.fields.filter((field) => titleFieldTypes.has(field.type))
+    : [],
+);
+const publishedScopeMove =
+  "Published fields can't move into or out of a repeating group, because their saved answers live there. Add a new field instead.";
+const ruleBreaks =
+  "Another field or row has a visibility rule that reads this field and wouldn't fit the new type. Change that rule first.";
 const pickerFields = computed(() =>
   fields.value
     .filter((field) => field.type === "member")
@@ -169,7 +223,7 @@ const allGroups = computed(() =>
     section.groups
       .filter((group) => group.kind !== "table")
       .map((group) => ({
-        label: `${section.title || `Section ${index + 1}`} / ${group.title || "Group"}`,
+        label: `${section.title || `Section ${index + 1}`} / ${group.title || "Group"}${group.kind === "repeat" ? " (repeating)" : ""}`,
         value: group.id,
       })),
   ),
@@ -278,11 +332,106 @@ function addRow(table: CoverageTable) {
   selectedId.value = row.id;
 }
 const groupEmpty = (group: CoverageGroup) => !group.fields.length && !group.table?.rows.length;
+/** Fields and repeating groups convert into each other while none of their fields is published; tables only when empty. */
+function canBecome(group: CoverageGroup, kind: GroupKind) {
+  if (group.kind === kind || groupEmpty(group)) return true;
+  if (kind === "table" || group.kind === "table") return false;
+  return !group.fields.some((field) => publishedIds.value.has(field.id));
+}
 function changeKind(group: CoverageGroup, kind: GroupKind) {
-  if (group.kind === kind || !groupEmpty(group)) return;
+  if (group.kind === kind || !canBecome(group, kind)) return;
+  const previous = { kind: group.kind, table: group.table, repeat: group.repeat };
   group.kind = kind;
+  delete group.table;
+  delete group.repeat;
   if (kind === "table") group.table = newTable();
-  else delete group.table;
+  if (kind === "repeat") group.repeat = newRepeat();
+  const problem = scopeProblem(draft.value.definition);
+  if (problem) {
+    group.kind = previous.kind;
+    delete group.repeat;
+    delete group.table;
+    if (previous.table) group.table = previous.table;
+    if (previous.repeat) group.repeat = previous.repeat;
+    error.value = scopeMessages[problem];
+    return;
+  }
+  if (kind === "table" || previous.repeat?.layout === "line") changeFieldColumns(group, 1);
+}
+const placementOf = (group: CoverageGroup) => (group.span ? "span" : String(group.column));
+function setPlacement(group: CoverageGroup, placement: string) {
+  group.span = placement === "span";
+  group.column = placement === "2" ? 2 : 1;
+}
+function changeFieldColumns(group: CoverageGroup, columns: 1 | 2) {
+  group.field_columns = columns;
+  if (columns === 1)
+    group.fields.forEach((field) => {
+      field.column = 1;
+    });
+}
+function changeRepeatLayout(group: CoverageGroup, layout: RepeatSettings["layout"]) {
+  if (!group.repeat) return;
+  group.repeat.layout = layout;
+  if (layout === "line") changeFieldColumns(group, 1);
+}
+/** Keeps min ≤ max by moving the other bound, rather than rejecting the edit. */
+function setItemBounds(
+  repeat: RepeatSettings,
+  bound: "min_items" | "max_items",
+  value: number | null,
+) {
+  if (bound === "min_items") {
+    repeat.min_items = Math.min(Math.max(value ?? 0, 0), MAX_REPEAT_ITEMS);
+    repeat.max_items = Math.max(repeat.max_items, repeat.min_items, 1);
+  } else {
+    repeat.max_items = Math.min(Math.max(value ?? 1, 1), MAX_REPEAT_ITEMS);
+    repeat.min_items = Math.min(repeat.min_items, repeat.max_items);
+  }
+}
+function setTitleField(group: CoverageGroup, fieldId: string, on: boolean) {
+  if (!group.repeat) return;
+  const chosen = new Set(group.repeat.title_field_ids);
+  if (on) chosen.add(fieldId);
+  else chosen.delete(fieldId);
+  // Stored in field order, so the title reads the way the item's fields do.
+  group.repeat.title_field_ids = group.fields
+    .map((field) => field.id)
+    .filter((id) => chosen.has(id));
+}
+function dropTitleField(group: CoverageGroup | undefined, fieldId: string) {
+  if (group?.repeat)
+    group.repeat.title_field_ids = group.repeat.title_field_ids.filter((id) => id !== fieldId);
+}
+/** Publishing rejects line layouts that can't fit their fields; the inspector says so earlier. */
+function lineProblem(group: CoverageGroup) {
+  if (group.kind !== "repeat" || group.repeat?.layout !== "line") return "";
+  if (group.fields.length > MAX_LINE_FIELDS)
+    return `One line per item fits at most ${MAX_LINE_FIELDS} fields. Move some out or use stacked blocks before publishing.`;
+  if (group.fields.some((field) => !lineFieldTypes.has(field.type)))
+    return "One line per item fits text, number, currency, date, select, checkbox and member picker fields. Change the others or use stacked blocks before publishing.";
+  return "";
+}
+async function addRowInput(row: TableRow) {
+  if (row.inputs.length >= MAX_ROW_INPUTS) return;
+  const input = newRowInput();
+  row.inputs.push(input);
+  await nextTick();
+  document.getElementById(`row-input-label-${input.id}`)?.focus();
+}
+function forgetAnswer(id: string) {
+  const next = { ...answers.value };
+  delete next[id];
+  answers.value = next;
+}
+function removeRowInput(row: TableRow, input: RowInput) {
+  row.inputs.splice(row.inputs.indexOf(input), 1);
+  forgetAnswer(input.id);
+}
+function changeRowInputType(input: RowInput, type: RowInput["type"]) {
+  input.type = type;
+  if (type !== "number") input.unit = "";
+  forgetAnswer(input.id);
 }
 function changeColumnType(table: CoverageTable, column: TableColumn, type: TableColumn["type"]) {
   column.type = type;
@@ -332,6 +481,7 @@ function changeColumns(section: CoverageSection, columns: 1 | 2) {
   if (columns === 1)
     section.groups.forEach((group) => {
       group.column = 1;
+      group.span = false;
     });
 }
 function changeType(field: CoverageField, type: CoverageField["type"]) {
@@ -344,17 +494,35 @@ function changeType(field: CoverageField, type: CoverageField["type"]) {
     error.value = pickerInUse;
     return;
   }
+  const reshaped = { ...field, type };
+  if (
+    [...fields.value, ...rowsOf(draft.value.definition)].some(
+      (item) => item.show_when?.field_id === field.id && !ruleFits(item.show_when, reshaped),
+    )
+  ) {
+    error.value = ruleBreaks;
+    return;
+  }
   const sameValues = isChoiceType(previous) && isChoiceType(type);
+  const keepOptions = isOptionType(previous) && isOptionType(type);
   field.type = type;
   if (field.source && sourceAttribute(field.source)?.type !== type) field.source = null;
+  if (type !== "number") field.unit = "";
+  if (type === "spacer") {
+    // Blank rows hold no answer, so they carry no key, label, requirement or data source.
+    field.key = "";
+    field.label = "";
+    field.required = false;
+    field.source = null;
+  }
+  if (!titleFieldTypes.has(type)) dropTitleField(fieldGroup.value, field.id);
   if (sameValues) return;
-  field.options = [];
+  if (!keepOptions) field.options = [];
   // Untouched answers let defaults (primary insured, default province) apply to the new type.
-  const next = { ...answers.value };
-  delete next[field.id];
-  if (previous === "address")
-    for (const part of addressParts) delete next[addressKey(field.id, part)];
-  answers.value = next;
+  // IDs hold no colons, so this matches the field's own, address-part and repeating-item keys.
+  answers.value = Object.fromEntries(
+    Object.entries(answers.value).filter(([key]) => !key.split(":").includes(field.id)),
+  );
 }
 /** Picks the member picker a new member source reads: one in the same group, else the first. */
 function defaultPicker() {
@@ -424,16 +592,35 @@ function moveField(groupId: string) {
     .flatMap((section) => section.groups)
     .find((item) => item.id === groupId);
   const field = selectedField.value;
-  if (!group || !field || !fieldGroup.value || group === fieldGroup.value) return;
-  fieldGroup.value.fields.splice(fieldGroup.value.fields.indexOf(field), 1);
+  const from = fieldGroup.value;
+  if (!group || !field || !from || group === from) return;
+  const scope = (item: CoverageGroup) => (item.kind === "repeat" ? item.id : "");
+  if (publishedIds.value.has(field.id) && scope(group) !== scope(from)) {
+    error.value = publishedScopeMove;
+    return;
+  }
+  const index = from.fields.indexOf(field);
+  from.fields.splice(index, 1);
   group.fields.push(field);
+  const problem = scopeProblem(draft.value.definition);
+  if (problem) {
+    group.fields.pop();
+    from.fields.splice(index, 0, field);
+    error.value = scopeMessages[problem];
+    return;
+  }
+  dropTitleField(from, field.id);
+  if (field.column > group.field_columns) field.column = 1;
 }
 function moveGroup(sectionId: string) {
   const section = draft.value.definition.sections.find((item) => item.id === sectionId);
   const group = selectedGroup.value;
   if (!section || !group || !groupSection.value || section === groupSection.value) return;
   groupSection.value.groups.splice(groupSection.value.groups.indexOf(group), 1);
-  if (section.columns === 1) group.column = 1;
+  if (section.columns === 1) {
+    group.column = 1;
+    group.span = false;
+  }
   section.groups.push(group);
 }
 function reload() {
@@ -491,8 +678,10 @@ function removeSelected() {
     acceptLabel: "Remove",
     rejectLabel: "Cancel",
     accept: () => {
-      if (field && fieldGroup.value)
+      if (field && fieldGroup.value) {
         fieldGroup.value.fields.splice(fieldGroup.value.fields.indexOf(field), 1);
+        dropTitleField(fieldGroup.value, field.id);
+      }
       if (group && groupSection.value)
         groupSection.value.groups.splice(groupSection.value.groups.indexOf(group), 1);
       if (section)
@@ -671,11 +860,19 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                   @click="selectedId = group.id"
                 >
                   {{ group.title || "Untitled group" }}
-                  <span class="text-xs text-surface-500">· {{ group.column }}</span>
+                  <span v-if="section.columns === 2" class="text-xs text-surface-500"
+                    >· {{ group.span ? "both" : group.column }}</span
+                  >
                   <template v-if="group.kind === 'table'"
                     ><i class="pi pi-table text-xs text-surface-400 ml-1" aria-hidden="true" /><span
                       class="sr-only"
                       >, coverage table</span
+                    ></template
+                  >
+                  <template v-else-if="group.kind === 'repeat'"
+                    ><i class="pi pi-clone text-xs text-surface-400 ml-1" aria-hidden="true" /><span
+                      class="sr-only"
+                      >, repeating group</span
                     ></template
                   >
                 </button>
@@ -728,13 +925,16 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                     :class="{ 'outline-item--selected': selectedId === field.id }"
                     @click="selectedId = field.id"
                   >
-                    {{ field.label || "Untitled field" }}
+                    {{ field.type === "spacer" ? "Blank row" : field.label || "Untitled field" }}
                   </button>
                   <Button
                     label="Field"
                     icon="pi pi-plus"
                     text
                     size="small"
+                    :disabled="
+                      group.repeat?.layout === 'line' && group.fields.length >= MAX_LINE_FIELDS
+                    "
                     @click="addField(group)"
                   />
                 </template>
@@ -753,6 +953,13 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                   text
                   size="small"
                   @click="addGroup(section, 'table')"
+                />
+                <Button
+                  label="Repeating"
+                  icon="pi pi-clone"
+                  text
+                  size="small"
+                  @click="addGroup(section, 'repeat')"
                 />
               </div>
             </div>
@@ -921,13 +1128,21 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               />
               <label for="group-title" class="builder-label">Group title</label
               ><InputText id="group-title" v-model="selectedGroup.title" class="w-full" />
-              <label for="group-column" class="builder-label mt-3">Column</label
-              ><Select
-                input-id="group-column"
-                v-model="selectedGroup.column"
-                :options="groupSection.columns === 2 ? [1, 2] : [1]"
-                class="w-full"
-              />
+              <template v-if="groupSection.columns === 2">
+                <label for="group-placement" class="builder-label mt-3">Position</label
+                ><Select
+                  input-id="group-placement"
+                  :model-value="placementOf(selectedGroup)"
+                  :options="placements"
+                  option-label="label"
+                  option-value="value"
+                  class="w-full"
+                  @update:model-value="setPlacement(selectedGroup, $event)"
+                />
+                <p v-if="selectedGroup.span" class="text-sm text-surface-500 m-0 mt-1">
+                  Runs across both columns. Groups before and after it stay in their columns.
+                </p>
+              </template>
               <label for="group-tone" class="builder-label mt-3">Color</label
               ><Select
                 input-id="group-tone"
@@ -960,20 +1175,148 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               ><Select
                 input-id="group-kind"
                 :model-value="selectedGroup.kind"
-                :options="[
-                  { label: 'Fields', value: 'fields' },
-                  { label: 'Coverage table', value: 'table' },
-                ]"
+                :options="kindChoices"
                 option-label="label"
                 option-value="value"
+                option-disabled="disabled"
                 class="w-full"
-                :disabled="!groupEmpty(selectedGroup)"
                 @update:model-value="changeKind(selectedGroup, $event)"
               />
-              <p v-if="!groupEmpty(selectedGroup)" class="text-sm text-surface-500">
-                Remove its {{ selectedGroup.kind === "table" ? "rows" : "fields" }} to change what
-                this group contains.
+              <p v-if="!groupEmpty(selectedGroup)" class="text-sm text-surface-500 m-0 mt-1">
+                <template v-if="selectedGroup.kind === 'table'"
+                  >Remove its rows to change what this group contains.</template
+                >
+                <template
+                  v-else-if="
+                    !canBecome(selectedGroup, selectedGroup.kind === 'repeat' ? 'fields' : 'repeat')
+                  "
+                  >Its fields are published, so it stays
+                  {{ selectedGroup.kind === "repeat" ? "repeating" : "a fields group" }}. Remove its
+                  fields to make it a coverage table.</template
+                >
+                <template v-else>Remove its fields to make it a coverage table.</template>
               </p>
+              <template
+                v-if="selectedGroup.kind !== 'table' && selectedGroup.repeat?.layout !== 'line'"
+              >
+                <label for="group-field-columns" class="builder-label mt-3">Field columns</label
+                ><Select
+                  input-id="group-field-columns"
+                  :model-value="selectedGroup.field_columns"
+                  :options="[1, 2]"
+                  class="w-full"
+                  @update:model-value="changeFieldColumns(selectedGroup, $event)"
+                />
+                <p
+                  v-if="selectedGroup.field_columns === 2"
+                  class="text-sm text-surface-500 m-0 mt-1"
+                >
+                  Choose each field's column in its properties. Narrow screens stack column 1 first.
+                </p>
+              </template>
+              <template v-if="selectedGroup.kind === 'repeat' && selectedGroup.repeat">
+                <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-2">Repeating items</h4>
+                <label for="repeat-item-label" class="builder-label">Item name</label
+                ><InputText
+                  id="repeat-item-label"
+                  v-model="selectedGroup.repeat.item_label"
+                  class="w-full"
+                  maxlength="100"
+                  placeholder="Vehicle"
+                />
+                <label for="repeat-key" class="builder-label mt-3">Data key</label
+                ><InputText
+                  id="repeat-key"
+                  v-model="selectedGroup.repeat.key"
+                  :disabled="publishedIds.has(selectedGroup.id)"
+                  class="w-full"
+                  maxlength="100"
+                  placeholder="vehicles"
+                />
+                <p class="text-sm text-surface-500 m-0 mt-1">
+                  {{
+                    publishedIds.has(selectedGroup.id)
+                      ? "Published data key is locked."
+                      : "Saves the items as a list under this key."
+                  }}
+                </p>
+                <div class="grid grid-cols-2 gap-2 mt-3">
+                  <div>
+                    <label for="repeat-min" class="builder-label">At least</label
+                    ><InputNumber
+                      input-id="repeat-min"
+                      :model-value="selectedGroup.repeat.min_items"
+                      :min="0"
+                      :max="MAX_REPEAT_ITEMS"
+                      show-buttons
+                      size="small"
+                      fluid
+                      @update:model-value="setItemBounds(selectedGroup.repeat, 'min_items', $event)"
+                    />
+                  </div>
+                  <div>
+                    <label for="repeat-max" class="builder-label">At most</label
+                    ><InputNumber
+                      input-id="repeat-max"
+                      :model-value="selectedGroup.repeat.max_items"
+                      :min="1"
+                      :max="MAX_REPEAT_ITEMS"
+                      show-buttons
+                      size="small"
+                      fluid
+                      @update:model-value="setItemBounds(selectedGroup.repeat, 'max_items', $event)"
+                    />
+                  </div>
+                </div>
+                <label for="repeat-layout" class="builder-label mt-3">Layout</label
+                ><Select
+                  input-id="repeat-layout"
+                  :model-value="selectedGroup.repeat.layout"
+                  :options="repeatLayouts"
+                  option-label="label"
+                  option-value="value"
+                  class="w-full"
+                  @update:model-value="changeRepeatLayout(selectedGroup, $event)"
+                />
+                <Message
+                  v-if="lineProblem(selectedGroup)"
+                  severity="warn"
+                  size="small"
+                  :closable="false"
+                  class="mt-2"
+                  >{{ lineProblem(selectedGroup) }}</Message
+                >
+                <fieldset class="title-fields">
+                  <legend class="builder-label mt-3">Item title</legend>
+                  <p class="text-sm text-surface-500 m-0 mb-2">
+                    Add up to {{ MAX_TITLE_FIELDS }} answers after the item number, e.g. “{{
+                      selectedGroup.repeat.item_label.trim() || "Item"
+                    }}
+                    1 · 2019 Honda Civic”.
+                  </p>
+                  <p v-if="!titleChoices.length" class="text-sm text-surface-500 m-0">
+                    Add a text, number, currency, date, select or radio field first.
+                  </p>
+                  <div
+                    v-for="field in titleChoices"
+                    :key="field.id"
+                    class="flex items-center gap-2 mt-1"
+                  >
+                    <Checkbox
+                      :model-value="selectedGroup.repeat.title_field_ids.includes(field.id)"
+                      :input-id="`repeat-title-${field.id}`"
+                      binary
+                      :disabled="
+                        !selectedGroup.repeat.title_field_ids.includes(field.id) &&
+                        selectedGroup.repeat.title_field_ids.length >= MAX_TITLE_FIELDS
+                      "
+                      @update:model-value="setTitleField(selectedGroup, field.id, $event)"
+                    /><label :for="`repeat-title-${field.id}`" class="text-sm text-surface-700">{{
+                      field.label || field.key || "Untitled field"
+                    }}</label>
+                  </div>
+                </fieldset>
+              </template>
               <template v-if="selectedGroup.kind === 'table' && selectedGroup.table">
                 <label for="table-row-header" class="builder-label mt-3">Row heading</label
                 ><InputText
@@ -1000,6 +1343,16 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                     class="w-full"
                     maxlength="100"
                   />
+                  <label for="table-included-side" class="builder-label mt-3"
+                    >Checkbox position</label
+                  ><Select
+                    input-id="table-included-side"
+                    v-model="selectedGroup.table.included_position"
+                    :options="includedPositions"
+                    option-label="label"
+                    option-value="value"
+                    class="w-full"
+                  />
                 </template>
               </template>
               <div class="flex gap-2 mt-3">
@@ -1024,17 +1377,23 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               </div>
             </template>
             <template v-else-if="selectedField && fieldGroup">
-              <label for="field-label" class="builder-label">Label</label
-              ><InputText id="field-label" v-model="selectedField.label" class="w-full" />
-              <label for="field-key" class="builder-label mt-3">Data key</label
-              ><InputText
-                id="field-key"
-                v-model="selectedField.key"
-                :disabled="publishedIds.has(selectedField.id)"
-                class="w-full"
-                placeholder="building_value"
-              />
-              <label for="field-type" class="builder-label mt-3">Type</label
+              <template v-if="selectedField.type !== 'spacer'">
+                <label for="field-label" class="builder-label">Label</label
+                ><InputText id="field-label" v-model="selectedField.label" class="w-full" />
+                <label for="field-key" class="builder-label mt-3">Data key</label
+                ><InputText
+                  id="field-key"
+                  v-model="selectedField.key"
+                  :disabled="publishedIds.has(selectedField.id)"
+                  class="w-full"
+                  placeholder="building_value"
+                />
+              </template>
+              <label
+                for="field-type"
+                class="builder-label"
+                :class="{ 'mt-3': selectedField.type !== 'spacer' }"
+                >Type</label
               ><Select
                 input-id="field-type"
                 :model-value="selectedField.type"
@@ -1052,13 +1411,63 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                 Published data key is locked. Select and Radio buttons store the same values, so
                 this field can switch between them.
               </p>
-              <div class="flex items-center gap-2 mt-3">
+              <p v-if="selectedField.type === 'spacer'" class="text-sm text-surface-500 m-0 mt-1">
+                Leaves an empty line the height of one field, e.g. to line fields up across columns.
+              </p>
+              <Message
+                v-if="fieldRepeat?.layout === 'line' && !lineFieldTypes.has(selectedField.type)"
+                severity="warn"
+                size="small"
+                :closable="false"
+                class="mt-2"
+                >This type doesn't fit one line per item. Change it, or the group's layout, before
+                publishing.</Message
+              >
+              <div v-if="selectedField.type !== 'spacer'" class="flex items-center gap-2 mt-3">
                 <Checkbox v-model="selectedField.required" input-id="field-required" binary /><label
                   for="field-required"
                   class="text-sm text-surface-700"
                   >Required</label
                 >
               </div>
+              <template v-if="selectedField.type !== 'spacer' && fieldRepeat?.layout !== 'line'">
+                <label for="field-label-display" class="builder-label mt-3">Label display</label
+                ><Select
+                  input-id="field-label-display"
+                  v-model="selectedField.label_display"
+                  :options="labelDisplays"
+                  option-label="label"
+                  option-value="value"
+                  class="w-full"
+                />
+                <p
+                  v-if="selectedField.label_display !== 'visible'"
+                  class="text-sm text-surface-500 m-0 mt-1"
+                >
+                  Screen readers still announce the label.
+                </p>
+              </template>
+              <template v-if="fieldGroup.field_columns === 2">
+                <label for="field-column" class="builder-label mt-3">Column</label
+                ><Select
+                  input-id="field-column"
+                  v-model="selectedField.column"
+                  :options="fieldColumnChoices"
+                  option-label="label"
+                  option-value="value"
+                  class="w-full"
+                />
+              </template>
+              <template v-if="selectedField.type === 'number'">
+                <label for="field-unit" class="builder-label mt-3">Unit</label
+                ><InputText
+                  id="field-unit"
+                  v-model="selectedField.unit"
+                  class="w-full"
+                  maxlength="20"
+                  placeholder="sq ft"
+                />
+              </template>
               <template v-if="selectedField.type === 'checkbox'">
                 <label for="field-label-side" class="builder-label mt-3">Label position</label
                 ><Select
@@ -1068,7 +1477,9 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                   class="w-full"
                 />
               </template>
-              <template v-if="selectedField.type === 'radio'">
+              <template
+                v-if="selectedField.type === 'radio' || selectedField.type === 'checkbox_group'"
+              >
                 <label for="field-radio-layout" class="builder-label mt-3">Option layout</label
                 ><Select
                   input-id="field-radio-layout"
@@ -1177,7 +1588,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                   </p>
                 </template>
               </template>
-              <template v-if="isChoiceType(selectedField.type)">
+              <template v-if="isOptionType(selectedField.type)">
                 <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-2">Options</h4>
                 <CoverageRewriteOptionsEditor
                   v-model="selectedField.options"
@@ -1314,12 +1725,115 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                   for="row-required"
                   class="text-sm text-surface-700"
                   >{{
-                    selectedTable.included_column
-                      ? "Require every cell when included"
-                      : "Require every cell"
+                    `Require every ${selectedRow.inputs.length ? "cell and input" : "cell"}${
+                      selectedTable.included_column ? " when included" : ""
+                    }`
                   }}</label
                 >
               </div>
+              <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-1">Extra inputs</h4>
+              <p class="text-sm text-surface-500 m-0 mb-2">
+                Sit beside the coverage name, before the columns, e.g. square footage.
+              </p>
+              <div
+                v-for="(input, index) in selectedRow.inputs"
+                :key="input.id"
+                class="row-cell-settings"
+              >
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label :for="`row-input-label-${input.id}`" class="builder-label">Label</label
+                    ><InputText
+                      :id="`row-input-label-${input.id}`"
+                      v-model="input.label"
+                      size="small"
+                      class="w-full"
+                      maxlength="200"
+                      placeholder="Square footage"
+                    />
+                  </div>
+                  <div>
+                    <label :for="`row-input-key-${input.id}`" class="builder-label">Data key</label
+                    ><InputText
+                      :id="`row-input-key-${input.id}`"
+                      v-model="input.key"
+                      size="small"
+                      class="w-full"
+                      maxlength="100"
+                      placeholder="sq_ft"
+                      :disabled="publishedIds.has(input.id)"
+                    />
+                  </div>
+                  <div>
+                    <label :for="`row-input-type-${input.id}`" class="builder-label">Type</label
+                    ><Select
+                      :input-id="`row-input-type-${input.id}`"
+                      :model-value="input.type"
+                      :options="rowInputTypes"
+                      option-label="label"
+                      option-value="value"
+                      size="small"
+                      class="w-full"
+                      :disabled="publishedIds.has(input.id)"
+                      @update:model-value="changeRowInputType(input, $event)"
+                    />
+                  </div>
+                  <div v-if="input.type === 'number'">
+                    <label :for="`row-input-unit-${input.id}`" class="builder-label">Unit</label
+                    ><InputText
+                      :id="`row-input-unit-${input.id}`"
+                      v-model="input.unit"
+                      size="small"
+                      class="w-full"
+                      maxlength="20"
+                      placeholder="sq ft"
+                    />
+                  </div>
+                </div>
+                <p v-if="publishedIds.has(input.id)" class="text-sm text-surface-500 m-0 mt-1">
+                  Published input key and type are locked.
+                </p>
+                <div class="flex items-center gap-1 mt-2">
+                  <Button
+                    icon="pi pi-arrow-left"
+                    text
+                    rounded
+                    size="small"
+                    severity="secondary"
+                    :aria-label="`Move ${input.label || 'input'} left`"
+                    :disabled="index === 0"
+                    @click="move(selectedRow.inputs, index, -1)"
+                  />
+                  <Button
+                    icon="pi pi-arrow-right"
+                    text
+                    rounded
+                    size="small"
+                    severity="secondary"
+                    :aria-label="`Move ${input.label || 'input'} right`"
+                    :disabled="index === selectedRow.inputs.length - 1"
+                    @click="move(selectedRow.inputs, index, 1)"
+                  />
+                  <Button
+                    label="Remove"
+                    icon="pi pi-trash"
+                    text
+                    size="small"
+                    severity="danger"
+                    class="ml-auto"
+                    :aria-label="`Remove ${input.label || 'input'}`"
+                    @click="removeRowInput(selectedRow, input)"
+                  />
+                </div>
+              </div>
+              <Button
+                :label="`Input (${selectedRow.inputs.length}/${MAX_ROW_INPUTS})`"
+                icon="pi pi-plus"
+                text
+                size="small"
+                :disabled="selectedRow.inputs.length >= MAX_ROW_INPUTS"
+                @click="addRowInput(selectedRow)"
+              />
               <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-2">Cells</h4>
               <p v-if="!selectedTable.columns.length" class="text-sm text-surface-500">
                 This table has no columns.

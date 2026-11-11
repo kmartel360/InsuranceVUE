@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { reactive } from "vue";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Button from "primevue/button";
@@ -182,6 +183,16 @@ it("posts plain answers that the host window can structured-clone", async () => 
   expect(() => structuredClone(lastPosted())).not.toThrow();
 });
 
+it("posts plain answers when a single component's answers hold reactive lists", async () => {
+  wrapper = mount(PreviewPage, { global: { plugins: [PrimeVue] } });
+  await render({});
+  const answers = { features: reactive(["alarm"]), "group:items": reactive(["item-1"]) };
+  wrapper.findComponent(Renderer).vm.$emit("update:modelValue", answers);
+  await flushPromises();
+  expect(() => structuredClone(lastPosted())).not.toThrow();
+  expect(lastPosted().answers).toEqual({ features: ["alarm"], "group:items": ["item-1"] });
+});
+
 it("shares the loaded account with every component", async () => {
   wrapper = mount(PreviewPage, { global: { plugins: [PrimeVue] } });
   await renderBlocks([dwelling, liability], {}, { context });
@@ -238,4 +249,45 @@ it("returns to a single component when the next message carries a definition", a
   expect(renderers()).toHaveLength(1);
   expect(wrapper.findAll('section[aria-labelledby^="preview-block-"]')).toHaveLength(0);
   expect(definitions()).toEqual([single]);
+});
+
+const validating = () => propsOf<{ validate: boolean }>(renderers()[0]!).validate;
+it("starts a fresh test session when the previewed page changes", async () => {
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  wrapper = mount(PreviewPage, { global: { plugins: [PrimeVue] } });
+  await renderBlocks([dwelling], {}, { scope: "page-a" });
+  await button("Check answers").trigger("click");
+  await flushPromises();
+  expect(wrapper.find("pre").exists()).toBe(true);
+  expect(validating()).toBe(true);
+  expect(scroll).toHaveBeenCalledTimes(1);
+
+  await renderBlocks([dwelling], { "block-a": { "field-a": "1" } }, { scope: "page-a" });
+  expect(wrapper.find("pre").exists()).toBe(true);
+  expect(scroll).toHaveBeenCalledTimes(1);
+
+  await renderBlocks([liability], {}, { scope: "page-b" });
+  expect(wrapper.find("pre").exists()).toBe(false);
+  expect(validating()).toBe(false);
+  expect(scroll).toHaveBeenCalledTimes(2);
+  expect(scroll).toHaveBeenLastCalledWith({ top: 0 });
+});
+
+it("keeps the checked output across renders that name no scope", async () => {
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  wrapper = mount(PreviewPage, { global: { plugins: [PrimeVue] } });
+  await renderBlocks([dwelling]);
+  await button("Check answers").trigger("click");
+  await flushPromises();
+  await renderBlocks([dwelling, liability]);
+  expect(wrapper.find("pre").exists()).toBe(true);
+  expect(validating()).toBe(true);
+  expect(scroll).not.toHaveBeenCalled();
+});
+
+it("ignores a scope that is not text", async () => {
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  wrapper = mount(PreviewPage, { global: { plugins: [PrimeVue] } });
+  await renderBlocks([dwelling], {}, { scope: 7 });
+  expect(scroll).not.toHaveBeenCalled();
 });

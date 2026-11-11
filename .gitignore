@@ -105,6 +105,7 @@ tests/*
 !tests/test_database_safety.py
 !tests/test_coverage_builder_rewrite.py
 !tests/test_coverage_builder_rewrite_pages.py
+!tests/test_coverage_builder_rewrite_forms.py
 !tests/test_database_fixtures.py
 !tests/README.md
 !tests/schema_fingerprint.sql

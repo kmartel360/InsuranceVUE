@@ -30,10 +30,23 @@ export function blankPage(): PageDraft {
   };
 }
 
-export const pinKey = (componentId: number, version: number) => `${componentId}@${version}`;
+/** The `id@version` identity of a pinned published component or page version. */
+export const pinKey = (id: number, version: number) => `${id}@${version}`;
 
-/** A snake_case key from a component name, made unique against the keys already taken. */
-export function suggestKey(name: string, taken: Iterable<string>): string {
+export interface KeyStyle {
+  /** Put in front of a name that would otherwise start with a digit. */
+  prefix: string;
+  /** Used when the name has nothing a key can be made from. */
+  fallback: string;
+}
+const componentKeyStyle: KeyStyle = { prefix: "c_", fallback: "component" };
+
+/** A snake_case key from a name, made unique against the keys already taken. */
+export function suggestKey(
+  name: string,
+  taken: Iterable<string>,
+  style: KeyStyle = componentKeyStyle,
+): string {
   const blocked = new Set(taken);
   let base = name
     .normalize("NFKD")
@@ -41,7 +54,7 @@ export function suggestKey(name: string, taken: Iterable<string>): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
-  if (!/^[a-z]/.test(base)) base = base ? `c_${base}` : "component";
+  if (!/^[a-z]/.test(base)) base = base ? `${style.prefix}${base}` : style.fallback;
   base = base.slice(0, MAX_KEY_LENGTH - 6);
   let candidate = base;
   for (let suffix = 2; blocked.has(candidate); suffix++) candidate = `${base}_${suffix}`;
@@ -49,19 +62,24 @@ export function suggestKey(name: string, taken: Iterable<string>): string {
 }
 
 /** Mirrors the API's key rules so mistakes show next to the field before saving. */
-export function placementErrors(definition: PageDefinition): Record<string, string> {
+export function keyErrors(
+  placements: Iterable<{ id: string; key: string }>,
+  repeated: string,
+): Record<string, string> {
   const errors: Record<string, string> = {};
   const seen = new Set<string>();
-  for (const { id, key } of definition.components) {
+  for (const { id, key } of placements) {
     if (!key.trim()) errors[id] = "Enter a key.";
     else if (key.length > MAX_KEY_LENGTH) errors[id] = `Use at most ${MAX_KEY_LENGTH} characters.`;
     else if (!KEY_PATTERN.test(key))
       errors[id] = "Start with a lowercase letter, then use only lowercase letters, numbers or _.";
-    else if (seen.has(key)) errors[id] = "Another component on this page already uses this key.";
+    else if (seen.has(key)) errors[id] = repeated;
     seen.add(key);
   }
   return errors;
 }
+export const placementErrors = (definition: PageDefinition) =>
+  keyErrors(definition.components, "Another component on this page already uses this key.");
 
 export interface PreviewBlock {
   id: string;

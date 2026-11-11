@@ -54,6 +54,11 @@ beforeEach(async () => {
         name: "coverage-builder-rewrite-page-editor",
         component: Blank,
       },
+      {
+        path: "/admin/coverage-builder-rewrite/forms",
+        name: "coverage-builder-rewrite-forms",
+        component: Blank,
+      },
     ],
   });
   await router.push({ name: "coverage-builder-rewrite-pages" });

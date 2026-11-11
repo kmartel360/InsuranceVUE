@@ -25,10 +25,21 @@ FIELD_TYPES = (
     "radio",
     "address",
     "member",
+    "checkbox_group",
+    "spacer",
 )
 # Single-choice field types: they share options, stored values and condition semantics.
 CHOICE_FIELD_TYPES = ("select", "radio")
+# Field types that own options; checkbox groups store a list of the ticked option values.
+OPTION_FIELD_TYPES = (*CHOICE_FIELD_TYPES, "checkbox_group")
+# Repeating items listed one per line render their fields side by side, so only compact types fit.
+LINE_FIELD_TYPES = ("text", "number", "currency", "date", "select", "checkbox", "member")
+# Answers that can label a repeating item, e.g. "Vehicle 1 · 2019 Honda Civic".
+TITLE_FIELD_TYPES = ("text", "number", "currency", "date", "select", "radio")
 RADIO_LAYOUTS = ("horizontal", "vertical")
+LABEL_DISPLAYS = ("visible", "hidden", "hidden_full_width")
+ROW_INPUT_TYPES = ("text", "number", "currency")
+REPEAT_LAYOUTS = ("stacked", "line")
 PROVINCES = ("AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT")
 MEMBER_DEFAULTS = ("primary_insured", "none")
 ADDRESS_TYPES = ("primary", "mailing", "home", "billing")
@@ -54,12 +65,17 @@ SOURCE_ATTRIBUTES = {
 }
 COLUMN_TYPES = ("text", "number", "currency", "select")
 GROUP_TONES = ("neutral", "blue", "green", "amber", "rose", "violet")
-GROUP_KINDS = ("fields", "table")
-OPERATORS = ("equals", "not_equals", "truthy", "falsy")
+GROUP_KINDS = ("fields", "table", "repeat")
+OPERATORS = ("equals", "not_equals", "truthy", "falsy", "contains", "not_contains")
 MAX_FIELDS = 1000
 MAX_OPTIONS = 5000
 MAX_TABLE_COLUMNS = 6
 MAX_TABLE_ROWS = 100
+MAX_ROW_INPUTS = 3
+MAX_REPEAT_ITEMS = 25
+MAX_LINE_FIELDS = 6
+MAX_TITLE_FIELDS = 3
+MAX_UNIT_LENGTH = 20
 _KEY = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
@@ -132,6 +148,12 @@ class RewriteFieldSchema(Schema):
         load_default="primary_insured", validate=validate.OneOf(MEMBER_DEFAULTS)
     )
     source = fields.Nested(RewriteFieldSourceSchema, load_default=None, allow_none=True)
+    # Defaults keep drafts saved before label display, field columns and units loadable.
+    label_display = fields.String(load_default="visible", validate=validate.OneOf(LABEL_DISPLAYS))
+    column = StrictInteger(load_default=1, validate=validate.OneOf((1, 2)))
+    unit = fields.String(
+        load_default="", allow_none=False, validate=validate.Length(max=MAX_UNIT_LENGTH)
+    )
     options = fields.List(fields.Nested(RewriteOptionSchema), required=True, validate=validate.Length(max=50))
     show_when = fields.Nested(RewriteConditionSchema)
 
@@ -155,6 +177,21 @@ class RewriteTableColumnSchema(Schema):
     options = fields.List(fields.Nested(RewriteOptionSchema), required=True, validate=validate.Length(max=50))
 
 
+class RewriteRowInputSchema(Schema):
+    """An extra input owned by one coverage line, e.g. the square footage of an outbuilding."""
+
+    class Meta:
+        unknown = RAISE
+
+    id = fields.String(required=True, validate=validate.Length(equal=36))
+    key = fields.String(required=True, allow_none=False, validate=validate.Length(max=100))
+    label = fields.String(required=True, allow_none=False, validate=validate.Length(max=200))
+    type = fields.String(required=True, validate=validate.OneOf(ROW_INPUT_TYPES))
+    unit = fields.String(
+        load_default="", allow_none=False, validate=validate.Length(max=MAX_UNIT_LENGTH)
+    )
+
+
 class RewriteTableRowSchema(Schema):
     class Meta:
         unknown = RAISE
@@ -173,6 +210,12 @@ class RewriteTableRowSchema(Schema):
         required=True,
         validate=validate.Length(max=MAX_TABLE_COLUMNS),
     )
+    # Defaults keep drafts saved before row inputs loadable.
+    inputs = fields.List(
+        fields.Nested(RewriteRowInputSchema),
+        load_default=list,
+        validate=validate.Length(max=MAX_ROW_INPUTS),
+    )
     show_when = fields.Nested(RewriteConditionSchema)
 
 
@@ -183,6 +226,8 @@ class RewriteTableSchema(Schema):
     row_header = fields.String(required=True, allow_none=False, validate=validate.Length(max=100))
     included_column = StrictBoolean(required=True)
     included_label = fields.String(required=True, allow_none=False, validate=validate.Length(max=100))
+    # "left" puts the checkbox before the coverage name; older drafts keep it on the right.
+    included_position = fields.String(load_default="right", validate=validate.OneOf(("left", "right")))
     columns = fields.List(
         fields.Nested(RewriteTableColumnSchema),
         required=True,
@@ -195,6 +240,24 @@ class RewriteTableSchema(Schema):
     )
 
 
+class RewriteRepeatSchema(Schema):
+    """Settings for a group whose fields repeat once per item, e.g. one block per vehicle."""
+
+    class Meta:
+        unknown = RAISE
+
+    key = fields.String(required=True, allow_none=False, validate=validate.Length(max=100))
+    item_label = fields.String(required=True, allow_none=False, validate=validate.Length(max=100))
+    min_items = StrictInteger(required=True, validate=validate.Range(min=0, max=MAX_REPEAT_ITEMS))
+    max_items = StrictInteger(required=True, validate=validate.Range(min=1, max=MAX_REPEAT_ITEMS))
+    layout = fields.String(required=True, validate=validate.OneOf(REPEAT_LAYOUTS))
+    title_field_ids = fields.List(
+        fields.String(validate=validate.Length(equal=36)),
+        required=True,
+        validate=validate.Length(max=MAX_TITLE_FIELDS),
+    )
+
+
 class RewriteGroupSchema(Schema):
     class Meta:
         unknown = RAISE
@@ -202,10 +265,13 @@ class RewriteGroupSchema(Schema):
     id = fields.String(required=True, validate=validate.Length(equal=36))
     title = fields.String(required=True, allow_none=False, validate=validate.Length(max=200))
     column = StrictInteger(required=True, validate=validate.OneOf((1, 2)))
-    # Defaults keep drafts saved before tones and coverage tables loadable.
+    # Defaults keep drafts saved before tones, coverage tables, spans and field columns loadable.
     tone = fields.String(load_default="neutral", validate=validate.OneOf(GROUP_TONES))
     kind = fields.String(load_default="fields", validate=validate.OneOf(GROUP_KINDS))
+    span = StrictBoolean(load_default=False)
+    field_columns = StrictInteger(load_default=1, validate=validate.OneOf((1, 2)))
     table = fields.Nested(RewriteTableSchema)
+    repeat = fields.Nested(RewriteRepeatSchema)
     fields = fields.List(fields.Nested(RewriteFieldSchema), required=True, validate=validate.Length(max=50))
 
 
@@ -277,6 +343,9 @@ class RewriteDefinitionSchema(Schema):
                 add_fields(len(rows))
                 for row in rows:
                     items(row, "na_column_ids", MAX_TABLE_COLUMNS, "A row may mark at most 6 columns N/A.")
+                    add_fields(
+                        len(items(row, "inputs", MAX_ROW_INPUTS, "A row may have at most 3 extra inputs."))
+                    )
                     for override in items(
                         row, "option_overrides", MAX_TABLE_COLUMNS, "A row may override at most 6 columns."
                     ):
@@ -337,10 +406,12 @@ def validate_definition(definition, *, publishing):
 def _validate_definition(definition, publishing):
     errors = {}
     seen_ids = set()
+    # Field ID -> (field, path, scope); scope is None at the top level or the repeating group's ID.
     fields_by_id = {}
     rows = []
     keys = {}
     totals = {"fields": 0, "options": 0}
+    shared_owner = "a field, row or repeating group"
 
     def register_id(value, path):
         if not _is_uuid(value):
@@ -355,8 +426,8 @@ def _validate_definition(definition, publishing):
         if totals["fields"] > MAX_FIELDS:
             raise _LimitExceeded("A component may contain at most 1,000 fields and table rows.")
 
-    def check_data_key(item, path, *, namespace, owner):
-        """Validate a key in `namespace` (the shared output keys or one table's column keys)."""
+    def check_data_key(item, path, *, namespace, owner, label="label"):
+        """Validate a key in `namespace`: shared output keys, a table row's keys or a repeating item's keys."""
         key = item.get("key", "").strip()
         if key:
             if key in namespace:
@@ -368,11 +439,11 @@ def _validate_definition(definition, publishing):
                 errors[f"{path}.key"] = ["A data key is required before publishing."]
             elif not _KEY.fullmatch(key):
                 errors[f"{path}.key"] = ["Use lowercase letters, digits and underscores; start with a letter."]
-            if not item.get("label", "").strip():
-                errors[f"{path}.label"] = ["A label is required before publishing."]
+            if not item.get(label, "").strip():
+                errors[f"{path}.{label}"] = ["A label is required before publishing."]
         return key
 
-    def check_options(options, path, *, is_select):
+    def check_options(options, path, *, has_options):
         option_values = set()
         for option_index, option in enumerate(options):
             totals["options"] += 1
@@ -385,10 +456,50 @@ def _validate_definition(definition, publishing):
                 if value in option_values:
                     errors[f"{option_path}.value"] = ["Option values must be unique."]
                 option_values.add(value)
-            if publishing and is_select and (not option.get("label", "").strip() or not value):
+            if publishing and has_options and (not option.get("label", "").strip() or not value):
                 errors[option_path] = ["Option labels and values are required before publishing."]
-        if not is_select and options:
-            errors[path] = ["Only select and radio fields, and select columns, can have options."]
+        if not has_options and options:
+            errors[path] = [
+                "Only select, radio and checkbox group fields, and select columns, can have options."
+            ]
+
+    def check_unit(item, path):
+        if item.get("unit") and item.get("type") != "number":
+            errors[f"{path}.unit"] = ["Only number inputs show a unit."]
+
+    def check_field(field, path, *, namespace, owner, field_columns):
+        field_type = field.get("type")
+        if field_type == "spacer":
+            if field.get("key") or field.get("label"):
+                errors[path] = ["Blank rows have no data key or label."]
+            if field.get("required"):
+                errors[f"{path}.required"] = ["Blank rows cannot be required."]
+            if field.get("source"):
+                errors[f"{path}.source"] = ["Blank rows cannot read account or member data."]
+        else:
+            check_data_key(field, path, namespace=namespace, owner=owner)
+        has_options = field_type in OPTION_FIELD_TYPES
+        check_options(field.get("options", []), f"{path}.options", has_options=has_options)
+        if publishing and has_options and not field.get("options"):
+            errors[f"{path}.options"] = ["Add at least one option before publishing."]
+        check_unit(field, path)
+        if field.get("column", 1) > field_columns:
+            errors[f"{path}.column"] = ["Field column exceeds its group's field column count."]
+
+    def check_row_inputs(row, path, column_keys):
+        # Row outputs merge column cells, the included flag and the row's own inputs.
+        namespace = dict(column_keys)
+        for input_index, row_input in enumerate(row["inputs"]):
+            count_field()
+            input_path = f"{path}.inputs.{input_index}"
+            register_id(row_input["id"], f"{input_path}.id")
+            if row_input["key"].strip() == "included":
+                errors[f"{input_path}.key"] = ["'included' is reserved for the included checkbox."]
+            else:
+                check_data_key(
+                    row_input, input_path, namespace=namespace, owner="a column or another input"
+                )
+            check_unit(row_input, input_path)
 
     def check_table(group, group_path):
         table = group.get("table")
@@ -413,7 +524,7 @@ def _validate_definition(definition, publishing):
                 errors[f"{path}.key"] = ["'included' is reserved for the included checkbox column."]
             else:
                 check_data_key(column, path, namespace=column_keys, owner="column")
-            check_options(column["options"], f"{path}.options", is_select=column["type"] == "select")
+            check_options(column["options"], f"{path}.options", has_options=column["type"] == "select")
         if publishing:
             if not table["rows"]:
                 errors[f"{table_path}.rows"] = ["Add at least one row before publishing."]
@@ -427,8 +538,9 @@ def _validate_definition(definition, publishing):
             count_field()
             path = f"{table_path}.rows.{row_index}"
             register_id(row["id"], f"{path}.id")
-            check_data_key(row, path, namespace=keys, owner="a field or row")
+            check_data_key(row, path, namespace=keys, owner=shared_owner)
             rows.append((row, path))
+            check_row_inputs(row, path, column_keys)
             not_applicable = row["na_column_ids"]
             if len(set(not_applicable)) != len(not_applicable):
                 errors[f"{path}.na_column_ids"] = ["List each N/A column once."]
@@ -448,13 +560,13 @@ def _validate_definition(definition, publishing):
                 elif column_id in overridden:
                     errors[f"{override_path}.column_id"] = ["Override each column at most once."]
                 overridden.add(column_id)
-                check_options(override["options"], f"{override_path}.options", is_select=True)
+                check_options(override["options"], f"{override_path}.options", has_options=True)
             if not publishing:
                 continue
             applicable = [column for column in table["columns"] if column["id"] not in not_applicable]
-            if not applicable and not table["included_column"]:
+            if not applicable and not table["included_column"] and not row["inputs"]:
                 errors[f"{path}.na_column_ids"] = [
-                    "A row needs an applicable column or the included checkbox."
+                    "A row needs an applicable column, an extra input or the included checkbox."
                 ]
             for column in applicable:
                 if column["type"] != "select":
@@ -469,30 +581,97 @@ def _validate_definition(definition, publishing):
                         "before publishing."
                     ]
 
+    def check_repeat(group, group_path):
+        repeat = group["repeat"]
+        repeat_path = f"{group_path}.repeat"
+        check_data_key(
+            repeat, repeat_path, namespace=keys, owner=shared_owner, label="item_label"
+        )
+        if repeat["min_items"] > repeat["max_items"]:
+            errors[f"{repeat_path}.min_items"] = ["The minimum cannot exceed the maximum."]
+        if repeat["layout"] == "line" and group.get("field_columns", 1) == 2:
+            errors[f"{group_path}.field_columns"] = [
+                "Items listed one per line already place their fields side by side."
+            ]
+        group_fields = {field["id"]: field for field in group["fields"]}
+        title_ids = repeat["title_field_ids"]
+        if len(set(title_ids)) != len(title_ids):
+            errors[f"{repeat_path}.title_field_ids"] = ["List each title field once."]
+        elif any(
+            group_fields.get(field_id, {}).get("type") not in TITLE_FIELD_TYPES
+            for field_id in title_ids
+        ):
+            errors[f"{repeat_path}.title_field_ids"] = [
+                "Title fields must be text, number, currency, date, select or radio fields "
+                "in this group."
+            ]
+        if not publishing:
+            return
+        if not any(field["type"] != "spacer" for field in group["fields"]):
+            errors[f"{group_path}.fields"] = [
+                "Add at least one field to the repeating group before publishing."
+            ]
+        elif repeat["layout"] == "line":
+            if len(group["fields"]) > MAX_LINE_FIELDS:
+                errors[f"{group_path}.fields"] = ["Items listed one per line fit at most 6 fields."]
+            elif any(field["type"] not in LINE_FIELD_TYPES for field in group["fields"]):
+                errors[f"{group_path}.fields"] = [
+                    "Items listed one per line only fit text, number, currency, date, select, "
+                    "checkbox and member fields."
+                ]
+
     for section_index, section in enumerate(definition.get("sections", [])):
         section_path = f"sections.{section_index}"
         register_id(section.get("id"), f"{section_path}.id")
+        section_columns = section.get("columns", 1)
         for group_index, group in enumerate(section.get("groups", [])):
             group_path = f"{section_path}.groups.{group_index}"
             register_id(group.get("id"), f"{group_path}.id")
-            if group.get("column", 1) > section.get("columns", 1):
+            if group.get("column", 1) > section_columns:
                 errors[f"{group_path}.column"] = ["Group column exceeds its section column count."]
+            if group.get("span"):
+                if section_columns != 2:
+                    errors[f"{group_path}.span"] = [
+                        "Only groups in two-column sections can span both columns."
+                    ]
+                elif group.get("column", 1) != 1:
+                    errors[f"{group_path}.column"] = ["A group spanning both columns starts in column 1."]
+            kind = group.get("kind", "fields")
+            field_columns = group.get("field_columns", 1)
+            if kind == "table" and field_columns != 1:
+                errors[f"{group_path}.field_columns"] = ["Coverage tables lay out their own columns."]
+            repeat = group.get("repeat")
+            scope = None
+            if kind == "repeat":
+                if repeat is None:
+                    errors[f"{group_path}.repeat"] = ["A repeating group needs repeat settings."]
+                else:
+                    scope = group.get("id")
+            elif repeat is not None:
+                errors[f"{group_path}.repeat"] = ["Only repeating groups can have repeat settings."]
+            # Each repeating item outputs its own record, so its field keys form a separate namespace.
+            namespace, owner = (
+                (keys, shared_owner)
+                if scope is None
+                else ({}, "another field in this repeating group")
+            )
             for field_index, field in enumerate(group.get("fields", [])):
                 count_field()
                 path = f"{group_path}.fields.{field_index}"
                 register_id(field.get("id"), f"{path}.id")
-                fields_by_id[field.get("id")] = (field, path)
-                check_data_key(field, path, namespace=keys, owner="a field or row")
-                is_select = field.get("type") in CHOICE_FIELD_TYPES
-                check_options(field.get("options", []), f"{path}.options", is_select=is_select)
-                if publishing and is_select and not field.get("options"):
-                    errors[f"{path}.options"] = ["Add at least one option before publishing."]
+                fields_by_id[field.get("id")] = (field, path, scope)
+                check_field(
+                    field, path, namespace=namespace, owner=owner, field_columns=field_columns
+                )
             check_table(group, group_path)
+            if scope is not None:
+                check_repeat(group, group_path)
 
-    if publishing and not fields_by_id and not rows:
+    has_answer_fields = any(field.get("type") != "spacer" for field, _, _ in fields_by_id.values())
+    if publishing and not has_answer_fields and not rows:
         errors["sections"] = ["Add at least one field or table row before publishing."]
 
-    def check_source(field, path):
+    def check_source(field, path, scope):
         """Validate a locked field's account/member data source."""
         source = field.get("source")
         if not source:
@@ -514,6 +693,7 @@ def _validate_definition(definition, publishing):
                 "Choose which member address to use before publishing."
             ]
         picker_id = source.get("picker_field_id")
+        picker = fields_by_id.get(picker_id)
         if entity == "account":
             if picker_id is not None:
                 errors[f"{source_path}.picker_field_id"] = ["Account sources do not use a member picker."]
@@ -522,13 +702,17 @@ def _validate_definition(definition, publishing):
                 errors[f"{source_path}.picker_field_id"] = [
                     "Choose the member picker this field reads from before publishing."
                 ]
-        elif fields_by_id.get(picker_id, ({},))[0].get("type") != "member":
+        elif picker is None or picker[0].get("type") != "member":
             errors[f"{source_path}.picker_field_id"] = ["Data source must reference a member picker field."]
+        elif picker[2] not in (None, scope):
+            errors[f"{source_path}.picker_field_id"] = [
+                "A member picker in a repeating group can only fill fields in the same group."
+            ]
 
-    for field_id, (field, path) in fields_by_id.items():
-        check_source(field, path)
+    for field, path, scope in fields_by_id.values():
+        check_source(field, path, scope)
 
-    def check_condition(rule, path, owner_id):
+    def check_condition(rule, path, owner_id, scope):
         """Validate a show_when rule; return the controller ID when the reference is usable."""
         controller_id = rule.get("field_id")
         source_entry = fields_by_id.get(controller_id)
@@ -538,53 +722,32 @@ def _validate_definition(definition, publishing):
         if controller_id == owner_id:
             errors[f"{path}.show_when.field_id"] = ["A field cannot control its own visibility."]
             return None
-        source = source_entry[0]
-        source_type = source["type"]
-        operator = rule.get("operator")
-        if source_type == "member" and operator not in ("truthy", "falsy"):
-            errors[f"{path}.show_when.operator"] = [
-                "Member picker conditions can only check whether a member is chosen."
+        source, _, controller_scope = source_entry
+        if source.get("type") == "spacer":
+            errors[f"{path}.show_when.field_id"] = ["Blank rows cannot control visibility."]
+            return None
+        if controller_scope not in (None, scope):
+            errors[f"{path}.show_when.field_id"] = [
+                "Fields in a repeating group can only control fields in the same group."
             ]
-            return controller_id
-        if operator in ("truthy", "falsy"):
-            if "value" in rule:
-                errors[f"{path}.show_when.value"] = ["Truthy and falsy conditions do not use a comparison value."]
-            return controller_id
-        if "value" not in rule:
-            errors[f"{path}.show_when.value"] = ["A comparison value is required."]
-            return controller_id
-        value = rule["value"]
-        if source_type == "address":
-            if value not in PROVINCES:
-                errors[f"{path}.show_when.value"] = ["Address conditions compare a province code."]
-            return controller_id
-        valid = (
-            isinstance(value, bool) if source_type == "checkbox"
-            else isinstance(value, (int, float)) and not isinstance(value, bool) if source_type in ("number", "currency")
-            else isinstance(value, str) and len(value) <= 200
-        )
-        if not valid:
-            errors[f"{path}.show_when.value"] = [f"Comparison value must match the controller's {source_type} type."]
-        elif source_type in CHOICE_FIELD_TYPES and value and value not in {
-            option["value"] for option in source.get("options", [])
-        }:
-            errors[f"{path}.show_when.value"] = ["Comparison value must match an option value."]
+            return None
+        validate_condition_value(rule, source, f"{path}.show_when", errors)
         return controller_id
 
     graph = {}
-    for field_id, (field, path) in fields_by_id.items():
+    for field_id, (field, path, scope) in fields_by_id.items():
         if field.get("show_when"):
-            controller_id = check_condition(field["show_when"], path, field_id)
+            controller_id = check_condition(field["show_when"], path, field_id, scope)
             if controller_id is not None:
                 graph[field_id] = controller_id
-    # Rows may only be controlled by regular fields, which cannot depend on rows, so no cycles.
+    # Rows may only be controlled by top-level fields, which cannot depend on rows, so no cycles.
     for row, path in rows:
         if row.get("show_when"):
-            check_condition(row["show_when"], path, row["id"])
+            check_condition(row["show_when"], path, row["id"], None)
 
     visited = set()
 
-    for field_id, (_, path) in fields_by_id.items():
+    for field_id, (_, path, _) in fields_by_id.items():
         chain = []
         chain_positions = {}
         current = field_id
@@ -606,3 +769,56 @@ def validate_published_definition(definition):
     errors = validate_definition(definition, publishing=True)
     if errors:
         raise ValidationError({"definition": errors})
+
+
+def validate_condition_value(rule, source, path, errors):
+    """Validate a typed visibility condition against its controller field."""
+    source_type = source["type"]
+    operator = rule.get("operator")
+    if source_type == "spacer":
+        errors[f"{path}.field_id"] = ["Blank rows cannot control visibility."]
+        return
+    if source_type == "member" and operator not in ("truthy", "falsy"):
+        errors[f"{path}.operator"] = [
+            "Member picker conditions can only check whether a member is chosen."
+        ]
+        return
+    if source_type == "checkbox_group" and operator in ("equals", "not_equals"):
+        errors[f"{path}.operator"] = [
+            "Checkbox group conditions check whether an option is included."
+        ]
+        return
+    if operator in ("contains", "not_contains") and source_type != "checkbox_group":
+        errors[f"{path}.operator"] = ["Only checkbox group conditions check included options."]
+        return
+    if operator in ("truthy", "falsy"):
+        if "value" in rule:
+            errors[f"{path}.value"] = [
+                "Truthy and falsy conditions do not use a comparison value."
+            ]
+        return
+    if "value" not in rule:
+        errors[f"{path}.value"] = ["A comparison value is required."]
+        return
+    value = rule["value"]
+    if source_type == "address":
+        if value not in PROVINCES:
+            errors[f"{path}.value"] = ["Address conditions compare a province code."]
+        return
+    valid = (
+        isinstance(value, bool)
+        if source_type == "checkbox"
+        else isinstance(value, (int, float)) and not isinstance(value, bool)
+        if source_type in ("number", "currency")
+        else isinstance(value, str) and len(value) <= 200
+    )
+    if not valid:
+        errors[f"{path}.value"] = [
+            f"Comparison value must match the controller's {source_type} type."
+        ]
+    elif source_type == "checkbox_group" and not value:
+        errors[f"{path}.value"] = ["Choose the option to check for."]
+    elif source_type in OPTION_FIELD_TYPES and value and value not in {
+        option["value"] for option in source.get("options", [])
+    }:
+        errors[f"{path}.value"] = ["Comparison value must match an option value."]

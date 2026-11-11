@@ -4,7 +4,15 @@ import Select from "primevue/select";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
 import type { CoverageField, VisibilityRule } from "../services/coverageBuilderApi";
-import { isChoiceType, provinces } from "../services/definition";
+import {
+  comparesValue,
+  initialCondition,
+  isOptionType,
+  operatorChoices,
+  provinces,
+  withOperator,
+  type RuleOperator,
+} from "../services/definition";
 
 const props = defineProps<{ rule: VisibilityRule | undefined; fields: CoverageField[] }>();
 const emit = defineEmits<{ change: [VisibilityRule | null] }>();
@@ -15,59 +23,17 @@ const choices = computed(() =>
   })),
 );
 const controller = computed(() => props.fields.find((field) => field.id === props.rule?.field_id));
-const operators = ["equals", "not_equals", "truthy", "falsy"] as const;
-type Operator = VisibilityRule["operator"];
-/** Member pickers only say whether someone is chosen; addresses compare their province. */
-const operatorChoices = computed((): { label: string; value: Operator }[] =>
-  controller.value?.type === "member"
-    ? [
-        { label: "Member chosen", value: "truthy" },
-        { label: "No member chosen", value: "falsy" },
-      ]
-    : controller.value?.type === "address"
-      ? [
-          { label: "Province is", value: "equals" },
-          { label: "Province is not", value: "not_equals" },
-          { label: "Address entered", value: "truthy" },
-          { label: "Address empty", value: "falsy" },
-        ]
-      : operators.map((operator) => ({ label: operator, value: operator })),
-);
-const compares = (operator: Operator) => operator === "equals" || operator === "not_equals";
-function comparisonValue(source: CoverageField | undefined) {
-  if (source?.type === "checkbox") return true;
-  if (source?.type === "number" || source?.type === "currency") return 0;
-  if (source?.type === "address") return source.default_province ?? "ON";
-  if (source && isChoiceType(source.type)) return source.options[0]?.value ?? "";
-  return "";
-}
+const operators = computed(() => operatorChoices(controller.value));
 function setController(id: string | null) {
   if (!id) {
     emit("change", null);
     return;
   }
   const source = props.fields.find((field) => field.id === id);
-  emit(
-    "change",
-    source?.type === "member"
-      ? { field_id: id, operator: "truthy" }
-      : { field_id: id, operator: "equals", value: comparisonValue(source) },
-  );
+  emit("change", { field_id: id, ...initialCondition(source) });
 }
-// Truthy and falsy rules must not carry a comparison value, so it's dropped or restored with the operator.
-function setOperator(operator: Operator) {
-  if (!props.rule) return;
-  const { value, ...rule } = props.rule;
-  emit(
-    "change",
-    compares(operator)
-      ? {
-          ...rule,
-          operator,
-          value: value !== undefined ? value : comparisonValue(controller.value),
-        }
-      : { ...rule, operator },
-  );
+function setOperator(operator: RuleOperator) {
+  if (props.rule) emit("change", withOperator(props.rule, operator, controller.value));
 }
 function patch(change: Partial<VisibilityRule>) {
   if (props.rule) emit("change", { ...props.rule, ...change });
@@ -91,14 +57,14 @@ function patch(change: Partial<VisibilityRule>) {
     <template v-if="rule">
       <Select
         :model-value="rule.operator"
-        :options="operatorChoices"
+        :options="operators"
         option-label="label"
         option-value="value"
         aria-label="Condition operator"
         class="w-full mt-2"
         @update:model-value="setOperator"
       />
-      <template v-if="compares(rule.operator)">
+      <template v-if="comparesValue(rule.operator)">
         <Select
           v-if="controller?.type === 'address'"
           :model-value="rule.value"
@@ -123,7 +89,7 @@ function patch(change: Partial<VisibilityRule>) {
           @update:model-value="patch({ value: $event })"
         />
         <Select
-          v-else-if="controller && isChoiceType(controller.type)"
+          v-else-if="controller && isOptionType(controller.type)"
           :model-value="rule.value"
           :options="controller.options"
           :option-label="(option) => option.label || option.value"

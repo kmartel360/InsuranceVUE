@@ -9,6 +9,7 @@ import Renderer from "../components/CoverageRewriteRenderer.vue";
 import Preview from "../components/CoverageRewritePreview.vue";
 import AutoComplete from "primevue/autocomplete";
 import Checkbox from "primevue/checkbox";
+import InputNumber from "primevue/inputnumber";
 import {
   blankDraft,
   newColumn,
@@ -233,8 +234,8 @@ it("moves groups between columns without changing their field definitions", asyn
     .trigger("click");
   const select = wrapper
     .findAllComponents(Select)
-    .find((s) => s.props("inputId") === "group-column")!;
-  select.vm.$emit("update:modelValue", 2);
+    .find((s) => s.props("inputId") === "group-placement")!;
+  select.vm.$emit("update:modelValue", "2");
   await flushPromises();
   await click("Save draft");
   expect(stored.definition.sections[0]!.groups[0]).toMatchObject({
@@ -244,6 +245,12 @@ it("moves groups between columns without changing their field definitions", asyn
 });
 function selectBy(inputId: string) {
   return wrapper.findAllComponents(Select).find((s) => s.props("inputId") === inputId)!;
+}
+/** Group kinds the Contents select currently refuses. */
+function disabledKinds() {
+  return (selectBy("group-kind").props("options") as { value: string; disabled: boolean }[])
+    .filter((option) => option.disabled)
+    .map((option) => option.value);
 }
 function checkboxBy(inputId: string) {
   return wrapper.findAllComponents(Checkbox).find((c) => c.props("inputId") === inputId)!;
@@ -301,7 +308,7 @@ it("builds a coverage table with one line per coverage and saves its stable stru
   await wrapper.find('[aria-label="Option 1 value"]').setValue("broad");
   await outline("Coverages ·");
   await choose("group-tone", "blue");
-  expect(selectBy("group-kind").props("disabled")).toBe(true);
+  expect(disabledKinds()).toEqual(["fields", "repeat"]);
   expect(wrapper.find('[role="table"]').exists()).toBe(true);
   expect(wrapper.find(".rewrite-group--blue").exists()).toBe(true);
   await click("Save draft");
@@ -329,7 +336,8 @@ it("switches an empty group to a table and gives rows their own N/A and option s
   const { form } = addTable();
   await open();
   await outline("Building ·");
-  expect(selectBy("group-kind").props("disabled")).toBe(true);
+  // Unpublished fields can become repeating items, but only an empty group can become a table.
+  expect(disabledKinds()).toEqual(["table"]);
   await click("Group");
   await choose("group-kind", "table");
   expect(wrapper.find("#table-row-header").exists()).toBe(true);
@@ -659,4 +667,209 @@ it("loads a test account into the preview and resets member choices to their def
   await click("Clear");
   expect(preview().props()).toEqual(expect.objectContaining({ context: null }));
   expect(wrapper.text()).toContain("Load an account to fill locked fields and member pickers.");
+});
+
+function numberBy(inputId: string) {
+  return wrapper.findAllComponents(InputNumber).find((n) => n.props("inputId") === inputId)!;
+}
+async function setNumber(inputId: string, value: number | null) {
+  numberBy(inputId).vm.$emit("update:modelValue", value);
+  await flushPromises();
+}
+const savedGroups = () => stored.definition.sections[0]!.groups;
+it("adds a repeating group with item bounds, layout and title answers", async () => {
+  mocks.route.params.id = "new";
+  await open();
+  await wrapper.find("#rewrite-name").setValue("Vehicles");
+  await click("Section");
+  await click("Repeating");
+  await wrapper.find("#repeat-item-label").setValue("Vehicle");
+  await wrapper.find("#repeat-key").setValue("vehicles");
+  await setNumber("repeat-max", 2);
+  // Raising the minimum past the maximum carries the maximum with it.
+  await setNumber("repeat-min", 4);
+  expect([
+    numberBy("repeat-min").props("modelValue"),
+    numberBy("repeat-max").props("modelValue"),
+  ]).toEqual([4, 4]);
+  await setNumber("repeat-max", 3);
+  expect(numberBy("repeat-min").props("modelValue")).toBe(3);
+  expect(wrapper.text()).toContain(
+    "Add a text, number, currency, date, select or radio field first.",
+  );
+  await click("Field");
+  await wrapper.find("#field-label").setValue("Year");
+  await wrapper.find("#field-key").setValue("year");
+  await choose("field-type", "number");
+  await click("Field");
+  await wrapper.find("#field-label").setValue("Make");
+  await wrapper.find("#field-key").setValue("make");
+  await outline("Repeating items ·");
+  const [yearTitle, makeTitle] = wrapper
+    .findAllComponents(Checkbox)
+    .filter((box) => String(box.props("inputId")).startsWith("repeat-title-"));
+  makeTitle!.vm.$emit("update:modelValue", true);
+  yearTitle!.vm.$emit("update:modelValue", true);
+  await flushPromises();
+  await choose("repeat-layout", "line");
+  expect(wrapper.find('.rewrite-repeat [role="table"]').exists()).toBe(true);
+  expect(selectBy("group-field-columns")).toBeUndefined();
+  await click("Save draft");
+  const group = mocks.create.mock.calls[0]![0].definition.sections[0].groups[0];
+  const [year, make] = group.fields as CoverageField[];
+  expect(group).toMatchObject({
+    kind: "repeat",
+    field_columns: 1,
+    repeat: {
+      key: "vehicles",
+      item_label: "Vehicle",
+      min_items: 3,
+      max_items: 3,
+      layout: "line",
+      // Title answers follow field order, not the order they were ticked.
+      title_field_ids: [year!.id, make!.id],
+    },
+  });
+  expect(group.table).toBeUndefined();
+});
+it("spans a group across both columns and splits its fields into two columns", async () => {
+  await open();
+  await outline("Building ·");
+  await choose("group-placement", "span");
+  expect(wrapper.findAll(".outline-item")[1]!.text()).toContain("· both");
+  await choose("group-field-columns", 2);
+  await wrapper.find('[aria-label="Edit Building value"]').trigger("click");
+  await choose("field-column", 2);
+  await click("Save draft");
+  expect(savedGroups()[0]).toMatchObject({ span: true, column: 1, field_columns: 2 });
+  expect(savedGroups()[0]!.fields[0]!.column).toBe(2);
+  await outline("Building ·");
+  await choose("group-placement", "2");
+  await choose("group-field-columns", 1);
+  await click("Save draft");
+  expect(savedGroups()[0]).toMatchObject({ span: false, column: 2, field_columns: 1 });
+  expect(savedGroups()[0]!.fields[0]!.column).toBe(1);
+});
+it("keeps units on numbers only and strips blank rows down to a gap", async () => {
+  await open();
+  await wrapper.find('[aria-label="Edit Building value"]').trigger("click");
+  expect(wrapper.find("#field-unit").exists()).toBe(false);
+  await choose("field-type", "number");
+  await wrapper.find("#field-unit").setValue("sq ft");
+  await choose("field-label-display", "hidden");
+  await choose("field-type", "spacer");
+  expect(wrapper.find("#field-label").exists()).toBe(false);
+  expect(wrapper.find("#field-key").exists()).toBe(false);
+  expect(selectBy("field-label-display")).toBeUndefined();
+  expect(wrapper.findAll(".outline-item").map((item) => item.text())).toContain("Blank row");
+  await click("Save draft");
+  expect(savedGroups()[0]!.fields[0]).toMatchObject({
+    type: "spacer",
+    key: "",
+    label: "",
+    unit: "",
+    required: false,
+  });
+});
+it("adds up to three row inputs and locks published input keys and types", async () => {
+  addTable();
+  await open();
+  await wrapper.find('[aria-label="Edit row Water damage"]').trigger("click");
+  await click("Input (0/3)");
+  const id = () => wrapper.findAll('[id^="row-input-label-"]').at(-1)!.attributes("id")!.slice(16);
+  const first = id();
+  await wrapper.find(`#row-input-label-${first}`).setValue("Area");
+  await wrapper.find(`#row-input-key-${first}`).setValue("sq_ft");
+  await choose(`row-input-type-${first}`, "number");
+  await wrapper.find(`#row-input-unit-${first}`).setValue("sq ft");
+  await click("Input (1/3)");
+  await click("Input (2/3)");
+  const third = id();
+  expect(
+    wrapper
+      .findAllComponents(Button)
+      .find((b) => b.props("label") === "Input (3/3)")!
+      .attributes("disabled"),
+  ).toBeDefined();
+  await wrapper.find(`[aria-label="Remove input"]`).trigger("click");
+  await flushPromises();
+  await outline("Extensions ·");
+  await choose("table-included-side", "left");
+  await click("Save draft");
+  const saved = savedGroups()[1]!;
+  expect(saved.table!.included_position).toBe("left");
+  expect(saved.table!.rows[0]!.inputs).toEqual([
+    expect.objectContaining({
+      id: first,
+      key: "sq_ft",
+      label: "Area",
+      type: "number",
+      unit: "sq ft",
+    }),
+    expect.objectContaining({ id: third }),
+  ]);
+  await click("Publish");
+  await wrapper.find('[aria-label="Edit row Water damage"]').trigger("click");
+  expect(wrapper.find(`#row-input-key-${first}`).attributes("disabled")).toBeDefined();
+  expect(selectBy(`row-input-type-${first}`).props("disabled")).toBe(true);
+});
+it("keeps visibility rules and published fields inside their repeating scope", async () => {
+  const building = stored.definition.sections[0]!.groups[0]!;
+  const limit = building.fields[0]!;
+  building.fields.push({
+    ...newField(),
+    key: "details",
+    label: "Details",
+    show_when: { field_id: limit.id, operator: "equals", value: "high" },
+  });
+  const vehicles = newGroup("repeat");
+  vehicles.title = "Vehicles";
+  vehicles.fields.push({ ...newField(), key: "make", label: "Make" });
+  stored.definition.sections[0]!.groups.push(vehicles);
+  await open();
+  await wrapper.find('[aria-label="Edit Building value"]').trigger("click");
+  expect(
+    (selectBy("field-group").props("options") as { label: string }[]).map((o) => o.label),
+  ).toContain("Section 1 / Vehicles (repeating)");
+  await choose("field-group", vehicles.id);
+  expect(wrapper.text()).toContain(
+    "A visibility rule can't read a field inside a different repeating group.",
+  );
+  expect(selectBy("field-group").props("modelValue")).toBe(building.id);
+  await choose("field-type", "number");
+  expect(wrapper.text()).toContain("wouldn't fit the new type");
+  expect(selectBy("field-type").props("modelValue")).toBe("text");
+  await choose("field-type", "checkbox");
+  expect(selectBy("field-type").props("modelValue")).toBe("text");
+  // Select still compares text, so the rule keeps working.
+  await choose("field-type", "select");
+  expect(selectBy("field-type").props("modelValue")).toBe("select");
+  await choose("field-type", "text");
+
+  await wrapper.find('[aria-label="Edit Details"]').trigger("click");
+  await click("Remove from draft");
+  await click("Save draft");
+  await click("Publish");
+  await wrapper.find('[aria-label="Edit Building value"]').trigger("click");
+  await choose("field-group", vehicles.id);
+  expect(wrapper.text()).toContain("Published fields can't move into or out of a repeating group");
+  expect(selectBy("field-group").props("modelValue")).toBe(building.id);
+  await outline("Building ·");
+  expect(disabledKinds()).toEqual(["repeat", "table"]);
+});
+it("turns an unpublished field group into repeating items and back", async () => {
+  await open();
+  await outline("Building ·");
+  await choose("group-kind", "repeat");
+  expect(wrapper.find("#repeat-item-label").exists()).toBe(true);
+  await click("Save draft");
+  expect(savedGroups()[0]).toMatchObject({
+    kind: "repeat",
+    repeat: expect.objectContaining({ min_items: 1, layout: "stacked" }),
+    fields: [expect.objectContaining({ key: "limit" })],
+  });
+  await choose("group-kind", "fields");
+  await click("Save draft");
+  expect(savedGroups()[0]!.kind).toBe("fields");
+  expect(savedGroups()[0]!.repeat).toBeUndefined();
 });

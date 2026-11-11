@@ -23,7 +23,7 @@ class CoverageBuilderRewriteError(Exception):
         self.details = details
 
 
-def _fingerprint(name, description, definition):
+def fingerprint(name, description, definition):
     serialized = json.dumps(
         {"name": name, "description": description, "definition": definition},
         sort_keys=True,
@@ -38,44 +38,89 @@ def _identity_type(field_type):
     return "choice" if field_type in CHOICE_FIELD_TYPES else field_type
 
 
+SHARED_SCOPE = ("shared",)
+
+
 def _field_bindings(definition):
     """Return immutable identity bindings for every answer-bearing item in a definition.
 
-    Fields and table rows share the output-key namespace; table columns are keyed per
-    table (group). Option owners are a field ID, a column ID, or ``row_id:column_id``
-    for a row-level option override.
+    Returns ``identities`` ``{id: (key, identity type)}``, ``options`` ``{option_id: (owner,
+    value)}`` and ``keyed`` ``[(id, scope, key)]``. Fields, table rows and repeating groups share
+    the output-key scope; columns are keyed per table, row inputs per row and repeating item
+    fields per group. Option owners are a field ID, a column ID, or ``row_id:column_id`` for a
+    row-level option override. Blank rows hold no answer, so they have no identity.
     """
     identities = {}
     options = {}
-    column_keys = {}
+    keyed = []
+
+    def bind(item_id, key, item_type, scope):
+        identities[item_id] = (key, item_type)
+        if key:
+            keyed.append((item_id, scope, key))
+
     for section in definition.get("sections", []):
         for group in section.get("groups", []):
+            repeat = group.get("repeat") if group.get("kind") == "repeat" else None
+            if repeat:
+                bind(group["id"], repeat["key"], "repeat", SHARED_SCOPE)
             for field in group.get("fields", []):
-                identities[field["id"]] = (field["key"], _identity_type(field["type"]))
+                if field["type"] == "spacer":
+                    continue
+                if repeat:
+                    # Moving a field into or out of a repeating group changes where its answers live.
+                    item_type = f"repeat:{group['id']}:{_identity_type(field['type'])}"
+                    bind(field["id"], field["key"], item_type, ("repeat", group["id"]))
+                else:
+                    bind(field["id"], field["key"], _identity_type(field["type"]), SHARED_SCOPE)
                 for option in field["options"]:
                     options[option["id"]] = (field["id"], option["value"])
             table = group.get("table")
             if not table:
                 continue
             for column in table["columns"]:
-                identities[column["id"]] = (column["key"], f"column:{column['type']}")
-                if column["key"]:
-                    column_keys[(group["id"], column["key"])] = column["id"]
+                bind(column["id"], column["key"], f"column:{column['type']}", ("table", group["id"]))
                 for option in column["options"]:
                     options[option["id"]] = (column["id"], option["value"])
             for row in table["rows"]:
-                identities[row["id"]] = (row["key"], "row")
+                bind(row["id"], row["key"], "row", SHARED_SCOPE)
+                for row_input in row.get("inputs", []):
+                    bind(
+                        row_input["id"],
+                        row_input["key"],
+                        f"row_input:{row_input['type']}",
+                        ("row", group["id"], row["id"]),
+                    )
                 for override in row["option_overrides"]:
                     owner = f"{row['id']}:{override['column_id']}"
                     for option in override["options"]:
                         options[option["id"]] = (owner, option["value"])
-    return identities, options, column_keys
+    return identities, options, keyed
+
+
+def _scopes_overlap(first, second):
+    """Row outputs merge the table's column keys with that row's input keys."""
+    if first == second:
+        return True
+    if {first[0], second[0]} == {"table", "row"}:
+        return first[1] == second[1]
+    return False
+
+
+_KEY_REUSE_MESSAGES = {
+    "shared": (
+        "A data key used by a published field, row or repeating group cannot be assigned to "
+        "another identity."
+    ),
+    "table": "A key used in this published table cannot be assigned to another column or input.",
+    "row": "A key used in this published table cannot be assigned to another column or input.",
+    "repeat": "A key used in this published repeating group cannot be assigned to another field.",
+}
 
 
 def _all_published_bindings(component_id):
     identity_bindings = {}
     historical_keys = {}
-    historical_column_keys = {}
     option_bindings = {}
     versions = (
         models.CoverageBuilderRewriteVersion.query.filter_by(component_id=component_id)
@@ -83,43 +128,36 @@ def _all_published_bindings(component_id):
         .all()
     )
     for version in versions:
-        identities, options, column_keys = _field_bindings(version.definition)
-        for item_id, (key, item_type) in identities.items():
-            identity_bindings.setdefault(item_id, (key, item_type))
-            if key and not item_type.startswith("column:"):
-                historical_keys.setdefault(key, item_id)
-        for table_key, column_id in column_keys.items():
-            historical_column_keys.setdefault(table_key, column_id)
+        identities, options, keyed = _field_bindings(version.definition)
+        for item_id, binding in identities.items():
+            identity_bindings.setdefault(item_id, binding)
+        for item_id, scope, key in keyed:
+            owners = historical_keys.setdefault(key, [])
+            if (item_id, scope) not in owners:
+                owners.append((item_id, scope))
         for option_id, binding in options.items():
             option_bindings.setdefault(option_id, binding)
-    return identity_bindings, historical_keys, historical_column_keys, option_bindings
+    return identity_bindings, historical_keys, option_bindings
 
 
 def validate_identity_history(component_id, definition):
-    (
-        historical_identities,
-        historical_keys,
-        historical_column_keys,
-        historical_options,
-    ) = _all_published_bindings(component_id)
-    current_identities, current_options, current_column_keys = _field_bindings(definition)
+    historical_identities, historical_keys, historical_options = _all_published_bindings(component_id)
+    current_identities, current_options, current_keyed = _field_bindings(definition)
     errors = {}
     for item_id, old_binding in historical_identities.items():
         if item_id in current_identities and current_identities[item_id] != old_binding:
             errors[item_id] = (
-                "A published field, row or column's data key and type are immutable. "
+                "A published field, row, column or input's data key and type are immutable. "
                 "Add a new one instead."
             )
-    for item_id, (key, item_type) in current_identities.items():
-        if item_type.startswith("column:"):
+    for item_id, scope, key in current_keyed:
+        if item_id in errors:
             continue
-        old_id = historical_keys.get(key) if key else None
-        if old_id is not None and old_id != item_id:
-            errors[item_id] = "A data key used by a published field or row cannot be assigned to another identity."
-    for table_key, column_id in current_column_keys.items():
-        old_id = historical_column_keys.get(table_key)
-        if old_id is not None and old_id != column_id:
-            errors[column_id] = "A column key used in this published table cannot be assigned to another column."
+        if any(
+            old_id != item_id and _scopes_overlap(scope, old_scope)
+            for old_id, old_scope in historical_keys.get(key, [])
+        ):
+            errors[item_id] = _KEY_REUSE_MESSAGES[scope[0]]
     for option_id, old_binding in historical_options.items():
         if option_id in current_options and current_options[option_id] != old_binding:
             errors[option_id] = (
@@ -145,7 +183,7 @@ def has_unpublished_changes(component):
     )
     if latest is None:
         return True
-    return _fingerprint(component.name, component.description, component.definition) != _fingerprint(
+    return fingerprint(component.name, component.description, component.definition) != fingerprint(
         latest.name, latest.description, latest.definition
     )
 

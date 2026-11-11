@@ -867,3 +867,270 @@ def test_source_context_falls_back_to_first_defining_member(client, admin_header
     data = _admin(client, admin_headers, "get", f"{SOURCE_BASE}/{commercial.customer_code}").get_json()["data"]
     assert data["primary_insured_id"] == entity.id
     assert data["members"][0]["name"] == "Acme Ltd"
+
+
+def _groups(payload):
+    return payload["definition"]["sections"][0]["groups"]
+
+
+def _spacer():
+    return _field("", "", "spacer")
+
+
+def _controls_draft():
+    """A draft using checkbox groups, blank rows, units, row inputs, spans, field columns and repeats."""
+    payload = _table_draft()
+    building, coverages = _groups(payload)
+    features = _field(
+        "features",
+        "Features",
+        "checkbox_group",
+        options=[_option("alarm"), _option("sprinkler")],
+        radio_layout="vertical",
+        column=2,
+    )
+    building["field_columns"] = 2
+    building["fields"] += [
+        features,
+        _spacer(),
+        _field("finished_area", "Finished area", "number", unit="sq ft", label_display="hidden_full_width"),
+        _field(
+            "alarm_company",
+            "Alarm company",
+            "text",
+            show_when={"field_id": features["id"], "operator": "contains", "value": "alarm"},
+        ),
+    ]
+    coverages["table"]["included_position"] = "left"
+    coverages["table"]["rows"][0]["inputs"] = [
+        {"id": _id(), "key": "area", "label": "Area", "type": "number", "unit": "sq ft"}
+    ]
+    year, make, driver = _field("year", "Year", "number"), _field("make", "Make", "text"), _field(
+        "driver", "Driver", "member"
+    )
+    _groups(payload).append({
+        "id": _id(),
+        "title": "Vehicles",
+        "column": 1,
+        "span": True,
+        "kind": "repeat",
+        "repeat": {
+            "key": "vehicles",
+            "item_label": "Vehicle",
+            "min_items": 1,
+            "max_items": 4,
+            "layout": "stacked",
+            "title_field_ids": [year["id"], make["id"]],
+        },
+        "fields": [
+            year,
+            make,
+            driver,
+            _field(
+                "driver_birth_date",
+                "Driver date of birth",
+                "date",
+                source={"entity": "member", "attribute": "date_of_birth", "picker_field_id": driver["id"]},
+            ),
+            _field("winter_tires", "Winter tires", "checkbox", show_when={"field_id": year["id"], "operator": "truthy"}),
+            # Repeating item keys are scoped to the item, so a top-level key may be reused.
+            _field(
+                "building_included",
+                "Garaged at the building",
+                "checkbox",
+                show_when={"field_id": building["fields"][0]["id"], "operator": "truthy"},
+            ),
+        ],
+    })
+    return payload
+
+
+def test_layout_controls_save_defaults_and_publish(client, admin_headers):
+    legacy = _create(client, admin_headers, _table_draft())
+    building, coverages = _groups(legacy)
+    assert building["span"] is False and building["field_columns"] == 1 and "repeat" not in building
+    assert building["fields"][0]["label_display"] == "visible"
+    assert building["fields"][0]["column"] == 1 and building["fields"][0]["unit"] == ""
+    assert coverages["table"]["included_position"] == "right"
+    assert coverages["table"]["rows"][0]["inputs"] == []
+
+    component = _create(client, admin_headers, _controls_draft())
+    building, coverages, vehicles = _groups(component)
+    assert building["fields"][2]["type"] == "checkbox_group" and building["fields"][2]["column"] == 2
+    assert building["fields"][4]["unit"] == "sq ft"
+    assert building["fields"][4]["label_display"] == "hidden_full_width"
+    assert coverages["table"]["rows"][0]["inputs"][0]["unit"] == "sq ft"
+    assert vehicles["span"] is True and vehicles["repeat"]["key"] == "vehicles"
+    response = _publish(client, admin_headers, component)
+    assert response.status_code == 200, response.get_json()
+
+
+def test_layout_controls_reject_invalid_definitions(client, admin_headers):
+    def rejected(mutate, message=None):
+        payload = _controls_draft()
+        groups = _groups(payload)
+        mutate(payload, groups, groups[0]["fields"], groups[1]["table"], groups[2])
+        response = _admin(client, admin_headers, "post", BASE, json=payload)
+        assert response.status_code == 422, response.get_json()
+        if message:
+            assert message in str(response.get_json()), response.get_json()
+
+    rejected(lambda p, g, f, t, r: f[3].update(key="gap"), "Blank rows have no data key or label.")
+    rejected(lambda p, g, f, t, r: f[3].update(required=True), "Blank rows cannot be required.")
+    rejected(lambda p, g, f, t, r: f[0].update(unit="ea"), "Only number inputs show a unit.")
+    rejected(lambda p, g, f, t, r: f[4].update(unit="x" * 21))
+    rejected(lambda p, g, f, t, r: f[0].update(label_display="collapsed"))
+    rejected(lambda p, g, f, t, r: g[0].update(field_columns=1), "Field column exceeds")
+    rejected(lambda p, g, f, t, r: g[1].update(field_columns=2), "Coverage tables lay out")
+    rejected(lambda p, g, f, t, r: r.update(column=2), "starts in column 1")
+    rejected(
+        lambda p, g, f, t, r: p["definition"]["sections"][0].update(columns=1)
+        or g[1].update(column=1),
+        "Only groups in two-column sections can span",
+    )
+    rejected(lambda p, g, f, t, r: t.update(included_position="middle"))
+    rejected(lambda p, g, f, t, r: f[1].update(options=[_option("x")]), "can have options")
+    inputs = lambda t: t["rows"][0]["inputs"]  # noqa: E731
+    rejected(lambda p, g, f, t, r: inputs(t)[0].update(key="included"), "reserved")
+    rejected(lambda p, g, f, t, r: inputs(t)[0].update(key="deductible"), "already used by a column")
+    rejected(lambda p, g, f, t, r: inputs(t).append({**inputs(t)[0], "id": _id(), "unit": ""}))
+    rejected(lambda p, g, f, t, r: inputs(t)[0].update(type="date"))
+    rejected(lambda p, g, f, t, r: inputs(t)[0].update(type="text"), "Only number inputs show a unit.")
+    rejected(lambda p, g, f, t, r: inputs(t).extend(
+        {"id": _id(), "key": f"extra_{i}", "label": "Extra", "type": "text"} for i in range(3)
+    ), "at most 3 extra inputs")
+    rejected(lambda p, g, f, t, r: r.pop("repeat"), "needs repeat settings")
+    rejected(lambda p, g, f, t, r: g[0].update(repeat=copy.deepcopy(r["repeat"])), "Only repeating groups")
+    rejected(lambda p, g, f, t, r: r["repeat"].update(min_items=5), "cannot exceed the maximum")
+    rejected(lambda p, g, f, t, r: r["repeat"].update(max_items=26))
+    rejected(lambda p, g, f, t, r: r["repeat"].update(layout="grid"))
+    rejected(lambda p, g, f, t, r: r["repeat"].update(key="features"), "already used by")
+    rejected(lambda p, g, f, t, r: r["fields"][1].update(key="year"), "another field in this repeating group")
+    rejected(lambda p, g, f, t, r: r["repeat"].update(title_field_ids=[f[0]["id"]]), "Title fields")
+    rejected(lambda p, g, f, t, r: r["repeat"].update(title_field_ids=[r["fields"][2]["id"]]), "Title fields")
+    rejected(
+        lambda p, g, f, t, r: r["repeat"].update(title_field_ids=[r["fields"][0]["id"]] * 2),
+        "each title field once",
+    )
+    rejected(
+        lambda p, g, f, t, r: f[5].update(show_when={"field_id": r["fields"][0]["id"], "operator": "truthy"}),
+        "same group",
+    )
+    rejected(
+        lambda p, g, f, t, r: t["rows"][0].update(show_when={"field_id": r["fields"][0]["id"], "operator": "truthy"}),
+        "same group",
+    )
+    rejected(
+        lambda p, g, f, t, r: f[5].update(show_when={"field_id": f[3]["id"], "operator": "truthy"}),
+        "Blank rows cannot control visibility.",
+    )
+    rejected(
+        lambda p, g, f, t, r: f.append(_field(
+            "outside_birth_date",
+            "Outside",
+            "date",
+            source={"entity": "member", "attribute": "date_of_birth", "picker_field_id": r["fields"][2]["id"]},
+        )),
+        "only fill fields in the same group",
+    )
+    rejected(
+        lambda p, g, f, t, r: f[5]["show_when"].update(operator="equals"),
+        "Checkbox group conditions check whether an option is included.",
+    )
+    rejected(
+        lambda p, g, f, t, r: f[1].update(show_when={"field_id": f[0]["id"], "operator": "contains", "value": "x"}),
+        "Only checkbox group conditions",
+    )
+    rejected(lambda p, g, f, t, r: f[5]["show_when"].update(value="pool"), "must match an option value")
+    rejected(lambda p, g, f, t, r: f[5]["show_when"].update(value=""), "Choose the option")
+    rejected(lambda p, g, f, t, r: f[5]["show_when"].pop("value"), "comparison value is required")
+
+
+def test_repeat_and_row_input_publish_rules(client, admin_headers):
+    def publish_status(mutate):
+        payload = _controls_draft()
+        groups = _groups(payload)
+        mutate(groups[0]["fields"], groups[1]["table"], groups[2])
+        response = _admin(client, admin_headers, "post", BASE, json=payload)
+        assert response.status_code == 201, response.get_json()
+        return _publish(client, admin_headers, response.get_json()["data"])
+
+    def line(repeat, fields=None):
+        repeat["repeat"]["layout"] = "line"
+        if fields is not None:
+            repeat["fields"][:] = fields
+            repeat["repeat"]["title_field_ids"] = []
+
+    response = publish_status(lambda f, t, r: line(r, [_field("vin", "VIN", "text"), _field("km", "Km", "number", unit="km")]))
+    assert response.status_code == 200, response.get_json()
+    response = publish_status(lambda f, t, r: line(r))
+    assert response.status_code == 200, response.get_json()
+    response = publish_status(lambda f, t, r: line(r, [_field("garage", "Garage", "address")]))
+    assert response.status_code == 422 and "Items listed one per line only fit" in str(response.get_json())
+    response = publish_status(lambda f, t, r: line(r, [_field(f"f_{i}", "F", "text") for i in range(7)]))
+    assert response.status_code == 422 and "at most 6 fields" in str(response.get_json())
+    response = publish_status(lambda f, t, r: line(r, [_spacer(), _field("vin", "VIN", "text")]))
+    assert response.status_code == 422
+    response = publish_status(lambda f, t, r: (r["fields"].__setitem__(slice(None), [_spacer()]),
+                                               r["repeat"].update(title_field_ids=[])))
+    assert response.status_code == 422 and "Add at least one field to the repeating group" in str(response.get_json())
+    response = publish_status(lambda f, t, r: r["repeat"].update(key="", item_label=""))
+    assert response.status_code == 422
+    response = publish_status(lambda f, t, r: t["rows"][0]["inputs"][0].update(label=""))
+    assert response.status_code == 422
+    # A row may consist of its extra inputs alone.
+    response = publish_status(lambda f, t, r: (
+        t.update(included_column=False),
+        t["rows"][0].update(na_column_ids=[column["id"] for column in t["columns"]], option_overrides=[]),
+        t["rows"][1].update(na_column_ids=[]),
+    ))
+    assert response.status_code == 200, response.get_json()
+
+
+def test_published_repeat_and_row_input_identities_cannot_be_reassigned(client, admin_headers):
+    component = _create(client, admin_headers, _controls_draft())
+    published = _publish(client, admin_headers, component).get_json()["data"]
+
+    current = {"component": published}
+
+    def save_status(mutate):
+        definition = copy.deepcopy(published["definition"])
+        groups = definition["sections"][0]["groups"]
+        mutate(groups[0]["fields"], groups[1]["table"], groups[2])
+        response = _save(client, admin_headers, current["component"], definition)
+        assert response.status_code in (200, 409), response.get_json()
+        if response.status_code == 200:
+            current["component"] = response.get_json()["data"]
+        return response.status_code
+
+    row_inputs = lambda t: t["rows"][0]["inputs"]  # noqa: E731
+    assert save_status(lambda f, t, r: r["repeat"].update(key="cars")) == 409
+    assert save_status(lambda f, t, r: r["fields"][1].update(key="model")) == 409
+    assert save_status(lambda f, t, r: row_inputs(t)[0].update(key="square_feet")) == 409
+    assert save_status(lambda f, t, r: row_inputs(t)[0].update(type="currency", unit="")) == 409
+    assert save_status(lambda f, t, r: (f[5].pop("show_when"), f[2].update(type="select"))) == 409
+    # Moving a field between a repeating item and the top level changes where its answers live.
+    assert save_status(lambda f, t, r: f.append(r["fields"].pop(2))) == 409
+    assert save_status(lambda f, t, r: (
+        r["fields"][1].update(key="make_old"),
+        r["fields"].append(_field("make", "Make", "text")),
+    )) == 409
+    assert save_status(lambda f, t, r: (
+        t["columns"][0].update(key="deductible_old"),
+        row_inputs(t).append({"id": _id(), "key": "deductible", "label": "Deductible", "type": "text"}),
+    )) == 409
+    assert save_status(lambda f, t, r: (
+        row_inputs(t)[0].update(key="area_old"),
+        t["columns"].append({"id": _id(), "key": "area", "label": "Area", "type": "number", "options": []}),
+    )) == 409
+    # Another row's inputs and a top-level field may reuse the key.
+    assert save_status(lambda f, t, r: (
+        t["rows"][1]["inputs"].append({"id": _id(), "key": "area", "label": "Area", "type": "number"}),
+        f.append(_field("make", "Make", "text")),
+    )) == 200
+    # Blank rows hold no answers, so a published blank row may become a field.
+    assert save_status(lambda f, t, r: f[3].update(key="gap_filler", label="Now a field", type="text")) == 200
+    assert save_status(lambda f, t, r: (
+        r["repeat"].update(item_label="Car", min_items=0, layout="line", title_field_ids=[]),
+        r["fields"][3].update(label="Birth date"),
+    )) == 200

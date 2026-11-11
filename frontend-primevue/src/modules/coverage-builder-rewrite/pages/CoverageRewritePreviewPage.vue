@@ -21,6 +21,8 @@ const context = ref<SourceContext | null>(null);
 const validate = ref(false);
 const output = ref("");
 const error = ref("");
+// What the host is previewing. A new scope is a different page, so it starts a fresh test session.
+let scope = "";
 function receive(event: MessageEvent) {
   if (event.origin !== location.origin || event.source !== parent || parent === window) return;
   const data = event.data;
@@ -37,9 +39,22 @@ function receive(event: MessageEvent) {
     blocks.value = null;
   }
   context.value = isSourceContext(data.context) ? data.context : null;
+  const next = typeof data.scope === "string" ? data.scope : "";
+  if (next !== scope) {
+    scope = next;
+    validate.value = false;
+    output.value = "";
+    error.value = "";
+    window.scrollTo({ top: 0 });
+  }
 }
+// Lists in answers (checkbox groups, repeating items) can be reactive proxies, which
+// postMessage cannot clone; answers are plain JSON, so a JSON copy is exact.
 const post = (value: Answers | PageAnswers) =>
-  parent.postMessage({ type: "coverage-builder-rewrite:answers", answers: value }, location.origin);
+  parent.postMessage(
+    { type: "coverage-builder-rewrite:answers", answers: JSON.parse(JSON.stringify(value)) },
+    location.origin,
+  );
 function update(value: Answers) {
   answers.value = value;
   output.value = "";

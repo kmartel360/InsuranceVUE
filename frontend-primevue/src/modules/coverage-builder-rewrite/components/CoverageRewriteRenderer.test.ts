@@ -3,7 +3,15 @@ import { mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Checkbox from "primevue/checkbox";
 import Select from "primevue/select";
-import type { SourceContext } from "../services/coverageBuilderApi";
+import InputNumber from "primevue/inputnumber";
+import { nextTick } from "vue";
+import type {
+  Answers,
+  CoverageDefinition,
+  CoverageField,
+  CoverageGroup,
+  SourceContext,
+} from "../services/coverageBuilderApi";
 import Renderer from "./CoverageRewriteRenderer.vue";
 import {
   addressKey,
@@ -15,6 +23,9 @@ import {
   newGroup,
   newRow,
   newSection,
+  itemFieldId,
+  itemsKey,
+  newRowInput,
 } from "../services/definition";
 let wrapper: VueWrapper;
 beforeEach(() =>
@@ -285,7 +296,7 @@ it("disables radios in design mode and explains when no options exist", async ()
   ).toBe(true);
   expect(wrapper.find(".rewrite-radio-clear").exists()).toBe(false);
   construction.options = [];
-  await wrapper.setProps({ definition: { ...definition } });
+  await wrapper.setProps({ definition: structuredClone(definition) });
   expect(wrapper.find('[role="radiogroup"]').exists()).toBe(false);
   expect(wrapper.text()).toContain("No options yet.");
 });
@@ -477,4 +488,313 @@ it("shows formatted addresses and member names when read-only", () => {
   const values = wrapper.findAll(".rewrite-readonly").map((value) => value.element.textContent);
   expect(values).toEqual(["Jane Doe", "9 Side Rd\nKingston, ON K7L 3N6"]);
   expect(wrapper.find("input").exists()).toBe(false);
+});
+
+const option = (value: string, label = value) => ({ id: crypto.randomUUID(), label, value });
+function single(fields: CoverageField[], patch: Partial<CoverageGroup> = {}) {
+  const definition = blankDraft().definition,
+    section = newSection(),
+    group = { ...newGroup(), ...patch };
+  group.fields.push(...fields);
+  section.groups.push(group);
+  definition.sections.push(section);
+  return { definition, group };
+}
+/** Mounts like a parent with v-model, so emitted answers flow straight back in. */
+function mountModel(definition: CoverageDefinition, answers: Answers = {}, extra = {}) {
+  wrapper = mount(Renderer, {
+    attachTo: document.body,
+    props: {
+      definition,
+      modelValue: answers,
+      ...extra,
+      "onUpdate:modelValue": (value: Answers) => wrapper.setProps({ modelValue: value }),
+    },
+    global: { plugins: [PrimeVue] },
+  });
+  return wrapper;
+}
+const answersNow = () => (wrapper.props() as { modelValue: Answers }).modelValue;
+it("stores checkbox group answers in option order and shows them read-only", async () => {
+  const features: CoverageField = {
+    ...newField(),
+    key: "features",
+    label: "Protection",
+    type: "checkbox_group",
+    options: [option("alarm", "Alarm"), option("sprinkler", "Sprinklers")],
+  };
+  const { definition } = single([features]);
+  mountModel(definition);
+  const group = wrapper.get('[role="group"]');
+  expect(group.attributes("aria-labelledby")).toBe(
+    wrapper.get(".rewrite-field-label").attributes("id"),
+  );
+  const [alarm, sprinkler] = wrapper.findAllComponents(Checkbox);
+  sprinkler!.vm.$emit("update:modelValue", true);
+  await nextTick();
+  alarm!.vm.$emit("update:modelValue", true);
+  await nextTick();
+  expect(answersNow()[features.id]).toEqual(["alarm", "sprinkler"]);
+  sprinkler!.vm.$emit("update:modelValue", false);
+  await nextTick();
+  expect(answersNow()[features.id]).toEqual(["alarm"]);
+  await wrapper.setProps({ readonly: true, modelValue: { [features.id]: ["sprinkler", "alarm"] } });
+  expect(wrapper.get(".rewrite-readonly").text()).toBe("Alarm, Sprinklers");
+});
+it("renders blank rows, hidden labels and number units", async () => {
+  const spacer: CoverageField = { ...newField(), type: "spacer" };
+  const hidden: CoverageField = {
+    ...newField(),
+    key: "notes",
+    label: "Notes",
+    label_display: "hidden",
+  };
+  const wide: CoverageField = {
+    ...newField(),
+    key: "remarks",
+    label: "Remarks",
+    type: "textarea",
+    label_display: "hidden_full_width",
+  };
+  const area: CoverageField = {
+    ...newField(),
+    key: "area",
+    label: "Area",
+    type: "number",
+    unit: "sq ft",
+  };
+  const { definition } = single([spacer, hidden, wide, area]);
+  wrapper = mount(Renderer, {
+    props: { definition, modelValue: { [area.id]: 240 } },
+    global: { plugins: [PrimeVue] },
+  });
+  const rows = wrapper.findAll(".rewrite-field");
+  expect(rows[0]!.find(".rewrite-spacer").exists()).toBe(true);
+  expect(rows[0]!.find("input, label").exists()).toBe(false);
+  // Hidden labels stay available to screen readers and keep the control labelled.
+  const notesLabel = wrapper.get(`label[for="rewrite-${hidden.id}"]`);
+  expect(notesLabel.get("span").classes()).toContain("sr-only");
+  expect(notesLabel.text()).toBe("Notes");
+  expect(rows[2]!.get(".rewrite-field-row").classes()).toContain("rewrite-field-row--full");
+  expect(wrapper.get(`label[for="rewrite-${wide.id}"]`).classes()).toContain("sr-only");
+  expect(rows[3]!.get(".rewrite-unit").text()).toBe("sq ft");
+  expect(wrapper.get(`label[for="rewrite-${area.id}"]`).text()).toBe("Area, in sq ft");
+  await wrapper.setProps({ readonly: true });
+  expect(wrapper.findAll(".rewrite-readonly").at(-1)!.text()).toBe("240 sq ft");
+  await wrapper.setProps({ readonly: false, design: true });
+  expect(wrapper.find('[aria-label="Edit blank row"]').exists()).toBe(true);
+  expect(wrapper.get(".rewrite-spacer-caption").text()).toBe("Blank row");
+});
+it("splits two field columns and closes the gap when one column is hidden", async () => {
+  const show: CoverageField = { ...newField(), key: "show", label: "Show", type: "checkbox" };
+  const right: CoverageField = {
+    ...newField(),
+    key: "right",
+    label: "Right",
+    column: 2,
+    show_when: { field_id: show.id, operator: "equals", value: true },
+  };
+  const { definition } = single([show, right], { field_columns: 2 });
+  wrapper = mount(Renderer, {
+    props: { definition, modelValue: { [show.id]: true } },
+    global: { plugins: [PrimeVue] },
+  });
+  const columns = wrapper.findAll(".rewrite-field-column");
+  expect(columns.map((column) => column.find("label, span").text())).toEqual(["Show", "Right"]);
+  await wrapper.setProps({ modelValue: { [show.id]: false } });
+  expect(wrapper.find(".rewrite-field-columns").exists()).toBe(false);
+  await wrapper.setProps({ design: true });
+  expect(wrapper.findAll(".rewrite-field-column")).toHaveLength(2);
+});
+it("keeps blank rows only while two field columns can sit side by side", async () => {
+  const show: CoverageField = { ...newField(), key: "show", label: "Show", type: "checkbox" };
+  const spacer: CoverageField = { ...newField(), type: "spacer" };
+  const right: CoverageField = {
+    ...newField(),
+    key: "right",
+    label: "Right",
+    column: 2,
+    show_when: { field_id: show.id, operator: "equals", value: true },
+  };
+  const lonely: CoverageField = { ...spacer, id: crypto.randomUUID(), column: 2 };
+  const { definition } = single([show, spacer, right, lonely], { field_columns: 2 });
+  wrapper = mount(Renderer, {
+    props: { definition, modelValue: { [show.id]: true } },
+    global: { plugins: [PrimeVue] },
+  });
+  // Side by side the blank row stays in the DOM; CSS drops it once the columns stack.
+  expect(wrapper.get(".rewrite-field-columns").classes()).toContain("rewrite-field-columns--live");
+  expect(wrapper.findAll(".rewrite-field--spacer")).toHaveLength(2);
+  await wrapper.setProps({ modelValue: { [show.id]: false } });
+  // Column 2 now holds only a blank row, so the group collapses and drops blank rows.
+  expect(wrapper.find(".rewrite-field-columns").exists()).toBe(false);
+  expect(wrapper.findAll(".rewrite-field--spacer")).toHaveLength(0);
+  expect(wrapper.findAll(".rewrite-field")).toHaveLength(1);
+  await wrapper.setProps({ design: true });
+  expect(wrapper.get(".rewrite-field-columns").classes()).not.toContain(
+    "rewrite-field-columns--live",
+  );
+  expect(wrapper.findAll(".rewrite-field--spacer")).toHaveLength(2);
+});
+it("gives a spanning group its own full-width band between two-column bands", () => {
+  const definition = blankDraft().definition,
+    section = { ...newSection(), columns: 2 as const };
+  const titled = (title: string, patch: Partial<CoverageGroup> = {}) => ({
+    ...newGroup(),
+    title,
+    ...patch,
+  });
+  section.groups.push(
+    titled("Insured"),
+    titled("Location", { column: 2 }),
+    titled("Coverages", { span: true }),
+    titled("Discounts", { column: 2 }),
+  );
+  definition.sections.push(section);
+  wrapper = mount(Renderer, {
+    props: { definition, modelValue: {}, design: true },
+    global: { plugins: [PrimeVue] },
+  });
+  const bands = wrapper.get(".rewrite-bands").element.children;
+  const titles = (el: Element) =>
+    [...el.querySelectorAll(".rewrite-group-title")].map((title) => title.textContent?.trim());
+  expect(bands).toHaveLength(3);
+  expect([...bands[0]!.children].map(titles)).toEqual([["Insured"], ["Location"]]);
+  expect(bands[1]!.classList.contains("rewrite-group")).toBe(true);
+  expect(titles(bands[1]!)).toEqual(["Coverages"]);
+  expect([...bands[2]!.children].map(titles)).toEqual([[], ["Discounts"]]);
+});
+it("puts the included checkbox before the coverage and adds row inputs", async () => {
+  const definition = blankDraft().definition,
+    section = newSection(),
+    group = newGroup("table");
+  const table = group.table!;
+  table.included_position = "left";
+  const row = { ...newRow(), key: "outbuilding", label: "Outbuilding" };
+  const area = {
+    ...newRowInput(),
+    key: "sq_ft",
+    label: "Area",
+    type: "number" as const,
+    unit: "sq ft",
+  };
+  const name = { ...newRowInput(), key: "name", label: "Name" };
+  row.inputs.push(area, name);
+  table.rows.push(row);
+  section.groups.push(group);
+  definition.sections.push(section);
+  mountModel(definition);
+  const header = wrapper.get('[role="rowheader"]:not(.rewrite-table-heading)');
+  // Left checkboxes live in the coverage cell, so no separate included column is drawn.
+  expect(wrapper.findAll('[role="columnheader"]')).toHaveLength(1 + table.columns.length);
+  const included = header.get(`#${CSS.escape(wrapper.findComponent(Checkbox).props("inputId")!)}`);
+  expect(header.get("label.rewrite-row-name").attributes("for")).toBe(included.attributes("id"));
+  const areaInput = wrapper.findComponent(InputNumber);
+  expect(areaInput.props("ariaLabel")).toBe("Outbuilding Area, in sq ft");
+  expect(areaInput.props("disabled")).toBe(true);
+  expect(header.get(`label[for="rewrite-${name.id}"]`).text()).toBe("Name");
+  wrapper.findComponent(Checkbox).vm.$emit("update:modelValue", true);
+  await nextTick();
+  expect(wrapper.findComponent(InputNumber).props("disabled")).toBe(false);
+  wrapper.findComponent(InputNumber).vm.$emit("update:modelValue", 240);
+  await nextTick();
+  expect(answersNow()).toEqual({ [includedKey(row.id)]: true, [area.id]: 240 });
+  await wrapper.setProps({ readonly: true });
+  expect(header.text()).toContain("240 sq ft");
+});
+function vehicles(patch: Partial<NonNullable<CoverageGroup["repeat"]>> = {}) {
+  const leased: CoverageField = { ...newField(), key: "leased", label: "Leased", type: "checkbox" };
+  const make: CoverageField = { ...newField(), key: "make", label: "Make" };
+  const lessor: CoverageField = {
+    ...newField(),
+    key: "lessor",
+    label: "Lessor",
+    show_when: { field_id: leased.id, operator: "equals", value: true },
+  };
+  const { definition, group } = single([make, leased, lessor], { ...newGroup("repeat") });
+  group.title = "Vehicles";
+  group.repeat = {
+    ...group.repeat!,
+    key: "vehicles",
+    item_label: "Vehicle",
+    min_items: 1,
+    max_items: 2,
+    title_field_ids: [make.id],
+    ...patch,
+  };
+  return { definition, group, make, leased, lessor };
+}
+it("adds and removes repeating items and moves focus to the new item", async () => {
+  const { definition, group, make } = vehicles();
+  mountModel(definition);
+  const first = `${group.id}-item-1`;
+  expect(wrapper.findAll(".rewrite-repeat-title").map((title) => title.text())).toEqual([
+    "Vehicle 1",
+  ]);
+  const remove = () => wrapper.findAll('button[aria-label^="Remove"]');
+  expect(remove()[0]!.attributes("disabled")).toBeDefined();
+  await wrapper.get('[aria-label="Add vehicle"]').trigger("click");
+  await nextTick();
+  const [, second] = answersNow()[itemsKey(group.id)] as string[];
+  expect(answersNow()[itemsKey(group.id)]).toEqual([first, second]);
+  expect(document.activeElement?.id).toBe(`rewrite-${itemFieldId(second!, make.id)}`);
+  expect(wrapper.get('[aria-label="Add vehicle"]').attributes("disabled")).toBeDefined();
+  expect(wrapper.get(".rewrite-repeat-limit").text()).toBe("Up to 2 vehicles.");
+  await wrapper.setProps({
+    modelValue: { ...answersNow(), [itemFieldId(first, make.id)]: "Honda" },
+  });
+  expect(wrapper.findAll(".rewrite-repeat-title")[0]!.text()).toBe("Vehicle 1 · Honda");
+  await wrapper.get('[aria-label="Remove Vehicle 1 · Honda"]').trigger("click");
+  await nextTick();
+  expect(answersNow()).toEqual({ [itemsKey(group.id)]: [second] });
+  expect(document.activeElement?.textContent).toContain("Add vehicle");
+});
+it("lists line items as table rows and keeps hidden cells aligned", async () => {
+  const { definition, group, leased, lessor } = vehicles({ layout: "line", max_items: 3 });
+  const first = `${group.id}-item-1`;
+  mountModel(definition, {
+    [itemsKey(group.id)]: [first],
+    [itemFieldId(first, leased.id)]: true,
+    [itemFieldId(first, lessor.id)]: "Bank",
+  });
+  const table = wrapper.get('[role="table"]');
+  expect(table.attributes("aria-label")).toBe("Vehicles");
+  expect(table.findAll('[role="columnheader"]').map((head) => head.text())).toEqual([
+    "Vehicle",
+    "Make",
+    "Leased",
+    "Lessor",
+    "Remove",
+  ]);
+  const row = () => wrapper.findAll('.rewrite-repeat-line[role="row"]')[1]!;
+  expect(row().get('[role="rowheader"]').text()).toBe("Vehicle 1");
+  expect(row().findAll('[role="cell"]')).toHaveLength(4);
+  expect(
+    row()
+      .find(`[id="rewrite-${itemFieldId(first, lessor.id)}"]`)
+      .exists(),
+  ).toBe(true);
+  row().findComponent(Checkbox).vm.$emit("update:modelValue", false);
+  await nextTick();
+  expect(row().findAll('[role="cell"]')).toHaveLength(4);
+  expect(
+    row()
+      .find(`[id="rewrite-${itemFieldId(first, lessor.id)}"]`)
+      .exists(),
+  ).toBe(false);
+});
+it("shows repeating items read-only and a sample item in design mode", async () => {
+  const { definition, make } = vehicles({ min_items: 0 });
+  wrapper = mount(Renderer, {
+    props: { definition, modelValue: {}, readonly: true },
+    global: { plugins: [PrimeVue] },
+  });
+  expect(wrapper.get(".rewrite-repeat-empty").text()).toBe("No vehicles listed.");
+  expect(wrapper.find('[aria-label="Add vehicle"]').exists()).toBe(false);
+  await wrapper.setProps({ readonly: false, design: true });
+  expect(wrapper.get(".rewrite-repeat-title").text()).toBe("Vehicle 1");
+  expect(wrapper.find('[aria-label="Edit Make"]').exists()).toBe(true);
+  expect(wrapper.get('[aria-label="Add vehicle"]').attributes("disabled")).toBeDefined();
+  expect(wrapper.find(`#rewrite-${make.id}`).attributes("disabled")).toBeDefined();
+  expect(wrapper.emitted("update:modelValue")).toBeUndefined();
 });

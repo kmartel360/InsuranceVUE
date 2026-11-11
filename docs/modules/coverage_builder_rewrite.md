@@ -9,17 +9,24 @@ commercial application forms, or any policy coverage screen.
 The first milestone starts with an empty library and supports:
 
 - Creating components, saving unfinished drafts, and publishing immutable versions.
-- Explicit sections (one or two columns), groups assigned to columns, and fields
-  inside groups. One-column sections provide full-width content.
+- Explicit sections (one or two columns), groups assigned to a column or spanning
+  both, and fields inside groups. A group can split its own fields into two
+  columns. One-column sections provide full-width content.
 - Moving sections, groups and fields without changing their identities.
 - Compact and Standard presentation, checkbox label side, radio layout
   (horizontal or vertical), and separate option labels and stored values.
-- Text, long text, number, CAD currency, date, checkbox, select, radio button,
-  Canadian address and member picker fields.
+- Text, long text, number (with an optional unit such as "sq ft"), CAD
+  currency, date, checkbox, checkbox group, select, radio button, Canadian
+  address and member picker fields, plus blank rows for spacing.
+- Visible, screen-reader-only, or hidden full-width field labels.
 - Locked fields that display account or member data and cannot be edited.
 - Coverage tables: one line per coverage with a row label and up to six typed
-  inputs (for example Coverage | Deductible | Limit), an optional Included
-  checkbox, N/A cells, per-row select options and per-row conditions.
+  inputs (for example Coverage | Deductible | Limit), up to three extra inputs
+  beside a coverage's name (for example Coverage | sq ft | Deductible | Limit),
+  an optional Included checkbox on the left or right, N/A cells, per-row select
+  options and per-row conditions.
+- Repeating groups: staff add and remove items (for example vehicles) between a
+  minimum and maximum, stacked as titled blocks or listed one item per line.
 - Group color tones (neutral, blue, green, amber, rose, violet).
 - One visibility condition per field or table row; required validation for
   visible fields and included rows.
@@ -30,7 +37,7 @@ Pages, forms and policy attachment (including freezing locked values at
 review/issue) follow in the order described in
 [Composition: pages and forms](#composition-pages-and-forms).
 Legacy-definition import, document mapping, defaults, calculations,
-user-added repeating rows, dependent option lists, undo/redo and specialized
+dependent option lists, undo/redo and specialized
 insurance controls are later milestones.
 Unsupported schema properties are rejected, not silently discarded.
 
@@ -83,32 +90,45 @@ The optimistic `version` token is independent of both.
 Component draft: name + description + definition
   Definition: schema_version + layout + sections[]
     Section: id + title + columns (1 or 2) + groups[]
-      Group: id + title + column (1 or 2) + tone + kind (fields | table)
-             + fields[] + table (only when kind = table)
-        Field: id + key + label + type + required
-               + checkbox_label_position + radio_layout + address_line2
-               + default_province + member_default + options[]
+      Group: id + title + column (1 or 2) + span + field_columns (1 or 2)
+             + tone + kind (fields | table | repeat) + fields[]
+             + table (only when kind = table) + repeat (only when kind = repeat)
+        Field: id + key + label + type + required + label_display
+               + column (1 or 2) + unit + checkbox_label_position
+               + radio_layout + address_line2 + default_province
+               + member_default + options[]
                + optional source + optional show_when
+        Repeat: key + item_label + min_items + max_items
+                + layout (stacked | line) + title_field_ids[]
           Option: id + label + value
           Source: entity (account | member) + attribute
                   + picker_field_id (member only) + address_type (member address only)
           Condition: field_id + operator + optional value
-        Table: row_header + included_column + included_label + columns[] + rows[]
+        Table: row_header + included_column + included_label
+               + included_position (left | right) + columns[] + rows[]
           Column: id + key + label + type (text | number | currency | select)
                   + options[]
-          Row: id + key + label + required + na_column_ids[]
+          Row: id + key + label + required + na_column_ids[] + inputs[]
                + option_overrides[] + optional show_when
+            Input: id + key + label + type (text | number | currency) + unit
             Override: column_id + options[]
 ```
 
 IDs are permanent UUIDs, distinct from display labels and data keys. Field and
 row keys share one component-local namespace; column keys are unique within
-their table. Runtime test answers are keyed by field ID (`rowId:columnId` and
-`rowId:included` for table cells, `fieldId:part` for address parts); active
-output resolves them to data keys.
+their table. A repeating group's key joins the component-local namespace, while
+the fields inside it form their own namespace because each item outputs its own
+record. Row input keys share their table's column-key namespace, and `included`
+is reserved. Runtime test answers are keyed by field ID (`rowId:columnId` and
+`rowId:included` for table cells, the input ID for row inputs, `fieldId:part`
+for address parts, `groupId:items` for a repeating group's item list and
+`itemId:fieldId` for a field in one item); active output resolves them to data
+keys. IDs never contain colons.
 Once published, a field or row ID's key, a column ID's key and type, and an
 option ID's stored value cannot be redefined, and a table's published column key
-cannot move to a different column. The one permitted type change is between
+cannot move to a different column. A published repeating group keeps its key, a
+published row input keeps its key and type, and a published field cannot move
+into or out of a repeating group, because its saved answers live there. The one permitted type change is between
 select and radio: both are single-choice fields that store the same option
 values, so a published field may switch either way. Removal
 from a later draft does not change older versions or allow reassignment of a
@@ -116,15 +136,16 @@ historical field key to a new identity.
 
 Group/field array order defines order within each column. Mobile reads column 1
 then column 2 for each section. Switching a section to one column moves its groups
-to column 1. Moving a field or group never renames its data keys.
+to column 1 and clears spanning. Moving a field or group never renames its data
+keys.
 
 Drafts may have unfinished fields. Publishing validates complete keys, labels
 and options. Duplicate identities, duplicate nonblank keys, invalid column
 assignments and dangling/circular conditions are rejected even in drafts.
 To bound request size, definitions are limited to 50 sections, 25 groups per
-section, 50 fields per group, 6 columns and 100 rows per table, 1,000 fields and
-table rows total, 50 options per field, column or row override and 5,000 options
-total.
+section, 50 fields per group, 6 columns and 100 rows per table, 3 inputs per row,
+1,000 fields and table rows total, 50 options per field, column or row override
+and 5,000 options total. A repeating group allows 0–25 items.
 
 ## Radio buttons
 
@@ -147,6 +168,50 @@ presentation differs.
 - In the editor, switching between select and radio keeps the options and
   test answer; switching to any other type clears them. Table columns cannot
   be radio buttons; they stay select so each coverage keeps one line.
+
+## Checkbox groups
+
+A checkbox group (`type: checkbox_group`) lets staff tick any number of
+options. It shares the option editor and `radio_layout` with select and radio.
+
+- The answer and output are a list of option values in option order, whatever
+  order they were ticked in. Unticking every option outputs `[]`.
+- Required means at least one option. Every value must be a current option.
+- Rules offer **includes** / **doesn't include** an option and **Any selected**
+  / **None selected**. Like an unanswered checkbox, an untouched group matches
+  none of them; **None selected** matches only after options were unticked.
+- Checkbox groups cannot be table columns, repeating line items or item titles.
+
+## Blank rows, labels and units
+
+- **Blank rows** (`type: spacer`) add a gap the height of a field, for example to
+  line up two field columns. They have no key, label, requirement, data source
+  or answer, never appear in output and cannot control visibility. The editor
+  lists them as "Blank row". In a group with two field columns they only show
+  while the columns sit side by side, so stacked columns have no empty gaps.
+- **Label display** (`label_display`): `visible` (default), `hidden` keeps the
+  control in its column with the label available to screen readers only, and
+  `hidden_full_width` also lets the control take the label's space. Blank rows
+  and repeating line items have no label setting; line items use column headers.
+- **Units** (`unit`, up to 20 characters) apply to number fields only. The unit
+  shows after the input, is read as "Area, in sq ft", and appears after the value
+  when read-only. Output stores the plain number. Changing the type clears it.
+
+## Layout: spanning groups and field columns
+
+In a two-column section, a group's **Position** is column 1, column 2 or **Both
+columns** (`span: true`, stored with `column: 1`). A spanning group takes the full
+width; groups before and after it keep their own two-column bands, so a section
+can read "Insured | Location", then a full-width coverage table, then "— |
+Discounts". Section columns sit side by side once the form is at least 52rem
+wide.
+
+A fields or stacked repeating group can split its own fields into two columns
+(`field_columns: 2`, each field choosing `column` 1 or 2). They sit side by side
+once the group is at least 40rem wide, otherwise column 1 reads before column 2.
+When conditions hide every field in one column, the other takes the full width.
+Tables and line layouts always use one field column. Going back to one column
+moves every field to column 1.
 
 ## Address fields
 
@@ -243,14 +308,65 @@ Active output nests cell answers under the row key:
   label for the Included checkbox, and an applicable column or Included on every
   row. Every applicable select cell also needs options, either the column's or
   the row's own.
-- **Editing**: a group's kind can change only while it is empty. Changing a
+- **Row inputs**: a row can hold up to three extra inputs (text, number or
+  currency, each with an optional unit) beside its name, in the order shown.
+  They answer by input ID and output under the row next to the cells, for
+  example `{"outbuilding": {"included": true, "sq_ft": 240, "deductible": 500}}`.
+  They follow the row's Included checkbox and requirement. With a unit, the unit
+  replaces the visible label and the input is named "Outbuilding Area, in sq ft".
+- **Included position**: `right` (default) draws its own column; `left` puts
+  the checkbox before the coverage name, which becomes its label.
+- **Editing**: a table can change kind only while it is empty. Changing a
   column's type clears its options, its row overrides and its test answers.
+  Changing a row input to text clears its unit.
 
 Tables keep one line per coverage with a header row until the container is too
 narrow, then stack each coverage into labelled two-column cells. Tables with 1–2
 columns stack at 30rem, 3–4 columns at 43rem and 5–6 columns at 56rem. The
 breakpoint is the group's width, so a half-width group stacks sooner than a
 full-width one.
+
+## Repeating groups
+
+A repeating group (`kind: repeat`) holds template fields that staff fill in once
+per item, for example one block per vehicle.
+
+```json
+{"vehicles": [{"year": 2019, "make": "Honda"}, {"leased": true, "lessor": "Bank"}]}
+```
+
+- **Items**: the form starts with `min_items` items. **Add vehicle** stays
+  available until `max_items` ("Up to 3 vehicles.") and moves focus to the new
+  item; remove buttons stay disabled at the minimum and return focus to Add.
+  Removing an item drops its answers. Output lists every item, even an empty
+  one, so positions stay meaningful.
+- **Names**: `item_label` names the items in buttons, counts and errors
+  ("Add at least 1 vehicle."), with simple plurals and acronyms kept ("ATVs").
+  Up to three `title_field_ids` (text, number, currency, date, select or radio)
+  extend a stacked item's title, as in "Vehicle 1 · 2019 Honda".
+- **Layouts**: `stacked` gives each item a titled block that can use two field
+  columns. `line` lists one item per line under column headers, for at most six
+  text, number, currency, date, select, checkbox or member picker fields. A
+  hidden field leaves its cell empty so columns stay aligned. Below 36rem, line
+  items stack with each cell labelled.
+- **Answers**: `groupId:items` holds the item IDs; a field in an item answers at
+  `itemId:fieldId`. Items are validated one by one, along with the count.
+- **Design and read-only**: Design shows one sample item whose fields can be
+  selected. Read-only shows the items without Add or Remove, or "No vehicles
+  listed."
+- **Editing**: a fields group and a repeating group convert into each other while
+  none of their fields is published. Drafts may hold an empty group; publishing
+  requires a field and the line-layout limits.
+
+## Condition and picker scope
+
+A field inside a repeating group can show or hide on a top-level field or on
+another field in the same item; it reads that item's own answer. Top-level
+fields and table rows can only use top-level fields, and page rules in forms use
+top-level fields only. Blank rows never control anything. A member picker inside
+a repeating group can only fill locked fields in the same group, so each vehicle
+can name its own driver. The editor refuses a move or type change that would
+break a rule or source and explains which to change first.
 
 ## Group tones
 
@@ -318,8 +434,8 @@ Delivery order:
 | # | Milestone | Status |
 |---|---|---|
 | 1 | **Page library**: admin-only, no policy impact | built; verified in a real browser |
-| 2 | **Form builder**: pinned pages in order, offered specialty pages, whole-form preview; publishing enforces one placement of a component per form | planned |
-| 3 | **Page rules** on form placements | planned |
+| 2 | **Form builder**: pinned pages in order, offered specialty pages, whole-form preview; publishing enforces one placement of a component per form | built; verified in a real browser |
+| 3 | **Page rules** on form placements | built; verified with backend and frontend contract tests |
 | 4 | **Attachment and policy**: nullable line-of-business column, a `form` coverage adapter beside the existing template adapter, answer persistence, freezing locked values at review/issue, renewals and endorsements. Shared infrastructure, so it is logged in [policy_rewrite_isolation.md](./policy_rewrite_isolation.md) | planned |
 | 5 | Legacy-definition import, document mapping, calculations, bulk "update dependents" helper | later |
 
@@ -398,18 +514,131 @@ Editor behaviour:
 - The shared Axios interceptor in `services/api.ts` rejects every 409 with the
   response body plus `type: "VERSION_CONFLICT"` (not an `AxiosError`) and opens
   the global "Record Changed" dialog. Code that needs a 409's `message` or
-  `details` must read that shape. `pageFailure` in `pagesApi.ts` accepts both
-  shapes, and its tests send a 409 through the real interceptor.
+  `details` must read that shape. `failureBody` in `pagesApi.ts` accepts both
+  shapes and is shared by `pageFailure` and the forms' `formFailure`; their tests
+  send a 409 through the real interceptor.
+
+### Forms
+
+A form is an ordered list of pinned **regular** pages plus the **specialty**
+pages it offers. Nothing consumes forms yet: attaching one to a line of business
+and answering it on a policy is milestone 4.
+
+Routes (administrator only), with a Components / Pages / Forms tab bar shared by
+the three libraries:
+
+- `/admin/coverage-builder-rewrite/forms`: form library
+- `/admin/coverage-builder-rewrite/forms/new`: new form
+- `/admin/coverage-builder-rewrite/forms/:id`: draft editor
+
+Backend: routes in `app/api/coverage_builder_rewrite.py` (a third blueprint,
+`forms_bp`), `app/api/coverage_builder_rewrite_form_schemas.py`,
+`app/services/coverage_builder_rewrite_forms.py` and migration
+`coverage_builder_rewrite_003`. Frontend, in the module directory:
+`pages/CoverageRewriteFormLibraryPage.vue`, `pages/CoverageRewriteFormEditorPage.vue`,
+`components/CoverageRewriteFormPageSection.vue`,
+`components/CoverageRewriteFormPreview.vue`, `services/formsApi.ts` and
+`services/formDefinition.ts`.
+
+API paths are under `/api/coverage-builder-rewrite/forms`, with the same
+envelope, errors, optimistic `version` token and publish flow as pages:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/` | List summaries (page count, specialty count, status) |
+| POST | `/` | Create draft |
+| GET | `/:id` | Draft, version summaries and resolved pages |
+| PUT | `/:id` | Save full draft, with `version` token |
+| POST | `/:id/publish` | Publish saved draft, with `version` token |
+| GET | `/:id/versions/:number` | Read an immutable snapshot and its resolved pages |
+
+```text
+Form draft: name + description + definition
+  Definition: schema_version + pages[] + specialty_pages[]
+    Placement: id + key + page_id + version + optional show_when
+    show_when: earlier page placement + component placement + field + typed condition
+```
+
+- `id` is a permanent UUID for the placement. `key` names the placement within
+  the form (`^[a-z][a-z0-9_]*$`, at most 100 characters) and is the namespace for
+  that page's answers. Ids and keys are unique across both lists.
+- `page_id` and `version` pin one **published** page version. `pages` accept only
+  `standard` pages and `specialty_pages` only `specialty` pages. A pin that does
+  not exist or has the wrong kind is a 422 on save whose `details` map placement
+  ids to messages.
+- A page can be placed at most once per form (across both lists), and each list
+  has at most 50 placements.
+- A regular page may have one `show_when` condition. It names a field by the
+  earlier regular page placement, component placement and stable field id, then
+  reuses that field's typed `equals`, `not_equals`, `truthy` or `falsy` operator.
+  The API rejects forward, missing, mismatched and specialty-page references,
+  including values that do not match the controller's type or current options.
+  Specialty pages remain manually offered; they cannot have page rules.
+- Rules are stored in the form's JSON definition, so milestone 3 needs no new
+  database migration. They are part of the immutable published form snapshot.
+- Identity is checked against every published version of the form, as for pages:
+  a published placement's `key` and `page_id` cannot change, a key stays reserved
+  after its placement is removed, and only `version` may move. A violation is a
+  409 `Version conflict` whose `details` map placement ids to messages.
+- A stale `version` token is a 409 `Version conflict` with
+  `details: {current_version, provided_version}`, and the open draft is kept.
+- Publishing needs at least one regular page and refuses a component that sits
+  on more than one of the form's pages (regular or specialty), so a component's
+  answers are asked once. That is a 422 whose `details` are keyed by the involved
+  page placement ids, for example `"Dwelling" is also on "Roof" and "Water damage".`
+  A draft with duplicates can still be saved. Publishing an unchanged draft is a
+  409 ("The saved draft has no unpublished changes."), and a failed publish
+  leaves no version row.
+- The full form response (not the list or `versions/:number`) carries `pages[]`,
+  one resolved page per placement (placement id, page id, name, kind, pinned
+  version, `latest_version`, `update_available` and its pinned components), plus
+  `published_placements` (`[{id, key, page_id}]`) for locking published keys. It
+  lists `versions` newest first. Published snapshots store only the pins.
+
+Editor behaviour:
+
+- Two lists: **Pages** (always part of the form, in order) and **Specialty pages**
+  (offered; staff add one from a list on the policy). Each picker offers the
+  latest published version of pages of the right kind that are not already on the
+  form, and hints at unpublished pages that are not listed.
+- Each row shows the pinned version and its components, move and remove
+  controls, the placement key (locked once published), "Version N is available."
+  with **Update to vN**, and a per-row warning when it shares a component with
+  another page. A banner repeats that warning, and Publish stays disabled while
+  it applies (the backend enforces it regardless).
+- The preview shows one page at a time as tabs: every regular page, plus
+  specialty pages added from **Add specialty page to preview** and dropped with
+  **Remove from preview**, as staff will do on a policy. One iframe is reused,
+  each page keeps its own test answers (in editor memory only, never saved) and
+  the Test account control appears once a loaded page uses account or member data.
+  A regular page with a rule appears only when the earlier controller page and
+  controller field are visible and the typed answer matches. Hidden page answers
+  are retained, and a page whose rule cannot be evaluated is not shown; the
+  preview reports the load or rule error. The shown page stays active when pages
+  are reordered.
+- Pinned page definitions load lazily: the active tab, the pages needed to
+  evaluate existing rules, and (on demand) earlier pages used to configure a rule
+  are fetched and cached.
+- The leave, `beforeunload` and reload guards, conflict handling and focus
+  management match the page editor. Removing a row moves focus to the
+  neighbouring row's remove button or the picker, moving a row keeps focus on its
+  control, and a status line announces both. The editor sits in the app's
+  `keep-alive` tab cache, so choosing "Leave" keeps an unsaved draft in that tab
+  until it is closed, as in the component and page editors.
+- Long unbroken names wrap in the headings, rows, library and history dialog, and
+  preview tab names truncate at 16rem with the full name in a tooltip.
 
 ## Rollout
 
 Apply the additive builder migrations (`coverage_builder_rewrite_001` for
-components, `coverage_builder_rewrite_002` for pages) through the normal
-application deployment process before using the library. Implementation verification uses only the
+components, `coverage_builder_rewrite_002` for pages, `coverage_builder_rewrite_003`
+for forms) through the normal application deployment process before using the
+library. Implementation verification uses only the
 disposable test database; it does not apply migrations to an application database.
-There is no enrollment, import, seed, or policy migration in this milestone.
+There is no enrollment, import, seed, or policy migration in these milestones.
 
 Frontend tests live alongside the rewrite services/components/pages. Backend
-tests are in `tests/test_coverage_builder_rewrite.py` and
-`tests/test_coverage_builder_rewrite_pages.py`. Legacy builder regression
+tests are in `tests/test_coverage_builder_rewrite.py`,
+`tests/test_coverage_builder_rewrite_pages.py` and
+`tests/test_coverage_builder_rewrite_forms.py`. Legacy builder regression
 tests remain in place and should run alongside this module's focused tests.

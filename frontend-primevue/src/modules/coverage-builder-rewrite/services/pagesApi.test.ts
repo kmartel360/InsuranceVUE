@@ -65,6 +65,8 @@ it("normalizes the component definitions resolved for each placement", async () 
     id: "g",
     title: "",
     column: 1,
+    span: false,
+    field_columns: 1,
     tone: "neutral",
     kind: "fields",
     fields: [],

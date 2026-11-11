@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { CoverageDefinition, CoverageField, SourceContext } from "./coverageBuilderApi";
+import type {
+  Answers,
+  CoverageDefinition,
+  CoverageField,
+  SourceContext,
+} from "./coverageBuilderApi";
 import {
   activeFields,
   addressKey,
@@ -28,6 +33,20 @@ import {
   newRow,
   newSection,
   normalizeDefinition,
+  addRepeatItem,
+  allowedControllers,
+  itemFieldId,
+  itemNoun,
+  itemsKey,
+  itemTitle,
+  newRowInput,
+  operatorChoices,
+  removeRepeatItem,
+  repeatItems,
+  ruleFits,
+  scopeProblem,
+  topFieldsOf,
+  withOperator,
 } from "./definition";
 
 function form() {
@@ -563,5 +582,288 @@ describe("rewrite address and locked fields", () => {
       member_default: "primary_insured",
       source: null,
     });
+  });
+});
+
+const option = (value: string) => ({ id: crypto.randomUUID(), label: value, value });
+function vehicleForm() {
+  const definition = blankDraft().definition;
+  const section = newSection(),
+    policy = newGroup(),
+    vehicles = newGroup("repeat");
+  const commercial: CoverageField = {
+    ...newField(),
+    key: "commercial",
+    label: "Commercial",
+    type: "checkbox",
+  };
+  const year: CoverageField = { ...newField(), key: "year", label: "Year", type: "number" };
+  const make: CoverageField = { ...newField(), key: "make", label: "Make" };
+  const leased: CoverageField = { ...newField(), key: "leased", label: "Leased", type: "checkbox" };
+  const lessor: CoverageField = {
+    ...newField(),
+    key: "lessor",
+    label: "Lessor",
+    required: true,
+    show_when: { field_id: leased.id, operator: "equals", value: true },
+  };
+  const usage: CoverageField = {
+    ...newField(),
+    key: "usage",
+    label: "Business use",
+    show_when: { field_id: commercial.id, operator: "equals", value: true },
+  };
+  policy.fields.push(commercial);
+  vehicles.fields.push(year, make, leased, lessor, usage);
+  vehicles.repeat = {
+    ...vehicles.repeat!,
+    key: "vehicles",
+    item_label: "Vehicle",
+    min_items: 1,
+    max_items: 2,
+    title_field_ids: [year.id, make.id],
+  };
+  section.groups.push(policy, vehicles);
+  definition.sections.push(section);
+  return { definition, policy, vehicles, commercial, year, make, leased, lessor, usage };
+}
+describe("rewrite repeating groups", () => {
+  it("starts with the minimum items and outputs one record per item", () => {
+    const { definition, vehicles, year, make, leased, lessor } = vehicleForm();
+    const first = `${vehicles.id}-item-1`;
+    expect(repeatItems(vehicles, {})).toEqual([first]);
+    const answers = addRepeatItem(vehicles, {
+      [itemFieldId(first, year.id)]: 2019,
+      [itemFieldId(first, make.id)]: "Honda",
+      // A same-group rule reads this item's own answers, so item 1 keeps the lessor hidden.
+      [itemFieldId(first, lessor.id)]: "Ignored",
+    });
+    const second = repeatItems(vehicles, answers)[1]!;
+    answers[itemFieldId(second, leased.id)] = true;
+    answers[itemFieldId(second, lessor.id)] = "Bank";
+    expect(activeOutput(definition, answers)).toEqual({
+      vehicles: [
+        { year: 2019, make: "Honda" },
+        { leased: true, lessor: "Bank" },
+      ],
+    });
+    expect(itemTitle(vehicles, first, 0, answers)).toBe("Vehicle 1 · 2019 Honda");
+    expect(itemTitle(vehicles, second, 1, answers)).toBe("Vehicle 2");
+  });
+  it("lets item fields follow top-level controllers", () => {
+    const { definition, vehicles, commercial, usage } = vehicleForm();
+    const item = `${vehicles.id}-item-1`;
+    const answers: Answers = { [itemFieldId(item, usage.id)]: "Deliveries" };
+    expect(activeOutput(definition, answers)).toEqual({ vehicles: [{}] });
+    answers[commercial.id] = true;
+    expect(activeOutput(definition, answers)).toEqual({
+      commercial: true,
+      vehicles: [{ usage: "Deliveries" }],
+    });
+  });
+  it("validates each item and the item count", () => {
+    const { definition, vehicles, leased, lessor } = vehicleForm();
+    const first = `${vehicles.id}-item-1`;
+    expect(answerErrors(definition, { [itemFieldId(first, leased.id)]: true })).toEqual({
+      [itemFieldId(first, lessor.id)]: "This field is required.",
+    });
+    expect(answerErrors(definition, { [itemsKey(vehicles.id)]: [] })).toEqual({
+      [itemsKey(vehicles.id)]: "Add at least 1 vehicle.",
+    });
+    expect(answerErrors(definition, { [itemsKey(vehicles.id)]: ["a", "b", "c"] })).toEqual({
+      [itemsKey(vehicles.id)]: "Keep at most 2 vehicles.",
+    });
+  });
+  it("drops a removed item's answers", () => {
+    const { vehicles, make } = vehicleForm();
+    const first = `${vehicles.id}-item-1`;
+    const answers = addRepeatItem(vehicles, { [itemFieldId(first, make.id)]: "Honda" });
+    const second = repeatItems(vehicles, answers)[1]!;
+    answers[itemFieldId(second, make.id)] = "Ford";
+    expect(removeRepeatItem(vehicles, answers, first)).toEqual({
+      [itemsKey(vehicles.id)]: [second],
+      [itemFieldId(second, make.id)]: "Ford",
+    });
+  });
+  it("scopes controllers to top-level fields and the owner's own group", () => {
+    const { definition, policy, commercial, year, make, lessor, usage } = vehicleForm();
+    const spacer: CoverageField = { ...newField(), type: "spacer" };
+    policy.fields.push(spacer);
+    expect(allowedControllers(definition, lessor.id).map((field) => field.key)).toEqual([
+      "commercial",
+      "year",
+      "make",
+      "leased",
+      "usage",
+    ]);
+    expect(allowedControllers(definition, commercial.id)).toEqual([]);
+    expect(topFieldsOf(definition)).toEqual([commercial, spacer]);
+    expect(scopeProblem(definition)).toBe("");
+    commercial.show_when = { field_id: year.id, operator: "truthy" };
+    expect(scopeProblem(definition)).toBe("rule");
+    delete commercial.show_when;
+    make.source = {
+      entity: "member",
+      attribute: "first_name",
+      picker_field_id: usage.id,
+      address_type: null,
+    };
+    policy.fields.push({ ...make, id: crypto.randomUUID(), source: make.source });
+    expect(scopeProblem(definition)).toBe("picker");
+  });
+  it("pluralizes item names and keeps acronyms", () => {
+    expect(itemNoun("Vehicle", 1)).toBe("vehicle");
+    expect(itemNoun("Vehicle", 2)).toBe("vehicles");
+    expect(itemNoun("Property", 3)).toBe("properties");
+    expect(itemNoun("Boat Shed", 2)).toBe("boat sheds");
+    expect(itemNoun("ATV", 2)).toBe("ATVs");
+    expect(itemNoun("  ", 2)).toBe("items");
+  });
+});
+describe("rewrite builder controls", () => {
+  function controls() {
+    const definition = blankDraft().definition;
+    const section = newSection(),
+      group = newGroup();
+    const features: CoverageField = {
+      ...newField(),
+      key: "features",
+      label: "Protection",
+      type: "checkbox_group",
+      required: true,
+      options: [option("alarm"), option("sprinkler")],
+    };
+    const monitor: CoverageField = {
+      ...newField(),
+      key: "monitor",
+      label: "Alarm company",
+      show_when: { field_id: features.id, operator: "contains", value: "alarm" },
+    };
+    const spacer: CoverageField = { ...newField(), type: "spacer" };
+    group.fields.push(features, spacer, monitor);
+    section.groups.push(group);
+    definition.sections.push(section);
+    return { definition, features, monitor, spacer };
+  }
+  it("answers checkbox groups with option lists and checks included options", () => {
+    const { definition, features, monitor } = controls();
+    expect(answerErrors(definition, {})).toEqual({
+      [features.id]: "Choose at least one option.",
+    });
+    expect(answerErrors(definition, { [features.id]: ["gone"] })).toEqual({
+      [features.id]: "Choose current options.",
+    });
+    const answers = { [features.id]: ["sprinkler"], [monitor.id]: "Acme" };
+    expect(activeOutput(definition, answers)).toEqual({ features: ["sprinkler"] });
+    answers[features.id] = ["alarm", "sprinkler"];
+    expect(activeOutput(definition, answers)).toEqual({
+      features: ["alarm", "sprinkler"],
+      monitor: "Acme",
+    });
+    monitor.show_when = { field_id: features.id, operator: "not_contains", value: "alarm" };
+    expect(activeOutput(definition, answers)).toEqual({ features: ["alarm", "sprinkler"] });
+    monitor.show_when = { field_id: features.id, operator: "falsy" };
+    expect(activeOutput(definition, {})).toEqual({});
+    expect(activeOutput(definition, { [features.id]: [], [monitor.id]: "x" })).toEqual({
+      features: [],
+      monitor: "x",
+    });
+    expect(answerErrors(definition, { [monitor.id]: ["a"] })[monitor.id]).toBeUndefined();
+  });
+  it("rejects lists on single-value fields", () => {
+    const { definition, features, monitor } = controls();
+    expect(answerErrors(definition, { [features.id]: ["alarm"], [monitor.id]: ["a"] })).toEqual({
+      [monitor.id]: "Enter a single value.",
+    });
+  });
+  it("leaves blank rows out of output, validation, identities and controllers", () => {
+    const { definition, features, monitor, spacer } = controls();
+    expect(activeOutput(definition, { [features.id]: ["alarm"], [spacer.id]: "x" })).toEqual({
+      features: ["alarm"],
+    });
+    expect(identityIds(definition).identities.has(spacer.id)).toBe(false);
+    expect(allowedControllers(definition, monitor.id)).toEqual([features]);
+  });
+  it("offers operators that fit the controller and checks rules after type changes", () => {
+    const { features, monitor } = controls();
+    expect(operatorChoices(features).map((choice) => choice.value)).toEqual([
+      "contains",
+      "not_contains",
+      "truthy",
+      "falsy",
+    ]);
+    const rule = monitor.show_when!;
+    expect(ruleFits(rule, features)).toBe(true);
+    expect(ruleFits(rule, { ...features, type: "select" })).toBe(false);
+    expect(ruleFits(rule, { ...features, type: "spacer" })).toBe(false);
+    expect(ruleFits({ ...rule, operator: "truthy" }, { ...features, type: "text" })).toBe(true);
+    expect(
+      ruleFits({ ...rule, operator: "equals", value: true }, { ...features, type: "text" }),
+    ).toBe(false);
+    expect(
+      ruleFits({ ...rule, operator: "equals", value: "ON" }, { ...features, type: "address" }),
+    ).toBe(true);
+    expect(withOperator(rule, "truthy", features)).toEqual({
+      field_id: features.id,
+      operator: "truthy",
+    });
+    expect(
+      withOperator({ field_id: features.id, operator: "truthy" }, "contains", features),
+    ).toEqual({ field_id: features.id, operator: "contains", value: "alarm" });
+  });
+  it("merges row inputs into the row only while it is included", () => {
+    const definition = blankDraft().definition;
+    const section = newSection(),
+      group = newGroup("table");
+    const table = group.table!;
+    const row = { ...newRow(), key: "outbuilding", label: "Outbuilding", required: true };
+    const area = { ...newRowInput(), key: "sq_ft", label: "Area", unit: "sq ft" };
+    row.inputs.push(area);
+    table.rows.push(row);
+    section.groups.push(group);
+    definition.sections.push(section);
+    const [deductible, limit] = table.columns;
+    const answers = {
+      [includedKey(row.id)]: true,
+      [area.id]: 240,
+      [cellKey(row.id, deductible!.id)]: 500,
+      [cellKey(row.id, limit!.id)]: 20000,
+    };
+    expect(activeOutput(definition, answers)).toEqual({
+      outbuilding: { included: true, sq_ft: 240, deductible: 500, limit: 20000 },
+    });
+    expect(activeOutput(definition, { ...answers, [includedKey(row.id)]: false })).toEqual({
+      outbuilding: { included: false },
+    });
+    expect(answerErrors(definition, { ...answers, [area.id]: null })).toEqual({
+      [area.id]: "Required.",
+    });
+    expect(answerErrors(definition, { ...answers, [area.id]: "big" })).toEqual({
+      [area.id]: "Enter a valid number.",
+    });
+    expect(identityIds(definition).identities.has(area.id)).toBe(true);
+  });
+  it("fills layout, unit and row input defaults on drafts saved before they existed", () => {
+    const { definition, features } = controls();
+    const group = definition.sections[0]!.groups[0]! as Partial<
+      (typeof definition.sections)[0]["groups"][0]
+    >;
+    delete group.span;
+    delete group.field_columns;
+    const legacy = features as Partial<CoverageField>;
+    delete legacy.label_display;
+    delete legacy.column;
+    delete legacy.unit;
+    const tableGroup = newGroup("table");
+    const row = newRow() as Partial<ReturnType<typeof newRow>>;
+    delete row.inputs;
+    tableGroup.table!.rows.push(row as ReturnType<typeof newRow>);
+    delete (tableGroup.table as Partial<typeof tableGroup.table>)!.included_position;
+    definition.sections[0]!.groups.push(tableGroup);
+    normalizeDefinition(definition);
+    expect(group).toMatchObject({ span: false, field_columns: 1 });
+    expect(features).toMatchObject({ label_display: "visible", column: 1, unit: "" });
+    expect(tableGroup.table).toMatchObject({ included_position: "right" });
+    expect(row.inputs).toEqual([]);
   });
 });

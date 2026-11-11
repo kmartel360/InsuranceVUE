@@ -44,6 +44,11 @@ beforeEach(async () => {
         component: Blank,
       },
       {
+        path: "/admin/coverage-builder-rewrite/forms",
+        name: "coverage-builder-rewrite-forms",
+        component: Blank,
+      },
+      {
         path: "/admin/coverage-builder-rewrite/:id",
         name: "coverage-builder-rewrite-editor",
         component: Blank,

@@ -31,15 +31,25 @@ const scale = computed(() => (fit.value ? Math.min(1, available.value / width.va
 const src = router.resolve({ name: "coverage-builder-rewrite-preview" }).href;
 let observer: ResizeObserver | undefined;
 let timeout: ReturnType<typeof setTimeout>;
+// What the preview already shows, as JSON: the rest of the last render and its latest answers.
+// Sending the preview's own answers back could land after newer input and undo it.
+let shownRest: string | null = null;
+let shownAnswers: string | null = null;
 function send() {
-  if (ready.value)
-    frame.value?.contentWindow?.postMessage(
-      {
-        type: "coverage-builder-rewrite:render",
-        ...JSON.parse(JSON.stringify(props.message)),
-      },
-      location.origin,
-    );
+  if (!ready.value) return;
+  const { answers, ...rest } = props.message;
+  const restJson = JSON.stringify(rest);
+  const answersJson = JSON.stringify(answers ?? null);
+  if (restJson === shownRest && answersJson === shownAnswers) return;
+  shownRest = restJson;
+  shownAnswers = answersJson;
+  frame.value?.contentWindow?.postMessage(
+    {
+      type: "coverage-builder-rewrite:render",
+      ...JSON.parse(JSON.stringify(props.message)),
+    },
+    location.origin,
+  );
 }
 function receive(event: MessageEvent) {
   if (event.origin !== location.origin || event.source !== frame.value?.contentWindow) return;
@@ -47,8 +57,10 @@ function receive(event: MessageEvent) {
     ready.value = true;
     failed.value = false;
     clearTimeout(timeout);
+    shownRest = shownAnswers = null;
     send();
   } else if (event.data?.type === "coverage-builder-rewrite:answers") {
+    shownAnswers = JSON.stringify(event.data.answers ?? null);
     emit("answers", event.data.answers);
   }
 }
