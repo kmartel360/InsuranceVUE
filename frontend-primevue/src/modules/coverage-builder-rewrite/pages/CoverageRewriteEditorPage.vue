@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, onActivated, onDeactivated, ref } from "vue";
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  onActivated,
+  onDeactivated,
+  ref,
+  watch,
+} from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
@@ -29,6 +38,7 @@ import {
   type CoverageTable,
   type GroupKind,
   type PublishedComponent,
+  type PublishReadinessIssue,
   type RepeatSettings,
   type RowInput,
   type RewriteComponent,
@@ -94,6 +104,7 @@ const draft = ref(blankDraft());
 const record = ref<RewriteComponent | null>(null);
 const loading = ref(false);
 const busy = ref(false);
+const actionLoading = ref<"save" | "publish" | "">("");
 const error = ref("");
 const baseline = ref(JSON.stringify(draft.value));
 const dirty = computed(() => baseline.value !== JSON.stringify(draft.value));
@@ -106,6 +117,18 @@ const historyLoading = ref(false);
 const historyError = ref("");
 const publishedIds = ref(new Set<string>());
 const publishedOptions = ref(new Set<string>());
+const publishIssues = ref<PublishReadinessIssue[]>([]);
+const selectionAnnouncement = ref("");
+const editorRoot = ref<HTMLElement | null>(null);
+const structureOutline = ref<HTMLElement | null>(null);
+const compactPanels = ref(false);
+const activePanel = ref<"structure" | "canvas" | "properties">("canvas");
+const editorPanels = [
+  { value: "structure", label: "Structure" },
+  { value: "canvas", label: "Canvas" },
+  { value: "properties", label: "Properties" },
+] as const;
+let editorResizeObserver: ResizeObserver | null = null;
 const fields = computed(() => fieldsOf(draft.value.definition));
 const groups = computed(() => draft.value.definition.sections.flatMap((section) => section.groups));
 const selectedField = computed(() => fields.value.find((field) => field.id === selectedId.value));
@@ -217,6 +240,17 @@ const accountSuggestions = ref<AccountSearchResult[]>([]);
 const testContext = ref<SourceContext | null>(null);
 const contextLoading = ref(false);
 const contextError = ref("");
+const saveHint = computed(() =>
+  draft.value.name.trim() ? "" : "Enter a component name before saving.",
+);
+const publishHint = computed(() => {
+  if (loading.value || busy.value) return "";
+  if (!record.value) return "Save this component before publishing.";
+  if (dirty.value) return "Save the draft before publishing.";
+  if (!record.value.has_unpublished_changes)
+    return "No unpublished changes are available to publish.";
+  return "";
+});
 let contextRequest = 0;
 const allGroups = computed(() =>
   draft.value.definition.sections.flatMap((section, index) =>
@@ -229,6 +263,73 @@ const allGroups = computed(() =>
   ),
 );
 const json = () => JSON.parse(JSON.stringify(draft.value));
+watch(
+  draft,
+  () => {
+    publishIssues.value = [];
+    selectionAnnouncement.value = "";
+  },
+  { deep: true },
+);
+
+function handlePanelKeydown(event: KeyboardEvent, current: (typeof editorPanels)[number]["value"]) {
+  const index = editorPanels.findIndex((panel) => panel.value === current);
+  let nextIndex = index;
+  if (event.key === "ArrowRight" || event.key === "ArrowDown")
+    nextIndex = (index + 1) % editorPanels.length;
+  else if (event.key === "ArrowLeft" || event.key === "ArrowUp")
+    nextIndex = (index + editorPanels.length - 1) % editorPanels.length;
+  else if (event.key === "Home") nextIndex = 0;
+  else if (event.key === "End") nextIndex = editorPanels.length - 1;
+  else return;
+
+  event.preventDefault();
+  const next = editorPanels[nextIndex]!;
+  activePanel.value = next.value;
+  void nextTick(() => document.getElementById(`editor-tab-${next.value}`)?.focus());
+}
+
+function handleOutlineKeydown(event: KeyboardEvent) {
+  if (!(event.target instanceof HTMLElement) || !event.target.matches("[data-outline-select]"))
+    return;
+  const items = Array.from(
+    structureOutline.value?.querySelectorAll<HTMLButtonElement>("[data-outline-select]") ?? [],
+  );
+  const index = items.indexOf(event.target as HTMLButtonElement);
+  if (index < 0) return;
+  let nextIndex = index;
+  if (event.key === "ArrowDown") nextIndex = Math.min(index + 1, items.length - 1);
+  else if (event.key === "ArrowUp") nextIndex = Math.max(index - 1, 0);
+  else if (event.key === "Home") nextIndex = 0;
+  else if (event.key === "End") nextIndex = items.length - 1;
+  else return;
+
+  event.preventDefault();
+  const next = items[nextIndex];
+  next?.focus();
+  next?.click();
+}
+
+function selectCanvasItem(id: string) {
+  selectedId.value = id;
+  if (compactPanels.value) {
+    activePanel.value = "properties";
+    focusCompactProperty("properties-heading");
+  }
+}
+
+function focusCompactProperty(controlId: string) {
+  if (compactPanels.value) void nextTick(() => document.getElementById(controlId)?.focus());
+}
+
+async function openPublishIssue(issue: PublishReadinessIssue) {
+  if (!issue.target_id) return;
+  selectedId.value = issue.target_id;
+  activePanel.value = "properties";
+  selectionAnnouncement.value = `${issue.target_label || "Related item"} selected. Its properties are open.`;
+  await nextTick();
+  document.getElementById("properties-heading")?.focus();
+}
 
 async function load() {
   const id = route.params.id;
@@ -258,7 +359,9 @@ async function load() {
 }
 async function save() {
   busy.value = true;
+  actionLoading.value = "save";
   error.value = "";
+  publishIssues.value = [];
   try {
     const result = record.value
       ? await coverageBuilderApi.save(record.value.id, record.value.version, json())
@@ -277,18 +380,46 @@ async function save() {
     error.value = builderError(cause);
   } finally {
     busy.value = false;
+    actionLoading.value = "";
   }
 }
-function publish() {
+async function publish() {
+  const component = record.value;
+  if (!component || dirty.value) return;
+
+  busy.value = true;
+  actionLoading.value = "publish";
+  error.value = "";
+  publishIssues.value = [];
+  let ready = false;
+  try {
+    const result = await coverageBuilderApi.publishReadiness(component.id, component.version);
+    publishIssues.value = result.issues;
+    ready = result.ready;
+    if (!ready) {
+      if (!result.issues.length)
+        error.value = "The saved draft did not pass readiness validation. Try again or reload it.";
+      await nextTick();
+      document.getElementById("publish-readiness")?.focus();
+    }
+  } catch (cause) {
+    error.value = builderError(cause);
+  } finally {
+    busy.value = false;
+    actionLoading.value = "";
+  }
+  if (!ready) return;
+
   confirm.require({
     header: "Publish this component?",
     message:
-      "Creates an immutable version of the saved draft. This does not attach it to any policies.",
+      "All publish checks passed. This creates an immutable version of the saved draft and does not attach it to any policies.",
     acceptLabel: "Publish",
     rejectLabel: "Cancel",
     accept: async () => {
       if (!record.value || dirty.value) return;
       busy.value = true;
+      actionLoading.value = "publish";
       error.value = "";
       try {
         record.value = await coverageBuilderApi.publish(record.value.id, record.value.version);
@@ -304,6 +435,7 @@ function publish() {
         error.value = builderError(cause);
       } finally {
         busy.value = false;
+        actionLoading.value = "";
       }
     },
   });
@@ -312,24 +444,34 @@ function addSection() {
   const section = newSection();
   draft.value.definition.sections.push(section);
   selectedId.value = section.id;
+  activePanel.value = "properties";
+  focusCompactProperty("section-title");
 }
 function addGroup(section: CoverageSection, kind: GroupKind = "fields") {
   const group = newGroup(kind);
   section.groups.push(group);
   if (group.table) addRow(group.table);
-  else selectedId.value = group.id;
+  else {
+    selectedId.value = group.id;
+    activePanel.value = "properties";
+    focusCompactProperty("group-title");
+  }
 }
 function addColumn(table: CoverageTable) {
   if (table.columns.length >= MAX_TABLE_COLUMNS) return;
   const column = newColumn();
   table.columns.push(column);
   selectedId.value = column.id;
+  activePanel.value = "properties";
+  focusCompactProperty("column-label");
 }
 function addRow(table: CoverageTable) {
   if (table.rows.length >= MAX_TABLE_ROWS) return;
   const row = newRow();
   table.rows.push(row);
   selectedId.value = row.id;
+  activePanel.value = "properties";
+  focusCompactProperty("row-label");
 }
 const groupEmpty = (group: CoverageGroup) => !group.fields.length && !group.table?.rows.length;
 /** Fields and repeating groups convert into each other while none of their fields is published; tables only when empty. */
@@ -479,6 +621,70 @@ function addField(group: CoverageGroup) {
   const field = newField();
   group.fields.push(field);
   selectedId.value = field.id;
+  activePanel.value = "properties";
+  focusCompactProperty("field-label");
+}
+function sharedDataKeys() {
+  return new Set(
+    groups.value
+      .flatMap((group) => {
+        if (group.kind === "repeat") return [group.repeat?.key ?? ""];
+        if (group.kind === "table") return group.table?.rows.map((row) => row.key) ?? [];
+        return group.fields.filter((field) => field.type !== "spacer").map((field) => field.key);
+      })
+      .filter(Boolean),
+  );
+}
+function uniqueDataKey(seed: string, taken: Set<string>) {
+  let stem = seed
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  if (!stem) stem = "field";
+  if (!/^[a-z]/.test(stem)) stem = `field_${stem}`;
+  for (let index = 1; ; index++) {
+    const suffix = index === 1 ? "_copy" : `_copy_${index}`;
+    const candidate = `${stem.slice(0, 100 - suffix.length)}${suffix}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+async function duplicateField(group: CoverageGroup, field: CoverageField) {
+  if (publishedIds.value.has(field.id)) return;
+  const copy = JSON.parse(JSON.stringify(field)) as CoverageField;
+  copy.id = crypto.randomUUID();
+  copy.label = field.label ? `${field.label} (copy)`.slice(0, 200) : "";
+  if (field.type !== "spacer") {
+    const used =
+      group.kind === "repeat"
+        ? new Set(group.fields.map((item) => item.key).filter(Boolean))
+        : sharedDataKeys();
+    copy.key = uniqueDataKey(field.key || field.label, used);
+  }
+  copy.options = copy.options.map((option) => ({ ...option, id: crypto.randomUUID() }));
+  group.fields.splice(group.fields.indexOf(field) + 1, 0, copy);
+  selectedId.value = copy.id;
+  activePanel.value = "properties";
+  await nextTick();
+  document.getElementById(copy.type === "spacer" ? "field-type" : "field-label")?.focus();
+}
+async function duplicateRow(table: CoverageTable, row: TableRow) {
+  if (publishedIds.value.has(row.id)) return;
+  const copy = JSON.parse(JSON.stringify(row)) as TableRow;
+  copy.id = crypto.randomUUID();
+  copy.label = row.label ? `${row.label} (copy)`.slice(0, 200) : "";
+  copy.key = uniqueDataKey(row.key || row.label, sharedDataKeys());
+  copy.inputs = copy.inputs.map((input) => ({ ...input, id: crypto.randomUUID() }));
+  copy.option_overrides = copy.option_overrides.map((override) => ({
+    ...override,
+    options: override.options.map((option) => ({ ...option, id: crypto.randomUUID() })),
+  }));
+  table.rows.splice(table.rows.indexOf(row) + 1, 0, copy);
+  selectedId.value = copy.id;
+  activePanel.value = "properties";
+  await nextTick();
+  document.getElementById("row-label")?.focus();
 }
 function changeColumns(section: CoverageSection, columns: 1 | 2) {
   section.columns = columns;
@@ -743,6 +949,13 @@ onBeforeRouteLeave(() => {
 onMounted(() => {
   void load();
   window.addEventListener("beforeunload", beforeUnload);
+  if (editorRoot.value) {
+    editorResizeObserver = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width;
+      if (typeof width === "number") compactPanels.value = width <= 1100;
+    });
+    editorResizeObserver.observe(editorRoot.value);
+  }
 });
 onActivated(() => {
   window.addEventListener("beforeunload", beforeUnload);
@@ -755,13 +968,18 @@ onActivated(() => {
     clearAccount();
     publishedIds.value = new Set();
     publishedOptions.value = new Set();
+    publishIssues.value = [];
+    activePanel.value = "canvas";
   }
 });
 onDeactivated(() => window.removeEventListener("beforeunload", beforeUnload));
-onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
+onUnmounted(() => {
+  window.removeEventListener("beforeunload", beforeUnload);
+  editorResizeObserver?.disconnect();
+});
 </script>
 <template>
-  <div class="space-y-4 coverage-builder-page">
+  <div ref="editorRoot" class="space-y-4 coverage-builder-page">
     <header class="flex flex-wrap justify-between items-start gap-3">
       <div>
         <RouterLink
@@ -799,20 +1017,62 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
         <Button
           label="Save draft"
           icon="pi pi-save"
-          :loading="busy"
+          :loading="actionLoading === 'save'"
           :disabled="loading || !draft.name.trim()"
+          :aria-describedby="saveHint ? 'save-draft-hint' : undefined"
           @click="save"
         />
         <Button
           label="Publish"
           icon="pi pi-check"
           severity="success"
+          :loading="actionLoading === 'publish'"
           :disabled="loading || busy || dirty || !record?.has_unpublished_changes"
+          :aria-describedby="publishHint ? 'publish-hint' : undefined"
           @click="publish"
         />
+        <div
+          v-if="saveHint || publishHint"
+          class="editor-action-hints"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          <span v-if="saveHint" id="save-draft-hint">{{ saveHint }}</span>
+          <span v-if="publishHint" id="publish-hint">{{ publishHint }}</span>
+        </div>
       </div>
     </header>
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
+    <section
+      v-if="publishIssues.length"
+      id="publish-readiness"
+      class="publish-readiness"
+      tabindex="-1"
+      aria-labelledby="publish-readiness-title"
+    >
+      <p
+        id="publish-readiness-title"
+        role="alert"
+        class="text-sm font-semibold text-surface-900 m-0"
+      >
+        {{ publishIssues.length }} issue{{ publishIssues.length === 1 ? "" : "s" }} need attention
+        before this draft can be published.
+      </p>
+      <ul class="publish-readiness-list" aria-label="Publish readiness issues">
+        <li v-for="(issue, index) in publishIssues" :key="`${issue.path}-${index}`">
+          <button
+            v-if="issue.target_id"
+            type="button"
+            class="publish-issue-link"
+            @click="openPublishIssue(issue)"
+          >
+            {{ issue.target_label || "Related item" }}: {{ issue.message }}
+          </button>
+          <span v-else>{{ issue.message }}</span>
+        </li>
+      </ul>
+    </section>
+    <span class="sr-only" aria-live="polite">{{ selectionAnnouncement }}</span>
     <Skeleton v-if="loading" height="28rem" />
     <template v-else-if="route.params.id === 'new' || record">
       <fieldset :disabled="busy" :inert="busy" class="border-0 p-0 m-0 min-w-0">
@@ -840,10 +1100,43 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
             />
           </div>
         </div>
+        <div
+          v-if="compactPanels"
+          class="editor-panel-switcher"
+          role="tablist"
+          aria-label="Editor panels"
+        >
+          <button
+            v-for="panel in editorPanels"
+            :id="`editor-tab-${panel.value}`"
+            :key="panel.value"
+            type="button"
+            role="tab"
+            class="editor-panel-tab"
+            :aria-selected="activePanel === panel.value"
+            :aria-controls="`panel-${panel.value}`"
+            :tabindex="activePanel === panel.value ? 0 : -1"
+            @click="activePanel = panel.value"
+            @keydown="handlePanelKeydown($event, panel.value)"
+          >
+            {{ panel.label }}
+          </button>
+        </div>
         <div class="rewrite-workspace">
-          <aside class="builder-pane" aria-label="Form structure">
+          <aside
+            id="panel-structure"
+            ref="structureOutline"
+            v-show="!compactPanels || activePanel === 'structure'"
+            class="builder-pane"
+            :role="compactPanels ? 'tabpanel' : undefined"
+            :aria-labelledby="compactPanels ? 'editor-tab-structure' : undefined"
+            aria-label="Form structure"
+            @keydown="handleOutlineKeydown"
+          >
             <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-semibold text-surface-900 m-0">Structure</h3>
+              <h3 id="structure-heading" class="text-sm font-semibold text-surface-900 m-0">
+                Structure
+              </h3>
               <Button label="Section" icon="pi pi-plus" text size="small" @click="addSection" />
             </div>
             <p v-if="!draft.definition.sections.length" class="text-sm text-surface-500">
@@ -854,6 +1147,10 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                 type="button"
                 class="outline-item font-semibold"
                 :class="{ 'outline-item--selected': selectedId === section.id }"
+                data-outline-select
+                :aria-label="`Section: ${section.title || `Section ${si + 1}`}, ${section.columns} columns`"
+                :aria-pressed="selectedId === section.id"
+                aria-keyshortcuts="ArrowUp ArrowDown Home End"
                 @click="selectedId = section.id"
               >
                 {{ section.title || `Section ${si + 1}` }}
@@ -864,6 +1161,10 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                   type="button"
                   class="outline-item"
                   :class="{ 'outline-item--selected': selectedId === group.id }"
+                  data-outline-select
+                  :aria-label="`Group: ${group.title || 'Untitled group'}`"
+                  :aria-pressed="selectedId === group.id"
+                  aria-keyshortcuts="ArrowUp ArrowDown Home End"
                   @click="selectedId = group.id"
                 >
                   {{ group.title || "Untitled group" }}
@@ -891,6 +1192,10 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                     type="button"
                     class="outline-item pl-5!"
                     :class="{ 'outline-item--selected': selectedId === column.id }"
+                    data-outline-select
+                    :aria-label="`Column: ${column.label || 'Untitled column'}`"
+                    :aria-pressed="selectedId === column.id"
+                    aria-keyshortcuts="ArrowUp ArrowDown Home End"
                     @click="selectedId = column.id"
                   >
                     {{ column.label || "Untitled column" }}
@@ -910,6 +1215,10 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                     type="button"
                     class="outline-item pl-5!"
                     :class="{ 'outline-item--selected': selectedId === row.id }"
+                    data-outline-select
+                    :aria-label="`Coverage row: ${row.label || 'Untitled row'}`"
+                    :aria-pressed="selectedId === row.id"
+                    aria-keyshortcuts="ArrowUp ArrowDown Home End"
                     @click="selectedId = row.id"
                   >
                     {{ row.label || "Untitled row" }}
@@ -930,6 +1239,14 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                     type="button"
                     class="outline-item pl-5!"
                     :class="{ 'outline-item--selected': selectedId === field.id }"
+                    data-outline-select
+                    :aria-label="
+                      field.type === 'spacer'
+                        ? 'Blank row'
+                        : `Field: ${field.label || 'Untitled field'}`
+                    "
+                    :aria-pressed="selectedId === field.id"
+                    aria-keyshortcuts="ArrowUp ArrowDown Home End"
                     @click="selectedId = field.id"
                   >
                     {{ field.type === "spacer" ? "Blank row" : field.label || "Untitled field" }}
@@ -971,7 +1288,14 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               </div>
             </div>
           </aside>
-          <main class="builder-pane min-w-0" aria-label="Form canvas">
+          <main
+            id="panel-canvas"
+            v-show="!compactPanels || activePanel === 'canvas'"
+            class="builder-pane min-w-0"
+            :role="compactPanels ? 'tabpanel' : undefined"
+            :aria-labelledby="compactPanels ? 'editor-tab-canvas' : undefined"
+            aria-label="Form canvas"
+          >
             <div class="flex flex-wrap gap-2 mb-4" role="group" aria-label="Editor mode">
               <Button
                 label="Design"
@@ -996,7 +1320,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               :model-value="answers"
               design
               :selected-id="selectedId"
-              @select="selectedId = $event"
+              @select="selectCanvasItem"
             />
             <template v-else>
               <div
@@ -1067,8 +1391,21 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               />
             </template>
           </main>
-          <aside class="builder-pane properties" aria-label="Selection properties">
-            <h3 class="text-sm font-semibold text-surface-900 m-0 mb-3">Properties</h3>
+          <aside
+            id="panel-properties"
+            v-show="!compactPanels || activePanel === 'properties'"
+            class="builder-pane properties"
+            :role="compactPanels ? 'tabpanel' : undefined"
+            :aria-labelledby="compactPanels ? 'editor-tab-properties' : undefined"
+            aria-label="Selection properties"
+          >
+            <h3
+              id="properties-heading"
+              tabindex="-1"
+              class="text-sm font-semibold text-surface-900 m-0 mb-3"
+            >
+              Properties
+            </h3>
             <template v-if="selectedSection">
               <label for="section-title" class="builder-label">Section title</label
               ><InputText id="section-title" v-model="selectedSection.title" class="w-full" />
@@ -1384,6 +1721,22 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               </div>
             </template>
             <template v-else-if="selectedField && fieldGroup">
+              <Button
+                label="Duplicate field"
+                icon="pi pi-copy"
+                severity="secondary"
+                text
+                size="small"
+                class="mb-3"
+                :disabled="publishedIds.has(selectedField.id)"
+                @click="duplicateField(fieldGroup, selectedField)"
+              />
+              <p
+                v-if="publishedIds.has(selectedField.id)"
+                class="text-sm text-surface-500 m-0 mb-3"
+              >
+                Published fields cannot be duplicated. Add a new field instead.
+              </p>
               <template v-if="selectedField.type !== 'spacer'">
                 <label for="field-label" class="builder-label">Label</label
                 ><InputText id="field-label" v-model="selectedField.label" class="w-full" />
@@ -1726,6 +2079,19 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               </div>
             </template>
             <template v-else-if="selectedRow && selectedTable">
+              <Button
+                label="Duplicate row"
+                icon="pi pi-copy"
+                severity="secondary"
+                text
+                size="small"
+                class="mb-3"
+                :disabled="publishedIds.has(selectedRow.id)"
+                @click="duplicateRow(selectedTable, selectedRow)"
+              />
+              <p v-if="publishedIds.has(selectedRow.id)" class="text-sm text-surface-500 m-0 mb-3">
+                Published rows cannot be duplicated. Add a new row instead.
+              </p>
               <label for="row-label" class="builder-label">Coverage name</label
               ><InputText
                 id="row-label"
@@ -1996,6 +2362,67 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
 .coverage-builder-page {
   container-type: inline-size;
 }
+.editor-action-hints {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem 1rem;
+  color: var(--p-text-muted-color);
+  font-size: 0.75rem;
+}
+.editor-panel-switcher {
+  display: none;
+}
+.editor-panel-tab {
+  min-width: 0;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--p-text-muted-color);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.editor-panel-tab[aria-selected="true"] {
+  background: var(--p-content-background);
+  color: var(--p-text-color);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+.editor-panel-tab:focus-visible,
+.outline-item:focus-visible,
+.publish-issue-link:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}
+.publish-readiness {
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--p-red-300);
+  border-radius: 0.5rem;
+  background: var(--p-red-50);
+}
+.publish-readiness-list {
+  display: grid;
+  gap: 0.35rem;
+  max-height: 18rem;
+  overflow: auto;
+  margin: 0.65rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.875rem;
+  color: var(--p-text-color);
+}
+.publish-issue-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--p-primary-color);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
 .rewrite-workspace {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr) 280px;
@@ -2108,14 +2535,15 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
   color: var(--p-text-muted-color);
 }
 @container (max-width: 1100px) {
-  .rewrite-workspace {
-    grid-template-columns: 180px minmax(0, 1fr);
+  .editor-panel-switcher {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.2rem;
+    padding: 0.25rem;
+    border: 1px solid var(--p-content-border-color);
+    border-radius: 0.5rem;
+    background: var(--p-content-hover-background);
   }
-  .properties {
-    grid-column: 1 / -1;
-  }
-}
-@container (max-width: 650px) {
   .rewrite-workspace {
     grid-template-columns: minmax(0, 1fr);
   }

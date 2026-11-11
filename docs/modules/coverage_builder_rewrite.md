@@ -71,6 +71,7 @@ administrator access, and return `{success: true, data: ...}` on success:
 | POST | `/` | Create draft |
 | GET | `/:id` | Draft and version summaries |
 | PUT | `/:id` | Save full draft, with optimistic `version` token |
+| POST | `/:id/publish-readiness` | Check a saved draft and return actionable publish issues |
 | POST | `/:id/publish` | Publish saved draft, with `version` token |
 | GET | `/:id/versions/:number` | Read immutable published snapshot |
 
@@ -216,6 +217,14 @@ once the group is at least 40rem wide, otherwise column 1 reads before column 2.
 When conditions hide every field in one column, the other takes the full width.
 Tables and line layouts always use one field column. Going back to one column
 moves every field to column 1.
+
+Group titles, table and line headers, field rows, table rows and repeat rows all
+share one row height (one small control plus the same padding), so a fields
+group beside a coverage table lines up row for row. Labels that wrap to two
+lines still fit that height. A row grows only for longer labels, validation
+messages, the design-mode "Conditional" caption, or taller controls (textareas,
+vertical radios, locked values, addresses). Labels centre on the control's
+first line.
 
 ## Address fields
 
@@ -401,10 +410,21 @@ width; turning Fit off provides 100% viewing with internal scrolling.
 Messages are restricted to the same origin and the exact parent/iframe window.
 Preview answers are not written to local storage, API requests or component JSON.
 
-Publishing requires a saved draft and confirmation. It creates a complete
+Publishing requires a saved draft and confirmation. Before asking for
+confirmation, the editor checks the saved version for publish readiness. Issues
+identify the affected structure item where possible; selecting one opens that
+item's Properties panel. The check is read-only and publishing revalidates the
+same rules to cover concurrent edits. It creates a complete
 name/description/definition snapshot, never a pointer to mutable draft JSON.
 Subsequent saves do not rewrite that snapshot. Conflicts preserve the open local
 draft and require explicit reload/reconciliation rather than overwriting.
+
+Unpublished fields and coverage rows can be duplicated from their Properties
+panel. Duplicates receive new identities and collision-free data keys, while
+option IDs are regenerated and test answers remain editor-only. The editor keeps
+its three-pane layout on wide screens and provides Structure, Canvas and
+Properties tabs when the available width is narrow. Structure items remain
+button-navigable with arrow, Home and End keys.
 
 ## Composition: pages and forms
 

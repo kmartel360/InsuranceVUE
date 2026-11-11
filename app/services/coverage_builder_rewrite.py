@@ -12,6 +12,7 @@ import models
 from app.extensions import db
 from app.api.coverage_builder_rewrite_schemas import (
     CHOICE_FIELD_TYPES,
+    validate_definition,
     validate_published_definition,
 )
 
@@ -244,6 +245,116 @@ def get_published_version(component_id, number):
         component_id=component_id,
         number=number,
     ).one_or_none()
+
+
+def _is_outline_item(item):
+    if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+        return False
+    return (
+        ("groups" in item and "columns" in item)
+        or ("kind" in item and "fields" in item)
+        or ("required" in item and "checkbox_label_position" in item)
+        or ("na_column_ids" in item and "option_overrides" in item)
+        or ("options" in item and "type" in item and "key" in item)
+    )
+
+
+def _outline_targets(definition):
+    targets = {}
+
+    def visit(value, nearest=None):
+        if isinstance(value, dict):
+            if _is_outline_item(value):
+                nearest = value
+            item_id = value.get("id")
+            if isinstance(item_id, str) and nearest is not None:
+                targets[item_id] = nearest
+            for child in value.values():
+                visit(child, nearest)
+        elif isinstance(value, list):
+            for child in value:
+                visit(child, nearest)
+
+    visit(definition)
+    return targets
+
+
+def _outline_label(item):
+    if "groups" in item:
+        kind = "Section"
+    elif "kind" in item:
+        kind = "Group"
+    elif "na_column_ids" in item:
+        kind = "Coverage row"
+    elif "required" in item:
+        kind = "Field"
+    else:
+        kind = "Column"
+    name = item.get("label") or item.get("title") or item.get("key") or "Untitled"
+    return f"{kind}: {name}"
+
+
+def _readiness_issue(definition, path, message, targets):
+    target = None
+    current = definition
+    for part in path.split("."):
+        if isinstance(current, dict) and part in current:
+            current = current[part]
+        elif isinstance(current, list) and part.isdigit() and int(part) < len(current):
+            current = current[int(part)]
+        else:
+            return {
+                "path": path,
+                "message": message,
+                "target_id": target.get("id") if target else None,
+                "target_label": _outline_label(target) if target else None,
+            }
+        if isinstance(current, dict) and isinstance(current.get("id"), str):
+            target = targets.get(current["id"], target)
+    return {
+        "path": path,
+        "message": message,
+        "target_id": target.get("id") if target else None,
+        "target_label": _outline_label(target) if target else None,
+    }
+
+
+def publish_readiness(component_id, provided_version):
+    component = get_component(component_id)
+    if component is None:
+        raise CoverageBuilderRewriteError("Component not found.", 404)
+    _check_version(component, provided_version)
+
+    targets = _outline_targets(component.definition)
+    issues = []
+    for path, messages in validate_definition(component.definition, publishing=True).items():
+        for message in messages:
+            issues.append(_readiness_issue(component.definition, path, message, targets))
+
+    try:
+        validate_identity_history(component.id, component.definition)
+    except CoverageBuilderRewriteError as cause:
+        for item_id, message in (cause.details or {}).items():
+            target = targets.get(item_id)
+            issues.append(
+                {
+                    "path": f"identity.{item_id}",
+                    "message": message,
+                    "target_id": target.get("id") if target else None,
+                    "target_label": _outline_label(target) if target else None,
+                }
+            )
+
+    if not has_unpublished_changes(component):
+        issues.append(
+            {
+                "path": "component",
+                "message": "The saved draft has no unpublished changes.",
+                "target_id": None,
+                "target_label": None,
+            }
+        )
+    return {"ready": not issues, "issues": issues}
 
 
 def create_component(data, operator):

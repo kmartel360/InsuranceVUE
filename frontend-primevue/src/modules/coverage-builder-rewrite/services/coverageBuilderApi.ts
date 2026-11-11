@@ -205,6 +205,16 @@ export interface PublishedSummary {
   published_at: string;
   published_by: string;
 }
+export interface PublishReadinessIssue {
+  path: string;
+  message: string;
+  target_id: string | null;
+  target_label: string | null;
+}
+export interface PublishReadiness {
+  ready: boolean;
+  issues: PublishReadinessIssue[];
+}
 export interface PublishedComponent extends PublishedSummary, ComponentDraft {}
 export interface RewriteComponent extends ComponentSummary, ComponentDraft {
   versions: PublishedSummary[];
@@ -232,6 +242,11 @@ export const coverageBuilderApi = {
     return normalized(
       (await api.put<Envelope<RewriteComponent>>(`${base}/${id}`, { ...draft, version })).data.data,
     );
+  },
+  async publishReadiness(id: number, version: number) {
+    return (
+      await api.post<Envelope<PublishReadiness>>(`${base}/${id}/publish-readiness`, { version })
+    ).data.data;
   },
   async publish(id: number, version: number) {
     return normalized(

@@ -212,6 +212,59 @@ def test_draft_allows_incomplete_fields_but_publish_requires_complete_definition
     assert db.session.query(models.CoverageBuilderRewriteVersion).count() == 0
 
 
+def test_publish_readiness_reports_targets_without_publishing(client, admin_headers, db):
+    payload = _draft()
+    field = payload["definition"]["sections"][0]["groups"][0]["fields"][0]
+    field["key"] = ""
+    field["label"] = ""
+    component = _create(client, admin_headers, payload)
+
+    response = _admin(
+        client,
+        admin_headers,
+        "post",
+        f"{BASE}/{component['id']}/publish-readiness",
+        json={"version": component["version"]},
+    )
+    assert response.status_code == 200
+    result = response.get_json()["data"]
+    assert result["ready"] is False
+    key_issue = next(issue for issue in result["issues"] if issue["path"].endswith(".key"))
+    assert key_issue == {
+        "path": "sections.0.groups.0.fields.0.key",
+        "message": "A data key is required before publishing.",
+        "target_id": field["id"],
+        "target_label": "Field: Untitled",
+    }
+    assert db.session.query(models.CoverageBuilderRewriteVersion).count() == 0
+
+    stale = _admin(
+        client,
+        admin_headers,
+        "post",
+        f"{BASE}/{component['id']}/publish-readiness",
+        json={"version": component["version"] + 1},
+    )
+    assert stale.status_code == 409
+    assert stale.get_json()["details"] == {
+        "current_version": component["version"],
+        "provided_version": component["version"] + 1,
+    }
+
+
+def test_publish_readiness_accepts_a_valid_unpublished_draft(client, admin_headers):
+    component = _create(client, admin_headers)
+    response = _admin(
+        client,
+        admin_headers,
+        "post",
+        f"{BASE}/{component['id']}/publish-readiness",
+        json={"version": component["version"]},
+    )
+    assert response.status_code == 200
+    assert response.get_json()["data"] == {"ready": True, "issues": []}
+
+
 def test_publish_freezes_snapshot_and_new_saves_do_not_change_it(client, admin_headers):
     component = _create(client, admin_headers)
     published = _admin(

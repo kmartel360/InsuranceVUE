@@ -207,7 +207,7 @@ const lineTracks = computed(() =>
   container: rewrite-repeat / inline-size;
 }
 .rewrite-repeat-empty {
-  padding: 0.65rem 0.85rem;
+  padding: var(--rewrite-row-pad-y) var(--rewrite-row-pad-x);
   color: var(--rewrite-muted);
 }
 .rewrite-repeat-item + .rewrite-repeat-item {
@@ -218,8 +218,8 @@ const lineTracks = computed(() =>
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  min-height: 2.5rem;
-  padding: 0.25rem 0.5rem 0.25rem 0.85rem;
+  min-height: calc(var(--rewrite-control-height) + 2 * var(--rewrite-row-pad-y));
+  padding: 0.25rem 0.5rem 0.25rem var(--rewrite-row-pad-x);
   background: color-mix(in srgb, var(--group-line) 22%, transparent);
   border-bottom: 1px solid var(--group-line);
 }
@@ -231,6 +231,7 @@ const lineTracks = computed(() =>
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.75rem;
+  min-height: calc(var(--rewrite-control-height) + 2 * var(--rewrite-row-pad-y));
   padding: 0.375rem 0.5rem;
   border-top: 1px solid var(--group-line);
 }
@@ -238,7 +239,7 @@ const lineTracks = computed(() =>
   color: var(--rewrite-muted);
 }
 .rewrite-repeat-error {
-  padding: 0 0.85rem 0.5rem;
+  padding: 0 var(--rewrite-row-pad-x) var(--rewrite-row-pad-y);
 }
 .rewrite-repeat-lines {
   min-width: 0;
@@ -248,13 +249,14 @@ const lineTracks = computed(() =>
   grid-template-columns: var(--repeat-tracks);
   gap: 0.5rem;
   align-items: start;
-  padding: 0.5rem 0.5rem 0.5rem 0.85rem;
+  padding: var(--rewrite-row-pad-y) 0.5rem var(--rewrite-row-pad-y) var(--rewrite-row-pad-x);
 }
 .rewrite-repeat-line + .rewrite-repeat-line {
   border-top: 1px solid var(--group-line);
 }
 .rewrite-repeat-line-head {
   align-items: end;
+  padding-block: var(--rewrite-band-pad-y);
 }
 .rewrite-repeat-heading {
   min-width: 0;
@@ -288,9 +290,6 @@ const lineTracks = computed(() =>
   font-size: 0.75rem;
   line-height: 1rem;
   color: var(--rewrite-muted);
-}
-.rewrite-repeat-cell :deep(.rewrite-field-row) {
-  min-height: var(--rewrite-control-height);
 }
 .rewrite-repeat-remove {
   display: flex;

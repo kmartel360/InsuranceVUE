@@ -30,7 +30,7 @@ const shown = computed(
       { 'rewrite-group--toned': group.tone && group.tone !== 'neutral' },
     ]"
   >
-    <h4 v-if="group.title" class="rewrite-group-title text-sm font-semibold m-0 p-3">
+    <h4 v-if="group.title" class="rewrite-group-title text-sm font-semibold m-0">
       {{ group.title }}
     </h4>
     <CoverageRewriteTableGroup
@@ -83,6 +83,9 @@ const shown = computed(
   --tone: var(--p-violet-500);
 }
 .rewrite-group-title {
+  /* A title is exactly one row tall, so it lines up with a table heading or a field row beside it. */
+  padding: var(--rewrite-band-pad-y) var(--rewrite-row-pad-x);
+  line-height: 1.25rem;
   color: var(--group-head-text);
   background: var(--group-head-bg);
   border-bottom: 1px solid var(--group-line);

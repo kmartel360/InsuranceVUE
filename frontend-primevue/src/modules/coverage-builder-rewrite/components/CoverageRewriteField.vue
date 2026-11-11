@@ -407,7 +407,7 @@ const label = computed(() => field.value.label || "Untitled field");
 <style scoped>
 .rewrite-field {
   position: relative;
-  padding: 0.65rem 0.85rem;
+  padding: var(--rewrite-row-pad-y) var(--rewrite-row-pad-x);
 }
 .rewrite-field + .rewrite-field {
   border-top: 1px solid var(--group-line);
@@ -431,10 +431,15 @@ const label = computed(() => field.value.label || "Untitled field");
 .rewrite-spacer-caption {
   color: var(--rewrite-muted);
 }
+/* Every row is at least one control tall, so checkbox rows match input rows and table lines. */
 .rewrite-field-row {
   display: grid;
   gap: 0.5rem;
   align-items: center;
+  min-height: var(--rewrite-control-height);
+}
+.rewrite-field-label {
+  line-height: var(--rewrite-label-leading);
 }
 .rewrite-form--compact .rewrite-field-row,
 .rewrite-field-row--checkbox {
@@ -459,9 +464,20 @@ const label = computed(() => field.value.label || "Untitled field");
 .rewrite-field-row--top {
   align-items: start;
 }
+/* Option lists start at the top, with the label and first option centred in the first row. */
+.rewrite-field-row--radio > .rewrite-field-label {
+  padding-block: calc((var(--rewrite-control-height) - var(--rewrite-label-leading)) / 2);
+}
+.rewrite-field-row--radio > .rewrite-radio {
+  padding-block: calc((var(--rewrite-control-height) - 1.25rem) / 2);
+}
+/* Locked and read-only values open with a text-sm line; the label is centred on that line. */
+.rewrite-field-row--top > .rewrite-field-label {
+  padding-top: calc((1.25rem - var(--rewrite-label-leading)) / 2);
+}
 /* Compact address labels sit beside the street input, not beside its small caption. */
 .rewrite-form--compact .rewrite-field-row--address > .rewrite-field-label {
-  padding-top: calc(1.2rem + (var(--rewrite-control-height) - 1.25rem) / 2);
+  padding-top: calc(1.2rem + (var(--rewrite-control-height) - var(--rewrite-label-leading)) / 2);
 }
 .rewrite-address {
   container: rewrite-address / inline-size;

@@ -61,7 +61,7 @@ const merged = computed(() =>
   border-top: 0;
 }
 .rewrite-field-column-empty {
-  padding: 0.65rem 0.85rem;
+  padding: var(--rewrite-row-pad-y) var(--rewrite-row-pad-x);
   color: var(--rewrite-muted);
 }
 /* Two field columns need room for two label/control pairs; narrower groups stack them. */

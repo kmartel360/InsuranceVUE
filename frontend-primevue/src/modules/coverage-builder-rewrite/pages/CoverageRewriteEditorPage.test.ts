@@ -16,6 +16,7 @@ import {
   newField,
   newGroup,
   newRow,
+  newRowInput,
   newSection,
 } from "../services/definition";
 import type {
@@ -31,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   create: vi.fn(),
   save: vi.fn(),
+  publishReadiness: vi.fn(),
   publish: vi.fn(),
   published: vi.fn(),
   sourceContext: vi.fn(),
@@ -56,6 +58,7 @@ vi.mock("../services/coverageBuilderApi", async (importOriginal) => ({
     get: mocks.get,
     create: mocks.create,
     save: mocks.save,
+    publishReadiness: mocks.publishReadiness,
     publish: mocks.publish,
     published: mocks.published,
     sourceContext: mocks.sourceContext,
@@ -65,6 +68,8 @@ vi.mock("@/services/accountsApi", () => ({ accountsApi: { search: mocks.search }
 let wrapper: VueWrapper;
 let stored: RewriteComponent;
 let frozen: PublishedComponent;
+let mountPoint: HTMLDivElement;
+let resizeObserverCallback: ResizeObserverCallback | null = null;
 beforeEach(() => {
   vi.resetAllMocks();
   let time = Date.now();
@@ -77,6 +82,9 @@ beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
+      constructor(callback: ResizeObserverCallback) {
+        resizeObserverCallback = callback;
+      }
       observe() {}
       disconnect() {}
       unobserve() {}
@@ -110,6 +118,7 @@ beforeEach(() => {
     ...stored,
     ...JSON.parse(JSON.stringify(payload)),
   }));
+  mocks.publishReadiness.mockResolvedValue({ ready: true, issues: [] });
   mocks.publish.mockImplementation(async () => {
     frozen = {
       ...JSON.parse(JSON.stringify(stored)),
@@ -130,11 +139,16 @@ beforeEach(() => {
 });
 afterEach(() => {
   wrapper?.unmount();
+  mountPoint?.remove();
+  resizeObserverCallback = null;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 async function open() {
+  mountPoint = document.createElement("div");
+  document.body.appendChild(mountPoint);
   wrapper = mount(Editor, {
+    attachTo: mountPoint,
     global: {
       plugins: [PrimeVue],
       stubs: { RouterLink: { template: "<a><slot /></a>" }, teleport: true },
@@ -169,7 +183,9 @@ it("loads a draft and saves label changes without changing field identity or bin
 it("creates a blank independent draft and exposes structured section, group and field controls", async () => {
   mocks.route.params.id = "new";
   await open();
+  expect(wrapper.text()).toContain("Enter a component name before saving.");
   await wrapper.find("#rewrite-name").setValue("New coverage");
+  expect(wrapper.text()).not.toContain("Enter a component name before saving.");
   await click("Section");
   await click("Group");
   await click("Field");
@@ -196,8 +212,11 @@ it("publishes only a saved draft, confirms publication and preserves a frozen hi
       .find((b) => b.props("label") === "Publish")!
       .attributes("disabled"),
   ).toBeDefined();
+  expect(wrapper.text()).toContain("Save the draft before publishing.");
   await click("Save draft");
+  expect(wrapper.text()).not.toContain("Save the draft before publishing.");
   await click("Publish");
+  expect(mocks.publishReadiness).toHaveBeenCalledWith(7, 2);
   expect(mocks.publish).toHaveBeenCalledWith(7, 2);
   expect(mocks.confirm).toHaveBeenCalledWith(
     expect.objectContaining({ header: "Publish this component?" }),
@@ -211,6 +230,133 @@ it("publishes only a saved draft, confirms publication and preserves a frozen hi
     design: true,
   });
   expect(frozen.name).toBe("New name");
+});
+it("shows actionable publish issues and opens the affected field properties", async () => {
+  const field = stored.definition.sections[0]!.groups[0]!.fields[0]!;
+  mocks.publishReadiness.mockResolvedValue({
+    ready: false,
+    issues: [
+      {
+        path: "sections.0.groups.0.fields.0.key",
+        message: "A data key is required before publishing.",
+        target_id: field.id,
+        target_label: "Field: Building value",
+      },
+    ],
+  });
+  await open();
+  await click("Publish");
+  expect(mocks.confirm).not.toHaveBeenCalled();
+  expect(mocks.publish).not.toHaveBeenCalled();
+  expect(wrapper.text()).toContain("A data key is required before publishing.");
+  await wrapper.find(".publish-issue-link").trigger("click");
+  await flushPromises();
+  expect(wrapper.find("#field-key").exists()).toBe(true);
+  expect(document.activeElement).toBe(wrapper.find("#properties-heading").element);
+});
+it("duplicates unpublished fields with fresh identities, option IDs and scoped keys", async () => {
+  const group = stored.definition.sections[0]!.groups[0]!;
+  const original = group.fields[0]!;
+  original.type = "select";
+  original.options = [{ id: crypto.randomUUID(), label: "Basic", value: "basic" }];
+  group.fields.push({ ...newField(), key: "limit_copy", label: "Existing copy" });
+  const originalOptionId = original.options[0]!.id;
+  await open();
+  await outline("Building value");
+  await click("Duplicate field");
+  expect((wrapper.find("#field-key").element as HTMLInputElement).value).toBe("limit_copy_2");
+  await click("Save draft");
+  const fields = stored.definition.sections[0]!.groups[0]!.fields;
+  expect(fields).toHaveLength(3);
+  const copy = fields[1]!;
+  expect(copy).toMatchObject({
+    key: "limit_copy_2",
+    label: "Building value (copy)",
+  });
+  expect(copy.id).not.toBe(original.id);
+  expect(copy.options[0]!.id).not.toBe(originalOptionId);
+  expect(copy.options[0]).toMatchObject({ label: "Basic", value: "basic" });
+  expect(mocks.save.mock.calls[0]![2]).not.toHaveProperty("answers");
+});
+it("duplicates unpublished rows with fresh row, input and option identities", async () => {
+  const { group, form, row } = addTable();
+  const groupId = group.id;
+  row.na_column_ids = [];
+  const input = newRowInput();
+  input.key = "square_feet";
+  input.label = "Square feet";
+  row.inputs.push(input);
+  row.option_overrides = [
+    {
+      column_id: form.id,
+      options: [{ id: crypto.randomUUID(), label: "Scheduled", value: "scheduled" }],
+    },
+  ];
+  const optionId = row.option_overrides[0]!.options[0]!.id;
+  await open();
+  await outline("Water damage");
+  await click("Duplicate row");
+  expect((wrapper.find("#row-key").element as HTMLInputElement).value).toBe("water_copy");
+  await click("Save draft");
+  const rows = stored.definition.sections[0]!.groups.find((item) => item.id === groupId)!.table!
+    .rows;
+  expect(rows).toHaveLength(2);
+  const copy = rows[1]!;
+  expect(copy).toMatchObject({
+    key: "water_copy",
+    label: "Water damage (copy)",
+    na_column_ids: [],
+    inputs: [expect.objectContaining({ key: "square_feet", label: "Square feet" })],
+    option_overrides: [
+      expect.objectContaining({
+        column_id: form.id,
+        options: [expect.objectContaining({ value: "scheduled" })],
+      }),
+    ],
+  });
+  expect(copy.id).not.toBe(row.id);
+  expect(copy.inputs[0]!.id).not.toBe(input.id);
+  expect(copy.option_overrides[0]!.options[0]!.id).not.toBe(optionId);
+  expect(mocks.save.mock.calls[0]![2]).not.toHaveProperty("answers");
+});
+it("uses compact editor panel tabs and keyboard navigation in the Structure outline", async () => {
+  await open();
+  // Desktop keeps the panes as landmarks; tab semantics only apply once the tabs exist.
+  expect(wrapper.find("#panel-canvas").element.tagName).toBe("MAIN");
+  expect(wrapper.find("#panel-canvas").attributes("role")).toBeUndefined();
+  expect(wrapper.find("#panel-structure").attributes("role")).toBeUndefined();
+  const entry = {
+    target: wrapper.element,
+    contentRect: new DOMRect(0, 0, 900, 0),
+  } as ResizeObserverEntry;
+  resizeObserverCallback?.([entry], {} as ResizeObserver);
+  await flushPromises();
+  const tabs = wrapper.find('[role="tablist"][aria-label="Editor panels"]');
+  expect(tabs.exists()).toBe(true);
+  for (const panel of ["structure", "canvas", "properties"]) {
+    expect(wrapper.find(`#panel-${panel}`).attributes()).toMatchObject({
+      role: "tabpanel",
+      "aria-labelledby": `editor-tab-${panel}`,
+    });
+  }
+  await wrapper.find("#editor-tab-structure").trigger("click");
+  expect(wrapper.find("#panel-structure").attributes("style") ?? "").not.toContain("display: none");
+  expect(wrapper.find("#panel-canvas").attributes("style")).toContain("display: none");
+  await wrapper.find("#editor-tab-structure").trigger("keydown", { key: "ArrowRight" });
+  await flushPromises();
+  expect(wrapper.find("#editor-tab-canvas").attributes("aria-selected")).toBe("true");
+  expect(wrapper.find("#panel-canvas").attributes("style") ?? "").not.toContain("display: none");
+
+  await wrapper.find("#editor-tab-structure").trigger("click");
+  await click("Field");
+  expect(document.activeElement).toBe(wrapper.find("#field-label").element);
+  await wrapper.find("#editor-tab-structure").trigger("click");
+  await flushPromises();
+  const outlineItems = wrapper.findAll("[data-outline-select]");
+  await outlineItems[0]!.trigger("keydown", { key: "ArrowDown" });
+  await flushPromises();
+  expect(outlineItems[1]!.attributes("aria-pressed")).toBe("true");
+  expect(document.activeElement).toBe(outlineItems[1]!.element);
 });
 it("keeps user edits visible on optimistic conflict and never silently reloads", async () => {
   await open();

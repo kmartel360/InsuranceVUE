@@ -202,6 +202,28 @@ def publish_component(component_id):
         return _failure("The component could not be published.", 500)
 
 
+@bp.route("/<int:component_id>/publish-readiness", methods=["POST"])
+def publish_component_readiness(component_id):
+    error = _admin_error()
+    if error:
+        return error
+    try:
+        data = _publish_schema.load(request.get_json())
+        readiness = service.publish_readiness(component_id, data["version"])
+        return jsonify({"success": True, "data": readiness})
+    except ValidationError as validation_error:
+        return _validation_failure(validation_error)
+    except service.CoverageBuilderRewriteError as service_error:
+        return _service_failure(service_error)
+    except SQLAlchemyError:
+        db.session.rollback()
+        logger.exception(
+            "Coverage Builder Rewrite publish readiness check failed (component_id=%s)",
+            component_id,
+        )
+        return _failure("Could not check whether the component is ready to publish.", 500)
+
+
 @bp.route("/<int:component_id>/versions/<int:number>", methods=["GET"])
 def get_published_version(component_id, number):
     error = _admin_error()

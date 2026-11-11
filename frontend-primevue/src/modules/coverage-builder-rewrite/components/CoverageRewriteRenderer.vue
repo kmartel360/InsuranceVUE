@@ -165,6 +165,17 @@ function bandsOf(section: CoverageSection): Band[] {
   --rewrite-control-height: calc(
     var(--p-form-field-sm-font-size) * 1.5 + var(--p-form-field-sm-padding-y) * 2 + 2px
   );
+  /*
+   * One row rhythm for every group: field rows, table rows, group titles and table headings are
+   * all one control height plus the same padding, so groups placed side by side line up row for row.
+   */
+  --rewrite-row-pad-x: 0.85rem;
+  --rewrite-row-pad-y: 0.5rem;
+  --rewrite-band-pad-y: calc(
+    var(--rewrite-row-pad-y) + (var(--rewrite-control-height) - 1.25rem) / 2
+  );
+  /* Two label lines fill exactly one control height, so a wrapped label doesn't grow its row. */
+  --rewrite-label-leading: calc(var(--rewrite-control-height) / 2);
   /* Plain muted text dips under 4.5:1 on tinted groups. */
   --rewrite-muted: color-mix(in srgb, var(--p-text-muted-color) 80%, var(--p-text-color));
 }

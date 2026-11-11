@@ -279,7 +279,7 @@ const inputText = (input: RowInput) => {
   grid-template-columns: var(--rewrite-table-tracks);
   gap: 0.5rem;
   align-items: start;
-  padding: 0.5rem 0.85rem;
+  padding: var(--rewrite-row-pad-y) var(--rewrite-row-pad-x);
 }
 .rewrite-table-row + .rewrite-table-row {
   border-top: 1px solid var(--group-line);
@@ -288,10 +288,10 @@ const inputText = (input: RowInput) => {
   outline: 2px solid var(--p-primary-color);
   outline-offset: -2px;
 }
-/* The column headings read like the group title, not like small field captions. */
+/* The column headings read like the group title and take the same one-row band. */
 .rewrite-table-head {
   align-items: end;
-  padding-block: 0.5rem;
+  padding-block: var(--rewrite-band-pad-y);
 }
 .rewrite-table--untitled .rewrite-table-head {
   background: var(--group-head-bg);
@@ -315,8 +315,8 @@ const inputText = (input: RowInput) => {
 .rewrite-column-button {
   max-width: 100%;
   padding: 0.15rem 0.35rem;
-  /* Matches the padding so the label stays on the heading baseline. */
-  margin: -0.15rem 0 -0.15rem -0.35rem;
+  /* Cancels the padding and border, so the label sits exactly where a plain heading would. */
+  margin: calc(-0.15rem - 1px) 0 calc(-0.15rem - 1px) calc(-0.35rem - 1px);
   border: 1px dashed transparent;
   border-radius: 0.25rem;
   background: transparent;
@@ -358,6 +358,7 @@ const inputText = (input: RowInput) => {
 }
 .rewrite-row-name {
   min-width: 0;
+  line-height: var(--rewrite-label-leading);
 }
 .rewrite-row-input {
   display: inline-flex;
