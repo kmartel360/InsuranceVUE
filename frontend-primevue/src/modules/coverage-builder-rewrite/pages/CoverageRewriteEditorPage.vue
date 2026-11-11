@@ -430,11 +430,15 @@ function removeRowInput(row: TableRow, input: RowInput) {
 }
 function changeRowInputType(input: RowInput, type: RowInput["type"]) {
   input.type = type;
-  if (type !== "number") input.unit = "";
+  if (type !== "number") {
+    input.unit = "";
+    input.use_grouping = false;
+  }
   forgetAnswer(input.id);
 }
 function changeColumnType(table: CoverageTable, column: TableColumn, type: TableColumn["type"]) {
   column.type = type;
+  if (type !== "number") column.use_grouping = false;
   column.options = [];
   const cleared: Answers = {};
   for (const row of table.rows) {
@@ -507,7 +511,10 @@ function changeType(field: CoverageField, type: CoverageField["type"]) {
   const keepOptions = isOptionType(previous) && isOptionType(type);
   field.type = type;
   if (field.source && sourceAttribute(field.source)?.type !== type) field.source = null;
-  if (type !== "number") field.unit = "";
+  if (type !== "number") {
+    field.unit = "";
+    field.use_grouping = false;
+  }
   if (type === "spacer") {
     // Blank rows hold no answer, so they carry no key, label, requirement or data source.
     field.key = "";
@@ -1467,6 +1474,15 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                   maxlength="20"
                   placeholder="sq ft"
                 />
+                <div class="flex items-center gap-2 mt-3">
+                  <Checkbox
+                    v-model="selectedField.use_grouping"
+                    input-id="field-use-grouping"
+                    binary
+                  /><label for="field-use-grouping" class="text-sm text-surface-700"
+                    >Use thousands separators</label
+                  >
+                </div>
               </template>
               <template v-if="selectedField.type === 'checkbox'">
                 <label for="field-label-side" class="builder-label mt-3">Label position</label
@@ -1666,6 +1682,15 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                     : "Saved on every row under this key."
                 }}
               </p>
+              <div v-if="selectedColumn.type === 'number'" class="flex items-center gap-2 mt-3">
+                <Checkbox
+                  v-model="selectedColumn.use_grouping"
+                  input-id="column-use-grouping"
+                  binary
+                /><label for="column-use-grouping" class="text-sm text-surface-700"
+                  >Use thousands separators</label
+                >
+              </div>
               <template v-if="selectedColumn.type === 'select'">
                 <h4 class="text-sm font-semibold text-surface-700 mt-4 mb-2">Options</h4>
                 <CoverageRewriteOptionsEditor
@@ -1789,6 +1814,15 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                       placeholder="sq ft"
                     />
                   </div>
+                </div>
+                <div v-if="input.type === 'number'" class="flex items-center gap-2 mt-2">
+                  <Checkbox
+                    v-model="input.use_grouping"
+                    :input-id="`row-input-grouping-${input.id}`"
+                    binary
+                  /><label :for="`row-input-grouping-${input.id}`" class="text-sm text-surface-700"
+                    >Use thousands separators</label
+                  >
                 </div>
                 <p v-if="publishedIds.has(input.id)" class="text-sm text-surface-500 m-0 mt-1">
                   Published input key and type are locked.

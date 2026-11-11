@@ -363,6 +363,7 @@ const label = computed(() => field.value.label || "Untitled field");
             :mode="field.type === 'currency' ? 'currency' : 'decimal'"
             currency="CAD"
             locale="en-CA"
+            :use-grouping="field.type === 'currency' || field.use_grouping === true"
             :max-fraction-digits="field.type === 'currency' ? 2 : 6"
             size="small"
             class="rewrite-number-input"

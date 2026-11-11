@@ -102,6 +102,7 @@ function patch(change: Partial<VisibilityRule>) {
         <InputNumber
           v-else-if="controller?.type === 'number' || controller?.type === 'currency'"
           :model-value="typeof rule.value === 'number' ? rule.value : null"
+          :use-grouping="controller?.type !== 'number' || controller.use_grouping === true"
           aria-label="Condition value"
           class="w-full mt-2"
           @update:model-value="patch({ value: $event ?? 0 })"

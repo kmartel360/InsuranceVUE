@@ -951,15 +951,34 @@ def test_layout_controls_save_defaults_and_publish(client, admin_headers):
     assert building["span"] is False and building["field_columns"] == 1 and "repeat" not in building
     assert building["fields"][0]["label_display"] == "visible"
     assert building["fields"][0]["column"] == 1 and building["fields"][0]["unit"] == ""
+    assert building["fields"][0]["use_grouping"] is False
+    assert coverages["table"]["columns"][0]["use_grouping"] is False
     assert coverages["table"]["included_position"] == "right"
     assert coverages["table"]["rows"][0]["inputs"] == []
 
-    component = _create(client, admin_headers, _controls_draft())
+    defaults_payload = _controls_draft()
+    _groups(defaults_payload)[1]["table"]["columns"][0]["type"] = "number"
+    defaults = _create(client, admin_headers, defaults_payload)
+    default_building, default_coverages, _ = _groups(defaults)
+    assert default_building["fields"][4]["use_grouping"] is False
+    assert default_coverages["table"]["columns"][0]["use_grouping"] is False
+    assert default_coverages["table"]["rows"][0]["inputs"][0]["use_grouping"] is False
+
+    controls = _controls_draft()
+    controls_groups = _groups(controls)
+    controls_groups[0]["fields"][4]["use_grouping"] = True
+    controls_groups[1]["table"]["columns"][0]["type"] = "number"
+    controls_groups[1]["table"]["columns"][0]["use_grouping"] = True
+    controls_groups[1]["table"]["rows"][0]["inputs"][0]["use_grouping"] = True
+    component = _create(client, admin_headers, controls)
     building, coverages, vehicles = _groups(component)
     assert building["fields"][2]["type"] == "checkbox_group" and building["fields"][2]["column"] == 2
     assert building["fields"][4]["unit"] == "sq ft"
+    assert building["fields"][4]["use_grouping"] is True
     assert building["fields"][4]["label_display"] == "hidden_full_width"
+    assert coverages["table"]["columns"][0]["use_grouping"] is True
     assert coverages["table"]["rows"][0]["inputs"][0]["unit"] == "sq ft"
+    assert coverages["table"]["rows"][0]["inputs"][0]["use_grouping"] is True
     assert vehicles["span"] is True and vehicles["repeat"]["key"] == "vehicles"
     response = _publish(client, admin_headers, component)
     assert response.status_code == 200, response.get_json()
@@ -979,6 +998,11 @@ def test_layout_controls_reject_invalid_definitions(client, admin_headers):
     rejected(lambda p, g, f, t, r: f[3].update(required=True), "Blank rows cannot be required.")
     rejected(lambda p, g, f, t, r: f[0].update(unit="ea"), "Only number inputs show a unit.")
     rejected(lambda p, g, f, t, r: f[4].update(unit="x" * 21))
+    rejected(lambda p, g, f, t, r: f[4].update(use_grouping="true"))
+    rejected(
+        lambda p, g, f, t, r: f[0].update(use_grouping=True),
+        "Thousands separators can only be configured for number inputs.",
+    )
     rejected(lambda p, g, f, t, r: f[0].update(label_display="collapsed"))
     rejected(lambda p, g, f, t, r: g[0].update(field_columns=1), "Field column exceeds")
     rejected(lambda p, g, f, t, r: g[1].update(field_columns=2), "Coverage tables lay out")

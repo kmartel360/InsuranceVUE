@@ -154,6 +154,7 @@ class RewriteFieldSchema(Schema):
     unit = fields.String(
         load_default="", allow_none=False, validate=validate.Length(max=MAX_UNIT_LENGTH)
     )
+    use_grouping = StrictBoolean(load_default=False)
     options = fields.List(fields.Nested(RewriteOptionSchema), required=True, validate=validate.Length(max=50))
     show_when = fields.Nested(RewriteConditionSchema)
 
@@ -174,6 +175,7 @@ class RewriteTableColumnSchema(Schema):
     key = fields.String(required=True, allow_none=False, validate=validate.Length(max=100))
     label = fields.String(required=True, allow_none=False, validate=validate.Length(max=200))
     type = fields.String(required=True, validate=validate.OneOf(COLUMN_TYPES))
+    use_grouping = StrictBoolean(load_default=False)
     options = fields.List(fields.Nested(RewriteOptionSchema), required=True, validate=validate.Length(max=50))
 
 
@@ -190,6 +192,7 @@ class RewriteRowInputSchema(Schema):
     unit = fields.String(
         load_default="", allow_none=False, validate=validate.Length(max=MAX_UNIT_LENGTH)
     )
+    use_grouping = StrictBoolean(load_default=False)
 
 
 class RewriteTableRowSchema(Schema):
@@ -467,6 +470,12 @@ def _validate_definition(definition, publishing):
         if item.get("unit") and item.get("type") != "number":
             errors[f"{path}.unit"] = ["Only number inputs show a unit."]
 
+    def check_grouping(item, path):
+        if item.get("use_grouping") and item.get("type") != "number":
+            errors[f"{path}.use_grouping"] = [
+                "Thousands separators can only be configured for number inputs."
+            ]
+
     def check_field(field, path, *, namespace, owner, field_columns):
         field_type = field.get("type")
         if field_type == "spacer":
@@ -483,6 +492,7 @@ def _validate_definition(definition, publishing):
         if publishing and has_options and not field.get("options"):
             errors[f"{path}.options"] = ["Add at least one option before publishing."]
         check_unit(field, path)
+        check_grouping(field, path)
         if field.get("column", 1) > field_columns:
             errors[f"{path}.column"] = ["Field column exceeds its group's field column count."]
 
@@ -500,6 +510,7 @@ def _validate_definition(definition, publishing):
                     row_input, input_path, namespace=namespace, owner="a column or another input"
                 )
             check_unit(row_input, input_path)
+            check_grouping(row_input, input_path)
 
     def check_table(group, group_path):
         table = group.get("table")
@@ -525,6 +536,7 @@ def _validate_definition(definition, publishing):
             else:
                 check_data_key(column, path, namespace=column_keys, owner="column")
             check_options(column["options"], f"{path}.options", has_options=column["type"] == "select")
+            check_grouping(column, path)
         if publishing:
             if not table["rows"]:
                 errors[f"{table_path}.rows"] = ["Add at least one row before publishing."]

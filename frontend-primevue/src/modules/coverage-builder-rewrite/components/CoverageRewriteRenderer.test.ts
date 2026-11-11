@@ -515,6 +515,54 @@ function mountModel(definition: CoverageDefinition, answers: Answers = {}, extra
   return wrapper;
 }
 const answersNow = () => (wrapper.props() as { modelValue: Answers }).modelValue;
+it("omits grouping for plain numbers by default and supports it across every number input", () => {
+  const year: CoverageField = {
+    ...newField(),
+    key: "year",
+    label: "Year",
+    type: "number",
+    unit: "",
+  };
+  const grouped: CoverageField = {
+    ...newField(),
+    key: "area",
+    label: "Area",
+    type: "number",
+    use_grouping: true,
+  };
+  const premium: CoverageField = {
+    ...newField(),
+    key: "premium",
+    label: "Premium",
+    type: "currency",
+  };
+  const { definition } = single([year, grouped, premium]);
+  const tableGroup = newGroup("table");
+  const table = tableGroup.table!;
+  table.columns = [
+    newColumn("Amount", "amount", "number"),
+    newColumn("Premium", "table_premium", "currency"),
+  ];
+  const row = newRow();
+  row.key = "line";
+  row.label = "Line";
+  row.inputs.push({
+    ...newRowInput(),
+    key: "extra_amount",
+    label: "Extra amount",
+    use_grouping: true,
+  });
+  table.rows.push(row);
+  definition.sections[0]!.groups.push(tableGroup);
+
+  mountModel(definition, { [year.id]: 2019, [grouped.id]: 12345 });
+
+  expect(wrapper.findAllComponents(InputNumber).map((input) => input.props("useGrouping"))).toEqual(
+    [false, true, true, true, false, true],
+  );
+  expect(wrapper.get(`#rewrite-${year.id}`).element).toHaveProperty("value", "2019");
+  expect(wrapper.get(`#rewrite-${grouped.id}`).element).toHaveProperty("value", "12,345");
+});
 it("stores checkbox group answers in option order and shows them read-only", async () => {
   const features: CoverageField = {
     ...newField(),

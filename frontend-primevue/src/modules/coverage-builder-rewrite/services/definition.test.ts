@@ -302,6 +302,29 @@ describe("rewrite coverage tables", () => {
     expect(check.radio_layout).toBe("horizontal");
     expect(newField().radio_layout).toBe("horizontal");
   });
+  it("defaults number grouping off for new fields and older field, column and row inputs", () => {
+    const { definition, check } = form();
+    delete (check as Partial<CoverageField>).use_grouping;
+    const tableGroup = newGroup("table");
+    const table = tableGroup.table!;
+    const column = table.columns[0]!;
+    delete (column as Partial<typeof column>).use_grouping;
+    const row = newRow();
+    const input = newRowInput();
+    delete (input as Partial<typeof input>).use_grouping;
+    row.inputs.push(input);
+    table.rows.push(row);
+    definition.sections[0]!.groups.push(tableGroup);
+
+    normalizeDefinition(definition);
+
+    expect(check.use_grouping).toBe(false);
+    expect(column.use_grouping).toBe(false);
+    expect(input.use_grouping).toBe(false);
+    expect(newField().use_grouping).toBe(false);
+    expect(newColumn().use_grouping).toBe(false);
+    expect(newRowInput().use_grouping).toBe(false);
+  });
 });
 
 function sourceForm() {

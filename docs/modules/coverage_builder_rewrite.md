@@ -196,6 +196,10 @@ options. It shares the option editor and `radio_layout` with select and radio.
 - **Units** (`unit`, up to 20 characters) apply to number fields only. The unit
   shows after the input, is read as "Area, in sq ft", and appears after the value
   when read-only. Output stores the plain number. Changing the type clears it.
+- **Number formatting**: plain number fields, table columns and extra table
+  inputs omit thousands separators by default, so values such as years remain
+  unambiguous. Enable **Use thousands separators** when larger values benefit
+  from grouping. Currency inputs always retain currency formatting.
 
 ## Layout: spanning groups and field columns
 

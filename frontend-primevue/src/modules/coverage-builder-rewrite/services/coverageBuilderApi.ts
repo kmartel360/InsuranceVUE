@@ -75,6 +75,8 @@ export interface CoverageField {
   column: 1 | 2;
   /** Shown beside number inputs, e.g. "sq ft" or "km". */
   unit: string;
+  /** Plain numbers omit grouping separators unless explicitly enabled. */
+  use_grouping: boolean;
   options: CoverageOption[];
   show_when?: VisibilityRule;
 }
@@ -116,6 +118,7 @@ export interface TableColumn {
   key: string;
   label: string;
   type: TableColumnType;
+  use_grouping: boolean;
   options: CoverageOption[];
 }
 /** An extra input owned by one coverage line, such as an outbuilding's square footage. */
@@ -125,6 +128,7 @@ export interface RowInput {
   label: string;
   type: "text" | "number" | "currency";
   unit: string;
+  use_grouping: boolean;
 }
 export interface TableRow {
   id: string;

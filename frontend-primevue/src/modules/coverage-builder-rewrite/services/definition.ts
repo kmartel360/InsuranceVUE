@@ -264,6 +264,7 @@ export const newColumn = (label = "", key = "", type: TableColumnType = "text"):
   key,
   label,
   type,
+  use_grouping: false,
   options: [],
 });
 export const newRow = (): TableRow => ({
@@ -281,6 +282,7 @@ export const newRowInput = (): RowInput => ({
   label: "",
   type: "number",
   unit: "",
+  use_grouping: false,
 });
 export const newTable = (): CoverageTable => ({
   row_header: "Coverage",
@@ -311,12 +313,17 @@ export function normalizeDefinition(definition: CoverageDefinition): CoverageDef
         field.label_display ??= "visible";
         field.column ??= 1;
         field.unit ??= "";
+        field.use_grouping ??= false;
       }
       if (group.table) {
         group.table.included_position ??= "right";
+        for (const column of group.table.columns) column.use_grouping ??= false;
         for (const row of group.table.rows) {
           row.inputs ??= [];
-          for (const input of row.inputs) input.unit ??= "";
+          for (const input of row.inputs) {
+            input.unit ??= "";
+            input.use_grouping ??= false;
+          }
         }
       }
     }
@@ -337,6 +344,7 @@ export const newField = (): CoverageField => ({
   label_display: "visible",
   column: 1,
   unit: "",
+  use_grouping: false,
   options: [],
 });
 export const groupsOf = (definition: CoverageDefinition) =>

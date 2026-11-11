@@ -771,6 +771,39 @@ it("keeps units on numbers only and strips blank rows down to a gap", async () =
     required: false,
   });
 });
+it("lets plain number fields opt in to thousands separators", async () => {
+  await open();
+  await wrapper.find('[aria-label="Edit Building value"]').trigger("click");
+  await choose("field-type", "number");
+  const grouping = wrapper
+    .findAllComponents(Checkbox)
+    .find((checkbox) => checkbox.props("inputId") === "field-use-grouping")!;
+  expect(grouping.props("modelValue")).toBe(false);
+  grouping.vm.$emit("update:modelValue", true);
+  await flushPromises();
+  await click("Save draft");
+  expect(savedGroups()[0]!.fields[0]).toMatchObject({
+    type: "number",
+    use_grouping: true,
+  });
+});
+it("lets number columns opt in to thousands separators", async () => {
+  const { form } = addTable();
+  await open();
+  await wrapper.find('[aria-label="Edit column Form"]').trigger("click");
+  await choose("column-type", "number");
+  const grouping = wrapper
+    .findAllComponents(Checkbox)
+    .find((checkbox) => checkbox.props("inputId") === "column-use-grouping")!;
+  expect(grouping.props("modelValue")).toBe(false);
+  grouping.vm.$emit("update:modelValue", true);
+  await flushPromises();
+  await click("Save draft");
+  expect(savedGroups()[1]!.table!.columns.find((column) => column.id === form.id)).toMatchObject({
+    type: "number",
+    use_grouping: true,
+  });
+});
 it("adds up to three row inputs and locks published input keys and types", async () => {
   addTable();
   await open();
@@ -782,6 +815,12 @@ it("adds up to three row inputs and locks published input keys and types", async
   await wrapper.find(`#row-input-key-${first}`).setValue("sq_ft");
   await choose(`row-input-type-${first}`, "number");
   await wrapper.find(`#row-input-unit-${first}`).setValue("sq ft");
+  const grouping = wrapper
+    .findAllComponents(Checkbox)
+    .find((checkbox) => checkbox.props("inputId") === `row-input-grouping-${first}`)!;
+  expect(grouping.props("modelValue")).toBe(false);
+  grouping.vm.$emit("update:modelValue", true);
+  await flushPromises();
   await click("Input (1/3)");
   await click("Input (2/3)");
   const third = id();
@@ -805,6 +844,7 @@ it("adds up to three row inputs and locks published input keys and types", async
       label: "Area",
       type: "number",
       unit: "sq ft",
+      use_grouping: true,
     }),
     expect.objectContaining({ id: third }),
   ]);
