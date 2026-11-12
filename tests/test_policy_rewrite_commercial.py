@@ -9,6 +9,76 @@ from app.services.policy.rewrite_lines import commercial
 from tests.test_policy_rewrite_auto_quotes import _quote_payload, _rewrite_auto_setup
 
 
+def _customer_information():
+    return {
+        "website": {"address": "https://example.test", "reviewed": False},
+        "experience": {
+            "related_experience": "Ten years in construction",
+            "time_under_insured_name": "18 months",
+            "operated_under_different_name": True,
+            "different_name_details": "Previously Example Services",
+        },
+        "current_policies": {
+            "rows": [
+                {"id": "current-1", "policy_type": "Commercial", "broker": "External Broker",
+                 "insurer": "External Insurer", "expiry_date": "2027-01-01",
+                 "expiring_premium": 1200.25, "target_premium": 1000, "renewal_offered": False},
+                {"id": "current-2", "policy_type": None, "broker": None, "insurer": None,
+                 "expiry_date": None, "expiring_premium": None, "target_premium": None,
+                 "renewal_offered": None},
+            ],
+            "new_venture": True, "currently_without_insurance": True,
+            "other_explanation": False, "other_explanation_details": "Retained hidden explanation",
+        },
+        "other_policies": {
+            "rows": [{"id": "other-1", "policy_type": "Home", "broker": "Another Broker",
+                      "insurer": "Another Insurer", "expiry_date": "2027-02-01", "marketing": False}],
+        },
+        "insurance_history": {
+            "cancelled_declined_or_refused": False, "explanation": "Retained explanation",
+        },
+        "claims": {
+            "rows": [{"id": "claim-1", "loss_date": "2024-02-29", "loss_type": "Water",
+                      "description": "Water damage", "amount_paid": 0, "status": "open",
+                      "reserve": 5000.50}],
+            "new_venture": True, "no_losses": True, "additional_notes": "Additional loss context",
+        },
+    }
+
+
+def _coverage_information():
+    return {
+        "non_location_coverages": {
+            "multi_peril": {
+                "contractors_equipment": {"included": True, "deductible": 0, "limit": 25000},
+                "equipment_replacement_cost": {"included": False},
+                "rented_borrowed_equipment": {"included": True, "limit": 5000.25},
+                "tools_over_1000": {"included": False, "deductible": 1000, "limit": 10000},
+                "installation_floater": {"included": True, "deductible": None, "limit": 100000},
+            },
+            "crime": {
+                "comprehensive_3d": {"included": True},
+                "form_a": {"included": True},
+                "form_b": {"included": False},
+                "social_engineering": {"included": False, "deductible": 500, "limit": 10000},
+            },
+        },
+        "liability": {
+            "description_of_operations": "Contracting operations",
+            "commercial_liability_type": ["claims_made", "occurrence"],
+            "options": {"crane_hoist": False, "notice_30_days": True, "notice_60_days": False},
+            "coverages": {
+                "general_aggregate": {"deductible": None, "limit": 5000000},
+                "personal_injury": {"included": False, "deductible": 0, "limit": 2000000},
+            },
+            "crane_jobs_per_year": "Approximately 12",
+            "crane_max_limit": "250,000",
+            "crane_average_amount": "100,000",
+            "crane_required_limit": "500,000",
+        },
+    }
+
+
 def _setup(db, make_user):
     account, member, company, line, agreement = _rewrite_auto_setup(db, make_user)
     line.name = "Commercial core"
@@ -25,6 +95,8 @@ def _setup(db, make_user):
         contract_type="commercial",
         contract_data={
             "commercial_schema_version": 1,
+            **_coverage_information(),
+            "customer_information": _customer_information(),
             "postal_address": {"address1": "Untrusted submitted address"},
             "broker_declaration": {
                 "applicant_since": "2021-03",
@@ -47,6 +119,46 @@ def test_commercial_declaration_requires_month_and_year_only(month):
             "commercial_schema_version": 1,
             "broker_declaration": {"applicant_since": month},
         })
+
+
+@pytest.mark.parametrize(("path", "value"), [
+    (("current_policies", "rows", 0, "expiry_date"), "2026-02-30"),
+    (("current_policies", "rows", 1, "id"), "current-1"),
+    (("claims", "rows", 0, "status"), "pending"),
+    (("claims", "rows", 0, "reserve"), -1),
+])
+def test_commercial_customer_information_rejects_invalid_row_data(path, value):
+    details = _customer_information()
+    target = details
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    with pytest.raises(PolicyRewriteQuoteError, match="customer_information"):
+        commercial._load({"commercial_schema_version": 1, "customer_information": details})
+
+
+def test_commercial_customer_information_supports_old_contracts_without_mutation():
+    contract = {"commercial_schema_version": 1}
+    loaded = commercial._load(contract)
+    assert loaded["customer_information"]["website"]["reviewed"] is None
+    assert loaded["customer_information"]["current_policies"]["rows"] == []
+    assert loaded["non_location_coverages"] == {"multi_peril": {}, "crime": {}}
+    assert loaded["liability"]["commercial_liability_type"] == []
+    assert loaded["liability"]["coverages"] == {}
+    assert contract == {"commercial_schema_version": 1}
+
+
+@pytest.mark.parametrize("changes", [
+    {"non_location_coverages": {"crime": {"unknown_coverage": {"included": True}}}},
+    {"non_location_coverages": {"multi_peril": {"contractors_equipment": {"limit": -1}}}},
+    {"non_location_coverages": {"crime": {"social_engineering": {"deductible": float("inf")}}}},
+    {"liability": {"options": {"unknown_option": True}}},
+    {"liability": {"commercial_liability_type": ["claims_made", "claims_made"]}},
+    {"liability": {"commercial_liability_type": ["invalid"]}},
+])
+def test_commercial_coverage_information_rejects_invalid_answers(changes):
+    with pytest.raises(PolicyRewriteQuoteError, match="Invalid commercial contract"):
+        commercial._load({"commercial_schema_version": 1, **changes})
 
 
 def test_commercial_core_uses_assigned_broker_and_preserves_information_through_lifecycle(
@@ -75,6 +187,9 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
     assert quote["contract_data"]["postal_address"]["address1"] == "10 Original Road"
     assert quote["contract_data"]["broker_declaration"]["new_business_to_office"] is False
     assert quote["contract_data"]["credit_consent"]["date_of_birth"] == "1980-02-29"
+    assert quote["contract_data"]["customer_information"] == _customer_information()
+    for key, value in _coverage_information().items():
+        assert quote["contract_data"][key] == value
     path = f"{base}/{quote['id']}"
 
     # Optional commercial answers do not become universal issue requirements.
@@ -106,6 +221,8 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
 
     corrected = deepcopy(issued_contract)
     corrected["credit_consent"]["phone"] = "613-555-0103"
+    corrected["customer_information"]["website"]["address"] = "https://corrected.example.test"
+    corrected["non_location_coverages"]["crime"]["social_engineering"]["limit"] = 15000
     denied = client.put(path + "/assets", json={
         "version": quote["version"], "contract_data": corrected,
     }, headers=auth_headers)
@@ -130,6 +247,8 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
     snapshot = change["change"]["contract_snapshot"]
     change_contract = deepcopy(snapshot["contract_data"])
     change_contract["broker_declaration"]["applicant_since"] = "2020-05"
+    change_contract["customer_information"]["claims"]["rows"][0]["status"] = "closed"
+    change_contract["liability"]["coverages"]["general_aggregate"]["limit"] = 6000000
     change_path = f"{path}/changes/{change['change']['id']}"
     edited = client.put(change_path, json={
         "version": change["version"], "effective_at": change["change"]["effective_at"],
@@ -167,6 +286,15 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
     assert renewal["contract_type"] == "commercial"
     assert renewal["contract_data"]["broker_declaration"]["applicant_since"] == "2020-05"
     assert renewal["contract_data"]["credit_consent"]["phone"] == "613-555-0103"
+    assert renewal["contract_data"]["customer_information"] == change_contract["customer_information"]
+    assert renewal["contract_data"]["customer_information"]["website"]["address"] == "https://corrected.example.test"
+    assert renewal["contract_data"]["customer_information"]["claims"]["rows"][0]["reserve"] == 5000.50
+    for key in ("non_location_coverages", "liability"):
+        assert renewal["contract_data"][key] == change_contract[key]
+    assert renewal["contract_data"]["non_location_coverages"]["crime"]["social_engineering"] == {
+        "included": False, "deductible": 500, "limit": 15000,
+    }
+    assert renewal["contract_data"]["liability"]["coverages"]["general_aggregate"]["limit"] == 6000000
     assert models.Policy.query.count() == 0
 
 

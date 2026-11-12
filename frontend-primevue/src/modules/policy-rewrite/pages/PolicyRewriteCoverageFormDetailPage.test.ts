@@ -14,6 +14,9 @@ import PolicyRewriteCoverageFormDetailPage from "./PolicyRewriteCoverageFormDeta
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import { defaultCommercialContract } from "@/services/policyRewriteApi";
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
+import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
+import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
+import RewriteCommercialLocationCoveragePreview from "../components/RewriteCommercialLocationCoveragePreview.vue";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 
 const mocks = vi.hoisted(() => ({
@@ -236,10 +239,15 @@ it("shows the latest coded commercial snapshot without using builder definitions
   const contract = defaultCommercialContract();
   contract.postal_address.address1 = "18 Frozen Street";
   contract.broker_declaration.applicant_since = "2021-04";
+  contract.non_location_coverages = {
+    multi_peril: { tools_over_1000: { included: true, limit: 25000 } },
+    crime: { form_a: { included: true } },
+  };
+  contract.liability!.coverages.general_aggregate = { limit: 5000000 };
   mocks.quote.mockResolvedValue({
     ...quote,
     contract_type: "commercial",
-    contract_data: contract,
+    contract_data: defaultCommercialContract(),
     broker_information: {
       branch_name: "Assigned Branch",
       broker_name: "Assigned Broker",
@@ -258,6 +266,9 @@ it("shows the latest coded commercial snapshot without using builder definitions
   expect(wrapper.findAllComponents(Tab).map((tab) => tab.props("value"))).toEqual([
     "policy-information",
     "customer-information",
+    "location-coverage",
+    "non-location-coverages",
+    "liability",
     "documents",
   ]);
   await wrapper
@@ -272,6 +283,26 @@ it("shows the latest coded commercial snapshot without using builder definitions
       .findAll("input")
       .some((input) => (input.element as HTMLInputElement).value === "18 Frozen Street"),
   ).toBe(true);
+  for (const [tab, component] of [
+    ["non-location-coverages", RewriteCommercialNonLocationCoverages],
+    ["liability", RewriteCommercialLiability],
+  ] as const) {
+    await wrapper
+      .findAllComponents(Tab)
+      .find((item) => item.props("value") === tab)!
+      .trigger("click");
+    expect(wrapper.findComponent(component).props()).toMatchObject({
+      modelValue: contract,
+      readonly: true,
+    });
+  }
+  await wrapper
+    .findAllComponents(Tab)
+    .find((tab) => tab.props("value") === "location-coverage")!
+    .trigger("click");
+  expect(wrapper.findComponent(RewriteCommercialLocationCoveragePreview).text()).toContain(
+    "Layout preview only",
+  );
 });
 
 it("shows issued policy information, coverage and existing documents in separate tabs", async () => {

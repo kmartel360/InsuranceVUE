@@ -20,6 +20,8 @@ import {
 import PolicyRewriteCoverageFormQuotePage from "./PolicyRewriteCoverageFormQuotePage.vue";
 import RewritePolicyInformationPanel from "../components/RewritePolicyInformationPanel.vue";
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
+import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
+import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 import Tab from "primevue/tab";
 
@@ -371,6 +373,33 @@ describe("form-backed policy quote workspace", () => {
       },
     });
     await flushPromises();
+    await wrapper
+      .findAllComponents(Tab)
+      .find((tab) => tab.props("value") === "non-location-coverages")!
+      .trigger("click");
+    const coverages = wrapper.findComponent(RewriteCommercialNonLocationCoverages);
+    coverages.vm.$emit("update:modelValue", {
+      ...propsOf<{ modelValue: RewriteCommercialContract }>(coverages).modelValue,
+      non_location_coverages: {
+        multi_peril: { contractors_equipment: { included: true, limit: 25000 } },
+        crime: { social_engineering: { included: false, limit: 10000 } },
+      },
+    });
+    await flushPromises();
+    await wrapper
+      .findAllComponents(Tab)
+      .find((tab) => tab.props("value") === "liability")!
+      .trigger("click");
+    const liability = wrapper.findComponent(RewriteCommercialLiability);
+    const coverageData = propsOf<{ modelValue: RewriteCommercialContract }>(liability).modelValue;
+    liability.vm.$emit("update:modelValue", {
+      ...coverageData,
+      liability: {
+        ...coverageData.liability!,
+        coverages: { general_aggregate: { limit: 5000000 } },
+      },
+    });
+    await flushPromises();
     await button("Save quote").trigger("click");
     await flushPromises();
     expect(mocks.create).toHaveBeenCalledWith(
@@ -382,6 +411,13 @@ describe("form-backed policy quote workspace", () => {
           commercial_schema_version: 1,
           broker_declaration: { applicant_since: "2020-03", new_business_to_office: false },
           credit_consent: expect.objectContaining({ received: true, date_of_birth: "1980-03-02" }),
+          non_location_coverages: {
+            multi_peril: { contractors_equipment: { included: true, limit: 25000 } },
+            crime: { social_engineering: { included: false, limit: 10000 } },
+          },
+          liability: expect.objectContaining({
+            coverages: { general_aggregate: { limit: 5000000 } },
+          }),
         }),
       }),
     );
@@ -401,6 +437,9 @@ describe("form-backed policy quote workspace", () => {
     expect(wrapper.findAllComponents(Tab).map((tab) => tab.props("value"))).toEqual([
       "policy-information",
       "customer-information",
+      "location-coverage",
+      "non-location-coverages",
+      "liability",
     ]);
   });
   it("uses the shared policy-information panel and submits insurer, agreement, address and named insured data", async () => {

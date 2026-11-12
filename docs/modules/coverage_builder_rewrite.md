@@ -537,7 +537,8 @@ Auto/Home are available, even when they retain a legacy template or rewrite
 form assignment. An explicit `contract_type: commercial` selects this path on
 creation; existing quotes cannot be converted through an update.
 
-The first slice has **Policy Information** and **Customer Information** tabs:
+The coded core has **Policy Information**, **Customer Information**,
+**Location Coverage**, **Non-Location Coverages**, and **Liability** tabs:
 
 - Policy Information retains shared policy metadata and named insured selection.
   Read-only Branch, Broker Name and Broker Phone resolve from the quote's assigned
@@ -564,6 +565,25 @@ The first slice has **Policy Information** and **Customer Information** tabs:
   remains sourced from named insureds and Broker Declaration stays on Policy
   Information.
 
+Customer Information also includes six coded groups: **Website**, **Experience**,
+**Current or Most Recent Policy for This Particular Risk**, **Other Policies Held
+by Insured**, **Commercial Insurance History**, and **Claims Information (5 Years)**.
+The two policy lists and claims are independently repeatable, with stable row IDs,
+add/remove controls and responsive stacked fields on narrow screens. Broker,
+insurer and policy type are free-text historical answers, not links or writes to
+shared policy records. Premiums, payments and reserves are optional CAD amounts.
+
+The new answers live under `customer_information` in the commercial contract.
+Old contracts without that object remain editable; blank defaults are supplied
+without migrating existing snapshots. Yes/No answers are nullable and clearable.
+Different-name details, insurance-history explanations, Other Explanation text
+and open-claim reserves are conditional; hidden values are retained. The New
+Venture, Without Insurance and No Losses checkboxes are **section-level** answers:
+they do not hide, disable or delete the repeated entries. Claims notes remain
+available independently. Fields capture information rather than imposing new
+mandatory issue requirements. The existing lifecycle carries these answers
+through quote save, review/issue, corrections, changes and renewal.
+
 These values are stored in the existing quote contract JSON and shared
 review/issue, change, renewal and asset-correction snapshots; no migration is
 required. Postal Address is resolved while preparing quotes/reviews and retained
@@ -573,9 +593,30 @@ existing policy or builder definition is migrated or rewritten. The quote,
 detail and correction page scaffolds are shared, but commercial renders coded
 components rather than resolving builder definitions.
 
-**Operations**, **Location Details**, **Location Coverage**, **Non-Location
-Coverage**, and **Liability** remain the next agreed tabs to define. Specialty
-builder pages will be integrated into this new contract in a later slice;
+**Non-Location Coverages** extracts the **Multi-Peril Coverage** and **Crime
+Coverage** drafts (components 7 and 6 in remote_dev_18). Multi-Peril retains its
+Contractors Equipment, Tool and Installation Floater tables. Crime retains its
+Comprehensive 3D sections, Form A/B, Third Party/Client Extension and Social
+Engineering rows. The source's blue Multi-Peril groups, neutral Crime group,
+left-of-label checkboxes, non-applicable cells and blank rows are preserved.
+
+**Liability** extracts **All-Risks Liability** (component 1): Operation,
+side-by-side Type of Insurance/Coverages, and the two-column Coverage Extensions
+group, stacking on narrower screens. Claims Made and Occurrence remain independent
+checkboxes, as do the source's insurance options and coverage rows. Crane/lift
+details remain optional free text, matching the source controls. Obvious spelling
+errors in source labels are corrected without changing their meaning.
+
+Answers are stored under `non_location_coverages` and `liability` in the existing
+commercial contract JSON, with explicit coded keys for source rows that have
+blank builder keys. Unchecking a coverage retains its deductible/limit and
+disables the amount inputs. All fields are optional; old contracts default blank
+without rewriting snapshots or adding issue requirements. Quote editing,
+read-only issued/latest/change views, audited corrections, changes and renewals
+carry these answers. No migration or builder definition changes are required.
+
+**Operations** and **Location Details** remain the next agreed tabs to define.
+Specialty builder pages will be integrated into this new contract in a later slice;
 the existing form-backed specialty workflow is not changed by this first slice.
 
 The standalone coded `RewriteCommercialLocationCoverages.vue` component extracts
@@ -589,13 +630,15 @@ inputs. Laptop count and CAD value are dedicated inputs rather than coverage
 amount rows. Co-insurance stays free text; clearing or unchecking a row does not
 silently erase its other answers. All fields are optional.
 
-By agreement, this component is **not wired into policy tabs or persistence yet**:
-Location Details is still being designed. It accepts a controlled
-`RewriteCommercialLocationCoverages` model for one location; future integration
+The **Location Coverage** tab now shows this component as an explicitly labelled,
+read-only **layout preview** on coded commercial quote/detail pages for review.
+No location coverage answers are saved: Location Details is still being designed.
+The component accepts a controlled `RewriteCommercialLocationCoverages` model
+for one location; future integration
 must attach each model to its stable location ID, not to policy-wide answers.
-Its types/defaults live in `policyRewriteApi.ts`, but the commercial API contract
-and backend schema are unchanged. No builder runtime or remote database writes
-are involved.
+Its types/defaults live in `policyRewriteApi.ts`, but location coverage is not yet
+part of the commercial API contract or backend schema. No builder runtime or
+remote database writes are involved.
 
 Evidence: `tests/test_policy_rewrite_commercial.py`, the commercial component
 tests, and the quote/detail/change page tests cover persistence, assigned broker

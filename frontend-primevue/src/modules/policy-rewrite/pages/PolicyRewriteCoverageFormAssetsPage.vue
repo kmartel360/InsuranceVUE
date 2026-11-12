@@ -13,6 +13,8 @@ import {
 import { isCommercialContract, type RewriteCommercialContract } from "@/services/policyRewriteApi";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
+import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
+import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
 import { useAuthStore } from "@/stores/auth";
 import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverageFormEditor.vue";
 
@@ -167,6 +169,11 @@ onMounted(() => void load());
           :named-insured-names="namedInsuredNames"
           :readonly="saving || conflict"
         />
+        <RewriteCommercialNonLocationCoverages
+          v-model="commercialContract"
+          :readonly="saving || conflict"
+        />
+        <RewriteCommercialLiability v-model="commercialContract" :readonly="saving || conflict" />
       </template>
       <PolicyRewriteCoverageFormEditor
         v-else-if="bundle && contract"

@@ -16,6 +16,7 @@ import { defineComponent, type PropType } from "vue";
 import {
   defaultRewritePolicyInformation,
   defaultCommercialContract,
+  type RewriteCommercialContract,
   type PolicyRewriteChangeLetters,
   type PolicyRewriteQuote,
   type PolicyRewriteChange,
@@ -32,6 +33,8 @@ import routes from "../router";
 import { historyEffectiveDate } from "../services/transactionHistory";
 import { snapshotChanges } from "../services/snapshotChanges";
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
+import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
+import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 
 const FormStub = defineComponent({
@@ -658,6 +661,23 @@ it("edits coded commercial declarations and customer answers through the shared 
     credit_consent: { ...contract.credit_consent, phone: "613-555-0101" },
   });
   await flushPromises();
+  const coverages = wrapper.findComponent(RewriteCommercialNonLocationCoverages);
+  const coverageData = propsOf<{ modelValue: RewriteCommercialContract }>(coverages).modelValue;
+  coverages.vm.$emit("update:modelValue", {
+    ...coverageData,
+    non_location_coverages: {
+      multi_peril: { installation_floater: { included: true, limit: 100000 } },
+      crime: {},
+    },
+  });
+  await flushPromises();
+  const liability = wrapper.findComponent(RewriteCommercialLiability);
+  const liabilityData = propsOf<{ modelValue: RewriteCommercialContract }>(liability).modelValue;
+  liability.vm.$emit("update:modelValue", {
+    ...liabilityData,
+    liability: { ...liabilityData.liability!, commercial_liability_type: ["occurrence"] },
+  });
+  await flushPromises();
   await button("Save draft").trigger("click");
   await flushPromises();
   expect(mocks.update).toHaveBeenCalledWith(
@@ -669,6 +689,11 @@ it("edits coded commercial declarations and customer answers through the shared 
         commercial_schema_version: 1,
         broker_declaration: { applicant_since: "2019-08", new_business_to_office: false },
         credit_consent: expect.objectContaining({ phone: "613-555-0101" }),
+        non_location_coverages: {
+          multi_peril: { installation_floater: { included: true, limit: 100000 } },
+          crime: {},
+        },
+        liability: expect.objectContaining({ commercial_liability_type: ["occurrence"] }),
       }),
     }),
   );

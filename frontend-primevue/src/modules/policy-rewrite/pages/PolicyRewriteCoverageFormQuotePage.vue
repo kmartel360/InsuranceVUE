@@ -33,6 +33,9 @@ import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverage
 import RewritePolicyInformationPanel from "../components/RewritePolicyInformationPanel.vue";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
+import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
+import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
+import RewriteCommercialLocationCoveragePreview from "../components/RewriteCommercialLocationCoveragePreview.vue";
 
 const props = defineProps<{ customerCode: string; quoteId?: string; commercial?: boolean }>();
 const route = useRoute();
@@ -501,6 +504,9 @@ onActivated(() => {
         <TabList class="overflow-x-auto">
           <Tab value="policy-information">Policy Information</Tab>
           <Tab v-if="commercial" value="customer-information">Customer Information</Tab>
+          <Tab v-if="commercial" value="location-coverage">Location Coverage</Tab>
+          <Tab v-if="commercial" value="non-location-coverages">Non-Location Coverages</Tab>
+          <Tab v-if="commercial" value="liability">Liability</Tab>
           <Tab v-if="bundle && contract" value="coverage">Coverage</Tab>
         </TabList>
         <TabPanels>
@@ -603,6 +609,18 @@ onActivated(() => {
               :postal-address="account"
               :readonly="saving"
             />
+          </TabPanel>
+          <TabPanel v-if="commercial" value="location-coverage" class="pt-4">
+            <RewriteCommercialLocationCoveragePreview />
+          </TabPanel>
+          <TabPanel v-if="commercial" value="non-location-coverages" class="pt-4">
+            <RewriteCommercialNonLocationCoverages
+              v-model="commercialContract"
+              :readonly="saving"
+            />
+          </TabPanel>
+          <TabPanel v-if="commercial" value="liability" class="pt-4">
+            <RewriteCommercialLiability v-model="commercialContract" :readonly="saving" />
           </TabPanel>
           <TabPanel v-if="bundle && contract" value="coverage" class="pt-4">
             <PolicyRewriteCoverageFormEditor

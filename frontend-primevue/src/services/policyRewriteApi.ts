@@ -96,6 +96,185 @@ export function defaultCommercialLocationCoverages(): RewriteCommercialLocationC
   return { coverages: {}, laptop_count: null, laptop_value: null };
 }
 
+export interface RewriteCommercialAmountCoverage {
+  included?: boolean;
+  deductible?: number | null;
+  limit?: number | null;
+}
+
+export type RewriteCommercialMultiPerilKey =
+  | "contractors_equipment"
+  | "equipment_replacement_cost"
+  | "rented_borrowed_equipment"
+  | "rental_charge_reimbursement"
+  | "contractors_loss_of_income"
+  | "permission_to_rent"
+  | "tool_floater"
+  | "tools_up_to_1000"
+  | "tools_over_1000"
+  | "tools_replacement_cost"
+  | "installation_floater"
+  | "project_site"
+  | "transit"
+  | "other_location";
+
+export type RewriteCommercialCrimeKey =
+  | "comprehensive_3d"
+  | "employee_dishonesty"
+  | "form_a"
+  | "form_b"
+  | "third_party_extension"
+  | "inside_premises"
+  | "outside_premises"
+  | "money_orders_counterfeit"
+  | "depositors_forgery"
+  | "social_engineering";
+
+export interface RewriteCommercialNonLocationCoverages {
+  multi_peril: Partial<Record<RewriteCommercialMultiPerilKey, RewriteCommercialAmountCoverage>>;
+  crime: Partial<Record<RewriteCommercialCrimeKey, RewriteCommercialAmountCoverage>>;
+}
+
+export type RewriteCommercialLiabilityCoverageKey =
+  | "general_aggregate"
+  | "each_occurrence"
+  | "products_completed_operations"
+  | "personal_injury"
+  | "personal_advertising_injury"
+  | "medical_payments"
+  | "tenants_legal_liability"
+  | "pollution_extension"
+  | "non_owned_automobiles"
+  | "hired_automobiles";
+
+export type RewriteCommercialLiabilityOption =
+  | "products_completed_operations"
+  | "employers_liability"
+  | "cross_liability"
+  | "waiver_of_subrogation"
+  | "tenants_legal_liability"
+  | "pollution_extension"
+  | "non_owned_automobiles"
+  | "hired_automobiles"
+  | "notice_30_days"
+  | "notice_60_days"
+  | "hold_harmless"
+  | "waiver_in_favour"
+  | "employers_bodily_injury"
+  | "voluntary_compensation"
+  | "employee_benefits_eo"
+  | "crane_hoist"
+  | "rip_and_tear"
+  | "broad_form_completed_operations";
+
+export interface RewriteCommercialLiability {
+  description_of_operations: string | null;
+  commercial_liability_type: Array<"claims_made" | "occurrence">;
+  options: Partial<Record<RewriteCommercialLiabilityOption, boolean>>;
+  coverages: Partial<
+    Record<RewriteCommercialLiabilityCoverageKey, RewriteCommercialAmountCoverage>
+  >;
+  crane_jobs_per_year: string | null;
+  crane_max_limit: string | null;
+  crane_average_amount: string | null;
+  crane_required_limit: string | null;
+}
+
+export function defaultCommercialNonLocationCoverages(): RewriteCommercialNonLocationCoverages {
+  return { multi_peril: {}, crime: {} };
+}
+
+export function defaultCommercialLiability(): RewriteCommercialLiability {
+  return {
+    description_of_operations: null,
+    commercial_liability_type: [],
+    options: {},
+    coverages: {},
+    crane_jobs_per_year: null,
+    crane_max_limit: null,
+    crane_average_amount: null,
+    crane_required_limit: null,
+  };
+}
+
+export interface RewriteCommercialPolicyHistoryRow {
+  id: string;
+  policy_type: string | null;
+  broker: string | null;
+  insurer: string | null;
+  expiry_date: string | null;
+}
+
+export interface RewriteCommercialCurrentPolicy extends RewriteCommercialPolicyHistoryRow {
+  expiring_premium: number | null;
+  target_premium: number | null;
+  renewal_offered: boolean | null;
+}
+
+export interface RewriteCommercialOtherPolicy extends RewriteCommercialPolicyHistoryRow {
+  marketing: boolean | null;
+}
+
+export interface RewriteCommercialClaim {
+  id: string;
+  loss_date: string | null;
+  loss_type: string | null;
+  description: string | null;
+  amount_paid: number | null;
+  status: "open" | "closed" | null;
+  reserve: number | null;
+}
+
+export interface RewriteCommercialCustomerInformation {
+  website: { address: string | null; reviewed: boolean | null };
+  experience: {
+    related_experience: string | null;
+    time_under_insured_name: string | null;
+    operated_under_different_name: boolean | null;
+    different_name_details: string | null;
+  };
+  current_policies: {
+    rows: RewriteCommercialCurrentPolicy[];
+    new_venture: boolean;
+    currently_without_insurance: boolean;
+    other_explanation: boolean;
+    other_explanation_details: string | null;
+  };
+  other_policies: { rows: RewriteCommercialOtherPolicy[] };
+  insurance_history: {
+    cancelled_declined_or_refused: boolean | null;
+    explanation: string | null;
+  };
+  claims: {
+    rows: RewriteCommercialClaim[];
+    new_venture: boolean;
+    no_losses: boolean;
+    additional_notes: string | null;
+  };
+}
+
+export function defaultCommercialCustomerInformation(): RewriteCommercialCustomerInformation {
+  return {
+    website: { address: null, reviewed: null },
+    experience: {
+      related_experience: null,
+      time_under_insured_name: null,
+      operated_under_different_name: null,
+      different_name_details: null,
+    },
+    current_policies: {
+      rows: [],
+      new_venture: false,
+      currently_without_insurance: false,
+      other_explanation: false,
+      other_explanation_details: null,
+    },
+    other_policies: { rows: [] },
+    insurance_history: { cancelled_declined_or_refused: null, explanation: null },
+    claims: { rows: [], new_venture: false, no_losses: false, additional_notes: null },
+  };
+}
+
 export interface RewriteCommercialContract {
   commercial_schema_version: 1;
   broker_declaration: {
@@ -112,6 +291,9 @@ export interface RewriteCommercialContract {
     home_address: RewriteCommercialAddress;
   };
   postal_address: RewriteCommercialAddress;
+  customer_information?: RewriteCommercialCustomerInformation;
+  non_location_coverages?: RewriteCommercialNonLocationCoverages;
+  liability?: RewriteCommercialLiability;
 }
 
 export function defaultCommercialContract(): RewriteCommercialContract {
@@ -135,6 +317,9 @@ export function defaultCommercialContract(): RewriteCommercialContract {
       home_address: address(),
     },
     postal_address: address(),
+    customer_information: defaultCommercialCustomerInformation(),
+    non_location_coverages: defaultCommercialNonLocationCoverages(),
+    liability: defaultCommercialLiability(),
   };
 }
 

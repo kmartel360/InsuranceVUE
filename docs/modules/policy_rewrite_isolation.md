@@ -65,6 +65,37 @@ in place.
 
 ## Required cross-impact review
 
+### Coded commercial Non-Location Coverages and Liability (2026-11-12)
+
+- Extracted remote_dev_18 components 7 (Multi-Peril), 6 (Crime), and 1
+  (All-Risks Liability) into rewrite-owned coded components, preserving source
+  layouts, tones, row checkboxes, blank rows and non-applicable cells.
+- Optional `non_location_coverages` and `liability` objects use the existing
+  commercial contract JSON. Explicit coded row keys replace blank source keys.
+  No migration, shared model change, builder write or legacy policy change.
+- Shared quote/detail/asset/change pages render the added controls only for
+  coded commercial contracts. Existing form, Auto and Home paths are unchanged.
+  Corrections, policy changes and renewals retain the new answers.
+- Location Coverage is a labelled, read-only quote/detail layout preview only.
+  It does not create locations or persist policy-wide location coverage answers.
+- Acceptance: focused UI/page tests cover editing, preserved unchecked values,
+  source layout and read-only views; commercial lifecycle tests cover round-trip
+  persistence, correction, changes, renewal and invalid coverage input.
+
+### Coded commercial customer background and history (2026-11-12)
+
+- Added website, experience, current/other policy history, commercial insurance
+  history and claims groups to the commercial Customer Information component.
+  Repeater layout and nullable Yes/No controls are rewrite-owned components.
+- The commercial adapter validates optional `customer_information` JSON with
+  independent stable-ID rows and ISO dates. Existing contracts default blank
+  without rewriting stored snapshots; no migration or shared model change.
+- History rows are manual policy answers, not legacy policy/insurer/broker
+  writes. Status flags leave rows available; conditional hiding retains answers.
+- Acceptance: component editing/read-only/visibility tests and commercial
+  lifecycle tests cover saved history through review, issue, audited correction,
+  policy changes and renewal, plus invalid/duplicate row rejection.
+
 ### Coded commercial Customer Information formatting (2026-11-12)
 
 - Restored the source Customer Information draft's stacked blue groups, compact
