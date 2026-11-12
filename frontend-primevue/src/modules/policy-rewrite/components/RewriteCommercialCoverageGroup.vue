@@ -1,19 +1,27 @@
 <script setup lang="ts">
 import { useId } from "vue";
 
-withDefaults(defineProps<{ title?: string; tone?: "blue" | "neutral" }>(), { tone: "blue" });
+withDefaults(defineProps<{ title?: string; tone?: "blue" | "neutral"; collapsible?: boolean }>(), {
+  tone: "blue",
+});
 const id = useId();
 </script>
 
 <template>
-  <section
+  <component
+    :is="collapsible ? 'details' : 'section'"
+    :open="collapsible ? true : undefined"
     :aria-labelledby="title ? id : undefined"
     class="commercial-coverage-group"
     :class="`tone-${tone}`"
   >
-    <h3 v-if="title" :id="id" class="group-title m-0 text-sm font-semibold">{{ title }}</h3>
+    <summary v-if="title && collapsible" class="group-title group-toggle">
+      <h3 :id="id" class="m-0 text-sm font-semibold">{{ title }}</h3>
+      <i class="pi pi-chevron-down toggle-icon" aria-hidden="true"></i>
+    </summary>
+    <h3 v-else-if="title" :id="id" class="group-title m-0 text-sm font-semibold">{{ title }}</h3>
     <slot />
-  </section>
+  </component>
 </template>
 
 <style scoped>
@@ -46,5 +54,27 @@ const id = useId();
   background: var(--group-heading);
   border-bottom: 1px solid var(--group-line);
   border-radius: 0.5rem 0.5rem 0 0;
+}
+.group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+.group-toggle::-webkit-details-marker {
+  display: none;
+}
+.group-toggle:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: -2px;
+}
+details:not([open]) > .group-toggle {
+  border-bottom: 0;
+  border-radius: 0.5rem;
+}
+details:not([open]) > .group-toggle .toggle-icon {
+  transform: rotate(-90deg);
 }
 </style>

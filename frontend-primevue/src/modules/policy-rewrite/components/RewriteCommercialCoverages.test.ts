@@ -103,6 +103,42 @@ it("edits distinct coverage rows on older contracts and retains amounts when unc
   expect(latest().non_location_coverages?.multi_peril.contractors_equipment?.limit).toBeNull();
 });
 
+it.each([false, true])(
+  "expands sections independently without changing answers (readonly: %s)",
+  async (readonly) => {
+    const model = defaultCommercialContract();
+    model.non_location_coverages = {
+      multi_peril: {},
+      crime: { employee_dishonesty: { included: true, limit: 25000 } },
+    };
+    wrapper = mount(NonLocation, {
+      props: { modelValue: model, readonly },
+      global: { plugins: [PrimeVue] },
+    });
+    const sections = wrapper.findAll("details");
+    expect(sections.map((section) => section.find("summary").text())).toEqual([
+      "Multi-Peril Coverage",
+      "Crime Coverage",
+      "Business Interruption",
+      "Equipment Breakdown (also referred to as Boiler & Machinery)",
+    ]);
+    expect(sections.every((section) => section.element.open)).toBe(true);
+    const crimeInput = money("Section #1 - Employee Dishonesty limit").find("input").element;
+    for (const section of sections) {
+      await section.find("summary").trigger("click");
+      expect(section.element.open).toBe(false);
+    }
+    await sections[1]!.find("summary").trigger("click");
+    expect(sections.map((section) => section.element.open)).toEqual([false, true, false, false]);
+    expect(money("Section #1 - Employee Dishonesty limit").find("input").element).toBe(crimeInput);
+    expect(
+      (money("Section #1 - Employee Dishonesty limit").props() as { modelValue: number })
+        .modelValue,
+    ).toBe(25000);
+    expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+  },
+);
+
 it("preserves Liability layout and independently records insurance types, options, amounts and crane text", async () => {
   const original = defaultCommercialContract();
   delete original.liability;

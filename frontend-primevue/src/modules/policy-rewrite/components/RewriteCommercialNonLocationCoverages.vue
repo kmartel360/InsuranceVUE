@@ -133,33 +133,69 @@ function update<K extends keyof RewriteCommercialNonLocationCoverages>(
 
 <template>
   <div class="space-y-4">
-    <h3 class="m-0 text-sm font-semibold text-surface-900">Multi-Peril Coverage</h3>
-    <RewriteCommercialAmountCoverageTable
-      v-for="group in multiPerilGroups"
-      :key="group.title"
-      :title="group.title"
-      :rows="group.rows"
-      :model-value="coverages.multi_peril"
-      :readonly="readonly"
-      @update:model-value="update('multi_peril', $event)"
-    />
+    <details open class="multi-peril-section">
+      <summary class="multi-peril-toggle">
+        <h3 class="m-0 text-sm font-semibold text-surface-900">Multi-Peril Coverage</h3>
+        <i class="pi pi-chevron-down" aria-hidden="true"></i>
+      </summary>
+      <div class="space-y-4 pt-4">
+        <RewriteCommercialAmountCoverageTable
+          v-for="group in multiPerilGroups"
+          :key="group.title"
+          :title="group.title"
+          :rows="group.rows"
+          :model-value="coverages.multi_peril"
+          :readonly="readonly"
+          @update:model-value="update('multi_peril', $event)"
+        />
+      </div>
+    </details>
     <RewriteCommercialAmountCoverageTable
       title="Crime Coverage"
       tone="neutral"
+      collapsible
       :rows="crimeRows"
       :model-value="coverages.crime"
       :readonly="readonly"
       @update:model-value="update('crime', $event)"
     />
     <RewriteCommercialBusinessInterruption
+      collapsible
       :model-value="coverages.business_interruption ?? defaultCommercialBusinessInterruption()"
       :readonly="readonly"
       @update:model-value="update('business_interruption', $event)"
     />
     <RewriteCommercialEquipmentBreakdown
+      collapsible
       :model-value="coverages.equipment_breakdown ?? defaultCommercialEquipmentBreakdown()"
       :readonly="readonly"
       @update:model-value="update('equipment_breakdown', $event)"
     />
   </div>
 </template>
+
+<style scoped>
+.multi-peril-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.5rem;
+  color: var(--p-text-color);
+  background: var(--p-content-hover-background);
+  cursor: pointer;
+  list-style: none;
+}
+.multi-peril-toggle::-webkit-details-marker {
+  display: none;
+}
+.multi-peril-toggle:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: -2px;
+}
+.multi-peril-section:not([open]) > summary .pi {
+  transform: rotate(-90deg);
+}
+</style>

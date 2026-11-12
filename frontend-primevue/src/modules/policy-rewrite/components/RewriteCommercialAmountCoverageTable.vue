@@ -21,6 +21,7 @@ const props = defineProps<{
   >;
   modelValue: Partial<Record<K, RewriteCommercialAmountCoverage>>;
   readonly?: boolean;
+  collapsible?: boolean;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: Partial<Record<K, RewriteCommercialAmountCoverage>>];
@@ -50,7 +51,7 @@ function update(
 </script>
 
 <template>
-  <RewriteCommercialCoverageGroup :title="title" :tone="tone ?? 'blue'">
+  <RewriteCommercialCoverageGroup :title="title" :tone="tone ?? 'blue'" :collapsible="collapsible">
     <div role="table" :aria-label="title" class="amount-table">
       <div role="row" class="amount-row amount-head">
         <span role="columnheader">Coverage</span>

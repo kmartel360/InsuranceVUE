@@ -12,6 +12,7 @@ import RewriteCommercialCoverageGroup from "./RewriteCommercialCoverageGroup.vue
 const props = defineProps<{
   modelValue: RewriteCommercialBusinessInterruption;
   readonly?: boolean;
+  collapsible?: boolean;
 }>();
 const emit = defineEmits<{ "update:modelValue": [value: RewriteCommercialBusinessInterruption] }>();
 type Basis = NonNullable<RewriteCommercialBusinessInterruption["basis"]>;
@@ -93,7 +94,7 @@ function updateAdditional(
 </script>
 
 <template>
-  <RewriteCommercialCoverageGroup title="Business Interruption">
+  <RewriteCommercialCoverageGroup title="Business Interruption" :collapsible="collapsible">
     <div role="table" aria-label="Business Interruption" class="interruption-table">
       <div role="row" class="bi-row bi-head">
         <span role="columnheader">Coverage</span><span role="columnheader">Co-Ins</span

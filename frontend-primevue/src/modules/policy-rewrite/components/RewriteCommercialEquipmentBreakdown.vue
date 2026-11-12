@@ -8,6 +8,7 @@ import RewriteCommercialYesNo from "./RewriteCommercialYesNo.vue";
 const props = defineProps<{
   modelValue: RewriteCommercialEquipmentBreakdown;
   readonly?: boolean;
+  collapsible?: boolean;
 }>();
 const emit = defineEmits<{ "update:modelValue": [value: RewriteCommercialEquipmentBreakdown] }>();
 const moneyFields = ["deductible", "limit"] as const;
@@ -33,6 +34,7 @@ function update(changes: Partial<RewriteCommercialEquipmentBreakdown>) {
 <template>
   <RewriteCommercialCoverageGroup
     title="Equipment Breakdown (also referred to as Boiler & Machinery)"
+    :collapsible="collapsible"
   >
     <div class="equipment-table" role="table" aria-label="Equipment Breakdown">
       <div role="row" class="equipment-row equipment-head">

@@ -629,6 +629,11 @@ stacked controls on narrow screens and left-hand checkboxes.
   Existing contracts stay valid without adding those objects or migrating data.
   The original image files and builder definitions are unchanged.
 
+The four Non-Location sections (Multi-Peril, Crime, Business Interruption and
+Equipment Breakdown) expand/collapse independently and start expanded. Collapsing
+only hides the section; it does not clear answers or change the contract. The
+same toggles remain available when viewing read-only policies.
+
 **Liability** extracts **All-Risks Liability** (component 1): Operation,
 side-by-side Type of Insurance/Coverages, and the two-column Coverage Extensions
 group, stacking on narrower screens. Claims Made and Occurrence remain independent
