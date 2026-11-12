@@ -553,8 +553,16 @@ The first slice has **Policy Information** and **Customer Information** tabs:
   consent-holder names/date of birth; phone; and home address. Broker Declaration
   is shown only on Policy Information. The builder component is unchanged.
 - Consent/contact details are policy answers, not updates to shared members.
-  Hiding the consent-holder fields retains their answers. A single date control
-  replaces the draft component's separate day/month/year inputs.
+  All Credit Consent details (names, date of birth, phone and home address)
+  are hidden until consent is checked, including on read-only views. Hiding them
+  retains their answers. A single date control replaces the draft component's
+  separate day/month/year inputs.
+- Customer Information preserves the source's stacked, blue-tinted groups,
+  title bands, compact inline labels, row dividers and small controls. Consent
+  names share a three-cell row when wide enough; addresses retain the source's
+  street lines and responsive city/province/postal-code grid. Customer Name
+  remains sourced from named insureds and Broker Declaration stays on Policy
+  Information.
 
 These values are stored in the existing quote contract JSON and shared
 review/issue, change, renewal and asset-correction snapshots; no migration is
@@ -569,6 +577,25 @@ components rather than resolving builder definitions.
 Coverage**, and **Liability** remain the next agreed tabs to define. Specialty
 builder pages will be integrated into this new contract in a later slice;
 the existing form-backed specialty workflow is not changed by this first slice.
+
+The standalone coded `RewriteCommercialLocationCoverages.vue` component extracts
+the **Location Coverages** draft (component 8 in remote_dev_18) without modifying
+it. It preserves Building, Condo, Electronic Data Processing and Sign Floater
+tables, left-of-label checkboxes, non-applicable cells, label-only rows and
+spacers. Blue tinted groups/title bands, compact row rhythm, column proportions,
+aligned checkbox placeholders and responsive stacked rows match the source
+renderer. Unchecked coverage rows retain their values and disable their amount
+inputs. Laptop count and CAD value are dedicated inputs rather than coverage
+amount rows. Co-insurance stays free text; clearing or unchecking a row does not
+silently erase its other answers. All fields are optional.
+
+By agreement, this component is **not wired into policy tabs or persistence yet**:
+Location Details is still being designed. It accepts a controlled
+`RewriteCommercialLocationCoverages` model for one location; future integration
+must attach each model to its stable location ID, not to policy-wide answers.
+Its types/defaults live in `policyRewriteApi.ts`, but the commercial API contract
+and backend schema are unchanged. No builder runtime or remote database writes
+are involved.
 
 Evidence: `tests/test_policy_rewrite_commercial.py`, the commercial component
 tests, and the quote/detail/change page tests cover persistence, assigned broker

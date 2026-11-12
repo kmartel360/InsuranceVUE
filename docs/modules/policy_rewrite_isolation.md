@@ -65,6 +65,32 @@ in place.
 
 ## Required cross-impact review
 
+### Coded commercial Customer Information formatting (2026-11-12)
+
+- Restored the source Customer Information draft's stacked blue groups, compact
+  label/control rows and responsive address/name layouts in the coded components.
+  The remote builder definition is unchanged.
+- Consent controls all detail visibility, including phone and home address;
+  unchecked consent hides rather than clears existing answers. The rule also
+  applies to issued/read-only rendering. Policy Information's declaration stays
+  separate, and the agreed single date-of-birth control is retained.
+- No API, contract schema, database or legacy workflow changes.
+- Acceptance: component tests cover complete detail visibility, retained values,
+  sourced postal controls and read-only views.
+
+### Standalone coded commercial Location Coverages (2026-11-12)
+
+- Extracted the remote_dev_18 Location Coverages draft into a rewrite-owned,
+  controlled Vue component. The builder definition remains unchanged.
+- Its per-location answer types are exported by the shared rewrite API module;
+  no API calls, backend schema changes, policy persistence or routes were added.
+  Location Details and location binding are explicitly deferred.
+- Existing coded commercial, form-backed, Auto/Home and legacy workflows are
+  unchanged. No policy-wide placeholder or migration was introduced.
+- Acceptance: component tests cover source layout, independent answer updates,
+  retained unchecked values, laptop inputs, location model switching and
+  read-only guards.
+
 ### Coverage Builder Rewrite static labels (2026-11-11)
 
 - Added a rewrite-only Label only field type in the component editor, renderer

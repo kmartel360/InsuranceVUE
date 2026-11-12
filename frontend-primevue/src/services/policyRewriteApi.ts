@@ -50,6 +50,52 @@ export interface RewriteCommercialAddress {
   postal_code: string | null;
 }
 
+export type RewriteCommercialLocationCoverageKey =
+  | "broad_form"
+  | "named_perils"
+  | "building"
+  | "contents"
+  | "equipment"
+  | "tenants_improvements"
+  | "stock"
+  | "customers_goods"
+  | "actual_cash_value"
+  | "replacement_cost"
+  | "delete_same_site_clause"
+  | "sewer_backup"
+  | "flood"
+  | "earthquake"
+  | "blanket_coverage"
+  | "stated_amount"
+  | "bylaws"
+  | "extension_endorsement"
+  | "condo_unit_owners"
+  | "condo_contingent_unit"
+  | "condo_loss_assessments"
+  | "condo_betterments"
+  | "electronic_data_processing"
+  | "off_premises_laptops"
+  | "sign_floater";
+
+export interface RewriteCommercialLocationCoverage {
+  included?: boolean;
+  deductible?: number | null;
+  co_insurance?: string | null;
+  limit?: number | null;
+}
+
+export interface RewriteCommercialLocationCoverages {
+  coverages: Partial<
+    Record<RewriteCommercialLocationCoverageKey, RewriteCommercialLocationCoverage>
+  >;
+  laptop_count: number | null;
+  laptop_value: number | null;
+}
+
+export function defaultCommercialLocationCoverages(): RewriteCommercialLocationCoverages {
+  return { coverages: {}, laptop_count: null, laptop_value: null };
+}
+
 export interface RewriteCommercialContract {
   commercial_schema_version: 1;
   broker_declaration: {
