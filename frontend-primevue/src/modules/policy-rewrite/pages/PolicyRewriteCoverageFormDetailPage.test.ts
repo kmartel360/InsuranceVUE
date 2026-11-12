@@ -17,6 +17,7 @@ import RewriteCommercialCustomerInformation from "../components/RewriteCommercia
 import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
 import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
+import RewriteCommercialOperations from "../components/RewriteCommercialOperations.vue";
 import { defaultCommercialLocation } from "@/services/policyRewriteApi";
 import ConfirmationService from "primevue/confirmationservice";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
@@ -276,6 +277,7 @@ it("shows the latest coded commercial snapshot without using builder definitions
   expect(wrapper.findAllComponents(Tab).map((tab) => tab.props("value"))).toEqual([
     "policy-information",
     "customer-information",
+    "operations",
     "location-information",
     "location-coverage",
     "non-location-coverages",
@@ -295,6 +297,7 @@ it("shows the latest coded commercial snapshot without using builder definitions
       .some((input) => (input.element as HTMLInputElement).value === "18 Frozen Street"),
   ).toBe(true);
   for (const [tab, component] of [
+    ["operations", RewriteCommercialOperations],
     ["non-location-coverages", RewriteCommercialNonLocationCoverages],
     ["liability", RewriteCommercialLiability],
   ] as const) {

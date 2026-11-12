@@ -281,6 +281,89 @@ export type RewriteCommercialCrimeKey =
 export interface RewriteCommercialNonLocationCoverages {
   multi_peril: Partial<Record<RewriteCommercialMultiPerilKey, RewriteCommercialAmountCoverage>>;
   crime: Partial<Record<RewriteCommercialCrimeKey, RewriteCommercialAmountCoverage>>;
+  business_interruption?: RewriteCommercialBusinessInterruption;
+  equipment_breakdown?: RewriteCommercialEquipmentBreakdown;
+}
+
+export interface RewriteCommercialInterruptionExtension {
+  included: boolean;
+  limit: number | null;
+}
+
+export interface RewriteCommercialProfitForm {
+  indemnity_months: 12 | 18 | 24 | null;
+  ordinary_payroll: boolean;
+  payroll_days: 90 | 180 | null;
+  off_premises: RewriteCommercialInterruptionExtension;
+  recipient_properties: RewriteCommercialInterruptionExtension;
+  contributing_properties: RewriteCommercialInterruptionExtension;
+}
+
+export interface RewriteCommercialBusinessInterruption {
+  basis: "actual_loss_sustained" | "specified_limit" | null;
+  actual_loss_sustained: RewriteCommercialProfitForm;
+  specified_limit: RewriteCommercialProfitForm & {
+    limit: number | null;
+    payroll_90_limit: number | null;
+    payroll_180_limit: number | null;
+  };
+  gross_rent: RewriteCommercialInterruptionExtension;
+  extra_expense: RewriteCommercialInterruptionExtension;
+  other: RewriteCommercialInterruptionExtension & {
+    description: string | null;
+    co_insurance: string | null;
+  };
+}
+
+export function defaultCommercialBusinessInterruption(): RewriteCommercialBusinessInterruption {
+  const extension = (): RewriteCommercialInterruptionExtension => ({
+    included: false,
+    limit: null,
+  });
+  const profit = (): RewriteCommercialProfitForm => ({
+    indemnity_months: null,
+    ordinary_payroll: false,
+    payroll_days: null,
+    off_premises: extension(),
+    recipient_properties: extension(),
+    contributing_properties: extension(),
+  });
+  return {
+    basis: null,
+    actual_loss_sustained: profit(),
+    specified_limit: { ...profit(), limit: null, payroll_90_limit: null, payroll_180_limit: null },
+    gross_rent: extension(),
+    extra_expense: extension(),
+    other: { ...extension(), description: null, co_insurance: null },
+  };
+}
+
+export interface RewriteCommercialEquipmentBreakdown {
+  included: boolean;
+  deductible: number | null;
+  limit: number | null;
+  production_machinery: boolean;
+  consequential_loss: boolean;
+  spoilage_limit: number | null;
+  temperature_rise_alarms: boolean | null;
+  alarms_monitored: boolean | null;
+  backup_power: boolean | null;
+  business_interruption_follows_forms: boolean;
+}
+
+export function defaultCommercialEquipmentBreakdown(): RewriteCommercialEquipmentBreakdown {
+  return {
+    included: false,
+    deductible: null,
+    limit: null,
+    production_machinery: false,
+    consequential_loss: false,
+    spoilage_limit: null,
+    temperature_rise_alarms: null,
+    alarms_monitored: null,
+    backup_power: null,
+    business_interruption_follows_forms: false,
+  };
 }
 
 export type RewriteCommercialLiabilityCoverageKey =
@@ -423,6 +506,109 @@ export function defaultCommercialCustomerInformation(): RewriteCommercialCustome
   };
 }
 
+export type RewriteCommercialHighHazard =
+  | "airport"
+  | "alarm_systems"
+  | "asbestos"
+  | "blasting"
+  | "bridge_dam"
+  | "caisson"
+  | "cranes"
+  | "demolition"
+  | "dock_wharf"
+  | "excavation"
+  | "explosives"
+  | "fire_restoration"
+  | "gas_oil_field"
+  | "hot_tarring"
+  | "land_clearing"
+  | "mould"
+  | "pesticides"
+  | "pile_driving"
+  | "moving_structures"
+  | "shoring"
+  | "snow_removal"
+  | "sprinkler_systems"
+  | "tunnelling"
+  | "underpinning"
+  | "welding";
+
+export interface RewriteCommercialOperationRevenue {
+  id: string;
+  description: string | null;
+  estimated_gross_revenue: string | null;
+}
+
+export interface RewriteCommercialOperations {
+  description: string | null;
+  other_business_operations: boolean | null;
+  other_business_details: string | null;
+  revenue_rows: RewriteCommercialOperationRevenue[];
+  subcontractors_hired: Array<"yes" | "no">;
+  subcontractor_annual_gross_revenue: string | null;
+  subcontractor_insurance_required: Array<"yes" | "no">;
+  subcontractor_minimum_limit: string | null;
+  subcontractor_work: string | null;
+  high_hazards: Partial<Record<RewriteCommercialHighHazard, boolean>>;
+  hazards_by_others: Array<"yes" | "no">;
+  hazards_by_others_details: string | null;
+  registered_designer: boolean | null;
+  registered_code_agent: boolean | null;
+  xcu_exposure: boolean | null;
+  xcu_details: string | null;
+  usa_operations: boolean | null;
+  usa_details: string | null;
+  usa_revenue_percent: string | null;
+  foreign_operations: string | null;
+  foreign_details: string | null;
+  foreign_revenue_percent: string | null;
+  professional_liability: {
+    covered_elsewhere: boolean;
+    seeking_coverage: boolean;
+    without_coverage: boolean;
+  };
+  annual_gross_revenue: string | null;
+  canada_revenue: string | null;
+  usa_revenue: string | null;
+  foreign_revenue: string | null;
+}
+
+export function defaultCommercialOperations(): RewriteCommercialOperations {
+  return {
+    description: null,
+    other_business_operations: null,
+    other_business_details: null,
+    revenue_rows: [{ id: "initial-operation", description: null, estimated_gross_revenue: null }],
+    subcontractors_hired: [],
+    subcontractor_annual_gross_revenue: null,
+    subcontractor_insurance_required: [],
+    subcontractor_minimum_limit: null,
+    subcontractor_work: null,
+    high_hazards: {},
+    hazards_by_others: [],
+    hazards_by_others_details: null,
+    registered_designer: null,
+    registered_code_agent: null,
+    xcu_exposure: null,
+    xcu_details: null,
+    usa_operations: null,
+    usa_details: null,
+    usa_revenue_percent: null,
+    foreign_operations: null,
+    foreign_details: null,
+    foreign_revenue_percent: null,
+    professional_liability: {
+      covered_elsewhere: false,
+      seeking_coverage: false,
+      without_coverage: false,
+    },
+    annual_gross_revenue: null,
+    canada_revenue: null,
+    usa_revenue: null,
+    foreign_revenue: null,
+  };
+}
+
 export interface RewriteCommercialContract {
   commercial_schema_version: 1;
   broker_declaration: {
@@ -440,6 +626,7 @@ export interface RewriteCommercialContract {
   };
   postal_address: RewriteCommercialAddress;
   customer_information?: RewriteCommercialCustomerInformation;
+  operations?: RewriteCommercialOperations;
   non_location_coverages?: RewriteCommercialNonLocationCoverages;
   liability?: RewriteCommercialLiability;
   locations?: RewriteCommercialLocation[];
@@ -467,6 +654,7 @@ export function defaultCommercialContract(): RewriteCommercialContract {
     },
     postal_address: address(),
     customer_information: defaultCommercialCustomerInformation(),
+    operations: defaultCommercialOperations(),
     non_location_coverages: defaultCommercialNonLocationCoverages(),
     liability: defaultCommercialLiability(),
     locations: [],

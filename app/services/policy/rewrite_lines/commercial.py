@@ -156,7 +156,90 @@ def _coverage_rows(keys):
     )
 
 
+def _optional_coverage_money():
+    return fields.Float(allow_none=True, load_default=None, validate=validate.Range(min=0))
+
+
+class CommercialInterruptionExtensionSchema(CommercialCustomerInputSchema):
+    included = fields.Boolean(load_default=False)
+    limit = _optional_coverage_money()
+
+
+class CommercialProfitFormSchema(CommercialCustomerInputSchema):
+    indemnity_months = fields.Integer(
+        strict=True, allow_none=True, load_default=None, validate=validate.OneOf([12, 18, 24]),
+    )
+    ordinary_payroll = fields.Boolean(load_default=False)
+    payroll_days = fields.Integer(
+        strict=True, allow_none=True, load_default=None, validate=validate.OneOf([90, 180]),
+    )
+    off_premises = fields.Nested(
+        CommercialInterruptionExtensionSchema,
+        load_default=lambda: CommercialInterruptionExtensionSchema().load({}),
+    )
+    recipient_properties = fields.Nested(
+        CommercialInterruptionExtensionSchema,
+        load_default=lambda: CommercialInterruptionExtensionSchema().load({}),
+    )
+    contributing_properties = fields.Nested(
+        CommercialInterruptionExtensionSchema,
+        load_default=lambda: CommercialInterruptionExtensionSchema().load({}),
+    )
+
+
+class CommercialSpecifiedProfitFormSchema(CommercialProfitFormSchema):
+    limit = _optional_coverage_money()
+    payroll_90_limit = _optional_coverage_money()
+    payroll_180_limit = _optional_coverage_money()
+
+
+class CommercialOtherInterruptionSchema(CommercialInterruptionExtensionSchema):
+    description = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5000))
+    co_insurance = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
+
+
+class CommercialBusinessInterruptionSchema(CommercialCustomerInputSchema):
+    basis = fields.String(
+        allow_none=True, load_default=None,
+        validate=validate.OneOf(["actual_loss_sustained", "specified_limit"]),
+    )
+    actual_loss_sustained = fields.Nested(
+        CommercialProfitFormSchema, load_default=lambda: CommercialProfitFormSchema().load({}),
+    )
+    specified_limit = fields.Nested(
+        CommercialSpecifiedProfitFormSchema,
+        load_default=lambda: CommercialSpecifiedProfitFormSchema().load({}),
+    )
+    gross_rent = fields.Nested(
+        CommercialInterruptionExtensionSchema,
+        load_default=lambda: CommercialInterruptionExtensionSchema().load({}),
+    )
+    extra_expense = fields.Nested(
+        CommercialInterruptionExtensionSchema,
+        load_default=lambda: CommercialInterruptionExtensionSchema().load({}),
+    )
+    other = fields.Nested(
+        CommercialOtherInterruptionSchema,
+        load_default=lambda: CommercialOtherInterruptionSchema().load({}),
+    )
+
+
+class CommercialEquipmentBreakdownSchema(CommercialCustomerInputSchema):
+    included = fields.Boolean(load_default=False)
+    deductible = _optional_coverage_money()
+    limit = _optional_coverage_money()
+    production_machinery = fields.Boolean(load_default=False)
+    consequential_loss = fields.Boolean(load_default=False)
+    spoilage_limit = _optional_coverage_money()
+    temperature_rise_alarms = fields.Boolean(allow_none=True, load_default=None)
+    alarms_monitored = fields.Boolean(allow_none=True, load_default=None)
+    backup_power = fields.Boolean(allow_none=True, load_default=None)
+    business_interruption_follows_forms = fields.Boolean(load_default=False)
+
+
 class NonLocationCoveragesSchema(CommercialCustomerInputSchema):
+    business_interruption = fields.Nested(CommercialBusinessInterruptionSchema)
+    equipment_breakdown = fields.Nested(CommercialEquipmentBreakdownSchema)
     multi_peril = _coverage_rows((
         "contractors_equipment", "equipment_replacement_cost", "rented_borrowed_equipment",
         "rental_charge_reimbursement", "contractors_loss_of_income", "permission_to_rent",
@@ -338,6 +421,80 @@ class CommercialLocationSchema(CommercialCustomerInputSchema):
     )
 
 
+class CommercialOperationRevenueSchema(CommercialCustomerInputSchema):
+    id = fields.String(required=True, validate=validate.Length(min=1, max=128))
+    description = _location_text()
+    estimated_gross_revenue = _location_text()
+
+
+class CommercialProfessionalLiabilitySchema(CommercialCustomerInputSchema):
+    covered_elsewhere = fields.Boolean(load_default=False)
+    seeking_coverage = fields.Boolean(load_default=False)
+    without_coverage = fields.Boolean(load_default=False)
+
+
+def _operation_yes_no_choices():
+    return fields.List(
+        fields.String(validate=validate.OneOf(["yes", "no"])),
+        load_default=list, validate=validate.Length(max=2),
+    )
+
+
+class CommercialOperationsSchema(CommercialCustomerInputSchema):
+    description = _location_text()
+    other_business_operations = fields.Boolean(allow_none=True, load_default=None)
+    other_business_details = _location_text()
+    revenue_rows = fields.List(
+        fields.Nested(CommercialOperationRevenueSchema),
+        load_default=lambda: [CommercialOperationRevenueSchema().load({"id": "initial-operation"})],
+        validate=validate.Length(min=1, max=10),
+    )
+    subcontractors_hired = _operation_yes_no_choices()
+    subcontractor_annual_gross_revenue = _location_text()
+    subcontractor_insurance_required = _operation_yes_no_choices()
+    subcontractor_minimum_limit = _location_text()
+    subcontractor_work = _location_text()
+    high_hazards = fields.Dict(
+        keys=fields.String(validate=validate.OneOf([
+            "airport", "alarm_systems", "asbestos", "blasting", "bridge_dam", "caisson",
+            "cranes", "demolition", "dock_wharf", "excavation", "explosives",
+            "fire_restoration", "gas_oil_field", "hot_tarring", "land_clearing",
+            "mould", "pesticides", "pile_driving", "moving_structures", "shoring",
+            "snow_removal", "sprinkler_systems", "tunnelling", "underpinning", "welding",
+        ])), values=fields.Boolean(), load_default=dict,
+    )
+    hazards_by_others = _operation_yes_no_choices()
+    hazards_by_others_details = _location_text()
+    registered_designer = fields.Boolean(allow_none=True, load_default=None)
+    registered_code_agent = fields.Boolean(allow_none=True, load_default=None)
+    xcu_exposure = fields.Boolean(allow_none=True, load_default=None)
+    xcu_details = _location_text()
+    usa_operations = fields.Boolean(allow_none=True, load_default=None)
+    usa_details = _location_text()
+    usa_revenue_percent = _location_text()
+    foreign_operations = _location_text()
+    foreign_details = _location_text()
+    foreign_revenue_percent = _location_text()
+    professional_liability = fields.Nested(
+        CommercialProfessionalLiabilitySchema,
+        load_default=lambda: CommercialProfessionalLiabilitySchema().load({}),
+    )
+    annual_gross_revenue = _location_text()
+    canada_revenue = _location_text()
+    usa_revenue = _location_text()
+    foreign_revenue = _location_text()
+
+    @validates_schema
+    def unique_answers_and_rows(self, data, **kwargs):
+        ids = [row["id"] for row in data.get("revenue_rows", [])]
+        if len(ids) != len(set(ids)):
+            raise ValidationError({"revenue_rows": ["Each row must have a unique ID."]})
+        for key in ("subcontractors_hired", "subcontractor_insurance_required", "hazards_by_others"):
+            choices = data.get(key, [])
+            if len(choices) != len(set(choices)):
+                raise ValidationError({key: ["Each choice can only be selected once."]})
+
+
 class CommercialContractSchema(CommercialCustomerInputSchema):
     commercial_schema_version = fields.Integer(strict=True, required=True, validate=validate.Equal(1))
     broker_declaration = fields.Nested(
@@ -349,6 +506,9 @@ class CommercialContractSchema(CommercialCustomerInputSchema):
     )
     customer_information = fields.Nested(
         CustomerInformationSchema, load_default=lambda: CustomerInformationSchema().load({}),
+    )
+    operations = fields.Nested(
+        CommercialOperationsSchema, load_default=lambda: CommercialOperationsSchema().load({}),
     )
     non_location_coverages = fields.Nested(
         NonLocationCoveragesSchema, load_default=lambda: NonLocationCoveragesSchema().load({}),

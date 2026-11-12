@@ -11,6 +11,7 @@ import type { AccountMember } from "@/services/accountsApi";
 import {
   defaultRewritePolicyInformation,
   defaultCommercialContract,
+  defaultCommercialOperations,
   defaultCommercialLocation,
   type RewriteCommercialContract,
   type PolicyRewriteFormBundle,
@@ -24,6 +25,7 @@ import RewriteCommercialCustomerInformation from "../components/RewriteCommercia
 import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
 import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
+import RewriteCommercialOperations from "../components/RewriteCommercialOperations.vue";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 import Tab from "primevue/tab";
 
@@ -377,6 +379,19 @@ describe("form-backed policy quote workspace", () => {
     await flushPromises();
     await wrapper
       .findAllComponents(Tab)
+      .find((tab) => tab.props("value") === "operations")!
+      .trigger("click");
+    const operations = wrapper.findComponent(RewriteCommercialOperations);
+    const operationsData = propsOf<{ modelValue: RewriteCommercialContract }>(
+      operations,
+    ).modelValue;
+    operations.vm.$emit("update:modelValue", {
+      ...operationsData,
+      operations: { ...defaultCommercialOperations(), description: "Contractor operations" },
+    });
+    await flushPromises();
+    await wrapper
+      .findAllComponents(Tab)
       .find((tab) => tab.props("value") === "location-information")!
       .trigger("click");
     const location = defaultCommercialLocation();
@@ -449,6 +464,7 @@ describe("form-backed policy quote workspace", () => {
             coverages: { general_aggregate: { limit: 5000000 } },
           }),
           locations: [location],
+          operations: expect.objectContaining({ description: "Contractor operations" }),
         }),
       }),
     );
@@ -468,6 +484,7 @@ describe("form-backed policy quote workspace", () => {
     expect(wrapper.findAllComponents(Tab).map((tab) => tab.props("value"))).toEqual([
       "policy-information",
       "customer-information",
+      "operations",
       "location-information",
       "location-coverage",
       "non-location-coverages",

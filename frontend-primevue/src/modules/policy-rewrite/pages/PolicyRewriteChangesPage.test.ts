@@ -38,6 +38,7 @@ import RewriteCommercialCustomerInformation from "../components/RewriteCommercia
 import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
 import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
+import RewriteCommercialOperations from "../components/RewriteCommercialOperations.vue";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 
 const FormStub = defineComponent({
@@ -690,6 +691,17 @@ it("edits coded commercial declarations and customer answers through the shared 
     locations: [location],
   });
   await flushPromises();
+  const operationsEditor = wrapper
+    .findAllComponents(RewriteCommercialOperations)
+    .find((component) => !propsOf<{ readonly: boolean }>(component).readonly)!;
+  const operationsData = propsOf<{ modelValue: RewriteCommercialContract }>(
+    operationsEditor,
+  ).modelValue;
+  operationsEditor.vm.$emit("update:modelValue", {
+    ...operationsData,
+    operations: { ...contract.operations!, description: "Updated business operations" },
+  });
+  await flushPromises();
   await button("Save draft").trigger("click");
   await flushPromises();
   expect(mocks.update).toHaveBeenCalledWith(
@@ -707,6 +719,7 @@ it("edits coded commercial declarations and customer answers through the shared 
         },
         liability: expect.objectContaining({ commercial_liability_type: ["occurrence"] }),
         locations: [location],
+        operations: expect.objectContaining({ description: "Updated business operations" }),
       }),
     }),
   );

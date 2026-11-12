@@ -47,8 +47,33 @@ def _customer_information():
 
 
 def _coverage_information():
+    def profit():
+        return {
+            "indemnity_months": 18, "ordinary_payroll": True, "payroll_days": 90,
+            "off_premises": {"included": True, "limit": 50000},
+            "recipient_properties": {"included": False, "limit": 25000},
+            "contributing_properties": {"included": True, "limit": 25000},
+        }
     return {
         "non_location_coverages": {
+            "business_interruption": {
+                "basis": "specified_limit",
+                "actual_loss_sustained": profit(),
+                "specified_limit": {
+                    **profit(), "limit": 500000, "payroll_90_limit": 100000,
+                    "payroll_180_limit": 200000,
+                },
+                "gross_rent": {"included": True, "limit": 30000},
+                "extra_expense": {"included": False, "limit": 10000},
+                "other": {"included": True, "description": "Additional protection", "co_insurance": "80%", "limit": 5000},
+            },
+            "equipment_breakdown": {
+                "included": True, "deductible": 0, "limit": 1000000,
+                "production_machinery": True, "consequential_loss": False,
+                "spoilage_limit": 25000, "temperature_rise_alarms": False,
+                "alarms_monitored": None, "backup_power": True,
+                "business_interruption_follows_forms": True,
+            },
             "multi_peril": {
                 "contractors_equipment": {"included": True, "deductible": 0, "limit": 25000},
                 "equipment_replacement_cost": {"included": False},
@@ -76,6 +101,29 @@ def _coverage_information():
             "crane_average_amount": "100,000",
             "crane_required_limit": "500,000",
         },
+    }
+
+
+def _operations():
+    return {
+        "description": "Building contractor", "other_business_operations": False,
+        "other_business_details": "Retained secondary operations",
+        "revenue_rows": [
+            {"id": "operation-one", "description": "Renovations", "estimated_gross_revenue": "Approx. $250,000"},
+            {"id": "operation-two", "description": "Repairs", "estimated_gross_revenue": "25%"},
+        ],
+        "subcontractors_hired": ["yes", "no"], "subcontractor_annual_gross_revenue": "50,000",
+        "subcontractor_insurance_required": ["yes"], "subcontractor_minimum_limit": "$2 million",
+        "subcontractor_work": "Electrical", "high_hazards": {"airport": True, "welding": False},
+        "hazards_by_others": ["no"], "hazards_by_others_details": "Retained hazard details",
+        "registered_designer": False, "registered_code_agent": None,
+        "xcu_exposure": False, "xcu_details": "Retained XCU details",
+        "usa_operations": True, "usa_details": "Trade shows", "usa_revenue_percent": "Approx. 10%",
+        "foreign_operations": "Occasional work", "foreign_details": "Europe",
+        "foreign_revenue_percent": "5%",
+        "professional_liability": {"covered_elsewhere": True, "seeking_coverage": True, "without_coverage": False},
+        "annual_gross_revenue": "$300,000", "canada_revenue": "85%",
+        "usa_revenue": "10%", "foreign_revenue": "5%",
     }
 
 
@@ -131,6 +179,7 @@ def _setup(db, make_user):
             **_coverage_information(),
             "locations": _locations(),
             "customer_information": _customer_information(),
+            "operations": _operations(),
             "postal_address": {"address1": "Untrusted submitted address"},
             "broker_declaration": {
                 "applicant_since": "2021-03",
@@ -180,6 +229,10 @@ def test_commercial_customer_information_supports_old_contracts_without_mutation
     assert loaded["liability"]["commercial_liability_type"] == []
     assert loaded["liability"]["coverages"] == {}
     assert loaded["locations"] == []
+    assert loaded["operations"]["other_business_operations"] is None
+    assert loaded["operations"]["revenue_rows"] == [
+        {"id": "initial-operation", "description": None, "estimated_gross_revenue": None},
+    ]
     assert contract == {"commercial_schema_version": 1}
 
 
@@ -196,6 +249,26 @@ def test_commercial_coverage_information_rejects_invalid_answers(changes):
         commercial._load({"commercial_schema_version": 1, **changes})
 
 
+@pytest.mark.parametrize(("section", "changes"), [
+    ("business_interruption", {"basis": ["actual_loss_sustained", "specified_limit"]}),
+    ("business_interruption", {"basis": "both"}),
+    ("business_interruption", {"specified_limit": {"indemnity_months": [12, 18]}}),
+    ("business_interruption", {"specified_limit": {"indemnity_months": 36}}),
+    ("business_interruption", {"specified_limit": {"payroll_days": 365}}),
+    ("business_interruption", {"specified_limit": {"limit": -1}}),
+    ("business_interruption", {"other": {"limit": float("inf")}}),
+    ("equipment_breakdown", {"spoilage_limit": -1}),
+    ("equipment_breakdown", {"limit": float("nan")}),
+    ("equipment_breakdown", {"temperature_rise_alarms": "unknown"}),
+])
+def test_image_coverage_answers_reject_invalid_choices_and_amounts(section, changes):
+    with pytest.raises(PolicyRewriteQuoteError, match=section):
+        commercial._load({
+            "commercial_schema_version": 1,
+            "non_location_coverages": {section: changes},
+        })
+
+
 @pytest.mark.parametrize("locations", [
     [{"location_id": "duplicate"}, {"location_id": "duplicate"}],
     [{"location_id": "one", "information": {"unknown_field": "value"}}],
@@ -208,6 +281,20 @@ def test_commercial_coverage_information_rejects_invalid_answers(changes):
 def test_commercial_locations_reject_invalid_identity_and_answers(locations):
     with pytest.raises(PolicyRewriteQuoteError, match="locations"):
         commercial._load({"commercial_schema_version": 1, "locations": locations})
+
+
+@pytest.mark.parametrize("changes", [
+    {"revenue_rows": []},
+    {"revenue_rows": [{"id": "same"}, {"id": "same"}]},
+    {"revenue_rows": [{"id": str(index)} for index in range(11)]},
+    {"subcontractors_hired": ["yes", "yes"]},
+    {"hazards_by_others": ["maybe"]},
+    {"high_hazards": {"unknown_hazard": True}},
+    {"foreign_operations": True},
+])
+def test_commercial_operations_reject_invalid_rows_and_answers(changes):
+    with pytest.raises(PolicyRewriteQuoteError, match="operations"):
+        commercial._load({"commercial_schema_version": 1, "operations": changes})
 
 
 def test_commercial_core_uses_assigned_broker_and_preserves_information_through_lifecycle(
@@ -237,6 +324,7 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
     assert quote["contract_data"]["broker_declaration"]["new_business_to_office"] is False
     assert quote["contract_data"]["credit_consent"]["date_of_birth"] == "1980-02-29"
     assert quote["contract_data"]["customer_information"] == _customer_information()
+    assert quote["contract_data"]["operations"] == _operations()
     for key, value in _coverage_information().items():
         assert quote["contract_data"][key] == value
     locations = quote["contract_data"]["locations"]
@@ -278,7 +366,9 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
     corrected["credit_consent"]["phone"] = "613-555-0103"
     corrected["customer_information"]["website"]["address"] = "https://corrected.example.test"
     corrected["non_location_coverages"]["crime"]["social_engineering"]["limit"] = 15000
+    corrected["non_location_coverages"]["equipment_breakdown"]["backup_power"] = False
     corrected["locations"][0]["information"]["roof_update_year"] = "2023"
+    corrected["operations"]["description"] = "Corrected contractor description"
     denied = client.put(path + "/assets", json={
         "version": quote["version"], "contract_data": corrected,
     }, headers=auth_headers)
@@ -305,6 +395,11 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
     change_contract["broker_declaration"]["applicant_since"] = "2020-05"
     change_contract["customer_information"]["claims"]["rows"][0]["status"] = "closed"
     change_contract["liability"]["coverages"]["general_aggregate"]["limit"] = 6000000
+    change_contract["non_location_coverages"]["business_interruption"]["basis"] = "actual_loss_sustained"
+    change_contract["operations"]["revenue_rows"].pop(0)
+    change_contract["operations"]["revenue_rows"].append({
+        "id": "operation-three", "description": "Maintenance", "estimated_gross_revenue": "50,000",
+    })
     change_contract["locations"][0]["coverages"]["coverages"]["building"]["included"] = False
     removed_location = change_contract["locations"].pop()
     assert removed_location["location_id"] == "building-two"
@@ -356,7 +451,17 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
         "included": False, "deductible": 500, "limit": 15000,
     }
     assert renewal["contract_data"]["liability"]["coverages"]["general_aggregate"]["limit"] == 6000000
+    interruption = renewal["contract_data"]["non_location_coverages"]["business_interruption"]
+    assert interruption["basis"] == "actual_loss_sustained"
+    assert interruption["specified_limit"]["limit"] == 500000
+    assert interruption["specified_limit"]["payroll_180_limit"] == 200000
+    assert renewal["contract_data"]["non_location_coverages"]["equipment_breakdown"]["backup_power"] is False
     assert renewal["contract_data"]["locations"] == change_contract["locations"]
+    assert renewal["contract_data"]["operations"] == change_contract["operations"]
+    assert renewal["contract_data"]["operations"]["description"] == "Corrected contractor description"
+    assert [row["id"] for row in renewal["contract_data"]["operations"]["revenue_rows"]] == [
+        "operation-two", "operation-three",
+    ]
     renewed_locations = renewal["contract_data"]["locations"]
     assert [location["location_id"] for location in renewed_locations] == ["building-one", "building-three"]
     assert renewed_locations[0]["information"]["roof_update_year"] == "2023"

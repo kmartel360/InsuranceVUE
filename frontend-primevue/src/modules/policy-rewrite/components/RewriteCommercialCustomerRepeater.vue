@@ -8,11 +8,15 @@ const props = defineProps<{
   label: string;
   itemLabel: string;
   readonly?: boolean;
+  minRows?: number;
+  maxRows?: number;
+  indexed?: boolean;
 }>();
 const emit = defineEmits<{ add: []; remove: [id: string] }>();
 defineSlots<{ cell(props: { row: T; column: string; index: number }): unknown }>();
 const tracks = computed(() =>
   [
+    ...(props.indexed ? ["2rem"] : []),
     ...props.columns.map((column) => `minmax(0, ${column.weight ?? 1}fr)`),
     ...(!props.readonly ? ["2.5rem"] : []),
   ].join(" "),
@@ -23,6 +27,9 @@ const tracks = computed(() =>
   <div class="customer-repeater">
     <div role="table" :aria-label="label">
       <div role="row" class="repeat-row repeat-head" :style="{ gridTemplateColumns: tracks }">
+        <span v-if="indexed" role="columnheader"
+          ><span class="sr-only">{{ itemLabel }}</span></span
+        >
         <span v-for="column in columns" :key="column.key" role="columnheader">{{
           column.label
         }}</span>
@@ -35,6 +42,10 @@ const tracks = computed(() =>
         class="repeat-row"
         :style="{ '--repeat-tracks': tracks }"
       >
+        <span v-if="indexed" role="rowheader" class="repeat-index text-sm text-surface-700">
+          <span class="repeat-index-prefix">{{ `${itemLabel} ` }}</span
+          >{{ index + 1 }}
+        </span>
         <div v-for="column in columns" :key="column.key" role="cell" class="repeat-cell">
           <span class="repeat-cell-label" aria-hidden="true">{{ column.label }}</span>
           <slot name="cell" :row="row" :column="column.key" :index="index" />
@@ -46,7 +57,8 @@ const tracks = computed(() =>
             text
             severity="danger"
             size="small"
-            @click="!readonly && emit('remove', row.id)"
+            :disabled="rows.length <= (minRows ?? 0)"
+            @click="!readonly && rows.length > (minRows ?? 0) && emit('remove', row.id)"
           />
         </div>
       </div>
@@ -64,7 +76,8 @@ const tracks = computed(() =>
         icon="pi pi-plus"
         text
         size="small"
-        @click="!readonly && emit('add')"
+        :disabled="maxRows !== undefined && rows.length >= maxRows"
+        @click="!readonly && (maxRows === undefined || rows.length < maxRows) && emit('add')"
       />
     </div>
   </div>
@@ -92,6 +105,9 @@ const tracks = computed(() =>
 }
 .repeat-cell {
   min-width: 0;
+}
+.repeat-index-prefix {
+  display: none;
 }
 .repeat-cell :deep(input) {
   min-width: 0;
@@ -123,6 +139,12 @@ const tracks = computed(() =>
   .repeat-actions {
     grid-column: 1 / -1;
     justify-self: end;
+  }
+  .repeat-index {
+    grid-column: 1 / -1;
+  }
+  .repeat-index-prefix {
+    display: inline;
   }
 }
 @container customer-repeater (max-width: 26rem) {

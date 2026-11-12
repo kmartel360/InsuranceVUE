@@ -37,6 +37,7 @@ import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverage
 import RewritePolicyInformationPanel from "../components/RewritePolicyInformationPanel.vue";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
+import RewriteCommercialOperations from "../components/RewriteCommercialOperations.vue";
 import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
 import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
@@ -723,6 +724,7 @@ onActivated(() => {
             "
             readonly
           />
+          <RewriteCommercialOperations :model-value="commercialLatest" readonly />
           <RewriteCommercialNonLocationCoverages :model-value="commercialLatest" readonly />
           <RewriteCommercialLocations :model-value="commercialLatest" readonly />
           <RewriteCommercialLiability :model-value="commercialLatest" readonly />
@@ -922,6 +924,7 @@ onActivated(() => {
                 :postal-address="account ?? undefined"
                 :readonly="editorBusy"
               />
+              <RewriteCommercialOperations v-model="commercialContract" :readonly="editorBusy" />
               <RewriteCommercialNonLocationCoverages
                 v-model="commercialContract"
                 :readonly="editorBusy"
@@ -998,6 +1001,7 @@ onActivated(() => {
                   "
                   readonly
                 />
+                <RewriteCommercialOperations :model-value="commercialSelected" readonly />
                 <RewriteCommercialNonLocationCoverages :model-value="commercialSelected" readonly />
                 <RewriteCommercialLocations :model-value="commercialSelected" readonly />
                 <RewriteCommercialLiability :model-value="commercialSelected" readonly />

@@ -5,6 +5,15 @@ import Checkbox from "primevue/checkbox";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import {
+  defaultCommercialBusinessInterruption,
+  defaultCommercialEquipmentBreakdown,
+  type RewriteCommercialBusinessInterruption,
+  type RewriteCommercialEquipmentBreakdown,
+} from "@/services/policyRewriteApi";
+import BusinessInterruption from "./RewriteCommercialBusinessInterruption.vue";
+import EquipmentBreakdown from "./RewriteCommercialEquipmentBreakdown.vue";
+import YesNo from "./RewriteCommercialYesNo.vue";
+import {
   defaultCommercialContract,
   type RewriteCommercialContract,
 } from "@/services/policyRewriteApi";
@@ -43,6 +52,8 @@ it("preserves Multi-Peril and Crime tables, checkbox-only and limit-only cells a
     "Tool Floater",
     "Installation Floater",
     "Crime Coverage",
+    "Business Interruption",
+    "Equipment Breakdown",
   ]);
   expect(row("RC").findAllComponents(InputNumber)).toHaveLength(0);
   expect(row("Rented/Borrowed Equipment Extension $").findAllComponents(InputNumber)).toHaveLength(
@@ -166,3 +177,136 @@ it.each([NonLocation, Liability])(
     expect(wrapper.emitted("update:modelValue")).toBeUndefined();
   },
 );
+
+it("keeps profits forms and periods exclusive while retaining inactive limits and payroll answers", async () => {
+  const original = defaultCommercialBusinessInterruption();
+  wrapper = mount(BusinessInterruption, {
+    props: { modelValue: original },
+    global: { plugins: [PrimeVue] },
+  });
+  async function apply() {
+    const updates = wrapper.emitted<[RewriteCommercialBusinessInterruption]>("update:modelValue")!;
+    const value = updates.at(-1)![0];
+    await wrapper.setProps({ modelValue: value });
+    return value;
+  }
+  const checks = wrapper.findAllComponents(Checkbox);
+  const basis = checks.find(
+    (check) => check.element.parentElement?.textContent?.trim() === "Profits - Specified Limit",
+  )!;
+  basis.vm.$emit("update:modelValue", true);
+  await apply();
+  const periods: VueWrapper[] = wrapper
+    .find('[role="group"][aria-label="Profits - Specified Limit period of indemnity"]')
+    .findAllComponents(Checkbox);
+  periods[0]!.vm.$emit("update:modelValue", true);
+  await apply();
+  periods[1]!.vm.$emit("update:modelValue", true);
+  expect((await apply()).specified_limit.indemnity_months).toBe(18);
+  expect(
+    periods.filter((check) => (check.props() as { modelValue: boolean }).modelValue),
+  ).toHaveLength(1);
+  money("Profits - Specified Limit limit").vm.$emit("update:modelValue", 500000);
+  await apply();
+  const payroll = checks.filter(
+    (check) => check.element.parentElement?.textContent?.trim() === "Include Ordinary Payroll",
+  )[1]!;
+  payroll.vm.$emit("update:modelValue", true);
+  await apply();
+  const payroll90 = checks.find(
+    (check) =>
+      check.find("input").attributes("aria-label") ===
+      "Profits - Specified Limit ordinary payroll 90 days",
+  )!;
+  payroll90.vm.$emit("update:modelValue", true);
+  await apply();
+  money("Profits - Specified Limit ordinary payroll 90 days limit").vm.$emit(
+    "update:modelValue",
+    100000,
+  );
+  await apply();
+  checks
+    .find(
+      (check) =>
+        check.find("input").attributes("aria-label") ===
+        "Profits - Specified Limit ordinary payroll 180 days",
+    )!
+    .vm.$emit("update:modelValue", true);
+  expect((await apply()).specified_limit.payroll_days).toBe(180);
+  checks
+    .find(
+      (check) =>
+        check.element.parentElement?.textContent?.trim() === "Profits - Actual Loss Sustained",
+    )!
+    .vm.$emit("update:modelValue", true);
+  const value = await apply();
+  expect(value.basis).toBe("actual_loss_sustained");
+  expect(value.specified_limit).toMatchObject({
+    limit: 500000,
+    indemnity_months: 18,
+    payroll_days: 180,
+    payroll_90_limit: 100000,
+  });
+  expect(money("Profits - Specified Limit limit").find("input").element.disabled).toBe(true);
+  expect(original.basis).toBeNull();
+  expect(original.specified_limit.limit).toBeNull();
+});
+
+it("keeps equipment alarm questions visible below the threshold and after declining spoilage", async () => {
+  const original = defaultCommercialEquipmentBreakdown();
+  wrapper = mount(EquipmentBreakdown, {
+    props: { modelValue: original },
+    global: { plugins: [PrimeVue] },
+  });
+  async function apply() {
+    const updates = wrapper.emitted<[RewriteCommercialEquipmentBreakdown]>("update:modelValue")!;
+    const value = updates.at(-1)![0];
+    await wrapper.setProps({ modelValue: value });
+    return value;
+  }
+  expect(wrapper.findAllComponents(YesNo)).toHaveLength(3);
+  wrapper.findComponent(YesNo).vm.$emit("update:modelValue", false);
+  await apply();
+  const spoilage = wrapper.findAllComponents(Checkbox)[2]!;
+  spoilage.vm.$emit("update:modelValue", true);
+  await apply();
+  money("Consequential Loss (Spoilage) required limit").vm.$emit("update:modelValue", 25000);
+  await apply();
+  spoilage.vm.$emit("update:modelValue", false);
+  const value = await apply();
+  expect(value).toMatchObject({
+    consequential_loss: false,
+    spoilage_limit: 25000,
+    temperature_rise_alarms: false,
+  });
+  expect(wrapper.findAllComponents(YesNo)).toHaveLength(3);
+  expect(money("Consequential Loss (Spoilage) required limit").find("input").element.disabled).toBe(
+    true,
+  );
+  expect(original.temperature_rise_alarms).toBeNull();
+});
+
+it("merges image-derived coverages into older contracts without replacing existing non-location answers", async () => {
+  const contract = defaultCommercialContract();
+  contract.non_location_coverages!.crime.form_a = { included: true };
+  wrapper = mount(NonLocation, {
+    props: { modelValue: contract },
+    global: { plugins: [PrimeVue] },
+  });
+  const business = defaultCommercialBusinessInterruption();
+  business.basis = "specified_limit";
+  business.specified_limit.limit = 200000;
+  wrapper.findComponent(BusinessInterruption).vm.$emit("update:modelValue", business);
+  await wrapper.setProps({ modelValue: latest() });
+  const equipment = defaultCommercialEquipmentBreakdown();
+  equipment.included = true;
+  equipment.limit = 1000000;
+  wrapper.findComponent(EquipmentBreakdown).vm.$emit("update:modelValue", equipment);
+  expect(latest().non_location_coverages).toEqual({
+    multi_peril: {},
+    crime: { form_a: { included: true } },
+    business_interruption: business,
+    equipment_breakdown: equipment,
+  });
+  expect(contract.non_location_coverages!.business_interruption).toBeUndefined();
+});

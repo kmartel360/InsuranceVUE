@@ -27,6 +27,7 @@ import RewritePolicyInformationSnapshot from "../components/RewritePolicyInforma
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
+import RewriteCommercialOperations from "../components/RewriteCommercialOperations.vue";
 import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
 import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
@@ -192,6 +193,7 @@ onActivated(() => {
           <Tab value="policy-information">Policy Information</Tab>
           <Tab v-if="commercial" value="customer-information">Customer Information</Tab>
           <template v-if="commercial">
+            <Tab value="operations">Operations</Tab>
             <Tab value="location-information">Location Information</Tab>
             <Tab value="location-coverage">Location Coverage</Tab>
             <Tab value="non-location-coverages">Non-Location Coverages</Tab>
@@ -234,6 +236,9 @@ onActivated(() => {
               "
               readonly
             />
+          </TabPanel>
+          <TabPanel v-if="commercialContract" value="operations" class="pt-4">
+            <RewriteCommercialOperations :model-value="commercialContract" readonly />
           </TabPanel>
           <TabPanel v-if="commercialContract" value="location-information" class="pt-4">
             <RewriteCommercialLocations

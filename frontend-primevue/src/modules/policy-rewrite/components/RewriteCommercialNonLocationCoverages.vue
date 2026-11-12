@@ -2,10 +2,14 @@
 import { computed } from "vue";
 import {
   defaultCommercialNonLocationCoverages,
+  defaultCommercialBusinessInterruption,
+  defaultCommercialEquipmentBreakdown,
   type RewriteCommercialContract,
   type RewriteCommercialNonLocationCoverages,
 } from "@/services/policyRewriteApi";
 import RewriteCommercialAmountCoverageTable from "./RewriteCommercialAmountCoverageTable.vue";
+import RewriteCommercialBusinessInterruption from "./RewriteCommercialBusinessInterruption.vue";
+import RewriteCommercialEquipmentBreakdown from "./RewriteCommercialEquipmentBreakdown.vue";
 
 const props = defineProps<{ modelValue: RewriteCommercialContract; readonly?: boolean }>();
 const emit = defineEmits<{ "update:modelValue": [value: RewriteCommercialContract] }>();
@@ -146,6 +150,16 @@ function update<K extends keyof RewriteCommercialNonLocationCoverages>(
       :model-value="coverages.crime"
       :readonly="readonly"
       @update:model-value="update('crime', $event)"
+    />
+    <RewriteCommercialBusinessInterruption
+      :model-value="coverages.business_interruption ?? defaultCommercialBusinessInterruption()"
+      :readonly="readonly"
+      @update:model-value="update('business_interruption', $event)"
+    />
+    <RewriteCommercialEquipmentBreakdown
+      :model-value="coverages.equipment_breakdown ?? defaultCommercialEquipmentBreakdown()"
+      :readonly="readonly"
+      @update:model-value="update('equipment_breakdown', $event)"
     />
   </div>
 </template>

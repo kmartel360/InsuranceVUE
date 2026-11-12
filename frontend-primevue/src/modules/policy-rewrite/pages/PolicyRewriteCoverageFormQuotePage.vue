@@ -36,6 +36,7 @@ import RewriteCommercialCustomerInformation from "../components/RewriteCommercia
 import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
 import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
+import RewriteCommercialOperations from "../components/RewriteCommercialOperations.vue";
 
 const props = defineProps<{ customerCode: string; quoteId?: string; commercial?: boolean }>();
 const route = useRoute();
@@ -505,6 +506,7 @@ onActivated(() => {
         <TabList class="overflow-x-auto">
           <Tab value="policy-information">Policy Information</Tab>
           <Tab v-if="commercial" value="customer-information">Customer Information</Tab>
+          <Tab v-if="commercial" value="operations">Operations</Tab>
           <Tab v-if="commercial" value="location-information">Location Information</Tab>
           <Tab v-if="commercial" value="location-coverage">Location Coverage</Tab>
           <Tab v-if="commercial" value="non-location-coverages">Non-Location Coverages</Tab>
@@ -611,6 +613,9 @@ onActivated(() => {
               :postal-address="account"
               :readonly="saving"
             />
+          </TabPanel>
+          <TabPanel v-if="commercial" value="operations" class="pt-4">
+            <RewriteCommercialOperations v-model="commercialContract" :readonly="saving" />
           </TabPanel>
           <TabPanel v-if="commercial" value="location-information" class="pt-4">
             <RewriteCommercialLocations

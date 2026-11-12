@@ -537,7 +537,7 @@ Auto/Home are available, even when they retain a legacy template or rewrite
 form assignment. An explicit `contract_type: commercial` selects this path on
 creation; existing quotes cannot be converted through an update.
 
-The coded core has **Policy Information**, **Customer Information**,
+The coded core has **Policy Information**, **Customer Information**, **Operations**,
 **Location Information**, **Location Coverage**, **Non-Location Coverages**, and
 **Liability** tabs:
 
@@ -601,6 +601,34 @@ Comprehensive 3D sections, Form A/B, Third Party/Client Extension and Social
 Engineering rows. The source's blue Multi-Peril groups, neutral Crime group,
 left-of-label checkboxes, non-applicable cells and blank rows are preserved.
 
+The supplied `Business_interruption.png` and `equipment_breakdown.png` are
+recreated as editable **Business Interruption** and **Equipment Breakdown**
+sections, not embedded images. Their coverage wording, explanatory notes and
+coverage/Co-Ins/Limit or coverage/Deductible/Limit columns are retained, with
+stacked controls on narrow screens and left-hand checkboxes.
+
+- Business Interruption has a single optional profits basis: Actual Loss
+  Sustained or Specified Limit, never both. Each form records one indemnity
+  period (12, 18 or 24 months) and one ordinary-payroll duration (90 or 180 days).
+  Switching forms, durations or checkboxes preserves previously entered answers
+  and amounts; inactive form controls and unselected limits are disabled.
+- Actual Loss Sustained and its payroll rows display fixed ALS wording and N/A
+  co-insurance, not money inputs. Specified Limit displays fixed 100% co-insurance;
+  its payroll rows display 80%. Gross Rent displays 100%. Extensions, Extra Expense
+  and Other retain their own selection and limits; Other also records a description
+  and co-insurance. These amounts do not affect the policy premium or ledger.
+- Equipment Breakdown records deductible/limit, production machinery, consequential
+  loss/spoilage limit, three nullable alarm/monitoring/backup-power answers and
+  Business Interruption Follow Forms. The three follow-up questions always remain
+  visible, regardless of the $25,000 threshold or spoilage checkbox. Image wording
+  about worksheets, matching limits or supplements remains guidance, not new
+  mandatory save/issue validation or automatic document generation.
+- The optional `non_location_coverages.business_interruption` and
+  `non_location_coverages.equipment_breakdown` objects use existing contract JSON
+  and are retained through save, review/issue, corrections, changes and renewal.
+  Existing contracts stay valid without adding those objects or migrating data.
+  The original image files and builder definitions are unchanged.
+
 **Liability** extracts **All-Risks Liability** (component 1): Operation,
 side-by-side Type of Insurance/Coverages, and the two-column Coverage Extensions
 group, stacking on narrower screens. Claims Made and Occurrence remain independent
@@ -619,7 +647,26 @@ without rewriting snapshots or adding issue requirements. Quote editing,
 read-only issued/latest/change views, audited corrections, changes and renewals
 carry these answers. No migration or builder definition changes are required.
 
-**Operations** remains to define. Specialty builder pages will be integrated into
+**Operations** extracts component 5 from remote_dev_18, retaining the ten blue
+groups, source order, compact inline labels, full-width description, numbered
+Operations and Revenue line repeater, subcontracting question spans and two-column
+high-hazard checklist. High-hazard and professional-liability checkboxes precede
+their labels. Source Yes/No radio controls remain nullable radios; the three
+source Yes/No checkbox groups remain independent checkbox selections, not radios.
+The foreign-country operations question and revenue/percentage/limit controls stay
+free text, as authored. Follow-up fields remain visible because the source defines
+no visibility rules; changing an answer does not clear recorded details.
+
+Answers live under optional `operations` in the commercial contract. A blank
+one-row revenue list defaults deterministically to ID `initial-operation`, scoped
+to that contract; added rows receive stable UUIDs. The source's 1–10 row bounds
+are preserved, with blank answers allowed. Revenue figures are recorded information,
+not policy premium or financial ledger inputs. Quote save/review/issue, read-only
+detail, corrections, changes and renewal preserve the full object and row IDs.
+Existing contracts default blank without a database migration. The separate
+Liability description is not synchronized or overwritten.
+
+Specialty builder pages will be integrated into
 this new contract in a later slice;
 the existing form-backed specialty workflow is not changed by this first slice.
 

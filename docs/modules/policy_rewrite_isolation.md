@@ -21,6 +21,19 @@ dual-write between the two policy stores.
 
 ## Ownership
 
+Image-derived Business Interruption and Equipment Breakdown are rewrite-only
+non-location coverage components. They extend optional commercial contract JSON,
+not the builder definitions or legacy coverages. Existing lifecycle snapshots
+carry the answers without a migration, financial recalculation or automatic
+document generation. The supplied source images remain unchanged.
+
+Commercial Operations is copied into the coded commercial adapter and rewrite UI,
+not rendered through or written back to the builder definition. Its answers use
+the existing rewrite contract JSON and shared lifecycle snapshots; no legacy
+policy, account/member, premium, commission or ledger data is changed. The shared
+rewrite customer repeater adds opt-in indexing and row bounds; existing customer
+history repeaters retain their original unbounded, zero-row behavior.
+
 | Surface | Rewrite owner |
 |---|---|
 | Quote new/edit routes and pages | `frontend-primevue/src/modules/policy-rewrite/` |

@@ -13,6 +13,7 @@ import {
 import { isCommercialContract, type RewriteCommercialContract } from "@/services/policyRewriteApi";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
+import RewriteCommercialOperations from "../components/RewriteCommercialOperations.vue";
 import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
 import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
@@ -170,6 +171,7 @@ onMounted(() => void load());
           :named-insured-names="namedInsuredNames"
           :readonly="saving || conflict"
         />
+        <RewriteCommercialOperations v-model="commercialContract" :readonly="saving || conflict" />
         <RewriteCommercialLocations v-model="commercialContract" :readonly="saving || conflict" />
         <RewriteCommercialNonLocationCoverages
           v-model="commercialContract"
