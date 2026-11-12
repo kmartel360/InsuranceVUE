@@ -607,6 +607,9 @@ group, stacking on narrower screens. Claims Made and Occurrence remain independe
 checkboxes, as do the source's insurance options and coverage rows. Crane/lift
 details remain optional free text, matching the source controls. Obvious spelling
 errors in source labels are corrected without changing their meaning.
+Type of Insurance options and Coverage Extensions retain the source's checkbox
+on the left and label on the right, including on narrow screens. Credit Consent
+keeps its separate source layout with the label before the checkbox.
 
 Answers are stored under `non_location_coverages` and `liability` in the existing
 commercial contract JSON, with explicit coded keys for source rows that have

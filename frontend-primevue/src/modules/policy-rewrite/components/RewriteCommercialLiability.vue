@@ -159,9 +159,6 @@ function updateInsuranceType(value: "claims_made" | "occurrence", checked: boole
         <template v-for="(option, index) in insuranceOptions" :key="index">
           <div v-if="'spacer' in option" class="field-row field-spacer" aria-hidden="true"></div>
           <div v-else class="field-row checkbox-row">
-            <label :for="`${id}-${option.key}`" class="text-sm text-surface-700">{{
-              option.label
-            }}</label>
             <Checkbox
               :input-id="`${id}-${option.key}`"
               :model-value="liability.options[option.key] ?? false"
@@ -169,6 +166,9 @@ function updateInsuranceType(value: "claims_made" | "occurrence", checked: boole
               :disabled="readonly"
               @update:model-value="updateOption(option.key, $event)"
             />
+            <label :for="`${id}-${option.key}`" class="text-sm text-surface-700">{{
+              option.label
+            }}</label>
           </div>
         </template>
       </RewriteCommercialCoverageGroup>
@@ -196,9 +196,6 @@ function updateInsuranceType(value: "claims_made" | "occurrence", checked: boole
               'new-line': 'newLine' in field && field.newLine,
             }"
           >
-            <label :for="`${id}-${field.key}`" class="text-sm text-surface-700">{{
-              field.label
-            }}</label>
             <Checkbox
               v-if="field.kind === 'checkbox'"
               :input-id="`${id}-${field.key}`"
@@ -207,8 +204,11 @@ function updateInsuranceType(value: "claims_made" | "occurrence", checked: boole
               :disabled="readonly"
               @update:model-value="updateOption(field.key, $event)"
             />
+            <label :for="`${id}-${field.key}`" class="text-sm text-surface-700">{{
+              field.label
+            }}</label>
             <InputText
-              v-else
+              v-if="field.kind === 'text'"
               :id="`${id}-${field.key}`"
               :model-value="liability[field.key]"
               :readonly="readonly"
@@ -255,7 +255,7 @@ function updateInsuranceType(value: "claims_made" | "occurrence", checked: boole
   border-top: 0;
 }
 .checkbox-row {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
 }
 .insurance-types {
   display: flex;

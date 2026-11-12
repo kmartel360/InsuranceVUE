@@ -100,6 +100,17 @@ it("preserves Liability layout and independently records insurance types, option
     global: { plugins: [PrimeVue] },
   });
   expect(wrapper.find(".liability-columns").exists()).toBe(true);
+  const checkboxRows = wrapper.findAll(".checkbox-row");
+  expect(checkboxRows).toHaveLength(18);
+  for (const checkboxRow of checkboxRows) {
+    const checkbox = checkboxRow.findComponent(Checkbox);
+    const label = checkboxRow.find("label");
+    expect(checkbox.element.nextElementSibling).toBe(label.element);
+    expect(label.attributes("for")).toBe(checkbox.find("input").attributes("id"));
+  }
+  for (const input of wrapper.findAll(".field-row > input")) {
+    expect(input.element.previousElementSibling?.tagName).toBe("LABEL");
+  }
   expect(row("General Aggregate").findComponent(Checkbox).exists()).toBe(false);
   expect(row("Personal Injury Liability").findComponent(Checkbox).exists()).toBe(true);
   expect(wrapper.findAll('.amount-spacer[aria-hidden="true"]')).toHaveLength(2);
