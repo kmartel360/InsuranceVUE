@@ -527,6 +527,56 @@ Delivery order:
 
 ### Policy Rewrite attachment
 
+#### Coded commercial core
+
+New **Commercial Quote** actions now open the separate
+`/accounts/:customerCode/policy-rewrite/commercial-quotes/...` path. Its coded
+`commercial` adapter owns contracts marked `commercial_schema_version: 1`; it
+does not require or render a builder form. Commercial-segment lines other than
+Auto/Home are available, even when they retain a legacy template or rewrite
+form assignment. An explicit `contract_type: commercial` selects this path on
+creation; existing quotes cannot be converted through an update.
+
+The first slice has **Policy Information** and **Customer Information** tabs:
+
+- Policy Information retains shared policy metadata and named insured selection.
+  Read-only Branch, Broker Name and Broker Phone resolve from the quote's assigned
+  branch/writing user (or the account assignments before first save), using the
+  user's Personal Info name and phone, never the logged-in operator.
+- Broker Declaration records an optional month/year (`YYYY-MM`, displayed by a
+  month control) and nullable Yes/No for new business to the office. Unanswered
+  is distinct from No.
+- Customer Name displays every selected named insured, not the account name and
+  not an independently editable name.
+- Customer Information copies the **Customer Information** component's layout
+  and fields: sourced, read-only account Postal Address; Credit Consent; conditional
+  consent-holder names/date of birth; phone; and home address. Broker Declaration
+  is shown only on Policy Information. The builder component is unchanged.
+- Consent/contact details are policy answers, not updates to shared members.
+  Hiding the consent-holder fields retains their answers. A single date control
+  replaces the draft component's separate day/month/year inputs.
+
+These values are stored in the existing quote contract JSON and shared
+review/issue, change, renewal and asset-correction snapshots; no migration is
+required. Postal Address is resolved while preparing quotes/reviews and retained
+in issued snapshots. Blank answers do not block issue. Existing form-backed
+quotes retain their pinned forms and their original routes and editors; no
+existing policy or builder definition is migrated or rewritten. The quote,
+detail and correction page scaffolds are shared, but commercial renders coded
+components rather than resolving builder definitions.
+
+**Operations**, **Location Details**, **Location Coverage**, **Non-Location
+Coverage**, and **Liability** remain the next agreed tabs to define. Specialty
+builder pages will be integrated into this new contract in a later slice;
+the existing form-backed specialty workflow is not changed by this first slice.
+
+Evidence: `tests/test_policy_rewrite_commercial.py`, the commercial component
+tests, and the quote/detail/change page tests cover persistence, assigned broker
+sources, optional answers, frozen addresses, same-line coexistence with existing
+form contracts, changes, renewals and audited corrections.
+
+#### Existing form-backed path
+
 An administrator assigns a published form to a line of business in Lines of
 Business. New rewrite quotes pin that published form version; later form
 publishes do not change existing contracts. The `form` line adapter persists

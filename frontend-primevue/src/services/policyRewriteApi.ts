@@ -33,6 +33,72 @@ export interface PolicyRewriteQuoteOptions {
   start_date: string;
   agreements: PolicyRewriteAgreementOption[];
   lines_of_business: Array<{ id: number; name: string }>;
+  broker_information?: RewriteBrokerInformation;
+}
+
+export interface RewriteBrokerInformation {
+  branch_name: string | null;
+  broker_name: string | null;
+  broker_phone: string | null;
+}
+
+export interface RewriteCommercialAddress {
+  address1: string | null;
+  address2: string | null;
+  city: string | null;
+  province: string | null;
+  postal_code: string | null;
+}
+
+export interface RewriteCommercialContract {
+  commercial_schema_version: 1;
+  broker_declaration: {
+    applicant_since: string | null;
+    new_business_to_office: boolean | null;
+  };
+  credit_consent: {
+    received: boolean;
+    first_name: string | null;
+    middle_name: string | null;
+    last_name: string | null;
+    date_of_birth: string | null;
+    phone: string | null;
+    home_address: RewriteCommercialAddress;
+  };
+  postal_address: RewriteCommercialAddress;
+}
+
+export function defaultCommercialContract(): RewriteCommercialContract {
+  const address = (): RewriteCommercialAddress => ({
+    address1: null,
+    address2: null,
+    city: null,
+    province: null,
+    postal_code: null,
+  });
+  return {
+    commercial_schema_version: 1,
+    broker_declaration: { applicant_since: null, new_business_to_office: null },
+    credit_consent: {
+      received: false,
+      first_name: null,
+      middle_name: null,
+      last_name: null,
+      date_of_birth: null,
+      phone: null,
+      home_address: address(),
+    },
+    postal_address: address(),
+  };
+}
+
+export function isCommercialContract(value: unknown): value is RewriteCommercialContract {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "commercial_schema_version" in value &&
+    value.commercial_schema_version === 1
+  );
 }
 
 export interface PolicyRewriteFormContract {
@@ -609,6 +675,7 @@ export function mapRewriteAutoPdf(
 }
 
 export interface PolicyRewriteQuoteInput<TContract = RewriteAutoContract> {
+  contract_type?: "commercial";
   insurance_company_id: number;
   line_of_business_id: number;
   commission_agreement_id: number;
@@ -664,7 +731,8 @@ export interface PolicyRewriteQuote<TContract = RewriteAutoContract> {
   line_of_business_id: number;
   line_of_business_name: string;
   coverage_type?: string;
-  contract_type?: "auto" | "home" | "template" | "form";
+  contract_type?: "auto" | "home" | "template" | "form" | "commercial";
+  broker_information?: RewriteBrokerInformation;
   contract_warnings?: string[];
   line_of_business_segment?: "personal" | "commercial" | null;
   commission_agreement_id: number;
@@ -1194,7 +1262,7 @@ export const policyRewriteApi = {
   async quoteOptions(
     customerCode: string,
     startDate: string,
-    coverageType: "auto" | "home" | "template" | "form",
+    coverageType: "auto" | "home" | "template" | "form" | "commercial",
   ): Promise<PolicyRewriteQuoteOptions> {
     const response = await api.get<ApiEnvelope<PolicyRewriteQuoteOptions>>(
       `/accounts/${customerCode}/policy-rewrite/quote-options`,

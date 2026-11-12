@@ -1,0 +1,71 @@
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { mount, type VueWrapper } from "@vue/test-utils";
+import PrimeVue from "primevue/config";
+import InputText from "primevue/inputtext";
+import Checkbox from "primevue/checkbox";
+import Select from "primevue/select";
+import { defaultCommercialContract } from "@/services/policyRewriteApi";
+import Customer from "./RewriteCommercialCustomerInformation.vue";
+import Declaration from "./RewriteCommercialBrokerDeclaration.vue";
+
+let wrapper: VueWrapper;
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+});
+afterEach(() => {
+  wrapper?.unmount();
+  vi.unstubAllGlobals();
+});
+
+it("keeps credit details when consent visibility changes and does not create independent customer names", async () => {
+  const contract = defaultCommercialContract();
+  contract.credit_consent.first_name = "Recorded";
+  wrapper = mount(Customer, {
+    props: { modelValue: contract, namedInsuredNames: ["Example Ltd.", "Second Insured"] },
+    global: { plugins: [PrimeVue] },
+  });
+  expect(wrapper.find("#commercial-consent-first_name").exists()).toBe(false);
+  expect(wrapper.findAll("input[readonly]").length).toBe(7);
+  wrapper.findComponent(Checkbox).vm.$emit("update:modelValue", true);
+  const result = wrapper.emitted("update:modelValue")?.[0]?.[0];
+  expect(result).toMatchObject({
+    credit_consent: { received: true, first_name: "Recorded" },
+  });
+  await wrapper.setProps({ modelValue: result });
+  expect(wrapper.find<HTMLInputElement>("#commercial-consent-first_name").element.value).toBe(
+    "Recorded",
+  );
+  wrapper.findComponent(Checkbox).vm.$emit("update:modelValue", false);
+  expect(wrapper.emitted("update:modelValue")?.[1]?.[0]).toMatchObject({
+    credit_consent: { received: false, first_name: "Recorded" },
+  });
+});
+
+it("guards read-only customer and declaration controls against answer updates", () => {
+  const contract = defaultCommercialContract();
+  wrapper = mount(Customer, {
+    props: { modelValue: contract, namedInsuredNames: ["Insured"], readonly: true },
+    global: { plugins: [PrimeVue] },
+  });
+  wrapper.findComponent(Checkbox).vm.$emit("update:modelValue", true);
+  wrapper
+    .findAllComponents(InputText)
+    .find((input) => input.attributes("id") === "commercial-consent-phone")!
+    .vm.$emit("update:modelValue", "changed");
+  expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+  wrapper.unmount();
+  wrapper = mount(Declaration, {
+    props: { modelValue: contract.broker_declaration, readonly: true },
+    global: { plugins: [PrimeVue] },
+  });
+  wrapper.findComponent(Select).vm.$emit("update:modelValue", true);
+  wrapper
+    .findAllComponents(InputText)
+    .find((input) => input.attributes("id") === "commercial-applicant-since")!
+    .vm.$emit("update:modelValue", "2020-03");
+  expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+});

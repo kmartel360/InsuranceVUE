@@ -14,6 +14,7 @@ import { formatDate, formatCurrency } from "@/utils/formatters";
 import { autoApi } from "@/services/autoPolicyApi";
 import { homeApi } from "@/services/homePolicyApi";
 import { policyRewriteApi, type PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
+import { rewritePolicyRoute } from "@/modules/policy-rewrite/services/navigation";
 
 const props = defineProps<{
   quotes: Policy[];
@@ -75,10 +76,10 @@ function openNewHomeRewriteQuote() {
   });
 }
 
-function openNewFormRewriteQuote() {
+function openNewCommercialRewriteQuote() {
   tabStore.pendingNewTab = true;
   router.push({
-    name: "policy-rewrite-form-quote-new",
+    name: "policy-rewrite-commercial-quote-new",
     params: { customerCode: props.customerCode },
     query: { returnTo: router.currentRoute.value.fullPath },
   });
@@ -97,11 +98,7 @@ function openNewPolicyQuote(lineOfBusinessId: number) {
 function openEditRewriteQuote(quote: PolicyRewriteLineQuote) {
   tabStore.pendingNewTab = true;
   router.push({
-    name: quote.contract_type === "form"
-      ? "policy-rewrite-form-quote-edit"
-      : quote.coverage_type === "home"
-        ? "policy-rewrite-home-quote-edit"
-        : "policy-rewrite-auto-quote-edit",
+    name: rewritePolicyRoute(quote, "quote-edit"),
     params: { customerCode: props.customerCode, quoteId: quote.id },
     query: { returnTo: router.currentRoute.value.fullPath },
   });
@@ -112,11 +109,7 @@ function openRewriteDetail(quote: PolicyRewriteLineQuote) {
   if (quote.status === "quote") return openEditRewriteQuote(quote);
   tabStore.pendingNewTab = true;
   return router.push({
-    name: quote.contract_type === "form"
-      ? "policy-rewrite-form-detail"
-      : quote.coverage_type === "home"
-        ? "policy-rewrite-home-detail"
-        : "policy-rewrite-auto-detail",
+    name: rewritePolicyRoute(quote, "detail"),
     params: { customerCode: props.customerCode, quoteId: quote.id },
   });
 }
@@ -403,7 +396,7 @@ async function onDeleteQuote() {
           icon="pi pi-plus"
           size="small"
           outlined
-          @click="openNewFormRewriteQuote"
+          @click="openNewCommercialRewriteQuote"
         />
       </div>
     </div>

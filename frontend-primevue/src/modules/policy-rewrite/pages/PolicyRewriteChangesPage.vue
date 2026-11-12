@@ -28,11 +28,15 @@ import {
   type RewritePolicyInformationDraft,
   defaultRewritePolicyInformation,
   rewritePolicyInformationFromDraft,
+  isCommercialContract,
+  type RewriteCommercialContract,
 } from "@/services/policyRewriteApi";
 import PolicyRewriteAutoQuoteForm from "@/components/policies/PolicyRewriteAutoQuoteForm.vue";
 import RewriteHomeQuoteForm from "../components/RewriteHomeQuoteForm.vue";
 import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverageFormEditor.vue";
 import RewritePolicyInformationPanel from "../components/RewritePolicyInformationPanel.vue";
+import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
+import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
 import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapshot.vue";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewriteContractDetails from "../components/RewriteContractDetails.vue";
@@ -58,12 +62,17 @@ const router = useRouter();
 const tabs = useTabStore();
 const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
-type RewriteLineContract = RewriteAutoContract | RewriteHomeContract | PolicyRewriteFormContract;
+type RewriteLineContract =
+  | RewriteAutoContract
+  | RewriteHomeContract
+  | PolicyRewriteFormContract
+  | RewriteCommercialContract;
 
 const quote = ref<PolicyRewriteQuote<RewriteLineContract> | null>(null);
 const detail = ref<PolicyRewriteChanges<RewriteLineContract> | null>(null);
 const formBundle = ref<PolicyRewriteFormBundle | null>(null);
 const formContract = ref<PolicyRewriteFormContract | null>(null);
+const commercialContract = ref<RewriteCommercialContract | null>(null);
 const formPolicyInformation = ref<RewritePolicyInformationDraft | null>(null);
 const selectedId = ref<number | null>(null);
 const selected = computed(() => detail.value?.changes.find((row) => row.id === selectedId.value));
@@ -99,6 +108,25 @@ const baseSnapshot = computed(() => {
 });
 const isHome = computed(() => quote.value?.coverage_type === "home");
 const isForm = computed(() => quote.value?.contract_type === "form");
+const isCommercial = computed(() => quote.value?.contract_type === "commercial");
+const commercialLatest = computed(() => {
+  const contract = detail.value?.latest_contract.contract_data;
+  return isCommercial.value && isCommercialContract(contract) ? contract : null;
+});
+const commercialSelected = computed(() => {
+  const contract = selected.value?.contract_snapshot.contract_data;
+  return isCommercial.value && isCommercialContract(contract) ? contract : null;
+});
+const commercialInsuredNames = computed(() =>
+  (formPolicyInformation.value?.named_insured_ids ?? []).map((id) => {
+    const member = members.value.find((row) => row.id === id);
+    return (
+      member?.company_name ||
+      [member?.first_name, member?.last_name].filter(Boolean).join(" ") ||
+      `Member ${id}`
+    );
+  }),
+);
 const differences = computed(() => {
   if (!baseSnapshot.value || !selected.value) return [];
   const before = baseSnapshot.value;
@@ -113,7 +141,7 @@ const differences = computed(() => {
             key,
             label:
               key === "contract_data"
-                ? `${isHome.value ? "Home" : "Auto"} contract`
+                ? `${isForm.value || isCommercial.value ? "Commercial" : isHome.value ? "Home" : "Auto"} contract`
                 : key.replaceAll("_", " "),
             before: { [key]: difference.before },
             after: { [key]: difference.after },
@@ -248,8 +276,9 @@ function edit() {
   editorKey.value++;
   const snapshot = selected.value.contract_snapshot;
   const contract = snapshot.contract_data;
-  if (isFormContract(contract)) {
-    formContract.value = structuredClone(toRaw(contract));
+  if (isFormContract(contract) || isCommercialContract(contract)) {
+    if (isCommercialContract(contract)) commercialContract.value = structuredClone(toRaw(contract));
+    else formContract.value = structuredClone(toRaw(contract));
     formPolicyInformation.value = {
       ...defaultRewritePolicyInformation(),
       ...snapshot.policy_information,
@@ -292,7 +321,8 @@ async function load() {
     if (
       loadedQuote.coverage_type !== "auto" &&
       loadedQuote.coverage_type !== "home" &&
-      loadedQuote.contract_type !== "form"
+      loadedQuote.contract_type !== "form" &&
+      loadedQuote.contract_type !== "commercial"
     ) {
       throw new Error("Policy changes are not available for this contract type.");
     }
@@ -308,6 +338,12 @@ async function load() {
     ) {
       throw new Error("The saved Coverage Builder Rewrite contract is invalid.");
     }
+    if (
+      loadedQuote.contract_type === "commercial" &&
+      !isCommercialContract(changes.latest_contract.contract_data)
+    ) {
+      throw new Error("The saved commercial contract is invalid.");
+    }
     account.value = loadedAccount;
     members.value = loadedMembers;
     quote.value = loadedQuote;
@@ -320,7 +356,7 @@ async function load() {
     editing.value = false;
     tabs.setTitle(
       router.currentRoute.value.fullPath,
-      `${loadedQuote.policy_number || (loadedQuote.contract_type === "form" ? "Commercial" : loadedQuote.coverage_type === "home" ? "Home" : "Auto")} · Changes`,
+      `${loadedQuote.policy_number || (["form", "commercial"].includes(loadedQuote.contract_type ?? "") ? "Commercial" : loadedQuote.coverage_type === "home" ? "Home" : "Auto")} · Changes`,
     );
     const today = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Toronto",
@@ -450,10 +486,11 @@ function prepareHomeIssue(payload: PolicyRewriteQuoteInput<RewriteHomeContract>)
   return prepareIssue(payload);
 }
 async function saveFormDraft(action: "draft" | "issue" = "draft") {
-  if (!selected.value || !formContract.value || !formPolicyInformation.value) return;
+  const contract = isCommercial.value ? commercialContract.value : formContract.value;
+  if (!selected.value || !contract || !formPolicyInformation.value) return;
   const payload = {
     named_insured_ids: formPolicyInformation.value.named_insured_ids,
-    contract_data: formContract.value,
+    contract_data: contract,
     policy_information: rewritePolicyInformationFromDraft(formPolicyInformation.value),
   };
   editorBusy.value = true;
@@ -597,7 +634,8 @@ onActivated(() => {
         <div>
           <h2 class="text-2xl font-bold text-surface-900 m-0">
             {{
-              quote?.policy_number || `${isForm ? "Commercial" : isHome ? "Home" : "Auto"} policy`
+              quote?.policy_number ||
+              `${isForm || isCommercial ? "Commercial" : isHome ? "Home" : "Auto"} policy`
             }}
             ·
             {{ newChange ? "Policy Change" : "Policy changes" }}
@@ -665,7 +703,25 @@ onActivated(() => {
         first, latest first. Drafts never alter coverage.</Message
       >
       <template v-if="!selected">
-        <template v-if="isForm && formLatestContract && formBundle">
+        <template v-if="commercialLatest">
+          <RewritePolicyInformationSnapshot :snapshot="detail.latest_contract" />
+          <RewriteCommercialBrokerDeclaration
+            :model-value="commercialLatest.broker_declaration"
+            :broker="quote?.broker_information"
+            readonly
+          />
+          <RewriteCommercialCustomerInformation
+            :model-value="commercialLatest"
+            :named-insured-names="
+              detail.latest_contract.named_insureds.map(
+                (row) =>
+                  row.company_name || [row.first_name, row.last_name].filter(Boolean).join(' '),
+              )
+            "
+            readonly
+          />
+        </template>
+        <template v-else-if="isForm && formLatestContract && formBundle">
           <RewritePolicyInformationSnapshot :snapshot="detail.latest_contract" />
           <PolicyRewriteCoverageFormEditor
             :form="formBundle.form"
@@ -826,7 +882,12 @@ onActivated(() => {
               </TabPanel>
             </template>
           </RewriteHomeQuoteForm>
-          <div v-else-if="isForm && formBundle && formContract" class="space-y-4">
+          <div
+            v-else-if="
+              (isForm && formBundle && formContract) || (isCommercial && commercialContract)
+            "
+            class="space-y-4"
+          >
             <RewritePolicyInformationPanel
               v-if="formPolicyInformation"
               v-model="formPolicyInformation"
@@ -843,7 +904,21 @@ onActivated(() => {
               :show-save="false"
               :readonly="editorBusy"
             />
+            <template v-if="commercialContract && isCommercial">
+              <RewriteCommercialBrokerDeclaration
+                v-model="commercialContract.broker_declaration"
+                :broker="quote?.broker_information"
+                :readonly="editorBusy"
+              />
+              <RewriteCommercialCustomerInformation
+                v-model="commercialContract"
+                :named-insured-names="commercialInsuredNames"
+                :postal-address="account ?? undefined"
+                :readonly="editorBusy"
+              />
+            </template>
             <PolicyRewriteCoverageFormEditor
+              v-else-if="formBundle && formContract"
               v-model="formContract"
               :form="formBundle.form"
               :source-context="formBundle.source_context"
@@ -891,10 +966,29 @@ onActivated(() => {
           <p v-if="selected.notes" class="text-sm text-surface-700 whitespace-pre-wrap">
             {{ selected.notes }}
           </p>
-          <template v-if="isForm">
-            <template v-if="formSelectedContract && formBundle">
+          <template v-if="isForm || isCommercial">
+            <template v-if="commercialSelected || (formSelectedContract && formBundle)">
               <RewritePolicyInformationSnapshot :snapshot="selected.contract_snapshot" />
+              <template v-if="commercialSelected">
+                <RewriteCommercialBrokerDeclaration
+                  :model-value="commercialSelected.broker_declaration"
+                  :broker="quote?.broker_information"
+                  readonly
+                />
+                <RewriteCommercialCustomerInformation
+                  :model-value="commercialSelected"
+                  :named-insured-names="
+                    selected.contract_snapshot.named_insureds.map(
+                      (row) =>
+                        row.company_name ||
+                        [row.first_name, row.last_name].filter(Boolean).join(' '),
+                    )
+                  "
+                  readonly
+                />
+              </template>
               <PolicyRewriteCoverageFormEditor
+                v-else-if="formBundle && formSelectedContract"
                 :form="formBundle.form"
                 :model-value="formSelectedContract"
                 :source-context="formBundle.source_context"
@@ -953,8 +1047,7 @@ onActivated(() => {
               </section>
             </template>
             <Message v-else severity="error" :closable="false">
-              This saved Coverage Builder Rewrite change snapshot is invalid. No contract details
-              are shown.
+              This saved commercial change snapshot is invalid. No contract details are shown.
             </Message>
           </template>
           <template v-else-if="isHome">

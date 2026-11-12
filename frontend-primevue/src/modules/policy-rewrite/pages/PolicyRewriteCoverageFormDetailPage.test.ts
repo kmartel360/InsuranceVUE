@@ -12,6 +12,9 @@ import type {
 } from "@/services/policyRewriteApi";
 import PolicyRewriteCoverageFormDetailPage from "./PolicyRewriteCoverageFormDetailPage.vue";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
+import { defaultCommercialContract } from "@/services/policyRewriteApi";
+import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
+import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 
 const mocks = vi.hoisted(() => ({
   quote: vi.fn(),
@@ -20,13 +23,16 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   push: vi.fn(),
   setTitle: vi.fn(),
+  changes: vi.fn(),
 }));
 
-vi.mock("@/services/policyRewriteApi", () => ({
+vi.mock("@/services/policyRewriteApi", async (original) => ({
+  ...(await original<typeof import("@/services/policyRewriteApi")>()),
   policyRewriteApi: {
     getQuote: mocks.quote,
     getQuoteCoverageForm: mocks.formBundle,
     getRevisions: mocks.revisions,
+    listChanges: mocks.changes,
   },
 }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isAdmin: false }) }));
@@ -187,6 +193,11 @@ let wrapper: VueWrapper;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -219,6 +230,48 @@ beforeEach(() => {
 afterEach(() => {
   wrapper?.unmount();
   vi.unstubAllGlobals();
+});
+
+it("shows the latest coded commercial snapshot without using builder definitions or current customer data", async () => {
+  const contract = defaultCommercialContract();
+  contract.postal_address.address1 = "18 Frozen Street";
+  contract.broker_declaration.applicant_since = "2021-04";
+  mocks.quote.mockResolvedValue({
+    ...quote,
+    contract_type: "commercial",
+    contract_data: contract,
+    broker_information: {
+      branch_name: "Assigned Branch",
+      broker_name: "Assigned Broker",
+      broker_phone: null,
+    },
+  });
+  mocks.changes.mockResolvedValue({ latest_contract: { ...snapshot, contract_data: contract } });
+  wrapper = mount(PolicyRewriteCoverageFormDetailPage, {
+    props: { customerCode: "123456", quoteId: "19", commercial: true },
+    global: { plugins: [PrimeVue], stubs: { RewritePolicyDocumentsPanel: DocumentsStub } },
+  });
+  await flushPromises();
+  expect(mocks.formBundle).not.toHaveBeenCalled();
+  expect(mocks.revisions).not.toHaveBeenCalled();
+  expect(wrapper.findComponent(RewriteCommercialBrokerDeclaration).exists()).toBe(true);
+  expect(wrapper.findAllComponents(Tab).map((tab) => tab.props("value"))).toEqual([
+    "policy-information",
+    "customer-information",
+    "documents",
+  ]);
+  await wrapper
+    .findAllComponents(Tab)
+    .find((tab) => tab.props("value") === "customer-information")!
+    .trigger("click");
+  const customer = wrapper.findComponent(RewriteCommercialCustomerInformation);
+  expect(customer.exists()).toBe(true);
+  expect(customer.props()).toMatchObject({ readonly: true, namedInsuredNames: ["Jane Person"] });
+  expect(
+    customer
+      .findAll("input")
+      .some((input) => (input.element as HTMLInputElement).value === "18 Frozen Street"),
+  ).toBe(true);
 });
 
 it("shows issued policy information, coverage and existing documents in separate tabs", async () => {

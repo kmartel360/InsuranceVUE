@@ -10,6 +10,8 @@ import { defineComponent } from "vue";
 import type { AccountMember } from "@/services/accountsApi";
 import {
   defaultRewritePolicyInformation,
+  defaultCommercialContract,
+  type RewriteCommercialContract,
   type PolicyRewriteFormBundle,
   type PolicyRewriteFormContract,
   type PolicyRewriteQuote,
@@ -17,6 +19,9 @@ import {
 } from "@/services/policyRewriteApi";
 import PolicyRewriteCoverageFormQuotePage from "./PolicyRewriteCoverageFormQuotePage.vue";
 import RewritePolicyInformationPanel from "../components/RewritePolicyInformationPanel.vue";
+import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
+import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
+import Tab from "primevue/tab";
 
 const mocks = vi.hoisted(() => ({
   account: vi.fn(),
@@ -275,9 +280,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function open(quoteId?: string) {
+async function open(quoteId?: string, commercial = false) {
   wrapper = mount(PolicyRewriteCoverageFormQuotePage, {
-    props: { customerCode: "123456", ...(quoteId ? { quoteId } : {}) },
+    props: { customerCode: "123456", commercial, ...(quoteId ? { quoteId } : {}) },
     global: {
       plugins: [PrimeVue],
       directives: { tooltip: {} },
@@ -311,6 +316,93 @@ async function chooseLine(lineId = 2) {
 }
 
 describe("form-backed policy quote workspace", () => {
+  it("saves a coded commercial quote with named-insured customer names and no builder dependency", async () => {
+    const broker = {
+      branch_name: "Assigned Branch",
+      broker_name: "Assigned Broker",
+      broker_phone: "613-555-0101",
+    };
+    mocks.quoteOptions.mockResolvedValue({
+      start_date: "2026-11-12",
+      agreements: [agreement],
+      lines_of_business: [{ id: 2, name: "Commercial" }],
+      broker_information: broker,
+    });
+    await open(undefined, true);
+    await chooseLine();
+    expect(mocks.lineForm).not.toHaveBeenCalled();
+    expect(mocks.quoteOptions).toHaveBeenLastCalledWith("123456", expect.any(String), "commercial");
+    const panel = wrapper.findComponent(RewritePolicyInformationPanel);
+    const draft = propsOf<{ modelValue: RewritePolicyInformationDraft }>(panel).modelValue;
+    panel.vm.$emit("update:modelValue", {
+      ...draft,
+      insurance_company_id: 5,
+      policy_number: "COMM-CORE",
+      named_insured_ids: [9, 7],
+    });
+    await flushPromises();
+    select("rewrite-form-agreement").vm.$emit("update:modelValue", agreement.id);
+    const declaration = wrapper.findComponent(RewriteCommercialBrokerDeclaration);
+    expect(propsOf<{ broker: typeof broker }>(declaration).broker).toEqual(broker);
+    expect(declaration.find("#commercial-broker-name").attributes("readonly")).toBeDefined();
+    declaration.vm.$emit("update:modelValue", {
+      applicant_since: "2020-03",
+      new_business_to_office: false,
+    });
+    await flushPromises();
+    await wrapper
+      .findAllComponents(Tab)
+      .find((tab) => tab.props("value") === "customer-information")!
+      .trigger("click");
+    const customer = wrapper.findComponent(RewriteCommercialCustomerInformation);
+    expect(customer.text()).not.toContain("Broker Declaration");
+    expect(propsOf<{ namedInsuredNames: string[] }>(customer).namedInsuredNames).toEqual([
+      "Acme Ltd.",
+      "Jane Person",
+    ]);
+    const data = propsOf<{ modelValue: RewriteCommercialContract }>(customer).modelValue;
+    customer.vm.$emit("update:modelValue", {
+      ...data,
+      credit_consent: {
+        ...data.credit_consent,
+        received: true,
+        first_name: "Jane",
+        date_of_birth: "1980-03-02",
+      },
+    });
+    await flushPromises();
+    await button("Save quote").trigger("click");
+    await flushPromises();
+    expect(mocks.create).toHaveBeenCalledWith(
+      "123456",
+      expect.objectContaining({
+        contract_type: "commercial",
+        named_insured_ids: [9, 7],
+        contract_data: expect.objectContaining({
+          commercial_schema_version: 1,
+          broker_declaration: { applicant_since: "2020-03", new_business_to_office: false },
+          credit_consent: expect.objectContaining({ received: true, date_of_birth: "1980-03-02" }),
+        }),
+      }),
+    );
+    expect(mocks.lineForm).not.toHaveBeenCalled();
+  });
+
+  it("loads the separate commercial editor without resolving a builder form", async () => {
+    mocks.quote.mockResolvedValue({
+      ...renewalQuote,
+      renewal_of_id: null,
+      contract_type: "commercial",
+      contract_data: defaultCommercialContract(),
+    });
+    await open("19", true);
+    expect(mocks.lineForm).not.toHaveBeenCalled();
+    expect(wrapper.findComponent(RewriteCommercialBrokerDeclaration).exists()).toBe(true);
+    expect(wrapper.findAllComponents(Tab).map((tab) => tab.props("value"))).toEqual([
+      "policy-information",
+      "customer-information",
+    ]);
+  });
   it("uses the shared policy-information panel and submits insurer, agreement, address and named insured data", async () => {
     await open();
     await chooseLine();

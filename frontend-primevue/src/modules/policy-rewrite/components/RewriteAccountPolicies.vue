@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { rewritePolicyRoute } from "../services/navigation";
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
@@ -61,17 +62,7 @@ const target = ref<TransactionRow>();
 function open(policy: PolicyRewriteLineQuote, changes = false) {
   tabs.pendingNewTab = true;
   return router.push({
-    name: changes
-      ? policy.contract_type === "form"
-        ? "policy-rewrite-form-changes"
-        : policy.coverage_type === "home"
-          ? "policy-rewrite-home-changes"
-          : "policy-rewrite-auto-changes"
-      : policy.contract_type === "form"
-        ? "policy-rewrite-form-detail"
-        : policy.coverage_type === "home"
-          ? "policy-rewrite-home-detail"
-          : "policy-rewrite-auto-detail",
+    name: rewritePolicyRoute(policy, changes ? "changes" : "detail"),
     params: { customerCode: props.customerCode, quoteId: policy.id },
     ...(changes ? { query: { action: "new" } } : {}),
   });
@@ -363,11 +354,11 @@ watch(
               severity="secondary"
               :disabled="
                 data.recorded_status === 'cancelled' ||
-                (data.contract_type !== 'form' &&
+                (!['form', 'commercial'].includes(data.contract_type || '') &&
                   !['auto', 'home'].includes(data.coverage_type || ''))
               "
               :title="
-                data.contract_type === 'form' ||
+                ['form', 'commercial'].includes(data.contract_type || '') ||
                 ['auto', 'home'].includes(data.coverage_type || '')
                   ? undefined
                   : 'Policy changes are not available for this contract type'

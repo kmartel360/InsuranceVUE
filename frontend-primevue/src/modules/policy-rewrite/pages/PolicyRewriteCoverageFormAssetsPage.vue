@@ -4,16 +4,26 @@ import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Message from "primevue/message";
 import Skeleton from "primevue/skeleton";
-import { policyRewriteApi, type PolicyRewriteFormBundle, type PolicyRewriteFormContract, type PolicyRewriteQuote } from "@/services/policyRewriteApi";
+import {
+  policyRewriteApi,
+  type PolicyRewriteFormBundle,
+  type PolicyRewriteFormContract,
+  type PolicyRewriteQuote,
+} from "@/services/policyRewriteApi";
+import { isCommercialContract, type RewriteCommercialContract } from "@/services/policyRewriteApi";
+import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
+import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
 import { useAuthStore } from "@/stores/auth";
 import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverageFormEditor.vue";
 
-const props = defineProps<{ customerCode: string; quoteId: string }>();
+const props = defineProps<{ customerCode: string; quoteId: string; commercial?: boolean }>();
 const router = useRouter();
 const auth = useAuthStore();
 const quote = ref<PolicyRewriteQuote<Record<string, unknown>> | null>(null);
 const bundle = ref<PolicyRewriteFormBundle | null>(null);
 const contract = ref<PolicyRewriteFormContract | null>(null);
+const commercialContract = ref<RewriteCommercialContract | null>(null);
+const namedInsuredNames = ref<string[]>([]);
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
@@ -24,22 +34,40 @@ async function load() {
   error.value = "";
   conflict.value = false;
   try {
-    if (!auth.isAdmin) throw new Error("Administrator access is required to correct policy assets.");
+    if (!auth.isAdmin)
+      throw new Error("Administrator access is required to correct policy assets.");
     const id = Number(props.quoteId);
     if (!Number.isSafeInteger(id) || id < 1) throw new Error("This policy link is invalid.");
-    const [loadedQuote, formBundle] = await Promise.all([
-      policyRewriteApi.getQuote(props.customerCode, id),
-      policyRewriteApi.getQuoteCoverageForm(id),
-    ]);
-    if (loadedQuote.contract_type !== "form" || loadedQuote.status !== "issued") {
-      throw new Error("Only issued Coverage Builder Rewrite policies can be corrected here.");
-    }
-    if (!formBundle.contract_data || formBundle.quote_version == null) {
-      throw new Error("The current issued contract snapshot is unavailable.");
+    const loadedQuote = await policyRewriteApi.getQuote<Record<string, unknown>>(
+      props.customerCode,
+      id,
+    );
+    if (
+      loadedQuote.contract_type !== (props.commercial ? "commercial" : "form") ||
+      loadedQuote.status !== "issued"
+    ) {
+      throw new Error("Only issued policies supported by this editor can be corrected here.");
     }
     quote.value = loadedQuote;
-    bundle.value = formBundle;
-    contract.value = formBundle.contract_data;
+    if (props.commercial) {
+      const current = await policyRewriteApi.listChanges<RewriteCommercialContract>(
+        props.customerCode,
+        id,
+      );
+      if (!isCommercialContract(current.latest_contract.contract_data))
+        throw new Error("The current commercial contract is unavailable.");
+      commercialContract.value = current.latest_contract.contract_data;
+      namedInsuredNames.value = current.latest_contract.named_insureds.map(
+        (row) => row.company_name || [row.first_name, row.last_name].filter(Boolean).join(" "),
+      );
+    } else {
+      const formBundle = await policyRewriteApi.getQuoteCoverageForm(id);
+      if (!formBundle.contract_data || formBundle.quote_version == null) {
+        throw new Error("The current issued contract snapshot is unavailable.");
+      }
+      bundle.value = formBundle;
+      contract.value = formBundle.contract_data;
+    }
   } catch (cause) {
     const response = cause as { response?: { status?: number; data?: { message?: string } } };
     conflict.value = response.response?.status === 409;
@@ -51,17 +79,18 @@ async function load() {
   }
 }
 async function save() {
-  if (!quote.value || !contract.value) return;
+  const data = commercialContract.value ?? contract.value;
+  if (!quote.value || !data) return;
   saving.value = true;
   error.value = "";
   conflict.value = false;
   try {
     await policyRewriteApi.correctAssets(props.customerCode, quote.value.id, {
       version: quote.value.version,
-      contract_data: contract.value,
+      contract_data: data,
     });
     await router.replace({
-      name: "policy-rewrite-form-detail",
+      name: props.commercial ? "policy-rewrite-commercial-detail" : "policy-rewrite-form-detail",
       params: { customerCode: props.customerCode, quoteId: props.quoteId },
     });
   } catch (cause) {
@@ -76,7 +105,7 @@ async function save() {
 }
 function cancel() {
   void router.push({
-    name: "policy-rewrite-form-detail",
+    name: props.commercial ? "policy-rewrite-commercial-detail" : "policy-rewrite-form-detail",
     params: { customerCode: props.customerCode, quoteId: props.quoteId },
   });
 }
@@ -89,12 +118,12 @@ onMounted(() => void load());
       <Skeleton height="3rem" />
       <Skeleton height="18rem" />
     </div>
-    <div v-else-if="error && !bundle" class="space-y-3">
+    <div v-else-if="error && !bundle && !commercialContract" class="space-y-3">
       <Message severity="error" :closable="false">{{ error }}</Message>
       <Button label="Back to policy" severity="secondary" @click="cancel" />
       <Button label="Retry" icon="pi pi-refresh" severity="secondary" @click="load" />
     </div>
-    <template v-else-if="quote && bundle && contract">
+    <template v-else-if="quote && (commercialContract || (bundle && contract))">
       <header class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 class="text-2xl font-bold text-surface-900 m-0">Correct policy assets</h2>
@@ -127,7 +156,20 @@ onMounted(() => void load());
         />
       </Message>
 
+      <template v-if="commercialContract">
+        <RewriteCommercialBrokerDeclaration
+          v-model="commercialContract.broker_declaration"
+          :broker="quote.broker_information"
+          :readonly="saving || conflict"
+        />
+        <RewriteCommercialCustomerInformation
+          v-model="commercialContract"
+          :named-insured-names="namedInsuredNames"
+          :readonly="saving || conflict"
+        />
+      </template>
       <PolicyRewriteCoverageFormEditor
+        v-else-if="bundle && contract"
         v-model="contract"
         :form="bundle.form"
         :source-context="bundle.source_context"

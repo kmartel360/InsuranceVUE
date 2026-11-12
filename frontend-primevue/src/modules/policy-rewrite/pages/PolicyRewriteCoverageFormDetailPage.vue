@@ -16,26 +16,37 @@ import {
   type PolicyRewriteFormContract,
   type PolicyRewriteQuote,
   type PolicyRewriteRevisionDetail,
+  type RewriteCommercialContract,
+  type RewriteContractSnapshot,
+  isCommercialContract,
 } from "@/services/policyRewriteApi";
 import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverageFormEditor.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useTabStore } from "@/stores/tabs";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
+import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
+import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
 
-const props = defineProps<{ customerCode: string; quoteId: string }>();
+const props = defineProps<{ customerCode: string; quoteId: string; commercial?: boolean }>();
 const router = useRouter();
 const auth = useAuthStore();
 const tabs = useTabStore();
 const quote = ref<PolicyRewriteQuote<Record<string, unknown>> | null>(null);
 const bundle = ref<PolicyRewriteFormBundle | null>(null);
 const revisions = ref<PolicyRewriteRevisionDetail<PolicyRewriteFormContract> | null>(null);
+const commercialSnapshot = ref<RewriteContractSnapshot<RewriteCommercialContract> | null>(null);
+const commercialContract = computed(() => {
+  const value = commercialSnapshot.value?.contract_data;
+  return isCommercialContract(value) ? value : null;
+});
 const activeTab = ref("policy-information");
 const loading = ref(true);
 const error = ref("");
 const pageKey = window.location.pathname;
 const snapshot = computed(
   () =>
+    commercialSnapshot.value ??
     revisions.value?.revisions.find(
       (revision) =>
         revision.revision_type === "change_issue" && revision.change_status === "issued",
@@ -51,24 +62,39 @@ async function load() {
   try {
     const id = Number(props.quoteId);
     if (!Number.isSafeInteger(id) || id < 1) throw new Error("This policy link is invalid.");
-    const [loadedQuote, formBundle, loadedRevisions] = await Promise.all([
-      policyRewriteApi.getQuote(props.customerCode, id),
-      policyRewriteApi.getQuoteCoverageForm(id),
-      policyRewriteApi.getRevisions<PolicyRewriteFormContract>(props.customerCode, id),
-    ]);
-    if (loadedQuote.contract_type !== "form") {
-      throw new Error("This policy does not use a Coverage Builder Rewrite form.");
+    const loadedQuote = await policyRewriteApi.getQuote<Record<string, unknown>>(
+      props.customerCode,
+      id,
+    );
+    if (loadedQuote.contract_type !== (props.commercial ? "commercial" : "form")) {
+      throw new Error("This policy is not supported by this viewer.");
     }
     if (loadedQuote.status !== "issued") {
       await router.replace({
-        name: "policy-rewrite-form-quote-edit",
+        name: props.commercial
+          ? "policy-rewrite-commercial-quote-edit"
+          : "policy-rewrite-form-quote-edit",
         params: { customerCode: props.customerCode, quoteId: id },
       });
       return;
     }
     quote.value = loadedQuote;
-    bundle.value = formBundle;
-    revisions.value = loadedRevisions;
+    if (props.commercial) {
+      const current = await policyRewriteApi.listChanges<RewriteCommercialContract>(
+        props.customerCode,
+        id,
+      );
+      if (!isCommercialContract(current.latest_contract.contract_data))
+        throw new Error("The current commercial contract is unavailable.");
+      commercialSnapshot.value = current.latest_contract;
+    } else {
+      const [formBundle, loadedRevisions] = await Promise.all([
+        policyRewriteApi.getQuoteCoverageForm(id),
+        policyRewriteApi.getRevisions<PolicyRewriteFormContract>(props.customerCode, id),
+      ]);
+      bundle.value = formBundle;
+      revisions.value = loadedRevisions;
+    }
     tabs.setTitle(pageKey, `Commercial Policy · ${loadedQuote.policy_number ?? loadedQuote.id}`);
   } catch (cause) {
     const response = cause as { response?: { data?: { message?: string } } };
@@ -81,14 +107,14 @@ async function load() {
 }
 function openAssets() {
   void router.push({
-    name: "policy-rewrite-form-assets",
+    name: props.commercial ? "policy-rewrite-commercial-assets" : "policy-rewrite-form-assets",
     params: { customerCode: props.customerCode, quoteId: props.quoteId },
   });
 }
 function openChanges() {
   tabs.pendingNewTab = true;
   void router.push({
-    name: "policy-rewrite-form-changes",
+    name: props.commercial ? "policy-rewrite-commercial-changes" : "policy-rewrite-form-changes",
     params: { customerCode: props.customerCode, quoteId: props.quoteId },
   });
 }
@@ -118,7 +144,7 @@ onActivated(() => {
       <Button label="Back to account" severity="secondary" @click="back" />
       <Button label="Retry" icon="pi pi-refresh" severity="secondary" @click="load" />
     </div>
-    <template v-else-if="quote && bundle?.contract_data">
+    <template v-else-if="quote && (commercialContract || bundle?.contract_data)">
       <header class="flex flex-wrap items-start justify-between gap-3">
         <div class="flex items-start gap-3">
           <Button
@@ -160,7 +186,8 @@ onActivated(() => {
       <Tabs v-model:value="activeTab">
         <TabList class="overflow-x-auto">
           <Tab value="policy-information">Policy Information</Tab>
-          <Tab value="coverage">Coverage</Tab>
+          <Tab v-if="commercial" value="customer-information">Customer Information</Tab>
+          <Tab v-else value="coverage">Coverage</Tab>
           <Tab value="documents">Documents</Tab>
         </TabList>
         <TabPanels>
@@ -174,8 +201,31 @@ onActivated(() => {
               The issued policy information snapshot is missing. Current quote data is not
               substituted.
             </Message>
+            <RewriteCommercialBrokerDeclaration
+              v-if="commercialContract"
+              :model-value="commercialContract.broker_declaration"
+              :broker="quote.broker_information"
+              readonly
+              class="mt-4"
+            />
           </TabPanel>
-          <TabPanel value="coverage" class="pt-4">
+          <TabPanel
+            v-if="commercialContract && commercialSnapshot"
+            value="customer-information"
+            class="pt-4"
+          >
+            <RewriteCommercialCustomerInformation
+              :model-value="commercialContract"
+              :named-insured-names="
+                commercialSnapshot.named_insureds.map(
+                  (row) =>
+                    row.company_name || [row.first_name, row.last_name].filter(Boolean).join(' '),
+                )
+              "
+              readonly
+            />
+          </TabPanel>
+          <TabPanel v-if="bundle?.contract_data" value="coverage" class="pt-4">
             <PolicyRewriteCoverageFormEditor
               :form="bundle.form"
               :model-value="bundle.contract_data"

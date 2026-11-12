@@ -24,12 +24,17 @@ import {
   type PolicyRewriteQuoteOptions,
   type RewritePolicyInformationDraft,
   rewritePolicyInformationFromDraft,
+  defaultCommercialContract,
+  isCommercialContract,
+  type RewriteCommercialContract,
 } from "@/services/policyRewriteApi";
 import { useTabStore } from "@/stores/tabs";
 import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverageFormEditor.vue";
 import RewritePolicyInformationPanel from "../components/RewritePolicyInformationPanel.vue";
+import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
+import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
 
-const props = defineProps<{ customerCode: string; quoteId?: string }>();
+const props = defineProps<{ customerCode: string; quoteId?: string; commercial?: boolean }>();
 const route = useRoute();
 const router = useRouter();
 const tabs = useTabStore();
@@ -46,10 +51,23 @@ const returnTo =
 
 const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
-const quote = ref<PolicyRewriteQuote<PolicyRewriteFormContract> | null>(null);
+type QuoteContract = PolicyRewriteFormContract | RewriteCommercialContract;
+const quote = ref<PolicyRewriteQuote<QuoteContract> | null>(null);
 const options = ref<PolicyRewriteQuoteOptions | null>(null);
 const bundle = ref<PolicyRewriteFormBundle | null>(null);
 const contract = ref<PolicyRewriteFormContract | null>(null);
+const commercialContract = ref<RewriteCommercialContract>(defaultCommercialContract());
+const namedInsuredNames = computed(() =>
+  policyInformationDraft.value.named_insured_ids.map((id) => {
+    const member = members.value.find((row) => row.id === id);
+    return (
+      member?.company_name ||
+      [member?.first_name, member?.last_name].filter(Boolean).join(" ") ||
+      `Member ${id}`
+    );
+  }),
+);
+const broker = computed(() => quote.value?.broker_information ?? options.value?.broker_information);
 const lineOfBusinessId = ref<number | null>(null);
 const agreementId = ref<number | null>(null);
 const activeTab = ref("policy-information");
@@ -161,10 +179,10 @@ async function loadOptions(forDate: Date) {
   options.value = await policyRewriteApi.quoteOptions(
     props.customerCode,
     dateToIso(forDate),
-    "form",
+    props.commercial ? "commercial" : "form",
   );
 }
-async function loadRenewalAgreements(renewal: PolicyRewriteQuote<PolicyRewriteFormContract>) {
+async function loadRenewalAgreements(renewal: PolicyRewriteQuote<QuoteContract>) {
   if (!renewal.renewal_of_id) return;
   const renewalOptions = await policyRewriteApi.renewalOptions(
     props.customerCode,
@@ -232,11 +250,12 @@ async function applyLineChange(id: number | null) {
     contract.value = null;
     return;
   }
+  if (props.commercial) return;
   await loadLineForm(id);
 }
 function lineChanged(id: number | null) {
   if (id === lineOfBusinessId.value || quote.value) return;
-  if (!formHasAnswers(contract.value)) {
+  if (props.commercial || !formHasAnswers(contract.value)) {
     void applyLineChange(id);
     return;
   }
@@ -295,7 +314,7 @@ async function load() {
     if (quoteId === null) {
       if (!loadedAccount.policy_rewrite_available) {
         throw new Error(
-          "Starting a Coverage Builder Rewrite quote requires account enrollment and the global policy-rewrite switch.",
+          "Starting a policy-rewrite quote requires account enrollment and the global policy-rewrite switch.",
         );
       }
       const start = today();
@@ -309,25 +328,36 @@ async function load() {
         named_insured_ids: [],
       };
       quote.value = null;
+      commercialContract.value = defaultCommercialContract();
+      notes.value = "";
       lineOfBusinessId.value = null;
       agreementId.value = null;
       await loadOptions(start);
       bundle.value = null;
       contract.value = null;
     } else {
-      const [loadedQuote, formBundle] = await Promise.all([
-        policyRewriteApi.getQuote<PolicyRewriteFormContract>(props.customerCode, quoteId),
-        policyRewriteApi.getQuoteCoverageForm(quoteId),
-      ]);
-      if (loadedQuote.contract_type !== "form") {
-        throw new Error("This quote does not use a Coverage Builder Rewrite form.");
+      const loadedQuote = await policyRewriteApi.getQuote<QuoteContract>(
+        props.customerCode,
+        quoteId,
+      );
+      if (loadedQuote.contract_type !== (props.commercial ? "commercial" : "form")) {
+        throw new Error("This quote is not supported by this editor.");
       }
       if (loadedQuote.status !== "quote") {
-        throw new Error("Only unissued Coverage Builder Rewrite quotes can be edited.");
+        throw new Error("Only unissued quotes can be edited.");
       }
       quote.value = loadedQuote;
-      bundle.value = formBundle;
-      contract.value = formBundle.contract_data ?? loadedQuote.contract_data;
+      if (props.commercial) {
+        if (!isCommercialContract(loadedQuote.contract_data))
+          throw new Error("The commercial contract is invalid.");
+        commercialContract.value = loadedQuote.contract_data;
+      } else {
+        const formBundle = await policyRewriteApi.getQuoteCoverageForm(quoteId);
+        if (isCommercialContract(loadedQuote.contract_data))
+          throw new Error("The builder-form contract is invalid.");
+        bundle.value = formBundle;
+        contract.value = formBundle.contract_data ?? loadedQuote.contract_data;
+      }
       lineOfBusinessId.value = loadedQuote.line_of_business_id;
       agreementId.value = loadedQuote.commission_agreement_id;
       policyInformationDraft.value = {
@@ -359,11 +389,12 @@ async function load() {
 }
 function payload() {
   const selected = selectedAgreement.value;
+  const dataContract = props.commercial ? commercialContract.value : contract.value;
   if (
     !selected?.eligible ||
     selected.insurance_company_id !== policyInformationDraft.value.insurance_company_id ||
     !lineOfBusinessId.value ||
-    !contract.value
+    !dataContract
   ) {
     return null;
   }
@@ -375,7 +406,8 @@ function payload() {
     start_date: draft.start_date ?? "",
     expiry_date: draft.expiry_date ?? "",
     named_insured_ids: draft.named_insured_ids,
-    contract_data: contract.value,
+    contract_data: dataContract,
+    ...(props.commercial ? { contract_type: "commercial" as const } : {}),
     policy_information: rewritePolicyInformationFromDraft(draft),
     policy_number: draft.policy_number.trim() || null,
     premium: draft.premium,
@@ -387,7 +419,9 @@ async function save() {
   formError.value = "";
   const data = payload();
   if (!data) {
-    formError.value = "Choose a line, an eligible insurer agreement, and load its form.";
+    formError.value = props.commercial
+      ? "Choose a commercial line and an eligible insurer agreement."
+      : "Choose a line, an eligible insurer agreement, and load its form.";
     return;
   }
   if (policyInformationDraft.value.named_insured_ids.length === 0) {
@@ -456,7 +490,7 @@ onActivated(() => {
             {{ quote ? "Edit Commercial Quote" : "New Commercial Quote" }}
           </h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
-            Coverage Builder Rewrite · {{ account.name }}
+            {{ commercial ? "Commercial core" : "Coverage Builder Rewrite" }} · {{ account.name }}
           </p>
         </div>
       </header>
@@ -466,6 +500,7 @@ onActivated(() => {
       <Tabs v-model:value="activeTab">
         <TabList class="overflow-x-auto">
           <Tab value="policy-information">Policy Information</Tab>
+          <Tab v-if="commercial" value="customer-information">Customer Information</Tab>
           <Tab v-if="bundle && contract" value="coverage">Coverage</Tab>
         </TabList>
         <TabPanels>
@@ -537,6 +572,12 @@ onActivated(() => {
                   </small>
                 </div>
               </template>
+              <RewriteCommercialBrokerDeclaration
+                v-if="commercial"
+                v-model="commercialContract.broker_declaration"
+                :broker="broker"
+                :readonly="saving"
+              />
             </RewritePolicyInformationPanel>
             <div class="mt-4 flex max-w-3xl flex-col gap-1">
               <label
@@ -547,13 +588,21 @@ onActivated(() => {
               <Textarea id="rewrite-form-notes" v-model="notes" rows="3" class="w-full" />
             </div>
             <Message
-              v-if="lineOfBusinessId && !bundle && !formError"
+              v-if="!commercial && lineOfBusinessId && !bundle && !formError"
               severity="info"
               :closable="false"
               class="mt-4"
             >
               Loading the published form…
             </Message>
+          </TabPanel>
+          <TabPanel v-if="commercial" value="customer-information" class="pt-4">
+            <RewriteCommercialCustomerInformation
+              v-model="commercialContract"
+              :named-insured-names="namedInsuredNames"
+              :postal-address="account"
+              :readonly="saving"
+            />
           </TabPanel>
           <TabPanel v-if="bundle && contract" value="coverage" class="pt-4">
             <PolicyRewriteCoverageFormEditor
@@ -571,7 +620,7 @@ onActivated(() => {
           label="Save quote"
           icon="pi pi-check"
           :loading="saving"
-          :disabled="!bundle || !contract || !selectedAgreement?.eligible"
+          :disabled="(!commercial && (!bundle || !contract)) || !selectedAgreement?.eligible"
           @click="save"
         />
       </div>

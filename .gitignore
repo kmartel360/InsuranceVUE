@@ -99,6 +99,7 @@ tests/*
 !tests/test_policy_rewrite_template_lines.py
 !tests/test_policy_rewrite_form_lines.py
 !tests/test_policy_rewrite_form_lifecycle.py
+!tests/test_policy_rewrite_commercial.py
 !tests/conftest.py
 !tests/factories.py
 !tests/auth_support.py

@@ -15,6 +15,7 @@ import DataTable from "primevue/datatable";
 import { defineComponent, type PropType } from "vue";
 import {
   defaultRewritePolicyInformation,
+  defaultCommercialContract,
   type PolicyRewriteChangeLetters,
   type PolicyRewriteQuote,
   type PolicyRewriteChange,
@@ -30,6 +31,8 @@ import Page from "./PolicyRewriteChangesPage.vue";
 import routes from "../router";
 import { historyEffectiveDate } from "../services/transactionHistory";
 import { snapshotChanges } from "../services/snapshotChanges";
+import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
+import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 
 const FormStub = defineComponent({
   name: "PolicyRewriteAutoQuoteForm",
@@ -586,6 +589,7 @@ it("routes form-backed commercial policies to location-aware change editing", as
     mailing_province: "ON",
     mailing_postal_code: "K1A 0A1",
   });
+
   await flushPromises();
 
   mocks.update.mockResolvedValue({ version: 6, change: draft });
@@ -607,6 +611,69 @@ it("routes form-backed commercial policies to location-aware change editing", as
       mailing_postal_code: "K1A 0A1",
     },
   });
+});
+it("edits coded commercial declarations and customer answers through the shared change lifecycle", async () => {
+  const contract = defaultCommercialContract();
+  const commercialSnapshot = { ...snapshot(), contract_data: contract };
+  const draft = { ...change(), contract_snapshot: commercialSnapshot };
+  mocks.quote.mockResolvedValue({
+    ...quote(),
+    coverage_type: null,
+    contract_type: "commercial",
+    contract_data: contract,
+  });
+  mocks.list.mockResolvedValue({
+    ...detail(),
+    latest_contract: commercialSnapshot,
+    opening_contract: commercialSnapshot,
+    applicable_contract: commercialSnapshot,
+    changes: [draft],
+  });
+  mocks.update.mockResolvedValue({ version: 6, change: draft });
+  wrapper = mount(Page, {
+    props: { customerCode: "123456", quoteId: "9" },
+    global: {
+      plugins: [PrimeVue],
+      stubs: {
+        PolicyRewriteAutoQuoteForm: FormStub,
+        RewriteHomeQuoteForm: HomeFormStub,
+        PolicyRewriteCoverageFormEditor: CoverageFormStub,
+        teleport: true,
+      },
+    },
+  });
+  await flushPromises();
+  expect(mocks.formBundle).not.toHaveBeenCalled();
+  await button("Edit draft").trigger("click");
+  await flushPromises();
+  wrapper.findComponent(RewriteCommercialBrokerDeclaration).vm.$emit("update:modelValue", {
+    applicant_since: "2019-08",
+    new_business_to_office: false,
+  });
+  await flushPromises();
+  const customer = wrapper.findComponent(RewriteCommercialCustomerInformation);
+  customer.vm.$emit("update:modelValue", {
+    ...contract,
+    broker_declaration: { applicant_since: "2019-08", new_business_to_office: false },
+    credit_consent: { ...contract.credit_consent, phone: "613-555-0101" },
+  });
+  await flushPromises();
+  await button("Save draft").trigger("click");
+  await flushPromises();
+  expect(mocks.update).toHaveBeenCalledWith(
+    "123456",
+    9,
+    10,
+    expect.objectContaining({
+      contract_data: expect.objectContaining({
+        commercial_schema_version: 1,
+        broker_declaration: { applicant_since: "2019-08", new_business_to_office: false },
+        credit_consent: expect.objectContaining({ phone: "613-555-0101" }),
+      }),
+    }),
+  );
+  expect(wrapper.findComponent(FormStub).exists()).toBe(false);
+  expect(wrapper.findComponent(CoverageFormStub).exists()).toBe(false);
 });
 it("opens the requested saved draft directly in the editor without creating another draft", async () => {
   await open([change()], false, "10");

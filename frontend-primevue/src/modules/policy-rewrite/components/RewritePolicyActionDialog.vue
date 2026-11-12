@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { rewritePolicyRoute } from "../services/navigation";
 import { computed, ref, watch, onBeforeUnmount } from "vue";
 import { useRouter } from "vue-router";
 import Dialog from "primevue/dialog";
@@ -241,10 +242,7 @@ async function prepareDraft() {
     );
     emit("saved");
     await router.push({
-      name:
-        props.policy.coverage_type === "home"
-          ? "policy-rewrite-home-quote-edit"
-          : "policy-rewrite-auto-quote-edit",
+      name: rewritePolicyRoute(props.policy, "quote-edit"),
       params: { customerCode: props.customerCode, quoteId: result.renewal.id },
     });
     emit("close");

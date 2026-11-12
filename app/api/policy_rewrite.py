@@ -199,6 +199,11 @@ def _serialize_quote(quote, transaction=None, transactions=None):
         "named_insureds": quote.named_insureds,
         "contract_data": quote.contract_data,
         "policy_information": quote.policy_information,
+        **({
+            "broker_information": rewrite_lines.commercial.broker_information(
+                quote.branch_id, quote.writing_user_id,
+            ),
+        } if "commercial_schema_version" in quote.contract_data else {}),
         "commission_basis": quote.commission_basis,
         "notes": quote.notes,
         "issued_at": quote.issued_at.isoformat() if quote.issued_at else None,
@@ -269,6 +274,7 @@ def _prepare_quote_data(account, data, user_id, *, renewal=None):
         line,
         named_insureds,
         submitted_contract,
+        adapter_key=data.get("contract_type"),
     )
     rewrite_lines.validate_term(line, contract_data, data["start_date"], data["expiry_date"])
     result = {
@@ -366,6 +372,12 @@ def get_policy_rewrite_quote_options(customer_code):
             models.CoverageTemplate.is_active.is_(True),
             models.LineOfBusiness.coverage_builder_rewrite_form_id.is_(None),
         )
+    elif coverage_type == "commercial":
+        lines_query = lines_query.filter(
+            models.LineOfBusiness.business_segment == "commercial",
+            models.LineOfBusiness.coverage_type.is_(None)
+            | models.LineOfBusiness.coverage_type.notin_(("auto", "home")),
+        )
     else:
         lines_query = lines_query.filter_by(
             coverage_type=coverage_type,
@@ -437,6 +449,11 @@ def get_policy_rewrite_quote_options(customer_code):
             "lines_of_business": [
                 {"id": line.id, "name": line.name} for line in lines
             ],
+            **({
+                "broker_information": rewrite_lines.commercial.broker_information(
+                    account.branch_id, account.writing_user_id,
+                ),
+            } if coverage_type == "commercial" else {}),
         },
     })
 
@@ -859,6 +876,14 @@ def update_policy_rewrite_auto_quote(customer_code, quote_id):
         if quote.status != "quote":
             db.session.rollback()
             return _error("An issued policy quote cannot be edited.", 409)
+        line = db.session.get(models.LineOfBusiness, quote.line_of_business_id)
+        stored_type = rewrite_lines.contract_type(line, quote.contract_data)
+        if stored_type == "commercial":
+            data["contract_type"] = "commercial"
+        elif data.get("contract_type") == "commercial":
+            raise PolicyRewriteQuoteError(
+                "Existing quotes cannot be converted to the coded commercial contract.", 409,
+            )
         if quote.renewal_of_id:
             from app.services.policy.rewrite_renewal_service import validate_draft
             validate_draft(quote, account, data)

@@ -1279,6 +1279,27 @@ the older coverage-template adapter.
 Additional lines remain deferred until each has an explicit adapter, contract
 editor, review/issue validation and end-to-end lifecycle coverage.
 
+### Coded commercial core
+
+- **Ownership:** the rewrite-only `commercial` adapter and coded customer and
+  broker-declaration components start a separate commercial quote path. The
+  account's New Commercial Quote action uses it; saved form-backed quotes keep
+  their pinned forms, original routes and answer contracts.
+- **Shared impact:** quote schema/adapter dispatch accepts an explicit commercial
+  contract on creation, even when the commercial line keeps its existing form or
+  template assignment. Auto/Home remain on their own adapters. Account/member,
+  commission agreements, policy-information scaffolds, lifecycle commands and
+  transaction handling remain shared. Assigned broker name/phone are read from
+  shared user profiles, never copied from the acting operator.
+- **Persistence:** only existing rewrite contract JSON and lifecycle revisions
+  are written. No migration, automatic policy conversion, legacy policy writes,
+  or changes to the source builder component occur.
+- **Evidence:** commercial lifecycle tests cover review/issue, changes, renewal
+  copying, admin-only corrections, wrong-line rejection and same-line coexistence
+  with builder-form quotes. Focused frontend tests cover named-insured customer
+  names, declaration/consent persistence, read-only guards and builder-independent
+  commercial quote/detail/change rendering.
+
 ### One-way legacy policy import
 
 - **Change:** the `policy-rewrite import-legacy` CLI imports issued legacy policy

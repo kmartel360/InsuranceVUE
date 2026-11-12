@@ -2,6 +2,45 @@ import type { RouteRecordRaw } from "vue-router";
 
 const routes: RouteRecordRaw[] = [
   {
+    path: "accounts/:customerCode/policy-rewrite/commercial-quotes/new",
+    name: "policy-rewrite-commercial-quote-new",
+    component: () => import("./pages/PolicyRewriteCoverageFormQuotePage.vue"),
+    props: (route) => ({ ...route.params, commercial: true }),
+    meta: { title: "New Commercial Quote", icon: "pi-building" },
+  },
+  {
+    path: "accounts/:customerCode/policy-rewrite/commercial-quotes/:quoteId/edit",
+    name: "policy-rewrite-commercial-quote-edit",
+    component: () => import("./pages/PolicyRewriteCoverageFormQuotePage.vue"),
+    props: (route) => ({ ...route.params, commercial: true }),
+    meta: { title: "Edit Commercial Quote", icon: "pi-building" },
+  },
+  {
+    path: "accounts/:customerCode/policy-rewrite/commercial-quotes/:quoteId",
+    name: "policy-rewrite-commercial-detail",
+    component: () => import("./pages/PolicyRewriteCoverageFormDetailPage.vue"),
+    props: (route) => ({ ...route.params, commercial: true }),
+    meta: { title: "Commercial Policy", icon: "pi-building" },
+  },
+  {
+    path: "accounts/:customerCode/policy-rewrite/commercial-quotes/:quoteId/changes",
+    name: "policy-rewrite-commercial-changes",
+    component: () => import("./pages/PolicyRewriteChangesPage.vue"),
+    props: (route) => ({
+      ...route.params,
+      newChange: route.query.action === "new",
+      changeId: route.query.change ?? undefined,
+    }),
+    meta: { title: "Commercial Policy Changes", icon: "pi-file-edit" },
+  },
+  {
+    path: "accounts/:customerCode/policy-rewrite/commercial-quotes/:quoteId/assets",
+    name: "policy-rewrite-commercial-assets",
+    component: () => import("./pages/PolicyRewriteCoverageFormAssetsPage.vue"),
+    props: (route) => ({ ...route.params, commercial: true }),
+    meta: { title: "Correct Commercial Information", icon: "pi-pencil", requiresAdmin: true },
+  },
+  {
     path: "accounts/:customerCode/policy-rewrite/form-quotes/new",
     name: "policy-rewrite-form-quote-new",
     component: () => import("./pages/PolicyRewriteCoverageFormQuotePage.vue"),

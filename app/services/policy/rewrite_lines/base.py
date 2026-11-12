@@ -80,6 +80,14 @@ def _line_key(line):
     # An admin-assigned coverage template takes precedence over the coverage_type label.
     if getattr(line, "coverage_template_id", None) and TEMPLATE_KEY in _ADAPTERS:
         return TEMPLATE_KEY
+    if (
+        getattr(line, "business_segment", None) == "commercial"
+        and line.coverage_type not in ("auto", "home")
+        and "commercial" in _ADAPTERS
+    ):
+        return "commercial"
+    if line.coverage_type == "commercial":
+        return None
     return line.coverage_type
 
 
@@ -114,9 +122,15 @@ def adapter_for(line, *, require_active=True, contract=None) -> LineAdapter:
     return adapter
 
 
-def prepare_contract(account, line, named_insureds, contract_data, *, for_review=False, validated=False):
+def prepare_contract(account, line, named_insureds, contract_data, *, for_review=False, validated=False,
+                     adapter_key=None):
     """Validate and snapshot one line's contract; the lifecycle fields stay shared."""
-    adapter = adapter_for(line, contract=contract_data if validated else None)
+    adapter = (
+        adapter_by_key(adapter_key) if adapter_key
+        else adapter_for(line, contract=contract_data if validated else None)
+    )
+    if line is None or not line.is_active:
+        raise PolicyRewriteQuoteError("Select an active line of business.")
     contract = contract_data if validated else adapter.load_contract(contract_data)
     if not validated and adapter.bind_line is not None:
         contract = adapter.bind_line(line, contract)

@@ -290,6 +290,7 @@ class PolicyRewriteQuoteInputSchema(Schema):
         required=True, validate=validate.Length(min=1, max=50),
     )
     contract_data = fields.Dict(keys=fields.String(), values=fields.Raw(), required=True)
+    contract_type = fields.String(validate=validate.OneOf(["commercial"]))
     policy_information = fields.Nested(RewritePolicyInformationInputSchema)
     policy_number = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
     premium = fields.Decimal(
