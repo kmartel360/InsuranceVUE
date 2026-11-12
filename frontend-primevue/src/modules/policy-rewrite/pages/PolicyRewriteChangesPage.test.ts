@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
+import ConfirmationService from "primevue/confirmationservice";
 import Button from "primevue/button";
 import Checkbox from "primevue/checkbox";
 import Message from "primevue/message";
@@ -16,6 +17,7 @@ import { defineComponent, type PropType } from "vue";
 import {
   defaultRewritePolicyInformation,
   defaultCommercialContract,
+  defaultCommercialLocation,
   type RewriteCommercialContract,
   type PolicyRewriteChangeLetters,
   type PolicyRewriteQuote,
@@ -35,6 +37,7 @@ import { snapshotChanges } from "../services/snapshotChanges";
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
 import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
+import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 
 const FormStub = defineComponent({
@@ -636,7 +639,7 @@ it("edits coded commercial declarations and customer answers through the shared 
   wrapper = mount(Page, {
     props: { customerCode: "123456", quoteId: "9" },
     global: {
-      plugins: [PrimeVue],
+      plugins: [PrimeVue, ConfirmationService],
       stubs: {
         PolicyRewriteAutoQuoteForm: FormStub,
         RewriteHomeQuoteForm: HomeFormStub,
@@ -678,6 +681,15 @@ it("edits coded commercial declarations and customer answers through the shared 
     liability: { ...liabilityData.liability!, commercial_liability_type: ["occurrence"] },
   });
   await flushPromises();
+  const location = defaultCommercialLocation();
+  location.information.occupied_as = "Workshop";
+  location.coverages.coverages.building = { included: true, limit: 500000 };
+  const locationEditor = wrapper.findComponent(RewriteCommercialLocations);
+  locationEditor.vm.$emit("update:modelValue", {
+    ...propsOf<{ modelValue: RewriteCommercialContract }>(locationEditor).modelValue,
+    locations: [location],
+  });
+  await flushPromises();
   await button("Save draft").trigger("click");
   await flushPromises();
   expect(mocks.update).toHaveBeenCalledWith(
@@ -694,6 +706,7 @@ it("edits coded commercial declarations and customer answers through the shared 
           crime: {},
         },
         liability: expect.objectContaining({ commercial_liability_type: ["occurrence"] }),
+        locations: [location],
       }),
     }),
   );

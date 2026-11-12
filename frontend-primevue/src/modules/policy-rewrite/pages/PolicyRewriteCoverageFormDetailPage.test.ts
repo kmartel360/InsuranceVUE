@@ -16,7 +16,9 @@ import { defaultCommercialContract } from "@/services/policyRewriteApi";
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
 import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
-import RewriteCommercialLocationCoveragePreview from "../components/RewriteCommercialLocationCoveragePreview.vue";
+import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
+import { defaultCommercialLocation } from "@/services/policyRewriteApi";
+import ConfirmationService from "primevue/confirmationservice";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 
 const mocks = vi.hoisted(() => ({
@@ -244,6 +246,11 @@ it("shows the latest coded commercial snapshot without using builder definitions
     crime: { form_a: { included: true } },
   };
   contract.liability!.coverages.general_aggregate = { limit: 5000000 };
+  const location = defaultCommercialLocation();
+  location.address.address1 = "21 Frozen Location Street";
+  location.information.occupied_as = "Workshop";
+  location.coverages.coverages.building = { included: true, limit: 500000 };
+  contract.locations = [location];
   mocks.quote.mockResolvedValue({
     ...quote,
     contract_type: "commercial",
@@ -257,7 +264,10 @@ it("shows the latest coded commercial snapshot without using builder definitions
   mocks.changes.mockResolvedValue({ latest_contract: { ...snapshot, contract_data: contract } });
   wrapper = mount(PolicyRewriteCoverageFormDetailPage, {
     props: { customerCode: "123456", quoteId: "19", commercial: true },
-    global: { plugins: [PrimeVue], stubs: { RewritePolicyDocumentsPanel: DocumentsStub } },
+    global: {
+      plugins: [PrimeVue, ConfirmationService],
+      stubs: { RewritePolicyDocumentsPanel: DocumentsStub },
+    },
   });
   await flushPromises();
   expect(mocks.formBundle).not.toHaveBeenCalled();
@@ -266,6 +276,7 @@ it("shows the latest coded commercial snapshot without using builder definitions
   expect(wrapper.findAllComponents(Tab).map((tab) => tab.props("value"))).toEqual([
     "policy-information",
     "customer-information",
+    "location-information",
     "location-coverage",
     "non-location-coverages",
     "liability",
@@ -300,9 +311,12 @@ it("shows the latest coded commercial snapshot without using builder definitions
     .findAllComponents(Tab)
     .find((tab) => tab.props("value") === "location-coverage")!
     .trigger("click");
-  expect(wrapper.findComponent(RewriteCommercialLocationCoveragePreview).text()).toContain(
-    "Layout preview only",
-  );
+  expect(wrapper.text()).toContain("21 Frozen Location Street");
+  expect(
+    wrapper
+      .findAllComponents(RewriteCommercialLocations)
+      .every((location) => (location.props() as { readonly: boolean }).readonly),
+  ).toBe(true);
 });
 
 it("shows issued policy information, coverage and existing documents in separate tabs", async () => {

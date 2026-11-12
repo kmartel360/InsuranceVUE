@@ -15,6 +15,7 @@ import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialB
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
 import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
+import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
 import { useAuthStore } from "@/stores/auth";
 import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverageFormEditor.vue";
 
@@ -169,6 +170,7 @@ onMounted(() => void load());
           :named-insured-names="namedInsuredNames"
           :readonly="saving || conflict"
         />
+        <RewriteCommercialLocations v-model="commercialContract" :readonly="saving || conflict" />
         <RewriteCommercialNonLocationCoverages
           v-model="commercialContract"
           :readonly="saving || conflict"

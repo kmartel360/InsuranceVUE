@@ -96,6 +96,154 @@ export function defaultCommercialLocationCoverages(): RewriteCommercialLocationC
   return { coverages: {}, laptop_count: null, laptop_value: null };
 }
 
+export interface RewriteCommercialLocationInformation {
+  broker_visited: boolean | null;
+  visit_areas: Array<"inside" | "outside">;
+  visit_date: string | null;
+  broker_assessment: string | null;
+  operational_on_effective_date: boolean | null;
+  not_operational_explanation: string | null;
+  exterior_walls: string | null;
+  floors: string | null;
+  basement: string | null;
+  roof_construction: string | null;
+  roof_covering: string | null;
+  roof_update_year: string | null;
+  roof_update_details: string | null;
+  electrical_system: string | null;
+  electrical_update_year: string | null;
+  electrical_update_details: string | null;
+  plumbing: string | null;
+  plumbing_update_year: string | null;
+  plumbing_update_details: string | null;
+  primary_heating: string | null;
+  heating_fuel: string | null;
+  heating_update_year: string | null;
+  heating_update_details: string | null;
+  other_protection: string | null;
+  hydrant_distance: string | null;
+  fire_hall_distance: string | null;
+  portable_extinguishers: boolean | null;
+  extinguishing_agent: string | null;
+  sprinkler_system: boolean | null;
+  sprinkler_design: string | null;
+  fire_alarm_type: string | null;
+  standpipe_hose: boolean | null;
+  burglar_alarm_type: string | null;
+  safe_type: string | null;
+  safe_class_rating: string | null;
+  insured_square_feet: string | null;
+  occupied_as: string | null;
+  others_square_feet: string | null;
+  other_occupants: string | null;
+  building_vacant: boolean | null;
+  vacant_square_feet: string | null;
+  vacancy_reason: string | null;
+  vacancy_duration: string | null;
+  left_distance: string | null;
+  left_occupancy: string | null;
+  right_distance: string | null;
+  right_occupancy: string | null;
+  behind_distance: string | null;
+  behind_occupancy: string | null;
+  front_description: string | null;
+  front_distance: string | null;
+  front_occupancy: string | null;
+  renovations_planned: boolean | null;
+  renovation_start_date: string | null;
+  renovation_completion_date: string | null;
+  renovation_description: string | null;
+  structural_work: boolean | null;
+  structural_work_details: string | null;
+  renovation_value: string | null;
+  occupied_during_renovations: boolean | null;
+  renovation_occupancy_explanation: string | null;
+  renovation_performer: string | null;
+  insured_renovation_experience: string | null;
+  contractor_cgl: boolean | null;
+}
+
+export interface RewriteCommercialLocation {
+  location_id: string;
+  address: RewriteCommercialAddress;
+  information: RewriteCommercialLocationInformation;
+  coverages: RewriteCommercialLocationCoverages;
+}
+
+export function defaultCommercialLocation(): RewriteCommercialLocation {
+  return {
+    location_id: crypto.randomUUID(),
+    address: { address1: null, address2: null, city: null, province: "ON", postal_code: null },
+    information: {
+      broker_visited: null,
+      visit_areas: [],
+      visit_date: null,
+      broker_assessment: null,
+      operational_on_effective_date: null,
+      not_operational_explanation: null,
+      exterior_walls: null,
+      floors: null,
+      basement: null,
+      roof_construction: null,
+      roof_covering: null,
+      roof_update_year: null,
+      roof_update_details: null,
+      electrical_system: null,
+      electrical_update_year: null,
+      electrical_update_details: null,
+      plumbing: null,
+      plumbing_update_year: null,
+      plumbing_update_details: null,
+      primary_heating: null,
+      heating_fuel: null,
+      heating_update_year: null,
+      heating_update_details: null,
+      other_protection: null,
+      hydrant_distance: null,
+      fire_hall_distance: null,
+      portable_extinguishers: null,
+      extinguishing_agent: null,
+      sprinkler_system: null,
+      sprinkler_design: null,
+      fire_alarm_type: null,
+      standpipe_hose: null,
+      burglar_alarm_type: null,
+      safe_type: null,
+      safe_class_rating: null,
+      insured_square_feet: null,
+      occupied_as: null,
+      others_square_feet: null,
+      other_occupants: null,
+      building_vacant: null,
+      vacant_square_feet: null,
+      vacancy_reason: null,
+      vacancy_duration: null,
+      left_distance: null,
+      left_occupancy: null,
+      right_distance: null,
+      right_occupancy: null,
+      behind_distance: null,
+      behind_occupancy: null,
+      front_description: null,
+      front_distance: null,
+      front_occupancy: null,
+      renovations_planned: null,
+      renovation_start_date: null,
+      renovation_completion_date: null,
+      renovation_description: null,
+      structural_work: null,
+      structural_work_details: null,
+      renovation_value: null,
+      occupied_during_renovations: null,
+      renovation_occupancy_explanation: null,
+      renovation_performer: null,
+      insured_renovation_experience: null,
+      contractor_cgl: null,
+    },
+    coverages: defaultCommercialLocationCoverages(),
+  };
+}
+
 export interface RewriteCommercialAmountCoverage {
   included?: boolean;
   deductible?: number | null;
@@ -294,6 +442,7 @@ export interface RewriteCommercialContract {
   customer_information?: RewriteCommercialCustomerInformation;
   non_location_coverages?: RewriteCommercialNonLocationCoverages;
   liability?: RewriteCommercialLiability;
+  locations?: RewriteCommercialLocation[];
 }
 
 export function defaultCommercialContract(): RewriteCommercialContract {
@@ -320,6 +469,7 @@ export function defaultCommercialContract(): RewriteCommercialContract {
     customer_information: defaultCommercialCustomerInformation(),
     non_location_coverages: defaultCommercialNonLocationCoverages(),
     liability: defaultCommercialLiability(),
+    locations: [],
   };
 }
 

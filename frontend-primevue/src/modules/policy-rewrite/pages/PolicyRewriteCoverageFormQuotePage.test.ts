@@ -11,6 +11,7 @@ import type { AccountMember } from "@/services/accountsApi";
 import {
   defaultRewritePolicyInformation,
   defaultCommercialContract,
+  defaultCommercialLocation,
   type RewriteCommercialContract,
   type PolicyRewriteFormBundle,
   type PolicyRewriteFormContract,
@@ -22,6 +23,7 @@ import RewritePolicyInformationPanel from "../components/RewritePolicyInformatio
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
 import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
+import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 import Tab from "primevue/tab";
 
@@ -375,6 +377,34 @@ describe("form-backed policy quote workspace", () => {
     await flushPromises();
     await wrapper
       .findAllComponents(Tab)
+      .find((tab) => tab.props("value") === "location-information")!
+      .trigger("click");
+    const location = defaultCommercialLocation();
+    location.address.address1 = "18 Location Road";
+    location.information.occupied_as = "Workshop";
+    location.coverages.coverages.building = { included: true, limit: 500000 };
+    const locationInformation = wrapper
+      .findAllComponents(RewriteCommercialLocations)
+      .find((component) => propsOf<{ mode: string }>(component).mode === "information")!;
+    locationInformation.vm.$emit("update:modelValue", {
+      ...propsOf<{ modelValue: RewriteCommercialContract }>(locationInformation).modelValue,
+      locations: [location],
+    });
+    locationInformation.vm.$emit("update:selection", location.location_id);
+    await flushPromises();
+    await wrapper
+      .findAllComponents(Tab)
+      .find((tab) => tab.props("value") === "location-coverage")!
+      .trigger("click");
+    const locationCoverage = wrapper
+      .findAllComponents(RewriteCommercialLocations)
+      .find((component) => propsOf<{ mode: string }>(component).mode === "coverage")!;
+    expect(propsOf<{ selection: string }>(locationCoverage).selection).toBe(location.location_id);
+    expect(
+      propsOf<{ modelValue: RewriteCommercialContract }>(locationCoverage).modelValue.locations,
+    ).toEqual([location]);
+    await wrapper
+      .findAllComponents(Tab)
       .find((tab) => tab.props("value") === "non-location-coverages")!
       .trigger("click");
     const coverages = wrapper.findComponent(RewriteCommercialNonLocationCoverages);
@@ -418,6 +448,7 @@ describe("form-backed policy quote workspace", () => {
           liability: expect.objectContaining({
             coverages: { general_aggregate: { limit: 5000000 } },
           }),
+          locations: [location],
         }),
       }),
     );
@@ -437,6 +468,7 @@ describe("form-backed policy quote workspace", () => {
     expect(wrapper.findAllComponents(Tab).map((tab) => tab.props("value"))).toEqual([
       "policy-information",
       "customer-information",
+      "location-information",
       "location-coverage",
       "non-location-coverages",
       "liability",

@@ -215,6 +215,129 @@ class CommercialLiabilitySchema(CommercialCustomerInputSchema):
             raise ValidationError({"commercial_liability_type": ["Selections must be unique."]})
 
 
+def _location_text(choices=None):
+    validators = [validate.Length(max=5000)]
+    if choices is not None:
+        validators.append(validate.OneOf(choices))
+    return fields.String(allow_none=True, load_default=None, validate=validators)
+
+
+class CommercialLocationInformationSchema(CommercialCustomerInputSchema):
+    broker_visited = fields.Boolean(allow_none=True, load_default=None)
+    visit_areas = fields.List(
+        fields.String(validate=validate.OneOf(("inside", "outside"))),
+        load_default=list, validate=validate.Length(max=2),
+    )
+    visit_date = fields.Date(allow_none=True, load_default=None)
+    broker_assessment = _location_text(("excellent", "very_good", "good", "average", "fair"))
+    operational_on_effective_date = fields.Boolean(allow_none=True, load_default=None)
+    not_operational_explanation = _location_text()
+    exterior_walls = _location_text()
+    floors = _location_text()
+    basement = _location_text()
+    roof_construction = _location_text()
+    roof_covering = _location_text()
+    roof_update_year = _location_text()
+    roof_update_details = _location_text()
+    electrical_system = _location_text()
+    electrical_update_year = _location_text()
+    electrical_update_details = _location_text(("complete", "partial"))
+    plumbing = _location_text()
+    plumbing_update_year = _location_text()
+    plumbing_update_details = _location_text(("complete", "partial"))
+    primary_heating = _location_text()
+    heating_fuel = _location_text()
+    heating_update_year = _location_text()
+    heating_update_details = _location_text(("complete", "partial"))
+    other_protection = _location_text()
+    hydrant_distance = _location_text()
+    fire_hall_distance = _location_text()
+    portable_extinguishers = fields.Boolean(allow_none=True, load_default=None)
+    extinguishing_agent = _location_text()
+    sprinkler_system = fields.Boolean(allow_none=True, load_default=None)
+    sprinkler_design = _location_text()
+    fire_alarm_type = _location_text()
+    standpipe_hose = fields.Boolean(allow_none=True, load_default=None)
+    burglar_alarm_type = _location_text()
+    safe_type = _location_text()
+    safe_class_rating = _location_text()
+    insured_square_feet = _location_text()
+    occupied_as = _location_text()
+    others_square_feet = _location_text()
+    other_occupants = _location_text()
+    building_vacant = fields.Boolean(allow_none=True, load_default=None)
+    vacant_square_feet = _location_text()
+    vacancy_reason = _location_text()
+    vacancy_duration = _location_text()
+    left_distance = _location_text()
+    left_occupancy = _location_text()
+    right_distance = _location_text()
+    right_occupancy = _location_text()
+    behind_distance = _location_text()
+    behind_occupancy = _location_text()
+    front_description = _location_text()
+    front_distance = _location_text()
+    front_occupancy = _location_text()
+    renovations_planned = fields.Boolean(allow_none=True, load_default=None)
+    renovation_start_date = fields.Date(allow_none=True, load_default=None)
+    renovation_completion_date = fields.Date(allow_none=True, load_default=None)
+    renovation_description = _location_text()
+    structural_work = fields.Boolean(allow_none=True, load_default=None)
+    structural_work_details = _location_text()
+    renovation_value = _location_text()
+    occupied_during_renovations = fields.Boolean(allow_none=True, load_default=None)
+    renovation_occupancy_explanation = _location_text()
+    renovation_performer = _location_text(("insured", "contractor"))
+    insured_renovation_experience = _location_text()
+    contractor_cgl = fields.Boolean(allow_none=True, load_default=None)
+
+    @validates_schema
+    def unique_visit_areas(self, data, **kwargs):
+        areas = data.get("visit_areas", [])
+        if len(areas) != len(set(areas)):
+            raise ValidationError({"visit_areas": ["Selections must be unique."]})
+
+
+class CommercialLocationCoverageSchema(CommercialAmountCoverageSchema):
+    co_insurance = fields.String(allow_none=True, validate=validate.Length(max=128))
+
+
+class CommercialLocationCoveragesSchema(CommercialCustomerInputSchema):
+    coverages = fields.Dict(
+        keys=fields.String(validate=validate.OneOf((
+            "broad_form", "named_perils", "building", "contents", "equipment",
+            "tenants_improvements", "stock", "customers_goods", "actual_cash_value",
+            "replacement_cost", "delete_same_site_clause", "sewer_backup", "flood",
+            "earthquake", "blanket_coverage", "stated_amount", "bylaws",
+            "extension_endorsement", "condo_unit_owners", "condo_contingent_unit",
+            "condo_loss_assessments", "condo_betterments", "electronic_data_processing",
+            "off_premises_laptops", "sign_floater",
+        ))),
+        values=fields.Nested(CommercialLocationCoverageSchema), load_default=dict,
+    )
+    laptop_count = fields.Integer(
+        strict=True, allow_none=True, load_default=None, validate=validate.Range(min=0),
+    )
+    laptop_value = fields.Float(
+        allow_none=True, load_default=None, validate=validate.Range(min=0),
+    )
+
+
+class CommercialLocationSchema(CommercialCustomerInputSchema):
+    location_id = fields.String(required=True, validate=validate.Length(min=1, max=128))
+    address = fields.Nested(
+        CommercialAddressSchema, load_default=lambda: CommercialAddressSchema().load({}),
+    )
+    information = fields.Nested(
+        CommercialLocationInformationSchema,
+        load_default=lambda: CommercialLocationInformationSchema().load({}),
+    )
+    coverages = fields.Nested(
+        CommercialLocationCoveragesSchema,
+        load_default=lambda: CommercialLocationCoveragesSchema().load({}),
+    )
+
+
 class CommercialContractSchema(CommercialCustomerInputSchema):
     commercial_schema_version = fields.Integer(strict=True, required=True, validate=validate.Equal(1))
     broker_declaration = fields.Nested(
@@ -233,6 +356,13 @@ class CommercialContractSchema(CommercialCustomerInputSchema):
     liability = fields.Nested(
         CommercialLiabilitySchema, load_default=lambda: CommercialLiabilitySchema().load({}),
     )
+    locations = fields.List(fields.Nested(CommercialLocationSchema), load_default=list)
+
+    @validates_schema
+    def unique_location_ids(self, data, **kwargs):
+        ids = [location["location_id"] for location in data.get("locations", [])]
+        if len(ids) != len(set(ids)):
+            raise ValidationError({"locations": ["Each location must have a unique ID."]})
 
 
 def broker_information(branch_id, writing_user_id):
@@ -255,6 +385,11 @@ def _load(contract):
     if consent.get("date_of_birth"):
         consent["date_of_birth"] = consent["date_of_birth"].isoformat()
     details = loaded["customer_information"]
+    for location in loaded["locations"]:
+        information = location["information"]
+        for key in ("visit_date", "renovation_start_date", "renovation_completion_date"):
+            if information[key]:
+                information[key] = information[key].isoformat()
     for group, date_key in (
         ("current_policies", "expiry_date"), ("other_policies", "expiry_date"),
         ("claims", "loss_date"),

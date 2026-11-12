@@ -10,7 +10,6 @@ import {
 } from "@/services/policyRewriteApi";
 import NonLocation from "./RewriteCommercialNonLocationCoverages.vue";
 import Liability from "./RewriteCommercialLiability.vue";
-import LocationPreview from "./RewriteCommercialLocationCoveragePreview.vue";
 
 let wrapper: VueWrapper;
 afterEach(() => wrapper?.unmount());
@@ -156,14 +155,3 @@ it.each([NonLocation, Liability])(
     expect(wrapper.emitted("update:modelValue")).toBeUndefined();
   },
 );
-
-it("shows Location Coverage only as an explicitly unsaved, read-only preview", () => {
-  wrapper = mount(LocationPreview, { global: { plugins: [PrimeVue] } });
-  expect(wrapper.text()).toContain("Layout preview only");
-  expect(wrapper.text()).toContain("no location coverage answers are saved");
-  expect(wrapper.findAll('[role="table"]')).toHaveLength(4);
-  expect(
-    wrapper.findAll("input").every((input) => input.element.disabled || input.element.readOnly),
-  ).toBe(true);
-  expect(wrapper.emitted("update:modelValue")).toBeUndefined();
-});

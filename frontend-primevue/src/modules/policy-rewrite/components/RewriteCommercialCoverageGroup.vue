@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { useId } from "vue";
 
-withDefaults(defineProps<{ title: string; tone?: "blue" | "neutral" }>(), { tone: "blue" });
+withDefaults(defineProps<{ title?: string; tone?: "blue" | "neutral" }>(), { tone: "blue" });
 const id = useId();
 </script>
 
 <template>
-  <section :aria-labelledby="id" class="commercial-coverage-group" :class="`tone-${tone}`">
-    <h3 :id="id" class="group-title m-0 text-sm font-semibold">{{ title }}</h3>
+  <section
+    :aria-labelledby="title ? id : undefined"
+    class="commercial-coverage-group"
+    :class="`tone-${tone}`"
+  >
+    <h3 v-if="title" :id="id" class="group-title m-0 text-sm font-semibold">{{ title }}</h3>
     <slot />
   </section>
 </template>

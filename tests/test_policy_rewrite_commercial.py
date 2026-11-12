@@ -79,6 +79,39 @@ def _coverage_information():
     }
 
 
+def _locations():
+    return [
+        {
+            "location_id": "building-one",
+            "address": {"address1": "12 First Street", "city": "Ottawa", "province": "ON"},
+            "information": {
+                "broker_visited": True, "visit_areas": ["inside", "outside"],
+                "visit_date": "2024-02-29", "broker_assessment": "very_good",
+                "operational_on_effective_date": False,
+                "not_operational_explanation": "Opening next month",
+                "roof_update_year": "2022", "electrical_update_details": "partial",
+                "portable_extinguishers": False, "sprinkler_design": "Previous occupancy",
+                "occupied_as": "Workshop", "front_occupancy": "Offices",
+                "renovations_planned": True, "renovation_start_date": "2026-12-01",
+                "renovation_completion_date": "2027-01-15",
+                "renovation_performer": "contractor", "contractor_cgl": False,
+            },
+            "coverages": {
+                "coverages": {
+                    "building": {"included": True, "deductible": 0, "co_insurance": "90%", "limit": 500000},
+                    "sign_floater": {"included": False, "limit": 2500},
+                },
+                "laptop_count": 3, "laptop_value": 4500.50,
+            },
+        },
+        {
+            "location_id": "building-two", "address": {"address1": "44 Second Road"},
+            "information": {"occupied_as": "Warehouse", "broker_visited": False},
+            "coverages": {"coverages": {"building": {"included": True, "limit": 900000}}},
+        },
+    ]
+
+
 def _setup(db, make_user):
     account, member, company, line, agreement = _rewrite_auto_setup(db, make_user)
     line.name = "Commercial core"
@@ -96,6 +129,7 @@ def _setup(db, make_user):
         contract_data={
             "commercial_schema_version": 1,
             **_coverage_information(),
+            "locations": _locations(),
             "customer_information": _customer_information(),
             "postal_address": {"address1": "Untrusted submitted address"},
             "broker_declaration": {
@@ -145,6 +179,7 @@ def test_commercial_customer_information_supports_old_contracts_without_mutation
     assert loaded["non_location_coverages"] == {"multi_peril": {}, "crime": {}}
     assert loaded["liability"]["commercial_liability_type"] == []
     assert loaded["liability"]["coverages"] == {}
+    assert loaded["locations"] == []
     assert contract == {"commercial_schema_version": 1}
 
 
@@ -159,6 +194,20 @@ def test_commercial_customer_information_supports_old_contracts_without_mutation
 def test_commercial_coverage_information_rejects_invalid_answers(changes):
     with pytest.raises(PolicyRewriteQuoteError, match="Invalid commercial contract"):
         commercial._load({"commercial_schema_version": 1, **changes})
+
+
+@pytest.mark.parametrize("locations", [
+    [{"location_id": "duplicate"}, {"location_id": "duplicate"}],
+    [{"location_id": "one", "information": {"unknown_field": "value"}}],
+    [{"location_id": "one", "information": {"visit_date": "2026-02-30"}}],
+    [{"location_id": "one", "information": {"visit_areas": ["inside", "inside"]}}],
+    [{"location_id": "one", "information": {"renovation_performer": "other"}}],
+    [{"location_id": "one", "coverages": {"laptop_count": 1.5}}],
+    [{"location_id": "one", "coverages": {"coverages": {"building": {"limit": -1}}}}],
+])
+def test_commercial_locations_reject_invalid_identity_and_answers(locations):
+    with pytest.raises(PolicyRewriteQuoteError, match="locations"):
+        commercial._load({"commercial_schema_version": 1, "locations": locations})
 
 
 def test_commercial_core_uses_assigned_broker_and_preserves_information_through_lifecycle(
@@ -190,6 +239,12 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
     assert quote["contract_data"]["customer_information"] == _customer_information()
     for key, value in _coverage_information().items():
         assert quote["contract_data"][key] == value
+    locations = quote["contract_data"]["locations"]
+    assert [location["location_id"] for location in locations] == ["building-one", "building-two"]
+    assert locations[0]["information"]["visit_date"] == "2024-02-29"
+    assert locations[0]["information"]["contractor_cgl"] is False
+    assert locations[0]["coverages"] == _locations()[0]["coverages"]
+    assert locations[1]["coverages"]["coverages"]["building"]["limit"] == 900000
     path = f"{base}/{quote['id']}"
 
     # Optional commercial answers do not become universal issue requirements.
@@ -223,6 +278,7 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
     corrected["credit_consent"]["phone"] = "613-555-0103"
     corrected["customer_information"]["website"]["address"] = "https://corrected.example.test"
     corrected["non_location_coverages"]["crime"]["social_engineering"]["limit"] = 15000
+    corrected["locations"][0]["information"]["roof_update_year"] = "2023"
     denied = client.put(path + "/assets", json={
         "version": quote["version"], "contract_data": corrected,
     }, headers=auth_headers)
@@ -249,6 +305,10 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
     change_contract["broker_declaration"]["applicant_since"] = "2020-05"
     change_contract["customer_information"]["claims"]["rows"][0]["status"] = "closed"
     change_contract["liability"]["coverages"]["general_aggregate"]["limit"] = 6000000
+    change_contract["locations"][0]["coverages"]["coverages"]["building"]["included"] = False
+    removed_location = change_contract["locations"].pop()
+    assert removed_location["location_id"] == "building-two"
+    change_contract["locations"].append({"location_id": "building-three", "address": {"address1": "78 Third Avenue"}})
     change_path = f"{path}/changes/{change['change']['id']}"
     edited = client.put(change_path, json={
         "version": change["version"], "effective_at": change["change"]["effective_at"],
@@ -257,6 +317,7 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
         "premium": None,
     }, headers=admin_headers)
     assert edited.status_code == 200, edited.json
+    change_contract = edited.json["data"]["change"]["contract_snapshot"]["contract_data"]
     version = edited.json["data"]["version"]
     assert client.post(change_path + "/review", json={"version": version}, headers=admin_headers).status_code == 200
     changed = client.post(change_path + "/issue", json={
@@ -295,6 +356,15 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
         "included": False, "deductible": 500, "limit": 15000,
     }
     assert renewal["contract_data"]["liability"]["coverages"]["general_aggregate"]["limit"] == 6000000
+    assert renewal["contract_data"]["locations"] == change_contract["locations"]
+    renewed_locations = renewal["contract_data"]["locations"]
+    assert [location["location_id"] for location in renewed_locations] == ["building-one", "building-three"]
+    assert renewed_locations[0]["information"]["roof_update_year"] == "2023"
+    assert renewed_locations[0]["coverages"]["coverages"]["building"] == {
+        "included": False, "deductible": 0, "co_insurance": "90%", "limit": 500000,
+    }
+    assert renewed_locations[1]["coverages"]["coverages"] == {}
+    assert account.address1 == "99 Changed Account Road"
     assert models.Policy.query.count() == 0
 
 

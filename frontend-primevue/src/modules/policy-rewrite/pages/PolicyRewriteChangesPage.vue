@@ -39,6 +39,7 @@ import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialB
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
 import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
+import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
 import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapshot.vue";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewriteContractDetails from "../components/RewriteContractDetails.vue";
@@ -723,6 +724,7 @@ onActivated(() => {
             readonly
           />
           <RewriteCommercialNonLocationCoverages :model-value="commercialLatest" readonly />
+          <RewriteCommercialLocations :model-value="commercialLatest" readonly />
           <RewriteCommercialLiability :model-value="commercialLatest" readonly />
         </template>
         <template v-else-if="isForm && formLatestContract && formBundle">
@@ -924,6 +926,7 @@ onActivated(() => {
                 v-model="commercialContract"
                 :readonly="editorBusy"
               />
+              <RewriteCommercialLocations v-model="commercialContract" :readonly="editorBusy" />
               <RewriteCommercialLiability v-model="commercialContract" :readonly="editorBusy" />
             </template>
             <PolicyRewriteCoverageFormEditor
@@ -996,6 +999,7 @@ onActivated(() => {
                   readonly
                 />
                 <RewriteCommercialNonLocationCoverages :model-value="commercialSelected" readonly />
+                <RewriteCommercialLocations :model-value="commercialSelected" readonly />
                 <RewriteCommercialLiability :model-value="commercialSelected" readonly />
               </template>
               <PolicyRewriteCoverageFormEditor

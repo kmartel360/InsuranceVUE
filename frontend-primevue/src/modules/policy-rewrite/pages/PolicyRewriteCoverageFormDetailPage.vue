@@ -29,7 +29,7 @@ import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialB
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
 import RewriteCommercialNonLocationCoverages from "../components/RewriteCommercialNonLocationCoverages.vue";
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
-import RewriteCommercialLocationCoveragePreview from "../components/RewriteCommercialLocationCoveragePreview.vue";
+import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
 
 const props = defineProps<{ customerCode: string; quoteId: string; commercial?: boolean }>();
 const router = useRouter();
@@ -44,6 +44,7 @@ const commercialContract = computed(() => {
   return isCommercialContract(value) ? value : null;
 });
 const activeTab = ref("policy-information");
+const selectedLocation = ref<string | null>(null);
 const loading = ref(true);
 const error = ref("");
 const pageKey = window.location.pathname;
@@ -191,6 +192,7 @@ onActivated(() => {
           <Tab value="policy-information">Policy Information</Tab>
           <Tab v-if="commercial" value="customer-information">Customer Information</Tab>
           <template v-if="commercial">
+            <Tab value="location-information">Location Information</Tab>
             <Tab value="location-coverage">Location Coverage</Tab>
             <Tab value="non-location-coverages">Non-Location Coverages</Tab>
             <Tab value="liability">Liability</Tab>
@@ -233,8 +235,21 @@ onActivated(() => {
               readonly
             />
           </TabPanel>
-          <TabPanel v-if="commercial" value="location-coverage" class="pt-4">
-            <RewriteCommercialLocationCoveragePreview />
+          <TabPanel v-if="commercialContract" value="location-information" class="pt-4">
+            <RewriteCommercialLocations
+              :model-value="commercialContract"
+              v-model:selection="selectedLocation"
+              mode="information"
+              readonly
+            />
+          </TabPanel>
+          <TabPanel v-if="commercialContract" value="location-coverage" class="pt-4">
+            <RewriteCommercialLocations
+              :model-value="commercialContract"
+              v-model:selection="selectedLocation"
+              mode="coverage"
+              readonly
+            />
           </TabPanel>
           <TabPanel v-if="commercialContract" value="non-location-coverages" class="pt-4">
             <RewriteCommercialNonLocationCoverages :model-value="commercialContract" readonly />

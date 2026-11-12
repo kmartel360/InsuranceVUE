@@ -65,6 +65,24 @@ in place.
 
 ## Required cross-impact review
 
+### Coded commercial Location Information and live coverage (2026-11-12)
+
+- Extracted remote_dev_18 component 3 into rewrite-owned Location Information,
+  retaining source layout and controls. The 17 unfinished dropdown lists are
+  documented in the module reference and disabled pending the user's choices.
+- Added optional stable-ID `locations` to commercial contract JSON. Each building
+  owns its address, information and existing coded Location Coverages model.
+  The earlier coverage preview is replaced by live per-location editing.
+- Shared commercial quote/detail tabs share selection; corrections and change
+  views expose the same location editor in editable/read-only contexts. Removal
+  is confirmed and targets only that building's information and coverage.
+- No shared account address writes, model/migration changes, builder definition
+  writes or legacy lifecycle changes. Existing contracts default to no locations.
+- Acceptance: two-location editing/navigation, conditional retention, missing
+  options, confirmed removal, read-only guards and quote/change submission tests;
+  lifecycle tests cover independent coverage, correction, add/remove in changes,
+  issue/renewal preservation and invalid location identity/answers.
+
 ### Coded commercial Non-Location Coverages and Liability (2026-11-12)
 
 - Extracted remote_dev_18 components 7 (Multi-Peril), 6 (Crime), and 1

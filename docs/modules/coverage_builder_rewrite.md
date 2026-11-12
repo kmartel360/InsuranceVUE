@@ -538,7 +538,8 @@ form assignment. An explicit `contract_type: commercial` selects this path on
 creation; existing quotes cannot be converted through an update.
 
 The coded core has **Policy Information**, **Customer Information**,
-**Location Coverage**, **Non-Location Coverages**, and **Liability** tabs:
+**Location Information**, **Location Coverage**, **Non-Location Coverages**, and
+**Liability** tabs:
 
 - Policy Information retains shared policy metadata and named insured selection.
   Read-only Branch, Broker Name and Broker Phone resolve from the quote's assigned
@@ -615,11 +616,11 @@ without rewriting snapshots or adding issue requirements. Quote editing,
 read-only issued/latest/change views, audited corrections, changes and renewals
 carry these answers. No migration or builder definition changes are required.
 
-**Operations** and **Location Details** remain the next agreed tabs to define.
-Specialty builder pages will be integrated into this new contract in a later slice;
+**Operations** remains to define. Specialty builder pages will be integrated into
+this new contract in a later slice;
 the existing form-backed specialty workflow is not changed by this first slice.
 
-The standalone coded `RewriteCommercialLocationCoverages.vue` component extracts
+The coded `RewriteCommercialLocationCoverages.vue` component extracts
 the **Location Coverages** draft (component 8 in remote_dev_18) without modifying
 it. It preserves Building, Condo, Electronic Data Processing and Sign Floater
 tables, left-of-label checkboxes, non-applicable cells, label-only rows and
@@ -630,15 +631,48 @@ inputs. Laptop count and CAD value are dedicated inputs rather than coverage
 amount rows. Co-insurance stays free text; clearing or unchecking a row does not
 silently erase its other answers. All fields are optional.
 
-The **Location Coverage** tab now shows this component as an explicitly labelled,
-read-only **layout preview** on coded commercial quote/detail pages for review.
-No location coverage answers are saved: Location Details is still being designed.
-The component accepts a controlled `RewriteCommercialLocationCoverages` model
-for one location; future integration
-must attach each model to its stable location ID, not to policy-wide answers.
-Its types/defaults live in `policyRewriteApi.ts`, but location coverage is not yet
-part of the commercial API contract or backend schema. No builder runtime or
-remote database writes are involved.
+**Location Information** extracts component 3, preserving its compact blue
+groups: Location/visit details on the left, Construction Details on the right,
+then Protection and Occupancy, Occupancy & Exposures, and Renovations. The
+source's field-column placement, exposure triplets, full-width rows and
+renovation date pair are retained, stacking on narrower screens. Protection's
+second field column remains empty as in the draft. Spelling errors are corrected.
+
+The **Location Information** and **Location Coverage** tabs share a selected
+location. Staff can add separate buildings and confirm removal of a building
+and its recorded coverage. Each location has a stable `location_id`, an independent
+address, information and coverage model under `locations` in the commercial
+contract JSON. Coverage is now **live and saved per location**, replacing the
+earlier read-only preview. Switching locations never copies or combines answers.
+Location addresses do not update shared account/member addresses.
+
+Old contracts without locations default to an empty list; no location is
+required to save or issue. A new location starts with Ontario as the source
+address's default province. Dates remain optional ISO calendar dates and the
+source's free-text area, distance/year and renovation-value controls remain text.
+Inside/Outside is shown only when the broker visited; the non-operational
+explanation is shown only for No. Hiding retains answers. Other follow-up
+questions retain their source visibility rather than introducing new rules.
+Blank source field/option keys receive explicit coded identifiers; existing
+Complete/Partial, assessment, Yes/No and Insured/Contractor labels retain their
+meaning. New answers persist through review/issue, corrections, effective-dated
+changes and renewal. No migration, builder runtime or remote database writes.
+
+##### Location dropdown choices still to define
+
+The user will provide these **17 lists later**. Until then their dropdowns are
+disabled and labelled **Options to be configured**; no choices are invented.
+
+| Group | Missing choices |
+|---|---|
+| Construction Details | Exterior Walls; Floors; Basement; Roof Construction; Roof Covering; Roofing Update Details; Electrical System; Plumbing; Primary Heating; Heating Fuel |
+| Protection and Occupancy | Distance to Fire Hydrant; Distance to Fire Hall; Extinguishing Agent; Fire Alarm Type; Burglar Alarm Type; Safe Type; Safe Class/Rating |
+
+Roofing Update Details has an unusable combined **Complete Partial** label and
+a blank entry in the source; it remains on the missing-list backlog. Electrical,
+Plumbing and Heating Update Details already have separate Complete/Partial
+choices and are usable. Broker Assessment already has Excellent, Very Good,
+Good, Average and Fair. These lists are coded locally, not linked to the builder.
 
 Evidence: `tests/test_policy_rewrite_commercial.py`, the commercial component
 tests, and the quote/detail/change page tests cover persistence, assigned broker
