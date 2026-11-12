@@ -8,7 +8,6 @@ import type {
 import {
   allowedSources,
   buildMappedPath,
-  contractTypeForLine,
   indexCount,
   indexLabels,
   inputFieldProblems,
@@ -37,20 +36,35 @@ const line = (
   coverage_template_id: number | null = null,
 ) => ({ id, name, coverage_type, coverage_template_id });
 
-describe("contractTypeForLine", () => {
-  it.each([
-    [line(1, "Auto", "auto"), "auto"],
-    [line(2, "Home", "home"), "home"],
-    [line(3, "Custom", "auto", 7), "template"],
-    [line(4, "Custom", null, 7), "template"],
-    [line(5, "Commercial", "commercial"), null],
-    [line(6, "Unset", null), null],
-  ])("resolves %j to %s", (candidate, expected) => {
-    expect(contractTypeForLine(candidate)).toBe(expected);
-  });
-});
-
 describe("template scope", () => {
+  it("keeps a published form distinct from prebuilt Commercial on the same line", () => {
+    const forms = [
+      {
+        id: 8,
+        name: "Application",
+        versions: [
+          { number: 2, name: "Published application", published_at: "", published_by: "" },
+        ],
+      },
+    ];
+    const groups = scopeOptions(
+      [
+        {
+          ...line(3, "Package", "commercial"),
+          business_segment: "commercial",
+          coverage_builder_rewrite_form_id: 8,
+        },
+      ],
+      undefined,
+      forms,
+    );
+    const values = groups.flatMap((group) => group.items.map((item) => item.value));
+    expect(values).toContain("form:8:2");
+    expect(values).toContain("type:commercial:line:3");
+    for (const value of ["form:8:2", "type:commercial:line:3"])
+      expect(scopeValue(scopeFromValue(value))).toBe(value);
+  });
+
   it("round-trips every scope through its select value", () => {
     const scopes = [
       { contract_type: null, line_of_business_id: null },
@@ -76,19 +90,21 @@ describe("template scope", () => {
       line(3, "Farm", null, 9),
     ]);
     expect(groups.map((group) => group.label)).toEqual([
-      "Any policy",
-      "Contract type",
+      "Shared",
+      "Prebuilt sources",
+      "Forms · published versions",
+      "Legacy source",
       "Line of business",
     ]);
-    expect(groups[0].items).toEqual([{ label: "All policies", value: "all" }]);
+    expect(groups[0].items).toEqual([{ label: "Shared / all sources", value: "all" }]);
     expect(groups[1].items.map((item) => item.value)).toEqual([
+      "type:commercial",
       "type:auto",
       "type:home",
-      "type:template",
     ]);
-    expect(groups[2].items).toEqual([
-      { label: "Personal Auto", value: "line:1" },
-      { label: "Farm", value: "line:3" },
+    expect(groups[4].items).toEqual([
+      { label: "Auto (prebuilt) · Personal Auto", value: "type:auto:line:1" },
+      { label: "Legacy coverage-template lines · Farm", value: "type:template:line:3" },
     ]);
   });
 
@@ -97,19 +113,27 @@ describe("template scope", () => {
       scope: { contract_type: null, line_of_business_id: 40 },
       lineName: "Retired line",
     });
-    expect(groups[2].items).toContainEqual({ label: "Retired line", value: "line:40" });
+    expect(groups.flatMap((group) => group.items)).toContainEqual({
+      label: "Retired line",
+      value: "line:40",
+    });
   });
 
   it("omits the line group when no line is offered", () => {
-    expect(scopeOptions([]).map((group) => group.label)).toEqual(["Any policy", "Contract type"]);
+    expect(scopeOptions([]).map((group) => group.label)).toEqual([
+      "Shared",
+      "Prebuilt sources",
+      "Forms · published versions",
+      "Legacy source",
+    ]);
   });
 
   it("labels a scope for display", () => {
     expect(scopeLabel({ contract_type: null, line_of_business_id: null }, null)).toBe(
-      "All policies",
+      "Shared / all sources",
     );
     expect(scopeLabel({ contract_type: "template", line_of_business_id: null }, null)).toBe(
-      "Coverage-template lines",
+      "Legacy coverage-template lines",
     );
     expect(scopeLabel({ contract_type: null, line_of_business_id: 5 }, "Farm")).toBe("Farm");
     expect(scopeLabel({ contract_type: null, line_of_business_id: 5 }, null)).toBe("Line #5");
@@ -117,10 +141,10 @@ describe("template scope", () => {
 
   it("explains what a scope means for mapping fields", () => {
     expect(scopeHelp("all")).toBe(
-      "Offered on every policy. Only fields every policy has can be mapped.",
+      "Usable across all sources. Common policy, insured, insurer and mailing-address fields are available.",
     );
     expect(scopeHelp("type:auto")).toBe(
-      "Offered only on matching policies. Fields specific to that contract can also be mapped.",
+      "Common fields are always available, plus fields from this source. Forms match the selected published version.",
     );
     expect(scopeHelp("line:3")).toBe(scopeHelp("type:auto"));
   });

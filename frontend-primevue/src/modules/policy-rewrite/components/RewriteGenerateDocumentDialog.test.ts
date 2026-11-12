@@ -11,6 +11,7 @@ import Password from "primevue/password";
 import Select from "primevue/select";
 import type { PolicyRewriteRevision, RewriteContractSnapshot } from "@/services/policyRewriteApi";
 import type {
+  RewriteDocumentContractType,
   RewriteDocumentInputField,
   RewriteDocumentTemplate,
   RewriteGeneratedDocument,
@@ -203,7 +204,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function open() {
+async function open(
+  props: { contractType?: RewriteDocumentContractType; formId?: number; formVersion?: number } = {},
+) {
   wrapper = mount(RewriteGenerateDocumentDialog, {
     props: {
       modelValue: true,
@@ -211,6 +214,7 @@ async function open() {
       quoteId: 9,
       contractType: "auto",
       lineOfBusinessId: 2,
+      ...props,
       "onUpdate:modelValue": (value: boolean) => wrapper.setProps({ modelValue: value }),
     },
     global: {
@@ -249,6 +253,16 @@ async function fillPreAuth() {
 }
 
 describe("generate document dialog", () => {
+  it("requests only the pinned builder form version and shared templates", async () => {
+    await open({ contractType: "form", formId: 31, formVersion: 2 });
+    expect(mocks.listTemplates).toHaveBeenCalledExactlyOnceWith({
+      contract_type: "form",
+      line_of_business_id: 2,
+      form_id: 31,
+      form_version: 2,
+    });
+  });
+
   it("loads this policy's templates and issued snapshots when opened", async () => {
     await open();
 

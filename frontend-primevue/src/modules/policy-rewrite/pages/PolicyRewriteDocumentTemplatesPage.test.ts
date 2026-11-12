@@ -329,7 +329,7 @@ describe("PolicyRewriteDocumentTemplatesPage", () => {
       expect(cell(row, 0)).toContain("Auto declarations");
       expect(cell(row, 0)).toContain("Declarations page for auto policies.");
       expect(cell(row, 1)).toBe("Declarations");
-      expect(cell(row, 2)).toBe("Auto");
+      expect(cell(row, 2)).toBe("Auto (prebuilt)");
       expect(cell(row, 3)).toBe("Word document");
       expect(cell(row, 4)).toBe("Policy documents");
       expect(cell(row, 5)).toBe("Active");
@@ -338,16 +338,16 @@ describe("PolicyRewriteDocumentTemplatesPage", () => {
     it("names where each template applies", async () => {
       await open();
 
-      expect(cell(rowFor("Auto declarations"), 2)).toBe("Auto");
+      expect(cell(rowFor("Auto declarations"), 2)).toBe("Auto (prebuilt)");
       expect(cell(rowFor("Cargo change letter"), 2)).toBe("Cargo");
-      expect(cell(rowFor("Standard pink card"), 2)).toBe("All policies");
+      expect(cell(rowFor("Standard pink card"), 2)).toBe("Shared / all sources");
     });
 
     it("names the Home contract type and a fillable PDF", async () => {
       await open();
       await showInactive(true);
 
-      expect(cell(rowFor("Home certificate"), 2)).toBe("Home");
+      expect(cell(rowFor("Home certificate"), 2)).toBe("Home (prebuilt)");
       expect(cell(rowFor("Cargo change letter"), 3)).toBe("Fillable PDF");
     });
 

@@ -92,12 +92,17 @@ def list_document_templates():
     include_inactive = query["include_inactive"]
     if include_inactive and not user_is_admin(get_current_user()):
         return _error("Admin access required.", 403, label="Forbidden")
-    templates = service.list_templates(
-        purpose=query.get("purpose"),
-        contract_type=query.get("contract_type"),
-        line_of_business_id=query.get("line_of_business_id"),
-        active_only=not include_inactive,
-    )
+    try:
+        templates = service.list_templates(
+            purpose=query.get("purpose"),
+            contract_type=query.get("contract_type"),
+            line_of_business_id=query.get("line_of_business_id"),
+            form_id=query.get("form_id"),
+            form_version=query.get("form_version"),
+            active_only=not include_inactive,
+        )
+    except PolicyRewriteQuoteError as error:
+        return _error(str(error), error.status_code)
     return jsonify({"success": True, "data": [service._serialize_template(row) for row in templates]})
 
 

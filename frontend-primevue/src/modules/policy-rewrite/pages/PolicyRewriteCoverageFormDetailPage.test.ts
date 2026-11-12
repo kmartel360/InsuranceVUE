@@ -191,6 +191,8 @@ const DocumentsStub = defineComponent({
     quoteId: Number,
     contractType: String,
     lineOfBusinessId: Number,
+    formId: Number,
+    formVersion: Number,
   },
   template: "<div data-testid='documents-panel' />",
 });
@@ -320,6 +322,16 @@ it("shows the latest coded commercial snapshot without using builder definitions
       .findAllComponents(RewriteCommercialLocations)
       .every((location) => (location.props() as { readonly: boolean }).readonly),
   ).toBe(true);
+  await wrapper
+    .findAllComponents(Tab)
+    .find((tab) => tab.props("value") === "documents")!
+    .trigger("click");
+  expect(wrapper.findComponent(DocumentsStub).props()).toMatchObject({
+    contractType: "commercial",
+    lineOfBusinessId: quote.line_of_business_id,
+    formId: null,
+    formVersion: null,
+  });
 });
 
 it("shows issued policy information, coverage and existing documents in separate tabs", async () => {
@@ -356,6 +368,8 @@ it("shows issued policy information, coverage and existing documents in separate
   const documents = wrapper.findComponent(DocumentsStub);
   expect(documents.exists()).toBe(true);
   expect(documents.props()).toMatchObject({ customerCode: "123456", quoteId: 19 });
-  expect(documents.props("contractType")).toBeUndefined();
-  expect(documents.props("lineOfBusinessId")).toBeUndefined();
+  expect(documents.props("contractType")).toBe("form");
+  expect(documents.props("lineOfBusinessId")).toBe(quote.line_of_business_id);
+  expect(documents.props("formId")).toBe(bundle.contract_data?.form_id);
+  expect(documents.props("formVersion")).toBe(bundle.contract_data?.form_version);
 });

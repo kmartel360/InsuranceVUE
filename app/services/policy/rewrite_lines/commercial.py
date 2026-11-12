@@ -575,6 +575,53 @@ def _snapshot(account, contract):
     return result
 
 
+def _document_shape(contract):
+    definitions = {}
+
+    def visit(field, value, path, key):
+        if isinstance(field, fields.Nested):
+            if value is not None and not isinstance(value, dict):
+                raise PolicyRewriteQuoteError("The saved commercial document source is invalid.", 409)
+            source = value if isinstance(value, dict) else {}
+            return {
+                name: visit(child, source.get(name), f"{path}.{name}", name)
+                for name, child in field.schema.fields.items()
+            }
+        if isinstance(field, fields.Dict):
+            if value is not None and not isinstance(value, dict):
+                raise PolicyRewriteQuoteError("The saved commercial document source is invalid.", 409)
+            choices = next(
+                (validator.choices for validator in field.key_field.validators
+                 if isinstance(validator, validate.OneOf)),
+                (),
+            )
+            source = value if isinstance(value, dict) else {}
+            return {name: visit(field.value_field, source.get(name), f"{path}.{name}", name) for name in choices}
+        label = key.replace("_", " ").title()
+        if isinstance(field, fields.List):
+            if value is not None and not isinstance(value, list):
+                raise PolicyRewriteQuoteError("The saved commercial document source is invalid.", 409)
+            definitions[path] = {"path": path, "label": label, "type": "array"}
+            if isinstance(field.inner, fields.Nested):
+                visit(field.inner, None, f"{path}[]", key)
+                return [visit(field.inner, item, f"{path}[]", key) for item in (value or [])]
+            return deepcopy(value or [])
+        kind = (
+            "boolean" if isinstance(field, fields.Boolean)
+            else "date" if isinstance(field, fields.Date)
+            else "currency" if isinstance(field, fields.Number) and any(
+                word in key for word in ("premium", "limit", "deductible", "amount", "reserve")
+            )
+            else "number" if isinstance(field, fields.Number)
+            else "string"
+        )
+        definitions[path] = {"path": path, "label": label, "type": kind}
+        return deepcopy(value)
+
+    result = visit(fields.Nested(CommercialContractSchema), contract, "contract", "contract")
+    return result, list(definitions.values())
+
+
 COMMERCIAL = register(LineAdapter(
     key="commercial",
     label="Commercial",
@@ -583,4 +630,6 @@ COMMERCIAL = register(LineAdapter(
     bind_line=_bind_line,
     snapshot_contract=_snapshot,
     owns_contract=lambda contract: "commercial_schema_version" in contract,
+    document_context=lambda contract: _document_shape(contract)[0],
+    document_field_definitions=lambda contract: _document_shape(contract)[1],
 ))

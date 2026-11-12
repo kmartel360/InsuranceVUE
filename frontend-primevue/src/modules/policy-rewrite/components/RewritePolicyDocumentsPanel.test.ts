@@ -66,6 +66,8 @@ const DialogStub = defineComponent({
     quoteId: { type: Number, default: 0 },
     contractType: { type: String, default: "" },
     lineOfBusinessId: { type: Number, default: 0 },
+    formId: Number,
+    formVersion: Number,
   },
   emits: ["update:modelValue", "generated"],
   setup: () => () => h("div", { class: "dialog-stub" }),
@@ -108,6 +110,20 @@ const rowButton = (action: "View" | "Download", name: string) =>
 const rows = () => wrapper.findAll("tbody tr");
 
 describe("policy documents panel", () => {
+  it("passes the exact form version through to document generation", async () => {
+    await open();
+    await wrapper.setProps({ contractType: "form", formId: 31, formVersion: 2 });
+    expect(buttonLabelled("Generate document").exists()).toBe(true);
+    expect(dialog().props()).toMatchObject({
+      contractType: "form",
+      formId: 31,
+      formVersion: 2,
+      lineOfBusinessId: 2,
+    });
+    await wrapper.setProps({ formVersion: null });
+    expect(dialog().exists()).toBe(false);
+  });
+
   it("lists the documents generated for this policy under their readable names", async () => {
     await open();
 
@@ -157,13 +173,11 @@ describe("policy documents panel", () => {
     expect(wrapper.text()).toContain("No documents have been generated for this policy yet.");
   });
 
-  it("lists form-policy documents without exposing unsupported template generation", async () => {
+  it("lists documents without generation when the policy source is unresolved", async () => {
     await open({}, false);
 
     expect(rows()).toHaveLength(2);
-    expect(wrapper.text()).toContain(
-      "Document generation is not yet available for Coverage Builder Rewrite policies.",
-    );
+    expect(wrapper.text()).toContain("The policy's document source could not be resolved.");
     expect(
       wrapper
         .findAllComponents(Button)

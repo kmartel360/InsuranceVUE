@@ -9,6 +9,7 @@ import Skeleton from "primevue/skeleton";
 import Textarea from "primevue/textarea";
 import { getAllCategories, type DocumentCategory } from "@/services/documentCategoriesApi";
 import { lobApi } from "@/services/organizationsApi";
+import { formsApi, type FormSummary } from "@/modules/coverage-builder-rewrite/services/formsApi";
 import {
   policyRewriteDocumentsApi,
   REWRITE_DOCUMENT_PURPOSES,
@@ -39,6 +40,7 @@ const purposeOptions = [...REWRITE_DOCUMENT_PURPOSES];
 
 const categories = ref<DocumentCategory[]>([]);
 const lines = ref<ScopeLine[]>([]);
+const forms = ref<FormSummary[]>([]);
 const builtins = ref<RewriteDocumentTemplate[]>([]);
 const loading = ref(false);
 const loadError = ref("");
@@ -74,6 +76,7 @@ const scopeGroups = computed(() =>
     replacing.value
       ? { scope: builtinScope(replacing.value), lineName: replacing.value.line_of_business_name }
       : undefined,
+    forms.value,
   ),
 );
 const scopeHelpText = computed(() => scopeHelp(scope.value));
@@ -92,6 +95,13 @@ function builtinScope(builtin: RewriteDocumentTemplate): TemplateScope {
   return {
     contract_type: builtin.contract_type,
     line_of_business_id: builtin.line_of_business_id,
+    ...(builtin.contract_type === "form"
+      ? {
+          form_id: builtin.form_id,
+          form_version: builtin.form_version,
+          form_name: builtin.form_name,
+        }
+      : {}),
   };
 }
 
@@ -116,15 +126,17 @@ async function loadOptions() {
   loading.value = true;
   loadError.value = "";
   try {
-    const [loadedCategories, loadedLines, loadedTemplates] = await Promise.all([
+    const [loadedCategories, loadedLines, loadedTemplates, loadedForms] = await Promise.all([
       getAllCategories(),
       lobApi.list(),
       policyRewriteDocumentsApi.listTemplates(),
+      formsApi.list(),
     ]);
     if (token !== loadToken) return;
     categories.value = loadedCategories;
     lines.value = [...loadedLines].sort((a, b) => a.name.localeCompare(b.name));
     builtins.value = loadedTemplates.filter((item) => item.is_builtin && item.is_active);
+    forms.value = loadedForms;
   } catch (cause: unknown) {
     if (token === loadToken) {
       loadError.value = documentErrorMessage(cause, "Could not load the upload options.");
@@ -185,11 +197,12 @@ async function submit() {
   if (!ready.value || !chosenFile || !chosenPurpose || chosenCategory === null) return;
   // A replacement must repeat the built-in's exact scope; the select only holds a summary of it.
   const target = replacing.value ? builtinScope(replacing.value) : scopeFromValue(scope.value);
+  const { form_name: _formName, ...targetSettings } = target;
   const settings: RewriteDocumentTemplateSettings = {
     name: name.value.trim(),
     description: description.value.trim() || null,
     purpose: chosenPurpose,
-    ...target,
+    ...targetSettings,
     document_category_id: chosenCategory,
     ...(replacing.value ? { replaces_template_id: replacing.value.id } : {}),
   };
@@ -348,12 +361,15 @@ async function submit() {
           for="rewrite-template-scope"
           class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
         >
-          Applies to
+          Source
         </label>
         <Select
           v-model="scope"
           input-id="rewrite-template-scope"
+          aria-label="Source"
           :options="scopeGroups"
+          :overlay-style="{ maxWidth: 'calc(100vw - 2rem)' }"
+          :pt="{ optionLabel: { style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } } }"
           option-group-label="label"
           option-group-children="items"
           option-label="label"

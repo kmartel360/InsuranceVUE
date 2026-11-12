@@ -275,6 +275,10 @@ onActivated(() => {
               v-if="activeTab === 'documents'"
               :customer-code="customerCode"
               :quote-id="quote.id"
+              :contract-type="commercialContract ? 'commercial' : 'form'"
+              :line-of-business-id="quote.line_of_business_id"
+              :form-id="bundle?.contract_data?.form_id ?? null"
+              :form-version="bundle?.contract_data?.form_version ?? null"
             />
           </TabPanel>
         </TabPanels>

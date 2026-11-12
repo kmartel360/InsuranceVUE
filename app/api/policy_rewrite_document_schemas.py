@@ -6,6 +6,7 @@ from marshmallow import RAISE, Schema, ValidationError, fields, validate, valida
 
 
 _INPUT_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
+_CONTRACT_TYPES = ["auto", "home", "commercial", "form", "template"]
 _PURPOSES = (
     "declarations",
     "change_letter",
@@ -58,8 +59,10 @@ class RewriteDocumentTemplateCreateSchema(Schema):
     contract_type = fields.String(
         allow_none=True,
         load_default=None,
-        validate=validate.OneOf(["auto", "home", "template"]),
+        validate=validate.OneOf(_CONTRACT_TYPES),
     )
+    form_id = fields.Integer(allow_none=True, load_default=None, strict=True, validate=validate.Range(min=1))
+    form_version = fields.Integer(allow_none=True, load_default=None, strict=True, validate=validate.Range(min=1))
     line_of_business_id = fields.Integer(
         allow_none=True, load_default=None, strict=True, validate=validate.Range(min=1),
     )
@@ -93,8 +96,10 @@ class RewriteDocumentTemplateUpdateSchema(Schema):
     description = fields.String(allow_none=True, validate=validate.Length(max=2000))
     purpose = fields.String(validate=validate.OneOf(_PURPOSES))
     contract_type = fields.String(
-        allow_none=True, validate=validate.OneOf(["auto", "home", "template"]),
+        allow_none=True, validate=validate.OneOf(_CONTRACT_TYPES),
     )
+    form_id = fields.Integer(allow_none=True, strict=True, validate=validate.Range(min=1))
+    form_version = fields.Integer(allow_none=True, strict=True, validate=validate.Range(min=1))
     line_of_business_id = fields.Integer(
         allow_none=True, strict=True, validate=validate.Range(min=1),
     )
@@ -129,7 +134,9 @@ class RewriteDocumentTemplateQuerySchema(Schema):
         unknown = RAISE
 
     purpose = fields.String(validate=validate.OneOf(_PURPOSES))
-    contract_type = fields.String(validate=validate.OneOf(["auto", "home", "template"]))
+    contract_type = fields.String(validate=validate.OneOf(_CONTRACT_TYPES))
+    form_id = fields.Integer(validate=validate.Range(min=1))
+    form_version = fields.Integer(validate=validate.Range(min=1))
     line_of_business_id = fields.Integer(validate=validate.Range(min=1))
     include_inactive = fields.Boolean(load_default=False)
 
@@ -138,7 +145,9 @@ class RewriteDocumentFieldCatalogueQuerySchema(Schema):
     class Meta:
         unknown = RAISE
 
-    contract_type = fields.String(validate=validate.OneOf(["auto", "home", "template"]))
+    contract_type = fields.String(validate=validate.OneOf(_CONTRACT_TYPES))
+    form_id = fields.Integer(validate=validate.Range(min=1))
+    form_version = fields.Integer(validate=validate.Range(min=1))
     line_of_business_id = fields.Integer(validate=validate.Range(min=1))
 
 

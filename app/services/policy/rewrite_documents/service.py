@@ -18,7 +18,9 @@ from werkzeug.utils import secure_filename
 import models
 from app.extensions import db
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
-from app.services.policy.rewrite_documents.context import build_document_context, build_field_catalogue
+from app.services.policy.rewrite_documents.context import (
+    build_document_context, build_field_catalogue, coverage_form_version, document_adapter,
+)
 from app.utils.core.audit import create_audit_log, get_operator
 from app.utils.document_service import DocumentService
 from app.utils.pdf_conversion import convert_docx_to_pdf
@@ -114,6 +116,9 @@ def _serialize_template(template):
         "description": template.description,
         "purpose": template.purpose,
         "contract_type": template.contract_type,
+        "form_id": template.form_id,
+        "form_version": template.form_version,
+        "form_name": template.form_source.name if template.form_source else None,
         "line_of_business_id": template.line_of_business_id,
         "line_of_business_name": template.line_of_business.name if template.line_of_business else None,
         "document_category_id": template.document_category_id,
@@ -139,12 +144,16 @@ def _validate_template_scope(data, *, replacement=None):
     line_id = data.get("line_of_business_id")
     if line_id is not None and db.session.get(models.LineOfBusiness, line_id) is None:
         raise PolicyRewriteQuoteError("The selected line of business was not found.", 404)
-    if line_id is not None and data.get("contract_type"):
-        from app.services.policy.rewrite_lines import contract_type
-
-        line = db.session.get(models.LineOfBusiness, line_id)
-        if contract_type(line) != data["contract_type"]:
-            raise PolicyRewriteQuoteError("The template contract type does not match the selected line.", 422)
+    if data.get("contract_type"):
+        document_adapter(db.session.get(models.LineOfBusiness, line_id) if line_id else None, data["contract_type"])
+    form_id, form_version = data.get("form_id"), data.get("form_version")
+    if data.get("contract_type") == "form":
+        if form_id is None or form_version is None:
+            raise PolicyRewriteQuoteError("Choose a specific builder form and published version.", 422)
+        if coverage_form_version(form_id, form_version) is None:
+            raise PolicyRewriteQuoteError("The published form version was not found.", 404)
+    elif form_id is not None or form_version is not None:
+        raise PolicyRewriteQuoteError("Only Forms templates can select a published form version.", 422)
 
     if replacement is not None:
         if not replacement.is_builtin:
@@ -153,6 +162,8 @@ def _validate_template_scope(data, *, replacement=None):
             data["purpose"] != replacement.purpose
             or data.get("contract_type") != replacement.contract_type
             or data.get("line_of_business_id") != replacement.line_of_business_id
+            or form_id != replacement.form_id
+            or form_version != replacement.form_version
         ):
             raise PolicyRewriteQuoteError(
                 "A branded replacement must keep the built-in template's purpose and line.",
@@ -188,6 +199,17 @@ def _validate_mappings(mappings, file_type, purpose, input_fields=None):
             not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", target) or target in _CONTEXT_ROOTS
         ):
             raise PolicyRewriteQuoteError("Word mapping names must be identifiers outside the reserved context namespaces.", 422)
+
+
+def _validate_mapping_sources(data, mappings, inputs):
+    if not mappings:
+        return
+    catalogue = build_field_catalogue(**{
+        key: data.get(key) for key in ("contract_type", "line_of_business_id", "form_id", "form_version")
+    })
+    allowed = {field["path"] for field in catalogue["fields"]} | _input_paths(inputs)
+    if any(_normalize_indexed_path(path) not in allowed for path in mappings.values()):
+        raise PolicyRewriteQuoteError("A field mapping is unavailable for the selected document source.", 422)
 
 
 def _validate_file(file):
@@ -286,12 +308,15 @@ def create_template(data, file, uploaded_by):
         _validate_mappings(
             data.get("field_mappings") or {}, file_type, data["purpose"], data.get("input_fields") or [],
         )
+        _validate_mapping_sources(data, data.get("field_mappings") or {}, data.get("input_fields") or [])
 
         template = models.PolicyRewriteDocumentTemplate(
             name=data["name"],
             description=data.get("description"),
             purpose=data["purpose"],
             contract_type=data.get("contract_type"),
+            form_id=data.get("form_id"),
+            form_version=data.get("form_version"),
             line_of_business_id=data.get("line_of_business_id"),
             document_category_id=data["document_category_id"],
             original_filename=filename,
@@ -321,6 +346,8 @@ def update_template(template, data):
         "purpose": data.get("purpose", template.purpose),
         "contract_type": data.get("contract_type", template.contract_type),
         "line_of_business_id": data.get("line_of_business_id", template.line_of_business_id),
+        "form_id": data.get("form_id", template.form_id),
+        "form_version": data.get("form_version", template.form_version),
     }
     replacement = (
         db.session.get(models.PolicyRewriteDocumentTemplate, template.replaces_template_id)
@@ -333,6 +360,11 @@ def update_template(template, data):
         data.get("field_mappings", template.field_mappings) or {}, template.file_type, merged["purpose"],
         (data.get("input_fields", template.input_fields) or []) if inputs_changed else None,
     )
+    if inputs_changed or any(key in data for key in ("contract_type", "line_of_business_id", "form_id", "form_version")):
+        _validate_mapping_sources(
+            merged, data.get("field_mappings", template.field_mappings) or {},
+            data.get("input_fields", template.input_fields) or [],
+        )
     if "field_mappings" in data and template.file_type == "pdf_form":
         _validate_pdf_targets(_template_path(template), data["field_mappings"])
 
@@ -365,7 +397,12 @@ def update_template(template, data):
     return template
 
 
-def list_templates(*, purpose=None, contract_type=None, line_of_business_id=None, active_only=True):
+def list_templates(*, purpose=None, contract_type=None, line_of_business_id=None,
+                   form_id=None, form_version=None, active_only=True):
+    if (form_id is None) != (form_version is None) or (
+        form_id is not None and contract_type != "form"
+    ):
+        raise PolicyRewriteQuoteError("Form template filters require the Forms source and a form/version pair.", 422)
     query = models.PolicyRewriteDocumentTemplate.query
     if active_only:
         query = query.filter_by(is_active=True)
@@ -387,6 +424,12 @@ def list_templates(*, purpose=None, contract_type=None, line_of_business_id=None
         query = query.filter(
             (models.PolicyRewriteDocumentTemplate.line_of_business_id == line_of_business_id)
             | (models.PolicyRewriteDocumentTemplate.line_of_business_id.is_(None))
+        )
+    if form_id is not None:
+        query = query.filter(
+            models.PolicyRewriteDocumentTemplate.form_id.is_(None)
+            | ((models.PolicyRewriteDocumentTemplate.form_id == form_id)
+               & (models.PolicyRewriteDocumentTemplate.form_version == form_version))
         )
     return query.order_by(
         models.PolicyRewriteDocumentTemplate.purpose,
@@ -564,6 +607,10 @@ def _check_template_for_policy(template, context, quote, *, cancellation):
         raise PolicyRewriteQuoteError("This template is not available for the policy's line of business.", 422)
     if template.contract_type not in (None, context["contract_type"]):
         raise PolicyRewriteQuoteError("This template is not available for the policy's contract type.", 422)
+    if template.contract_type == "form" and (
+        template.form_id != context["form_id"] or template.form_version != context["form_version"]
+    ):
+        raise PolicyRewriteQuoteError("This template requires a different published form version.", 422)
     if template.purpose == "cancellation_letter" and not cancellation:
         raise PolicyRewriteQuoteError("A cancellation letter requires a cancellation snapshot.", 422)
     if cancellation and template.purpose != "cancellation_letter":

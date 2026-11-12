@@ -40,6 +40,8 @@ const props = defineProps<{
   quoteId: number;
   contractType: RewriteDocumentContractType;
   lineOfBusinessId: number;
+  formId?: number | null;
+  formVersion?: number | null;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
@@ -89,9 +91,11 @@ watch(
       props.quoteId,
       props.contractType,
       props.lineOfBusinessId,
+      props.formId,
+      props.formVersion,
     ] as const,
   async (
-    [visible, customerCode, quoteId, contractType, lineOfBusinessId],
+    [visible, customerCode, quoteId, contractType, lineOfBusinessId, formId, formVersion],
     _previous,
     onCleanup,
   ) => {
@@ -114,6 +118,9 @@ watch(
         policyRewriteDocumentsApi.listTemplates({
           contract_type: contractType,
           line_of_business_id: lineOfBusinessId,
+          ...(contractType === "form" && formId != null && formVersion != null
+            ? { form_id: formId, form_version: formVersion }
+            : {}),
         }),
         policyRewriteApi.getRevisions(customerCode, quoteId),
         // Only cancellation letters need these, so a failure must not block other documents.

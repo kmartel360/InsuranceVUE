@@ -35,21 +35,35 @@ operations also enforce the account's existing branch/brokerage scope.
 | GET | `/policy-rewrite/document-templates/<id>` | Settings and extracted Word variables/PDF field names (`template_fields`). |
 | GET | `/policy-rewrite/document-templates/<id>/file` | Download the template source (admin only). |
 | PUT | `/policy-rewrite/document-templates/<id>` | Update settings, mappings, inputs, or `is_active` with JSON. Deactivate rather than delete. |
-| GET | `/policy-rewrite/document-field-catalogue?contract_type=<auto\|home\|template>&line_of_business_id=<id>` | Admin-only field picker for template authoring, built from the line's contract schema rather than a policy. See "Line field catalogue" below. |
+| GET | `/policy-rewrite/document-field-catalogue` | Admin-only field picker for the explicit source, optionally restricted to a line. Forms also require `form_id` and `form_version`. See "Line field catalogue" below. |
 | GET | `/accounts/<code>/policy-rewrite/quotes/<id>/document-fields?revision_id=<id>` | Snapshot-backed field catalogue for an issued revision. Use `cancellation_id` instead for a cancellation snapshot; exactly one is required. |
 | GET | `/accounts/<code>/policy-rewrite/quotes/<id>/documents` | List generated documents for this rewrite policy. |
 | POST | `/accounts/<code>/policy-rewrite/quotes/<id>/revisions/<revision_id>/documents` | Generate from an immutable `issue` or `change_issue` revision. |
 | POST | `/accounts/<code>/policy-rewrite/quotes/<id>/cancellations/<cancellation_id>/documents` | Generate a cancellation letter from its saved cancellation snapshot. |
 
 Upload metadata includes `name`, `purpose`, `document_category_id`, optional
-`description`, `contract_type` (`auto`, `home`, `template`, or null for shared),
-`line_of_business_id`, `field_mappings`, `input_fields`, and optionally
+`description`, `contract_type` (`commercial`, `auto`, `home`, `form`, `template`,
+or null for shared), `line_of_business_id`, `field_mappings`, `input_fields`, and optionally
 `replaces_template_id`. Purposes are `declarations`, `change_letter`,
 `cancellation_letter`, `renewal_letter`, `pink_card`, `certificate`,
 `insurer_form`, and `other`. A replacement must target a built-in template and
 retain its purpose and scope; a partial unique index allows at most one active
 replacement. Generating from the built-in ID automatically selects its active
 replacement.
+
+The admin source picker distinguishes **Forms**, **Commercial (prebuilt)**,
+**Auto (prebuilt)** and **Home (prebuilt)**. Common policy, named-insured, insurer
+and mailing-address fields remain available for every source. **Shared / all
+sources** supports generic documents without making four copies. The older
+`template` adapter is explicitly labelled **Legacy coverage-template lines**;
+existing templates and saved line-only scopes are retained, not converted.
+
+Forms templates require a specific published `form_id` / `form_version` pair.
+The composite foreign key uses `RESTRICT`, so removing a referenced published
+version cannot silently broaden a template into a shared document. The nullable
+columns are added by `rewrite_document_sources_001`; existing templates are
+unchanged. When changing a Forms template to another source, clear both pin
+fields. A branded replacement retains the pin as well as purpose/type/line.
 
 Generation requires an issued policy. Cancellation letters, and only
 cancellation letters, use a cancellation snapshot; a cancellation that was later
@@ -65,15 +79,38 @@ paths before any policy exists. It returns
 from the same definitions the generation context uses, with the same safe-key
 filter, so a path offered here is accepted when a template is saved.
 
-- Query: `contract_type` (`auto`, `home`, `template`) and/or `line_of_business_id`.
-  A line implies its contract type; a mismatch is `422`, an unknown line `404`,
-  and a line that has no rewrite adapter `422`. `contract_type=template` without a
+- Query: `contract_type` and optionally `line_of_business_id`; Forms require
+  `form_id` and `form_version` as well. A line-only request keeps the older
+  inferred-source behavior, but the new picker sends the source explicitly.
+  This distinguishes prebuilt Commercial from builder Forms even on the same
+  line. A source/line mismatch is `422`, an unknown line or published form
+  version `404`, and a line that has no rewrite adapter `422`.
+  `contract_type=template` without a
   line returns only the template-metadata paths, because the component fields
   depend on the line's live coverage template.
 - Template lines list `contract.values.<component>[].<field>` for the line's live
   template including every optional specialty step, plus
   `contract.coverage_template.code`/`.name`. Component fields that look like
   banking data are never listed.
+- Prebuilt Commercial fields are derived from its coded contract schema:
+  Broker Declaration, Credit Consent, Customer Information/history, Operations,
+  repeating locations with Information/Coverage, Non-Location Coverages
+  (including Business Interruption and Equipment Breakdown), and Liability.
+  Optional fields on older snapshots resolve as blank rather than disappearing
+  from the catalogue. Transport coverage named `transit` remains available;
+  banking-specific transit-number fields are still excluded.
+- Forms use the selected immutable form/page/component definitions, not the
+  latest drafts or the form currently assigned to the line. Published data keys
+  replace internal answer IDs:
+  `contract.policy_answers.<page>.<component>.<field>` and
+  `contract.locations[].answers.<page>.<component>.<field>`.
+  Repeating groups append `<repeat_key>[]`, addresses expose their five parts,
+  and coverage tables expose their row/column and extra-input keys. Static
+  labels, spacers, member-picker IDs and N/A table cells are not mappable.
+  Account/member-backed fields use only the locked values frozen into the
+  selected policy snapshot. Unselected specialty pages supply blank answers.
+  Other recorded answers are retained; templates should use the included/choice
+  flags when conditionally displaying coverage.
 - `scope` is `policy`, `change` (valid only for `change_letter` templates) or
   `cancellation` (valid only for `cancellation_letter` templates); the admin UI
   should offer only scopes that suit the chosen purpose.
@@ -117,6 +154,9 @@ The server rejects a mapping with `422` when it could never resolve:
   `address2`, `city`, `province`, `postal_code`.
 - A branded replacement keeps the built-in's `purpose`, `contract_type` and
   line exactly; they cannot be edited on a replacement.
+- Mappings edited or uploaded for a source must exist in its catalogue (or name
+  a declared one-off input). A source change cannot silently keep incompatible
+  coverage mappings.
 
 The template file itself is immutable after upload; upload a new template to
 change it. A template whose category was later deactivated cannot be saved,
@@ -161,7 +201,8 @@ listed only in the policy Documents panel, not in the legacy client Documents ta
 "Rewrite Document Templates"):
 
 - `/admin/policy-rewrite/document-templates` lists each template's name, purpose,
-  scope (all policies, a contract type, or one line), format, category and
+  source (shared, a prebuilt type, a published form version, or an explicitly
+  source-qualified line), format, category and
   status, with tags for built-ins and branded replacements. The purpose filter
   works on the loaded rows. "Show inactive templates" requests
   `include_inactive=true`, which also reveals built-ins that a replacement hides.
@@ -182,7 +223,8 @@ listed only in the policy Documents panel, not in the legacy client Documents ta
   together; Discard changes reverts them. Mapping edits are blocked, rather than
   dropped, while the field list cannot be loaded.
 
-**Policy Documents panel.** Issued Auto and Home policies have a Documents tab
+**Policy Documents panel.** Issued Auto, Home, prebuilt Commercial and builder
+Form policies have a Documents tab
 listing the generated files (view and download) and a **Generate document**
 dialog. The dialog offers the templates for the policy's contract type and line,
 grouped by purpose, then the snapshot to generate from: an issued revision for
@@ -192,8 +234,11 @@ a form in which sensitive text is masked and certificate holder and additional
 insured are contact pickers that can add a contact inline. Typed values exist
 only while the dialog is open. They are cleared on close and after a successful
 generation, and are never stored in the database, Pinia, browser storage or logs.
-Coverage-template lines have no policy page yet, so they have no Documents tab;
-the API already supports them.
+Form templates are filtered by the pinned form/version as well as line, and the
+server checks that pin against the selected immutable revision or cancellation,
+not the mutable quote. Automatic change letters use the same matching, preferring
+a matching pinned-form template over a generic line/type/shared template.
+Legacy coverage-template lines still have no policy page; the API supports them.
 
 ### Automatic change letters
 

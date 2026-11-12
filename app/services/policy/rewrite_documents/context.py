@@ -25,9 +25,11 @@ _PRIVATE_OR_INTERNAL_KEYS = {
     "source_change_id",
     "template_version_id",
     "vehicle_key",
+    "commercial_schema_version",
+    "schema_version",
 }
 _SENSITIVE_KEY = re.compile(
-    r"bank|transit|institution|account.?number|account.?holder|routing", re.I,
+    r"bank|branch.?transit|transit.?(number|code)|institution|account.?number|account.?holder|routing", re.I,
 )
 _DATE_VALUE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -179,39 +181,69 @@ def _scope(path):
     return root if root in {"change", "cancellation"} else "policy"
 
 
-def build_field_catalogue(*, line_of_business_id=None, contract_type=None):
+def document_adapter(line, contract_type):
+    from app.services.policy import rewrite_lines
+
+    if not contract_type:
+        return rewrite_lines.adapter_for(line, require_active=False) if line else None
+    adapter = rewrite_lines.adapter_by_key(contract_type)
+    if line is not None:
+        matches = (
+            (contract_type in {"auto", "home"} and line.coverage_type == contract_type)
+            or (contract_type == "commercial" and line.business_segment == "commercial"
+                and line.coverage_type not in {"auto", "home"})
+            or (contract_type == "template" and line.coverage_template_id is not None)
+            or contract_type == "form"
+        )
+        if not matches:
+            raise PolicyRewriteQuoteError("The template contract type does not match the selected line.", 422)
+    return adapter
+
+
+def build_field_catalogue(*, line_of_business_id=None, contract_type=None, form_id=None, form_version=None):
     """List the context paths a template for this scope can map, before any policy exists.
 
     The result is built from the same definitions that validate mappings at generation
     time, so every path offered here is accepted for a policy on the same line.
     """
-    from app.services.policy import rewrite_lines
-
     line = None
-    adapter = None
     if line_of_business_id is not None:
         line = db.session.get(models.LineOfBusiness, line_of_business_id)
         if line is None:
             raise PolicyRewriteQuoteError("The selected line of business was not found.", 404)
-        adapter = rewrite_lines.adapter_for(line, require_active=False)
-        if contract_type and adapter.key != contract_type:
-            raise PolicyRewriteQuoteError("The template contract type does not match the selected line.", 422)
-    elif contract_type:
-        adapter = rewrite_lines.adapter_by_key(contract_type)
+    adapter = document_adapter(line, contract_type)
+    if adapter and adapter.key == "form":
+        if not form_id or not form_version:
+            raise PolicyRewriteQuoteError("Choose a specific builder form and published version.", 422)
+        if coverage_form_version(form_id, form_version) is None:
+            raise PolicyRewriteQuoteError("The published form version was not found.", 404)
+    elif form_id is not None or form_version is not None:
+        raise PolicyRewriteQuoteError("Only Forms templates can select a published form version.", 422)
 
     definitions = base_field_definitions(
         adapter.key if adapter else None, change=True, cancellation=True,
     )
     if adapter is not None:
-        definitions += adapter.line_field_definitions(line)
+        definitions += (
+            adapter.document_field_definitions({"form_id": form_id, "form_version": form_version})
+            if adapter.key == "form" else adapter.line_field_definitions(line)
+        )
     return {
         "contract_type": adapter.key if adapter else None,
         "line_of_business_id": line.id if line else None,
+        "form_id": form_id,
+        "form_version": form_version,
         "fields": [
             {**field, "scope": _scope(field["path"])}
             for field in _document_fields({}, definitions)
         ],
     }
+
+
+def coverage_form_version(form_id, number):
+    from app.services import coverage_builder_rewrite_forms
+
+    return coverage_builder_rewrite_forms.get_published_version(form_id, number)
 
 
 def build_document_context(quote, revision=None, *, cancellation=None):
@@ -295,6 +327,8 @@ def build_document_context(quote, revision=None, *, cancellation=None):
         "cancellation_id": cancellation.id if cancellation is not None else None,
         "revision_type": revision.revision_type if revision is not None else "cancellation",
         "contract_type": adapter.key,
+        "form_id": contract.get("form_id") if adapter.key == "form" else None,
+        "form_version": contract.get("form_version") if adapter.key == "form" else None,
         "data": data,
         "fields": _document_fields(data, definitions),
     }

@@ -17,9 +17,11 @@ export const REWRITE_DOCUMENT_PURPOSES = [
 export type RewriteDocumentPurpose = (typeof REWRITE_DOCUMENT_PURPOSES)[number]["value"];
 
 export const REWRITE_DOCUMENT_CONTRACT_TYPES = [
-  { value: "auto", label: "Auto" },
-  { value: "home", label: "Home" },
-  { value: "template", label: "Coverage-template lines" },
+  { value: "commercial", label: "Commercial (prebuilt)" },
+  { value: "auto", label: "Auto (prebuilt)" },
+  { value: "home", label: "Home (prebuilt)" },
+  { value: "form", label: "Forms" },
+  { value: "template", label: "Legacy coverage-template lines" },
 ] as const;
 
 export type RewriteDocumentContractType = (typeof REWRITE_DOCUMENT_CONTRACT_TYPES)[number]["value"];
@@ -56,6 +58,9 @@ export interface RewriteDocumentTemplate {
   description: string | null;
   purpose: RewriteDocumentPurpose;
   contract_type: RewriteDocumentContractType | null;
+  form_id?: number | null;
+  form_version?: number | null;
+  form_name?: string | null;
   line_of_business_id: number | null;
   line_of_business_name: string | null;
   document_category_id: number;
@@ -82,6 +87,8 @@ export interface RewriteDocumentTemplateQuery {
   purpose?: RewriteDocumentPurpose;
   contract_type?: RewriteDocumentContractType;
   line_of_business_id?: number;
+  form_id?: number;
+  form_version?: number;
   /** Admin only. */
   include_inactive?: boolean;
 }
@@ -92,6 +99,8 @@ export interface RewriteDocumentTemplateSettings {
   purpose: RewriteDocumentPurpose;
   /** Null or omitted shares the template with every contract type. */
   contract_type?: RewriteDocumentContractType | null;
+  form_id?: number | null;
+  form_version?: number | null;
   line_of_business_id?: number | null;
   document_category_id: number;
   /** Only a built-in template can be replaced; a branded copy keeps its purpose and scope. */
@@ -125,12 +134,16 @@ export interface RewriteDocumentFieldCatalogue {
   /** Null when the catalogue was requested without a line or contract type. */
   contract_type: RewriteDocumentContractType | null;
   line_of_business_id: number | null;
+  form_id?: number | null;
+  form_version?: number | null;
   fields: RewriteDocumentCatalogueField[];
 }
 
 export interface RewriteDocumentFieldCatalogueQuery {
   contract_type?: RewriteDocumentContractType;
   line_of_business_id?: number;
+  form_id?: number;
+  form_version?: number;
 }
 
 /** Date `YYYY-MM-DD`, number, boolean or a contact id; null when left empty. */

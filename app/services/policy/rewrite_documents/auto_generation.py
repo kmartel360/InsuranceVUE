@@ -18,16 +18,20 @@ GENERIC_FAILURE = "The document could not be generated."
 
 
 def _specificity(template):
+    if template.form_id is not None:
+        return 4 if template.line_of_business_id is not None else 3
     if template.line_of_business_id is not None:
         return 2
     return 1 if template.contract_type is not None else 0
 
 
 def _most_specific_templates(quote, revision):
-    contract_type = build_document_context(quote, revision)["contract_type"]
+    context = build_document_context(quote, revision)
     candidates = service.list_templates(
         purpose="change_letter",
-        contract_type=contract_type,
+        contract_type=context["contract_type"],
+        form_id=context["form_id"],
+        form_version=context["form_version"],
         line_of_business_id=quote.line_of_business_id,
     )
     if not candidates:

@@ -79,11 +79,7 @@ onActivated(() => {
   }
 });
 
-const appliesTo = (item: RewriteDocumentTemplate) =>
-  scopeLabel(
-    { contract_type: item.contract_type, line_of_business_id: item.line_of_business_id },
-    item.line_of_business_name,
-  );
+const appliesTo = (item: RewriteDocumentTemplate) => scopeLabel(item, item.line_of_business_name);
 
 async function downloadSource(item: RewriteDocumentTemplate) {
   try {
@@ -265,7 +261,7 @@ function created(template: RewriteDocumentTemplate) {
           }}</span>
         </template>
       </Column>
-      <Column header="Applies to" style="width: 190px">
+      <Column header="Source" style="width: 230px">
         <template #body="{ data }: { data: RewriteDocumentTemplate }">
           <span class="text-sm text-surface-700">{{ appliesTo(data) }}</span>
         </template>

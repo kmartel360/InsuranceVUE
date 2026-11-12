@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   listTemplates: vi.fn(),
   getAllCategories: vi.fn(),
   listLines: vi.fn(),
+  listForms: vi.fn(),
 }));
 
 vi.mock("@/services/policyRewriteDocumentsApi", async (importOriginal) => ({
@@ -27,6 +28,9 @@ vi.mock("@/services/documentCategoriesApi", () => ({
   getAllCategories: mocks.getAllCategories,
 }));
 vi.mock("@/services/organizationsApi", () => ({ lobApi: { list: mocks.listLines } }));
+vi.mock("@/modules/coverage-builder-rewrite/services/formsApi", () => ({
+  formsApi: { list: mocks.listForms },
+}));
 
 const category = (
   id: number,
@@ -136,8 +140,16 @@ const pdf = (name = "Pre-authorized debit.pdf") =>
   new File(["pdf"], name, { type: "application/pdf" });
 
 let wrapper: VueWrapper;
+let restoreClock: () => void;
 beforeEach(() => {
   vi.resetAllMocks();
+  const wallClock = Date.now.bind(Date);
+  let latest = 0;
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => {
+    latest = Math.max(latest, wallClock());
+    return latest;
+  });
+  restoreClock = () => clock.mockRestore();
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -145,11 +157,13 @@ beforeEach(() => {
   }));
   mocks.getAllCategories.mockResolvedValue(categories);
   mocks.listLines.mockResolvedValue(lines);
+  mocks.listForms.mockResolvedValue([]);
   mocks.listTemplates.mockResolvedValue([]);
   mocks.createTemplate.mockResolvedValue(created);
 });
 afterEach(() => {
   wrapper?.unmount();
+  restoreClock();
   vi.unstubAllGlobals();
 });
 
@@ -196,6 +210,33 @@ const isDisabled = (candidate: { attributes: (name: string) => string | undefine
   candidate.attributes("disabled") !== undefined;
 
 describe("RewriteTemplateUploadDialog", () => {
+  it("uploads a template scoped to a specific published builder form", async () => {
+    mocks.listForms.mockResolvedValue([
+      { id: 31, name: "Application", versions: [{ number: 2, name: "Published application" }] },
+    ]);
+    await open();
+    const file = docx();
+    await fillValid(file);
+    await choose("rewrite-template-scope", "form:31:2");
+    await upload();
+    expect(mocks.createTemplate).toHaveBeenCalledWith(
+      file,
+      expect.objectContaining({
+        contract_type: "form",
+        form_id: 31,
+        form_version: 2,
+        line_of_business_id: null,
+      }),
+    );
+  });
+
+  it("reports unavailable published sources instead of silently omitting Forms", async () => {
+    mocks.listForms.mockRejectedValue(new Error("offline"));
+    await open();
+    expect(wrapper.text()).toContain("offline");
+    expect(wrapper.find('input[type="file"]').exists()).toBe(false);
+  });
+
   describe("loading", () => {
     it("loads the categories, lines and built-in templates when opened", async () => {
       await open();
@@ -269,15 +310,17 @@ describe("RewriteTemplateUploadDialog", () => {
         items: { label: string; value: string }[];
       }[];
       expect(groups.map((group) => group.label)).toEqual([
-        "Any policy",
-        "Contract type",
+        "Shared",
+        "Prebuilt sources",
+        "Forms · published versions",
+        "Legacy source",
         "Line of business",
       ]);
       // Marine has no contract type the rewrite supports, so it cannot be targeted.
-      expect(groups[2]!.items).toEqual([
-        { label: "Cargo", value: "line:5" },
-        { label: "Homeowners", value: "line:4" },
-        { label: "Personal Auto", value: "line:3" },
+      expect(groups[4]!.items).toEqual([
+        { label: "Legacy coverage-template lines · Cargo", value: "type:template:line:5" },
+        { label: "Home (prebuilt) · Homeowners", value: "type:home:line:4" },
+        { label: "Auto (prebuilt) · Personal Auto", value: "type:auto:line:3" },
       ]);
     });
 
@@ -608,8 +651,7 @@ describe("RewriteTemplateUploadDialog", () => {
       const file = docx();
       await fillValid(file);
       await choose("rewrite-template-replaces", 33);
-      // The select collapses this to the line, but the server requires the exact pair.
-      expect(selectById("rewrite-template-scope").props("modelValue")).toBe("line:3");
+      expect(selectById("rewrite-template-scope").props("modelValue")).toBe("type:auto:line:3");
       await upload();
 
       expect(mocks.createTemplate).toHaveBeenCalledExactlyOnceWith(
@@ -632,10 +674,12 @@ describe("RewriteTemplateUploadDialog", () => {
         items: { label: string; value: string }[];
       }[];
       expect(groups.flatMap((group) => group.items)).toContainEqual({
-        label: "Retired cargo",
-        value: "line:99",
+        label: "Legacy coverage-template lines · Retired cargo",
+        value: "type:template:line:99",
       });
-      expect(selectById("rewrite-template-scope").props("modelValue")).toBe("line:99");
+      expect(selectById("rewrite-template-scope").props("modelValue")).toBe(
+        "type:template:line:99",
+      );
     });
 
     it("unlocks purpose and scope again when the choice is cleared", async () => {

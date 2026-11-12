@@ -768,8 +768,12 @@ can be updated. Form-backed policy changes can update named insureds and mailing
 address without changing the saved insurer, policy number or term.
 
 Issued form-backed policies present **Policy Information**, **Coverage** and
-**Documents** tabs. Existing policy documents can be viewed and downloaded;
-document-template generation is not yet supported for the `form` contract type.
+**Documents** tabs. Documents can be viewed, downloaded and generated from issued
+or cancellation snapshots. Rewrite document templates explicitly select a
+published form/version; their common fields remain available alongside the
+published-key form fields. Prebuilt Commercial is a separate document source
+and includes its coded sections and repeating locations. See
+[Templates & Document Generation](templates.md) for scoping and mapping paths.
 
 Policy endpoints:
 

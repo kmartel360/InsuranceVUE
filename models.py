@@ -3995,6 +3995,17 @@ class PolicyRewriteDocumentTemplate(db.Model):
     """A rewrite-only DOCX or fillable-PDF generation template."""
     __tablename__ = "policy_rewrite_document_templates"
     __table_args__ = (
+        db.ForeignKeyConstraint(
+            ["form_id", "form_version"],
+            ["coverage_builder_rewrite_form_versions.form_id", "coverage_builder_rewrite_form_versions.number"],
+            name="fk_rewrite_document_template_form_version",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint(
+            "(contract_type IS NOT NULL AND contract_type = 'form' AND form_id IS NOT NULL AND form_version IS NOT NULL) OR "
+            "((contract_type IS NULL OR contract_type <> 'form') AND form_id IS NULL AND form_version IS NULL)",
+            name="ck_rewrite_document_template_form_scope",
+        ),
         CheckConstraint(
             "file_type IN ('docx', 'pdf_form')",
             name="ck_policy_rewrite_document_templates_file_type",
@@ -4013,6 +4024,8 @@ class PolicyRewriteDocumentTemplate(db.Model):
     description = db.Column(db.Text)
     purpose = db.Column(db.String(50), nullable=False, index=True)
     contract_type = db.Column(db.String(32), nullable=True, index=True)
+    form_id = db.Column(db.Integer, nullable=True)
+    form_version = db.Column(db.Integer, nullable=True)
     line_of_business_id = db.Column(
         db.Integer,
         db.ForeignKey("policy_type.id", ondelete="SET NULL"),
@@ -4050,6 +4063,7 @@ class PolicyRewriteDocumentTemplate(db.Model):
     )
 
     category = db.relationship("DocumentCategory")
+    form_source = db.relationship("CoverageBuilderRewriteFormVersion", foreign_keys=[form_id, form_version])
     line_of_business = db.relationship("LineOfBusiness")
     replaces_template = db.relationship(
         "PolicyRewriteDocumentTemplate",

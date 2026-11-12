@@ -22,14 +22,21 @@ const props = defineProps<{
   quoteId: number;
   contractType?: RewriteDocumentContractType;
   lineOfBusinessId?: number;
+  formId?: number | null;
+  formVersion?: number | null;
 }>();
 
 const toast = useToast();
 const generationContext = computed(() =>
-  props.contractType && props.lineOfBusinessId
+  props.contractType &&
+  props.lineOfBusinessId &&
+  (props.contractType !== "form" || (props.formId && props.formVersion))
     ? {
         contractType: props.contractType,
         lineOfBusinessId: props.lineOfBusinessId,
+        ...(props.contractType === "form"
+          ? { formId: props.formId, formVersion: props.formVersion }
+          : {}),
       }
     : null,
 );
@@ -124,8 +131,8 @@ function generated(document: RewriteGeneratedDocument) {
       />
     </div>
     <Message v-if="!canGenerate" severity="info" :closable="false">
-      Document generation is not yet available for Coverage Builder Rewrite policies. Existing
-      documents can still be viewed or downloaded here.
+      The policy's document source could not be resolved. Existing documents can still be viewed or
+      downloaded here.
     </Message>
 
     <div
@@ -240,6 +247,8 @@ function generated(document: RewriteGeneratedDocument) {
       :quote-id="quoteId"
       :contract-type="generationContext.contractType"
       :line-of-business-id="generationContext.lineOfBusinessId"
+      :form-id="generationContext.formId ?? null"
+      :form-version="generationContext.formVersion ?? null"
       @generated="generated"
     />
   </section>

@@ -695,10 +695,16 @@ def test_rewrite_document_migration_round_trip_matches_models(db):
     spec = importlib.util.spec_from_file_location("rewrite_document_migration", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    source_path = path.with_name("rewrite_document_sources_001.py")
+    source_spec = importlib.util.spec_from_file_location("rewrite_document_sources_migration", source_path)
+    source_module = importlib.util.module_from_spec(source_spec)
+    source_spec.loader.exec_module(source_module)
     connection = db.session.connection()
     with Operations.context(MigrationContext.configure(connection)):
+        source_module.downgrade()
         module.downgrade()
         module.upgrade()
+        source_module.upgrade()
     inspector = sa.inspect(connection)
     for name in (
         "policy_rewrite_quote_id", "policy_rewrite_revision_id",
@@ -710,6 +716,12 @@ def test_rewrite_document_migration_round_trip_matches_models(db):
     assert {column["name"] for column in inspector.get_columns("policy_rewrite_document_templates")} == {
         column.name for column in models.PolicyRewriteDocumentTemplate.__table__.columns
     }
+    form_fk = next(
+        fk for fk in inspector.get_foreign_keys("policy_rewrite_document_templates")
+        if fk["constrained_columns"] == ["form_id", "form_version"]
+    )
+    assert form_fk["options"]["ondelete"] == "RESTRICT"
+    assert form_fk["referred_columns"] == ["form_id", "number"]
 
 
 def test_generated_documents_cannot_escape_scope_or_revision_links(

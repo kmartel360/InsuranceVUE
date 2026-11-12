@@ -1,11 +1,23 @@
 import copy
+import uuid
+from types import SimpleNamespace
 
 import pytest
+from docx import Document as WordDocument
+from sqlalchemy.exc import IntegrityError
 
 import models
 from tests.auth_support import established_session_headers
 from tests.test_policy_rewrite_auto_quotes import _rewrite_auto_setup
 from tests.test_policy_rewrite_documents import backend  # noqa: F401  (issued Auto policy fixture)
+from tests.test_policy_rewrite_documents import _upload
+from tests.test_coverage_builder_rewrite_forms import (
+    _component_payload, _create_form, _placement, _publish_component, _publish_form, _publish_page,
+)
+from app.services.policy.rewrite_documents import service
+from app.services.policy.rewrite_documents.context import build_document_context
+from app.services.policy.rewrite_lines.commercial import _load as load_commercial
+from tests.test_policy_rewrite_commercial import _coverage_information, _customer_information, _locations, _operations
 from tests.test_policy_rewrite_template_lines import _component, template_fixture
 
 URL = "/api/policy-rewrite/document-field-catalogue"
@@ -169,3 +181,253 @@ def test_catalogue_is_admin_only(backend, make_user):
     operator = established_session_headers(make_user(email="catalogue-operator@example.test"))
     assert _get(backend.client, operator, contract_type="auto").status_code == 403
     assert backend.client.get(URL).status_code == 401
+
+
+@pytest.fixture
+def form_source(backend, db, admin_headers):
+    payload = _component_payload("Document source")
+    group = payload["definition"]["sections"][0]["groups"][0]
+    original = group["fields"][0]
+    frozen_field = {
+        **original, "id": str(uuid.uuid4()), "key": "insured_name", "type": "text",
+        "label": "Insured name",
+        "source": {"entity": "account", "attribute": "name", "picker_field_id": None, "address_type": None},
+    }
+    group["fields"].append(frozen_field)
+    address_field = {
+        **frozen_field, "id": str(uuid.uuid4()), "key": "postal_address", "type": "address",
+        "label": "Postal address", "source": {**frozen_field["source"], "attribute": "address"},
+    }
+    group["fields"].append(address_field)
+    repeat_id, repeat_field_id = str(uuid.uuid4()), str(uuid.uuid4())
+    payload["definition"]["sections"][0]["groups"].append({
+        "id": repeat_id, "title": "Items", "column": 1, "kind": "repeat",
+        "repeat": {"key": "items", "item_label": "Item", "min_items": 0, "max_items": 10,
+                   "layout": "stacked", "title_field_ids": []},
+        "fields": [{**original, "id": repeat_field_id, "key": "amount"}],
+    })
+    row_id, column_id, input_id = (str(uuid.uuid4()) for _ in range(3))
+    payload["definition"]["sections"][0]["groups"].append({
+        "id": str(uuid.uuid4()), "title": "Coverage", "column": 1, "kind": "table", "fields": [],
+        "table": {
+            "row_header": "Coverage", "included_column": True, "included_label": "Included",
+            "columns": [{"id": column_id, "key": "insured_limit", "label": "Limit", "type": "currency", "options": []}],
+            "rows": [{
+                "id": row_id, "key": "equipment", "label": "Equipment", "required": False,
+                "na_column_ids": [], "option_overrides": [],
+                "inputs": [{"id": input_id, "key": "notes", "label": "Notes", "type": "text"}],
+            }],
+        },
+    })
+    component = _publish_component(backend.client, admin_headers, "Document source", payload=payload)
+    location_component = _publish_component(
+        backend.client, admin_headers, "Building source", payload={**payload, "name": "Building source"},
+    )
+    specialty_component = _publish_component(
+        backend.client, admin_headers, "Optional source", payload={**payload, "name": "Optional source"},
+    )
+    page = _publish_page(backend.client, admin_headers, [component], name="Details")
+    location_page = _publish_page(backend.client, admin_headers, [location_component], name="Building details")
+    specialty_page = _publish_page(backend.client, admin_headers, [specialty_component], name="Optional", kind="specialty")
+    placement = _placement(page, "details")
+    location = {**_placement(location_page, "building"), "scope": "location"}
+    specialty = _placement(specialty_page, "optional")
+    form = _create_form(backend.client, admin_headers, [placement, location], [specialty], name="Commercial application")
+    published = _publish_form(backend.client, admin_headers, form)
+    assert published.status_code == 200, published.json
+    version = models.CoverageBuilderRewriteFormVersion.query.filter_by(form_id=form["id"], number=1).one()
+    db.session.add(models.CoverageBuilderRewriteFormVersion(
+        form_id=form["id"], number=2, name="Later application",
+        description="", definition=copy.deepcopy(version.definition), published_by="admin",
+    ))
+    db.session.commit()
+    block_id = page["definition"]["components"][0]["id"]
+    location_block_id = location_page["definition"]["components"][0]["id"]
+    item_id = str(uuid.uuid4())
+    answers = {original["id"]: 0, frozen_field["id"]: "Mutable submitted name",
+               f"{repeat_id}:items": [item_id], f"{item_id}:{repeat_field_id}": 75000,
+               f"{row_id}:included": False, f"{row_id}:{column_id}": 25000, input_id: "Stored notes",
+               f"{address_field['id']}:city": "Mutable city"}
+    locked = {frozen_field["id"]: "Frozen insured", f"{address_field['id']}:city": "Frozen city"}
+    contract = {
+        "schema_version": 1, "form_id": form["id"], "form_version": 1,
+        "policy_answers": {placement["id"]: {block_id: answers}},
+        "policy_locked_answers": {placement["id"]: {block_id: locked}},
+        "policy_specialty_pages": [],
+        "locations": [{
+            "location_id": str(uuid.uuid4()), "address": {"city": "Ottawa"},
+            "answers": {location["id"]: {location_block_id: answers}},
+            "locked_answers": {location["id"]: {location_block_id: {frozen_field["id"]: "Frozen building insured"}}},
+            "specialty_pages": [],
+        }],
+    }
+    return SimpleNamespace(id=form["id"], contract=contract, version=version)
+
+
+def test_commercial_catalogue_and_generation_cover_every_coded_section_from_the_snapshot(
+    backend, db, admin_headers, monkeypatch,
+):
+    contract = load_commercial({
+        "commercial_schema_version": 1, **_coverage_information(),
+        "customer_information": _customer_information(), "operations": _operations(), "locations": _locations(),
+    })
+    snapshot = copy.deepcopy(backend.revision.contract_snapshot)
+    snapshot["contract_data"] = contract
+    backend.revision.contract_snapshot = snapshot
+    backend.quote.contract_data = {"commercial_schema_version": 1}
+    line = db.session.get(models.LineOfBusiness, backend.quote.line_of_business_id)
+    line.business_segment, line.coverage_type = "commercial", None
+    db.session.commit()
+    catalogue = _fields(_get(backend.client, admin_headers, contract_type="commercial", line_of_business_id=line.id))
+    expected = {
+        "contract.broker_declaration.new_business_to_office",
+        "contract.credit_consent.home_address.city",
+        "contract.customer_information.current_policies.rows[].expiring_premium",
+        "contract.operations.revenue_rows[].description",
+        "contract.locations[].information.broker_visited",
+        "contract.non_location_coverages.multi_peril.transit.limit",
+        "contract.non_location_coverages.business_interruption.specified_limit.limit",
+        "contract.non_location_coverages.equipment_breakdown.backup_power",
+        "contract.liability.coverages.general_aggregate.limit",
+    }
+    assert expected <= catalogue.keys()
+    assert catalogue["contract.non_location_coverages.equipment_breakdown.backup_power"]["type"] == "boolean"
+    assert catalogue["contract.customer_information.current_policies.rows[].expiring_premium"]["type"] == "currency"
+    assert not any(path.endswith(("_id", ".id", "commercial_schema_version")) for path in catalogue)
+    context = build_document_context(backend.quote, backend.revision)
+    assert {path for path, field in catalogue.items() if field["scope"] == "policy"} <= {
+        field["path"] for field in context["fields"]
+    }
+    assert context["data"]["contract"]["customer_information"]["website"] == contract["customer_information"]["website"]
+    assert "id" not in context["data"]["contract"]["customer_information"]["claims"]["rows"][0]
+    captured = []
+    def render(template, context, path):
+        captured.append(service._pdf_context(template, context))
+        path.write_bytes(b"%PDF-1.7\nsample")
+    monkeypatch.setattr(service, "_render_pdf", render)
+    upload = _upload(backend, admin_headers, metadata={
+        "contract_type": "commercial",
+        "field_mappings": {"equipment": "contract.non_location_coverages.equipment_breakdown.backup_power"},
+    })
+    assert upload.status_code == 201, upload.json
+    generated = backend.client.post(
+        f"{backend.path}/revisions/{backend.revision.id}/documents",
+        json={"template_id": upload.json["data"]["id"]}, headers=admin_headers,
+    )
+    assert generated.status_code == 201, generated.json
+    assert captured == [{"equipment": contract["non_location_coverages"]["equipment_breakdown"]["backup_power"]}]
+
+
+def test_shared_template_cannot_retain_a_form_pin_in_the_database(backend, db, admin_headers, form_source):
+    uploaded = _upload(backend, admin_headers, metadata={
+        "contract_type": "form", "form_id": form_source.id, "form_version": 1,
+    })
+    assert uploaded.status_code == 201, uploaded.json
+    template = db.session.get(models.PolicyRewriteDocumentTemplate, uploaded.json["data"]["id"])
+    with pytest.raises(IntegrityError, match="ck_rewrite_document_template_form_scope"):
+        with db.session.begin_nested():
+            template.contract_type = None
+            db.session.flush()
+    assert template.contract_type == "form"
+
+
+def test_form_sources_pin_catalogue_matching_and_generation_without_reading_live_answers(
+    backend, db, admin_headers, form_source, monkeypatch,
+):
+    snapshot = copy.deepcopy(backend.revision.contract_snapshot)
+    snapshot["contract_data"] = form_source.contract
+    backend.revision.contract_snapshot = snapshot
+    backend.quote.contract_data = {**form_source.contract, "form_version": 2, "policy_answers": {}}
+    line = db.session.get(models.LineOfBusiness, backend.quote.line_of_business_id)
+    line.coverage_builder_rewrite_form_id = form_source.id
+    line.business_segment, line.coverage_type = "commercial", None
+    db.session.commit()
+    fields = _fields(_get(
+        backend.client, admin_headers, contract_type="form", form_id=form_source.id, form_version=1,
+    ))
+    path = "contract.policy_answers.details.item_0"
+    assert fields[f"{path}.limit"]["type"] == "currency"
+    assert fields[f"{path}.items[].amount"]["type"] == "currency"
+    assert fields[f"{path}.equipment.included"]["type"] == "boolean"
+    assert "contract.policy_answers.optional.item_0.equipment.insured_limit" in fields
+    assert "contract.locations[].answers.building.item_0.insured_name" in fields
+    assert {"policy.policy_number", "addresses.mailing.city"} <= fields.keys()
+    assert not any("-" in field or "locked_answers" in field for field in fields)
+    assert _get(
+        backend.client, admin_headers, contract_type="commercial", line_of_business_id=line.id,
+    ).status_code == 200
+    template = _upload(backend, admin_headers, metadata={
+        "contract_type": "form", "form_id": form_source.id, "form_version": 1,
+        "field_mappings": {
+            "insured": f"{path}.insured_name", "limit": f"{path}.limit",
+            "item": f"{path}.items[0].amount",
+            "building": "contract.locations[0].answers.building.item_0.insured_name",
+            "included": f"{path}.equipment.included", "notes": f"{path}.equipment.notes",
+            "city": f"{path}.postal_address.city",
+        },
+    }, text="{{ insured }} / {{ limit }} / {{ item }} / {{ building }} / {{ included }} / {{ city }}")
+    assert template.status_code == 201, template.json
+    wrong_version = _upload(backend, admin_headers, metadata={
+        "contract_type": "form", "form_id": form_source.id, "form_version": 2,
+    })
+    assert wrong_version.status_code == 201, wrong_version.json
+    shared = _upload(backend, admin_headers, metadata={"contract_type": None})
+    assert shared.status_code == 201, shared.json
+    listed = backend.client.get("/api/policy-rewrite/document-templates", query_string={
+        "contract_type": "form", "form_id": form_source.id, "form_version": 1,
+        "line_of_business_id": line.id,
+    }, headers=admin_headers)
+    assert {row["id"] for row in listed.json["data"]} == {template.json["data"]["id"], shared.json["data"]["id"]}
+    captured = []
+    rendered = []
+    render_pdf = service._render_pdf
+    def convert(source, output):
+        rendered.append("\n".join(paragraph.text for paragraph in WordDocument(str(source)).paragraphs))
+        output.write_bytes(b"%PDF-1.7\nsample")
+        return True
+    def render(template, context, path):
+        captured.append(service._pdf_context(template, context))
+        render_pdf(template, context, path)
+    monkeypatch.setattr(service, "convert_docx_to_pdf", convert)
+    monkeypatch.setattr(service, "_render_pdf", render)
+    def generate(template_id):
+        return backend.client.post(
+            f"{backend.path}/revisions/{backend.revision.id}/documents",
+            json={"template_id": template_id}, headers=admin_headers,
+        )
+    assert generate(wrong_version.json["data"]["id"]).status_code == 422
+    generated = generate(template.json["data"]["id"])
+    assert generated.status_code == 201, generated.json
+    assert captured == [{
+        "insured": "Frozen insured", "limit": 0, "item": 75000, "building": "Frozen building insured",
+        "included": False, "notes": "Stored notes", "city": "Frozen city",
+    }]
+    assert rendered == ["Frozen insured / 0 / 75000 / Frozen building insured / False / Frozen city"]
+    assert generate(shared.json["data"]["id"]).status_code == 201
+    changed = backend.client.put(
+        f"/api/policy-rewrite/document-templates/{template.json['data']['id']}",
+        json={"contract_type": None, "form_id": None, "form_version": None, "field_mappings": {}},
+        headers=admin_headers,
+    )
+    assert changed.status_code == 200, changed.json
+    assert changed.json["data"]["form_id"] is None
+
+
+@pytest.mark.parametrize("query", [
+    {"contract_type": "form"},
+    {"contract_type": "form", "form_id": 1},
+    {"contract_type": "commercial", "form_id": 1, "form_version": 1},
+])
+def test_catalogue_requires_an_explicit_form_version_only_for_forms(backend, admin_headers, query):
+    assert _get(backend.client, admin_headers, **query).status_code == 422
+
+
+@pytest.mark.parametrize(("metadata", "status"), [
+    ({"contract_type": "form"}, 422),
+    ({"contract_type": "commercial", "form_id": 1, "form_version": 1}, 422),
+    ({"contract_type": "form", "form_id": 999999, "form_version": 1}, 404),
+])
+def test_upload_rejects_invalid_source_pins_before_storing_a_file(backend, admin_headers, metadata, status):
+    response = _upload(backend, admin_headers, metadata=metadata)
+    assert response.status_code == status, response.json
+    assert not list(backend.root.rglob("*.docx"))

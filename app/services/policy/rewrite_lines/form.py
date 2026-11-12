@@ -8,6 +8,7 @@ from app.api.coverage_builder_rewrite_schemas import PROVINCES
 from app.services import coverage_builder_rewrite_forms
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from .base import ANNUAL_OR_CUSTOM, LineAdapter, register
+from .form_documents import build_form_documents
 
 
 _ADDRESS_FIELDS = {
@@ -234,7 +235,7 @@ def _prepare_renewal(line, contract):
 
 
 def _document_context(contract):
-    return deepcopy(contract)
+    return build_form_documents(contract)[0]
 
 
 def _freeze_locked_values(account, contract):
@@ -371,4 +372,5 @@ FORM = register(LineAdapter(
     freeze_locked_values=_freeze_locked_values,
     owns_contract=lambda contract: "form_version" in contract,
     document_context=_document_context,
+    document_field_definitions=lambda contract: build_form_documents(contract)[1],
 ))

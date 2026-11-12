@@ -9,6 +9,7 @@ import {
   type RewriteDocumentInputType,
   type RewriteDocumentPurpose,
 } from "@/services/policyRewriteDocumentsApi";
+import type { FormSummary } from "@/modules/coverage-builder-rewrite/services/formsApi";
 
 const titleCase = (value: string): string =>
   value
@@ -22,6 +23,9 @@ const titleCase = (value: string): string =>
 export interface TemplateScope {
   contract_type: RewriteDocumentContractType | null;
   line_of_business_id: number | null;
+  form_id?: number | null;
+  form_version?: number | null;
+  form_name?: string | null;
 }
 
 export interface ScopeLine {
@@ -29,6 +33,8 @@ export interface ScopeLine {
   name: string;
   coverage_type: string | null;
   coverage_template_id: number | null;
+  coverage_builder_rewrite_form_id?: number | null;
+  business_segment?: string | null;
 }
 
 export interface ScopeOption {
@@ -43,33 +49,45 @@ export interface ScopeOptionGroup {
 
 const EVERY_POLICY: TemplateScope = { contract_type: null, line_of_business_id: null };
 
-/**
- * The contract shape a line quotes with, or null when the rewrite does not support it.
- * Mirrors the server: a coverage template assigned to the line wins over its coverage type.
- */
-export function contractTypeForLine(
-  line: Pick<ScopeLine, "coverage_type" | "coverage_template_id">,
-): RewriteDocumentContractType | null {
-  if (line.coverage_template_id) return "template";
-  return line.coverage_type === "auto" || line.coverage_type === "home" ? line.coverage_type : null;
-}
-
-/** One select value for the two scope columns. A line names its own contract type. */
+/** Keep the source explicit even when the same line supports multiple contract shapes. */
 export function scopeValue(scope: TemplateScope): string {
+  if (scope.contract_type === "form" && scope.form_id && scope.form_version)
+    return `form:${scope.form_id}:${scope.form_version}`;
+  if (scope.contract_type && scope.line_of_business_id !== null)
+    return `type:${scope.contract_type}:line:${scope.line_of_business_id}`;
   if (scope.line_of_business_id !== null) return `line:${scope.line_of_business_id}`;
   if (scope.contract_type !== null) return `type:${scope.contract_type}`;
   return "all";
 }
 
 export function scopeFromValue(value: string): TemplateScope {
-  const [kind, rest] = value.split(":");
+  const [kind, rest, third, fourth] = value.split(":");
+  if (
+    kind === "form" &&
+    Number.isSafeInteger(Number(rest)) &&
+    Number(rest) > 0 &&
+    Number.isSafeInteger(Number(third)) &&
+    Number(third) > 0
+  )
+    return {
+      contract_type: "form",
+      line_of_business_id: null,
+      form_id: Number(rest),
+      form_version: Number(third),
+    };
   if (kind === "line") {
     const id = Number(rest);
     if (Number.isInteger(id) && id >= 1) return { contract_type: null, line_of_business_id: id };
   }
   const contractType = REWRITE_DOCUMENT_CONTRACT_TYPES.find((type) => type.value === rest);
   if (kind === "type" && contractType) {
-    return { contract_type: contractType.value, line_of_business_id: null };
+    return {
+      contract_type: contractType.value,
+      line_of_business_id:
+        third === "line" && Number.isSafeInteger(Number(fourth)) && Number(fourth) > 0
+          ? Number(fourth)
+          : null,
+    };
   }
   return { ...EVERY_POLICY };
 }
@@ -81,32 +99,64 @@ export function scopeFromValue(value: string): TemplateScope {
 export function scopeOptions(
   lines: readonly ScopeLine[],
   current?: { scope: TemplateScope; lineName: string | null },
+  forms: readonly Pick<FormSummary, "id" | "name" | "versions">[] = [],
 ): ScopeOptionGroup[] {
-  const lineItems: ScopeOption[] = lines
-    .filter((line) => contractTypeForLine(line) !== null)
-    .map((line) => ({ label: line.name, value: `line:${line.id}` }));
-  const currentLine = current?.scope.line_of_business_id ?? null;
-  if (currentLine !== null && !lineItems.some((item) => item.value === `line:${currentLine}`)) {
-    lineItems.push({
-      label: current?.lineName ?? `Line #${currentLine}`,
-      value: `line:${currentLine}`,
-    });
-  }
   const groups: ScopeOptionGroup[] = [
-    { label: "Any policy", items: [{ label: "All policies", value: "all" }] },
+    { label: "Shared", items: [{ label: "Shared / all sources", value: "all" }] },
     {
-      label: "Contract type",
-      items: REWRITE_DOCUMENT_CONTRACT_TYPES.map((type) => ({
+      label: "Prebuilt sources",
+      items: REWRITE_DOCUMENT_CONTRACT_TYPES.filter(
+        (type) => !["form", "template"].includes(type.value),
+      ).map((type) => ({
         label: type.label,
         value: `type:${type.value}`,
       })),
     },
+    {
+      label: "Forms · published versions",
+      items: forms.flatMap((form) =>
+        form.versions.map((version) => ({
+          label: `${version.name} · v${version.number}`,
+          value: `form:${form.id}:${version.number}`,
+        })),
+      ),
+    },
+    {
+      label: "Legacy source",
+      items: [{ label: "Legacy coverage-template lines", value: "type:template" }],
+    },
   ];
+  const lineItems: ScopeOption[] = lines.flatMap((line) => {
+    const sources = REWRITE_DOCUMENT_CONTRACT_TYPES.filter(
+      (type) =>
+        (type.value === "commercial" &&
+          line.business_segment === "commercial" &&
+          !["auto", "home"].includes(line.coverage_type ?? "")) ||
+        (["auto", "home"].includes(type.value) && type.value === line.coverage_type) ||
+        (type.value === "template" && line.coverage_template_id !== null),
+    );
+    return sources.map((source) => ({
+      label: `${source.label} · ${line.name}`,
+      value: `type:${source.value}:line:${line.id}`,
+    }));
+  });
   if (lineItems.length > 0) groups.push({ label: "Line of business", items: lineItems });
+  if (current) {
+    const value = scopeValue(current.scope);
+    if (!groups.some((group) => group.items.some((item) => item.value === value)))
+      groups.push({
+        label: "Saved source",
+        items: [{ label: scopeLabel(current.scope, current.lineName), value }],
+      });
+  }
   return groups;
 }
 
 export function scopeLabel(scope: TemplateScope, lineName: string | null): string {
+  if (scope.contract_type === "form")
+    return `Forms · ${scope.form_name ?? `Form #${scope.form_id}`} · v${scope.form_version}`;
+  if (scope.contract_type !== null && scope.line_of_business_id !== null)
+    return `${REWRITE_DOCUMENT_CONTRACT_TYPES.find((type) => type.value === scope.contract_type)?.label ?? scope.contract_type} · ${lineName ?? `Line #${scope.line_of_business_id}`}`;
   if (scope.line_of_business_id !== null) return lineName ?? `Line #${scope.line_of_business_id}`;
   if (scope.contract_type !== null) {
     return (
@@ -114,14 +164,14 @@ export function scopeLabel(scope: TemplateScope, lineName: string | null): strin
       scope.contract_type
     );
   }
-  return "All policies";
+  return "Shared / all sources";
 }
 
 /** What a scope means for the fields a template can map. */
 export function scopeHelp(value: string): string {
   return value === "all"
-    ? "Offered on every policy. Only fields every policy has can be mapped."
-    : "Offered only on matching policies. Fields specific to that contract can also be mapped.";
+    ? "Usable across all sources. Common policy, insured, insurer and mailing-address fields are available."
+    : "Common fields are always available, plus fields from this source. Forms match the selected published version.";
 }
 
 // ─── Indexed mapping paths ───────────────────────────────────────────────────
@@ -201,8 +251,9 @@ function placeInGroup(field: RewriteDocumentCatalogueField): {
     };
   }
   if (segments.length <= 2) return { group: "Contract", rank: CONTRACT_RANK, label: field.label };
-  // Coverage-template lines keep their sections under contract.values.<section code>.
-  const groupIndex = segments[1] === "values" && segments.length > 3 ? 2 : 1;
+  // Builder-backed contracts group by their published section/page key.
+  const groupIndex =
+    ["values", "policy_answers"].includes(segments[1]!) && segments.length > 3 ? 2 : 1;
   const via = segments
     .slice(groupIndex + 1, -1)
     .map((segment) => titleCase(withoutMarker(segment)));

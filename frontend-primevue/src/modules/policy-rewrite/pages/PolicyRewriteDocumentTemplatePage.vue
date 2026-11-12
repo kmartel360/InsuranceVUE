@@ -16,6 +16,7 @@ import Tag from "primevue/tag";
 import Textarea from "primevue/textarea";
 import { getAllCategories, type DocumentCategory } from "@/services/documentCategoriesApi";
 import { lobApi } from "@/services/organizationsApi";
+import { formsApi, type FormSummary } from "@/modules/coverage-builder-rewrite/services/formsApi";
 import {
   policyRewriteDocumentsApi,
   REWRITE_DOCUMENT_PURPOSES,
@@ -61,6 +62,7 @@ const loadError = ref("");
 const template = ref<RewriteDocumentTemplateDetail | null>(null);
 const categories = ref<DocumentCategory[]>([]);
 const lines = ref<ScopeLine[]>([]);
+const forms = ref<FormSummary[]>([]);
 const activeTab = ref(props.tab && TAB_NAMES.includes(props.tab) ? props.tab : "settings");
 
 // The form edits these drafts; the saved template stays untouched until a save succeeds.
@@ -104,8 +106,9 @@ const scopeGroups = computed(() =>
   scopeOptions(
     lines.value,
     template.value
-      ? { scope: scopeFromValue(savedScope.value), lineName: template.value.line_of_business_name }
+      ? { scope: template.value, lineName: template.value.line_of_business_name }
       : undefined,
+    forms.value,
   ),
 );
 const scopeHelpText = computed(() => scopeHelp(scope.value));
@@ -127,15 +130,13 @@ async function loadCatalogue() {
   const request = ++catalogueRequest;
   catalogueLoading.value = true;
   catalogueError.value = "";
-  const { contract_type, line_of_business_id } = scopeFromValue(scope.value);
+  const { contract_type, line_of_business_id, form_id, form_version } = scopeFromValue(scope.value);
   try {
-    const loaded = await policyRewriteDocumentsApi.getFieldCatalogue(
-      line_of_business_id !== null
-        ? { line_of_business_id }
-        : contract_type !== null
-          ? { contract_type }
-          : {},
-    );
+    const loaded = await policyRewriteDocumentsApi.getFieldCatalogue({
+      ...(contract_type !== null ? { contract_type } : {}),
+      ...(line_of_business_id !== null ? { line_of_business_id } : {}),
+      ...(form_id != null && form_version != null ? { form_id, form_version } : {}),
+    });
     if (request === catalogueRequest) catalogue.value = loaded.fields;
   } catch (cause) {
     if (request === catalogueRequest) {
@@ -157,13 +158,15 @@ async function load() {
   try {
     const id = Number(props.templateId);
     if (!Number.isSafeInteger(id) || id < 1) throw new Error("This template link is invalid.");
-    const [loaded, loadedCategories, loadedLines] = await Promise.all([
+    const [loaded, loadedCategories, loadedLines, loadedForms] = await Promise.all([
       policyRewriteDocumentsApi.getTemplate(id),
       getAllCategories().catch(() => [] as DocumentCategory[]),
       lobApi.list().catch(() => [] as ScopeLine[]),
+      formsApi.list(),
     ]);
     categories.value = loadedCategories;
     lines.value = [...loadedLines].sort((a, b) => a.name.localeCompare(b.name));
+    forms.value = loadedForms;
     applyTemplate(loaded);
     tabs.setTitle(router.currentRoute.value.fullPath, `${loaded.name} · Template`);
     void loadCatalogue();
@@ -230,7 +233,13 @@ const changes = computed<RewriteDocumentTemplateUpdate>(() => {
   if (categoryId.value !== null && categoryId.value !== saved.document_category_id) {
     update.document_category_id = categoryId.value;
   }
-  if (scope.value !== savedScope.value) Object.assign(update, scopeFromValue(scope.value));
+  if (scope.value !== savedScope.value) {
+    Object.assign(update, scopeFromValue(scope.value));
+    if (saved.contract_type === "form" && update.contract_type !== "form") {
+      update.form_id = null;
+      update.form_version = null;
+    }
+  }
   const mappings = mappingsFromRows(rows.value);
   if (!sameMappings(mappings, saved.field_mappings)) update.field_mappings = mappings;
   const inputs = inputFields.value.map((field) => ({ ...field, label: field.label.trim() }));
@@ -490,12 +499,17 @@ onMounted(() => void load());
                   for="rewrite-template-scope"
                   class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
                 >
-                  Applies to
+                  Source
                 </label>
                 <Select
                   :model-value="scope"
                   input-id="rewrite-template-scope"
+                  aria-label="Source"
                   :options="scopeGroups"
+                  :overlay-style="{ maxWidth: 'calc(100vw - 2rem)' }"
+                  :pt="{
+                    optionLabel: { style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } },
+                  }"
                   option-group-label="label"
                   option-group-children="items"
                   option-label="label"

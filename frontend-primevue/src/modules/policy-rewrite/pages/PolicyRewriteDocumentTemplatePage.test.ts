@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   downloadTemplateFile: vi.fn(),
   getAllCategories: vi.fn(),
   listLines: vi.fn(),
+  listForms: vi.fn(),
   downloadNative: vi.fn(),
   toast: vi.fn(),
   push: vi.fn(),
@@ -46,6 +47,9 @@ vi.mock("@/services/documentCategoriesApi", () => ({
   getAllCategories: mocks.getAllCategories,
 }));
 vi.mock("@/services/organizationsApi", () => ({ lobApi: { list: mocks.listLines } }));
+vi.mock("@/modules/coverage-builder-rewrite/services/formsApi", () => ({
+  formsApi: { list: mocks.listForms },
+}));
 vi.mock("@/utils/native", () => ({ downloadNative: mocks.downloadNative }));
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
 vi.mock("@/stores/tabs", () => ({ useTabStore: () => ({ setTitle: mocks.setTitle }) }));
@@ -200,6 +204,7 @@ beforeEach(() => {
   mocks.getTemplate.mockResolvedValue(template());
   mocks.getAllCategories.mockResolvedValue(categories);
   mocks.listLines.mockResolvedValue(lines);
+  mocks.listForms.mockResolvedValue([]);
   mocks.getFieldCatalogue.mockImplementation(catalogueFor);
   mocks.updateTemplate.mockImplementation((_id: number, update: object) =>
     Promise.resolve(serialized(update)),
@@ -388,7 +393,7 @@ describe("settings", () => {
     );
     await open();
 
-    expect(selectById("rewrite-template-scope").props("modelValue")).toBe("line:3");
+    expect(selectById("rewrite-template-scope").props("modelValue")).toBe("type:auto:line:3");
   });
 
   it("offers only active client-document categories, keeping the template's own", async () => {
@@ -415,15 +420,20 @@ describe("settings", () => {
       items: { label: string; value: string }[];
     }[];
     expect(groups.map((group) => group.label)).toEqual([
-      "Any policy",
-      "Contract type",
+      "Shared",
+      "Prebuilt sources",
+      "Forms · published versions",
+      "Legacy source",
       "Line of business",
+      "Saved source",
     ]);
-    expect(groups[2]!.items).toEqual([
-      { label: "Cargo", value: "line:5" },
-      { label: "Homeowners", value: "line:4" },
-      { label: "Personal Auto", value: "line:3" },
-      { label: "Retired line", value: "line:8" },
+    expect(groups[4]!.items).toEqual([
+      { label: "Legacy coverage-template lines · Cargo", value: "type:template:line:5" },
+      { label: "Home (prebuilt) · Homeowners", value: "type:home:line:4" },
+      { label: "Auto (prebuilt) · Personal Auto", value: "type:auto:line:3" },
+    ]);
+    expect(groups[5]!.items).toEqual([
+      { label: "Auto (prebuilt) · Retired line", value: "type:auto:line:8" },
     ]);
   });
 
@@ -459,8 +469,38 @@ describe("settings", () => {
 });
 
 describe("the field catalogue", () => {
+  it("loads the pinned form catalogue and clears its pin when switching to prebuilt Commercial", async () => {
+    mocks.getTemplate.mockResolvedValue(
+      template({
+        contract_type: "form",
+        form_id: 31,
+        form_version: 2,
+        form_name: "Application",
+      }),
+    );
+    await open();
+    expect(mocks.getFieldCatalogue).toHaveBeenLastCalledWith({
+      contract_type: "form",
+      form_id: 31,
+      form_version: 2,
+    });
+    await chooseScope("type:commercial");
+    expect(mocks.getFieldCatalogue).toHaveBeenLastCalledWith({ contract_type: "commercial" });
+    await save();
+    expect(mocks.updateTemplate).toHaveBeenCalledWith(7, {
+      contract_type: "commercial",
+      line_of_business_id: null,
+      form_id: null,
+      form_version: null,
+    });
+  });
+
   it.each([
-    ["a line", { contract_type: "auto", line_of_business_id: 3 }, { line_of_business_id: 3 }],
+    [
+      "a line",
+      { contract_type: "auto", line_of_business_id: 3 },
+      { contract_type: "auto", line_of_business_id: 3 },
+    ],
     [
       "a contract type",
       { contract_type: "home", line_of_business_id: null },

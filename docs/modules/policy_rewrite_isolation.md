@@ -21,6 +21,15 @@ dual-write between the two policy stores.
 
 ## Ownership
 
+Rewrite document templates now distinguish pinned builder Forms from prebuilt
+Commercial, Auto and Home, with shared common-field templates and explicitly
+labelled legacy coverage-template sources. The additive
+`rewrite_document_sources_001` migration touches only the rewrite document
+template table; existing rows/files/mappings are preserved. Form projection reads
+published definitions and frozen policy answers, never current account/member
+values. Legacy templates, wizard generation, client document lists, financial
+calculations and builder definitions are unchanged.
+
 Image-derived Business Interruption and Equipment Breakdown are rewrite-only
 non-location coverage components. They extend optional commercial contract JSON,
 not the builder definitions or legacy coverages. Existing lifecycle snapshots
