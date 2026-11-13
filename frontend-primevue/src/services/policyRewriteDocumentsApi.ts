@@ -27,6 +27,12 @@ export const REWRITE_DOCUMENT_CONTRACT_TYPES = [
 export type RewriteDocumentContractType = (typeof REWRITE_DOCUMENT_CONTRACT_TYPES)[number]["value"];
 
 export type RewriteDocumentFileType = "docx" | "pdf_form";
+export type RewriteDocumentSelectionType = "policy" | "vehicle" | "location";
+export const REWRITE_DOCUMENT_SELECTION_TYPES = [
+  { value: "policy", label: "Whole policy / application" },
+  { value: "vehicle", label: "Selected vehicle" },
+  { value: "location", label: "Selected location" },
+] as const;
 export type RewriteDocumentInputType = "text" | "date" | "number" | "checkbox" | "entity";
 
 export const REWRITE_DOCUMENT_INPUT_TYPES: { value: RewriteDocumentInputType; label: string }[] = [
@@ -58,6 +64,7 @@ export interface RewriteDocumentTemplate {
   description: string | null;
   purpose: RewriteDocumentPurpose;
   contract_type: RewriteDocumentContractType | null;
+  selection_type?: RewriteDocumentSelectionType;
   form_id?: number | null;
   form_version?: number | null;
   form_name?: string | null;
@@ -68,7 +75,7 @@ export interface RewriteDocumentTemplate {
   original_filename: string;
   file_type: RewriteDocumentFileType;
   /** Word alias or PDF field name → context path. */
-  field_mappings: Record<string, string>;
+  field_mappings: Record<string, RewriteDocumentMapping>;
   input_fields: RewriteDocumentInputField[];
   is_builtin: boolean;
   replaces_template_id: number | null;
@@ -81,7 +88,28 @@ export interface RewriteDocumentTemplate {
 export interface RewriteDocumentTemplateDetail extends RewriteDocumentTemplate {
   /** Word variables used by the file, or the PDF's form field names. */
   template_fields: string[];
+  pdf_fields?: RewritePdfField[];
 }
+
+export interface RewritePdfField {
+  name: string;
+  type: "Text" | "Button" | "Choice" | "Signature";
+  options: string[];
+  radio: boolean;
+  pages: number[];
+  warnings: string[];
+}
+
+export interface RewritePdfMappingRule {
+  source: string;
+  format?: "raw" | "yes_no" | "day" | "month" | "year" | "date" | "currency" | "number" | "join";
+  contains?: string;
+  when?: string;
+  when_value?: string;
+  blank_if_missing?: boolean;
+  option_map?: Record<string, string>;
+}
+export type RewriteDocumentMapping = string | RewritePdfMappingRule;
 
 export interface RewriteDocumentTemplateQuery {
   purpose?: RewriteDocumentPurpose;
@@ -97,6 +125,7 @@ export interface RewriteDocumentTemplateSettings {
   name: string;
   description?: string | null;
   purpose: RewriteDocumentPurpose;
+  selection_type?: RewriteDocumentSelectionType;
   /** Null or omitted shares the template with every contract type. */
   contract_type?: RewriteDocumentContractType | null;
   form_id?: number | null;
@@ -105,7 +134,7 @@ export interface RewriteDocumentTemplateSettings {
   document_category_id: number;
   /** Only a built-in template can be replaced; a branded copy keeps its purpose and scope. */
   replaces_template_id?: number | null;
-  field_mappings?: Record<string, string>;
+  field_mappings?: Record<string, RewriteDocumentMapping>;
   input_fields?: RewriteDocumentInputField[];
 }
 
@@ -144,6 +173,20 @@ export interface RewriteDocumentFieldCatalogueQuery {
   line_of_business_id?: number;
   form_id?: number;
   form_version?: number;
+  selection_type?: RewriteDocumentSelectionType;
+}
+
+export interface RewriteDocumentAssets {
+  assets: {
+    vehicles: { key: string; label: string }[];
+    locations: { key: string; label: string }[];
+  };
+}
+export interface RewriteDocumentGeneratePayload {
+  template_id: number;
+  inputs: RewriteDocumentInputValues;
+  selection_key?: string;
+  overflow_confirmation?: string;
 }
 
 /** Date `YYYY-MM-DD`, number, boolean or a contact id; null when left empty. */
@@ -272,6 +315,32 @@ export const policyRewriteDocumentsApi = {
     return response.data.data;
   },
 
+  async getSourceAssets(
+    customerCode: string,
+    quoteId: number,
+    params: { revision_id?: number; cancellation_id?: number; saved_quote?: boolean },
+  ): Promise<RewriteDocumentAssets> {
+    return (
+      await api.get<ApiEnvelope<RewriteDocumentAssets>>(
+        `${quoteBase(customerCode, quoteId)}/document-fields`,
+        { params },
+      )
+    ).data.data;
+  },
+
+  async generateFromQuote(
+    customerCode: string,
+    quoteId: number,
+    payload: RewriteDocumentGeneratePayload,
+  ) {
+    return (
+      await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
+        `${quoteBase(customerCode, quoteId)}/documents`,
+        payload,
+      )
+    ).data.data;
+  },
+
   async listPolicyDocuments(
     customerCode: string,
     quoteId: number,
@@ -287,7 +356,7 @@ export const policyRewriteDocumentsApi = {
     customerCode: string,
     quoteId: number,
     revisionId: number,
-    payload: { template_id: number; inputs: RewriteDocumentInputValues },
+    payload: RewriteDocumentGeneratePayload,
   ): Promise<RewriteGenerateDocumentResult> {
     const response = await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
       `${quoteBase(customerCode, quoteId)}/revisions/${revisionId}/documents`,
@@ -300,7 +369,7 @@ export const policyRewriteDocumentsApi = {
     customerCode: string,
     quoteId: number,
     cancellationId: number,
-    payload: { template_id: number; inputs: RewriteDocumentInputValues },
+    payload: RewriteDocumentGeneratePayload,
   ): Promise<RewriteGenerateDocumentResult> {
     const response = await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
       `${quoteBase(customerCode, quoteId)}/cancellations/${cancellationId}/documents`,

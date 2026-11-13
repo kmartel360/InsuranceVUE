@@ -22,6 +22,10 @@ const mocks = vi.hoisted(() => ({
   listTemplates: vi.fn(),
   generateFromRevision: vi.fn(),
   generateFromCancellation: vi.fn(),
+  generateFromQuote: vi.fn(),
+  getSourceAssets: vi.fn(),
+  viewDocument: vi.fn(),
+  viewNative: vi.fn(),
   getRevisions: vi.fn(),
   listCancellations: vi.fn(),
 }));
@@ -31,8 +35,12 @@ vi.mock("@/services/policyRewriteDocumentsApi", async (importOriginal) => ({
     listTemplates: mocks.listTemplates,
     generateFromRevision: mocks.generateFromRevision,
     generateFromCancellation: mocks.generateFromCancellation,
+    generateFromQuote: mocks.generateFromQuote,
+    getSourceAssets: mocks.getSourceAssets,
+    viewDocument: mocks.viewDocument,
   },
 }));
+vi.mock("@/utils/native", () => ({ viewNative: mocks.viewNative }));
 vi.mock("@/services/policyRewriteApi", () => ({
   policyRewriteApi: {
     getRevisions: mocks.getRevisions,
@@ -181,6 +189,7 @@ beforeEach(() => {
     removeEventListener: vi.fn(),
   }));
   mocks.listTemplates.mockResolvedValue(allTemplates);
+  mocks.viewDocument.mockResolvedValue(new Blob(["%PDF"], { type: "application/pdf" }));
   mocks.getRevisions.mockResolvedValue({
     quote_id: 9,
     version: 3,
@@ -190,6 +199,16 @@ beforeEach(() => {
     revisions: [reviewRevision, issueRevision, changeRevision],
   });
   mocks.listCancellations.mockResolvedValue({ cancellations: [cancellation] });
+  mocks.getSourceAssets.mockResolvedValue({
+    assets: {
+      vehicles: [{ key: "vehicle-8", label: "Vehicle 8 - Toyota Corolla" }],
+      locations: [],
+    },
+  });
+  mocks.generateFromQuote.mockResolvedValue({
+    document: generatedDocument,
+    download_url: "/documents/77/download",
+  });
   mocks.generateFromRevision.mockResolvedValue({
     document: generatedDocument,
     download_url: "/documents/77/download",
@@ -205,7 +224,12 @@ afterEach(() => {
 });
 
 async function open(
-  props: { contractType?: RewriteDocumentContractType; formId?: number; formVersion?: number } = {},
+  props: {
+    contractType?: RewriteDocumentContractType;
+    formId?: number;
+    formVersion?: number;
+    previewOnSuccess?: boolean;
+  } = {},
 ) {
   wrapper = mount(RewriteGenerateDocumentDialog, {
     props: {
@@ -253,6 +277,122 @@ async function fillPreAuth() {
 }
 
 describe("generate document dialog", () => {
+  it("requires a row-overflow acknowledgement and sends the source-bound confirmation token", async () => {
+    mocks.listTemplates.mockResolvedValue([declarations]);
+    mocks.generateFromRevision.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: {
+          error: "DOCUMENT_ROW_OVERFLOW",
+          details: {
+            rows: [{ source: "contract.rows", saved_rows: 5, pdf_slots: 3 }],
+            confirmation_token: "a".repeat(64),
+          },
+        },
+      },
+    });
+    await open();
+    await generate();
+    expect(wrapper.text()).toContain("5 saved; 3 available slots");
+    expect(generateButton().attributes("disabled")).toBeDefined();
+    wrapper.findComponent(Checkbox).vm.$emit("update:modelValue", true);
+    await flushPromises();
+    await generate();
+    expect(mocks.generateFromRevision).toHaveBeenLastCalledWith("123456", 9, 13, {
+      template_id: 1,
+      inputs: {},
+      overflow_confirmation: "a".repeat(64),
+    });
+  });
+
+  it("retries opening a saved PDF without regenerating when preview fails", async () => {
+    mocks.listTemplates.mockResolvedValue([declarations]);
+    mocks.viewDocument.mockRejectedValueOnce(new Error("preview unavailable"));
+    await open({ previewOnSuccess: true });
+    await generate();
+    expect(wrapper.text()).toContain("The document was saved");
+    expect(mocks.generateFromRevision).toHaveBeenCalledTimes(1);
+    const retry = wrapper
+      .findAllComponents(Button)
+      .find((button) => button.props("label") === "Open PDF")!;
+    await retry.trigger("click");
+    await flushPromises();
+    expect(mocks.generateFromRevision).toHaveBeenCalledTimes(1);
+    expect(mocks.viewNative).toHaveBeenCalledTimes(1);
+    expect(wrapper.emitted("update:modelValue")).toEqual([[false]]);
+  });
+
+  it.each(["vehicle", "location"] as const)(
+    "requires a selected %s and sends its stable key, never an index",
+    async (selectionType) => {
+      mocks.listTemplates.mockResolvedValue([{ ...declarations, selection_type: selectionType }]);
+      mocks.getSourceAssets.mockResolvedValue({
+        assets: {
+          vehicles: [{ key: "asset-8", label: "Vehicle 8" }],
+          locations: [{ key: "asset-8", label: "Location 8" }],
+        },
+      });
+      await open({ contractType: selectionType === "vehicle" ? "auto" : "home" });
+      expect(generateButton().attributes("disabled")).toBeDefined();
+      expect(mocks.getSourceAssets).toHaveBeenLastCalledWith("123456", 9, { revision_id: 13 });
+      selectById("rewrite-doc-asset").vm.$emit("update:modelValue", "asset-8");
+      await flushPromises();
+      await generate();
+      expect(mocks.generateFromRevision).toHaveBeenCalledExactlyOnceWith("123456", 9, 13, {
+        template_id: 1,
+        inputs: {},
+        selection_key: "asset-8",
+      });
+    },
+  );
+
+  it("generates from a saved unissued quote and explains that unsaved edits are not included", async () => {
+    mocks.listTemplates.mockResolvedValue([declarations]);
+    mocks.getRevisions.mockResolvedValue({
+      quote_id: 9,
+      version: 1,
+      status: "quote",
+      revisions: [],
+    });
+    mocks.listCancellations.mockResolvedValue({ cancellations: [] });
+    await open();
+    expect(selectById("rewrite-doc-source").props("modelValue")).toBe("quote");
+    expect(wrapper.text()).toContain("Uses saved values only");
+    await generate();
+    expect(mocks.generateFromQuote).toHaveBeenCalledExactlyOnceWith("123456", 9, {
+      template_id: 1,
+      inputs: {},
+    });
+    expect(mocks.generateFromRevision).not.toHaveBeenCalled();
+  });
+
+  it("discards a late asset response after changing the saved source", async () => {
+    mocks.listTemplates.mockResolvedValue([{ ...declarations, selection_type: "vehicle" }]);
+    let finish!: (value: {
+      assets: { vehicles: { key: string; label: string }[]; locations: never[] };
+    }) => void;
+    mocks.getSourceAssets.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    mocks.getSourceAssets.mockResolvedValueOnce({
+      assets: { vehicles: [{ key: "first", label: "First" }], locations: [] },
+    });
+    await open();
+    selectById("rewrite-doc-source").vm.$emit("update:modelValue", "revision:11");
+    await flushPromises();
+    finish({ assets: { vehicles: [{ key: "stale", label: "Stale" }], locations: [] } });
+    await flushPromises();
+    expect(selectById("rewrite-doc-asset").props("options")).toEqual([
+      { key: "first", label: "First" },
+    ]);
+    expect(selectById("rewrite-doc-asset").props("modelValue")).toBeNull();
+    expect(generateButton().attributes("disabled")).toBeDefined();
+  });
+
   it("requests only the pinned builder form version and shared templates", async () => {
     await open({ contractType: "form", formId: 31, formVersion: 2 });
     expect(mocks.listTemplates).toHaveBeenCalledExactlyOnceWith({
@@ -296,7 +436,7 @@ describe("generate document dialog", () => {
     await open();
     await chooseTemplate(1);
 
-    expect(sourceKeys()).toEqual(["revision:13", "revision:11"]);
+    expect(sourceKeys()).toEqual(["revision:13", "revision:11", "quote"]);
     expect(selectById("rewrite-doc-source").props("modelValue")).toBe("revision:13");
     await generate();
 
@@ -326,7 +466,7 @@ describe("generate document dialog", () => {
     await open();
     await chooseTemplate(4);
 
-    expect(sourceKeys()).toEqual(["cancellation:7"]);
+    expect(sourceKeys()).toEqual(["cancellation:7", "quote"]);
     await generate();
 
     expect(mocks.generateFromCancellation).toHaveBeenCalledExactlyOnceWith("123456", 9, 7, {
@@ -336,11 +476,11 @@ describe("generate document dialog", () => {
     expect(mocks.generateFromRevision).not.toHaveBeenCalled();
   });
 
-  it("bases a change letter only on an issued policy change", async () => {
+  it("prefers an issued policy change for a change letter", async () => {
     await open();
     await chooseTemplate(5);
 
-    expect(sourceKeys()).toEqual(["revision:13"]);
+    expect(sourceKeys()).toEqual(["revision:13", "quote"]);
     await generate();
 
     expect(mocks.generateFromRevision).toHaveBeenCalledExactlyOnceWith("123456", 9, 13, {
@@ -349,14 +489,14 @@ describe("generate document dialog", () => {
     });
   });
 
-  it("explains when there is nothing to base the document on", async () => {
+  it("offers saved details for signing even without a cancellation event", async () => {
     mocks.listCancellations.mockResolvedValue({ cancellations: [] });
     await open();
     await chooseTemplate(4);
 
-    expect(wrapper.text()).toContain("no active cancellation");
-    expect(wrapper.findAllComponents(Select)).toHaveLength(1);
-    expect(generateButton().attributes("disabled")).toBeDefined();
+    expect(wrapper.text()).toContain("Uses saved values only");
+    expect(sourceKeys()).toEqual(["quote"]);
+    expect(generateButton().attributes("disabled")).toBeUndefined();
   });
 
   it("keeps other documents available when cancellations cannot be loaded", async () => {
@@ -366,8 +506,9 @@ describe("generate document dialog", () => {
 
     expect(generateButton().attributes("disabled")).toBeUndefined();
     await chooseTemplate(4);
-    expect(wrapper.text()).toContain("Cancellations could not be loaded");
-    expect(generateButton().attributes("disabled")).toBeDefined();
+    expect(wrapper.text()).toContain("Cancellation history could not be loaded");
+    expect(sourceKeys()).toEqual(["quote"]);
+    expect(generateButton().attributes("disabled")).toBeUndefined();
   });
 
   it("says so when the line has no templates", async () => {

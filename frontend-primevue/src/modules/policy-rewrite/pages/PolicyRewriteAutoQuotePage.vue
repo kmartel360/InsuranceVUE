@@ -8,6 +8,7 @@ import { accountsApi, type Account, type AccountMember } from "@/services/accoun
 import { membersApi } from "@/services/membersApi";
 import { policyRewriteApi, type PolicyRewriteQuote } from "@/services/policyRewriteApi";
 import PolicyRewriteAutoQuoteForm from "@/components/policies/PolicyRewriteAutoQuoteForm.vue";
+import RewriteGenerateDocumentDialog from "../components/RewriteGenerateDocumentDialog.vue";
 import { useTabStore } from "@/stores/tabs";
 
 const props = defineProps<{ customerCode: string; quoteId?: string }>();
@@ -30,6 +31,7 @@ const loading = ref(true);
 const loadError = ref("");
 const formKey = ref(0);
 const saving = ref(false);
+const showDocuments = ref(false);
 let completed = false;
 
 async function load() {
@@ -109,7 +111,7 @@ onActivated(() => {
       @busy="saving = $event"
     >
       <template #heading>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           <Button
             icon="pi pi-arrow-left"
             aria-label="Back to account quotes"
@@ -128,8 +130,26 @@ onActivated(() => {
               Ontario OAP-1<span v-if="account"> · {{ account.name }}</span> · Policy rewrite pilot
             </p>
           </div>
+          <Button
+            v-if="quote"
+            label="Generate document"
+            icon="pi pi-file"
+            severity="secondary"
+            class="ml-auto"
+            :disabled="saving"
+            @click="showDocuments = true"
+          />
         </div>
       </template>
     </PolicyRewriteAutoQuoteForm>
+    <RewriteGenerateDocumentDialog
+      v-if="quote && showDocuments"
+      v-model="showDocuments"
+      :customer-code="customerCode"
+      :quote-id="quote.id"
+      contract-type="auto"
+      preview-on-success
+      :line-of-business-id="quote.line_of_business_id"
+    />
   </div>
 </template>

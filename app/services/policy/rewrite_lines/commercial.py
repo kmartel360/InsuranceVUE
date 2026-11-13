@@ -82,6 +82,12 @@ class OtherPolicyRowSchema(PolicyHistoryRowSchema):
     marketing = fields.Boolean(allow_none=True, load_default=None)
 
 
+class LossPayeeRowSchema(CommercialCustomerInputSchema):
+    id = fields.String(required=True, validate=validate.Length(min=1, max=128))
+    name_address = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5000))
+    interest = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
+
+
 class ClaimRowSchema(CommercialCustomerInputSchema):
     id = fields.String(required=True, validate=validate.Length(min=1, max=128))
     loss_date = fields.Date(allow_none=True, load_default=None)
@@ -107,9 +113,18 @@ class CurrentPoliciesSchema(CustomerRowsSchema):
     other_explanation = fields.Boolean(load_default=False)
     other_explanation_details = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5000))
 
+    @validates_schema
+    def single_insurance_situation(self, data, **kwargs):
+        if sum(bool(data.get(key)) for key in ("new_venture", "currently_without_insurance", "other_explanation")) > 1:
+            raise ValidationError("Select only one current insurance situation.")
+
 
 class OtherPoliciesSchema(CustomerRowsSchema):
     rows = fields.List(fields.Nested(OtherPolicyRowSchema), load_default=list)
+
+
+class LossPayeesSchema(CustomerRowsSchema):
+    rows = fields.List(fields.Nested(LossPayeeRowSchema), load_default=list)
 
 
 class CommercialInsuranceHistorySchema(CommercialCustomerInputSchema):
@@ -139,6 +154,9 @@ class CustomerInformationSchema(CommercialCustomerInputSchema):
     )
     claims = fields.Nested(
         ClaimsInformationSchema, load_default=lambda: ClaimsInformationSchema().load({}),
+    )
+    loss_payees = fields.Nested(
+        LossPayeesSchema, load_default=lambda: LossPayeesSchema().load({}),
     )
 
 
@@ -436,7 +454,7 @@ class CommercialProfessionalLiabilitySchema(CommercialCustomerInputSchema):
 def _operation_yes_no_choices():
     return fields.List(
         fields.String(validate=validate.OneOf(["yes", "no"])),
-        load_default=list, validate=validate.Length(max=2),
+        load_default=list, validate=validate.Length(max=1),
     )
 
 
@@ -619,6 +637,26 @@ def _document_shape(contract):
         return deepcopy(value)
 
     result = visit(fields.Nested(CommercialContractSchema), contract, "contract", "contract")
+    consent = result["credit_consent"]
+    if consent["received"] is not True:
+        for key in ("first_name", "middle_name", "last_name", "date_of_birth", "phone"):
+            consent[key] = None
+        consent["home_address"] = {key: None for key in consent["home_address"]}
+    consent["home_address_display"] = ", ".join(
+        str(consent["home_address"][key]).strip()
+        for key in ("address1", "address2", "city", "province", "postal_code")
+        if consent["home_address"][key]
+    ) or None
+    situation = result["customer_information"]["current_policies"]
+    selected = [key for key in ("new_venture", "currently_without_insurance", "other_explanation") if situation[key]]
+    if len(selected) > 1:
+        raise PolicyRewriteQuoteError("Current insurance situation has conflicting saved answers. Correct it before generating documents.", 422)
+    situation["insurance_situation"] = selected[0] if selected else None
+    for path, label in (
+        ("contract.credit_consent.home_address_display", "Credit Consent Home Address (helper)"),
+        ("contract.customer_information.current_policies.insurance_situation", "Current Insurance Situation (helper)"),
+    ):
+        definitions[path] = {"path": path, "label": label, "type": "string"}
     return result, list(definitions.values())
 
 

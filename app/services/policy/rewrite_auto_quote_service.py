@@ -28,6 +28,8 @@ def opening_transaction_type(quote):
 
 
 def contract_snapshot(quote):
+    from app.services.policy.rewrite_lines.commercial import broker_information
+
     information = quote.policy_information or {}
     address_fields = ("address1", "address2", "city", "province", "postal_code")
     baseline = quote.renewal_source_snapshot if quote.renewal_of_id else None
@@ -45,6 +47,13 @@ def contract_snapshot(quote):
         "contract_data": quote.contract_data,
         "policy_information": information,
         "resolved_addresses": {"mailing": mailing, "risk": risk}, "commission_basis": quote.commission_basis,
+        "document_details": {
+            "account_primary_phone": quote.account.primary_phone,
+            "broker_information": broker_information(
+                (quote.commission_basis.get("branch") or {}).get("id"),
+                (quote.commission_basis.get("agent") or {}).get("id"),
+            ),
+        },
         **({"_renewal": {"renewal_of_id": quote.renewal_of_id, "insurer_issued_at": quote.insurer_issued_at.isoformat() if quote.insurer_issued_at else None}} if quote.renewal_of_id else {}),
     }
     return snapshot

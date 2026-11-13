@@ -117,6 +117,7 @@ def get_document_template(template_id):
     try:
         data = service._serialize_template(template)
         data["template_fields"] = service.template_fields(template)
+        data["pdf_fields"] = list(service.pdf_field_metadata(service._template_path(template)).values()) if template.file_type == "pdf_form" else []
     except PolicyRewriteQuoteError as error:
         return _error(str(error), error.status_code)
     return jsonify({"success": True, "data": data})
@@ -241,14 +242,15 @@ def document_fields(customer_code, quote_id):
         return _error("Invalid document-fields query.", 422, details=error.messages)
     revision_id = query.get("revision_id")
     cancellation_id = query.get("cancellation_id")
-    revision, cancellation, error_response = _revision_or_cancellation(
-        quote, revision_id, cancellation_id,
+    saved_quote = query["saved_quote"]
+    revision, cancellation, error_response = (
+        (None, None, None) if saved_quote else _revision_or_cancellation(quote, revision_id, cancellation_id)
     )
     if error_response:
         return error_response
     try:
         context = service.build_document_context(
-            quote, revision, cancellation=cancellation,
+            quote, revision, cancellation=cancellation, saved_quote=saved_quote,
         )
     except PolicyRewriteQuoteError as error:
         return _error(str(error), error.status_code)
@@ -260,22 +262,23 @@ def document_fields(customer_code, quote_id):
             "revision_type": context["revision_type"],
             "contract_type": context["contract_type"],
             "fields": context["fields"],
+            "assets": context["assets"],
         },
     })
 
 
 @bp.route(_QUOTE_BASE + "/revisions/<int:revision_id>/documents", methods=["POST"])
 @bp.route(_QUOTE_BASE + "/cancellations/<int:cancellation_id>/documents", methods=["POST"])
+@bp.route(_QUOTE_BASE + "/documents", methods=["POST"])
 def generate_rewrite_document(
     customer_code, quote_id, revision_id=None, cancellation_id=None,
 ):
     account, _user, quote = _account_quote(customer_code, quote_id)
     if account is None:
         return _error("Account or policy not found.", 404)
-    if quote.status != "issued":
-        return _error("Documents can only be generated for an issued policy.", 409)
-    revision, cancellation, error_response = _revision_or_cancellation(
-        quote, revision_id, cancellation_id,
+    saved_quote = revision_id is None and cancellation_id is None
+    revision, cancellation, error_response = (
+        (None, None, None) if saved_quote else _revision_or_cancellation(quote, revision_id, cancellation_id)
     )
     if error_response:
         return error_response
@@ -295,7 +298,12 @@ def generate_rewrite_document(
             revision=revision,
             cancellation=cancellation,
             inputs=request_data["inputs"],
+            saved_quote=saved_quote,
+            selection_key=request_data.get("selection_key"),
+            overflow_confirmation=request_data.get("overflow_confirmation"),
         )
+    except service.DocumentRowOverflow as error:
+        return _error(str(error), error.status_code, label="DOCUMENT_ROW_OVERFLOW", details=error.details)
     except PolicyRewriteQuoteError as error:
         return _error(str(error), error.status_code)
     except Exception as error:

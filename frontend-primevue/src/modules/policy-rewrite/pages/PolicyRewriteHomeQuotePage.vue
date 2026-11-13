@@ -9,6 +9,7 @@ import { membersApi } from "@/services/membersApi";
 import { policyRewriteApi, type PolicyRewriteQuote } from "@/services/policyRewriteApi";
 import { useTabStore } from "@/stores/tabs";
 import RewriteHomeQuoteForm from "../components/RewriteHomeQuoteForm.vue";
+import RewriteGenerateDocumentDialog from "../components/RewriteGenerateDocumentDialog.vue";
 import type { RewriteHomeContract } from "../services/homeReferenceApi";
 
 const props = defineProps<{ customerCode: string; quoteId?: string }>();
@@ -32,6 +33,7 @@ const loading = ref(true);
 const loadError = ref("");
 const formKey = ref(0);
 const saving = ref(false);
+const showDocuments = ref(false);
 let completed = false;
 
 async function load() {
@@ -93,12 +95,7 @@ onActivated(() => {
 
 <template>
   <div>
-    <div
-      v-if="loading"
-      class="space-y-4"
-      role="status"
-      aria-label="Loading Home quote workspace"
-    >
+    <div v-if="loading" class="space-y-4" role="status" aria-label="Loading Home quote workspace">
       <Skeleton height="3rem" />
       <Skeleton height="22rem" />
     </div>
@@ -122,7 +119,7 @@ onActivated(() => {
       @reload="load"
     >
       <template #heading>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           <Button
             icon="pi pi-arrow-left"
             aria-label="Back to account quotes"
@@ -141,8 +138,26 @@ onActivated(() => {
               Homeowner · Condo · Tenant <span v-if="account"> · {{ account.name }}</span>
             </p>
           </div>
+          <Button
+            v-if="quote"
+            label="Generate document"
+            icon="pi pi-file"
+            severity="secondary"
+            class="ml-auto"
+            :disabled="saving"
+            @click="showDocuments = true"
+          />
         </div>
       </template>
     </RewriteHomeQuoteForm>
+    <RewriteGenerateDocumentDialog
+      v-if="quote && showDocuments"
+      v-model="showDocuments"
+      :customer-code="customerCode"
+      :quote-id="quote.id"
+      contract-type="home"
+      preview-on-success
+      :line-of-business-id="quote.line_of_business_id"
+    />
   </div>
 </template>

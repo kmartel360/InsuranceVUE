@@ -10,8 +10,10 @@ import {
   buildMappedPath,
   indexCount,
   indexLabels,
+  importReviewedMappings,
   inputFieldProblems,
   mappingOptionGroups,
+  mappingSuggestions,
   mappingRows,
   mappingsFromRows,
   newInputField,
@@ -27,7 +29,105 @@ import {
   withItem,
   withSource,
   type MappingRow,
+  type MappingOptionGroup,
 } from "./documentTemplateEditor";
+
+it("roundtrips structured rules and imports only compatible empty fields without overwriting mappings", () => {
+  const mappings = {
+    day: { source: "contract.rows[1].date", format: "day" as const, blank_if_missing: true },
+  };
+  const rows = mappingRows("pdf_form", ["day", "existing"], mappings);
+  expect(mappingsFromRows(rows)).toEqual(mappings);
+  rows[1] = { target: "existing", source: "policy.policy_number", items: [], unused: false };
+  const result = importReviewedMappings(
+    {
+      field_mappings: { existing: "policy.other", day: "policy.other", missing: "policy.other" },
+    },
+    rows,
+    new Set(["policy.other", "policy.policy_number", "contract.rows[].date"]),
+  );
+  expect(result.added).toBe(0);
+  expect(result.skipped).toBe(3);
+  const empty = mappingRows("pdf_form", ["day"], {});
+  const imported = importReviewedMappings(
+    { field_mappings: mappings },
+    empty,
+    new Set(["contract.rows[].date"]),
+  );
+  expect(imported.added).toBe(1);
+  expect(mappingsFromRows(imported.rows)).toEqual(mappings);
+  expect(() =>
+    importReviewedMappings(
+      { field_mappings: { day: { source: "policy.date", format: "javascript" } } },
+      empty,
+      new Set(),
+    ),
+  ).toThrow("invalid mapping rule");
+});
+
+it("resets incompatible output rules when changing sources and defaults canonical date and coverage boxes", () => {
+  const [row] = mappingRows("pdf_form", ["credit_consent_date_of_birth_day"], {
+    credit_consent_date_of_birth_day: {
+      source: "policy.policy_number",
+      option_map: { example: "On" },
+      when: "contract.consent",
+    },
+  });
+  expect(withSource(row!, "contract.credit_consent.date_of_birth").rules).toEqual({
+    format: "day",
+  });
+  expect(withSource(row!, "policy.effective_date").rules).toBeUndefined();
+  expect(withSource(row!, null).rules).toBeUndefined();
+  expect(
+    withSource(
+      { ...row!, target: "cgl_occurrence" },
+      "contract.liability.commercial_liability_type",
+    ).rules,
+  ).toEqual({ contains: "occurrence" });
+});
+
+describe("safe fuzzy mapping suggestions", () => {
+  const groups: MappingOptionGroup[] = [
+    {
+      label: "Selected vehicle",
+      items: [
+        { path: "selected_vehicle.vin", label: "VIN", type: "string" },
+        {
+          path: "selected_vehicle.year_make_model",
+          label: "Year Make Model (helper)",
+          type: "string",
+        },
+        { path: "contract.drivers[].first_name", label: "First name", type: "string" },
+      ],
+    },
+    {
+      label: "Policy",
+      items: [
+        {
+          path: "policy.named_insureds_display",
+          label: "Named Insureds - Combined Names (helper)",
+          type: "string",
+        },
+      ],
+    },
+  ];
+  it("reuses insurance-name matching within the supplied catalogue without choosing list indices", () => {
+    expect(mappingSuggestions("VIN", groups)[0]?.path).toBe("selected_vehicle.vin");
+    expect(mappingSuggestions("vehicle_insured", groups)[0]?.path).toBe(
+      "selected_vehicle.year_make_model",
+    );
+    expect(mappingSuggestions("client_name", groups)[0]?.path).toBe(
+      "policy.named_insureds_display",
+    );
+    expect(
+      mappingSuggestions("first_name", groups).some((field) => field.path.includes("[]")),
+    ).toBe(false);
+  });
+  it("does not invent matches for meaningless PDF names or unavailable fields", () => {
+    expect(mappingSuggestions("undefined_42", groups)).toEqual([]);
+    expect(mappingSuggestions("VIN", [])).toEqual([]);
+  });
+});
 
 const line = (
   id: number,

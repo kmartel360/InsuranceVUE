@@ -9,6 +9,33 @@ from app.services.policy.rewrite_lines import commercial
 from tests.test_policy_rewrite_auto_quotes import _quote_payload, _rewrite_auto_setup
 
 
+def test_document_consent_is_gated_without_changing_saved_data():
+    contract = {
+        "credit_consent": {
+            "received": False, "first_name": "Previously entered", "date_of_birth": "1990-04-15",
+            "home_address": {"address1": "Example address", "city": "Example"},
+        },
+    }
+    result, definitions = commercial._document_shape(contract)
+    assert result["credit_consent"]["first_name"] is None
+    assert result["credit_consent"]["home_address_display"] is None
+    assert contract["credit_consent"]["first_name"] == "Previously entered"
+    assert any(field["path"].endswith("home_address_display") for field in definitions)
+    contract["credit_consent"]["received"] = True
+    result, _ = commercial._document_shape(contract)
+    assert result["credit_consent"]["home_address_display"] == "Example address, Example"
+
+
+def test_current_insurance_situation_rejects_conflicting_answers():
+    from marshmallow import ValidationError
+    with pytest.raises(ValidationError, match="one current insurance situation"):
+        commercial.CurrentPoliciesSchema().load({"new_venture": True, "currently_without_insurance": True})
+    with pytest.raises(PolicyRewriteQuoteError, match="conflicting saved answers"):
+        commercial._document_shape({"customer_information": {"current_policies": {
+            "new_venture": True, "other_explanation": True,
+        }}})
+
+
 def _customer_information():
     return {
         "website": {"address": "https://example.test", "reviewed": False},
@@ -27,7 +54,7 @@ def _customer_information():
                  "expiry_date": None, "expiring_premium": None, "target_premium": None,
                  "renewal_offered": None},
             ],
-            "new_venture": True, "currently_without_insurance": True,
+            "new_venture": True, "currently_without_insurance": False,
             "other_explanation": False, "other_explanation_details": "Retained hidden explanation",
         },
         "other_policies": {
@@ -42,6 +69,12 @@ def _customer_information():
                       "description": "Water damage", "amount_paid": 0, "status": "open",
                       "reserve": 5000.50}],
             "new_venture": True, "no_losses": True, "additional_notes": "Additional loss context",
+        },
+        "loss_payees": {
+            "rows": [
+                {"id": "payee-one", "name_address": "Example Finance\n12 Example Road", "interest": "Equipment lender"},
+                {"id": "payee-two", "name_address": "Example Leasing\n24 Example Road", "interest": None},
+            ],
         },
     }
 
@@ -112,7 +145,7 @@ def _operations():
             {"id": "operation-one", "description": "Renovations", "estimated_gross_revenue": "Approx. $250,000"},
             {"id": "operation-two", "description": "Repairs", "estimated_gross_revenue": "25%"},
         ],
-        "subcontractors_hired": ["yes", "no"], "subcontractor_annual_gross_revenue": "50,000",
+        "subcontractors_hired": ["yes"], "subcontractor_annual_gross_revenue": "50,000",
         "subcontractor_insurance_required": ["yes"], "subcontractor_minimum_limit": "$2 million",
         "subcontractor_work": "Electrical", "high_hazards": {"airport": True, "welding": False},
         "hazards_by_others": ["no"], "hazards_by_others_details": "Retained hazard details",
@@ -209,6 +242,7 @@ def test_commercial_declaration_requires_month_and_year_only(month):
     (("current_policies", "rows", 1, "id"), "current-1"),
     (("claims", "rows", 0, "status"), "pending"),
     (("claims", "rows", 0, "reserve"), -1),
+    (("loss_payees", "rows", 1, "id"), "payee-one"),
 ])
 def test_commercial_customer_information_rejects_invalid_row_data(path, value):
     details = _customer_information()
@@ -225,6 +259,7 @@ def test_commercial_customer_information_supports_old_contracts_without_mutation
     loaded = commercial._load(contract)
     assert loaded["customer_information"]["website"]["reviewed"] is None
     assert loaded["customer_information"]["current_policies"]["rows"] == []
+    assert loaded["customer_information"]["loss_payees"]["rows"] == []
     assert loaded["non_location_coverages"] == {"multi_peril": {}, "crime": {}}
     assert loaded["liability"]["commercial_liability_type"] == []
     assert loaded["liability"]["coverages"] == {}
@@ -234,6 +269,19 @@ def test_commercial_customer_information_supports_old_contracts_without_mutation
         {"id": "initial-operation", "description": None, "estimated_gross_revenue": None},
     ]
     assert contract == {"commercial_schema_version": 1}
+
+
+def test_commercial_loss_payees_allow_blank_answers_and_older_customer_information():
+    details = _customer_information()
+    del details["loss_payees"]
+    loaded = commercial._load({"commercial_schema_version": 1, "customer_information": details})
+    assert loaded["customer_information"]["loss_payees"]["rows"] == []
+    assert "loss_payees" not in details
+    details["loss_payees"] = {"rows": [{"id": "blank-payee"}]}
+    loaded = commercial._load({"commercial_schema_version": 1, "customer_information": details})
+    assert loaded["customer_information"]["loss_payees"]["rows"] == [
+        {"id": "blank-payee", "name_address": None, "interest": None},
+    ]
 
 
 @pytest.mark.parametrize("changes", [
@@ -288,6 +336,7 @@ def test_commercial_locations_reject_invalid_identity_and_answers(locations):
     {"revenue_rows": [{"id": "same"}, {"id": "same"}]},
     {"revenue_rows": [{"id": str(index)} for index in range(11)]},
     {"subcontractors_hired": ["yes", "yes"]},
+    {"subcontractors_hired": ["yes", "no"]},
     {"hazards_by_others": ["maybe"]},
     {"high_hazards": {"unknown_hazard": True}},
     {"foreign_operations": True},
@@ -365,6 +414,7 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
     corrected = deepcopy(issued_contract)
     corrected["credit_consent"]["phone"] = "613-555-0103"
     corrected["customer_information"]["website"]["address"] = "https://corrected.example.test"
+    corrected["customer_information"]["loss_payees"]["rows"][0]["interest"] = "Corrected lender interest"
     corrected["non_location_coverages"]["crime"]["social_engineering"]["limit"] = 15000
     corrected["non_location_coverages"]["equipment_breakdown"]["backup_power"] = False
     corrected["locations"][0]["information"]["roof_update_year"] = "2023"
@@ -384,6 +434,7 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
     assert models.PolicyRewriteTransaction.query.filter_by(quote_id=quote["id"]).count() == 1
     current = client.get(path + "/changes", headers=admin_headers).json["data"]
     assert current["latest_contract"]["contract_data"]["credit_consent"]["phone"] == "613-555-0103"
+    assert current["latest_contract"]["contract_data"]["customer_information"]["loss_payees"] == corrected["customer_information"]["loss_payees"]
 
     started = client.post(path + "/changes", json={
         "version": current["version"], "effective_at": "2027-01-01T00:01",

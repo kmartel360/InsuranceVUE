@@ -446,6 +446,12 @@ export interface RewriteCommercialOtherPolicy extends RewriteCommercialPolicyHis
   marketing: boolean | null;
 }
 
+export interface RewriteCommercialLossPayee {
+  id: string;
+  name_address: string | null;
+  interest: string | null;
+}
+
 export interface RewriteCommercialClaim {
   id: string;
   loss_date: string | null;
@@ -482,6 +488,7 @@ export interface RewriteCommercialCustomerInformation {
     no_losses: boolean;
     additional_notes: string | null;
   };
+  loss_payees?: { rows: RewriteCommercialLossPayee[] };
 }
 
 export function defaultCommercialCustomerInformation(): RewriteCommercialCustomerInformation {
@@ -503,6 +510,7 @@ export function defaultCommercialCustomerInformation(): RewriteCommercialCustome
     other_policies: { rows: [] },
     insurance_history: { cancelled_declined_or_refused: null, explanation: null },
     claims: { rows: [], new_venture: false, no_losses: false, additional_notes: null },
+    loss_payees: { rows: [] },
   };
 }
 

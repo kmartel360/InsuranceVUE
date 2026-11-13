@@ -13,14 +13,54 @@ import {
   type RewriteDocumentTemplate,
 } from "@/services/policyRewriteDocumentsApi";
 import { formatDate } from "@/utils/formatters";
+import { isAxiosError } from "axios";
+
+export interface DocumentRowOverflow {
+  rows: { source: string; saved_rows: number; pdf_slots: number }[];
+  confirmation_token: string;
+}
+
+export function documentRowOverflow(cause: unknown): DocumentRowOverflow | null {
+  if (
+    !isAxiosError<{ error?: string; details?: unknown }>(cause) ||
+    cause.response?.data.error !== "DOCUMENT_ROW_OVERFLOW"
+  )
+    return null;
+  const details = cause.response.data.details;
+  if (
+    typeof details !== "object" ||
+    details === null ||
+    !("rows" in details) ||
+    !Array.isArray(details.rows) ||
+    !("confirmation_token" in details) ||
+    typeof details.confirmation_token !== "string"
+  )
+    return null;
+  const rows: DocumentRowOverflow["rows"] = [];
+  for (const row of details.rows) {
+    if (
+      typeof row !== "object" ||
+      row === null ||
+      !("source" in row) ||
+      typeof row.source !== "string" ||
+      !("saved_rows" in row) ||
+      typeof row.saved_rows !== "number" ||
+      !("pdf_slots" in row) ||
+      typeof row.pdf_slots !== "number"
+    )
+      return null;
+    rows.push({ source: row.source, saved_rows: row.saved_rows, pdf_slots: row.pdf_slots });
+  }
+  return { rows, confirmation_token: details.confirmation_token };
+}
 
 /** One-off values typed into the generation dialog. They are never persisted. */
 export type InputDrafts = Record<string, unknown>;
 
-/** A snapshot a document can be generated from: an issued revision or a cancellation. */
+/** A saved quote or immutable event source for generation. */
 export interface DocumentSource {
   key: string;
-  kind: "revision" | "cancellation";
+  kind: "quote" | "revision" | "cancellation";
   id: number;
   label: string;
   changeIssue: boolean;
@@ -102,18 +142,20 @@ export function documentSources(
   return [...fromRevisions, ...fromCancellations];
 }
 
-/** Mirrors the backend: a cancellation letter needs a cancellation, a change letter a policy change. */
+/** Prefer matching event sources; a saved quote is also available for signing/preparation. */
 export function sourcesForPurpose(
   sources: DocumentSource[],
   purpose: RewriteDocumentPurpose,
 ): DocumentSource[] {
   if (purpose === "cancellation_letter") {
-    return sources.filter((source) => source.kind === "cancellation");
+    return sources.filter((source) => source.kind === "cancellation" || source.kind === "quote");
   }
   if (purpose === "change_letter") {
-    return sources.filter((source) => source.kind === "revision" && source.changeIssue);
+    return sources.filter(
+      (source) => source.kind === "quote" || (source.kind === "revision" && source.changeIssue),
+    );
   }
-  return sources.filter((source) => source.kind === "revision");
+  return sources.filter((source) => source.kind !== "cancellation");
 }
 
 /** A reversed change is still allowed by the backend but is never the sensible default. */

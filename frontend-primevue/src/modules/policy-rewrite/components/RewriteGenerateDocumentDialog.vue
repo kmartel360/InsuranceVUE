@@ -12,9 +12,11 @@ import Select from "primevue/select";
 import Skeleton from "primevue/skeleton";
 import ContactSelector from "@/components/contacts/ContactSelector.vue";
 import type { AdditionalInterest } from "@/services/contactsApi";
+import { viewNative } from "@/utils/native";
 import { policyRewriteApi } from "@/services/policyRewriteApi";
 import {
   policyRewriteDocumentsApi,
+  rewriteDocumentDisplayName,
   type RewriteDocumentContractType,
   type RewriteDocumentInputField,
   type RewriteDocumentTemplate,
@@ -24,6 +26,7 @@ import {
   buildInputValues,
   defaultSource,
   documentErrorMessage,
+  documentRowOverflow,
   documentSources,
   groupTemplatesByPurpose,
   initialInputDrafts,
@@ -32,6 +35,7 @@ import {
   sourcesForPurpose,
   type DocumentSource,
   type InputDrafts,
+  type DocumentRowOverflow,
 } from "../services/documentGeneration";
 
 const props = defineProps<{
@@ -42,6 +46,7 @@ const props = defineProps<{
   lineOfBusinessId: number;
   formId?: number | null;
   formVersion?: number | null;
+  previewOnSuccess?: boolean;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
@@ -55,8 +60,16 @@ const loading = ref(false);
 const loadError = ref("");
 const submitting = ref(false);
 const error = ref("");
+const overflow = ref<DocumentRowOverflow | null>(null);
+const overflowConfirmed = ref(false);
+const generatedDocument = ref<RewriteGeneratedDocument | null>(null);
+const opening = ref(false);
 const templateId = ref<number | null>(null);
 const sourceKey = ref<string | null>(null);
+const selectionKey = ref<string | null>(null);
+const assets = ref<{ key: string; label: string }[]>([]);
+const assetsLoading = ref(false);
+const assetsError = ref("");
 // One-off values (banking details, certificate fields). They exist only while the
 // dialog is open: never stored, never logged, dropped on close and after generating.
 const drafts = ref<InputDrafts>({});
@@ -65,6 +78,7 @@ const selectedTemplate = computed(
   () => templates.value.find((template) => template.id === templateId.value) ?? null,
 );
 const fields = computed(() => selectedTemplate.value?.input_fields ?? []);
+const selectionType = computed(() => selectedTemplate.value?.selection_type ?? "policy");
 const eligibleSources = computed(() =>
   selectedTemplate.value ? sourcesForPurpose(sources.value, selectedTemplate.value.purpose) : [],
 );
@@ -77,11 +91,22 @@ const ready = computed(
   () =>
     !loading.value &&
     !submitting.value &&
+    generatedDocument.value === null &&
     !loadError.value &&
     selectedTemplate.value !== null &&
     selectedSource.value !== null &&
+    (selectionType.value === "policy" ||
+      (!assetsLoading.value &&
+        !assetsError.value &&
+        selectionKey.value !== null &&
+        assets.value.some((asset) => asset.key === selectionKey.value))) &&
     missingInputs.value.length === 0,
 );
+const canGenerate = computed(() => ready.value && (!overflow.value || overflowConfirmed.value));
+watch([templateId, sourceKey, selectionKey, () => props.modelValue], () => {
+  overflow.value = null;
+  overflowConfirmed.value = false;
+});
 
 watch(
   () =>
@@ -104,6 +129,7 @@ watch(
       active = false;
     });
     drafts.value = {};
+    generatedDocument.value = null;
     if (!visible) return;
     templates.value = [];
     sources.value = [];
@@ -133,6 +159,14 @@ watch(
       templates.value = loadedTemplates;
       cancellationsUnavailable.value = cancellations === null;
       sources.value = documentSources(detail.revisions, cancellations ?? []);
+      sources.value.push({
+        key: "quote",
+        kind: "quote",
+        id: quoteId,
+        label: detail.status === "issued" ? "Current saved policy details" : "Current saved quote",
+        changeIssue: false,
+        reversed: false,
+      });
       const [only] = loadedTemplates;
       if (loadedTemplates.length === 1 && only) templateId.value = only.id;
     } catch (cause: unknown) {
@@ -154,11 +188,76 @@ watch(templateId, () => {
   error.value = "";
 });
 
+watch(
+  () =>
+    [
+      props.modelValue,
+      props.customerCode,
+      props.quoteId,
+      sourceKey.value,
+      selectionType.value,
+    ] as const,
+  async ([visible, customerCode, quoteId], _previous, onCleanup) => {
+    let active = true;
+    onCleanup(() => {
+      active = false;
+    });
+    selectionKey.value = null;
+    assets.value = [];
+    assetsError.value = "";
+    assetsLoading.value = false;
+    const source = selectedSource.value;
+    if (!visible || !source || selectionType.value === "policy") return;
+    assetsLoading.value = true;
+    try {
+      const loaded = await policyRewriteDocumentsApi.getSourceAssets(
+        customerCode,
+        quoteId,
+        source.kind === "quote"
+          ? { saved_quote: true }
+          : source.kind === "revision"
+            ? { revision_id: source.id }
+            : { cancellation_id: source.id },
+      );
+      if (active)
+        assets.value = loaded.assets[selectionType.value === "vehicle" ? "vehicles" : "locations"];
+    } catch (cause) {
+      if (active)
+        assetsError.value = documentErrorMessage(
+          cause,
+          "Could not load the saved vehicles or locations.",
+        );
+    } finally {
+      if (active) assetsLoading.value = false;
+    }
+  },
+);
+
 function clearDrafts() {
   drafts.value = {};
+  overflow.value = null;
+  overflowConfirmed.value = false;
 }
 function close(visible: boolean) {
-  if (!submitting.value) emit("update:modelValue", visible);
+  if (!submitting.value && !opening.value) emit("update:modelValue", visible);
+}
+
+async function previewGenerated() {
+  const document = generatedDocument.value;
+  if (!document || opening.value) return;
+  opening.value = true;
+  error.value = "";
+  try {
+    const blob = await policyRewriteDocumentsApi.viewDocument(document.id);
+    await viewNative(rewriteDocumentDisplayName(document.filename), blob);
+    emit("update:modelValue", false);
+  } catch (cause) {
+    error.value =
+      documentErrorMessage(cause, "Could not open the PDF.") +
+      " The document was saved. Use Open PDF to retry without generating another copy.";
+  } finally {
+    opening.value = false;
+  }
 }
 function setDraft(key: string, value: unknown) {
   drafts.value[key] = value;
@@ -185,36 +284,59 @@ const labelId = (field: RewriteDocumentInputField) => `rewrite-doc-label-${field
 async function generate() {
   const template = selectedTemplate.value;
   const source = selectedSource.value;
-  if (!ready.value || !template || !source) return;
+  if (!canGenerate.value || !template || !source) return;
   error.value = "";
   submitting.value = true;
   try {
     const payload = {
       template_id: template.id,
       inputs: buildInputValues(template.input_fields, drafts.value),
+      ...(overflow.value && overflowConfirmed.value
+        ? { overflow_confirmation: overflow.value.confirmation_token }
+        : {}),
+      ...(selectionType.value !== "policy" && selectionKey.value
+        ? { selection_key: selectionKey.value }
+        : {}),
     };
     const result =
-      source.kind === "cancellation"
-        ? await policyRewriteDocumentsApi.generateFromCancellation(
+      source.kind === "quote"
+        ? await policyRewriteDocumentsApi.generateFromQuote(
             props.customerCode,
             props.quoteId,
-            source.id,
             payload,
           )
-        : await policyRewriteDocumentsApi.generateFromRevision(
-            props.customerCode,
-            props.quoteId,
-            source.id,
-            payload,
-          );
+        : source.kind === "cancellation"
+          ? await policyRewriteDocumentsApi.generateFromCancellation(
+              props.customerCode,
+              props.quoteId,
+              source.id,
+              payload,
+            )
+          : await policyRewriteDocumentsApi.generateFromRevision(
+              props.customerCode,
+              props.quoteId,
+              source.id,
+              payload,
+            );
     drafts.value = {};
     emit("generated", result.document);
-    emit("update:modelValue", false);
+    if (props.previewOnSuccess) {
+      generatedDocument.value = result.document;
+      await previewGenerated();
+    } else {
+      emit("update:modelValue", false);
+    }
   } catch (cause: unknown) {
-    error.value = documentErrorMessage(
-      cause,
-      "Could not generate the document. Your entries are kept; check them and try again.",
-    );
+    const warning = documentRowOverflow(cause);
+    if (warning) {
+      overflow.value = warning;
+      overflowConfirmed.value = false;
+    } else {
+      error.value = documentErrorMessage(
+        cause,
+        "Could not generate the document. Your entries are kept; check them and try again.",
+      );
+    }
   } finally {
     submitting.value = false;
   }
@@ -227,8 +349,8 @@ async function generate() {
     header="Generate document"
     modal
     :style="{ width: '640px', maxWidth: 'calc(100vw - 2rem)' }"
-    :closable="!submitting"
-    :close-on-escape="!submitting"
+    :closable="!submitting && !opening"
+    :close-on-escape="!submitting && !opening"
     @update:visible="close"
     @hide="clearDrafts"
   >
@@ -238,6 +360,9 @@ async function generate() {
     </div>
     <div v-else class="space-y-5">
       <Message v-if="loadError" severity="error" :closable="false">{{ loadError }}</Message>
+      <Message v-else-if="generatedDocument" severity="success" :closable="false">
+        Your document has been saved.
+      </Message>
       <Message v-else-if="templates.length === 0" severity="info" :closable="false">
         No document templates are available for this policy's line of business. Ask an administrator
         to add one.
@@ -273,10 +398,11 @@ async function generate() {
             severity="warn"
             :closable="false"
           >
-            Cancellations could not be loaded, so a cancellation letter cannot be generated right
-            now. Close and reopen to try again.
+            Cancellation history could not be loaded. Saved quote values remain available, but
+            cancellation-specific fields require a saved cancellation source. Close and reopen to
+            retry.
           </Message>
-          <Message v-else-if="eligibleSources.length === 0" severity="warn" :closable="false">
+          <Message v-if="eligibleSources.length === 0" severity="warn" :closable="false">
             {{ missingSourceMessage(selectedTemplate.purpose) }}
           </Message>
           <div v-else>
@@ -295,6 +421,50 @@ async function generate() {
               :disabled="submitting"
               @update:model-value="sourceKey = $event"
             />
+          </div>
+
+          <Message v-if="selectedSource?.kind === 'quote'" severity="info" :closable="false">
+            Uses saved values only. Save any edits first; generating a document does not save or
+            issue the quote.
+          </Message>
+
+          <div v-if="selectionType !== 'policy' && selectedSource">
+            <label
+              for="rewrite-doc-asset"
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+            >
+              {{ selectionType === "vehicle" ? "Vehicle" : "Location" }}
+            </label>
+            <Select
+              v-model="selectionKey"
+              input-id="rewrite-doc-asset"
+              :aria-label="selectionType === 'vehicle' ? 'Vehicle' : 'Location'"
+              :options="assets"
+              option-label="label"
+              option-value="key"
+              :option-disabled="(asset: { key: string }) => !asset.key"
+              :placeholder="selectionType === 'vehicle' ? 'Choose a vehicle' : 'Choose a location'"
+              :loading="assetsLoading"
+              :disabled="submitting || assetsLoading"
+              :overlay-style="{ maxWidth: 'calc(100vw - 2rem)' }"
+              :pt="{ optionLabel: { style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } } }"
+              filter
+              fluid
+            />
+            <p class="m-0 mt-1 text-sm text-surface-500">
+              Options come from the selected saved source, not unsaved edits.
+            </p>
+            <Message v-if="assetsError" severity="error" :closable="false">{{
+              assetsError
+            }}</Message>
+            <Message
+              v-else-if="!assetsLoading && assets.length === 0"
+              severity="warn"
+              :closable="false"
+            >
+              No {{ selectionType === "vehicle" ? "vehicles" : "locations" }} exist in this saved
+              source.
+            </Message>
           </div>
 
           <fieldset
@@ -384,15 +554,41 @@ async function generate() {
           </fieldset>
         </template>
       </template>
+      <Message v-if="overflow" severity="warn" :closable="false">
+        <p class="m-0">This PDF cannot hold all saved rows. No continuation pages will be added.</p>
+        <ul class="my-2 pl-5">
+          <li v-for="row in overflow.rows" :key="row.source">
+            {{ row.source }}: {{ row.saved_rows }} saved; {{ row.pdf_slots }} available slots.
+          </li>
+        </ul>
+        <label class="flex items-start gap-2">
+          <Checkbox v-model="overflowConfirmed" binary :disabled="submitting" />
+          <span>I understand that rows beyond these slots will not be printed.</span>
+        </label>
+      </Message>
       <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
     </div>
     <template #footer>
-      <Button label="Cancel" severity="secondary" :disabled="submitting" @click="close(false)" />
       <Button
+        :label="generatedDocument ? 'Close' : 'Cancel'"
+        severity="secondary"
+        :disabled="submitting || opening"
+        @click="close(false)"
+      />
+      <Button
+        v-if="generatedDocument"
+        label="Open PDF"
+        icon="pi pi-eye"
+        :loading="opening"
+        :disabled="opening"
+        @click="previewGenerated"
+      />
+      <Button
+        v-else
         label="Generate"
         icon="pi pi-file-plus"
         :loading="submitting"
-        :disabled="!ready"
+        :disabled="!canGenerate"
         @click="generate"
       />
     </template>

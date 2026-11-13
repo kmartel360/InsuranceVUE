@@ -21,6 +21,8 @@ from app.services.policy.rewrite_documents import service
 from app.utils.documents.document_service import DocumentService
 from tests.auth_support import established_session_headers
 from tests.test_policy_rewrite_auto_quotes import _financial_policy
+from app.services.policy.rewrite_documents.mapping import pdf_values, transform_value
+from app.utils.documents.pdf_forms import inspect_pdf, normalize_pdf, roundtrip_options
 
 
 def _word_file(text):
@@ -30,6 +32,194 @@ def _word_file(text):
     word.save(stream)
     stream.seek(0)
     return stream
+
+
+def _choice_pdf():
+    from reportlab.pdfgen import canvas
+    stream = io.BytesIO()
+    pdf = canvas.Canvas(stream)
+    for index, option in enumerate(("Yes_4", "No_4")):
+        pdf.acroForm.radio(name="question", value=option, x=50 + index * 80, y=700)
+    pdf.acroForm.textfield(name="year", x=50, y=650)
+    pdf.showPage()
+    pdf.save()
+    stream.seek(0)
+    return stream
+
+
+def test_normalized_pdf_choices_preserve_layout_and_roundtrip_all_options(tmp_path):
+    source, output = tmp_path / "source.pdf", tmp_path / "normalized.pdf"
+    source.write_bytes(_choice_pdf().getvalue())
+    original = source.read_bytes()
+    report = normalize_pdf(source, output)
+    assert source.read_bytes() == original
+    assert report["changes"][0]["option_renames"] == {"Yes_4": "Yes", "No_4": "No"}
+    metadata = inspect_pdf(output)
+    assert set(metadata["question"]["options"]) == {"Off", "Yes", "No"}
+    assert metadata["question"]["radio"]
+    assert pdf_values({"question": False, "year": False}, metadata) == {"question": "No", "year": "No"}
+    assert pdf_values({"question": None}, metadata) == {"question": "Off"}
+    with pytest.raises(PolicyRewriteQuoteError, match="stored PDF options"):
+        pdf_values({"question": "maybe"}, metadata)
+    with pytest.raises(PolicyRewriteQuoteError, match="choose one answer"):
+        pdf_values({"question": ["Yes", "No"]}, metadata)
+    assert PdfReader(source).pages[0].get_contents().get_data() == PdfReader(output).pages[0].get_contents().get_data()
+    if shutil.which("pdftk"):
+        assert roundtrip_options(output) == 2
+
+
+@pytest.mark.parametrize(("value", "rule", "expected"), [
+    ("1990-04-15", {"format": "day"}, "15"),
+    ("2026-03", {"format": "month"}, "03"),
+    ("2026-03", {"format": "year"}, "2026"),
+    (0, {"format": "currency"}, "0.00"),
+    (False, {"format": "yes_no"}, "No"),
+    (["claims_made", "occurrence"], {"contains": "occurrence"}, True),
+    ([], {"contains": "occurrence"}, False),
+    (["no"], {"option_map": {"yes": "Yes", "no": "No"}}, "No"),
+])
+def test_pdf_mapping_formats_and_membership(value, rule, expected):
+    assert transform_value(value, rule, "answer") == expected
+
+
+def test_unchecked_checkbox_without_an_explicit_off_appearance():
+    metadata = {"consent": {"type": "Button", "options": ["On"]}}
+    assert pdf_values({"consent": False}, metadata) == {"consent": "Off"}
+    assert pdf_values({"consent": True}, metadata) == {"consent": "On"}
+    assert pdf_values({"consent": None}, metadata) == {"consent": "Off"}
+
+
+def test_pdf_mapping_exact_value_condition():
+    template = SimpleNamespace(
+        file_type="pdf_form", input_fields=[], field_mappings={
+            "amount": {"source": "contract.amount", "when": "contract.basis", "when_value": "profits"},
+        },
+    )
+    context = {
+        "fields": [{"path": "contract.amount"}, {"path": "contract.basis"}],
+        "data": {"contract": {"amount": 0, "basis": "profits"}},
+    }
+    assert service._pdf_context(template, context) == {"amount": 0}
+    context["data"]["contract"]["basis"] = "earnings"
+    assert service._pdf_context(template, context) == {"amount": None}
+
+
+def test_verified_signature_text_repair_preserves_other_field_types(tmp_path):
+    from pypdf import PdfWriter
+    from pypdf.generic import NameObject
+
+    source, output = tmp_path / "mistyped.pdf", tmp_path / "repaired.pdf"
+    writer = PdfWriter(clone_from=_choice_pdf())
+    field = writer._root_object["/AcroForm"]["/Fields"][1].get_object()
+    field[NameObject("/FT")] = NameObject("/Sig")
+    field.pop("/V", None)
+    writer.write(source)
+    original = source.read_bytes()
+    assert inspect_pdf(source)["year"]["type"] == "Signature"
+    normalize_pdf(source, output, text_fields=["year"])
+    assert source.read_bytes() == original
+    assert inspect_pdf(output)["year"]["type"] == "Text"
+    assert inspect_pdf(output)["question"]["type"] == "Button"
+    if shutil.which("pdftk"):
+        from app.utils.documents.template_service import TemplateService
+        filled = tmp_path / "filled.pdf"
+        TemplateService.fill_pdf_form(str(output), {"year": "75"}, str(filled), flatten=False)
+        assert PdfReader(filled).get_fields()["year"]["/V"] == "75"
+
+
+def test_pdf_mapping_optional_rows_and_conditions_are_not_silent_fallbacks():
+    template = SimpleNamespace(
+        file_type="pdf_form", input_fields=[], field_mappings={
+            "answer": {"source": "contract.rows[1].amount", "blank_if_missing": True},
+            "consent": {"source": "contract.name", "when": "contract.consent"},
+        },
+    )
+    context = {
+        "fields": [{"path": path} for path in ("contract.rows[].amount", "contract.name", "contract.consent")],
+        "data": {"contract": {"rows": [], "name": "Entered name", "consent": False}},
+    }
+    assert service._pdf_context(template, context) == {"answer": None, "consent": None}
+    template.field_mappings["answer"]["blank_if_missing"] = False
+    with pytest.raises(PolicyRewriteQuoteError, match="missing list item"):
+        service._pdf_context(template, context)
+    template.field_mappings["answer"] = {"source": "contract.unknown", "blank_if_missing": True}
+    with pytest.raises(PolicyRewriteQuoteError, match="invalid field mapping"):
+        service._pdf_context(template, context)
+
+
+def test_repeater_overflow_confirmation_is_bound_to_source_version_and_asset():
+    template = SimpleNamespace(id=12, field_mappings={"answer": "contract.rows[1].name"})
+    quote = SimpleNamespace(id=34, version=1)
+    context = {"revision_id": None, "cancellation_id": None, "data": {"contract": {"rows": [{}, {}, {}]}}}
+    with pytest.raises(service.DocumentRowOverflow) as error:
+        service.check_row_overflow(template, context, quote, None, "location-one")
+    assert error.value.details["rows"] == [{"source": "contract.rows", "saved_rows": 3, "pdf_slots": 2}]
+    token = error.value.details["confirmation_token"]
+    service.check_row_overflow(template, context, quote, token, "location-one")
+    with pytest.raises(service.DocumentRowOverflow):
+        service.check_row_overflow(template, context, quote, token, "location-two")
+    quote.version += 1
+    with pytest.raises(service.DocumentRowOverflow):
+        service.check_row_overflow(template, context, quote, token, "location-one")
+
+
+def test_pdf_rule_api_exposes_options_and_rejects_unknown_export_values(backend, admin_headers, tmp_path):
+    source, output = tmp_path / "original.pdf", tmp_path / "ready.pdf"
+    source.write_bytes(_choice_pdf().getvalue())
+    normalize_pdf(source, output)
+    uploaded = _upload(backend, admin_headers, file=(io.BytesIO(output.read_bytes()), "ready.pdf"), metadata={
+        "field_mappings": {"year": {"source": "policy.effective_date", "format": "year"}},
+    })
+    assert uploaded.status_code == 201, uploaded.json
+    endpoint = f"/api/policy-rewrite/document-templates/{uploaded.json['data']['id']}"
+    detail = backend.client.get(endpoint, headers=admin_headers)
+    assert detail.status_code == 200
+    question = next(field for field in detail.json["data"]["pdf_fields"] if field["name"] == "question")
+    assert set(question["options"]) == {"Yes", "No", "Off"}
+    update = backend.client.put(endpoint, headers=admin_headers, json={
+        "field_mappings": {"question": {"source": "policy.policy_number", "option_map": {"example": "NotAnOption"}}},
+    })
+    assert update.status_code == 422
+    assert "output option" in update.json["message"]
+
+
+def test_snapshot_document_helpers_do_not_read_changed_account_contact_details(backend):
+    from app.services.policy.rewrite_auto_quote_service import contract_snapshot
+    backend.account.phones = [{"type": "primary", "number": "555-0101"}]
+    snapshot = contract_snapshot(backend.quote)
+    revision = SimpleNamespace(
+        quote_id=backend.quote.id, id=backend.revision.id,
+        revision_type="issue", contract_snapshot=snapshot,
+    )
+    backend.account.phones = [{"type": "primary", "number": "555-0102"}]
+    context = service.build_document_context(backend.quote, revision)
+    assert context["data"]["policy"]["account_primary_phone"] == "555-0101"
+    assert context["data"]["policy"]["account_customer_code"] == backend.account.customer_code
+    del snapshot["document_details"]
+    context = service.build_document_context(backend.quote, revision)
+    assert context["data"]["policy"]["account_primary_phone"] is None
+
+
+def test_pdf_generation_requires_explicit_overflow_confirmation_before_creating_document(
+    backend, db, admin_headers,
+):
+    if not shutil.which("pdftk"):
+        pytest.skip("pdftk is required for the PDF generation integration test.")
+    backend.quote.named_insureds = [{"company_name": "First Company"}, {"company_name": "Second Company"}]
+    db.session.commit()
+    uploaded = _upload(backend, admin_headers, file=(_choice_pdf(), "rows.pdf"), metadata={
+        "field_mappings": {"year": {"source": "insureds[0].company_name", "blank_if_missing": True}},
+    })
+    assert uploaded.status_code == 201, uploaded.json
+    template_id = uploaded.json["data"]["id"]
+    payload = {"template_id": template_id, "inputs": {}}
+    response = backend.client.post(backend.path + "/documents", headers=admin_headers, json=payload)
+    assert response.status_code == 409, response.json
+    assert response.json["error"] == "DOCUMENT_ROW_OVERFLOW"
+    assert models.Document.query.filter_by(policy_rewrite_document_template_id=template_id).count() == 0
+    payload["overflow_confirmation"] = response.json["details"]["confirmation_token"]
+    response = backend.client.post(backend.path + "/documents", headers=admin_headers, json=payload)
+    assert response.status_code == 201, response.json
 
 
 @pytest.fixture
@@ -699,12 +889,19 @@ def test_rewrite_document_migration_round_trip_matches_models(db):
     source_spec = importlib.util.spec_from_file_location("rewrite_document_sources_migration", source_path)
     source_module = importlib.util.module_from_spec(source_spec)
     source_spec.loader.exec_module(source_module)
+    selection_spec = importlib.util.spec_from_file_location(
+        "rewrite_document_selection_migration", path.with_name("rewrite_document_selection_001.py"),
+    )
+    selection_module = importlib.util.module_from_spec(selection_spec)
+    selection_spec.loader.exec_module(selection_module)
     connection = db.session.connection()
     with Operations.context(MigrationContext.configure(connection)):
+        selection_module.downgrade()
         source_module.downgrade()
         module.downgrade()
         module.upgrade()
         source_module.upgrade()
+        selection_module.upgrade()
     inspector = sa.inspect(connection)
     for name in (
         "policy_rewrite_quote_id", "policy_rewrite_revision_id",

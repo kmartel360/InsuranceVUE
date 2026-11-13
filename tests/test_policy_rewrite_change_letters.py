@@ -82,6 +82,20 @@ def test_issue_without_an_applicable_template_generates_nothing(backend, db, adm
     assert _documents(backend) == []
 
 
+def test_automatic_letters_requiring_asset_selection_are_skipped(
+    backend, db, admin_headers, rendered,
+):
+    template_id = _letter(backend, admin_headers, "Vehicle change letter", selection_type="vehicle")
+    response = _issue(backend, admin_headers, _draft(backend, admin_headers))
+    assert response.status_code == 200, response.json
+    result = response.json["data"]["documents"]
+    assert result["generated"] == result["failed"] == []
+    assert result["skipped"] == [{
+        "template_id": template_id, "name": "Vehicle change letter", "reason": "requires_inputs",
+    }]
+    assert rendered == []
+
+
 def test_issue_generates_the_letter_from_the_new_change_revision(backend, db, admin_headers, rendered):
     template_id = _letter(backend, admin_headers, "Change letter")
     ignored = _letter(backend, admin_headers, "Retired change letter")

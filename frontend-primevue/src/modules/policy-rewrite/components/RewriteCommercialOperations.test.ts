@@ -55,16 +55,18 @@ it("preserves source groups, left checkboxes, blank initial revenue row and fore
   expect(wrapper.emitted("update:modelValue")).toBeUndefined();
 });
 
-it("keeps source checkbox-group answers independent and retains details when answers change", async () => {
+it("keeps Yes/No answers exclusive and retains details when answers change", async () => {
   open();
   const subcontract = wrapper.find(
     '[role="group"][aria-label="Are sub-contractors hired by the insured"]',
   );
-  const choices = subcontract.findAllComponents(Checkbox);
-  choices[0]!.vm.$emit("update:modelValue", true);
+  const choices = subcontract.findComponent(YesNo);
+  choices.vm.$emit("update:modelValue", true);
   await applyUpdate();
-  choices[1]!.vm.$emit("update:modelValue", true);
-  expect((await applyUpdate()).operations!.subcontractors_hired).toEqual(["yes", "no"]);
+  choices.vm.$emit("update:modelValue", false);
+  expect((await applyUpdate()).operations!.subcontractors_hired).toEqual(["no"]);
+  choices.vm.$emit("update:modelValue", null);
+  expect((await applyUpdate()).operations!.subcontractors_hired).toEqual([]);
   const details = wrapper
     .findAllComponents(InputText)
     .find((field) => field.attributes("id")?.endsWith("-other-business"))!;

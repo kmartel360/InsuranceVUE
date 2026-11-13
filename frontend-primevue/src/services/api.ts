@@ -106,6 +106,15 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    if (
+      error.response?.status === 409 &&
+      error.response.data?.error === "DOCUMENT_ROW_OVERFLOW" &&
+      error.config?.url?.includes("/policy-rewrite/")
+    ) {
+      // The generation dialog presents this as an explicit confirmation, not a version conflict.
+      return Promise.reject(error);
+    }
+
     if (error.response?.status === 409) {
       const url = error.config?.url ?? "";
       const data = error.response.data as Record<string, unknown> | undefined;

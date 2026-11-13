@@ -42,7 +42,8 @@ def _most_specific_templates(quote, revision):
         {
             "template_id": template.id,
             "name": template.name,
-            "needs_inputs": any(field.get("required") for field in template.input_fields or []),
+            "needs_inputs": template.selection_type != "policy"
+            or any(field.get("required") for field in template.input_fields or []),
         }
         for template in candidates
         if _specificity(template) == best

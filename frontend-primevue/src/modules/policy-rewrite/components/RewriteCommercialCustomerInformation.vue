@@ -2,6 +2,9 @@
 import { computed, useId } from "vue";
 import InputText from "primevue/inputtext";
 import Checkbox from "primevue/checkbox";
+import RadioButton from "primevue/radiobutton";
+import Button from "primevue/button";
+import Message from "primevue/message";
 import Textarea from "primevue/textarea";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
@@ -13,6 +16,7 @@ import type {
   RewriteCommercialCurrentPolicy,
   RewriteCommercialOtherPolicy,
   RewriteCommercialClaim,
+  RewriteCommercialLossPayee,
 } from "@/services/policyRewriteApi";
 import RewriteCommercialAddressFields from "./RewriteCommercialAddressFields.vue";
 import RewriteCommercialYesNo from "./RewriteCommercialYesNo.vue";
@@ -30,6 +34,30 @@ const consent = computed(() => props.modelValue.credit_consent);
 const details = computed(
   () => props.modelValue.customer_information ?? defaultCommercialCustomerInformation(),
 );
+const situations = [
+  { value: "new_venture", label: "N/A - New Venture" },
+  { value: "currently_without_insurance", label: "Insured Is Currently Without Insurance" },
+  { value: "other_explanation", label: "Other Explanation" },
+] as const;
+type InsuranceSituation = (typeof situations)[number]["value"];
+const selectedSituations = computed(() =>
+  situations.filter((item) => details.value.current_policies[item.value]),
+);
+const insuranceSituation = computed(() =>
+  selectedSituations.value.length === 1 ? selectedSituations.value[0]!.value : null,
+);
+function setInsuranceSituation(value: InsuranceSituation | null) {
+  updateSection("current_policies", {
+    new_venture: value === "new_venture",
+    currently_without_insurance: value === "currently_without_insurance",
+    other_explanation: value === "other_explanation",
+  });
+}
+const lossPayees = computed(() => details.value.loss_payees?.rows ?? []);
+const lossPayeeColumns = [
+  { key: "name_address", label: "Name and Address", weight: 2 },
+  { key: "interest", label: "Interest" },
+];
 const policyTextLabels = { policy_type: "Policy Type", broker: "Broker", insurer: "Insurer" };
 function isPolicyTextColumn(key: string): key is keyof typeof policyTextLabels {
   return key === "policy_type" || key === "broker" || key === "insurer";
@@ -153,6 +181,16 @@ function updateOther(id: string, value: Partial<RewriteCommercialOtherPolicy>) {
 function updateClaim(id: string, value: Partial<RewriteCommercialClaim>) {
   updateSection("claims", {
     rows: details.value.claims.rows.map((row) => (row.id === id ? { ...row, ...value } : row)),
+  });
+}
+function addLossPayee() {
+  updateSection("loss_payees", {
+    rows: [...lossPayees.value, { id: crypto.randomUUID(), name_address: null, interest: null }],
+  });
+}
+function updateLossPayee(id: string, value: Partial<RewriteCommercialLossPayee>) {
+  updateSection("loss_payees", {
+    rows: lossPayees.value.map((row) => (row.id === id ? { ...row, ...value } : row)),
   });
 }
 </script>
@@ -425,42 +463,35 @@ function updateClaim(id: string, value: Partial<RewriteCommercialClaim>) {
         </template>
       </RewriteCommercialCustomerRepeater>
       <div class="customer-row customer-field customer-divider">
-        <label :for="`${id}-current-new`" class="customer-label text-sm text-surface-700"
-          >N/A - New Venture</label
-        >
-        <Checkbox
-          :input-id="`${id}-current-new`"
-          :model-value="details.current_policies.new_venture"
-          binary
-          :disabled="readonly"
-          @update:model-value="updateSection('current_policies', { new_venture: $event })"
-        />
-      </div>
-      <div class="customer-row customer-field">
-        <label :for="`${id}-without-insurance`" class="customer-label text-sm text-surface-700"
-          >Insured Is Currently Without Insurance</label
-        >
-        <Checkbox
-          :input-id="`${id}-without-insurance`"
-          :model-value="details.current_policies.currently_without_insurance"
-          binary
-          :disabled="readonly"
-          @update:model-value="
-            updateSection('current_policies', { currently_without_insurance: $event })
-          "
-        />
-      </div>
-      <div class="customer-row customer-field">
-        <label :for="`${id}-other-explanation`" class="customer-label text-sm text-surface-700"
-          >Other Explanation</label
-        >
-        <Checkbox
-          :input-id="`${id}-other-explanation`"
-          :model-value="details.current_policies.other_explanation"
-          binary
-          :disabled="readonly"
-          @update:model-value="updateSection('current_policies', { other_explanation: $event })"
-        />
+        <span class="customer-label text-sm text-surface-700">Current Insurance Situation</span>
+        <div role="radiogroup" aria-label="Current Insurance Situation" class="space-y-2">
+          <label
+            v-for="situation in situations"
+            :key="situation.value"
+            class="flex items-center gap-2 text-sm text-surface-700"
+          >
+            <RadioButton
+              :model-value="insuranceSituation"
+              :value="situation.value"
+              :name="`${id}-insurance-situation`"
+              :disabled="readonly"
+              size="small"
+              @update:model-value="setInsuranceSituation(situation.value)"
+            />
+            {{ situation.label }}
+          </label>
+          <Message v-if="selectedSituations.length > 1" severity="error" :closable="false">
+            Conflicting saved insurance situations. Choose one answer before saving.
+          </Message>
+          <Button
+            v-if="insuranceSituation && !readonly"
+            label="Clear"
+            aria-label="Clear current insurance situation"
+            text
+            size="small"
+            @click="setInsuranceSituation(null)"
+          />
+        </div>
       </div>
       <div v-if="details.current_policies.other_explanation" class="customer-row customer-field">
         <label
@@ -690,6 +721,45 @@ function updateClaim(id: string, value: Partial<RewriteCommercialClaim>) {
           @update:model-value="updateSection('claims', { additional_notes: $event || null })"
         />
       </div>
+    </section>
+    <section :aria-labelledby="`${id}-loss-payees-title`" class="customer-group">
+      <h3 :id="`${id}-loss-payees-title`" class="customer-title m-0 text-sm font-semibold">
+        Loss Payees
+      </h3>
+      <RewriteCommercialCustomerRepeater
+        :rows="lossPayees"
+        :columns="lossPayeeColumns"
+        label="Loss payees"
+        item-label="loss payee"
+        :readonly="readonly"
+        @add="addLossPayee"
+        @remove="
+          updateSection('loss_payees', {
+            rows: lossPayees.filter((row) => row.id !== $event),
+          })
+        "
+      >
+        <template #cell="{ row, column, index }">
+          <Textarea
+            v-if="column === 'name_address'"
+            :model-value="row.name_address"
+            :aria-label="`Loss payee ${index + 1} name and address`"
+            :readonly="readonly"
+            rows="2"
+            class="w-full"
+            @update:model-value="updateLossPayee(row.id, { name_address: $event || null })"
+          />
+          <InputText
+            v-else
+            :model-value="row.interest"
+            :aria-label="`Loss payee ${index + 1} interest`"
+            :readonly="readonly"
+            size="small"
+            class="w-full"
+            @update:model-value="updateLossPayee(row.id, { interest: $event || null })"
+          />
+        </template>
+      </RewriteCommercialCustomerRepeater>
     </section>
   </div>
 </template>

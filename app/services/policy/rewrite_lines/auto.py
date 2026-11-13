@@ -12,6 +12,16 @@ from .base import ANNUAL_OR_CUSTOM, LineAdapter, TermPolicy, register
 
 PERSONAL_AUTO_TERM = TermPolicy(label="Personal Auto", months=(6, 12), allow_custom_dates=False)
 
+_DOCUMENT_COVERAGES = (
+    ("tpl", "liability", "Liability", "limit_amount", "limit"),
+    ("all_perils", "all_perils", "All Perils", "deductible", "deductible"),
+    ("collision", "collision", "Collision", "deductible", "deductible"),
+    ("comprehensive", "comprehensive", "Comprehensive", "deductible", "deductible"),
+)
+_DOCUMENT_COVERAGE_STATES = {
+    "included": "Included", "excluded": "Excluded", "unknown": "Unknown", None: "Not specified",
+}
+
 
 def _load(contract):
     try:
@@ -40,8 +50,22 @@ def _coverage_catalogue(effective_date, ownership="owned"):
 
 
 def _document_context(contract):
+    vehicles = deepcopy(contract.get("vehicles") or [])
+    for vehicle in vehicles:
+        vehicle["year_make_model"] = " ".join(
+            str(vehicle[key]).strip() for key in ("year", "make", "model")
+            if vehicle.get(key) is not None and str(vehicle[key]).strip()
+        )
+        coverages = {row["coverage_code"]: row for row in vehicle.get("coverages") or []}
+        for code, key, _label, amount, suffix in _DOCUMENT_COVERAGES:
+            coverage = coverages.get(code) or {}
+            state = coverage.get("state")
+            if state not in _DOCUMENT_COVERAGE_STATES:
+                raise PolicyRewriteQuoteError("The saved Auto coverage status is invalid.", 409)
+            vehicle[f"{key}_status"] = _DOCUMENT_COVERAGE_STATES[state]
+            vehicle[f"{key}_{suffix}"] = coverage.get(amount) if state == "included" else None
     return {
-        "vehicles": deepcopy(contract.get("vehicles") or []),
+        "vehicles": vehicles,
         "drivers": deepcopy(contract.get("drivers") or []),
     }
 
@@ -50,6 +74,21 @@ def _document_field_definitions(contract):
     from .document_fields import schema_fields
 
     fields = schema_fields(RewriteAutoContractInputSchema())
+    fields.append({
+        "path": "contract.vehicles[].year_make_model",
+        "label": "Year Make Model (helper)", "type": "string",
+    })
+    for _code, key, label, _amount, suffix in _DOCUMENT_COVERAGES:
+        fields.extend([
+            {
+                "path": f"contract.vehicles[].{key}_{suffix}",
+                "label": f"{label} {suffix.title()} (helper)", "type": "currency",
+            },
+            {
+                "path": f"contract.vehicles[].{key}_status",
+                "label": f"{label} Coverage Status (helper)", "type": "string",
+            },
+        ])
     fields.extend([
         {
             "path": "contract.drivers[].member_snapshot.first_name",

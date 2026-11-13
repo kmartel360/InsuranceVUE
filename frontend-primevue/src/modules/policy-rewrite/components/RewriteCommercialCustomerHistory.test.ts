@@ -4,7 +4,9 @@ import PrimeVue from "primevue/config";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
-import Checkbox from "primevue/checkbox";
+import RadioButton from "primevue/radiobutton";
+import Button from "primevue/button";
+import Textarea from "primevue/textarea";
 import {
   defaultCommercialContract,
   type RewriteCommercialContract,
@@ -66,7 +68,10 @@ it("edits older contracts, preserves No distinctly and retains conditional expla
   expect(contract.customer_information?.insurance_history.explanation).toBe(
     "Prior history explanation",
   );
-  wrapper.findAllComponents(Checkbox)[3]!.vm.$emit("update:modelValue", false);
+  wrapper
+    .findAllComponents(Button)
+    .find((button) => button.attributes("aria-label") === "Clear current insurance situation")!
+    .vm.$emit("click");
   contract = await apply();
   expect(contract.customer_information?.current_policies.other_explanation_details).toBe(
     "Prior coverage explanation",
@@ -90,7 +95,10 @@ it("adds, edits and removes independent policy rows and keeps them available wit
   contract = await apply();
   expect(contract.customer_information!.current_policies.rows[0]!.broker).toBeNull();
   expect(contract.customer_information!.current_policies.rows[1]!.broker).toBe("External Broker");
-  wrapper.findAllComponents(Checkbox)[1]!.vm.$emit("update:modelValue", true);
+  wrapper
+    .findAllComponents(RadioButton)
+    .find((radio) => (radio.props() as { value?: string }).value === "new_venture")!
+    .vm.$emit("update:modelValue", "new_venture");
   contract = await apply();
   expect(contract.customer_information!.current_policies.new_venture).toBe(true);
   expect(wrapper.findAllComponents(Repeater)[0]!.findAll('[role="row"]')).toHaveLength(3);
@@ -128,6 +136,42 @@ it("shows reserve only for open claims while retaining it when closed", async ()
   expect(contract.customer_information!.claims.rows).toEqual([]);
 });
 
+it("adds loss payees to older business information and edits/removes rows by stable ID", async () => {
+  const old = defaultCommercialContract();
+  delete old.customer_information!.loss_payees;
+  render(old);
+  const repeater = () => wrapper.findAllComponents(Repeater)[3]!;
+  expect(repeater().find('[role="table"]').attributes("aria-label")).toBe("Loss payees");
+  repeater().vm.$emit("add");
+  let contract = await apply();
+  const firstId = contract.customer_information!.loss_payees!.rows[0]!.id;
+  repeater().vm.$emit("add");
+  contract = await apply();
+  const secondId = contract.customer_information!.loss_payees!.rows[1]!.id;
+  expect(secondId).not.toBe(firstId);
+  wrapper
+    .findAllComponents(Textarea)
+    .find((input) => input.attributes("aria-label") === "Loss payee 2 name and address")!
+    .vm.$emit("update:modelValue", "Example Finance\n12 Example Road");
+  contract = await apply();
+  wrapper
+    .findAllComponents(InputText)
+    .find((input) => input.attributes("aria-label") === "Loss payee 2 interest")!
+    .vm.$emit("update:modelValue", "Equipment lender");
+  contract = await apply();
+  expect(contract.customer_information!.loss_payees!.rows[0]!.name_address).toBeNull();
+  repeater().vm.$emit("remove", firstId);
+  contract = await apply();
+  expect(contract.customer_information!.loss_payees!.rows).toEqual([
+    {
+      id: secondId,
+      name_address: "Example Finance\n12 Example Road",
+      interest: "Equipment lender",
+    },
+  ]);
+  expect(contract.customer_information!.current_policies.rows).toEqual([]);
+});
+
 it("renders saved rows read-only and rejects synthetic edits and repeater commands", () => {
   const contract = defaultCommercialContract();
   contract.customer_information!.current_policies.rows.push({
@@ -140,6 +184,11 @@ it("renders saved rows read-only and rejects synthetic edits and repeater comman
     target_premium: null,
     renewal_offered: false,
   });
+  contract.customer_information!.loss_payees!.rows.push({
+    id: "payee",
+    name_address: "Example Finance\n12 Example Road",
+    interest: "Equipment lender",
+  });
   render(contract, true);
   wrapper.findAllComponents(Repeater).forEach((repeater) => {
     repeater.vm.$emit("add");
@@ -149,6 +198,14 @@ it("renders saved rows read-only and rejects synthetic edits and repeater comman
   wrapper
     .findAllComponents(InputText)
     .find((input) => input.attributes("aria-label") === "Current policy 1 Broker")!
+    .vm.$emit("update:modelValue", "Changed");
+  wrapper
+    .findAllComponents(Textarea)
+    .find((input) => input.attributes("aria-label") === "Loss payee 1 name and address")!
+    .vm.$emit("update:modelValue", "Changed");
+  wrapper
+    .findAllComponents(InputText)
+    .find((input) => input.attributes("aria-label") === "Loss payee 1 interest")!
     .vm.$emit("update:modelValue", "Changed");
   expect(wrapper.emitted("update:modelValue")).toBeUndefined();
   expect(

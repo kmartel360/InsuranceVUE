@@ -494,7 +494,7 @@ class TemplateService:
     _PDF_TRUTHY = frozenset({'yes', 'true', '1', 'on', '\u2612'})
 
     @staticmethod
-    def fill_pdf_form(template_path: str, context: Dict[str, Any], output_path: str) -> None:
+    def fill_pdf_form(template_path: str, context: Dict[str, Any], output_path: str, *, flatten: bool = True) -> None:
         """
         Fill a PDF AcroForm using pdftk + fdfgen and write the flattened PDF.
 
@@ -572,7 +572,7 @@ class TemplateService:
         try:
             result = subprocess.run(
                 ['pdftk', template_path, 'fill_form', fdf_path,
-                 'output', output_path, 'flatten'],
+                 'output', output_path, *(['flatten'] if flatten else [])],
                 capture_output=True, text=True, timeout=60
             )
             if result.returncode != 0:

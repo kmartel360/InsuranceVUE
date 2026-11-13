@@ -13,6 +13,7 @@ import type {
 } from "@/services/policyRewriteDocumentsApi";
 import type { MappingOptionGroup, MappingRow } from "../services/documentTemplateEditor";
 import RewriteTemplateMappingEditor from "./RewriteTemplateMappingEditor.vue";
+import PdfRules from "./RewritePdfMappingRules.vue";
 
 const catalogue: RewriteDocumentCatalogueField[] = [
   { path: "policy.policy_number", label: "Policy Number", type: "string", scope: "policy" },
@@ -99,6 +100,26 @@ const rowText = (target: string) =>
 const searchBox = () => wrapper.find<HTMLInputElement>("#rewrite-map-search");
 
 describe("RewriteTemplateMappingEditor", () => {
+  it("shows actual PDF choices and edits date formatting without losing the source", async () => {
+    mountEditor({
+      fileType: "pdf_form",
+      rows: [row("Birth day", { source: "policy.effective_date" })],
+    });
+    await wrapper.setProps({
+      pdfFields: [
+        { name: "Birth day", type: "Text", options: [], radio: false, pages: [2], warnings: [] },
+      ],
+    });
+    expect(wrapper.text()).toContain("Page 2");
+    wrapper
+      .findComponent(PdfRules)
+      .vm.$emit("update:modelValue", { format: "day", blank_if_missing: true });
+    expect(lastRows()[0]).toMatchObject({
+      source: "policy.effective_date",
+      rules: { format: "day", blank_if_missing: true },
+    });
+  });
+
   it("lists every field of a Word file and says which variables need a field", () => {
     mountEditor({ rows: [row("insured_name"), row("agent_phone")] });
     expect(wrapper.findAll("li")).toHaveLength(2);
@@ -141,6 +162,33 @@ describe("RewriteTemplateMappingEditor", () => {
     mountEditor({ rows: [row("x")] });
     expect(sourceSelect(0).props("filter")).toBe(true);
     expect(sourceSelect(0).props("filterFields")).toEqual(["label", "path"]);
+  });
+
+  it("maps a deductible for the vehicle chosen at generation without an asset index", () => {
+    const helper: RewriteDocumentCatalogueField = {
+      path: "selected_vehicle.liability_limit",
+      label: "Liability Limit (helper)",
+      type: "currency",
+      scope: "policy",
+    };
+    const deductible: RewriteDocumentCatalogueField = {
+      ...helper,
+      path: "selected_vehicle.collision_deductible",
+      label: "Collision Deductible (helper)",
+    };
+    mountEditor({ catalogue: [...catalogue, helper, deductible], rows: [row("Collision")] });
+    expect(wrapper.find("details").text()).toContain("No vehicle number or coverage row number");
+    expect(wrapper.find("details").text()).toContain(
+      "Amounts stay blank unless the coverage is included",
+    );
+    expect(wrapper.find("details").text()).toContain("Combined Names");
+    sourceSelect(0).vm.$emit("update:modelValue", deductible.path);
+    expect(lastRows()).toEqual([row("Collision", { source: deductible.path, items: [] })]);
+  });
+
+  it("does not show Auto-specific guidance for another document source", () => {
+    mountEditor({ rows: [row("PolicyNo")] });
+    expect(wrapper.find("details").exists()).toBe(false);
   });
 
   it("starts every repeated level on item 1 when a field is chosen, leaving other rows alone", () => {

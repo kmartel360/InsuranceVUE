@@ -36,13 +36,15 @@ operations also enforce the account's existing branch/brokerage scope.
 | GET | `/policy-rewrite/document-templates/<id>/file` | Download the template source (admin only). |
 | PUT | `/policy-rewrite/document-templates/<id>` | Update settings, mappings, inputs, or `is_active` with JSON. Deactivate rather than delete. |
 | GET | `/policy-rewrite/document-field-catalogue` | Admin-only field picker for the explicit source, optionally restricted to a line. Forms also require `form_id` and `form_version`. See "Line field catalogue" below. |
-| GET | `/accounts/<code>/policy-rewrite/quotes/<id>/document-fields?revision_id=<id>` | Snapshot-backed field catalogue for an issued revision. Use `cancellation_id` instead for a cancellation snapshot; exactly one is required. |
+| GET | `/accounts/<code>/policy-rewrite/quotes/<id>/document-fields?revision_id=<id>` | Fields and stable-key vehicle/location choices. Supply exactly one of `revision_id`, `cancellation_id`, or `saved_quote=true`. |
 | GET | `/accounts/<code>/policy-rewrite/quotes/<id>/documents` | List generated documents for this rewrite policy. |
+| POST | `/accounts/<code>/policy-rewrite/quotes/<id>/documents` | Generate from current saved quote/policy values without reviewing or issuing it. |
 | POST | `/accounts/<code>/policy-rewrite/quotes/<id>/revisions/<revision_id>/documents` | Generate from an immutable `issue` or `change_issue` revision. |
 | POST | `/accounts/<code>/policy-rewrite/quotes/<id>/cancellations/<cancellation_id>/documents` | Generate a cancellation letter from its saved cancellation snapshot. |
 
 Upload metadata includes `name`, `purpose`, `document_category_id`, optional
-`description`, `contract_type` (`commercial`, `auto`, `home`, `form`, `template`,
+`description`, `selection_type` (`policy`, `vehicle`, `location`; default `policy`),
+`contract_type` (`commercial`, `auto`, `home`, `form`, `template`,
 or null for shared), `line_of_business_id`, `field_mappings`, `input_fields`, and optionally
 `replaces_template_id`. Purposes are `declarations`, `change_letter`,
 `cancellation_letter`, `renewal_letter`, `pink_card`, `certificate`,
@@ -65,8 +67,15 @@ columns are added by `rewrite_document_sources_001`; existing templates are
 unchanged. When changing a Forms template to another source, clear both pin
 fields. A branded replacement retains the pin as well as purpose/type/line.
 
-Generation requires an issued policy. Cancellation letters, and only
-cancellation letters, use a cancellation snapshot; a cancellation that was later
+Generation is available for saved unissued quotes as well as issued policies.
+The current-saved source uses saved quote values and resolved account addresses;
+it never includes unsaved editor changes or changes lifecycle state. Issued
+revision and cancellation sources retain their immutable snapshots.
+Purpose alone does not prevent preparing a document from a saved quote: change
+and cancellation templates using only common fields can be generated for signing
+too. Fields under `change.*` / `cancellation.*` still require the corresponding
+saved event; unavailable event values are rejected, never invented.
+Cancellation letters can also use a cancellation snapshot; a cancellation that was later
 rescinded or reinstated is rejected with `409` because it is no longer in
 effect. Generated filenames combine the template name and policy number,
 shortened to 120 characters, with a unique suffix.
@@ -115,14 +124,109 @@ filter, so a path offered here is accepted when a template is saved.
   `cancellation` (valid only for `cancellation_letter` templates); the admin UI
   should offer only scopes that suit the chosen purpose.
 - Paths use `[]` for repeated items and `type: "array"` for the list itself.
-  Arrays cannot fill a Word alias or PDF field; pick a scalar under the list and
-  give an explicit index (`contract.vehicles[0].make`). Word templates can also
-  loop over lists directly.
+  Lists need an explicit PDF conversion (membership, join, or single-answer
+  choice), not raw object output. For repeated records, pick a scalar and give
+  an explicit index (`contract.vehicles[0].make`). Word aliases remain scalar;
+  Word templates can loop over lists directly.
 - Internal identifiers (`*_id`, vehicle keys), commission data and
   banking-related fields are never offered. The insurer and line names are
   available as `company.name` and `line.name`.
 
 ### Template context and mappings
+
+#### Typed PDF mappings and onboarding a new PDF
+
+Existing string mappings remain supported. PDF mappings may also use a validated
+rule object; Word aliases remain source-path strings. Rules live in the existing
+`field_mappings` JSON column, so this extension needs no additional migration.
+
+```json
+{
+  "birth_day": {"source": "contract.credit_consent.date_of_birth", "format": "day"},
+  "occurrence": {"source": "contract.liability.commercial_liability_type", "contains": "occurrence"},
+  "second_payee": {
+    "source": "contract.customer_information.loss_payees.rows[1].name_address",
+    "blank_if_missing": true
+  }
+}
+```
+
+Rules support `format` (`raw`, `yes_no`, `day`, `month`, `year`, `date`,
+`currency`, `number`, `join`), list `contains`, a condition source path `when`,
+`blank_if_missing`, and `option_map` (saved answer to exact stored PDF option).
+`when` alone means a checked boolean; `when_value` compares another scalar
+answer exactly (for example `actual_loss_sustained` for an interruption basis).
+Boolean option-map keys are `"true"` / `"false"`. A missing optional row is
+blank only when explicitly configured; unknown paths and malformed data still
+fail. Date parts accept ISO dates or year-month values; zero amounts are kept.
+
+Template detail includes additive `pdf_fields` metadata: name, type, exact
+options, radio classification, pages and warnings. The editor displays these,
+offers output rules and status filtering, and accepts a JSON import containing
+`field_mappings`. Imports fill only compatible, previously unmapped targets;
+existing mappings are never overwritten, skipped entries are counted, and Save
+is still required. Changing a source resets its old output rules; canonical
+consent/applicant date-part boxes and CGL occurrence/claims-made boxes receive
+their matching date or membership rule. Lists are available for PDF membership/join/single-answer
+rules, not for direct Word aliases.
+
+Rewrite rendering distinguishes a single checkbox from a choice group.
+Booleans select the exact Yes/No state when both exist, while false clears an
+ordinary single checkbox. Nullable/unanswered choices are blank. A one-element
+answer list may fill a radio group; conflicting answers and unknown options
+raise a field-specific error instead of silently selecting the first choice or
+turning the answer off. This strict conversion is rewrite-only.
+
+Fixed repeating slots are checked before any document is created. If saved rows
+exceed the configured slots, generation returns `409 DOCUMENT_ROW_OVERFLOW`
+with counts and a confirmation token. The dialog requires acknowledgement
+before resubmitting `overflow_confirmation`. The token is bound to the template
+mappings, source/version, asset selection and counts; changed sources require a
+new acknowledgement. No continuation pages are generated.
+
+New snapshot `document_details` freeze account primary phone and the assigned
+writing broker's branch/name/phone. They are exposed as `policy.account_primary_phone`,
+`policy.broker_branch_name`, `policy.broker_name`, and `policy.broker_phone`.
+Older immutable snapshots without these details leave them blank rather than
+reading today's account or staff profile. `policy.account_customer_code`,
+`policy.generation_date`, and `policy.named_insured_company_name` are also
+available; the latter reads only the first saved insured's company name, never
+a personal-name fallback. Commercial consent output is suppressed unless
+`received` is true, without deleting recorded consent data. The optional helper
+`contract.credit_consent.home_address_display` combines entered address parts.
+
+For every new supplied PDF, use the reusable offline command:
+
+```bash
+# Separate copy; standardize Yes/No export values and repair actual radio flags.
+python -m app.utils.documents.pdf_forms original.pdf \
+  --normalize-copy ready.pdf --report normalization.json
+
+# Test every stored choice with the production pdftk/fdfgen renderer and
+# validate a draft's field names, source paths, rule schema and output options.
+python -m app.utils.documents.pdf_forms ready.pdf \
+  --mappings mapping_draft.json --roundtrip --report validation.json
+
+# Also exercise every configured mapping with explicit synthetic QA document
+# data, including dates, false answers, optional rows and consent on/off cases.
+python -m app.utils.documents.pdf_forms ready.pdf \
+  --mappings mapping_draft.json --context qa_context.json --report mapped.json
+```
+
+Mapping drafts identify a prebuilt `contract_type` (`commercial`, `auto`,
+`home`) and contain `field_mappings`; builder Forms require server-side
+validation against their pinned published version. Inspect warnings and
+unmapped fields, then test representative saved application values in the UI;
+an option roundtrip alone does not establish semantic mapping correctness.
+The Automotive Services application uses Commercial, not personal Auto.
+
+Normalization preserves names, pages and printed content. It standardizes only
+actual Yes/No option variants, leaves other options unchanged, refuses merged
+choices and action-dependent button changes, and never overwrites the original.
+An explicitly verified, unsigned field mistakenly typed Signature can be
+repaired with `--text-field FIELD` alongside `--normalize-copy`; genuine
+signature fields must remain unmapped. `--roundtrip` requires pdftk and fails
+explicitly when it is unavailable.
 
 Word templates use Jinja variables and loops over `policy`, `insureds`,
 `addresses`, `company`, `line`, `commission_basis`, `contract`, and `input`;
@@ -135,9 +239,59 @@ field that exists but has no value (`null` in the snapshot, or an optional input
 left empty) renders as blank text, never the word "None"; `0` and `false` are
 kept as real values.
 
+#### Auto binder fields and combined-name helpers
+
+Choose **Auto (prebuilt)** as the template source and **Selected vehicle** under
+**Print for**. In **Field mappings**, search
+for the labels below rather than selecting a generic coverage row:
+
+| Picker group / field | Mapping path |
+|---|---|
+| Policy / Named Insureds - Combined Names (helper) | `policy.named_insureds_display` |
+| Selected vehicle / Year Make Model (helper) | `selected_vehicle.year_make_model` |
+| Selected vehicle / Liability Limit (helper) | `selected_vehicle.liability_limit` |
+| Selected vehicle / All Perils Deductible (helper) | `selected_vehicle.all_perils_deductible` |
+| Selected vehicle / Collision Deductible (helper) | `selected_vehicle.collision_deductible` |
+| Selected vehicle / Comprehensive Deductible (helper) | `selected_vehicle.comprehensive_deductible` |
+
+Map once, then choose vehicle 8 (or any other saved vehicle) in **Generate
+Document**. Neither a vehicle index nor a coverage index belongs in these mappings:
+the helper finds `tpl`, `all_perils`, `collision` or `comprehensive` by code,
+independent of coverage-row order.
+
+Amounts are numeric and appear only when that coverage is **included**. Excluded,
+unknown and missing coverage amounts are blank; an included zero deductible
+remains `0`. Corresponding `liability_status`, `all_perils_status`,
+`collision_status` and `comprehensive_status` fields contain `Included`,
+`Excluded`, `Unknown`, or `Not specified` if no row was recorded. Retained raw
+coverage amounts remain available under the original coverage-list paths.
+
+The shared combined-name helper joins the saved named insureds in order with
+` & `, e.g. `Kevin Martel & Stephanie Martel`. Companies use their company name;
+blank name parts are skipped. The vehicle helper joins year, make and model,
+e.g. `2024 Toyota Corolla`. Helpers read the selected saved source: an immutable
+revision/cancellation snapshot, or current saved quote values when explicitly
+chosen. They do not modify stored policy data.
+They are available to both Word and fillable PDF mappings. Word loops can also
+read `vehicle.year_make_model` / `vehicle.liability_limit` while looping over
+`contract.vehicles`.
+
 PDF `field_mappings` map AcroForm field names to context paths, e.g.
-`{"PolicyNumber": "policy.policy_number", "VIN": "contract.vehicles[0].vin"}`.
-The catalogue uses `[]` for repeated fields; choose an explicit index for a PDF.
+`{"PolicyNumber": "policy.policy_number", "VIN": "selected_vehicle.vin"}`.
+**Selected location** similarly exposes `selected_location.*` for Home,
+prebuilt Commercial and pinned Forms. The asset must belong to the exact selected
+saved source; missing, foreign, or ambiguous keys are rejected. Switching source
+clears the choice, and late responses cannot restore a previous source's options.
+Uploaded templates currently select exactly one asset per generation.
+
+The additive `rewrite_document_selection_001` migration defaults existing
+templates to **Whole policy / application** without changing their mappings.
+Their indexed paths remain supported. Changing Print for requires remapping any
+incompatible paths; it does not silently convert fixed indices.
+Genuine nested repeaters (drivers, coverage rows, form repeaters) still use `[]`
+and require explicit indices for scalar mappings.
+There is no page-count limit: uploaded Word/PDF layouts retain their own pages.
+PDFs must contain fillable fields; this is not a blank-PDF overlay editor.
 Only scalar values can fill a PDF field. Word mappings optionally provide
 top-level aliases, e.g. `{"policy_number": "policy.policy_number"}`; aliases
 cannot replace reserved namespaces. Unmapped PDFs may be uploaded for
@@ -152,11 +306,18 @@ The server rejects a mapping with `422` when it could never resolve:
   number or checkbox input is `input.<key>`; an entity input exposes only its
   contact parts, `input.<key>.<part>` with `part` one of `name`, `address1`,
   `address2`, `city`, `province`, `postal_code`.
-- A branded replacement keeps the built-in's `purpose`, `contract_type` and
-  line exactly; they cannot be edited on a replacement.
+- A branded replacement keeps the built-in's `purpose`, `contract_type`,
+  selection context, form pin and line exactly; they cannot be edited on a replacement.
 - Mappings edited or uploaded for a source must exist in its catalogue (or name
   a declared one-off input). A source change cannot silently keep incompatible
   coverage mappings.
+
+For unmapped fields the editor offers up to three fuzzy suggestions, reusing the
+legacy client-side insurance synonym/scoring utility. Only the current permitted
+source/purpose catalogue and declared inputs are considered; no legacy resolver
+or remote matcher is called. Staff explicitly apply each suggestion, existing
+mappings are untouched, and suggestions never guess repeater indices or meaningless
+field names such as `undefined_42`.
 
 The template file itself is immutable after upload; upload a new template to
 change it. A template whose category was later deactivated cannot be saved,
@@ -183,8 +344,9 @@ separate from transient document inputs.
 
 **No entered input values or rendered context are saved to the database or
 generation logs.** This applies to every one-off field, not just fields marked
-sensitive. The audit contains only document/source/template IDs and selected
-contact IDs. Renderer failures log identifiers and exception type, never raw
+sensitive. The audit contains only document/source/template IDs, selected
+contact/asset IDs, and saved-quote version metadata.
+Renderer failures log identifiers and exception type, never raw
 renderer messages or tracebacks that could contain input values. Temporary Word
 and FDF files are cleaned up; failed generation/audit persistence rolls back the
 document record and removes partial output. The generated PDF itself may be
@@ -229,14 +391,20 @@ listing the generated files (view and download) and a **Generate document**
 dialog. The dialog offers the templates for the policy's contract type and line,
 grouped by purpose, then the snapshot to generate from: an issued revision for
 most documents, a policy change for change letters, and a cancellation that is
-still in effect for cancellation letters. The template's one-off inputs appear as
+still in effect for cancellation letters. Saved Auto/Home/Commercial/Form quote
+editors also expose **Generate document**. The current saved source is available
+for every purpose, with a notice to save editor changes first.
+Templates configured for a selected asset show a required vehicle/location picker.
+Quote-editor generation immediately opens the saved PDF; an opening failure
+offers **Open PDF** to retry without generating another copy.
+The template's one-off inputs appear as
 a form in which sensitive text is masked and certificate holder and additional
 insured are contact pickers that can add a contact inline. Typed values exist
 only while the dialog is open. They are cleared on close and after a successful
 generation, and are never stored in the database, Pinia, browser storage or logs.
 Form templates are filtered by the pinned form/version as well as line, and the
-server checks that pin against the selected immutable revision or cancellation,
-not the mutable quote. Automatic change letters use the same matching, preferring
+server checks that pin against the selected saved source, not a different
+revision or the editor's unsaved values. Automatic change letters use the same matching, preferring
 a matching pinned-form template over a generic line/type/shared template.
 Legacy coverage-template lines still have no policy page; the API supports them.
 
@@ -265,7 +433,8 @@ block is omitted when it is false and for every other command:
   Every template at that scope generates.
 - **Skipped, never guessed:** a template with a required one-off input is skipped
   with `requires_inputs`, because nobody is present to type it, and the next
-  broader scope is not used instead. Staff can generate it from the policy's
+  broader scope is not used instead. Templates needing a vehicle/location
+  selection are also skipped with `requires_inputs`. Staff can generate it from the policy's
   Documents tab. No new letter starts after 45 seconds, and the rest are skipped
   with `time_limit`.
 - **Never blocks the change:** the change is committed before any letter starts.

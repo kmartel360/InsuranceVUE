@@ -446,6 +446,22 @@ describe("RewriteTemplateUploadDialog", () => {
   });
 
   describe("uploading", () => {
+    it("uploads a selected-vehicle template without fixing a vehicle number", async () => {
+      await open();
+      const file = docx();
+      await fillValid(file);
+      await choose("rewrite-template-scope", "type:auto");
+      await choose("rewrite-upload-print-for", "vehicle");
+      await upload();
+      expect(mocks.createTemplate).toHaveBeenCalledWith(
+        file,
+        expect.objectContaining({
+          contract_type: "auto",
+          selection_type: "vehicle",
+        }),
+      );
+    });
+
     it("uploads the file with the chosen details and reports the new template", async () => {
       await open();
       const file = docx("Auto declarations.docx");

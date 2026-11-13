@@ -37,6 +37,7 @@ import RewriteCommercialNonLocationCoverages from "../components/RewriteCommerci
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
 import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
 import RewriteCommercialOperations from "../components/RewriteCommercialOperations.vue";
+import RewriteGenerateDocumentDialog from "../components/RewriteGenerateDocumentDialog.vue";
 
 const props = defineProps<{ customerCode: string; quoteId?: string; commercial?: boolean }>();
 const route = useRoute();
@@ -57,6 +58,21 @@ const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
 type QuoteContract = PolicyRewriteFormContract | RewriteCommercialContract;
 const quote = ref<PolicyRewriteQuote<QuoteContract> | null>(null);
+const showDocuments = ref(false);
+const documentContext = computed(() => {
+  const saved = quote.value;
+  if (!saved) return null;
+  return {
+    lineOfBusinessId: saved.line_of_business_id,
+    ...(isCommercialContract(saved.contract_data)
+      ? { contractType: "commercial" as const }
+      : {
+          contractType: "form" as const,
+          formId: saved.contract_data.form_id,
+          formVersion: saved.contract_data.form_version,
+        }),
+  };
+});
 const options = ref<PolicyRewriteQuoteOptions | null>(null);
 const bundle = ref<PolicyRewriteFormBundle | null>(null);
 const contract = ref<PolicyRewriteFormContract | null>(null);
@@ -479,7 +495,7 @@ onActivated(() => {
       </div>
     </div>
     <template v-else-if="account">
-      <header class="flex items-start gap-3">
+      <header class="flex flex-wrap items-start gap-3">
         <Button
           icon="pi pi-arrow-left"
           aria-label="Back to account quotes"
@@ -498,7 +514,24 @@ onActivated(() => {
             {{ commercial ? "Commercial core" : "Coverage Builder Rewrite" }} · {{ account.name }}
           </p>
         </div>
+        <Button
+          v-if="quote"
+          label="Generate document"
+          icon="pi pi-file"
+          severity="secondary"
+          class="ml-auto"
+          :disabled="saving"
+          @click="showDocuments = true"
+        />
       </header>
+      <RewriteGenerateDocumentDialog
+        v-if="quote && documentContext && showDocuments"
+        v-model="showDocuments"
+        :customer-code="customerCode"
+        :quote-id="quote.id"
+        v-bind="documentContext"
+        preview-on-success
+      />
 
       <Message v-if="formError" severity="error" :closable="false">{{ formError }}</Message>
 

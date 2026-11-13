@@ -574,6 +574,15 @@ add/remove controls and responsive stacked fields on narrow screens. Broker,
 insurer and policy type are free-text historical answers, not links or writes to
 shared policy records. Premiums, payments and reserves are optional CAD amounts.
 
+The same business/customer information tab includes **Loss Payees**, a repeatable
+Name and Address / Interest group stored at `customer_information.loss_payees.rows`.
+Each entry has a stable ID; both answers are optional free text, not updates to
+shared contacts. Older contracts default to no entries. Add/remove and read-only
+behavior follows the existing repeaters across quote, detail, corrections and
+changes. Document mappings expose `contract.customer_information.loss_payees.rows[].name_address`
+and `.interest`; the contractor PDF's three existing slots map to indices 0–2.
+The application list is not capped to the PDF's capacity, and the PDF is unchanged.
+
 The new answers live under `customer_information` in the commercial contract.
 Old contracts without that object remain editable; blank defaults are supplied
 without migrating existing snapshots. Yes/No answers are nullable and clearable.
@@ -990,3 +999,18 @@ tests are in `tests/test_coverage_builder_rewrite.py`,
 tests are in `tests/test_policy_rewrite_form_lines.py` and
 `tests/test_policy_rewrite_form_lifecycle.py`. Legacy builder regression tests
 remain in place and should run alongside this module's focused tests.
+## Commercial document answer handling
+
+The coded Commercial current-insurance situation is a single choice (New
+Venture, Currently Without Insurance, or Other). Its existing boolean JSON
+fields are retained for compatibility; the editor sets them exclusively and
+the backend rejects conflicting submissions. Operations Yes/No answer lists
+retain their list shape but accept at most one answer and use radio controls.
+Old conflicting answers remain visible as a correction-required state, never
+silently prioritized. Genuine multi-select coverage lists remain multi-select.
+
+Commercial document context suppresses credit-consent identity/address values
+when consent is unchecked without changing saved answers. The
+`home_address_display` and current-policy `insurance_situation` helpers support
+PDF formatting/option rules. See [Templates](templates.md#typed-pdf-mappings-and-onboarding-a-new-pdf)
+for the reusable PDF normalization and mapping-validation workflow.

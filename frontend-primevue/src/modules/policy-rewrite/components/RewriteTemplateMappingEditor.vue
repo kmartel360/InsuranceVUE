@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import Button from "primevue/button";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
@@ -10,17 +11,21 @@ import type {
   RewriteDocumentFileType,
   RewriteDocumentInputField,
   RewriteDocumentPurpose,
+  RewritePdfField,
 } from "@/services/policyRewriteDocumentsApi";
 import {
   allowedSources,
   indexLabels,
+  importReviewedMappings,
   mappingOptionGroups,
+  mappingSuggestions,
   rowStatus,
   withItem,
   withSource,
   type MappingRow,
   type RowStatus,
 } from "../services/documentTemplateEditor";
+import RewritePdfMappingRules from "./RewritePdfMappingRules.vue";
 
 const props = defineProps<{
   fileType: RewriteDocumentFileType;
@@ -28,6 +33,7 @@ const props = defineProps<{
   catalogue: RewriteDocumentCatalogueField[];
   inputFields: RewriteDocumentInputField[];
   rows: MappingRow[];
+  pdfFields?: RewritePdfField[];
   loading?: boolean;
   error?: string | null;
   disabled?: boolean;
@@ -43,9 +49,63 @@ const LIST_RULE =
   "For a repeated list such as drivers, choose the item number; generating fails when that item does not exist.";
 
 const search = ref("");
+const statusFilter = ref("all");
+const importMessage = ref("");
+const importError = ref("");
+const importing = ref(false);
+const statusOptions = [
+  { value: "all", label: "All fields" },
+  { value: "unmapped", label: "Unmapped" },
+  { value: "ok", label: "Mapped" },
+  { value: "attention", label: "Needs attention" },
+];
+async function importFile(event: Event) {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement)) return;
+  const file = input.files?.[0];
+  if (!file) return;
+  importing.value = true;
+  importMessage.value = "";
+  importError.value = "";
+  try {
+    const raw: unknown = JSON.parse(await file.text());
+    const result = importReviewedMappings(raw, props.rows, allowed.value);
+    emit("update:rows", result.rows);
+    importMessage.value = `${result.added} mappings imported; ${result.skipped} skipped (already mapped, unavailable source or field not in this PDF). Review and Save to apply.`;
+  } catch (cause) {
+    importError.value =
+      cause instanceof Error ? cause.message : "The mapping file could not be read.";
+  } finally {
+    importing.value = false;
+    input.value = "";
+  }
+}
 
 const groups = computed(() =>
-  mappingOptionGroups(props.catalogue, props.purpose, props.inputFields),
+  mappingOptionGroups(
+    props.catalogue,
+    props.purpose,
+    props.inputFields,
+    props.fileType === "pdf_form",
+  ),
+);
+const pdfMetadata = computed(
+  () => new Map(props.pdfFields?.map((field) => [field.name, field]) ?? []),
+);
+const sourceTypes = computed(
+  () => new Map(props.catalogue.map((field) => [field.path, field.type])),
+);
+const hasAutoBinderHelpers = computed(() =>
+  props.catalogue.some((field) => field.path === "selected_vehicle.liability_limit"),
+);
+const targetNames = computed(() => props.rows.map((row) => row.target).join("\n"));
+const suggestions = computed(
+  () =>
+    new Map(
+      targetNames.value
+        .split("\n")
+        .map((target) => [target, mappingSuggestions(target, groups.value)]),
+    ),
 );
 const allowed = computed(() => allowedSources(groups.value));
 const optionNames = computed(() => {
@@ -62,8 +122,14 @@ const entries = computed(() =>
 const searchable = computed(() => props.rows.length >= SEARCH_FROM_ROWS);
 const visible = computed(() => {
   const needle = search.value.trim().toLowerCase();
-  if (!searchable.value || needle === "") return entries.value;
-  return entries.value.filter(({ row }) => row.target.toLowerCase().includes(needle));
+  return entries.value.filter(
+    ({ row, status }) =>
+      (!needle || row.target.toLowerCase().includes(needle)) &&
+      (statusFilter.value === "all" ||
+        statusFilter.value === status ||
+        (statusFilter.value === "attention" &&
+          ["incomplete", "unavailable", "unused"].includes(status))),
+  );
 });
 
 const activeCount = computed(() => props.rows.filter((row) => !row.unused).length);
@@ -139,7 +205,69 @@ const setItem = (index: number, position: number, value: number | null | undefin
 
 <template>
   <div class="space-y-4">
-    <p class="m-0 text-sm text-surface-500">{{ help }}</p>
+    <p class="m-0 text-sm text-surface-500">
+      {{ help }} Changing a source resets that field's output rules.
+    </p>
+    <div v-if="fileType === 'pdf_form'" class="flex flex-wrap items-center gap-3">
+      <label class="text-sm text-surface-700">
+        Import reviewed mappings (JSON)
+        <input
+          type="file"
+          accept=".json,application/json"
+          :disabled="disabled || loading || importing"
+          class="ml-2 max-w-full text-sm"
+          @change="importFile"
+        />
+      </label>
+      <Select
+        v-model="statusFilter"
+        :options="statusOptions"
+        option-label="label"
+        option-value="value"
+        aria-label="Filter mapping status"
+      />
+    </div>
+    <Message v-if="importMessage" severity="info" :closable="false">{{ importMessage }}</Message>
+    <Message v-if="importError" severity="error" :closable="false">{{ importError }}</Message>
+
+    <details
+      v-if="hasAutoBinderHelpers && !loading && !error"
+      class="rounded-lg border border-surface-200 p-3 text-sm text-surface-700"
+    >
+      <summary class="cursor-pointer font-semibold text-surface-900">
+        Auto binder: limits, deductibles and helper fields
+      </summary>
+      <div class="mt-3 space-y-3">
+        <p class="m-0">
+          Map these fields once. Staff choose the vehicle in Generate Document. No vehicle number or
+          coverage row number is needed in these mappings.
+        </p>
+        <ul class="m-0 list-disc space-y-1 pl-5">
+          <li>
+            <strong>Policy → Named Insureds - Combined Names (helper)</strong>: all insured names
+            joined with &amp;.
+          </li>
+          <li>
+            <strong>Selected vehicle → Year Make Model (helper)</strong>: the selected vehicle's
+            year, make and model.
+          </li>
+          <li>
+            <strong>Selected vehicle → Liability Limit (helper)</strong>: that vehicle's third-party
+            liability limit.
+          </li>
+          <li>
+            <strong
+              >Selected vehicle → All Perils / Collision / Comprehensive Deductible (helper)</strong
+            >: choose the specific coverage you need.
+          </li>
+        </ul>
+        <p class="m-0">
+          Amounts stay blank unless the coverage is included. An included zero deductible remains 0.
+          Each coverage also has a <strong>Coverage Status (helper)</strong> field: Included,
+          Excluded, Unknown, or Not specified when no coverage row was recorded.
+        </p>
+      </div>
+    </details>
 
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
     <div v-else-if="loading" class="space-y-3" aria-busy="true">
@@ -172,6 +300,22 @@ const setItem = (index: number, position: number, value: number | null | undefin
               class="min-w-0 break-words text-sm font-semibold text-surface-900"
             >
               {{ row.target }}
+              <span
+                v-if="pdfMetadata.has(row.target)"
+                class="mt-1 block text-xs font-normal text-surface-500"
+              >
+                {{
+                  pdfMetadata.get(row.target)!.radio
+                    ? "Radio group"
+                    : pdfMetadata.get(row.target)!.type
+                }}
+                <template v-if="pdfMetadata.get(row.target)!.pages.length">
+                  · Page {{ pdfMetadata.get(row.target)!.pages.join(", ") }}</template
+                >
+                <template v-if="pdfMetadata.get(row.target)!.options.length">
+                  · Options: {{ pdfMetadata.get(row.target)!.options.join(", ") }}</template
+                >
+              </span>
             </span>
             <div class="min-w-0 space-y-2">
               <div class="flex flex-wrap items-center gap-2">
@@ -241,6 +385,42 @@ const setItem = (index: number, position: number, value: number | null | undefin
                 />
                 <span>{{ hint(row, status)!.text }}</span>
               </p>
+              <div
+                v-if="status === 'unmapped' && suggestions.get(row.target)?.length"
+                class="flex flex-wrap items-center gap-1"
+              >
+                <span class="text-xs text-surface-500"
+                  >Suggested matches — review before using:</span
+                >
+                <Button
+                  v-for="suggestion in suggestions.get(row.target)"
+                  :key="suggestion.path"
+                  :label="`Use ${suggestion.label}`"
+                  :title="suggestion.path"
+                  size="small"
+                  text
+                  :disabled="disabled"
+                  class="max-w-full whitespace-normal text-left"
+                  @click="setSource(index, suggestion.path)"
+                />
+              </div>
+              <Message
+                v-for="warning in pdfMetadata.get(row.target)?.warnings ?? []"
+                :key="warning"
+                severity="warn"
+                :closable="false"
+                >{{ warning }}</Message
+              >
+              <RewritePdfMappingRules
+                v-if="fileType === 'pdf_form' && row.source !== null && !row.unused"
+                :model-value="row.rules ?? {}"
+                :pdf-field="pdfMetadata.get(row.target)"
+                :source-type="sourceTypes.get(row.source)"
+                :repeated="row.source.includes('[]')"
+                :catalogue="catalogue"
+                :disabled="disabled"
+                @update:model-value="replaceRow(index, { ...row, rules: $event })"
+              />
             </div>
           </div>
         </li>

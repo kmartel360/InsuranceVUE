@@ -1,6 +1,7 @@
 import {
   catalogueScopesForPurpose,
   REWRITE_DOCUMENT_CONTRACT_TYPES,
+  REWRITE_DOCUMENT_SELECTION_TYPES,
   type RewriteDocumentCatalogueField,
   type RewriteDocumentContractType,
   type RewriteDocumentFieldType,
@@ -8,8 +9,26 @@ import {
   type RewriteDocumentInputField,
   type RewriteDocumentInputType,
   type RewriteDocumentPurpose,
+  type RewriteDocumentSelectionType,
+  type RewriteDocumentMapping,
+  type RewritePdfMappingRule,
 } from "@/services/policyRewriteDocumentsApi";
 import type { FormSummary } from "@/modules/coverage-builder-rewrite/services/formsApi";
+import {
+  scoreVariableAgainstField,
+  SUGGESTION_THRESHOLD,
+} from "@/modules/document-templates/utils/fieldMatcher";
+
+export function selectionOptions(
+  contractType: RewriteDocumentContractType | null,
+): { value: RewriteDocumentSelectionType; label: string }[] {
+  return REWRITE_DOCUMENT_SELECTION_TYPES.filter(
+    (option) =>
+      option.value === "policy" ||
+      (option.value === "vehicle" && contractType === "auto") ||
+      (option.value === "location" && ["home", "commercial", "form"].includes(contractType ?? "")),
+  );
+}
 
 const titleCase = (value: string): string =>
   value
@@ -220,8 +239,55 @@ export interface MappingOptionGroup {
   items: MappingOption[];
 }
 
+export function mappingSuggestions(target: string, groups: readonly MappingOptionGroup[]) {
+  if (/^(undefined|null|field|text|checkbox|radio|button)[_\s\d]*$/i.test(target)) return [];
+  const aliases: Record<string, string> = {
+    account_customer_code: "policy.account_customer_code",
+    account_primary_phone: "policy.account_primary_phone",
+    broker_information_branch_name: "policy.broker_branch_name",
+    broker_information_broker_name: "policy.broker_name",
+    broker_information_broker_phone: "policy.broker_phone",
+    broker_declaration_broker_printed_name: "policy.broker_name",
+    document_generation_date: "policy.generation_date",
+    insureds_1_company_name: "policy.named_insured_company_name",
+    credit_consent_home_address: "contract.credit_consent.home_address_display",
+    customer_information_current_policies_insurance_situation:
+      "contract.customer_information.current_policies.insurance_situation",
+    client_name: "policy.named_insureds_display",
+    insured_name: "policy.named_insureds_display",
+    named_insured: "policy.named_insureds_display",
+    vehicle_insured: "selected_vehicle.year_make_model",
+    vehicle_description: "selected_vehicle.year_make_model",
+    insurance_company: "company.name",
+    start_date: "policy.effective_date",
+    expiration_date: "policy.expiry_date",
+  };
+  const normalized = target
+    .replace(/([a-z])([A-Z])/g, "$1_$2")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_");
+  return groups
+    .flatMap((group) =>
+      group.items
+        .filter((field) => indexCount(field.path) === 0)
+        .map((field) => ({
+          ...field,
+          label: `${group.label} › ${field.label}`,
+          score:
+            aliases[normalized] === field.path
+              ? 1
+              : scoreVariableAgainstField(target, field.path, field.label, group.label),
+        })),
+    )
+    .filter((field) => field.score >= SUGGESTION_THRESHOLD)
+    .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))
+    .slice(0, 3);
+}
+
 const FIXED_GROUPS: Record<string, { label: string; rank: number }> = {
   policy: { label: "Policy", rank: 0 },
+  selected_vehicle: { label: "Selected vehicle", rank: 1 },
+  selected_location: { label: "Selected location", rank: 1 },
   insureds: { label: "Named insureds", rank: 1 },
   addresses: { label: "Addresses", rank: 2 },
   company: { label: "Insurer & line", rank: 3 },
@@ -303,6 +369,7 @@ export function mappingOptionGroups(
   catalogue: readonly RewriteDocumentCatalogueField[],
   purpose: RewriteDocumentPurpose,
   inputFields: readonly RewriteDocumentInputField[],
+  includeLists = false,
 ): MappingOptionGroup[] {
   const scopes = new Set(catalogueScopesForPurpose(purpose));
   const groups = new Map<string, { rank: number; items: MappingOption[] }>();
@@ -312,7 +379,7 @@ export function mappingOptionGroups(
     groups.set(label, group);
   };
   for (const field of catalogue) {
-    if (!scopes.has(field.scope) || field.type === "array") continue;
+    if (!scopes.has(field.scope) || (!includeLists && field.type === "array")) continue;
     const placed = placeInGroup(field);
     add(placed.group, placed.rank, { path: field.path, label: placed.label, type: field.type });
   }
@@ -337,6 +404,7 @@ export interface MappingRow {
   items: (number | null)[];
   /** A saved mapping for a field the file no longer has. */
   unused: boolean;
+  rules?: Omit<RewritePdfMappingRule, "source">;
 }
 
 export type RowStatus = "ok" | "unmapped" | "incomplete" | "unavailable" | "unused";
@@ -350,6 +418,8 @@ const CONTEXT_NAMESPACES = new Set([
   "company",
   "line",
   "commission_basis",
+  "selected_vehicle",
+  "selected_location",
   "contract",
   "change",
   "cancellation",
@@ -359,7 +429,7 @@ const CONTEXT_NAMESPACES = new Set([
 export function mappingRows(
   fileType: RewriteDocumentFileType,
   templateFields: readonly string[],
-  mappings: Readonly<Record<string, string>>,
+  mappings: Readonly<Record<string, RewriteDocumentMapping>>,
 ): MappingRow[] {
   const targets =
     fileType === "docx"
@@ -367,8 +437,21 @@ export function mappingRows(
       : [...templateFields];
   const rowFor = (target: string, unused: boolean): MappingRow => {
     const saved = mappings[target];
-    const parsed = saved === undefined ? null : parseMappedPath(saved);
-    return { target, source: parsed?.source ?? null, items: parsed?.items ?? [], unused };
+    const parsed =
+      saved === undefined
+        ? null
+        : parseMappedPath(typeof saved === "string" ? saved : saved.source);
+    const row: MappingRow = {
+      target,
+      source: parsed?.source ?? null,
+      items: parsed?.items ?? [],
+      unused,
+    };
+    if (typeof saved === "object") {
+      const { source: _source, ...rules } = saved;
+      row.rules = rules;
+    }
+    return row;
   };
   const known = new Set(targets);
   return [
@@ -380,12 +463,16 @@ export function mappingRows(
 }
 
 /** The saved mappings: complete rows only, since an unused or half-filled row maps nothing. */
-export function mappingsFromRows(rows: readonly MappingRow[]): Record<string, string> {
-  const mappings: Record<string, string> = {};
+export function mappingsFromRows(
+  rows: readonly MappingRow[],
+): Record<string, RewriteDocumentMapping> {
+  const mappings: Record<string, RewriteDocumentMapping> = {};
   for (const row of rows) {
     if (row.unused || row.source === null) continue;
     const path = buildMappedPath(row.source, row.items);
-    if (path !== null) mappings[row.target] = path;
+    if (path !== null)
+      mappings[row.target] =
+        row.rules && Object.keys(row.rules).length ? { source: path, ...row.rules } : path;
   }
   return mappings;
 }
@@ -393,7 +480,21 @@ export function mappingsFromRows(rows: readonly MappingRow[]): Record<string, st
 /** Choosing a field starts every repeated level on its first item. */
 export function withSource(row: MappingRow, source: string | null): MappingRow {
   const items = source === null ? [] : Array.from({ length: indexCount(source) }, () => 1);
-  return { ...row, source, items };
+  const next = { ...row, source, items };
+  delete next.rules;
+  const datePart = /_(day|month|year)$/.exec(row.target)?.[1];
+  if (
+    (datePart === "day" || datePart === "month" || datePart === "year") &&
+    (source === "contract.credit_consent.date_of_birth" ||
+      source === "contract.broker_declaration.applicant_since")
+  ) {
+    next.rules = { format: datePart };
+  }
+  if (source === "contract.liability.commercial_liability_type") {
+    if (row.target.endsWith("_occurrence")) next.rules = { contains: "occurrence" };
+    else if (row.target.endsWith("_claims_made")) next.rules = { contains: "claims_made" };
+  }
+  return next;
 }
 
 export function withItem(row: MappingRow, position: number, value: number | null): MappingRow {
@@ -404,7 +505,82 @@ export function rowStatus(row: MappingRow, allowed: ReadonlySet<string>): RowSta
   if (row.unused) return "unused";
   if (row.source === null) return "unmapped";
   if (!allowed.has(row.source)) return "unavailable";
+  if (row.rules?.when && !allowed.has(parseMappedPath(row.rules.when).source)) return "unavailable";
   return buildMappedPath(row.source, row.items) === null ? "incomplete" : "ok";
+}
+
+function isMapping(value: unknown): value is RewriteDocumentMapping {
+  if (typeof value === "string") return value.length > 0;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record: Record<string, unknown> = Object.fromEntries(Object.entries(value));
+  if (typeof record.source !== "string" || !record.source) return false;
+  const keys = new Set([
+    "source",
+    "format",
+    "contains",
+    "when",
+    "when_value",
+    "blank_if_missing",
+    "option_map",
+  ]);
+  if (Object.keys(record).some((key) => !keys.has(key))) return false;
+  if (
+    record.format !== undefined &&
+    (typeof record.format !== "string" ||
+      !["raw", "yes_no", "day", "month", "year", "date", "currency", "number", "join"].includes(
+        record.format,
+      ))
+  )
+    return false;
+  if (record.contains !== undefined && typeof record.contains !== "string") return false;
+  if (record.when !== undefined && typeof record.when !== "string") return false;
+  if (record.when_value !== undefined && (typeof record.when_value !== "string" || !record.when))
+    return false;
+  if (record.blank_if_missing !== undefined && typeof record.blank_if_missing !== "boolean")
+    return false;
+  if (
+    record.option_map !== undefined &&
+    (typeof record.option_map !== "object" ||
+      record.option_map === null ||
+      Array.isArray(record.option_map) ||
+      Object.values(record.option_map).some((option) => typeof option !== "string"))
+  )
+    return false;
+  return true;
+}
+
+export function importReviewedMappings(
+  raw: unknown,
+  rows: readonly MappingRow[],
+  allowed: ReadonlySet<string>,
+) {
+  if (typeof raw !== "object" || raw === null || !("field_mappings" in raw)) {
+    throw new Error("Import a JSON object containing field_mappings.");
+  }
+  const mappings = raw.field_mappings;
+  if (typeof mappings !== "object" || mappings === null || Array.isArray(mappings)) {
+    throw new Error("field_mappings must contain PDF field names and mapping rules.");
+  }
+  const entries = Object.entries(mappings);
+  if (!entries.every(([, mapping]) => isMapping(mapping))) {
+    throw new Error("The import contains an invalid mapping rule. Nothing was imported.");
+  }
+  const valid: Record<string, RewriteDocumentMapping> = {};
+  for (const [target, mapping] of entries) if (isMapping(mapping)) valid[target] = mapping;
+  const imported = mappingRows(
+    "pdf_form",
+    rows.map((row) => row.target),
+    valid,
+  );
+  let added = 0;
+  const next = rows.map((row) => {
+    const candidate = imported.find((item) => item.target === row.target);
+    if (row.unused || row.source !== null || !candidate || rowStatus(candidate, allowed) !== "ok")
+      return row;
+    added += 1;
+    return candidate;
+  });
+  return { rows: next, added, skipped: entries.length - added };
 }
 
 // ─── One-off input fields ────────────────────────────────────────────────────

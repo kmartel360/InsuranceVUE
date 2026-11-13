@@ -3,10 +3,12 @@
 import re
 
 from marshmallow import RAISE, Schema, ValidationError, fields, validate, validates_schema
+from app.services.policy.rewrite_documents.mapping import MappingValue
 
 
 _INPUT_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 _CONTRACT_TYPES = ["auto", "home", "commercial", "form", "template"]
+_SELECTION_TYPES = ["policy", "vehicle", "location"]
 _PURPOSES = (
     "declarations",
     "change_letter",
@@ -56,6 +58,7 @@ class RewriteDocumentTemplateCreateSchema(Schema):
     name = fields.String(required=True, validate=validate.Length(min=1, max=200))
     description = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2000))
     purpose = fields.String(required=True, validate=validate.OneOf(_PURPOSES))
+    selection_type = fields.String(load_default="policy", validate=validate.OneOf(_SELECTION_TYPES))
     contract_type = fields.String(
         allow_none=True,
         load_default=None,
@@ -72,7 +75,7 @@ class RewriteDocumentTemplateCreateSchema(Schema):
     )
     field_mappings = fields.Dict(
         keys=fields.String(validate=validate.Length(min=1, max=256)),
-        values=fields.String(validate=validate.Length(min=1, max=512)),
+        values=MappingValue(),
         load_default=dict,
     )
     input_fields = fields.List(
@@ -95,6 +98,7 @@ class RewriteDocumentTemplateUpdateSchema(Schema):
     name = fields.String(validate=validate.Length(min=1, max=200))
     description = fields.String(allow_none=True, validate=validate.Length(max=2000))
     purpose = fields.String(validate=validate.OneOf(_PURPOSES))
+    selection_type = fields.String(validate=validate.OneOf(_SELECTION_TYPES))
     contract_type = fields.String(
         allow_none=True, validate=validate.OneOf(_CONTRACT_TYPES),
     )
@@ -106,7 +110,7 @@ class RewriteDocumentTemplateUpdateSchema(Schema):
     document_category_id = fields.Integer(strict=True, validate=validate.Range(min=1))
     field_mappings = fields.Dict(
         keys=fields.String(validate=validate.Length(min=1, max=256)),
-        values=fields.String(validate=validate.Length(min=1, max=512)),
+        values=MappingValue(),
     )
     input_fields = fields.List(
         fields.Nested(RewriteDocumentInputFieldSchema),
@@ -127,6 +131,8 @@ class RewriteDocumentGenerateSchema(Schema):
 
     template_id = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
     inputs = fields.Dict(keys=fields.String(), values=fields.Raw(), load_default=dict)
+    selection_key = fields.String(validate=validate.Length(min=1, max=128))
+    overflow_confirmation = fields.String(validate=validate.Regexp(r"^[a-f0-9]{64}$"))
 
 
 class RewriteDocumentTemplateQuerySchema(Schema):
@@ -149,6 +155,7 @@ class RewriteDocumentFieldCatalogueQuerySchema(Schema):
     form_id = fields.Integer(validate=validate.Range(min=1))
     form_version = fields.Integer(validate=validate.Range(min=1))
     line_of_business_id = fields.Integer(validate=validate.Range(min=1))
+    selection_type = fields.String(load_default="policy", validate=validate.OneOf(_SELECTION_TYPES))
 
 
 class RewriteDocumentFieldQuerySchema(Schema):
@@ -157,8 +164,9 @@ class RewriteDocumentFieldQuerySchema(Schema):
 
     revision_id = fields.Integer(validate=validate.Range(min=1))
     cancellation_id = fields.Integer(validate=validate.Range(min=1))
+    saved_quote = fields.Boolean(load_default=False)
 
     @validates_schema
     def one_source(self, data, **kwargs):
-        if ("revision_id" in data) == ("cancellation_id" in data):
-            raise ValidationError("Select exactly one revision or cancellation.")
+        if sum((("revision_id" in data), ("cancellation_id" in data), data.get("saved_quote", False))) != 1:
+            raise ValidationError("Select exactly one saved quote, revision or cancellation.")

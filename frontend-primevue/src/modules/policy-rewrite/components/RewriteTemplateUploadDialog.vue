@@ -16,6 +16,7 @@ import {
   type RewriteDocumentPurpose,
   type RewriteDocumentTemplate,
   type RewriteDocumentTemplateSettings,
+  type RewriteDocumentSelectionType,
 } from "@/services/policyRewriteDocumentsApi";
 import { documentErrorMessage, documentFileIcon } from "../services/documentGeneration";
 import {
@@ -23,6 +24,7 @@ import {
   scopeHelp,
   scopeOptions,
   scopeValue,
+  selectionOptions,
   type ScopeLine,
   type TemplateScope,
 } from "../services/documentTemplateEditor";
@@ -54,6 +56,12 @@ const suggestedName = ref("");
 const description = ref("");
 const purpose = ref<RewriteDocumentPurpose | null>(null);
 const scope = ref("all");
+const selectionType = ref<RewriteDocumentSelectionType>("policy");
+const printOptions = computed(() => selectionOptions(scopeFromValue(scope.value).contract_type));
+watch(scope, () => {
+  if (!printOptions.value.some((option) => option.value === selectionType.value))
+    selectionType.value = "policy";
+});
 const categoryId = ref<number | null>(null);
 const replacesId = ref<number | null>(null);
 const submitting = ref(false);
@@ -113,6 +121,7 @@ function resetForm() {
   description.value = "";
   purpose.value = null;
   scope.value = "all";
+  selectionType.value = "policy";
   categoryId.value = null;
   replacesId.value = null;
   submitting.value = false;
@@ -184,6 +193,7 @@ function chooseReplacement(id: number | null) {
   if (!builtin) return;
   purpose.value = builtin.purpose;
   scope.value = scopeValue(builtinScope(builtin));
+  selectionType.value = builtin.selection_type ?? "policy";
 }
 
 function close(visible: boolean) {
@@ -202,6 +212,9 @@ async function submit() {
     name: name.value.trim(),
     description: description.value.trim() || null,
     purpose: chosenPurpose,
+    ...((replacing.value?.selection_type ?? selectionType.value) !== "policy"
+      ? { selection_type: replacing.value?.selection_type ?? selectionType.value }
+      : {}),
     ...targetSettings,
     document_category_id: chosenCategory,
     ...(replacing.value ? { replaces_template_id: replacing.value.id } : {}),
@@ -378,6 +391,27 @@ async function submit() {
           :disabled="submitting || replacing !== null"
         />
         <p class="m-0 mt-1 text-sm text-surface-500">{{ scopeHelpText }}</p>
+      </div>
+
+      <div>
+        <label
+          for="rewrite-upload-print-for"
+          class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+          >Print for</label
+        >
+        <Select
+          v-model="selectionType"
+          input-id="rewrite-upload-print-for"
+          aria-label="Print for"
+          :options="printOptions"
+          option-label="label"
+          option-value="value"
+          class="w-full"
+          :disabled="submitting || replacing !== null"
+        />
+        <p class="m-0 mt-1 text-sm text-surface-500">
+          Select a vehicle or location at generation time, not in the field mappings.
+        </p>
       </div>
 
       <div v-if="replaceOptions.length > 0">

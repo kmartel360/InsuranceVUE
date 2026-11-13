@@ -27,6 +27,8 @@ import {
   type RewriteDocumentPurpose,
   type RewriteDocumentTemplateDetail,
   type RewriteDocumentTemplateUpdate,
+  type RewriteDocumentSelectionType,
+  type RewriteDocumentMapping,
 } from "@/services/policyRewriteDocumentsApi";
 import { useTabStore } from "@/stores/tabs";
 import { downloadNative } from "@/utils/native";
@@ -44,6 +46,7 @@ import {
   scopeHelp,
   scopeOptions,
   scopeValue,
+  selectionOptions,
   type MappingRow,
   type ScopeLine,
 } from "../services/documentTemplateEditor";
@@ -71,6 +74,8 @@ const description = ref("");
 const purpose = ref<RewriteDocumentPurpose>("other");
 const categoryId = ref<number | null>(null);
 const scope = ref("all");
+const selectionType = ref<RewriteDocumentSelectionType>("policy");
+const printOptions = computed(() => selectionOptions(scopeFromValue(scope.value).contract_type));
 const rows = ref<MappingRow[]>([]);
 const inputFields = ref<RewriteDocumentInputField[]>([]);
 
@@ -120,6 +125,7 @@ function applyTemplate(saved: RewriteDocumentTemplateDetail) {
   purpose.value = saved.purpose;
   categoryId.value = saved.document_category_id;
   scope.value = scopeValue(saved);
+  selectionType.value = saved.selection_type ?? "policy";
   rows.value = mappingRows(saved.file_type, saved.template_fields, saved.field_mappings);
   inputFields.value = saved.input_fields.map((field) => ({ ...field }));
 }
@@ -133,6 +139,7 @@ async function loadCatalogue() {
   const { contract_type, line_of_business_id, form_id, form_version } = scopeFromValue(scope.value);
   try {
     const loaded = await policyRewriteDocumentsApi.getFieldCatalogue({
+      ...(selectionType.value !== "policy" ? { selection_type: selectionType.value } : {}),
       ...(contract_type !== null ? { contract_type } : {}),
       ...(line_of_business_id !== null ? { line_of_business_id } : {}),
       ...(form_id != null && form_version != null ? { form_id, form_version } : {}),
@@ -180,13 +187,27 @@ async function load() {
 function changeScope(value: string | null) {
   if (value === null || value === scope.value) return;
   scope.value = value;
+  if (!printOptions.value.some((option) => option.value === selectionType.value))
+    selectionType.value = "policy";
+  void loadCatalogue();
+}
+
+function changePrintFor(value: RewriteDocumentSelectionType) {
+  selectionType.value = value;
   void loadCatalogue();
 }
 
 // Mapping rows are only checked against the field list while it is known.
 const mappingsEditable = computed(() => !catalogueLoading.value && catalogueError.value === "");
 const allowed = computed(() =>
-  allowedSources(mappingOptionGroups(catalogue.value, purpose.value, inputFields.value)),
+  allowedSources(
+    mappingOptionGroups(
+      catalogue.value,
+      purpose.value,
+      inputFields.value,
+      template.value?.file_type === "pdf_form",
+    ),
+  ),
 );
 const mappingIssues = computed(() =>
   mappingsEditable.value
@@ -203,9 +224,15 @@ const inputIssues = computed(
     ).length,
 );
 
-function sameMappings(a: Record<string, string>, b: Record<string, string>): boolean {
+function sameMappings(
+  a: Record<string, RewriteDocumentMapping>,
+  b: Record<string, RewriteDocumentMapping>,
+): boolean {
   const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => JSON.stringify(a[key]) === JSON.stringify(b[key]))
+  );
 }
 function sameInput(a: RewriteDocumentInputField, b: RewriteDocumentInputField): boolean {
   return (
@@ -225,6 +252,8 @@ const changes = computed<RewriteDocumentTemplateUpdate>(() => {
   const saved = template.value;
   if (!saved) return {};
   const update: RewriteDocumentTemplateUpdate = {};
+  if (selectionType.value !== (saved.selection_type ?? "policy"))
+    update.selection_type = selectionType.value;
   const trimmedName = name.value.trim();
   if (trimmedName !== saved.name) update.name = trimmedName;
   const note = description.value.trim() || null;
@@ -524,6 +553,28 @@ onMounted(() => void load());
                 Replaces a built-in template. Its purpose and scope follow the built-in and cannot
                 be changed.
               </p>
+              <div class="md:col-span-2">
+                <label
+                  for="rewrite-template-print-for"
+                  class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+                  >Print for</label
+                >
+                <Select
+                  :model-value="selectionType"
+                  input-id="rewrite-template-print-for"
+                  aria-label="Print for"
+                  :options="printOptions"
+                  option-label="label"
+                  option-value="value"
+                  class="w-full"
+                  :disabled="saving || isReplacement"
+                  @update:model-value="changePrintFor"
+                />
+                <p class="m-0 mt-1 text-sm text-surface-500">
+                  Vehicle and location templates ask staff to choose the saved asset when
+                  generating. No asset number belongs in those mappings.
+                </p>
+              </div>
             </div>
 
             <section
@@ -567,6 +618,7 @@ onMounted(() => void load());
               :catalogue="catalogue"
               :input-fields="inputFields"
               :rows="rows"
+              :pdf-fields="template.pdf_fields ?? []"
               :loading="catalogueLoading"
               :error="catalogueError || null"
               :disabled="saving"

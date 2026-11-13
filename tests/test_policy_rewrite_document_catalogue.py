@@ -1,8 +1,11 @@
 import copy
+import io
+import shutil
 import uuid
 from types import SimpleNamespace
 
 import pytest
+from pypdf import PdfReader
 from docx import Document as WordDocument
 from sqlalchemy.exc import IntegrityError
 
@@ -21,6 +24,180 @@ from tests.test_policy_rewrite_commercial import _coverage_information, _custome
 from tests.test_policy_rewrite_template_lines import _component, template_fixture
 
 URL = "/api/policy-rewrite/document-field-catalogue"
+
+@pytest.mark.parametrize("file_type", ["docx", "pdf_form"])
+def test_vehicle_mapping_uses_the_selected_frozen_asset_not_an_index(
+    backend, db, admin_headers, monkeypatch, file_type,
+):
+    snapshot = copy.deepcopy(backend.revision.contract_snapshot)
+    snapshot["contract_data"]["vehicles"] = [
+        {"vehicle_key": f"vehicle-{number}", "year": 2020 + number, "make": "Toyota",
+         "model": "Corolla", "vin": f"VIN-{number}",
+         "coverages": [{"coverage_code": "tpl", "state": "included", "limit_amount": number * 1000000}]}
+        for number in range(1, 9)
+    ]
+    backend.revision.contract_snapshot = snapshot
+    backend.quote.contract_data = {"vehicles": [{"vehicle_key": "current", "vin": "Not the frozen VIN"}]}
+    db.session.commit()
+    fields = _fields(_get(backend.client, admin_headers, contract_type="auto", selection_type="vehicle"))
+    assert "selected_vehicle.liability_limit" in fields
+    assert not any(path.startswith("contract.vehicles") for path in fields)
+    mappings = {"vin": "selected_vehicle.vin", "limit": "selected_vehicle.liability_limit"}
+    file = None
+    if file_type == "pdf_form":
+        if shutil.which("pdftk") is None:
+            pytest.skip("pdftk is required for the fillable PDF integration test.")
+        from reportlab.pdfgen import canvas
+        stream = io.BytesIO()
+        pdf = canvas.Canvas(stream)
+        for field in mappings:
+            pdf.acroForm.textfield(name=field, x=50, y=700, width=400)
+            pdf.showPage()
+        pdf.save()
+        stream.seek(0)
+        file = (stream, "two-page-binder.pdf")
+    uploaded = _upload(backend, admin_headers, file=file, text="{{ vin }} {{ limit }}", metadata={
+        "selection_type": "vehicle", "field_mappings": mappings,
+    })
+    assert uploaded.status_code == 201, uploaded.json
+    template = uploaded.json["data"]
+    assert template["selection_type"] == "vehicle"
+    assets = backend.client.get(
+        backend.path + "/document-fields", query_string={"revision_id": backend.revision.id},
+        headers=admin_headers,
+    )
+    assert assets.status_code == 200
+    assert assets.json["data"]["assets"]["vehicles"][7]["key"] == "vehicle-8"
+    rendered = []
+    original_render = service._render_pdf
+    def render(template, context, path):
+        rendered.append(service._pdf_context(template, context))
+        if file_type == "pdf_form":
+            original_render(template, context, path)
+        else:
+            path.write_bytes(b"%PDF-1.7\nsample")
+    monkeypatch.setattr(service, "_render_pdf", render)
+    endpoint = f"{backend.path}/revisions/{backend.revision.id}/documents"
+    for selection in ({}, {"selection_key": "current"}, {"selection_key": "vehicle-99"}):
+        response = backend.client.post(
+            endpoint, json={"template_id": template["id"], **selection}, headers=admin_headers,
+        )
+        assert response.status_code == 422, response.json
+    for key in ("vehicle-8", "vehicle-2"):
+        response = backend.client.post(
+            endpoint, json={"template_id": template["id"], "selection_key": key}, headers=admin_headers,
+        )
+        assert response.status_code == 201, response.json
+        if file_type == "pdf_form":
+            downloaded = backend.client.get(response.json["data"]["download_url"], headers=admin_headers)
+            reader = PdfReader(io.BytesIO(downloaded.data))
+            assert len(reader.pages) == 2
+            assert f"VIN-{key.rsplit('-', 1)[1]}" in reader.pages[0].extract_text()
+    assert rendered == [{"vin": "VIN-8", "limit": 8000000}, {"vin": "VIN-2", "limit": 2000000}]
+    assert db.session.get(models.PolicyRewriteDocumentTemplate, template["id"]).field_mappings == mappings
+    assert backend.revision.contract_snapshot == snapshot
+
+
+@pytest.mark.parametrize("contract_type", ["home", "commercial"])
+def test_location_mappings_select_the_frozen_location_and_its_coverages(
+    backend, db, admin_headers, monkeypatch, contract_type,
+):
+    line = db.session.get(models.LineOfBusiness, backend.quote.line_of_business_id)
+    if contract_type == "home":
+        line.coverage_type = "home"
+        contract = {"locations": [
+            {"location_id": "first", "property": {"risk_city": "Ottawa", "dwelling_limit": 100000}},
+            {"location_id": "second", "property": {"risk_city": "Kingston", "dwelling_limit": 800000}},
+        ]}
+        mapping, expected = "selected_location.property.dwelling_limit", 800000
+    else:
+        line.business_segment, line.coverage_type = "commercial", None
+        contract = load_commercial({"commercial_schema_version": 1, "locations": _locations()})
+        second = copy.deepcopy(contract["locations"][0])
+        second["location_id"] = "second"
+        second["address"]["city"] = "Kingston"
+        contract["locations"].append(second)
+        mapping, expected = "selected_location.address.city", "Kingston"
+    snapshot = copy.deepcopy(backend.revision.contract_snapshot)
+    snapshot["contract_data"] = contract
+    backend.revision.contract_snapshot = snapshot
+    db.session.commit()
+    catalogue = _fields(_get(backend.client, admin_headers, contract_type=contract_type, selection_type="location"))
+    assert mapping in catalogue
+    upload = _upload(backend, admin_headers, text="{{ value }}", metadata={
+        "contract_type": contract_type, "selection_type": "location", "field_mappings": {"value": mapping},
+    })
+    assert upload.status_code == 201, upload.json
+    captured = []
+    def render(template, context, path):
+        captured.append(service._pdf_context(template, context))
+        assert "location_id" not in context["data"]["selected_location"]
+        path.write_bytes(b"%PDF-1.7\nsample")
+    monkeypatch.setattr(service, "_render_pdf", render)
+    response = backend.client.post(
+        f"{backend.path}/revisions/{backend.revision.id}/documents",
+        json={"template_id": upload.json["data"]["id"], "selection_key": "second"}, headers=admin_headers,
+    )
+    assert response.status_code == 201, response.json
+    assert captured == [{"value": expected}]
+
+
+@pytest.mark.parametrize("purpose", ["insurer_form", "change_letter", "cancellation_letter"])
+def test_saved_unissued_quote_can_generate_without_changing_lifecycle(
+    backend, db, admin_headers, monkeypatch, purpose,
+):
+    backend.quote.status = "quote"
+    backend.quote.contract_data = {"vehicles": [{"vehicle_key": "saved", "vin": "SAVED-QUOTE-VIN"}]}
+    backend.quote.issued_at = None
+    db.session.commit()
+    before = (backend.quote.version, models.PolicyRewriteRevision.query.count(), models.PolicyRewriteTransaction.query.count())
+    uploaded = _upload(backend, admin_headers, text="{{ value }}", metadata={
+        "purpose": purpose, "selection_type": "vehicle", "field_mappings": {"value": "selected_vehicle.vin"},
+    })
+    assert uploaded.status_code == 201, uploaded.json
+    def render(template, context, path):
+        assert service._pdf_context(template, context) == {"value": "SAVED-QUOTE-VIN"}
+        path.write_bytes(b"%PDF-1.7\nsample")
+    monkeypatch.setattr(service, "_render_pdf", render)
+    fields = backend.client.get(
+        backend.path + "/document-fields", query_string={"saved_quote": "true"}, headers=admin_headers,
+    )
+    assert fields.status_code == 200, fields.json
+    assert fields.json["data"]["assets"]["vehicles"][0]["key"] == "saved"
+    response = backend.client.post(backend.path + "/documents", json={
+        "template_id": uploaded.json["data"]["id"], "selection_key": "saved",
+    }, headers=admin_headers)
+    assert response.status_code == 201, response.json
+    document = db.session.get(models.Document, response.json["data"]["document"]["id"])
+    assert document.policy_rewrite_revision_id is None
+    assert document.policy_rewrite_quote_id == backend.quote.id
+    assert backend.client.get(response.json["data"]["download_url"], headers=admin_headers).status_code == 200
+    assert backend.quote.status == "quote" and backend.quote.issued_at is None
+    assert before == (backend.quote.version, models.PolicyRewriteRevision.query.count(), models.PolicyRewriteTransaction.query.count())
+
+
+def test_saved_quote_does_not_invent_unavailable_event_fields(backend, admin_headers):
+    uploaded = _upload(backend, admin_headers, text="{{ change.notes }}", metadata={"purpose": "change_letter"})
+    assert uploaded.status_code == 201
+    response = backend.client.post(backend.path + "/documents", json={
+        "template_id": uploaded.json["data"]["id"],
+    }, headers=admin_headers)
+    assert response.status_code == 422
+    assert "corresponding saved change or cancellation source" in response.json["message"]
+
+
+def test_form_location_selection_uses_the_published_projection(backend, db, form_source):
+    snapshot = copy.deepcopy(backend.revision.contract_snapshot)
+    snapshot["contract_data"] = form_source.contract
+    backend.revision.contract_snapshot = snapshot
+    db.session.commit()
+    context = build_document_context(
+        backend.quote, backend.revision, selection_type="location",
+        selection_key=form_source.contract["locations"][0]["location_id"],
+    )
+    assert context["data"]["selected_location"] == context["data"]["contract"]["locations"][0]
+    assert "location_id" not in context["data"]["selected_location"]
+    assert any(field["path"].startswith("selected_location.answers.") for field in context["fields"])
 
 
 def _get(client, headers, **query):
@@ -43,6 +220,10 @@ def test_auto_catalogue_lists_policy_risk_vehicle_and_driver_paths(backend, admi
     assert fields["insureds[].first_name"]["scope"] == "policy"
     assert {"addresses.mailing.city", "addresses.risk.city", "company.name", "line.name"} <= set(fields)
     assert fields["contract.vehicles[].make"]["type"] == "string"
+    assert fields["policy.named_insureds_display"]["type"] == "string"
+    assert fields["contract.vehicles[].year_make_model"]["type"] == "string"
+    for name in ("liability_limit", "all_perils_deductible", "collision_deductible", "comprehensive_deductible"):
+        assert fields[f"contract.vehicles[].{name}"]["type"] == "currency"
     assert "contract.drivers[].member_snapshot.first_name" in fields
     assert fields["change.effective_at"]["scope"] == "change"
     assert fields["cancellation.reason"]["scope"] == "cancellation"
@@ -56,6 +237,82 @@ def test_catalogue_never_offers_internal_ids_commissions_or_banking(backend, adm
         if path.endswith(("member_id", "vehicle_key", "location_id")) or path.rsplit(".", 1)[-1].endswith("_id")
     ]
     assert not [path for path in paths if "bank" in path or "transit" in path]
+
+
+def test_auto_binder_helpers_render_frozen_names_and_named_coverages_not_coverage_row_positions(
+    backend, db, admin_headers, monkeypatch,
+):
+    snapshot = copy.deepcopy(backend.revision.contract_snapshot)
+    snapshot["named_insureds"] = [
+        {"first_name": " Kevin ", "last_name": "Martel"},
+        {"first_name": "Stephanie", "last_name": " Martel "},
+    ]
+    snapshot["contract_data"]["vehicles"] = [
+        {
+            "year": 2024, "make": " Toyota ", "model": "Corolla",
+            "coverages": [
+                {"coverage_code": "comprehensive", "state": "excluded", "deductible": 500},
+                {"coverage_code": "tpl", "state": "included", "limit_amount": 2000000},
+                {"coverage_code": "all_perils", "state": "unknown", "deductible": 1000},
+                {"coverage_code": "collision", "state": "included", "deductible": 0},
+            ],
+        },
+        {
+            "year": 2020, "make": "Ford", "model": "Transit",
+            "coverages": [{"coverage_code": "all_perils", "state": "included", "deductible": 1500}],
+        },
+    ]
+    backend.revision.contract_snapshot = snapshot
+    backend.quote.named_insureds = [{"first_name": "Current", "last_name": "Person"}]
+    backend.quote.contract_data = {"vehicles": [{"year": 2026, "make": "Current", "model": "Vehicle"}]}
+    db.session.commit()
+    context = build_document_context(backend.quote, backend.revision)
+    assert context["data"]["policy"]["named_insureds_display"] == "Kevin Martel & Stephanie Martel"
+    first, second = context["data"]["contract"]["vehicles"]
+    assert first["year_make_model"] == "2024 Toyota Corolla"
+    assert (first["liability_limit"], first["liability_status"]) == (2000000, "Included")
+    assert (first["collision_deductible"], first["collision_status"]) == (0, "Included")
+    assert (first["comprehensive_deductible"], first["comprehensive_status"]) == (None, "Excluded")
+    assert (first["all_perils_deductible"], first["all_perils_status"]) == (None, "Unknown")
+    assert (second["all_perils_deductible"], second["all_perils_status"]) == (1500, "Included")
+    assert (second["liability_limit"], second["liability_status"]) == (None, "Not specified")
+    assert backend.revision.contract_snapshot == snapshot
+    rendered = []
+
+    def convert(source, output):
+        rendered.append("\n".join(paragraph.text for paragraph in WordDocument(str(source)).paragraphs))
+        output.write_bytes(b"%PDF-1.7\nsample")
+        return True
+
+    monkeypatch.setattr(service, "convert_docx_to_pdf", convert)
+    uploaded = _upload(backend, admin_headers, metadata={"field_mappings": {
+        "insured_names": "policy.named_insureds_display",
+        "vehicle": "contract.vehicles[0].year_make_model",
+        "liability": "contract.vehicles[0].liability_limit",
+        "collision": "contract.vehicles[0].collision_deductible",
+        "comprehensive": "contract.vehicles[0].comprehensive_deductible",
+        "all_perils": "contract.vehicles[1].all_perils_deductible",
+    }}, text="{{ insured_names }} / {{ vehicle }} / {{ liability }} / {{ collision }} / {{ comprehensive }} / {{ all_perils }}")
+    assert uploaded.status_code == 201, uploaded.json
+    generated = backend.client.post(
+        f"{backend.path}/revisions/{backend.revision.id}/documents",
+        json={"template_id": uploaded.json["data"]["id"]}, headers=admin_headers,
+    )
+    assert generated.status_code == 201, generated.json
+    assert rendered == ["Kevin Martel & Stephanie Martel / 2024 Toyota Corolla / 2000000 / 0 /  / 1500"]
+
+
+@pytest.mark.parametrize(("insureds", "expected"), [
+    ([], ""),
+    ([{"company_name": "  Martel & Co  ", "first_name": "Contact", "last_name": "Name"},
+      {"first_name": " Alex ", "last_name": None}, {"first_name": " ", "last_name": ""}],
+     "Martel & Co & Alex"),
+])
+def test_combined_insured_helper_handles_company_partial_and_missing_names(backend, insureds, expected):
+    snapshot = copy.deepcopy(backend.revision.contract_snapshot)
+    snapshot["named_insureds"] = insureds
+    backend.revision.contract_snapshot = snapshot
+    assert build_document_context(backend.quote, backend.revision)["data"]["policy"]["named_insureds_display"] == expected
 
 
 def test_home_catalogue_has_location_paths_and_no_risk_address(backend, admin_headers):
@@ -283,6 +540,8 @@ def test_commercial_catalogue_and_generation_cover_every_coded_section_from_the_
         "contract.broker_declaration.new_business_to_office",
         "contract.credit_consent.home_address.city",
         "contract.customer_information.current_policies.rows[].expiring_premium",
+        "contract.customer_information.loss_payees.rows[].name_address",
+        "contract.customer_information.loss_payees.rows[].interest",
         "contract.operations.revenue_rows[].description",
         "contract.locations[].information.broker_visited",
         "contract.non_location_coverages.multi_peril.transit.limit",
@@ -307,7 +566,11 @@ def test_commercial_catalogue_and_generation_cover_every_coded_section_from_the_
     monkeypatch.setattr(service, "_render_pdf", render)
     upload = _upload(backend, admin_headers, metadata={
         "contract_type": "commercial",
-        "field_mappings": {"equipment": "contract.non_location_coverages.equipment_breakdown.backup_power"},
+        "field_mappings": {
+            "equipment": "contract.non_location_coverages.equipment_breakdown.backup_power",
+            "loss_payee_name_address_2": "contract.customer_information.loss_payees.rows[1].name_address",
+            "loss_payee_interest_1": "contract.customer_information.loss_payees.rows[0].interest",
+        },
     })
     assert upload.status_code == 201, upload.json
     generated = backend.client.post(
@@ -315,7 +578,12 @@ def test_commercial_catalogue_and_generation_cover_every_coded_section_from_the_
         json={"template_id": upload.json["data"]["id"]}, headers=admin_headers,
     )
     assert generated.status_code == 201, generated.json
-    assert captured == [{"equipment": contract["non_location_coverages"]["equipment_breakdown"]["backup_power"]}]
+    payees = contract["customer_information"]["loss_payees"]["rows"]
+    assert captured == [{
+        "equipment": contract["non_location_coverages"]["equipment_breakdown"]["backup_power"],
+        "loss_payee_name_address_2": payees[1]["name_address"],
+        "loss_payee_interest_1": payees[0]["interest"],
+    }]
 
 
 def test_shared_template_cannot_retain_a_form_pin_in_the_database(backend, db, admin_headers, form_source):

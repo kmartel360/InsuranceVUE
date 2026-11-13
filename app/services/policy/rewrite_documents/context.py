@@ -133,10 +133,18 @@ _ADDRESS_PARTS = (
 )
 _SHARED_DEFINITIONS = (
     ("policy.policy_number", "Policy Number", "string"),
+    ("policy.named_insureds_display", "Named Insureds - Combined Names (helper)", "string"),
     ("policy.effective_date", "Effective Date", "date"),
     ("policy.expiry_date", "Expiry Date", "date"),
     ("policy.premium", "Premium", "currency"),
     ("policy.statement_month", "Statement Month", "string"),
+    ("policy.account_customer_code", "Account Customer Code (helper)", "string"),
+    ("policy.account_primary_phone", "Account Primary Phone (helper)", "string"),
+    ("policy.broker_branch_name", "Assigned Broker Branch (helper)", "string"),
+    ("policy.broker_name", "Assigned Writing Broker Name (helper)", "string"),
+    ("policy.broker_phone", "Assigned Writing Broker Phone (helper)", "string"),
+    ("policy.generation_date", "Document Generation Date (helper)", "date"),
+    ("policy.named_insured_company_name", "Named Insured Company Only (helper)", "string"),
     ("insureds", "Named Insureds", "array"),
     ("insureds[].company_name", "Insured Company Name", "string"),
     ("insureds[].first_name", "Insured First Name", "string"),
@@ -200,7 +208,8 @@ def document_adapter(line, contract_type):
     return adapter
 
 
-def build_field_catalogue(*, line_of_business_id=None, contract_type=None, form_id=None, form_version=None):
+def build_field_catalogue(*, line_of_business_id=None, contract_type=None, form_id=None, form_version=None,
+                          selection_type="policy"):
     """List the context paths a template for this scope can map, before any policy exists.
 
     The result is built from the same definitions that validate mappings at generation
@@ -228,6 +237,11 @@ def build_field_catalogue(*, line_of_business_id=None, contract_type=None, form_
             adapter.document_field_definitions({"form_id": form_id, "form_version": form_version})
             if adapter.key == "form" else adapter.line_field_definitions(line)
         )
+    validate_selection_type(selection_type, adapter.key if adapter else None)
+    definitions += selected_field_definitions(definitions, selection_type)
+    if selection_type != "policy":
+        collection = "vehicles" if selection_type == "vehicle" else "locations"
+        definitions = [field for field in definitions if not field["path"].startswith(f"contract.{collection}")]
     return {
         "contract_type": adapter.key if adapter else None,
         "line_of_business_id": line.id if line else None,
@@ -240,23 +254,56 @@ def build_field_catalogue(*, line_of_business_id=None, contract_type=None, form_
     }
 
 
+def validate_selection_type(selection_type, contract_type):
+    allowed = {
+        "policy": {None, "auto", "home", "commercial", "form", "template"},
+        "vehicle": {"auto"},
+        "location": {"home", "commercial", "form"},
+    }
+    if contract_type not in allowed.get(selection_type, set()):
+        raise PolicyRewriteQuoteError("The selected print context is not available for this document source.", 422)
+
+
+def selected_field_definitions(definitions, selection_type):
+    if selection_type == "policy":
+        return []
+    prefix = "contract.vehicles[]." if selection_type == "vehicle" else "contract.locations[]."
+    root = "selected_vehicle." if selection_type == "vehicle" else "selected_location."
+    return [{**field, "path": root + field["path"][len(prefix):]}
+            for field in definitions if field["path"].startswith(prefix)]
+
+
 def coverage_form_version(form_id, number):
     from app.services import coverage_builder_rewrite_forms
 
     return coverage_builder_rewrite_forms.get_published_version(form_id, number)
 
 
-def build_document_context(quote, revision=None, *, cancellation=None):
-    """Return rendering data from an immutable issued or cancellation snapshot.
+def _named_insureds_display(insureds):
+    names = []
+    for insured in insureds:
+        company = (insured.get("company_name") or "").strip()
+        person = " ".join(
+            part.strip() for part in (insured.get("first_name"), insured.get("last_name"))
+            if part and part.strip()
+        )
+        if company or person:
+            names.append(company or person)
+    return " & ".join(names)
 
-    No values are read from the mutable quote or account except the line adapter
-    lookup. Policy data comes from the immutable issue, change or cancellation snapshot.
-    """
+
+def build_document_context(quote, revision=None, *, cancellation=None, saved_quote=False,
+                           selection_type="policy", selection_key=None):
+    """Render a saved quote, or preserve an immutable issue/change/cancellation source."""
     from app.services.policy import rewrite_lines
 
-    if (revision is None) == (cancellation is None):
-        raise PolicyRewriteQuoteError("Select exactly one issued revision or cancellation.", 422)
-    if revision is not None:
+    if sum((revision is not None, cancellation is not None, saved_quote)) != 1:
+        raise PolicyRewriteQuoteError("Select exactly one saved quote, revision or cancellation.", 422)
+    if saved_quote:
+        from app.services.policy.rewrite_auto_quote_service import contract_snapshot
+
+        snapshot = deepcopy(contract_snapshot(quote))
+    elif revision is not None:
         if revision.quote_id != quote.id:
             raise PolicyRewriteQuoteError("The revision does not belong to this policy.", 404)
         if revision.revision_type not in {"issue", "change_issue"}:
@@ -279,13 +326,24 @@ def build_document_context(quote, revision=None, *, cancellation=None):
     line_name = snapshot["commission_basis"].get("line_of_business", {}).get("name") or line.name
     company = snapshot["commission_basis"].get("company") or {}
     resolved_addresses = snapshot.get("resolved_addresses") or {}
+    document_details = snapshot.get("document_details") or {}
+    broker = document_details.get("broker_information") or {}
+    insureds = snapshot.get("named_insureds") or []
     data = {
         "policy": {
             "policy_number": snapshot.get("policy_number"),
+            "named_insureds_display": _named_insureds_display(snapshot.get("named_insureds") or []),
             "effective_date": snapshot.get("start_date"),
             "expiry_date": snapshot.get("expiry_date"),
             "premium": snapshot.get("premium"),
             "statement_month": snapshot.get("statement_month"),
+            "account_customer_code": quote.client_customer_code,
+            "account_primary_phone": document_details.get("account_primary_phone"),
+            "broker_branch_name": broker.get("branch_name"),
+            "broker_name": broker.get("broker_name"),
+            "broker_phone": broker.get("broker_phone"),
+            "generation_date": date.today().isoformat(),
+            "named_insured_company_name": insureds[0].get("company_name") if insureds else None,
         },
         "insureds": deepcopy(snapshot.get("named_insureds") or []),
         "addresses": {
@@ -322,13 +380,44 @@ def build_document_context(quote, revision=None, *, cancellation=None):
         ),
         *adapter.document_field_definitions(contract),
     ]
+    assets = {"vehicles": [], "locations": []}
+    for collection, identity in (
+        ("vehicles", "vehicle_key"),
+        ("locations", "location_id"),
+    ):
+        for index, row in enumerate(contract.get(collection) or []):
+            if collection == "vehicles":
+                description = " ".join(str(row.get(key) or "").strip() for key in ("year", "make", "model"))
+                label = f"Vehicle {index + 1} - {description}"
+                if row.get("vin"):
+                    label += f" - {row['vin']}"
+            else:
+                address = row.get("address") or row.get("property") or {}
+                description = ", ".join(str(address.get(key) or "").strip()
+                                        for key in ("address1", "city") if address.get(key))
+                if not description:
+                    description = ", ".join(str(address.get(key) or "").strip()
+                                            for key in ("risk_address", "risk_city") if address.get(key))
+                label = f"Location {index + 1}" + (f" - {description}" if description else "")
+            assets[collection].append({"key": row.get(identity), "label": label})
+    validate_selection_type(selection_type, adapter.key)
+    if selection_type != "policy":
+        collection = "vehicles" if selection_type == "vehicle" else "locations"
+        matches = [index for index, asset in enumerate(assets[collection]) if asset["key"] == selection_key]
+        if selection_key is None or len(matches) != 1:
+            raise PolicyRewriteQuoteError(f"Choose a {selection_type} from the selected saved document source.", 422)
+        data[f"selected_{selection_type}"] = deepcopy(data["contract"][collection][matches[0]])
+        definitions += selected_field_definitions(definitions, selection_type)
+    elif selection_key is not None:
+        raise PolicyRewriteQuoteError("A whole-policy document does not accept a vehicle or location selection.", 422)
     return {
         "revision_id": revision.id if revision is not None else None,
         "cancellation_id": cancellation.id if cancellation is not None else None,
-        "revision_type": revision.revision_type if revision is not None else "cancellation",
+        "revision_type": revision.revision_type if revision is not None else "quote" if saved_quote else "cancellation",
         "contract_type": adapter.key,
         "form_id": contract.get("form_id") if adapter.key == "form" else None,
         "form_version": contract.get("form_version") if adapter.key == "form" else None,
         "data": data,
         "fields": _document_fields(data, definitions),
+        "assets": assets,
     }

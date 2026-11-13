@@ -148,11 +148,6 @@ const revenueFields = [
   { key: "usa_revenue", label: "Revenue Derived from USA" },
   { key: "foreign_revenue", label: "Revenue Derived from Foreign Countries (other than USA)" },
 ] as const;
-const yesNo = [
-  { value: "yes", label: "Yes" },
-  { value: "no", label: "No" },
-] as const;
-
 function update<K extends keyof RewriteCommercialOperations>(
   key: K,
   value: RewriteCommercialOperations[K],
@@ -163,13 +158,17 @@ function update<K extends keyof RewriteCommercialOperations>(
     operations: { ...operations.value, [key]: value },
   });
 }
+function operationAnswer(
+  key: "subcontractors_hired" | "subcontractor_insurance_required" | "hazards_by_others",
+): boolean | null {
+  const choices = operations.value[key];
+  return choices.length === 1 ? choices[0] === "yes" : null;
+}
 function updateChoice(
   key: "subcontractors_hired" | "subcontractor_insurance_required" | "hazards_by_others",
-  value: "yes" | "no",
-  checked: boolean,
+  value: boolean | null,
 ) {
-  const choices = operations.value[key].filter((choice) => choice !== value);
-  update(key, checked ? [...choices, value] : choices);
+  update(key, value === null ? [] : [value ? "yes" : "no"]);
 }
 function updateRevenue(
   rowId: string,
@@ -271,18 +270,19 @@ function removeRevenue(rowId: string) {
         <div class="field-row subcontract-question">
           <span class="text-sm font-semibold text-surface-700">{{ question.label }}</span>
           <div role="group" :aria-label="question.label" class="choice-list">
-            <label
-              v-for="choice in yesNo"
-              :key="choice.value"
-              class="choice-label text-sm text-surface-700"
+            <RewriteCommercialYesNo
+              :model-value="operationAnswer(question.key)"
+              :label="question.label"
+              :readonly="readonly"
+              @update:model-value="updateChoice(question.key, $event)"
+            />
+            <p
+              v-if="operations[question.key].length > 1"
+              role="alert"
+              class="m-0 text-sm text-red-600"
             >
-              <Checkbox
-                :model-value="operations[question.key].includes(choice.value)"
-                binary
-                :disabled="readonly"
-                @update:model-value="updateChoice(question.key, choice.value, $event)"
-              />{{ choice.label }}
-            </label>
+              Conflicting saved answers: Yes and No. Choose one answer before saving.
+            </p>
           </div>
         </div>
         <div class="field-row">
@@ -353,18 +353,19 @@ function removeRevenue(rowId: string) {
           aria-label="Are any of the above listed high hazard operations performed by others on behalf of the insured?"
           class="choice-list choice-list--vertical"
         >
-          <label
-            v-for="choice in yesNo"
-            :key="choice.value"
-            class="choice-label text-sm text-surface-700"
+          <RewriteCommercialYesNo
+            :model-value="operationAnswer('hazards_by_others')"
+            label="Are high hazard operations performed by others?"
+            :readonly="readonly"
+            @update:model-value="updateChoice('hazards_by_others', $event)"
+          />
+          <p
+            v-if="operations.hazards_by_others.length > 1"
+            role="alert"
+            class="m-0 text-sm text-red-600"
           >
-            <Checkbox
-              :model-value="operations.hazards_by_others.includes(choice.value)"
-              binary
-              :disabled="readonly"
-              @update:model-value="updateChoice('hazards_by_others', choice.value, $event)"
-            />{{ choice.label }}
-          </label>
+            Conflicting saved answers: Yes and No. Choose one answer before saving.
+          </p>
         </div>
       </div>
       <div class="field-row">

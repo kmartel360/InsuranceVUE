@@ -21,6 +21,37 @@ dual-write between the two policy stores.
 
 ## Ownership
 
+Typed PDF rules, strict option conversion, source-bound row-overflow confirmation
+and PDF metadata/import controls belong to Rewrite Document Templates only.
+Existing string mappings remain valid in the same JSON column. The shared
+`TemplateService.fill_pdf_form` gains only an optional `flatten=False` validation
+mode; its default legacy behavior remains flattened and its existing option
+conversion is unchanged. The standalone PDF normalizer writes separate copies.
+New rewrite snapshots freeze broker/account document contacts; old immutable
+snapshots are not backfilled from live records. Commercial consent gating is
+document-only, and single-answer controls retain existing JSON shapes while
+rejecting conflicting new answers. No legacy policy, commission, ledger,
+builder-definition or shared account schema changes are made.
+
+Commercial loss payees extend only the coded rewrite contract JSON and the shared
+rewrite customer-information component. No legacy policy, builder definition,
+shared contact, commission or ledger changes are required. The contractor PDF
+mapping uses its existing fields; no PDF or database schema changes are made.
+
+Rewrite document Print for settings resolve one stable-key vehicle/location from
+the chosen saved source, not a hard-coded asset index. Generation also accepts
+saved unissued quotes without issuing, reviewing, saving edits or writing policy
+transactions. The additive `rewrite_document_selection_001` migration defaults
+existing templates to whole-policy context and preserves their indexed mappings.
+Only the existing pure client-side fuzzy scorer is shared with the legacy
+template UI; no legacy resolver, field catalogue or live-data lookup is used.
+The dedicated paginated liability-slip system is a subsequent task.
+
+Rewrite Auto document helpers derive combined insured names, vehicle descriptions,
+and named coverage amounts/statuses from the chosen saved quote or immutable
+issue/change/cancellation snapshot. No legacy resolver, policy storage, coverage selection, lifecycle
+transition or migration changes are required.
+
 Rewrite document templates now distinguish pinned builder Forms from prebuilt
 Commercial, Auto and Home, with shared common-field templates and explicitly
 labelled legacy coverage-template sources. The additive

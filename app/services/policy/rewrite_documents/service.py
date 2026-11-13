@@ -1,6 +1,8 @@
 """Template management, one-off input validation and rendering for rewrite documents."""
 
 import logging
+import hashlib
+import json
 import re
 import shutil
 import unicodedata
@@ -13,14 +15,17 @@ from docxtpl import DocxTemplate
 from jinja2 import StrictUndefined
 from jinja2.sandbox import SandboxedEnvironment
 from marshmallow import RAISE, Schema, ValidationError, fields, validate
+from pypdf.errors import PdfReadError
 from werkzeug.utils import secure_filename
 
 import models
 from app.extensions import db
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.services.policy.rewrite_documents.context import (
-    build_document_context, build_field_catalogue, coverage_form_version, document_adapter,
+    build_document_context, build_field_catalogue, coverage_form_version, document_adapter, validate_selection_type,
 )
+from app.services.policy.rewrite_documents.mapping import mapping_paths, mapping_source, pdf_values, transform_value, value_key
+from app.utils.documents.pdf_forms import inspect_pdf
 from app.utils.core.audit import create_audit_log, get_operator
 from app.utils.document_service import DocumentService
 from app.utils.pdf_conversion import convert_docx_to_pdf
@@ -33,7 +38,7 @@ _ENTITY_FIELDS = ("name", "address1", "address2", "city", "province", "postal_co
 _MAPPING_PATH = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\[\d+\])?(?:\.[A-Za-z][A-Za-z0-9_]*(?:\[\d+\])?)*")
 _CONTEXT_ROOTS = {
     "policy", "insureds", "addresses", "company", "line", "commission_basis",
-    "contract", "change", "cancellation", "input",
+    "contract", "change", "cancellation", "input", "selected_vehicle", "selected_location",
 }
 # Keeps "<base>_<uuid12>.pdf" well inside the 255-character limit of the filename columns and filesystems.
 _MAX_FILENAME_BASE = 120
@@ -116,6 +121,7 @@ def _serialize_template(template):
         "description": template.description,
         "purpose": template.purpose,
         "contract_type": template.contract_type,
+        "selection_type": template.selection_type,
         "form_id": template.form_id,
         "form_version": template.form_version,
         "form_name": template.form_source.name if template.form_source else None,
@@ -137,6 +143,7 @@ def _serialize_template(template):
 
 
 def _validate_template_scope(data, *, replacement=None):
+    validate_selection_type(data.get("selection_type", "policy"), data.get("contract_type"))
     category = db.session.get(models.DocumentCategory, data["document_category_id"])
     if not category or not category.is_active or category.category_type != "client_document":
         raise PolicyRewriteQuoteError("Select an active client-document category.", 422)
@@ -164,6 +171,7 @@ def _validate_template_scope(data, *, replacement=None):
             or data.get("line_of_business_id") != replacement.line_of_business_id
             or form_id != replacement.form_id
             or form_version != replacement.form_version
+            or data.get("selection_type", "policy") != replacement.selection_type
         ):
             raise PolicyRewriteQuoteError(
                 "A branded replacement must keep the built-in template's purpose and line.",
@@ -186,15 +194,24 @@ def _input_paths(definitions):
 def _validate_mappings(mappings, file_type, purpose, input_fields=None):
     """Check mappings are well formed; pass ``input_fields`` to also require declared inputs."""
     input_paths = None if input_fields is None else _input_paths(input_fields)
-    for target, path in mappings.items():
-        root = path.split(".", 1)[0].split("[", 1)[0]
-        if not _MAPPING_PATH.fullmatch(path) or root not in _CONTEXT_ROOTS:
-            raise PolicyRewriteQuoteError("Document mappings must use a supported context field path.", 422)
-        letter = _LETTER_NAMESPACES.get(root)
-        if letter is not None and purpose != letter[0]:
-            raise PolicyRewriteQuoteError(letter[1], 422)
-        if root == "input" and input_paths is not None and _normalize_indexed_path(path) not in input_paths:
-            raise PolicyRewriteQuoteError("Document mappings can only use declared one-off input fields.", 422)
+    for target, mapping in mappings.items():
+        if not isinstance(mapping, (str, dict)) or isinstance(mapping, dict) and file_type != "pdf_form":
+            raise PolicyRewriteQuoteError("Structured mapping rules are only supported for PDF templates.", 422)
+        if isinstance(mapping, dict):
+            from app.services.policy.rewrite_documents.mapping import MappingRuleSchema
+            try:
+                MappingRuleSchema().load(mapping)
+            except ValidationError as error:
+                raise PolicyRewriteQuoteError(f"Invalid PDF mapping rule for {target}: {error.messages}", 422) from error
+        for path in mapping_paths(mapping):
+            root = path.split(".", 1)[0].split("[", 1)[0]
+            if not _MAPPING_PATH.fullmatch(path) or root not in _CONTEXT_ROOTS:
+                raise PolicyRewriteQuoteError("Document mappings must use a supported context field path.", 422)
+            letter = _LETTER_NAMESPACES.get(root)
+            if letter is not None and purpose != letter[0]:
+                raise PolicyRewriteQuoteError(letter[1], 422)
+            if root == "input" and input_paths is not None and _normalize_indexed_path(path) not in input_paths:
+                raise PolicyRewriteQuoteError("Document mappings can only use declared one-off input fields.", 422)
         if file_type == "docx" and (
             not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", target) or target in _CONTEXT_ROOTS
         ):
@@ -206,10 +223,23 @@ def _validate_mapping_sources(data, mappings, inputs):
         return
     catalogue = build_field_catalogue(**{
         key: data.get(key) for key in ("contract_type", "line_of_business_id", "form_id", "form_version")
-    })
+    }, selection_type=data.get("selection_type", "policy"))
     allowed = {field["path"] for field in catalogue["fields"]} | _input_paths(inputs)
-    if any(_normalize_indexed_path(path) not in allowed for path in mappings.values()):
+    if any(_normalize_indexed_path(path) not in allowed for mapping in mappings.values() for path in mapping_paths(mapping)):
         raise PolicyRewriteQuoteError("A field mapping is unavailable for the selected document source.", 422)
+    types = {field["path"]: field["type"] for field in catalogue["fields"]}
+    types.update({f"input.{field['key']}": "boolean" for field in inputs if field["type"] == "checkbox"})
+    for target, mapping in mappings.items():
+        if not isinstance(mapping, dict):
+            continue
+        if "when" in mapping:
+            kind = types.get(_normalize_indexed_path(mapping["when"]))
+            if kind == "array" or "when_value" not in mapping and kind != "boolean":
+                raise PolicyRewriteQuoteError(f"PDF field {target}: choose a boolean condition or configure its required saved value.", 422)
+        if ("contains" in mapping or mapping.get("format") == "join") and types.get(
+            _normalize_indexed_path(mapping["source"]),
+        ) != "array":
+            raise PolicyRewriteQuoteError(f"PDF field {target}: membership/join rules require a list source.", 422)
 
 
 def _validate_file(file):
@@ -248,12 +278,11 @@ def _validate_file(file):
 
 
 def _validate_pdf_targets(file_path, mappings):
-    from app.utils.documents.template_service import TemplateService
-
-    available = TemplateService.extract_pdf_fields(str(file_path))
+    metadata = pdf_field_metadata(file_path)
+    available = list(metadata)
     if not available:
         raise PolicyRewriteQuoteError(
-            "The PDF has no readable AcroForm fields. Ensure pdftk is installed and the PDF is fillable.",
+            "The PDF has no readable AcroForm fields. Upload a fillable PDF.",
             422,
         )
     unknown = sorted(set(mappings) - set(available))
@@ -262,7 +291,21 @@ def _validate_pdf_targets(file_path, mappings):
             "PDF field mappings reference fields that are not in the uploaded form.",
             422,
         )
+    for target, mapping in mappings.items():
+        field = metadata[target]
+        if field["type"] == "Signature":
+            raise PolicyRewriteQuoteError(f"PDF field {target} is a signature field, not a fillable text field.", 422)
+        if isinstance(mapping, dict) and field["type"] in {"Button", "Choice"}:
+            if any(option not in field["options"] for option in mapping.get("option_map", {}).values()):
+                raise PolicyRewriteQuoteError(f"PDF field {target}: an output option is not in the uploaded PDF.", 422)
     return available
+
+
+def pdf_field_metadata(path):
+    try:
+        return inspect_pdf(path)
+    except (PdfReadError, ValueError) as error:
+        raise PolicyRewriteQuoteError(f"The PDF form could not be inspected: {error}", 422) from error
 
 
 def template_fields(template):
@@ -315,6 +358,7 @@ def create_template(data, file, uploaded_by):
             description=data.get("description"),
             purpose=data["purpose"],
             contract_type=data.get("contract_type"),
+            selection_type=data.get("selection_type", "policy"),
             form_id=data.get("form_id"),
             form_version=data.get("form_version"),
             line_of_business_id=data.get("line_of_business_id"),
@@ -348,6 +392,7 @@ def update_template(template, data):
         "line_of_business_id": data.get("line_of_business_id", template.line_of_business_id),
         "form_id": data.get("form_id", template.form_id),
         "form_version": data.get("form_version", template.form_version),
+        "selection_type": data.get("selection_type", template.selection_type),
     }
     replacement = (
         db.session.get(models.PolicyRewriteDocumentTemplate, template.replaces_template_id)
@@ -360,7 +405,7 @@ def update_template(template, data):
         data.get("field_mappings", template.field_mappings) or {}, template.file_type, merged["purpose"],
         (data.get("input_fields", template.input_fields) or []) if inputs_changed else None,
     )
-    if inputs_changed or any(key in data for key in ("contract_type", "line_of_business_id", "form_id", "form_version")):
+    if inputs_changed or any(key in data for key in ("contract_type", "line_of_business_id", "form_id", "form_version", "selection_type")):
         _validate_mapping_sources(
             merged, data.get("field_mappings", template.field_mappings) or {},
             data.get("input_fields", template.input_fields) or [],
@@ -529,13 +574,15 @@ def _normalize_indexed_path(path):
     return re.sub(r"\[\d+\]", "[]", path)
 
 
-def _resolve_path(data, path):
+def _resolve_path(data, path, *, blank_if_missing=False):
     if not _MAPPING_PATH.fullmatch(path):
         raise PolicyRewriteQuoteError("The template has an invalid field path.", 409)
     current = data
     for part in re.findall(r"[^.\[\]]+|\[\d+\]", path):
         if part.startswith("["):
             index = int(part[1:-1])
+            if isinstance(current, list) and index >= len(current) and blank_if_missing:
+                return None
             if not isinstance(current, list) or index >= len(current):
                 raise PolicyRewriteQuoteError("A document mapping references a missing list item.", 422)
             current = current[index]
@@ -550,11 +597,29 @@ def _pdf_context(template, context):
     mappings = template.field_mappings or {}
     valid_paths = _valid_paths(context, template)
     result = {}
-    for target, path in mappings.items():
-        if not isinstance(path, str) or _normalize_indexed_path(path) not in valid_paths:
+    for target, mapping in mappings.items():
+        path = mapping_source(mapping)
+        if any(_normalize_indexed_path(part) not in valid_paths for part in mapping_paths(mapping)):
             raise PolicyRewriteQuoteError("The template has an invalid field mapping.", 409)
-        result[target] = _resolve_path(context["data"], path)
-        if isinstance(result[target], (dict, list)):
+        rule = mapping if isinstance(mapping, dict) else {}
+        if "when" in rule:
+            condition = _resolve_path(context["data"], rule["when"], blank_if_missing=rule.get("blank_if_missing", False))
+            if "when_value" in rule:
+                if isinstance(condition, (list, dict)):
+                    raise PolicyRewriteQuoteError(f"PDF field {target}: a condition must use an individual saved value.", 422)
+                enabled = condition is not None and value_key(condition) == rule["when_value"]
+            else:
+                if condition is not None and not isinstance(condition, bool):
+                    raise PolicyRewriteQuoteError(f"PDF field {target}: the display condition must be a boolean field.", 422)
+                enabled = condition is True
+            if not enabled:
+                result[target] = None
+                continue
+        value = _resolve_path(context["data"], path, blank_if_missing=rule.get("blank_if_missing", False))
+        result[target] = transform_value(value, rule, target)
+        if isinstance(result[target], dict) or (
+            isinstance(result[target], list) and template.file_type != "pdf_form"
+        ):
             raise PolicyRewriteQuoteError("PDF fields must map to individual values, not lists or objects.", 422)
     return result
 
@@ -573,7 +638,10 @@ def _render_pdf(template, context, output_path):
 
         if not template.field_mappings:
             raise PolicyRewriteQuoteError("Map at least one PDF field before generating this document.", 422)
-        TemplateService.fill_pdf_form(str(_template_path(template)), _pdf_context(template, context), str(output_path))
+        metadata = pdf_field_metadata(_template_path(template))
+        _validate_pdf_targets(_template_path(template), template.field_mappings)
+        values = pdf_values(_pdf_context(template, context), metadata)
+        TemplateService.fill_pdf_form(str(_template_path(template)), values, str(output_path))
         if not output_path.is_file():
             raise RuntimeError("The PDF form renderer did not produce an output file.")
         return
@@ -611,6 +679,16 @@ def _check_template_for_policy(template, context, quote, *, cancellation):
         template.form_id != context["form_id"] or template.form_version != context["form_version"]
     ):
         raise PolicyRewriteQuoteError("This template requires a different published form version.", 422)
+    if context["revision_type"] == "quote":
+        roots = {path.split(".", 1)[0] for mapping in (template.field_mappings or {}).values() for path in mapping_paths(mapping)}
+        if template.file_type == "docx":
+            roots.update(template_fields(template))
+        missing = roots.intersection({"change", "cancellation"}) - context["data"].keys()
+        if missing:
+            raise PolicyRewriteQuoteError(
+                "This template uses event fields. Select the corresponding saved change or cancellation source.", 422,
+            )
+        return
     if template.purpose == "cancellation_letter" and not cancellation:
         raise PolicyRewriteQuoteError("A cancellation letter requires a cancellation snapshot.", 422)
     if cancellation and template.purpose != "cancellation_letter":
@@ -619,24 +697,57 @@ def _check_template_for_policy(template, context, quote, *, cancellation):
         raise PolicyRewriteQuoteError("A change letter requires an issued policy-change revision.", 422)
 
 
-def generate_document(quote, template_id, *, revision=None, cancellation=None, inputs=None, automatic=False):
-    if quote.status != "issued":
-        raise PolicyRewriteQuoteError("Documents can only be generated for an issued policy.", 409)
+class DocumentRowOverflow(PolicyRewriteQuoteError):
+    def __init__(self, rows, token):
+        super().__init__("The PDF has fewer repeating-row slots than the saved application. Confirm before continuing.", 409)
+        self.details = {"rows": rows, "confirmation_token": token}
+
+
+def check_row_overflow(template, context, quote, confirmation, selection_key=None):
+    capacities = {}
+    for mapping in (template.field_mappings or {}).values():
+        path = mapping_source(mapping)
+        for match in re.finditer(r"\[(\d+)\]", path):
+            prefix = path[:match.start()]
+            capacities[prefix] = max(capacities.get(prefix, 0), int(match[1]) + 1)
+    rows = []
+    for path, capacity in sorted(capacities.items()):
+        items = _resolve_path(context["data"], path, blank_if_missing=True)
+        if isinstance(items, list) and len(items) > capacity:
+            rows.append({"source": path, "saved_rows": len(items), "pdf_slots": capacity})
+    if not rows:
+        return
+    token = hashlib.sha256(json.dumps({
+        "template_id": template.id, "mappings": template.field_mappings, "rows": rows,
+        "quote_id": quote.id, "quote_version": quote.version,
+        "revision_id": context["revision_id"], "cancellation_id": context["cancellation_id"],
+        "selection_key": selection_key,
+    }, sort_keys=True).encode()).hexdigest()
+    if confirmation != token:
+        raise DocumentRowOverflow(rows, token)
+
+
+def generate_document(quote, template_id, *, revision=None, cancellation=None, inputs=None, automatic=False,
+                      saved_quote=False, selection_key=None, overflow_confirmation=None):
     if cancellation is not None and cancellation.restored_at is not None:
         raise PolicyRewriteQuoteError(
             "This cancellation has been reversed, so a cancellation letter can no longer be generated.", 409,
         )
     template = effective_template(template_id)
     _validate_mappings(template.field_mappings or {}, template.file_type, template.purpose)
-    context = build_document_context(quote, revision, cancellation=cancellation)
+    context = build_document_context(
+        quote, revision, cancellation=cancellation, saved_quote=saved_quote,
+        selection_type=template.selection_type, selection_key=selection_key,
+    )
     _check_template_for_policy(template, context, quote, cancellation=cancellation is not None)
     runtime_inputs = _validate_inputs(template, {} if inputs is None else inputs)
     context["data"]["input"] = runtime_inputs
     valid_paths = _valid_paths(context, template)
     if template.file_type == "pdf_form":
-        for path in (template.field_mappings or {}).values():
-            if _normalize_indexed_path(path) not in valid_paths:
+        for mapping in (template.field_mappings or {}).values():
+            if any(_normalize_indexed_path(path) not in valid_paths for path in mapping_paths(mapping)):
                 raise PolicyRewriteQuoteError("The template has an invalid field mapping.", 409)
+        check_row_overflow(template, context, quote, overflow_confirmation, selection_key)
 
     account = db.session.get(models.Account, quote.client_customer_code)
     if account is None:
@@ -688,12 +799,16 @@ def generate_document(quote, template_id, *, revision=None, cancellation=None, i
                 "revision_id": revision.id if revision is not None else None,
                 "cancellation_id": cancellation.id if cancellation is not None else None,
                 "template_id": template.id,
+                **({"saved_quote": True, "quote_version": quote.version} if saved_quote else {}),
+                **({"selection_type": template.selection_type, "selection_key": selection_key}
+                   if selection_key is not None else {}),
                 "contact_ids": {
                     field["key"]: inputs[field["key"]]
                     for field in template.input_fields or []
                     if field["type"] == "entity" and inputs and inputs.get(field["key"]) is not None
                 },
                 **({"automatic": True} if automatic else {}),
+                **({"row_overflow_confirmed": True} if overflow_confirmation is not None else {}),
             },
         )
         db.session.commit()

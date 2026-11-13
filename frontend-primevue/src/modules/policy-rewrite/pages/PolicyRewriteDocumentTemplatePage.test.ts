@@ -469,6 +469,20 @@ describe("settings", () => {
 });
 
 describe("the field catalogue", () => {
+  it("saves Print for separately from source and resets incompatible choices", async () => {
+    await open();
+    selectById("rewrite-template-print-for").vm.$emit("update:modelValue", "vehicle");
+    await flushPromises();
+    expect(mocks.getFieldCatalogue).toHaveBeenLastCalledWith({
+      contract_type: "auto",
+      selection_type: "vehicle",
+    });
+    await save();
+    expect(mocks.updateTemplate).toHaveBeenCalledWith(7, { selection_type: "vehicle" });
+    await chooseScope("type:home");
+    expect(selectById("rewrite-template-print-for").props("modelValue")).toBe("policy");
+  });
+
   it("loads the pinned form catalogue and clears its pin when switching to prebuilt Commercial", async () => {
     mocks.getTemplate.mockResolvedValue(
       template({
