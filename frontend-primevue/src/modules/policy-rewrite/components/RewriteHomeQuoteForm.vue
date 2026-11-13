@@ -67,6 +67,7 @@ const props = defineProps<{
   members: AccountMember[];
   quote?: PolicyRewriteQuote<RewriteHomeContract> | null;
   account: Account;
+  assetCorrection?: boolean;
   changeDraft?: {
     save: (payload: PolicyRewriteQuoteInput<RewriteHomeContract>) => Promise<void>;
     issue?: (payload: PolicyRewriteQuoteInput<RewriteHomeContract>) => Promise<void>;
@@ -215,7 +216,9 @@ function locationFromContract(location: RewriteHomeLocation): HomeLocationDraft 
 function initialForm(quote?: PolicyRewriteQuote<RewriteHomeContract> | null): HomeQuoteDraft {
   const start = quote ? isoToDate(quote.start_date) : todayLocal();
   const contract = quote ? normalizeRewriteHomeContract(quote.contract_data) : null;
-  const locations = contract?.locations.map(locationFromContract) ?? [emptyLocation()];
+  const locations = contract?.locations.length
+    ? contract.locations.map(locationFromContract)
+    : [emptyLocation()];
   return {
     locations,
     activeLocationId: locations[0]!.location_id,
@@ -1039,7 +1042,15 @@ async function save(action: "draft" | "issue" = "draft") {
           @click="emit('cancel')"
         />
         <Button
-          :label="changeDraft ? 'Save change draft' : quote ? 'Save changes' : 'Save as Quote'"
+          :label="
+            assetCorrection
+              ? 'Save assets'
+              : changeDraft
+                ? 'Save change draft'
+                : quote
+                  ? 'Save changes'
+                  : 'Save as Quote'
+          "
           icon="pi pi-check"
           size="small"
           :loading="saving && saveAction === 'draft'"
@@ -1316,7 +1327,7 @@ async function save(action: "draft" | "issue" = "draft") {
                     option-value="value"
                     placeholder="Choose a policy type"
                     class="w-full"
-                    :disabled="!!changeDraft"
+                    :disabled="!!changeDraft && !assetCorrection"
                   />
                 </div>
               </div>

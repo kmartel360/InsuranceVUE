@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onActivated, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Message from "primevue/message";
@@ -37,6 +37,11 @@ async function load() {
   loading.value = true;
   error.value = "";
   conflict.value = false;
+  quote.value = null;
+  bundle.value = null;
+  contract.value = null;
+  commercialContract.value = null;
+  namedInsuredNames.value = [];
   try {
     if (!auth.isAdmin)
       throw new Error("Administrator access is required to correct policy assets.");
@@ -58,6 +63,8 @@ async function load() {
         props.customerCode,
         id,
       );
+      if (current.version !== loadedQuote.version)
+        throw new Error("The policy changed while loading. Reload before correcting assets.");
       if (!isCommercialContract(current.latest_contract.contract_data))
         throw new Error("The current commercial contract is unavailable.");
       commercialContract.value = current.latest_contract.contract_data;
@@ -114,6 +121,11 @@ function cancel() {
   });
 }
 onMounted(() => void load());
+let firstActivation = true;
+onActivated(() => {
+  if (firstActivation) firstActivation = false;
+  else void load();
+});
 </script>
 
 <template>

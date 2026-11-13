@@ -586,8 +586,15 @@ def correct_policy_rewrite_assets(customer_code, quote_id):
         adapter.validate_contract(account, quote.named_insureds, corrected, False)
         corrected = adapter.snapshot_contract(account, corrected)
         corrected = rewrite_lines.freeze_locked_values(account, line, corrected)
+        assets_were_unrecorded = quote.assets_unrecorded
         current_snapshot["contract_data"] = _json_safe(corrected)
         quote.contract_data = _json_safe(corrected)
+        if (
+            adapter.key == "home" and corrected.get("locations")
+            or adapter.key == "auto" and (corrected.get("vehicles") or corrected.get("drivers"))
+            or adapter.key == "commercial"
+        ):
+            quote.assets_unrecorded = False
         db.session.flush()
 
         tip = changes.active_tip(quote)
@@ -615,7 +622,10 @@ def correct_policy_rewrite_assets(customer_code, quote_id):
             changes={
                 "previous_version": data["version"],
                 "revision_type": revision_type,
-                "changed_fields": ["contract_data"],
+                "changed_fields": [
+                    "contract_data",
+                    *(["assets_unrecorded"] if assets_were_unrecorded != quote.assets_unrecorded else []),
+                ],
                 "change_id": change_id,
             },
             note="Issued rewrite policy assets corrected without creating a policy transaction.",

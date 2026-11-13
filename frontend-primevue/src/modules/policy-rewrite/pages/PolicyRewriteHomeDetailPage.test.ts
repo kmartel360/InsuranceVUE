@@ -27,6 +27,7 @@ vi.mock("@/services/policyRewriteApi", () => ({
 vi.mock("@/stores/tabs", () => ({
   useTabStore: () => ({ setTitle: mocks.setTitle }),
 }));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isAdmin: true }) }));
 vi.mock("vue-router", () => ({
   useRouter: () => ({
     push: mocks.push,
@@ -294,4 +295,55 @@ it("shows no tabs, and no Documents, when the issued snapshot is missing", async
 
   expect(wrapper!.text()).toContain("The issued Home snapshot is missing");
   expect(tabs()).toHaveLength(0);
+});
+
+it("opens an imported Home contract without inventing property or coverage details", async () => {
+  const importedContract = { locations: [] };
+  mocks.quote.mockResolvedValue({
+    ...quote,
+    contract_data: importedContract,
+    assets_unrecorded: true,
+  });
+  mocks.revisions.mockResolvedValue({
+    ...issuedRevisions(),
+    revisions: [
+      {
+        ...issuedRevisions().revisions[0],
+        contract_snapshot: { ...issuedSnapshot, contract_data: importedContract },
+      },
+    ],
+  });
+  wrapper = mount(PolicyRewriteHomeDetailPage, {
+    props: { customerCode: "100001", quoteId: "9" },
+    global: { plugins: [PrimeVue], stubs: { RewritePolicyDocumentsPanel: true } },
+  });
+  await flushPromises();
+  expect(wrapper.text()).toContain("Property & Coverages (0)");
+  expect(wrapper.text()).toContain("Property and coverage details have not been recorded");
+  expect(wrapper.text()).not.toContain("Issued snapshot address");
+});
+
+it("shows the latest audited asset correction rather than the original issued assets", async () => {
+  const revisions = issuedRevisions();
+  revisions.revisions.unshift({
+    ...revisions.revisions[0]!,
+    id: 20,
+    quote_version: 4,
+    revision_type: "asset_baseline",
+    contract_snapshot: {
+      ...issuedSnapshot,
+      contract_data: {
+        schema_version: 2,
+        locations: [
+          {
+            ...issuedSnapshot.contract_data.locations[0]!,
+            property: { ...property, risk_address: "Corrected home address" },
+          },
+        ],
+      },
+    },
+  });
+  await openHome({}, revisions);
+  expect(wrapper!.text()).toContain("Corrected home address");
+  expect(wrapper!.text()).not.toContain("Issued snapshot address");
 });

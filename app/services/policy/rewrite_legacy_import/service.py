@@ -314,7 +314,9 @@ def _empty_contract(line):
     if adapter.key == "auto":
         return {"vehicles": [], "drivers": []}
     if adapter.key == "home":
-        return {"locations": []}
+        return {"schema_version": 2, "locations": []}
+    if adapter.key == "commercial":
+        return adapter.bind_line(line, adapter.load_contract({"commercial_schema_version": 1}))
     if adapter.key in {"template", "form"}:
         if adapter.bind_line is None:
             raise LegacyImportError(f"The {line.name} {adapter.key} adapter cannot bind an empty contract.")
@@ -324,6 +326,90 @@ def _empty_contract(line):
         except PolicyRewriteQuoteError as exc:
             raise LegacyImportError(f"The {line.name} contract could not be initialized: {exc}") from exc
     raise LegacyImportError(f"Unsupported adapter {adapter.key!r} for line {line.name}.")
+
+
+def convert_imported_commercial(*, line_id, operator, commit=False):
+    """Replace imported builder assets with blank coded Commercial contracts."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    def replace_contract(snapshot, contract):
+        if (
+            not isinstance(snapshot, dict)
+            or not isinstance(snapshot.get("contract_data"), dict)
+            or snapshot.get("line_of_business_id") != line_id
+        ):
+            raise LegacyImportError("An imported snapshot is invalid or belongs to another line.")
+        return {**deepcopy(snapshot), "contract_data": deepcopy(contract)}
+
+    report = {
+        "mode": "commit" if commit else "dry_run",
+        "line_id": line_id,
+        "converted": 0,
+        "already_coded": 0,
+        "snapshots": 0,
+    }
+    try:
+        if not operator or not operator.strip():
+            raise LegacyImportError("An operator is required for the conversion audit.")
+        line = db.session.query(models.LineOfBusiness).filter_by(id=line_id).with_for_update().one_or_none()
+        if line is None or adapter_for(line).key != "commercial":
+            raise LegacyImportError("Select a line configured for the coded Commercial contract.")
+        quotes = models.PolicyRewriteQuote.query.filter_by(
+            line_of_business_id=line_id, import_source="legacy_import",
+        ).order_by(models.PolicyRewriteQuote.id).with_for_update().all()
+        for quote in quotes:
+            source_adapter = adapter_for(line, require_active=False, contract=quote.contract_data)
+            if (
+                isinstance(quote.contract_data, dict)
+                and "commercial_schema_version" in quote.contract_data
+            ):
+                report["already_coded"] += 1
+                continue
+            if (
+                source_adapter.key not in {"form", "template"}
+                or not quote.assets_unrecorded
+                or quote.status != "issued"
+            ):
+                raise LegacyImportError(
+                    f"Quote {quote.id} is not an issued import with unrecorded builder assets."
+                )
+            previous_version = quote.version
+            adapter = adapter_for(line)
+            contract = adapter.snapshot_contract(quote.account, _empty_contract(line))
+            quote.contract_data = deepcopy(contract)
+            if quote.renewal_source_snapshot is not None:
+                quote.renewal_source_snapshot = replace_contract(quote.renewal_source_snapshot, contract)
+                report["snapshots"] += 1
+            for model in (
+                models.PolicyRewriteRevision, models.PolicyRewriteChange, models.PolicyRewriteCancellation,
+            ):
+                for row in model.query.filter_by(quote_id=quote.id).with_for_update():
+                    row.contract_snapshot = replace_contract(row.contract_snapshot, contract)
+                    report["snapshots"] += 1
+            db.session.add(models.AuditLog(
+                operator=operator.strip(),
+                operation="update",
+                entity_type="policy_rewrite_quote",
+                entity_id=str(quote.id),
+                changes=json.dumps({
+                    "previous_version": previous_version,
+                    "from_contract_type": source_adapter.key,
+                    "to_contract_type": "commercial",
+                    "changed_fields": ["contract_data", "imported_asset_snapshots"],
+                }),
+                note="Approved replacement of unrecorded imported assets with the coded Commercial form; financial records unchanged.",
+                timestamp=datetime.utcnow(),
+            ))
+            report["converted"] += 1
+        db.session.flush()
+        if commit:
+            db.session.commit()
+        else:
+            db.session.rollback()
+        return report
+    except (LegacyImportError, PolicyRewriteQuoteError, SQLAlchemyError):
+        db.session.rollback()
+        raise
 
 
 def _policy_information(term):

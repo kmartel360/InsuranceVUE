@@ -5,6 +5,23 @@ const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock("@/services/api", () => ({ api: mocks }));
 afterEach(() => vi.resetAllMocks());
 
+it.each([{ locations: [] }, { schema_version: 2, locations: [] }])(
+  "recognizes an imported Home contract with unrecorded locations: %j",
+  (contract) => {
+    expect(normalizeRewriteHomeContract(contract)).toEqual({ schema_version: 2, locations: [] });
+  },
+);
+
+it.each([
+  { locations: [], property: {} },
+  { schema_version: 9, locations: [] },
+  { locations: [{}] },
+])("does not mistake malformed Home data for an unrecorded import: %j", (contract) => {
+  expect(() => normalizeRewriteHomeContract(contract)).toThrow(
+    "The saved Home contract is invalid.",
+  );
+});
+
 it("parses a Home PDF through the rewrite-owned preview endpoint", async () => {
   const preview = { schema_version: 1, line_of_business: "home", policy_type: "condo" };
   mocks.post.mockResolvedValue({ data: { success: true, data: preview } });

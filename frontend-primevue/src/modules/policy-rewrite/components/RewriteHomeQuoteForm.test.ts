@@ -516,6 +516,32 @@ async function click(label: string) {
   await flushPromises();
 }
 
+it("starts unrecorded Home assets with an unselected type and saves through the correction callback", async () => {
+  const quote = {
+    ...homeQuote(),
+    status: "issued" as const,
+    contract_data: { schema_version: 2 as const, locations: [] },
+  };
+  const save = vi.fn().mockResolvedValue(undefined);
+  await open(quote);
+  await wrapper.setProps({ assetCorrection: true, changeDraft: { save } });
+  const selector = wrapper
+    .findAllComponents(Select)
+    .find((item) => item.props("inputId") === "home-policy-type")!;
+  expect(selector.props("modelValue")).toBeNull();
+  expect(selector.props("disabled")).toBe(false);
+  await choosePolicyType("tenant");
+  await click("Save assets");
+  expect(save).toHaveBeenCalledWith(
+    expect.objectContaining({
+      contract_data: expect.objectContaining({
+        locations: [expect.objectContaining({ policy_type: "tenant" })],
+      }),
+    }),
+  );
+  expect(mocks.update).not.toHaveBeenCalled();
+});
+
 it("renders catalogue-driven property and coverage definitions and saves an incomplete draft", async () => {
   await open();
   await choosePolicyType("homeowner");

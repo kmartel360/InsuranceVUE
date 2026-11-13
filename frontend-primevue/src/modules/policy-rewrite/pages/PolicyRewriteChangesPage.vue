@@ -47,8 +47,10 @@ import RewriteContractDetails from "../components/RewriteContractDetails.vue";
 import RewriteChangeComparison from "../components/RewriteChangeComparison.vue";
 import {
   normalizeRewriteHomeContract,
+  isUnrecordedRewriteHomeContract,
   type RewriteHomeContract,
   type RewriteHomeLegacyContract,
+  type RewriteHomeUnrecordedContract,
 } from "../services/homeReferenceApi";
 import { useTabStore } from "@/stores/tabs";
 import { formatCurrency } from "@/utils/formatters";
@@ -166,7 +168,10 @@ const editorQuote = computed<PolicyRewriteQuote<RewriteLineContract> | null>(() 
     commission_basis: snapshot.commission_basis,
   };
 });
-function isHomeContract(value: unknown): value is RewriteHomeContract | RewriteHomeLegacyContract {
+function isHomeContract(
+  value: unknown,
+): value is RewriteHomeContract | RewriteHomeLegacyContract | RewriteHomeUnrecordedContract {
+  if (isUnrecordedRewriteHomeContract(value)) return true;
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const contract = value as Record<string, unknown>;
   if (

@@ -1384,7 +1384,13 @@ export interface RewriteContractSnapshot<TContract = RewriteAutoContract> {
 export interface PolicyRewriteRevision<TContract = RewriteAutoContract> {
   id: number;
   quote_version: number;
-  revision_type: "review" | "issue" | "change_review" | "change_issue";
+  revision_type:
+    | "review"
+    | "issue"
+    | "change_review"
+    | "change_issue"
+    | "asset_baseline"
+    | "asset_edit";
   change_id?: number | null;
   change_status?: "draft" | "issued" | "reversed" | "withdrawn" | null;
   created_at: string;

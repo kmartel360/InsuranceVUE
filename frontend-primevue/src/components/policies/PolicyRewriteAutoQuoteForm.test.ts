@@ -337,6 +337,16 @@ it("uses the saved term agreement for change drafts and never calls quote mutati
   expect(mocks.create).not.toHaveBeenCalled();
   expect(wrapper.emitted("saved")).toEqual([[]]);
 });
+it("saves Auto asset corrections through the supplied callback rather than quote or change APIs", async () => {
+  const save = vi.fn().mockResolvedValue(undefined);
+  const quote = { ...existingQuote(), status: "issued" as const };
+  await open(quote, [], { effectiveDate: quote.start_date, save });
+  await wrapper.setProps({ assetCorrection: true });
+  await click("Save assets");
+  expect(save).toHaveBeenCalledOnce();
+  expect(mocks.update).not.toHaveBeenCalled();
+  expect(mocks.create).not.toHaveBeenCalled();
+});
 it("allows a Changes tab in the change editor without changing draft save behavior", async () => {
   const save = vi.fn().mockResolvedValue(undefined);
   await open(

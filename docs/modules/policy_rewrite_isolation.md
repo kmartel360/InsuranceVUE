@@ -1474,3 +1474,48 @@ editor, review/issue validation and end-to-end lifecycle coverage.
   PostgreSQL 16. The captured-baseline migration check needs PostgreSQL 18, and
   a restored-copy dry run remains outstanding; implementation alone does not
   authorize live import.
+
+### Imported Home rendering and Auto/Home asset corrections
+
+- **Change:** rewrite Home reads both the earlier unversioned empty import
+  contract and the versioned empty representation, showing an unrecorded state.
+  Future Home imports include schema version 2. Auto/Home administrators can
+  enter assets through a shared rewrite editor and their existing rewrite forms.
+- **Persistence:** only an explicit correction updates rewrite contract JSON,
+  clears the imported unrecorded flag when assets are supplied, and appends an
+  audit revision. Original issued snapshots, policy changes, financial ledgers,
+  term dates and commission basis remain unchanged. Current detail views select
+  corrections for the corresponding issued baseline.
+- **Legacy/shared impact:** no legacy models, routes, forms or records change.
+  Existing shared account/member reads, authentication, admin authorization,
+  optimistic locking and the API client are reused. No new migration or remote
+  data repair is required.
+- **Evidence:** focused frontend tests cover both real line forms, empty Home
+  rendering, corrected detail selection and admin/version/line editor guards.
+  Disposable PostgreSQL regressions cover imported Auto/Home corrections,
+  immutable history, both financial ledgers and stale-version rejection.
+
+### Approved imported Commercial coded-form replacement
+
+- **Authorization:** the user approved discarding imported Commercial assets
+  and moving the Commercial line's policies to the coded form. This is a narrow
+  test-import exception to normal asset-snapshot immutability.
+- **Change:** an explicit dry-run/commit maintenance command replaces only
+  unrecorded form/template contracts on issued legacy imports for a selected
+  coded Commercial line. It updates quote contracts and the contract section of
+  their saved revisions, changes, cancellations and renewal source snapshots.
+  Already-coded contracts, including manually entered data, are skipped.
+- **Shared/legacy impact:** no legacy records, LOB assignments, builder
+  definitions, accounts, named insureds, commissions or transaction ledgers
+  change. Non-contract snapshot fields stay byte-equivalent at the JSON-value
+  level. Each converted quote is versioned and audited.
+- **Manual entry:** the existing coded Commercial editor remains the admin
+  correction workflow. Saves clear the imported unrecorded flag without policy
+  transactions; tab reactivation reloads and mismatched loading versions block
+  editing. Other lines retain their own adapters and forms.
+- **Target verification (2026-11-13):** Remote_dev_18 converted 125 imported
+  Commercial terms and 191 saved asset sources. Protected-content fingerprints
+  matched before/after, all target contracts/sources resolved as coded, and a
+  repeat commit changed no stored rows. Future imports support the coded adapter.
+- **Tests:** 72 focused importer/Commercial/form backend tests and 10 focused
+  Commercial frontend tests passed, with type-check and targeted lint passing.

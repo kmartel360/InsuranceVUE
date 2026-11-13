@@ -1,8 +1,10 @@
 from datetime import date, datetime
+from copy import deepcopy
 from decimal import Decimal
 from types import SimpleNamespace
 
 import sqlalchemy as sa
+import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from flask import Flask
@@ -17,6 +19,7 @@ from app.services.policy.rewrite_documents.service import list_generated_documen
 from app.services.policy.rewrite_legacy_import import LegacyImportError, drift_report, run_import
 from app.services.policy.rewrite_legacy_import import cli as legacy_import_cli
 from app.services.policy.rewrite_legacy_import.cli import _report_text
+from app.services.policy.rewrite_legacy_import.service import convert_imported_commercial
 from migrations.versions import legacy_policy_rewrite_import_001 as import_migration
 from tests.factories import make_account, make_member, make_policy
 
@@ -311,6 +314,164 @@ def test_legacy_import_blocks_unpublished_form_without_saving(db, test_user):
     assert any("Assign a published" in error for error in result["chains"][0]["errors"])
     assert models.PolicyRewriteQuote.query.count() == 0
     assert account.policy_rewrite_enabled is False
+
+
+@pytest.mark.parametrize("coverage_type", ["home", "auto", "commercial"])
+def test_imported_assets_can_be_corrected_without_financial_changes(
+    app, db, test_user, admin_headers, coverage_type,
+):
+    _account, chain, term = _issued_legacy_root_renewal(db, test_user)
+    line = db.session.get(models.LineOfBusiness, term.line_of_business_id)
+    line.coverage_type = coverage_type
+    if coverage_type == "commercial":
+        line.business_segment = "commercial"
+    db.session.commit()
+    _enable_rewrite_import(db)
+    result = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
+    assert result["imported"] == 1, result["chains"]
+    quote = models.PolicyRewriteQuote.query.filter_by(legacy_policy_term_id=term.id).one()
+    if coverage_type == "home":
+        assert quote.contract_data == {"schema_version": 2, "locations": []}
+    original_revisions = {
+        row.id: deepcopy(row.contract_snapshot)
+        for row in models.PolicyRewriteRevision.query.filter_by(quote_id=quote.id)
+    }
+    financial_queries = [
+        sa.select(model.__table__).where(model.quote_id == quote.id).order_by(model.id)
+        for model in (models.PolicyRewriteTransaction, models.PolicyRewriteLifecycleTransaction)
+    ]
+    original_financials = [
+        deepcopy(db.session.execute(query).mappings().all()) for query in financial_queries
+    ]
+    changes_before = models.PolicyRewriteChange.query.count()
+    correction = (
+        {"schema_version": 2, "locations": [{
+            "location_id": "recorded-location",
+            "policy_type": "tenant",
+            "property": {"risk_address": "10 Main Street"},
+            "coverages": [],
+        }]}
+        if coverage_type == "home"
+        else {"commercial_schema_version": 1, "operations": {"description": "Manually recorded business"}}
+        if coverage_type == "commercial"
+        else {"vehicles": [{
+            "vehicle_key": "recorded-vehicle", "year": 2024, "make": "Honda", "model": "Civic",
+        }], "drivers": []}
+    )
+    version = quote.version
+    response = app.test_client().put(
+        f"/api/accounts/{quote.client_customer_code}/policy-rewrite/quotes/{quote.id}/assets",
+        headers=admin_headers,
+        json={"version": version, "contract_data": correction},
+    )
+    assert response.status_code == 200, response.json
+    assert response.json["data"]["quote"]["assets_unrecorded"] is False
+    assert models.PolicyRewriteChange.query.count() == changes_before
+    assert [
+        db.session.execute(query).mappings().all() for query in financial_queries
+    ] == original_financials
+    from app.services.policy.rewrite_change_service import active_tip, issued_snapshot
+
+    assert issued_snapshot(quote, active_tip(quote))["contract_data"] == response.json["data"]["quote"]["contract_data"]
+    for identifier, snapshot in original_revisions.items():
+        assert db.session.get(models.PolicyRewriteRevision, identifier).contract_snapshot == snapshot
+    stale = app.test_client().put(
+        f"/api/accounts/{quote.client_customer_code}/policy-rewrite/quotes/{quote.id}/assets",
+        headers=admin_headers,
+        json={"version": version, "contract_data": correction},
+    )
+    assert stale.status_code == 409
+
+
+def test_convert_imported_commercial_replaces_assets_without_changing_policy_history(
+    app, db, test_user, admin_headers,
+):
+    account, chain, term = _issued_legacy_root_renewal(db, test_user)
+    line = db.session.get(models.LineOfBusiness, term.line_of_business_id)
+    line.business_segment = "commercial"
+    line.coverage_type = "commercial"
+    form = models.CoverageBuilderRewriteForm(
+        name="Old commercial form",
+        definition={"schema_version": 1, "pages": [], "specialty_pages": []},
+        published_version=1, created_by="Test", updated_by="Test",
+    )
+    db.session.add(form)
+    db.session.flush()
+    db.session.add(models.CoverageBuilderRewriteFormVersion(
+        form_id=form.id, number=1, name=form.name,
+        definition=form.definition, published_by="Test",
+    ))
+    line.coverage_builder_rewrite_form_id = form.id
+    db.session.commit()
+    _enable_rewrite_import(db)
+    assert run_import(operator="Import Operator", commit=True, chain_id=chain.id)["imported"] == 1
+    quote = models.PolicyRewriteQuote.query.filter_by(legacy_policy_term_id=term.id).one()
+    assert quote.contract_data["form_id"] == form.id
+
+    with pytest.raises(LegacyImportError, match="configured for the coded Commercial"):
+        convert_imported_commercial(line_id=line.id, operator="Conversion Operator", commit=True)
+    line.coverage_builder_rewrite_form_id = None
+    db.session.commit()
+    snapshot_models = (
+        models.PolicyRewriteRevision, models.PolicyRewriteChange, models.PolicyRewriteCancellation,
+    )
+    before_snapshots = {
+        model: {row.id: deepcopy(row.contract_snapshot) for row in model.query.filter_by(quote_id=quote.id)}
+        for model in snapshot_models
+    }
+    queries = [
+        sa.select(model.__table__).order_by(model.id)
+        for model in (
+            models.PolicyRewriteTransaction, models.PolicyRewriteLifecycleTransaction,
+            models.PolicyTransaction, models.CommissionAllocation,
+        )
+    ]
+    before_financials = [deepcopy(db.session.execute(query).mappings().all()) for query in queries]
+    original_contract = deepcopy(quote.contract_data)
+    original_version = quote.version
+    dry_run = convert_imported_commercial(line_id=line.id, operator="Conversion Operator")
+    assert dry_run["converted"] == 1
+    assert quote.contract_data == original_contract
+    assert quote.version == original_version
+    assert models.AuditLog.query.filter_by(operator="Conversion Operator").count() == 0
+
+    quote.assets_unrecorded = False
+    db.session.commit()
+    with pytest.raises(LegacyImportError, match="unrecorded builder assets"):
+        convert_imported_commercial(line_id=line.id, operator="Conversion Operator", commit=True)
+    assert quote.contract_data == original_contract
+    quote.assets_unrecorded = True
+    db.session.commit()
+    committed = convert_imported_commercial(line_id=line.id, operator="Conversion Operator", commit=True)
+    assert committed["converted"] == 1
+    assert quote.assets_unrecorded is True
+    assert quote.contract_data["commercial_schema_version"] == 1
+    assert "form_id" not in quote.contract_data
+    for model, snapshots in before_snapshots.items():
+        for identifier, original in snapshots.items():
+            saved = db.session.get(model, identifier).contract_snapshot
+            assert saved["contract_data"] == quote.contract_data
+            assert {key: value for key, value in saved.items() if key != "contract_data"} == {
+                key: value for key, value in original.items() if key != "contract_data"
+            }
+    assert models.AuditLog.query.filter_by(operator="Conversion Operator").count() == 1
+    path = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes/{quote.id}"
+    assert app.test_client().get(path, headers=admin_headers).json["data"]["contract_type"] == "commercial"
+    corrected = deepcopy(quote.contract_data)
+    corrected["operations"]["description"] = "Manually recorded after conversion"
+    response = app.test_client().put(
+        path + "/assets", headers=admin_headers,
+        json={"version": quote.version, "contract_data": corrected},
+    )
+    assert response.status_code == 200, response.json
+    assert response.json["data"]["quote"]["assets_unrecorded"] is False
+    current = app.test_client().get(path + "/changes", headers=admin_headers).json["data"]["latest_contract"]
+    assert current["contract_data"]["operations"]["description"] == "Manually recorded after conversion"
+    assert [db.session.execute(query).mappings().all() for query in queries] == before_financials
+    repeat = convert_imported_commercial(line_id=line.id, operator="Conversion Operator", commit=True)
+    assert repeat["converted"] == 0
+    assert repeat["already_coded"] == 1
+    assert quote.contract_data["operations"]["description"] == "Manually recorded after conversion"
 
 
 def test_legacy_import_preserves_rounded_allocations_and_rebuilds_commission_basis(

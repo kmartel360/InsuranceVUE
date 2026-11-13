@@ -52,6 +52,24 @@ export interface RewriteHomeContract {
   locations: RewriteHomeLocation[];
 }
 
+export interface RewriteHomeUnrecordedContract {
+  schema_version?: 2;
+  locations: [];
+}
+
+export function isUnrecordedRewriteHomeContract(
+  value: unknown,
+): value is RewriteHomeUnrecordedContract {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const contract = value as Record<string, unknown>;
+  return (
+    (contract.schema_version === undefined || contract.schema_version === 2) &&
+    Array.isArray(contract.locations) &&
+    contract.locations.length === 0 &&
+    Object.keys(contract).every((key) => key === "locations" || key === "schema_version")
+  );
+}
+
 export interface RewriteHomeLocation {
   location_id: string;
   policy_type: RewriteHomePolicyType;
@@ -135,6 +153,7 @@ export interface RewriteHomeCoverageCatalogue {
 }
 
 export function normalizeRewriteHomeContract(value: unknown): RewriteHomeContract {
+  if (isUnrecordedRewriteHomeContract(value)) return { schema_version: 2, locations: [] };
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error("The saved Home contract is invalid.");
   }

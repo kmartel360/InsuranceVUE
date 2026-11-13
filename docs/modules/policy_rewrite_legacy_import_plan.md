@@ -85,6 +85,50 @@ Import bypasses `validate_term` length rules (historical 5- and 6-month terms ex
 and review-time asset validation, but still enforces DB constraints
 (`expiry > start`, premium ≥ 0 on openings).
 
+### Imported Home assets
+
+Home and Rental use the Home adapter, not an assigned Coverage Builder form.
+Their property and coverage details are deliberately unrecorded at import.
+New imports use `{"schema_version":2,"locations":[]}`; the UI also recognizes the
+earlier `{"locations":[]}` shape without rewriting issued history or remote data.
+Details show an unrecorded notice instead of failing to render. Administrators
+can populate property type, locations and coverages through
+[Edit assets](./policy_rewrite_edit_assets_plan.md); Auto/Fleet use the same
+audited workflow for vehicles/drivers. Corrections leave policy changes and
+both financial ledgers untouched.
+
+### Imported Commercial coded-form conversion
+
+The Commercial line on Remote_dev_18 now selects the coded Commercial form.
+Its 125 imported terms had retained the earlier pinned builder-form contract.
+On 2026-11-13, the user explicitly approved discarding those old assets rather
+than retaining a second asset representation. All 125 contracts and their 191
+saved asset sources (issue/change revisions, changes, cancellations and renewal
+source snapshots) were converted to empty coded Commercial contracts. Only
+`contract_data` inside snapshots changed; policy history, dates, named insureds,
+addresses outside the contract, commission basis and financial ledgers stayed
+unchanged. Each quote received one version increment and one conversion audit.
+The existing coded Commercial policy and all other lines stayed unchanged.
+A repeat commit converted zero records and changed no stored rows.
+
+Administrators can fill the new contract through **Edit assets**, without
+creating a policy-change transaction. Assets remain marked unrecorded until an
+administrator saves a correction. Future legacy imports also initialize coded
+Commercial contracts when the line selects that adapter.
+
+The explicit maintenance command is dry-run by default:
+
+```bash
+flask policy-rewrite convert-imported-commercial --line-id 9 --operator NAME
+flask policy-rewrite convert-imported-commercial --line-id 9 --operator NAME --commit
+```
+
+It requires the selected line to use coded Commercial, converts only its issued
+legacy imports with unrecorded form/template assets, and skips already-coded
+contracts without overwriting manual entries. A validation failure rolls back
+the whole batch. This approved test-data asset replacement is an exception to
+normal immutable snapshot handling, not a financial or general legacy migration.
+
 ### Stub prior terms (decision 4)
 
 For the 24 PCH transactions dated before their chain's first term (20 chains), create one

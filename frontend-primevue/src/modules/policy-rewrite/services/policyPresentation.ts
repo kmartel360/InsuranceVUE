@@ -4,7 +4,25 @@ import type {
   RewriteLifecycleTransaction,
   PolicyRewriteChange,
   RewriteCancellationHistory,
+  PolicyRewriteRevision,
 } from "@/services/policyRewriteApi";
+
+export function currentIssuedRevision<TContract>(revisions: PolicyRewriteRevision<TContract>[]) {
+  const issued =
+    revisions.find(
+      (row) => row.revision_type === "change_issue" && row.change_status === "issued",
+    ) ?? revisions.find((row) => row.revision_type === "issue");
+  if (!issued) return undefined;
+  return (
+    revisions
+      .filter(
+        (row) =>
+          ["asset_baseline", "asset_edit"].includes(row.revision_type) &&
+          (row.change_id ?? null) === (issued.change_id ?? null),
+      )
+      .sort((a, b) => b.quote_version - a.quote_version || b.id - a.id)[0] ?? issued
+  );
+}
 
 export const transactionLabels: Record<string, string> = {
   NBS: "New Business",

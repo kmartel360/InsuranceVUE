@@ -3,6 +3,7 @@ import { computed } from "vue";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Tag from "primevue/tag";
+import Message from "primevue/message";
 import { formatCurrency, formatDate } from "@/utils/formatters";
 import {
   normalizeRewriteHomeContract,
@@ -82,6 +83,10 @@ const selectionSeverity = (status: string) =>
 
 <template>
   <div class="space-y-5">
+    <Message v-if="!normalizedContract.locations.length" severity="info" :closable="false">
+      Property and coverage details have not been recorded for this policy. An administrator can
+      enter them using Edit assets.
+    </Message>
     <section
       v-for="(location, index) in normalizedContract.locations"
       :key="location.location_id"
@@ -109,7 +114,9 @@ const selectionSeverity = (status: string) =>
 
       <section v-if="location.mortgages?.length" aria-label="Mortgage companies">
         <h4 class="m-0 mb-2 text-sm font-semibold text-surface-900">Mortgage Companies</h4>
-        <div class="divide-y divide-surface-100 overflow-hidden rounded-lg border border-surface-200">
+        <div
+          class="divide-y divide-surface-100 overflow-hidden rounded-lg border border-surface-200"
+        >
           <div
             v-for="(mortgage, mortgageIndex) in location.mortgages"
             :key="`${mortgage.name}-${mortgageIndex}`"
@@ -121,12 +128,7 @@ const selectionSeverity = (status: string) =>
               class="m-0 mt-0.5 text-sm text-surface-700"
             >
               {{
-                [
-                  mortgage.address,
-                  mortgage.city,
-                  mortgage.province,
-                  mortgage.postal_code,
-                ]
+                [mortgage.address, mortgage.city, mortgage.province, mortgage.postal_code]
                   .filter(Boolean)
                   .join(", ")
               }}

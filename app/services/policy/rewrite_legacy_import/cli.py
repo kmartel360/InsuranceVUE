@@ -6,7 +6,7 @@ import json
 
 import click
 
-from .service import drift_report, run_import
+from .service import LegacyImportError, convert_imported_commercial, drift_report, run_import
 
 
 def _report_text(report, output_format):
@@ -36,6 +36,18 @@ def register_cli(app):
     @app.cli.group("policy-rewrite")
     def policy_rewrite_cli():
         """Manage Policy Rewrite data imports and reports."""
+
+    @policy_rewrite_cli.command("convert-imported-commercial")
+    @click.option("--line-id", type=click.IntRange(min=1), required=True)
+    @click.option("--operator", required=True, help="Operator recorded in the conversion audit.")
+    @click.option("--commit", is_flag=True, help="Commit the conversion atomically; otherwise roll back.")
+    def convert_commercial(line_id, operator, commit):
+        """Discard unrecorded imported builder assets in favor of coded Commercial."""
+        try:
+            report = convert_imported_commercial(line_id=line_id, operator=operator, commit=commit)
+        except LegacyImportError as error:
+            raise click.ClickException(str(error)) from error
+        click.echo(json.dumps(report, indent=2))
 
     @policy_rewrite_cli.command("import-legacy")
     @click.option("--operator", required=True, help="Operator recorded in the import audit log.")

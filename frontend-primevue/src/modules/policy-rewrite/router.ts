@@ -1,6 +1,13 @@
 import type { RouteRecordRaw } from "vue-router";
 
 const routes: RouteRecordRaw[] = [
+  ...(["home", "auto"] as const).map((coverageType): RouteRecordRaw => ({
+    path: `accounts/:customerCode/policy-rewrite/${coverageType}-quotes/:quoteId/assets`,
+    name: `policy-rewrite-${coverageType}-assets`,
+    component: () => import("./pages/PolicyRewritePersonalAssetsPage.vue"),
+    props: (route) => ({ ...route.params, coverageType }),
+    meta: { title: "Edit Assets", icon: "pi-pencil", requiresAdmin: true },
+  })),
   {
     path: "accounts/:customerCode/policy-rewrite/commercial-quotes/new",
     name: "policy-rewrite-commercial-quote-new",

@@ -70,6 +70,7 @@ const props = defineProps<{
   members: AccountMember[];
   quote?: PolicyRewriteQuote | null;
   account?: Account;
+  assetCorrection?: boolean;
   changeDraft?: {
     effectiveDate: string;
     save: (payload: PolicyRewriteQuoteInput) => Promise<void>;
@@ -1424,7 +1425,15 @@ watch(
           @click="emit('cancel')"
         />
         <Button
-          :label="changeDraft ? 'Save change draft' : quote ? 'Save changes' : 'Save as Quote'"
+          :label="
+            assetCorrection
+              ? 'Save assets'
+              : changeDraft
+                ? 'Save change draft'
+                : quote
+                  ? 'Save changes'
+                  : 'Save as Quote'
+          "
           icon="pi pi-check"
           :severity="changeDraft?.issue ? 'secondary' : undefined"
           :outlined="!!changeDraft?.issue"

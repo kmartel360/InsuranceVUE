@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isAdmin: true }) }));
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Button from "primevue/button";
@@ -227,6 +228,31 @@ async function showFinancials() {
 }
 
 describe("Rewrite saved contract detail", () => {
+  it("shows audited Auto corrections and opens the rewrite asset editor", async () => {
+    const data = fixture();
+    const corrected = structuredClone(snapshot);
+    corrected.contract_data.vehicles[0]!.make = "Mazda";
+    data.revisions.unshift({
+      ...data.revisions[0]!,
+      id: 13,
+      quote_version: 6,
+      revision_type: "asset_baseline",
+      contract_snapshot: corrected,
+    });
+    mocks.get.mockResolvedValue(data);
+    await open();
+    expect(wrapper.text()).toContain("Mazda");
+    const edit = wrapper
+      .findAllComponents(Button)
+      .find((button) => button.props("label") === "Edit assets")!;
+    edit.vm.$emit("click");
+    await flushPromises();
+    expect(mocks.push).toHaveBeenCalledWith({
+      name: "policy-rewrite-auto-assets",
+      params: { customerCode: "123456", quoteId: "9" },
+    });
+  });
+
   it("shows drafts above transactions only on Policy Information and opens the selected draft", async () => {
     mocks.get.mockResolvedValue({ ...fixture(), version: 8 });
     mocks.cancellations.mockResolvedValue({ version: 8, transactions: [], cancellations: [] });

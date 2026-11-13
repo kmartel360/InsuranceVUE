@@ -22,6 +22,7 @@ import {
   type RewriteCancellationHistory,
 } from "@/services/policyRewriteApi";
 import { useTabStore } from "@/stores/tabs";
+import { useAuthStore } from "@/stores/auth";
 import { formatDate } from "@/utils/formatters";
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import RewriteAutoVehicleDetails from "../components/RewriteAutoVehicleDetails.vue";
@@ -32,6 +33,7 @@ import type { RewriteDocumentContext } from "../services/documentGeneration";
 import { historyAmount, historyEffectiveDate } from "../services/transactionHistory";
 import {
   buildTransactionRows,
+  currentIssuedRevision,
   transactionLabels,
   type TransactionRow,
 } from "../services/policyPresentation";
@@ -49,6 +51,7 @@ const props = defineProps<{
 }>();
 const router = useRouter();
 const tabs = useTabStore();
+const auth = useAuthStore();
 const detail = ref<PolicyRewriteRevisionDetail | null>(null);
 const historyChanges = ref<PolicyRewriteChange[]>([]);
 const lifecycleHistory = ref<RewriteCancellationHistory | null>(null);
@@ -86,7 +89,8 @@ const documentContext = computed<RewriteDocumentContext | null>(() => {
 });
 const documentSourceKey = computed(() =>
   revision.value && ["issue", "change_issue"].includes(revision.value.revision_type)
-    ? `revision:${revision.value.id}` : "quote",
+    ? `revision:${revision.value.id}`
+    : "quote",
 );
 const transactions = computed(() => {
   if (!historyLoaded.value || !detail.value || !lifecycleHistory.value) return [];
@@ -107,6 +111,8 @@ function revisionLabel(row: PolicyRewriteRevisionDetail["revisions"][number]) {
     review: "Reviewed",
     change_issue: `Issued change #${row.change_id}`,
     change_review: `Reviewed change #${row.change_id}`,
+    asset_baseline: "Assets corrected",
+    asset_edit: "Assets corrected",
   }[row.revision_type];
   return `${label} · version ${row.quote_version}${row.change_status === "reversed" ? " · Reversed" : ""}`;
 }
@@ -140,13 +146,7 @@ function selectRevision() {
     selectedId.value = id;
   } else {
     selectedId.value =
-      (
-        detail.value.revisions.find(
-          (row) => row.revision_type === "change_issue" && row.change_status === "issued",
-        ) ??
-        detail.value.revisions.find((row) => row.revision_type === "issue") ??
-        detail.value.revisions[0]
-      )?.id ?? null;
+      (currentIssuedRevision(detail.value.revisions) ?? detail.value.revisions[0])?.id ?? null;
   }
   activeTab.value = "policy-information";
 }
@@ -366,6 +366,19 @@ onActivated(() => {
           v-if="detail.status === 'issued' && detail.transaction?.status === 'pending'"
           value="Finance pending"
           severity="warn"
+        />
+        <Button
+          v-if="auth.isAdmin && detail.status === 'issued' && snapshot"
+          label="Edit assets"
+          icon="pi pi-pencil"
+          severity="secondary"
+          outlined
+          @click="
+            router.push({
+              name: 'policy-rewrite-auto-assets',
+              params: { customerCode, quoteId },
+            })
+          "
         />
         <Button
           v-if="detail.status === 'issued'"

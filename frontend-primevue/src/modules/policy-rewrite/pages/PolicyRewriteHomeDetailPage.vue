@@ -16,6 +16,8 @@ import {
   type PolicyRewriteRevisionDetail,
 } from "@/services/policyRewriteApi";
 import { useTabStore } from "@/stores/tabs";
+import { useAuthStore } from "@/stores/auth";
+import { currentIssuedRevision } from "../services/policyPresentation";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapshot.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
@@ -29,6 +31,7 @@ import {
 const props = defineProps<{ customerCode: string; quoteId: string }>();
 const router = useRouter();
 const tabs = useTabStore();
+const auth = useAuthStore();
 const loading = ref(true);
 const error = ref("");
 const quote = ref<PolicyRewriteQuote<RewriteHomeContract> | null>(null);
@@ -37,13 +40,7 @@ const activeTab = ref("policy-information");
 const documentsRefresh = ref(0);
 
 const issuedRevision = computed(
-  () =>
-    revisions.value?.revisions.find(
-      (revision) =>
-        revision.revision_type === "change_issue" && revision.change_status === "issued",
-    ) ??
-    revisions.value?.revisions.find((revision) => revision.revision_type === "issue") ??
-    null,
+  () => currentIssuedRevision(revisions.value?.revisions ?? []) ?? null,
 );
 const snapshot = computed(() => {
   if (!quote.value) return null;
@@ -76,6 +73,11 @@ async function load() {
     ]);
     if (loadedQuote.coverage_type !== "home")
       throw new Error("This quote does not use a Home contract.");
+    const saved =
+      loadedQuote.status === "issued"
+        ? currentIssuedRevision(loadedRevisions.revisions)?.contract_snapshot
+        : loadedQuote;
+    if (saved) normalizeRewriteHomeContract(saved.contract_data);
     quote.value = loadedQuote;
     revisions.value = loadedRevisions;
     tabs.setTitle(
@@ -147,7 +149,22 @@ onActivated(() => {
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <Tag :value="statusLabel" :severity="quote.status === 'issued' ? 'success' : 'secondary'" />
+          <Tag
+            :value="statusLabel"
+            :severity="quote.status === 'issued' ? 'success' : 'secondary'"
+          />
+          <Button
+            v-if="auth.isAdmin && quote.status === 'issued' && snapshot"
+            label="Edit assets"
+            icon="pi pi-pencil"
+            severity="secondary"
+            @click="
+              router.push({
+                name: 'policy-rewrite-home-assets',
+                params: { customerCode, quoteId },
+              })
+            "
+          />
           <RewriteDocumentActions
             :customer-code="customerCode"
             :quote-id="quote.id"
