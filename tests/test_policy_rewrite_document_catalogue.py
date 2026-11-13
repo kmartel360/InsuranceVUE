@@ -25,6 +25,69 @@ from tests.test_policy_rewrite_template_lines import _component, template_fixtur
 
 URL = "/api/policy-rewrite/document-field-catalogue"
 
+
+def test_endorsements_helper_uses_selected_snapshot_and_prints_each_included_option_on_its_own_line(
+    backend, db, admin_headers, tmp_path,
+):
+    snapshot = copy.deepcopy(backend.revision.contract_snapshot)
+    snapshot["contract_data"]["vehicles"] = [
+        {"vehicle_key": "first", "coverages": []},
+        {"vehicle_key": "second", "coverages": [
+            {"coverage_code": "loss_of_use", "state": "included", "limit_amount": "1500.00"},
+            {"coverage_code": "opcf_43", "state": "included", "notes": "36"},
+            {"coverage_code": "opcf_23a", "state": "included"},
+            {"coverage_code": "opcf_5a", "state": "included"},
+            {"coverage_code": "opcf27", "state": "included", "limit_amount": 50000},
+        ]},
+    ]
+    backend.revision.contract_snapshot = snapshot
+    backend.quote.contract_data = {"vehicles": [{"vehicle_key": "second", "coverages": []}]}
+    db.session.commit()
+    fields = _fields(_get(backend.client, admin_headers, contract_type="auto", selection_type="vehicle"))
+    assert "selected_vehicle.endorsements_display" in fields
+    context = build_document_context(
+        backend.quote, backend.revision, selection_type="vehicle", selection_key="second",
+    )
+    expected = (
+        "OPCF 5A - Permission to Rent or Lease\n"
+        "OPCF 23A - Lienholder Protection\n"
+        "Waiver of Depreciation - 36 months\n"
+        "OPCF 20 - $1,500.00"
+    )
+    assert context["data"]["selected_vehicle"]["endorsements_display"] == expected
+    assert backend.revision.contract_snapshot == snapshot
+    if shutil.which("pdftk"):
+        from reportlab.pdfgen import canvas
+        from app.utils.documents.template_service import TemplateService
+        source, output = tmp_path / "binder.pdf", tmp_path / "filled.pdf"
+        pdf = canvas.Canvas(str(source))
+        pdf.acroForm.textfield(
+            name="endorsements", x=50, y=500, width=450, height=150,
+            fieldFlags="multiline", maxlen=2000,
+        )
+        pdf.showPage()
+        pdf.save()
+        TemplateService.fill_pdf_form(str(source), {"endorsements": expected}, str(output), flatten=False)
+        assert PdfReader(output).get_fields()["endorsements"]["/V"] == expected
+
+
+@pytest.mark.parametrize(("coverages", "expected"), [
+    ([], ""),
+    ([{"coverage_code": "opcf_5a", "state": "excluded"},
+      {"coverage_code": "opcf_23a", "state": "unknown"}], ""),
+    ([{"coverage_code": "opcf_43", "state": "included"},
+      {"coverage_code": "loss_of_use", "state": "included", "limit_amount": None}],
+     "Waiver of Depreciation\nOPCF 20"),
+    ([{"coverage_code": "loss_of_use", "state": "included", "limit_amount": 0}], "OPCF 20 - $0.00"),
+])
+def test_endorsements_helper_omits_unselected_options_and_does_not_invent_limits(coverages, expected):
+    from app.services.policy.rewrite_lines.auto import _document_context
+    contract = {"vehicles": [{"coverages": coverages}]}
+    original = copy.deepcopy(contract)
+    assert _document_context(contract)["vehicles"][0]["endorsements_display"] == expected
+    assert contract == original
+
+
 @pytest.mark.parametrize("file_type", ["docx", "pdf_form"])
 def test_vehicle_mapping_uses_the_selected_frozen_asset_not_an_index(
     backend, db, admin_headers, monkeypatch, file_type,

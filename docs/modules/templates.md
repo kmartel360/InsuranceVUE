@@ -253,6 +253,16 @@ for the labels below rather than selecting a generic coverage row:
 | Selected vehicle / All Perils Deductible (helper) | `selected_vehicle.all_perils_deductible` |
 | Selected vehicle / Collision Deductible (helper) | `selected_vehicle.collision_deductible` |
 | Selected vehicle / Comprehensive Deductible (helper) | `selected_vehicle.comprehensive_deductible` |
+| Selected vehicle / Endorsements (helper) | `selected_vehicle.endorsements_display` |
+
+The Endorsements helper prints only included selections, one per line, in this order:
+`OPCF 5A - Permission to Rent or Lease`, `OPCF 23A - Lienholder Protection`,
+`Waiver of Depreciation - 36 months`, and `OPCF 20 - $1,500.00`.
+The duration comes from the saved OPCF 43 notes and the dollar limit from
+`loss_of_use.limit_amount`; missing values leave only the label. Excluded,
+unknown and absent endorsements are omitted; no included selections produce
+blank text. Use a multiline PDF text box tall enough for four lines with a
+sufficient character limit (or a Word field), with the original/raw output format.
 
 Map once, then choose vehicle 8 (or any other saved vehicle) in **Generate
 Document**. Neither a vehicle index nor a coverage index belongs in these mappings:

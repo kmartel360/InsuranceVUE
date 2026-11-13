@@ -1,6 +1,7 @@
 """Auto adapter: vehicles, drivers and per-vehicle coverages."""
 
 from copy import deepcopy
+from decimal import Decimal, InvalidOperation
 
 from marshmallow import ValidationError
 
@@ -21,6 +22,38 @@ _DOCUMENT_COVERAGES = (
 _DOCUMENT_COVERAGE_STATES = {
     "included": "Included", "excluded": "Excluded", "unknown": "Unknown", None: "Not specified",
 }
+_DOCUMENT_ENDORSEMENTS = (
+    ("opcf_5a", "OPCF 5A - Permission to Rent or Lease"),
+    ("opcf_23a", "OPCF 23A - Lienholder Protection"),
+    ("opcf_43", "Waiver of Depreciation"),
+    ("loss_of_use", "OPCF 20"),
+)
+
+
+def _document_endorsements(coverages):
+    lines = []
+    for code, label in _DOCUMENT_ENDORSEMENTS:
+        coverage = coverages.get(code) or {}
+        state = coverage.get("state")
+        if state not in _DOCUMENT_COVERAGE_STATES:
+            raise PolicyRewriteQuoteError("The saved Auto coverage status is invalid.", 409)
+        if state != "included":
+            continue
+        value = None
+        if code == "opcf_43":
+            value = coverage.get("notes")
+        elif code == "loss_of_use":
+            value = coverage.get("limit_amount")
+        if value is not None and value != "":
+            try:
+                amount = Decimal(str(value))
+            except InvalidOperation as error:
+                raise PolicyRewriteQuoteError(f"The saved Auto endorsement {code} limit is invalid.", 409) from error
+            if not amount.is_finite() or amount < 0 or code == "opcf_43" and amount != amount.to_integral_value():
+                raise PolicyRewriteQuoteError(f"The saved Auto endorsement {code} limit is invalid.", 409)
+            label += f" - {int(amount)} months" if code == "opcf_43" else f" - ${amount:,.2f}"
+        lines.append(label)
+    return "\n".join(lines)
 
 
 def _load(contract):
@@ -57,6 +90,7 @@ def _document_context(contract):
             if vehicle.get(key) is not None and str(vehicle[key]).strip()
         )
         coverages = {row["coverage_code"]: row for row in vehicle.get("coverages") or []}
+        vehicle["endorsements_display"] = _document_endorsements(coverages)
         for code, key, _label, amount, suffix in _DOCUMENT_COVERAGES:
             coverage = coverages.get(code) or {}
             state = coverage.get("state")
@@ -77,6 +111,10 @@ def _document_field_definitions(contract):
     fields.append({
         "path": "contract.vehicles[].year_make_model",
         "label": "Year Make Model (helper)", "type": "string",
+    })
+    fields.append({
+        "path": "contract.vehicles[].endorsements_display",
+        "label": "Endorsements (helper)", "type": "string",
     })
     for _code, key, label, _amount, suffix in _DOCUMENT_COVERAGES:
         fields.extend([
