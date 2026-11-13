@@ -1763,6 +1763,12 @@ async function save(action: "draft" | "issue" = "draft") {
   color: var(--p-text-color);
 }
 
+.home-property-field-row > :deep(.p-select) {
+  flex: 0 1 58%;
+  width: 58%;
+  min-width: 0;
+}
+
 .home-coverage-controls {
   display: grid;
   flex: 0 1 58%;

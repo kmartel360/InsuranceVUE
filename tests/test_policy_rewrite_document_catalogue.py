@@ -26,6 +26,94 @@ from tests.test_policy_rewrite_template_lines import _component, template_fixtur
 URL = "/api/policy-rewrite/document-field-catalogue"
 
 
+def test_home_binder_helpers_use_selected_frozen_location_and_recorded_water_coverages(
+    backend, db, admin_headers,
+):
+    line = db.session.get(models.LineOfBusiness, backend.quote.line_of_business_id)
+    line.coverage_type = "home"
+    location = {
+        "location_id": "second", "policy_type": "homeowner",
+        "property": {
+            "risk_address": " 123 Example Street ", "risk_city": "Milton",
+            "risk_province": "ON", "risk_postal_code": "A1A 1A1",
+            "replacement_cost_guaranteed": True, "base_deductible": 1000,
+            "dwelling_limit": 1, "contents_limit": 300000, "liability_limit": 2000000,
+        },
+        "coverages": [
+            {"code": "dwelling", "status": "included", "limit_amount": 750000},
+            {"code": "above_ground_water", "status": "included", "limit_amount": 50000, "deductible": 0},
+            {"code": "ground_water", "status": "unknown", "limit_amount": 100000},
+            {"code": "overland_water", "status": "unavailable", "limit_amount": 100000},
+            {"code": "sewer_backup", "status": "included", "limit_amount": 50000, "deductible": None},
+        ],
+        "mortgages": [{
+            "name": "Example Mortgage Company", "address": "456 Example Road",
+            "city": "Toronto", "province": "ON", "postal_code": "B2B 2B2",
+        }],
+    }
+    snapshot = copy.deepcopy(backend.revision.contract_snapshot)
+    snapshot["contract_data"] = {"locations": [
+        {"location_id": "first", "property": {"replacement_cost_guaranteed": False}},
+        location,
+    ]}
+    backend.revision.contract_snapshot = snapshot
+    backend.quote.contract_data = {"locations": [{
+        "location_id": "second", "property": {"risk_city": "Changed", "replacement_cost_guaranteed": False},
+    }]}
+    db.session.commit()
+    fields = _fields(_get(backend.client, admin_headers, contract_type="home", selection_type="location"))
+    assert "selected_location.endorsements_display" in fields
+    assert "selected_location.guaranteed_replacement_cost_status" in fields
+    assert "selected_location.mortgages[].display" in fields
+    context = build_document_context(
+        backend.quote, backend.revision, selection_type="location", selection_key="second",
+    )
+    selected = context["data"]["selected_location"]
+    assert selected["risk_address_display"] == "123 Example Street, Milton, ON, A1A 1A1"
+    assert selected["dwelling_limit"] == 750000
+    assert selected["contents_limit"] == 300000
+    assert selected["liability_limit"] == 2000000
+    assert selected["guaranteed_replacement_cost_status"] == "Yes"
+    assert selected["endorsements_display"] == (
+        "Sewer Backup - Limit: $50,000.00 - Deductible: $1,000.00\n"
+        "Above Ground Water Damage - Limit: $50,000.00 - Deductible: $0.00"
+    )
+    assert selected["mortgages"][0]["display"] == "Example Mortgage Company\n456 Example Road, Toronto, ON, B2B 2B2"
+    assert backend.revision.contract_snapshot == snapshot
+
+
+@pytest.mark.parametrize(("guaranteed", "expected"), [(True, "Yes"), (False, "No"), (None, "Not recorded")])
+def test_home_binder_does_not_invent_guarantees_endorsement_limits_or_unselected_coverages(guaranteed, expected):
+    from app.services.policy.rewrite_lines.home import _document_context
+    contract = {"locations": [{
+        "property": {"replacement_cost_guaranteed": guaranteed, "contents_limit": 999},
+        "coverages": [
+            {"code": "contents", "status": "unknown", "limit_amount": 123},
+            {"code": "sewer_backup", "status": "included"},
+        ],
+    }]}
+    original = copy.deepcopy(contract)
+    location = _document_context(contract)["locations"][0]
+    assert location["guaranteed_replacement_cost_status"] == expected
+    assert location["contents_limit"] is None
+    assert location["dwelling_limit"] is None
+    assert location["endorsements_display"] == "Sewer Backup"
+    assert contract == original
+
+
+@pytest.mark.parametrize(("property_data", "expected"), [
+    ({"all_peril_deductible": 0}, 0),
+    ({"contents_deductible": 500}, 500),
+    ({"base_deductible": 1000, "all_peril_deductible": 500}, 1000),
+])
+def test_home_binder_keeps_recorded_legacy_base_deductibles_and_optional_mortgages(property_data, expected):
+    from app.services.policy.rewrite_lines.home import _document_context
+    location = _document_context({"locations": [{"property": property_data}]})["locations"][0]
+    assert location["base_deductible"] == expected
+    assert location["water_damage_deductible"] is None
+    assert location["mortgages"] == []
+
+
 def test_endorsements_helper_uses_selected_snapshot_and_prints_each_included_option_on_its_own_line(
     backend, db, admin_headers, tmp_path,
 ):

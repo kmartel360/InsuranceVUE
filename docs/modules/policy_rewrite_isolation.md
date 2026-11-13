@@ -21,6 +21,11 @@ dual-write between the two policy stores.
 
 ## Ownership
 
+Home binder helpers and deductible control sizing are rewrite-only. Helpers
+project the selected saved location's address, coverage limits, guarantee
+selection, water endorsements and mortgagees without changing stored contracts.
+No legacy Home UI/resolver, model, migration or lifecycle transition is changed.
+
 Typed PDF rules, strict option conversion, source-bound row-overflow confirmation
 and PDF metadata/import controls belong to Rewrite Document Templates only.
 Existing string mappings remain valid in the same JSON column. The shared

@@ -239,6 +239,43 @@ field that exists but has no value (`null` in the snapshot, or an optional input
 left empty) renders as blank text, never the word "None"; `0` and `false` are
 kept as real values.
 
+#### Home binder helpers
+
+Choose **Home (prebuilt)** and **Selected location**. The Home binder helpers use
+the exact selected saved location, not the current editor or another address:
+
+| Picker field | Mapping path |
+|---|---|
+| Risk Address - Full (helper) | `selected_location.risk_address_display` |
+| Dwelling Limit (helper) | `selected_location.dwelling_limit` |
+| Contents Limit (helper) | `selected_location.contents_limit` |
+| Liability Limit (helper) | `selected_location.liability_limit` |
+| Base Deductible (helper) | `selected_location.base_deductible` |
+| Water Damage Deductible (helper) | `selected_location.water_damage_deductible` |
+| Guaranteed Replacement Cost Status (helper) | `selected_location.guaranteed_replacement_cost_status` |
+| Endorsements (helper) | `selected_location.endorsements_display` |
+| Mortgage Company and Address (helper) | `selected_location.mortgages[].display` |
+
+Guaranteed Replacement Cost prints **Yes**, **No**, or **Not recorded**; an
+unanswered field is never presented as a guarantee or as an explicit decline.
+The Home binder maps **Yes** to **Included**, labels the selection list
+**Included endorsements**, and shows only the base deductible as a separate
+deductible field. The recorded per-endorsement deductibles remain in that list.
+Coverage rows are authoritative when present; only included limits print.
+Older saved locations with no corresponding row can use their recorded property
+limit. No new limit is calculated.
+
+Endorsements print only included Sewer Backup, Overland Water, Ground Water and
+Above Ground Water Damage, in that order, one per line. Each line includes the
+recorded limit and deductible when present. A missing endorsement deductible
+uses the recorded location base deductible, matching the Home editor; it does
+not invent a value or substitute the separate Water Damage Deductible.
+The base helper retains the editor's fallback to older recorded all-peril or
+contents deductibles when the newer base field is absent. Zero remains zero.
+Mortgage display combines the name and recorded address on separate lines.
+Use explicit indexed mortgage slots with `blank_if_missing` so excess mortgage
+rows trigger the existing overflow confirmation instead of disappearing silently.
+
 #### Auto binder fields and combined-name helpers
 
 Choose **Auto (prebuilt)** as the template source and **Selected vehicle** under
