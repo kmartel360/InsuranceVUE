@@ -135,6 +135,28 @@ class RewriteDocumentGenerateSchema(Schema):
     overflow_confirmation = fields.String(validate=validate.Regexp(r"^[a-f0-9]{64}$"))
 
 
+class RewriteLiabilitySlipsGenerateSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    vehicle_keys = fields.List(
+        fields.String(validate=validate.Length(min=1, max=128)),
+        required=True, validate=validate.Length(min=1),
+    )
+    saved_quote = fields.Boolean(load_default=False)
+    revision_id = fields.Integer(strict=True, validate=validate.Range(min=1))
+    version = fields.Integer(strict=True, validate=validate.Range(min=1))
+
+    @validates_schema
+    def validate_source_and_selection(self, data, **kwargs):
+        if int(data["saved_quote"]) + int("revision_id" in data) != 1:
+            raise ValidationError("Select exactly one saved quote or issued revision.")
+        if data["saved_quote"] and "version" not in data:
+            raise ValidationError({"version": ["Reload the saved source before generating slips."]})
+        if len(data["vehicle_keys"]) != len(set(data["vehicle_keys"])):
+            raise ValidationError({"vehicle_keys": ["Select each vehicle only once."]})
+
+
 class RewriteDocumentTemplateQuerySchema(Schema):
     class Meta:
         unknown = RAISE

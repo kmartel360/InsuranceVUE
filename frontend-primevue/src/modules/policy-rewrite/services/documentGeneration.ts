@@ -2,6 +2,7 @@ import type {
   PolicyRewriteChangeLetters,
   PolicyRewriteRevision,
   RewriteCancellation,
+  PolicyRewriteLineQuote,
 } from "@/services/policyRewriteApi";
 import {
   REWRITE_DOCUMENT_PURPOSES,
@@ -65,6 +66,51 @@ export interface DocumentSource {
   label: string;
   changeIssue: boolean;
   reversed: boolean;
+}
+
+export interface RewriteDocumentContext {
+  contractType: NonNullable<PolicyRewriteLineQuote["contract_type"]>;
+  lineOfBusinessId: number;
+  formId?: number;
+  formVersion?: number;
+}
+
+export function documentContextForQuote(
+  quote: Pick<
+    PolicyRewriteLineQuote,
+    "contract_type" | "coverage_type" | "contract_data" | "line_of_business_id"
+  >,
+): RewriteDocumentContext | null {
+  const contractType =
+    quote.contract_type ??
+    (quote.coverage_type === "auto" ? "auto" : quote.coverage_type === "home" ? "home" : null);
+  if (!contractType) return null;
+  const context = { contractType, lineOfBusinessId: quote.line_of_business_id };
+  if (contractType !== "form") return context;
+  const data = quote.contract_data;
+  const formId = "form_id" in data ? data.form_id : null;
+  const formVersion = "form_version" in data ? data.form_version : null;
+  if (
+    typeof formId !== "number" ||
+    !Number.isSafeInteger(formId) ||
+    formId < 1 ||
+    typeof formVersion !== "number" ||
+    !Number.isSafeInteger(formVersion) ||
+    formVersion < 1
+  )
+    return null;
+  return { ...context, formId, formVersion };
+}
+
+export function savedQuoteSource(quoteId: number, status: string): DocumentSource {
+  return {
+    key: "quote",
+    kind: "quote",
+    id: quoteId,
+    label: status === "issued" ? "Current saved policy details" : "Current saved quote",
+    changeIssue: false,
+    reversed: false,
+  };
 }
 
 const timeOf = (value: string): number => {

@@ -27,6 +27,8 @@ import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import RewriteAutoVehicleDetails from "../components/RewriteAutoVehicleDetails.vue";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
+import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
+import type { RewriteDocumentContext } from "../services/documentGeneration";
 import { historyAmount, historyEffectiveDate } from "../services/transactionHistory";
 import {
   buildTransactionRows,
@@ -69,6 +71,7 @@ const financialSuccess = ref("");
 const financialConflict = ref(false);
 const financialSection = ref<HTMLElement | null>(null);
 const activeTab = ref("policy-information");
+const documentsRefresh = ref(0);
 const expandedDrivers = ref<Record<string, boolean>>({});
 const expandedVehicles = ref<Record<string, boolean>>({});
 watch(selectedId, () => {
@@ -77,6 +80,14 @@ watch(selectedId, () => {
 });
 const revision = computed(() => detail.value?.revisions.find((row) => row.id === selectedId.value));
 const snapshot = computed(() => revision.value?.contract_snapshot);
+const documentContext = computed<RewriteDocumentContext | null>(() => {
+  const saved = snapshot.value ?? detail.value?.revisions[0]?.contract_snapshot;
+  return saved ? { contractType: "auto", lineOfBusinessId: saved.line_of_business_id } : null;
+});
+const documentSourceKey = computed(() =>
+  revision.value && ["issue", "change_issue"].includes(revision.value.revision_type)
+    ? `revision:${revision.value.id}` : "quote",
+);
 const transactions = computed(() => {
   if (!historyLoaded.value || !detail.value || !lifecycleHistory.value) return [];
   return buildTransactionRows(
@@ -377,6 +388,14 @@ onActivated(() => {
           severity="secondary"
           outlined
           @click="viewFinancials"
+        />
+        <RewriteDocumentActions
+          :customer-code="customerCode"
+          :quote-id="Number(quoteId)"
+          :context="documentContext"
+          :initial-source-key="documentSourceKey"
+          liability-slips
+          @generated="documentsRefresh++"
         />
       </div>
     </header>
@@ -726,6 +745,7 @@ onActivated(() => {
             <TabPanel v-if="detail.status === 'issued'" value="documents" class="pt-4">
               <RewritePolicyDocumentsPanel
                 v-if="activeTab === 'documents'"
+                :refresh-key="documentsRefresh"
                 :customer-code="customerCode"
                 :quote-id="detail.quote_id"
                 contract-type="auto"

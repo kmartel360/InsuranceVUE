@@ -9,6 +9,7 @@ import InputNumber from "primevue/inputnumber";
 import Checkbox from "primevue/checkbox";
 import RewriteAccountPolicies from "./RewriteAccountPolicies.vue";
 import RewritePolicyActionDialog from "./RewritePolicyActionDialog.vue";
+import RewriteDocumentActions from "./RewriteDocumentActions.vue";
 import type {
   PolicyRewriteQuote,
   RewriteCancellationHistory,
@@ -208,6 +209,17 @@ async function click(label: string) {
   await button!.trigger("click");
   await flushPromises();
 }
+
+it("offers generation alongside coverage and renewal for the selected rewrite term", () => {
+  list();
+  const actions = wrapper.findComponent(RewriteDocumentActions);
+  expect(actions.props()).toMatchObject({
+    customerCode: "123456", quoteId: 9, compact: true, initialSourceKey: "quote",
+    context: { contractType: "auto", lineOfBusinessId: 2 },
+  });
+  expect(wrapper.find('button[aria-label="Generate document"]').exists()).toBe(true);
+  expect(wrapper.find('button[aria-label="Renew Policy"]').exists()).toBe(true);
+});
 async function finance(choice: string) {
   const select = wrapper
     .findAllComponents(Select)

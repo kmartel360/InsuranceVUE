@@ -25,6 +25,8 @@ import { useAuthStore } from "@/stores/auth";
 import { useTabStore } from "@/stores/tabs";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
+import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
+import { documentContextForQuote } from "../services/documentGeneration";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
 import RewriteCommercialOperations from "../components/RewriteCommercialOperations.vue";
@@ -45,6 +47,7 @@ const commercialContract = computed(() => {
   return isCommercialContract(value) ? value : null;
 });
 const activeTab = ref("policy-information");
+const documentsRefresh = ref(0);
 const selectedLocation = ref<string | null>(null);
 const loading = ref(true);
 const error = ref("");
@@ -185,6 +188,12 @@ onActivated(() => {
             severity="secondary"
             @click="openAssets"
           />
+          <RewriteDocumentActions
+            :customer-code="customerCode"
+            :quote-id="quote.id"
+            :context="documentContextForQuote(quote)"
+            @generated="documentsRefresh++"
+          />
         </div>
       </header>
 
@@ -273,6 +282,7 @@ onActivated(() => {
           <TabPanel value="documents" class="pt-4">
             <RewritePolicyDocumentsPanel
               v-if="activeTab === 'documents'"
+              :refresh-key="documentsRefresh"
               :customer-code="customerCode"
               :quote-id="quote.id"
               :contract-type="commercialContract ? 'commercial' : 'form'"

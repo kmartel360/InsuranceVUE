@@ -15,6 +15,8 @@ import { autoApi } from "@/services/autoPolicyApi";
 import { homeApi } from "@/services/homePolicyApi";
 import { policyRewriteApi, type PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 import { rewritePolicyRoute } from "@/modules/policy-rewrite/services/navigation";
+import RewriteDocumentActions from "@/modules/policy-rewrite/components/RewriteDocumentActions.vue";
+import { documentContextForQuote } from "@/modules/policy-rewrite/services/documentGeneration";
 
 const props = defineProps<{
   quotes: Policy[];
@@ -492,7 +494,7 @@ async function onDeleteQuote() {
             <Tag v-else severity="info" value="Quote" />
           </template>
         </Column>
-        <Column header="Actions" style="width: 190px">
+        <Column header="Actions" style="min-width: 230px">
           <template #body="{ data: quote }">
             <div class="flex items-center gap-1">
               <Button
@@ -502,6 +504,13 @@ async function onDeleteQuote() {
                 rounded
                 size="small"
                 @click="openRewriteDetail(quote)"
+              />
+              <RewriteDocumentActions
+                :customer-code="customerCode"
+                :quote-id="quote.id"
+                :context="documentContextForQuote(quote)"
+                initial-source-key="quote"
+                compact
               />
               <template v-if="quote.status === 'quote'">
                 <Button

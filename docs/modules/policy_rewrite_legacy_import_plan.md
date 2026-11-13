@@ -1,13 +1,13 @@
 # Legacy → Policy Rewrite Import Plan
 
-Status: **implemented; restored-copy validation in progress**. This is an approved exception to the
+Status: **test import into Remote_dev_18 completed and backend-verified
+2026-11-13; UI acceptance pending**. This is an approved exception to the
 "no migration" boundary in [policy_rewrite_isolation.md](./policy_rewrite_isolation.md).
 The captured-baseline migration check passed on disposable PostgreSQL 18 with zero
-ORM/schema drift, and all 13 legacy-importer tests passed. A dry run against a local
-restored copy found the planned 380 eligible chains and 660 terms (plus 11 policy
-rows with no eligible terms); 320 chains are ready and 60 are blocked. The dry run
-committed no records. Review the blockers and confirm the backup snapshot before any
-commit; do not run the importer against live data.
+ORM/schema drift. The November 13 target import committed 380 chains with 0 blocked
+and 11 skipped. Drift and independent financial checks passed; a repeat commit
+changed nothing. Earlier rehearsal results and resolved blockers are retained below.
+This is a test migration, not authorization to migrate production data.
 
 ## Baseline (live data, 2026-11-10, after repair batches 1–3 and A2)
 
@@ -363,12 +363,65 @@ Restored-copy rehearsal (2026-11-10):
   0 differences, and a repeat commit imported nothing. The focused importer and
   coverage-builder backend suites passed all 28 tests.
 
+### Remote_dev_18 target dry run (2026-11-13)
+
+- The user confirmed a complete backup and paused edits. The target is PostgreSQL
+  18.6, its Alembic revision matches checkout head `rewrite_document_selection_001`,
+  and the global rewrite switch is enabled. The ordinary application environment
+  points to a different local database; the target connection is supplied
+  separately through Git-ignored `.env.migration` and its server identity was
+  verified before running the normal Flask CLI.
+- The initial run found 302 ready chains and 78 Commercial chains blocked because
+  their current adapter is `form`, not the older `template` adapter. The importer
+  now binds an empty contract through the assigned published form, pinning its ID
+  and version without inventing answers or locations. Assets remain unrecorded.
+  An unpublished form blocks its chain with an explicit error and no saved import.
+- Two new regressions first reproduced these failures. All 22 focused importer,
+  form-adapter and form-lifecycle tests now pass on disposable PostgreSQL 18.
+- The fresh target dry run found 391 candidates: **380 ready, 0 blocked, 11
+  skipped, 0 imported**. It covers 660 legacy terms plus 20 historical stubs,
+  913 rewrite transactions and 298 document relinks. The 913 transactions include
+  all 872 source financial rows plus 41 synthesized openings (21 missing historical
+  openings and 20 stub openings); the 16 LAP/NRW rows remain notes only.
+- The run would enroll 238 distinct accounts; 2 are already enabled. After both
+  dry runs, the target still has its 5 pre-existing rewrite quotes, no imported
+  legacy terms and no import-source markers. Detailed reports remain local and
+  must not be committed.
+
+### Remote_dev_18 test import completed (2026-11-13)
+
+- With the backup available and edits paused, the normal CLI committed **380
+  chains, 660 legacy terms and 20 historical stubs**, with 11 skipped and 0
+  blocked. It created 913 transactions, relinked 298 documents and enrolled 238
+  accounts. All 240 accounts receiving imported chains are enabled.
+- The target now has 685 rewrite quotes: 680 imported records including stubs,
+  plus the 5 pre-existing quotes. Hashes confirm that pre-existing rewrite rows
+  and every row in the legacy policy, term, transaction, allocation and
+  `client_document` tables are unchanged.
+- Independent row comparisons verified that all 872 source financial
+  transactions mapped exactly once, with identical premiums, commissions,
+  allocations, rates, percentages, statement months and effective dates
+  (reinstatements use the cancellation's restoration date).
+- Account checks confirmed that only enrollment, one version increment and the
+  ORM's automatic `updated_at` date changed on the 238 newly enrolled accounts.
+  Other accounts and document fields are unchanged apart from the 298 planned
+  document links.
+- Structural checks passed: 380 chain roots, 300 renewal links matching legacy
+  term order, exactly one opening per imported quote, 54 cancellations, 2
+  reinstatements, 380 operator chain audits and 238 enrollment audits.
+- The normal CLI drift report checked 660 terms with **0 differences**. A repeat
+  `--commit` imported 0, skipped all 391 candidates and left row counts and
+  content hashes unchanged in all 14 checked tables, including accounts,
+  documents and audit logs.
+- UI acceptance remains outstanding. The ordinary local `.env` still points to
+  local PostgreSQL 16; it was not changed. UI testing of this migration must use
+  a backend connected to Remote_dev_18, not that local database.
+
 Remaining:
-1. Back up the target and deploy the tested backend revision and necessary migrations,
-   noting that the tested commit also includes the coverage-builder feature. Verify
-   the target migration and global rewrite switch.
-2. Keep target writes stopped and run a target dry run. Review the result before
-   `--commit`, then run `--drift-report`; each chain commits separately.
-3. Spot-check imported policies in the UI.
-4. Review FR-08's older rounding path and verify the rewrite's existing branch-residual
+1. Spot-check imported Auto, Home and form/template policies in a UI backed by
+   Remote_dev_18, including renewal history, cancellations/reinstatements,
+   unrecorded assets, corrections and document access.
+2. Before any production migration, repeat the backup/write pause, target identity,
+   schema, dry-run, approval, reconciliation and idempotency checks on that target.
+3. Review FR-08's older rounding path and verify the rewrite's existing branch-residual
    rule with regression tests.

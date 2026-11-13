@@ -177,11 +177,16 @@ export interface RewriteDocumentFieldCatalogueQuery {
 }
 
 export interface RewriteDocumentAssets {
+  quote_version: number;
   assets: {
     vehicles: { key: string; label: string }[];
     locations: { key: string; label: string }[];
   };
 }
+export type RewriteLiabilitySlipsPayload = { vehicle_keys: string[] } & (
+  | { saved_quote: true; version: number }
+  | { revision_id: number }
+);
 export interface RewriteDocumentGeneratePayload {
   template_id: number;
   inputs: RewriteDocumentInputValues;
@@ -336,6 +341,19 @@ export const policyRewriteDocumentsApi = {
     return (
       await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
         `${quoteBase(customerCode, quoteId)}/documents`,
+        payload,
+      )
+    ).data.data;
+  },
+
+  async generateLiabilitySlips(
+    customerCode: string,
+    quoteId: number,
+    payload: RewriteLiabilitySlipsPayload,
+  ): Promise<RewriteGenerateDocumentResult> {
+    return (
+      await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
+        `${quoteBase(customerCode, quoteId)}/liability-slips`,
         payload,
       )
     ).data.data;

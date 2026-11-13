@@ -4,6 +4,7 @@ import { defineComponent } from "vue";
 import ClientQuotesTab from "./ClientQuotesTab.vue";
 import RewriteIssueDialog from "@/modules/policy-rewrite/components/RewriteIssueDialog.vue";
 import type { PolicyRewriteQuote } from "@/services/policyRewriteApi";
+import RewriteDocumentActions from "@/modules/policy-rewrite/components/RewriteDocumentActions.vue";
 
 const mocks = vi.hoisted(() => ({
   delete: vi.fn(),
@@ -152,6 +153,7 @@ it("opens rewrite quote creation and editing as account-scoped pages", async () 
     params: { customerCode: "123456" },
     query: { returnTo: "/accounts/123456?tab=quotes" },
   });
+
   vm.openNewHomeRewriteQuote();
   expect(mocks.push).toHaveBeenLastCalledWith({
     name: "policy-rewrite-home-quote-new",
@@ -191,6 +193,53 @@ it("opens rewrite quote creation and editing as account-scoped pages", async () 
   expect(mocks.push).toHaveBeenLastCalledWith({
     name: "policy-rewrite-auto-detail",
     params: { customerCode: "123456", quoteId: 14 },
+  });
+});
+
+it("offers document generation for saved rewrite quotes with the row's source", () => {
+  const row: PolicyRewriteQuote = {
+    id: 9, version: 7, client_customer_code: "123456",
+    status: "quote", contract_type: "auto", line_of_business_id: 2,
+    policy_number: null, start_date: "2026-01-01", expiry_date: "2027-01-01",
+    premium: null, contract_data: { vehicles: [], drivers: [] },
+    insurance_company_id: 1, insurance_company_name: "Example Insurer",
+    line_of_business_name: "Auto", commission_agreement_id: 1,
+    brokerage_branch_agreement_id: null, user_commission_agreement_id: null,
+    brokerage_id: 1, branch_id: 1, writing_user_id: 1, statement_month: null,
+    named_insureds: [], notes: null, issued_at: null, created_at: null,
+    updated_at: null, transaction: null,
+    commission_basis: {
+      company: { id: 1, name: "Example Insurer", rate: ".15", label: null },
+      line_of_business: { id: 2, name: "Auto" },
+      brokerage: { agreement_id: null, id: 1, percentage: "10" },
+      branch: { id: 1, percentage: "25" },
+      agent: { agreement_id: null, id: 1, percentage: "65", allow_chargeback: false },
+      transaction_type: "NBS", effective_date: "2026-01-01",
+    },
+  };
+  wrapper = shallowMount(ClientQuotesTab, {
+    props: { quotes: [], customerCode: "123456", rewriteQuotes: [row] },
+    global: {
+      directives: { tooltip: {} },
+      stubs: {
+        DataTable: defineComponent({
+          props: { value: { type: Array, default: () => [] } },
+          template: "<div v-if='value.length'><slot /></div>",
+        }),
+        Column: defineComponent({
+          setup(_props, { slots }) {
+            return () => slots.body?.({ data: row });
+          },
+        }),
+        Button: true,
+      },
+    },
+  });
+  const actions = wrapper.findComponent(RewriteDocumentActions);
+  expect(actions.exists()).toBe(true);
+  expect(actions.props()).toMatchObject({
+    customerCode: "123456", quoteId: 9, compact: true, initialSourceKey: "quote",
+    context: { contractType: "auto", lineOfBusinessId: 2 },
   });
 });
 

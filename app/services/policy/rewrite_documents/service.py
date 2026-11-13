@@ -749,6 +749,26 @@ def generate_document(quote, template_id, *, revision=None, cancellation=None, i
                 raise PolicyRewriteQuoteError("The template has an invalid field mapping.", 409)
         check_row_overflow(template, context, quote, overflow_confirmation, selection_key)
 
+    return store_document(
+        quote, context, name=template.name, category=_document_category(template),
+        template_id=template.id,
+        render=lambda output_path: _render_pdf(template, context, output_path),
+        audit_changes={
+            **({"selection_type": template.selection_type, "selection_key": selection_key}
+               if selection_key is not None else {}),
+            "contact_ids": {
+                field["key"]: inputs[field["key"]]
+                for field in template.input_fields or []
+                if field["type"] == "entity" and inputs and inputs.get(field["key"]) is not None
+            },
+            **({"automatic": True} if automatic else {}),
+            **({"row_overflow_confirmed": True} if overflow_confirmation is not None else {}),
+        },
+    )
+
+
+def store_document(quote, context, *, name, category, render, template_id=None, audit_changes=None):
+    """Persist one rewrite PDF and its source audit, removing the file on failure."""
     account = db.session.get(models.Account, quote.client_customer_code)
     if account is None:
         raise PolicyRewriteQuoteError("The policy account was not found.", 404)
@@ -760,22 +780,20 @@ def generate_document(quote, template_id, *, revision=None, cancellation=None, i
     )
     DocumentService.ensure_directory(directory)
     base_name = (
-        secure_filename(f"{template.name}_{policy_number}")[:_MAX_FILENAME_BASE].strip("._-")
+        secure_filename(f"{name}_{policy_number}")[:_MAX_FILENAME_BASE].strip("._-")
         or f"rewrite-{quote.id}"
     )
     stored_filename = f"{base_name}_{uuid.uuid4().hex[:12]}.pdf"
     output_path = directory / stored_filename
-    category = _document_category(template)
-
     try:
-        _render_pdf(template, context, output_path)
+        render(output_path)
         DocumentService.set_file_permissions(output_path)
         document = models.Document(
             client_customer_code=quote.client_customer_code,
             policy_rewrite_quote_id=quote.id,
-            policy_rewrite_revision_id=revision.id if revision is not None else None,
-            policy_rewrite_cancellation_id=cancellation.id if cancellation is not None else None,
-            policy_rewrite_document_template_id=template.id,
+            policy_rewrite_revision_id=context["revision_id"],
+            policy_rewrite_cancellation_id=context["cancellation_id"],
+            policy_rewrite_document_template_id=template_id,
             document_category_id=category.id,
             document_type="client",
             filename=stored_filename,
@@ -796,19 +814,12 @@ def generate_document(quote, template_id, *, revision=None, cancellation=None, i
             entity_id=document.id,
             changes={
                 "quote_id": quote.id,
-                "revision_id": revision.id if revision is not None else None,
-                "cancellation_id": cancellation.id if cancellation is not None else None,
-                "template_id": template.id,
-                **({"saved_quote": True, "quote_version": quote.version} if saved_quote else {}),
-                **({"selection_type": template.selection_type, "selection_key": selection_key}
-                   if selection_key is not None else {}),
-                "contact_ids": {
-                    field["key"]: inputs[field["key"]]
-                    for field in template.input_fields or []
-                    if field["type"] == "entity" and inputs and inputs.get(field["key"]) is not None
-                },
-                **({"automatic": True} if automatic else {}),
-                **({"row_overflow_confirmed": True} if overflow_confirmation is not None else {}),
+                "revision_id": context["revision_id"],
+                "cancellation_id": context["cancellation_id"],
+                "template_id": template_id,
+                **({"saved_quote": True, "quote_version": quote.version}
+                   if context["revision_type"] == "quote" else {}),
+                **(audit_changes or {}),
             },
         )
         db.session.commit()

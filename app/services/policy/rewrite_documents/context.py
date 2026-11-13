@@ -300,9 +300,14 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
     if sum((revision is not None, cancellation is not None, saved_quote)) != 1:
         raise PolicyRewriteQuoteError("Select exactly one saved quote, revision or cancellation.", 422)
     if saved_quote:
-        from app.services.policy.rewrite_auto_quote_service import contract_snapshot
+        if quote.status == "issued":
+            from app.services.policy.rewrite_change_service import active_tip, issued_snapshot
 
-        snapshot = deepcopy(contract_snapshot(quote))
+            snapshot = issued_snapshot(quote, active_tip(quote))
+        else:
+            from app.services.policy.rewrite_auto_quote_service import contract_snapshot
+
+            snapshot = deepcopy(contract_snapshot(quote))
     elif revision is not None:
         if revision.quote_id != quote.id:
             raise PolicyRewriteQuoteError("The revision does not belong to this policy.", 404)

@@ -41,6 +41,42 @@ operations also enforce the account's existing branch/brokerage scope.
 | POST | `/accounts/<code>/policy-rewrite/quotes/<id>/documents` | Generate from current saved quote/policy values without reviewing or issuing it. |
 | POST | `/accounts/<code>/policy-rewrite/quotes/<id>/revisions/<revision_id>/documents` | Generate from an immutable `issue` or `change_issue` revision. |
 | POST | `/accounts/<code>/policy-rewrite/quotes/<id>/cancellations/<cancellation_id>/documents` | Generate a cancellation letter from its saved cancellation snapshot. |
+| POST | `/accounts/<code>/policy-rewrite/quotes/<id>/liability-slips` | Generate one flattened, automatically paginated liability-slip PDF for selected Auto vehicles. |
+
+### Dedicated Auto liability slips
+
+The Auto detail toolbar offers **Liability slips** beside Policy Change and View
+financials, plus **Generate document** for ordinary templates. Saved Auto quote
+editors also offer both actions. Rewrite policy rows in the account Policies tab
+and saved quote rows in Quotes offer the general document action alongside their
+existing coverage, renewal and issue controls. Home, prebuilt Commercial and
+Forms detail toolbars offer the general action too; legacy actions are unchanged.
+
+Liability slips use the packaged, fillable single-card master in
+`app/services/policy/rewrite_documents/assets/liability_slip.pdf`, preserving the
+supplied bilingual wording. They do not require a template upload or fixed
+vehicle-index mappings. Staff choose current saved quote/policy details or an
+immutable issue/change-issue revision, then select one, several or all vehicles.
+Each selected vehicle receives **one slip**, using that source's policy effective
+and expiry dates. Quotes are allowed; generation never reviews or issues a quote,
+changes a policy, or includes unsaved editor values.
+
+The request contains `vehicle_keys` and exactly one of `saved_quote: true` or
+`revision_id`. Current-saved requests also require `version`, obtained as
+`quote_version` from `document-fields`; a stale source is `409` and must be
+reloaded explicitly. Keys must be distinct and belong to that saved source.
+Review and cancellation snapshots are not liability-slip sources.
+
+The renderer fills uniquely named cards in one pdftk invocation, flattens them,
+and lays out **four per Letter page**, with no fixed vehicle-count limit and
+unused final-page slots completely blank. Long saved values auto-fit their
+fields. One `Document` is saved in this rewrite policy's Documents panel, with
+the selected revision (or current quote version in the audit) and vehicle keys.
+An active client-document category named by the existing
+`liability_slip_category_name` setting (default `LIABILITY SLIP`) is required;
+missing/inactive configuration produces an explicit error. No category is
+silently substituted or created. Opening the saved PDF can be retried without
+generating another copy.
 
 Upload metadata includes `name`, `purpose`, `document_category_id`, optional
 `description`, `selection_type` (`policy`, `vehicle`, `location`; default `policy`),
@@ -68,8 +104,11 @@ unchanged. When changing a Forms template to another source, clear both pin
 fields. A branded replacement retains the pin as well as purpose/type/line.
 
 Generation is available for saved unissued quotes as well as issued policies.
-The current-saved source uses saved quote values and resolved account addresses;
-it never includes unsaved editor changes or changes lifecycle state. Issued
+The current-saved source uses saved quote values and resolved account addresses
+for an unissued quote. For an issued policy it uses the latest active recorded
+change and its asset corrections, or the corrected opening snapshot when no
+active change exists, rather than the original quote draft. It never includes
+unsaved editor changes or changes lifecycle state. Issued
 revision and cancellation sources retain their immutable snapshots.
 Purpose alone does not prevent preparing a document from a saved quote: change
 and cancellation templates using only common fields can be generated for signing

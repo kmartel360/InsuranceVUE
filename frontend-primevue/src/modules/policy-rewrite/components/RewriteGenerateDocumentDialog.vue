@@ -33,6 +33,7 @@ import {
   missingRequiredInputs,
   missingSourceMessage,
   sourcesForPurpose,
+  savedQuoteSource,
   type DocumentSource,
   type InputDrafts,
   type DocumentRowOverflow,
@@ -47,6 +48,7 @@ const props = defineProps<{
   formId?: number | null;
   formVersion?: number | null;
   previewOnSuccess?: boolean;
+  initialSourceKey?: string | undefined;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
@@ -159,14 +161,7 @@ watch(
       templates.value = loadedTemplates;
       cancellationsUnavailable.value = cancellations === null;
       sources.value = documentSources(detail.revisions, cancellations ?? []);
-      sources.value.push({
-        key: "quote",
-        kind: "quote",
-        id: quoteId,
-        label: detail.status === "issued" ? "Current saved policy details" : "Current saved quote",
-        changeIssue: false,
-        reversed: false,
-      });
+      sources.value.push(savedQuoteSource(quoteId, detail.status));
       const [only] = loadedTemplates;
       if (loadedTemplates.length === 1 && only) templateId.value = only.id;
     } catch (cause: unknown) {
@@ -184,7 +179,9 @@ watch(
 
 watch(templateId, () => {
   drafts.value = initialInputDrafts(fields.value);
-  sourceKey.value = defaultSource(eligibleSources.value)?.key ?? null;
+  sourceKey.value =
+    eligibleSources.value.find((source) => source.key === props.initialSourceKey)?.key ??
+    defaultSource(eligibleSources.value)?.key ?? null;
   error.value = "";
 });
 

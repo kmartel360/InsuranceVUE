@@ -24,6 +24,8 @@ import {
   type TransactionRow,
 } from "../services/policyPresentation";
 import RewritePolicyActionDialog from "./RewritePolicyActionDialog.vue";
+import RewriteDocumentActions from "./RewriteDocumentActions.vue";
+import { documentContextForQuote } from "../services/documentGeneration";
 
 const props = defineProps<{
   policies: PolicyRewriteLineQuote[];
@@ -332,7 +334,7 @@ watch(
           }}</span></template
         >
       </Column>
-      <Column header="Actions" style="min-width: 160px">
+      <Column header="Actions" style="min-width: 200px">
         <template #body="{ data }">
           <div class="flex items-center justify-end gap-0.5">
             <Button
@@ -382,6 +384,13 @@ watch(
                   : undefined
               "
               @click.stop="selectAction(data, 'renew')"
+            />
+            <RewriteDocumentActions
+              :customer-code="customerCode"
+              :quote-id="data.id"
+              :context="documentContextForQuote(data)"
+              initial-source-key="quote"
+              compact
             />
             <Button
               icon="pi pi-ellipsis-v"

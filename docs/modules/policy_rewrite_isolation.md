@@ -50,7 +50,17 @@ transactions. The additive `rewrite_document_selection_001` migration defaults
 existing templates to whole-policy context and preserves their indexed mappings.
 Only the existing pure client-side fuzzy scorer is shared with the legacy
 template UI; no legacy resolver, field catalogue or live-data lookup is used.
-The dedicated paginated liability-slip system is a subsequent task.
+Dedicated liability slips now use a packaged rewrite-owned PDF master, stable
+vehicle selection and four-per-Letter-page pagination. Saved quotes and immutable
+issued revisions are explicit sources; generation only saves a rewrite-linked
+Document and audit entry, never lifecycle or financial records. The existing
+liability-slip category setting and shared PDF renderer/storage/auth remain
+infrastructure dependencies. General document actions are added to rewrite
+detail toolbars and account policy/quote rows; existing legacy actions are
+unchanged. No migration or shared model change is required.
+Current-saved issued document sources reuse the latest active recorded change
+and its asset corrections; explicit historical revisions remain immutable.
+This resolution change is confined to rewrite document generation.
 
 Rewrite Auto document helpers derive combined insured names, vehicle descriptions,
 and named coverage amounts/statuses from the chosen saved quote or immutable
@@ -1447,6 +1457,17 @@ editor, review/issue validation and end-to-end lifecycle coverage.
   ignored and remain linked to legacy terms; they do not block policy import and
   are not displayed in the rewrite for now. The importer does not write
   commission calculations or change legacy policy records.
+- **Form-backed imports (2026-11-13):** the importer also binds empty contracts
+  through the assigned published Coverage Builder Rewrite form, preserving its
+  version pin and marking assets unrecorded. Unpublished forms block the chain
+  without saving it. No legacy model, adapter, lifecycle or schema changes.
+  All 22 focused importer/form tests pass on disposable PostgreSQL 18; the
+  Remote_dev_18 dry run found 380 ready chains, 0 blocked and 11 skipped. The
+  approved test import then committed 380 chains, 660 legacy terms and 20 stubs.
+  Independent checks matched all 872 source financial transactions; drift found
+  no differences and a repeat commit changed no rows in 14 checked tables.
+  Legacy policy data and pre-existing rewrite records are unchanged. UI
+  acceptance remains pending; this does not authorize production migration.
 - **Evidence:** root-RWL, dry-run/commit, reconciliation, idempotency, CLI report,
   migration round-trip, historical-stub, unrecorded-opening, rollback,
   disabled-switch, drift, and legacy-document-ignore tests pass on disposable

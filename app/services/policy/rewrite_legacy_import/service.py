@@ -315,10 +315,14 @@ def _empty_contract(line):
         return {"vehicles": [], "drivers": []}
     if adapter.key == "home":
         return {"locations": []}
-    if adapter.key == "template":
+    if adapter.key in {"template", "form"}:
         if adapter.bind_line is None:
-            raise LegacyImportError(f"The {line.name} template adapter cannot bind an empty contract.")
-        return adapter.bind_line(line, {"specialty_step_ids": [], "values": {}})
+            raise LegacyImportError(f"The {line.name} {adapter.key} adapter cannot bind an empty contract.")
+        contract = {"specialty_step_ids": [], "values": {}} if adapter.key == "template" else {}
+        try:
+            return adapter.bind_line(line, contract)
+        except PolicyRewriteQuoteError as exc:
+            raise LegacyImportError(f"The {line.name} contract could not be initialized: {exc}") from exc
     raise LegacyImportError(f"Unsupported adapter {adapter.key!r} for line {line.name}.")
 
 

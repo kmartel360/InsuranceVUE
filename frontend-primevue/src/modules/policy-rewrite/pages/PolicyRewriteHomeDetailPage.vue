@@ -19,6 +19,8 @@ import { useTabStore } from "@/stores/tabs";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapshot.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
+import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
+import { documentContextForQuote } from "../services/documentGeneration";
 import {
   normalizeRewriteHomeContract,
   type RewriteHomeContract,
@@ -32,6 +34,7 @@ const error = ref("");
 const quote = ref<PolicyRewriteQuote<RewriteHomeContract> | null>(null);
 const revisions = ref<PolicyRewriteRevisionDetail<RewriteHomeContract> | null>(null);
 const activeTab = ref("policy-information");
+const documentsRefresh = ref(0);
 
 const issuedRevision = computed(
   () =>
@@ -143,7 +146,15 @@ onActivated(() => {
             </p>
           </div>
         </div>
-        <Tag :value="statusLabel" :severity="quote.status === 'issued' ? 'success' : 'secondary'" />
+        <div class="flex flex-wrap items-center gap-2">
+          <Tag :value="statusLabel" :severity="quote.status === 'issued' ? 'success' : 'secondary'" />
+          <RewriteDocumentActions
+            :customer-code="customerCode"
+            :quote-id="quote.id"
+            :context="documentContextForQuote(quote)"
+            @generated="documentsRefresh++"
+          />
+        </div>
       </header>
 
       <Message
@@ -173,6 +184,7 @@ onActivated(() => {
             <TabPanel v-if="quote.status === 'issued'" value="documents" class="pt-4">
               <RewritePolicyDocumentsPanel
                 v-if="activeTab === 'documents'"
+                :refresh-key="documentsRefresh"
                 :customer-code="customerCode"
                 :quote-id="quote.id"
                 contract-type="home"

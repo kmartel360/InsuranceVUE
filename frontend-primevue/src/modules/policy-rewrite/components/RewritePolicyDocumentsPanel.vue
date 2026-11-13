@@ -24,6 +24,7 @@ const props = defineProps<{
   lineOfBusinessId?: number;
   formId?: number | null;
   formVersion?: number | null;
+  refreshKey?: number;
 }>();
 
 const toast = useToast();
@@ -68,7 +69,7 @@ async function load() {
 }
 
 watch(
-  () => [props.customerCode, props.quoteId] as const,
+  () => [props.customerCode, props.quoteId, props.refreshKey] as const,
   () => {
     documents.value = null;
     void load();

@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import uuid
+from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,6 +19,7 @@ from pypdf import PdfReader
 import models
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.services.policy.rewrite_documents import service
+from app.services.policy.rewrite_documents import liability_slips
 from app.utils.documents.document_service import DocumentService
 from tests.auth_support import established_session_headers
 from tests.test_policy_rewrite_auto_quotes import _financial_policy
@@ -205,7 +207,9 @@ def test_pdf_generation_requires_explicit_overflow_confirmation_before_creating_
 ):
     if not shutil.which("pdftk"):
         pytest.skip("pdftk is required for the PDF generation integration test.")
-    backend.quote.named_insureds = [{"company_name": "First Company"}, {"company_name": "Second Company"}]
+    snapshot = deepcopy(backend.revision.contract_snapshot)
+    snapshot["named_insureds"] = [{"company_name": "First Company"}, {"company_name": "Second Company"}]
+    backend.revision.contract_snapshot = snapshot
     db.session.commit()
     uploaded = _upload(backend, admin_headers, file=(_choice_pdf(), "rows.pdf"), metadata={
         "field_mappings": {"year": {"source": "insureds[0].company_name", "blank_if_missing": True}},
@@ -1057,3 +1061,191 @@ def test_long_template_names_and_policy_numbers_keep_stored_filenames_valid(
     assert len(document.stored_filename) <= 255
     assert document.filename == document.stored_filename
     assert [path.name for path in backend.root.rglob("*.pdf")] == [document.stored_filename]
+
+
+@pytest.mark.parametrize("count", [1, 4, 5, 12])
+@pytest.mark.skipif(shutil.which("pdftk") is None, reason="Requires production pdftk renderer")
+def test_liability_slips_flatten_and_paginate_every_selected_vehicle(tmp_path, count):
+    values = [{
+        "insurance_company": "EXAMPLE NORTHERN GENERAL INSURANCE COMPANY OF CANADA",
+        "named_insured": "EXAMPLE AUTOMOTIVE SERVICES AND COMMERCIAL OPERATIONS INC. & Alexandra Example & Morgan Example",
+        "insured_address": "1234 Example Boulevard West, Suite 567",
+        "insured_city_province_postal": "Mississauga, ON A1A 1A1",
+        "policy_number": "AUTO-SAMPLE-1234567",
+        "effective_date": "2026-11-15", "expiry_date": "2027-11-15",
+        "vehicle_insured": "2026 Toyota Grand Highlander Hybrid Limited AWD",
+        "vin": f"1HGCM82633A{123450 + index:06d}",
+    } for index in range(count)]
+    output = tmp_path / "slips.pdf"
+    liability_slips._render_slips(values, output)
+    pdf = PdfReader(output)
+    assert len(pdf.pages) == (count + 3) // 4
+    assert not pdf.get_fields()
+    for index, page in enumerate(pdf.pages):
+        assert tuple(page.mediabox) == (0, 0, 612, 792)
+        printed = " ".join(page.extract_text().split())
+        expected = values[index * 4:(index + 1) * 4]
+        assert printed.count(values[0]["policy_number"]) == len(expected)
+        for record in expected:
+            for value in record.values():
+                assert " ".join(value.split()) in printed
+
+
+@pytest.fixture
+def liability_backend(backend, db):
+    category = models.DocumentCategory(name="LIABILITY SLIP", category_type="client_document", is_active=True)
+    db.session.add(category)
+    contract = deepcopy(backend.revision.contract_snapshot["contract_data"])
+    vehicle = deepcopy(contract["vehicles"][0])
+    contract["vehicles"] = [
+        {**vehicle, "vehicle_key": f"car-{index}", "vin": f"1HGCM82633A{123450 + index:06d}"}
+        for index in range(5)
+    ]
+    backend.quote.contract_data = contract
+    saved_snapshot = deepcopy(backend.revision.contract_snapshot)
+    saved_snapshot["contract_data"] = deepcopy(contract)
+    saved_snapshot["contract_data"]["vehicles"][0]["vin"] = "1HGCM82633A999999"
+    saved_snapshot["policy_number"] = "IMMUTABLE-POLICY"
+    saved_snapshot["start_date"], saved_snapshot["expiry_date"] = "2024-01-01", "2025-01-01"
+    saved_snapshot["resolved_addresses"] = {
+        "mailing": {"address1": "1 Saved Street", "address2": "Unit 5", "city": "Ottawa", "province": "ON", "postal_code": "A1A 1A1"},
+    }
+    backend.revision.contract_snapshot = saved_snapshot
+    db.session.commit()
+    return backend
+
+
+@pytest.mark.parametrize("saved_quote", [True, False])
+def test_liability_slips_use_only_the_chosen_saved_source_and_store_one_document(
+    liability_backend, db, admin_headers, monkeypatch, saved_quote,
+):
+    backend = liability_backend
+    backend.quote.status = "quote" if saved_quote else "issued"
+    db.session.commit()
+    version = backend.quote.version
+    seen = []
+
+    def render(values, path):
+        seen.extend(values)
+        path.write_bytes(b"%PDF-1.7\nsample")
+
+    monkeypatch.setattr(liability_slips, "_render_slips", render)
+    response = backend.client.post(backend.path + "/liability-slips", headers=admin_headers, json={
+        "vehicle_keys": ["car-4", "car-0"],
+        **({"saved_quote": True, "version": version} if saved_quote else {"revision_id": backend.revision.id}),
+    })
+    assert response.status_code == 201, response.json
+    assert [row["vin"] for row in seen] == [
+        "1HGCM82633A123454", "1HGCM82633A123450" if saved_quote else "1HGCM82633A999999",
+    ]
+    if not saved_quote:
+        assert seen[0]["policy_number"] == "IMMUTABLE-POLICY"
+        assert seen[0]["effective_date"] == "2024-01-01"
+        assert seen[0]["expiry_date"] == "2025-01-01"
+        assert seen[0]["insured_address"] == "1 Saved Street, Unit 5"
+        assert seen[0]["insured_city_province_postal"] == "Ottawa, ON A1A 1A1"
+    document = db.session.get(models.Document, response.json["data"]["document"]["id"])
+    assert document.policy_id is None and document.template_id is None
+    assert document.policy_rewrite_document_template_id is None
+    assert document.policy_rewrite_quote_id == backend.quote.id
+    assert document.policy_rewrite_revision_id == (None if saved_quote else backend.revision.id)
+    assert backend.client.get(backend.path + "/documents", headers=admin_headers).json["data"][0]["id"] == document.id
+    assert db.session.get(models.PolicyRewriteQuote, backend.quote.id).version == version
+    assert models.PolicyRewriteRevision.query.filter_by(quote_id=backend.quote.id).count() == 2
+    assert models.Document.query.filter_by(policy_rewrite_quote_id=backend.quote.id).count() == 1
+    assert models.AuditLog.query.filter_by(entity_type="policy_rewrite_document").count() == 1
+
+
+@pytest.mark.parametrize(("overrides", "status"), [
+    ({"vehicle_keys": []}, 422),
+    ({"vehicle_keys": ["car-0", "car-0"]}, 422),
+    ({"vehicle_keys": ["another-source"]}, 422),
+    ({"version": 999999}, 409),
+    ({"saved_quote": False}, 422),
+    ({"cancellation_id": 1}, 422),
+    ({"effective_date": "2026-01-01"}, 422),
+])
+def test_liability_slips_reject_invalid_selection_source_and_stale_version(
+    liability_backend, admin_headers, monkeypatch, overrides, status,
+):
+    backend = liability_backend
+    monkeypatch.setattr(liability_slips, "_render_slips", lambda *_args: pytest.fail("Must not render invalid requests"))
+    response = backend.client.post(backend.path + "/liability-slips", headers=admin_headers, json={
+        "vehicle_keys": ["car-0"], "saved_quote": True, "version": backend.quote.version, **overrides,
+    })
+    assert response.status_code == status, response.json
+    assert models.Document.query.filter_by(policy_rewrite_quote_id=backend.quote.id).count() == 0
+    assert not list(backend.root.rglob("*.pdf"))
+
+
+def test_liability_slips_reject_other_policy_revisions_and_review_sources(liability_backend, admin_headers):
+    backend = liability_backend
+    for revision_id, expected in ((backend.revision.id + 9999, 404), (
+        models.PolicyRewriteRevision.query.filter_by(quote_id=backend.quote.id, revision_type="review").one().id, 409,
+    )):
+        response = backend.client.post(backend.path + "/liability-slips", headers=admin_headers, json={
+            "vehicle_keys": ["car-0"], "revision_id": revision_id,
+        })
+        assert response.status_code == expected, response.json
+    assert models.Document.query.filter_by(policy_rewrite_quote_id=backend.quote.id).count() == 0
+
+
+def test_liability_slip_render_failure_removes_partial_output(liability_backend, admin_headers, monkeypatch):
+    backend = liability_backend
+
+    def fail(_values, path):
+        path.write_bytes(b"%PDF-1.7\npartial")
+        raise RuntimeError("Renderer failed")
+
+    monkeypatch.setattr(liability_slips, "_render_slips", fail)
+    response = backend.client.post(backend.path + "/liability-slips", headers=admin_headers, json={
+        "vehicle_keys": ["car-0"], "saved_quote": True, "version": backend.quote.version,
+    })
+    assert response.status_code == 500, response.json
+    assert models.Document.query.filter_by(policy_rewrite_quote_id=backend.quote.id).count() == 0
+    assert not list(backend.root.rglob("*.pdf"))
+
+
+@pytest.mark.parametrize("corrected", [False, True])
+def test_current_liability_source_uses_latest_issued_change_and_asset_corrections(
+    liability_backend, db, admin_headers, monkeypatch, corrected,
+):
+    backend = liability_backend
+    snapshot = deepcopy(backend.revision.contract_snapshot)
+    vehicle = deepcopy(snapshot["contract_data"]["vehicles"][0])
+    snapshot["contract_data"]["vehicles"] = [{**vehicle, "vehicle_key": "added-by-change", "vin": "ISSUED-CHANGE-VIN"}]
+    change = models.PolicyRewriteChange(
+        quote_id=backend.quote.id, status="issued", contract_snapshot=snapshot,
+        effective_at=datetime(2027, 1, 1, tzinfo=timezone.utc),
+    )
+    db.session.add(change)
+    db.session.flush()
+    db.session.add(models.PolicyRewriteRevision(
+        quote_id=backend.quote.id, quote_version=backend.quote.version,
+        change_id=change.id, revision_type="change_issue", contract_snapshot=snapshot,
+    ))
+    if corrected:
+        corrected_snapshot = deepcopy(snapshot)
+        corrected_snapshot["contract_data"]["vehicles"][0]["vin"] = "CORRECTED-VIN"
+        db.session.add(models.PolicyRewriteRevision(
+            quote_id=backend.quote.id, quote_version=backend.quote.version,
+            change_id=change.id, revision_type="asset_edit", contract_snapshot=corrected_snapshot,
+        ))
+    db.session.commit()
+    seen = []
+
+    def render(values, path):
+        seen.extend(values)
+        path.write_bytes(b"%PDF-1.7\nsample")
+
+    monkeypatch.setattr(liability_slips, "_render_slips", render)
+    fields = backend.client.get(
+        backend.path + "/document-fields", headers=admin_headers, query_string={"saved_quote": "true"},
+    )
+    assert fields.status_code == 200, fields.json
+    assert fields.json["data"]["assets"]["vehicles"][0]["key"] == "added-by-change"
+    response = backend.client.post(backend.path + "/liability-slips", headers=admin_headers, json={
+        "vehicle_keys": ["added-by-change"], "saved_quote": True, "version": fields.json["data"]["quote_version"],
+    })
+    assert response.status_code == 201, response.json
+    assert seen[0]["vin"] == ("CORRECTED-VIN" if corrected else "ISSUED-CHANGE-VIN")

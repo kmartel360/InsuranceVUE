@@ -8,6 +8,7 @@ import Dialog from "primevue/dialog";
 import PolicyRewriteAutoDetailPage from "./PolicyRewriteAutoDetailPage.vue";
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
+import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
 import type {
   PolicyRewriteRevisionDetail,
   RewriteContractSnapshot,
@@ -1187,12 +1188,18 @@ describe("Rewrite documents tab", () => {
 
     const panel = wrapper.findComponent(RewritePolicyDocumentsPanel);
     expect(panel.exists()).toBe(true);
-    expect(panel.props()).toEqual({
+    expect(panel.props()).toMatchObject({
       customerCode: "123456",
       quoteId: 9,
       contractType: "auto",
       lineOfBusinessId: 2,
+      refreshKey: 0,
     });
+    expect(wrapper.find('header [aria-label="Liability slips"]').exists()).toBe(true);
+    expect(wrapper.find('header [aria-label="Generate document"]').exists()).toBe(true);
+    wrapper.findComponent(RewriteDocumentActions).vm.$emit("generated", { id: 77 });
+    await flushPromises();
+    expect((panel.props() as { refreshKey: number }).refreshKey).toBe(1);
     expect(wrapper.find('[aria-label="Transaction History"]').exists()).toBe(false);
     expect(wrapper.find('[aria-label="Change Drafts"]').exists()).toBe(false);
   });

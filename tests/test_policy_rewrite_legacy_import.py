@@ -242,6 +242,77 @@ def test_legacy_import_dry_run_commit_reconcile_and_idempotency(app, db, test_us
     assert models.PolicyRewriteQuote.query.count() == 1
 
 
+def test_legacy_import_pins_form_contract_with_unrecorded_assets(app, db, test_user):
+    _account, chain, term = _issued_legacy_root_renewal(db, test_user)
+    line = db.session.get(models.LineOfBusiness, term.line_of_business_id)
+    form = models.CoverageBuilderRewriteForm(
+        name="Commercial import form",
+        definition={"schema_version": 1, "pages": [], "specialty_pages": []},
+        published_version=2,
+        created_by="Test",
+        updated_by="Test",
+    )
+    db.session.add(form)
+    db.session.flush()
+    db.session.add(models.CoverageBuilderRewriteFormVersion(
+        form_id=form.id,
+        number=2,
+        name=form.name,
+        definition=form.definition,
+        published_by="Test",
+    ))
+    line.coverage_builder_rewrite_form_id = form.id
+    db.session.commit()
+    _enable_rewrite_import(db)
+
+    dry_run = run_import(operator="Import Operator", chain_id=chain.id)
+    assert dry_run["ready"] == 1, dry_run["chains"]
+    assert models.PolicyRewriteQuote.query.count() == 0
+
+    result = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
+    assert result["imported"] == 1, result["chains"]
+    quote = models.PolicyRewriteQuote.query.filter_by(legacy_policy_term_id=term.id).one()
+    assert quote.assets_unrecorded is True
+    assert quote.contract_data == {
+        "schema_version": 1,
+        "form_id": form.id,
+        "form_version": 2,
+        "policy_answers": {},
+        "policy_locked_answers": {},
+        "policy_specialty_pages": [],
+        "locations": [],
+    }
+    revision = models.PolicyRewriteRevision.query.filter_by(
+        quote_id=quote.id, revision_type="issue",
+    ).one()
+    assert revision.contract_snapshot["contract_data"] == quote.contract_data
+    assert drift_report(chain_id=chain.id)["differences"] == []
+
+
+def test_legacy_import_blocks_unpublished_form_without_saving(db, test_user):
+    account, chain, term = _issued_legacy_root_renewal(db, test_user)
+    form = models.CoverageBuilderRewriteForm(
+        name="Unpublished import form",
+        definition={"schema_version": 1, "pages": [], "specialty_pages": []},
+        published_version=0,
+        created_by="Test",
+        updated_by="Test",
+    )
+    db.session.add(form)
+    db.session.flush()
+    line = db.session.get(models.LineOfBusiness, term.line_of_business_id)
+    line.coverage_builder_rewrite_form_id = form.id
+    db.session.commit()
+    _enable_rewrite_import(db)
+
+    result = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
+
+    assert result["blocked"] == 1
+    assert any("Assign a published" in error for error in result["chains"][0]["errors"])
+    assert models.PolicyRewriteQuote.query.count() == 0
+    assert account.policy_rewrite_enabled is False
+
+
 def test_legacy_import_preserves_rounded_allocations_and_rebuilds_commission_basis(
     app, db, test_user,
 ):

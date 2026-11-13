@@ -274,11 +274,12 @@ it("mounts the documents panel for this Home policy only once its tab is opened"
 
   const panel = wrapper!.findComponent(RewritePolicyDocumentsPanel);
   expect(panel.exists()).toBe(true);
-  expect(panel.props()).toEqual({
+  expect(panel.props()).toMatchObject({
     customerCode: "100001",
     quoteId: 9,
     contractType: "home",
     lineOfBusinessId: 4,
+    refreshKey: 0,
   });
 });
 

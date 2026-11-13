@@ -11,6 +11,7 @@ import models
 from app.auth import get_current_user
 from app.extensions import db
 from app.services.policy.rewrite_documents import service
+from app.services.policy.rewrite_documents.liability_slips import generate_liability_slips
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from .policy_rewrite import _account_for_user, _error
 from .policy_rewrite_document_schemas import (
@@ -20,6 +21,7 @@ from .policy_rewrite_document_schemas import (
     RewriteDocumentTemplateCreateSchema,
     RewriteDocumentTemplateQuerySchema,
     RewriteDocumentTemplateUpdateSchema,
+    RewriteLiabilitySlipsGenerateSchema,
 )
 from .utils import register_error_handlers, require_admin, require_auth, user_is_admin
 
@@ -257,6 +259,7 @@ def document_fields(customer_code, quote_id):
     return jsonify({
         "success": True,
         "data": {
+            "quote_version": quote.version,
             "revision_id": context["revision_id"],
             "cancellation_id": context["cancellation_id"],
             "revision_type": context["revision_type"],
@@ -265,6 +268,40 @@ def document_fields(customer_code, quote_id):
             "assets": context["assets"],
         },
     })
+
+
+@bp.route(_QUOTE_BASE + "/liability-slips", methods=["POST"])
+def generate_quote_liability_slips(customer_code, quote_id):
+    account, _user, quote = _account_quote(customer_code, quote_id)
+    if account is None:
+        return _error("Account or policy not found.", 404)
+    try:
+        data = RewriteLiabilitySlipsGenerateSchema().load(request.get_json() or {})
+    except ValidationError as error:
+        return _error("Invalid liability-slip request.", 422, label="Validation failed", details=error.messages)
+    revision = None
+    if not data["saved_quote"]:
+        revision, _cancellation, error_response = _revision_or_cancellation(quote, data["revision_id"], None)
+        if error_response:
+            return error_response
+    try:
+        document = generate_liability_slips(
+            quote, data["vehicle_keys"], revision=revision, saved_quote=data["saved_quote"],
+            version=data.get("version"),
+        )
+    except PolicyRewriteQuoteError as error:
+        return _error(str(error), error.status_code)
+    except Exception as error:
+        db.session.rollback()
+        logger.error(
+            "Rewrite liability slips failed (quote_id=%s, revision_id=%s, error_type=%s)",
+            quote_id, data.get("revision_id"), type(error).__name__,
+        )
+        return _error("The liability slips could not be generated.", 500)
+    return jsonify({
+        "success": True,
+        "data": {"document": document.to_dict(), "download_url": f"/api/documents/{document.id}/download"},
+    }), 201
 
 
 @bp.route(_QUOTE_BASE + "/revisions/<int:revision_id>/documents", methods=["POST"])
