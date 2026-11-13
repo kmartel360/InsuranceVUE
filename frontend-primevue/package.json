@@ -43,6 +43,7 @@
     "gridstack": "^14.0.0",
     "ical.js": "^2.2.1",
     "json5": "^2.2.3",
+    "pdfjs-dist": "^6.5.438",
     "pinia": "^4.1.0",
     "primeicons": "^7.0.0",
     "primevue": "^4.5.5",

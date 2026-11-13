@@ -37,6 +37,8 @@ const props = defineProps<{
   loading?: boolean;
   error?: string | null;
   disabled?: boolean;
+  simple?: boolean;
+  idPrefix?: string;
 }>();
 const emit = defineEmits<{
   "update:rows": [rows: MappingRow[]];
@@ -49,6 +51,7 @@ const LIST_RULE =
   "For a repeated list such as drivers, choose the item number; generating fails when that item does not exist.";
 
 const search = ref("");
+const prefix = computed(() => props.idPrefix ?? "rewrite-map");
 const statusFilter = ref("all");
 const importMessage = ref("");
 const importError = ref("");
@@ -154,6 +157,7 @@ const validItem = (value: number | null | undefined): boolean =>
   value != null && Number.isInteger(value) && value >= 1;
 
 function incompleteText(row: MappingRow): string {
+  if (row.source === null) return "Choose the saved data field to use.";
   const labels = levels(row);
   const missing = labels.filter((_, position) => !validItem(row.items[position]));
   const names = missing.length > 0 ? missing : labels;
@@ -205,10 +209,10 @@ const setItem = (index: number, position: number, value: number | null | undefin
 
 <template>
   <div class="space-y-4">
-    <p class="m-0 text-sm text-surface-500">
+    <p v-if="!simple" class="m-0 text-sm text-surface-500">
       {{ help }} Changing a source resets that field's output rules.
     </p>
-    <div v-if="fileType === 'pdf_form'" class="flex flex-wrap items-center gap-3">
+    <div v-if="fileType === 'pdf_form' && !simple" class="flex flex-wrap items-center gap-3">
       <label class="text-sm text-surface-700">
         Import reviewed mappings (JSON)
         <input
@@ -231,7 +235,7 @@ const setItem = (index: number, position: number, value: number | null | undefin
     <Message v-if="importError" severity="error" :closable="false">{{ importError }}</Message>
 
     <details
-      v-if="hasAutoBinderHelpers && !loading && !error"
+      v-if="!simple && hasAutoBinderHelpers && !loading && !error"
       class="rounded-lg border border-surface-200 p-3 text-sm text-surface-700"
     >
       <summary class="cursor-pointer font-semibold text-surface-900">
@@ -279,7 +283,7 @@ const setItem = (index: number, position: number, value: number | null | undefin
         <span v-if="activeCount > 0" class="text-sm text-surface-700">{{ summary }}</span>
         <InputText
           v-if="searchable"
-          id="rewrite-map-search"
+          :id="`${prefix}-search`"
           v-model="search"
           placeholder="Find a field"
           aria-label="Find a field"
@@ -296,7 +300,7 @@ const setItem = (index: number, position: number, value: number | null | undefin
         >
           <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-start">
             <span
-              :id="`rewrite-map-${index}-target`"
+              :id="`${prefix}-${index}-target`"
               class="min-w-0 break-words text-sm font-semibold text-surface-900"
             >
               {{ row.target }}
@@ -330,8 +334,8 @@ const setItem = (index: number, position: number, value: number | null | undefin
                   filter
                   show-clear
                   scroll-height="22rem"
-                  :input-id="`rewrite-map-${index}-source`"
-                  :aria-labelledby="`rewrite-map-${index}-target`"
+                  :input-id="`${prefix}-${index}-source`"
+                  :aria-labelledby="`${prefix}-${index}-target`"
                   :disabled="disabled"
                   class="min-w-56 flex-1"
                   @update:model-value="setSource(index, $event)"
@@ -345,13 +349,15 @@ const setItem = (index: number, position: number, value: number | null | undefin
                   <template #option="{ option }">
                     <div class="min-w-0">
                       <div class="text-sm text-surface-900">{{ option.label }}</div>
-                      <div class="break-all text-xs text-surface-500">{{ option.path }}</div>
+                      <div v-if="!simple" class="break-all text-xs text-surface-500">
+                        {{ option.path }}
+                      </div>
                     </div>
                   </template>
                 </Select>
                 <template v-for="(level, position) in levels(row)" :key="position">
                   <label
-                    :for="`rewrite-map-${index}-item-${position}`"
+                    :for="`${prefix}-${index}-item-${position}`"
                     class="text-sm text-surface-500"
                   >
                     {{ level }} #
@@ -362,7 +368,7 @@ const setItem = (index: number, position: number, value: number | null | undefin
                     :max="99"
                     :use-grouping="false"
                     :max-fraction-digits="0"
-                    :input-id="`rewrite-map-${index}-item-${position}`"
+                    :input-id="`${prefix}-${index}-item-${position}`"
                     :aria-label="`${level} number for ${row.target}`"
                     :disabled="disabled"
                     class="w-20"
@@ -411,8 +417,27 @@ const setItem = (index: number, position: number, value: number | null | undefin
                 :closable="false"
                 >{{ warning }}</Message
               >
+              <details
+                v-if="simple && fileType === 'pdf_form' && row.source !== null && !row.unused"
+                class="text-sm text-surface-700"
+              >
+                <summary class="cursor-pointer">
+                  Advanced output rules{{
+                    row.rules && Object.keys(row.rules).length ? " (configured)" : ""
+                  }}
+                </summary>
+                <RewritePdfMappingRules
+                  :model-value="row.rules ?? {}"
+                  :pdf-field="pdfMetadata.get(row.target)"
+                  :source-type="sourceTypes.get(row.source)"
+                  :repeated="row.source.includes('[]')"
+                  :catalogue="catalogue"
+                  :disabled="disabled"
+                  @update:model-value="replaceRow(index, { ...row, rules: $event })"
+                />
+              </details>
               <RewritePdfMappingRules
-                v-if="fileType === 'pdf_form' && row.source !== null && !row.unused"
+                v-if="!simple && fileType === 'pdf_form' && row.source !== null && !row.unused"
                 :model-value="row.rules ?? {}"
                 :pdf-field="pdfMetadata.get(row.target)"
                 :source-type="sourceTypes.get(row.source)"

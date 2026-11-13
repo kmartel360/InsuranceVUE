@@ -309,6 +309,17 @@ describe("missingRequiredInputs", () => {
 });
 
 describe("buildInputValues", () => {
+  it("preserves exact PDF choice exports and leading zeroes in banking text", () => {
+    const fields = [
+      field({ key: "product", type: "choice", options: [{ label: "Auto", value: "Auto Plan " }] }),
+      field({ key: "bank", type: "text" }),
+    ];
+    expect(buildInputValues(fields, { product: "Auto Plan ", bank: "001" })).toEqual({
+      product: "Auto Plan ",
+      bank: "001",
+    });
+  });
+
   it("sends only the template's inputs, converted to what the server expects", () => {
     const fields = [
       field({ key: "note", type: "text" }),

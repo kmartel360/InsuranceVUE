@@ -9,6 +9,7 @@ import Dialog from "primevue/dialog";
 import InputNumber from "primevue/inputnumber";
 import Password from "primevue/password";
 import Select from "primevue/select";
+import RadioButton from "primevue/radiobutton";
 import type { PolicyRewriteRevision, RewriteContractSnapshot } from "@/services/policyRewriteApi";
 import type {
   RewriteDocumentContractType,
@@ -430,6 +431,60 @@ describe("generate document dialog", () => {
     expect(selectById("rewrite-doc-template").props("modelValue")).toBe(1);
     expect(wrapper.text()).toContain("The policy declarations page.");
     expect(generateButton().attributes("disabled")).toBeUndefined();
+  });
+
+  it("uses grouped choice labels, validates the withdrawal day, and sends PDF choice values", async () => {
+    mocks.listTemplates.mockResolvedValue([
+      template({
+        id: 8,
+        name: "Scheduled payments",
+        input_fields: [
+          input({
+            key: "product",
+            label: "Product",
+            type: "choice",
+            required: true,
+            section: "Policy details",
+            options: [{ label: "Personal auto", value: "Auto" }],
+          }),
+          input({
+            key: "transit",
+            label: "Transit number",
+            section: "Bank account",
+            width: "third",
+          }),
+          input({
+            key: "day",
+            label: "Withdrawal day",
+            type: "number",
+            min: 1,
+            max: 31,
+            integer: true,
+            section: "Bank account",
+          }),
+        ],
+      }),
+    ]);
+    await open();
+    expect(generateButton().attributes("disabled")).toBeDefined();
+    expect(wrapper.findAll("fieldset legend").map((legend) => legend.text())).toEqual([
+      "Policy details",
+      "Bank account",
+    ]);
+    expect(wrapper.text()).toContain("Personal auto");
+    wrapper.findComponent(RadioButton).vm.$emit("update:modelValue", "Auto");
+    await wrapper.find("#rewrite-doc-input-transit").setValue("00123");
+    wrapper.findComponent(InputNumber).vm.$emit("update:modelValue", 32);
+    await flushPromises();
+    expect(wrapper.text()).toContain("Withdrawal day: maximum 31.");
+    expect(generateButton().attributes("disabled")).toBeDefined();
+    wrapper.findComponent(InputNumber).vm.$emit("update:modelValue", 15);
+    await flushPromises();
+    await generate();
+    expect(mocks.generateFromRevision).toHaveBeenCalledWith("123456", 9, 13, {
+      template_id: 8,
+      inputs: { product: "Auto", transit: "00123", day: 15 },
+    });
   });
 
   it("bases a document on the newest snapshot still in effect and sends no inputs for a plain template", async () => {

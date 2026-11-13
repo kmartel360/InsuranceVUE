@@ -16,8 +16,7 @@ import type {
   RewriteDocumentTemplateDetail,
 } from "@/services/policyRewriteDocumentsApi";
 import type { MappingRow } from "../services/documentTemplateEditor";
-import RewriteTemplateInputFieldsEditor from "../components/RewriteTemplateInputFieldsEditor.vue";
-import RewriteTemplateMappingEditor from "../components/RewriteTemplateMappingEditor.vue";
+import RewriteDocumentFieldsEditor from "../components/RewriteDocumentFieldsEditor.vue";
 import PolicyRewriteDocumentTemplatePage from "./PolicyRewriteDocumentTemplatePage.vue";
 
 const mocks = vi.hoisted(() => ({
@@ -227,8 +226,8 @@ const buttonByLabel = (label: string) =>
   wrapper.findAllComponents(Button).find((button) => button.props("label") === label)!;
 const selectById = (id: string) =>
   wrapper.findAllComponents(Select).find((select) => select.props("inputId") === id)!;
-const mappingEditor = () => wrapper.findComponent(RewriteTemplateMappingEditor);
-const inputsEditor = () => wrapper.findComponent(RewriteTemplateInputFieldsEditor);
+const mappingEditor = () => wrapper.findComponent(RewriteDocumentFieldsEditor);
+const inputsEditor = mappingEditor;
 // The lint pass cannot see the props of .vue imports, so read them as a plain record.
 const mappingProps = () => mappingEditor().props() as unknown as Record<string, unknown>;
 const inputsProps = () => inputsEditor().props() as unknown as Record<string, unknown>;
@@ -248,11 +247,19 @@ async function chooseScope(value: string) {
   await flushPromises();
 }
 async function editRows(edit: (rows: MappingRow[]) => MappingRow[]) {
-  mappingEditor().vm.$emit("update:rows", edit(mappingProps().rows as MappingRow[]));
+  mappingEditor().vm.$emit("change", {
+    rows: edit(mappingProps().rows as MappingRow[]),
+    inputs: mappingProps().inputFields,
+    blankFields: mappingProps().blankFields,
+  });
   await flushPromises();
 }
 async function editInputs(fields: RewriteDocumentInputField[]) {
-  inputsEditor().vm.$emit("update:modelValue", fields);
+  inputsEditor().vm.$emit("change", {
+    rows: mappingProps().rows,
+    inputs: fields,
+    blankFields: mappingProps().blankFields,
+  });
   await flushPromises();
 }
 async function save() {
@@ -341,10 +348,10 @@ describe("loading the template", () => {
 });
 
 describe("tabs", () => {
-  it("opens on settings", async () => {
+  it("opens on data-driven fields", async () => {
     await open();
 
-    expect(activeTab()).toBe("settings");
+    expect(activeTab()).toBe("mappings");
   });
 
   it("opens on the requested tab", async () => {
@@ -356,7 +363,7 @@ describe("tabs", () => {
   it("ignores a tab that does not exist", async () => {
     await open({ tab: "elsewhere" });
 
-    expect(activeTab()).toBe("settings");
+    expect(activeTab()).toBe("mappings");
   });
 
   it("counts the variables to map and the one-off inputs", async () => {
@@ -366,7 +373,7 @@ describe("tabs", () => {
     await open();
 
     const labels = wrapper.findAllComponents(Tab).map((tab) => tab.text());
-    expect(labels).toEqual(["Settings", "Field mappings (2)", "One-off inputs (1)"]);
+    expect(labels).toEqual(["Data-driven fields", "User-input fields (1)", "Settings"]);
   });
 });
 
@@ -801,8 +808,7 @@ describe("saving", () => {
     await editRows(mapDriver([1]));
     expect(isDisabled(saveButton())).toBe(false);
 
-    mappingEditor().vm.$emit("update:rows", original);
-    await flushPromises();
+    await editRows(() => original);
 
     expect(isDisabled(saveButton())).toBe(true);
   });
@@ -954,7 +960,7 @@ describe("discarding", () => {
       { target: "PolicyNo", source: "policy.policy_number", items: [], unused: false },
       { target: "FirstDriver", source: null, items: [], unused: false },
     ]);
-    expect(inputsProps().modelValue).toEqual([]);
+    expect(inputsProps().inputFields).toEqual([]);
     expect(isDisabled(saveButton())).toBe(true);
   });
 

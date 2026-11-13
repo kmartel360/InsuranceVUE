@@ -2,23 +2,17 @@
 import { computed, ref, watch } from "vue";
 import Button from "primevue/button";
 import Checkbox from "primevue/checkbox";
-import DatePicker from "primevue/datepicker";
 import Dialog from "primevue/dialog";
-import InputNumber from "primevue/inputnumber";
-import InputText from "primevue/inputtext";
 import Message from "primevue/message";
-import Password from "primevue/password";
 import Select from "primevue/select";
 import Skeleton from "primevue/skeleton";
-import ContactSelector from "@/components/contacts/ContactSelector.vue";
-import type { AdditionalInterest } from "@/services/contactsApi";
+import RewriteDocumentInputs from "./RewriteDocumentInputs.vue";
 import { viewNative } from "@/utils/native";
 import { policyRewriteApi } from "@/services/policyRewriteApi";
 import {
   policyRewriteDocumentsApi,
   rewriteDocumentDisplayName,
   type RewriteDocumentContractType,
-  type RewriteDocumentInputField,
   type RewriteDocumentTemplate,
   type RewriteGeneratedDocument,
 } from "@/services/policyRewriteDocumentsApi";
@@ -30,6 +24,7 @@ import {
   documentSources,
   groupTemplatesByPurpose,
   initialInputDrafts,
+  invalidInputMessages,
   missingRequiredInputs,
   missingSourceMessage,
   sourcesForPurpose,
@@ -88,6 +83,7 @@ const selectedSource = computed(
   () => eligibleSources.value.find((source) => source.key === sourceKey.value) ?? null,
 );
 const missingInputs = computed(() => missingRequiredInputs(fields.value, drafts.value));
+const invalidInputs = computed(() => invalidInputMessages(fields.value, drafts.value));
 const templateOptions = computed(() => groupTemplatesByPurpose(templates.value));
 const ready = computed(
   () =>
@@ -102,7 +98,8 @@ const ready = computed(
         !assetsError.value &&
         selectionKey.value !== null &&
         assets.value.some((asset) => asset.key === selectionKey.value))) &&
-    missingInputs.value.length === 0,
+    missingInputs.value.length === 0 &&
+    invalidInputs.value.length === 0,
 );
 const canGenerate = computed(() => ready.value && (!overflow.value || overflowConfirmed.value));
 watch([templateId, sourceKey, selectionKey, () => props.modelValue], () => {
@@ -181,7 +178,8 @@ watch(templateId, () => {
   drafts.value = initialInputDrafts(fields.value);
   sourceKey.value =
     eligibleSources.value.find((source) => source.key === props.initialSourceKey)?.key ??
-    defaultSource(eligibleSources.value)?.key ?? null;
+    defaultSource(eligibleSources.value)?.key ??
+    null;
   error.value = "";
 });
 
@@ -256,28 +254,6 @@ async function previewGenerated() {
     opening.value = false;
   }
 }
-function setDraft(key: string, value: unknown) {
-  drafts.value[key] = value;
-}
-function textDraft(key: string): string {
-  const value = drafts.value[key];
-  return typeof value === "string" ? value : "";
-}
-function dateDraft(key: string): Date | null {
-  const value = drafts.value[key];
-  return value instanceof Date ? value : null;
-}
-function numberDraft(key: string): number | null {
-  const value = drafts.value[key];
-  return typeof value === "number" ? value : null;
-}
-function contactDraft(key: string): AdditionalInterest | null {
-  const value = drafts.value[key];
-  return typeof value === "object" && value !== null ? (value as AdditionalInterest) : null;
-}
-const inputId = (field: RewriteDocumentInputField) => `rewrite-doc-input-${field.key}`;
-const labelId = (field: RewriteDocumentInputField) => `rewrite-doc-label-${field.key}`;
-
 async function generate() {
   const template = selectedTemplate.value;
   const source = selectedSource.value;
@@ -464,83 +440,14 @@ async function generate() {
             </Message>
           </div>
 
-          <fieldset
-            v-if="fields.length > 0"
-            :disabled="submitting"
-            class="m-0 min-w-0 space-y-4 border-0 p-0"
-          >
-            <legend class="mb-3 text-sm font-semibold text-surface-900">
-              Details for this document
-            </legend>
-            <div v-for="field in fields" :key="field.key">
-              <div v-if="field.type === 'checkbox'" class="flex items-center gap-2">
-                <Checkbox
-                  :model-value="drafts[field.key] === true"
-                  binary
-                  :input-id="inputId(field)"
-                  @update:model-value="setDraft(field.key, $event)"
-                />
-                <label :for="inputId(field)" class="text-sm text-surface-700">{{
-                  field.label
-                }}</label>
-              </div>
-              <template v-else>
-                <label
-                  :id="labelId(field)"
-                  :for="field.type === 'entity' ? undefined : inputId(field)"
-                  class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
-                >
-                  {{ field.label }}
-                  <span v-if="field.required" aria-hidden="true">*</span>
-                  <span v-if="field.required" class="sr-only">(required)</span>
-                  <i v-if="field.sensitive" class="pi pi-lock ml-1 text-xs" aria-hidden="true" />
-                </label>
-                <Password
-                  v-if="field.type === 'text' && field.sensitive"
-                  :model-value="textDraft(field.key)"
-                  :input-id="inputId(field)"
-                  :input-props="{ autocomplete: 'off', maxlength: 4000 }"
-                  :feedback="false"
-                  toggle-mask
-                  fluid
-                  @update:model-value="setDraft(field.key, $event)"
-                />
-                <InputText
-                  v-else-if="field.type === 'text'"
-                  :id="inputId(field)"
-                  :model-value="textDraft(field.key)"
-                  :maxlength="4000"
-                  autocomplete="off"
-                  class="w-full"
-                  @update:model-value="setDraft(field.key, $event)"
-                />
-                <DatePicker
-                  v-else-if="field.type === 'date'"
-                  :model-value="dateDraft(field.key)"
-                  :input-id="inputId(field)"
-                  date-format="yy-mm-dd"
-                  show-icon
-                  fluid
-                  @update:model-value="setDraft(field.key, $event)"
-                />
-                <InputNumber
-                  v-else-if="field.type === 'number'"
-                  :model-value="numberDraft(field.key)"
-                  :input-id="inputId(field)"
-                  :use-grouping="false"
-                  :max-fraction-digits="6"
-                  fluid
-                  @update:model-value="setDraft(field.key, $event)"
-                />
-                <div v-else role="group" :aria-labelledby="labelId(field)">
-                  <ContactSelector
-                    :model-value="contactDraft(field.key)"
-                    :placeholder="`Search ${field.label.toLowerCase()}`"
-                    @update:model-value="setDraft(field.key, $event)"
-                  />
-                </div>
-              </template>
-            </div>
+          <div v-if="fields.length > 0" class="space-y-4">
+            <RewriteDocumentInputs
+              :model-value="drafts"
+              :fields="fields"
+              :disabled="submitting"
+              id-prefix="rewrite-doc-input"
+              @answer="(key, value) => (drafts[key] = value)"
+            />
             <p class="m-0 text-sm text-surface-500">
               <i class="pi pi-lock mr-1 text-xs" aria-hidden="true" />Values entered here are used
               only to fill this document and are not saved.
@@ -548,7 +455,15 @@ async function generate() {
             <p v-if="missingInputs.length > 0" class="m-0 text-sm text-surface-500">
               Required: {{ missingInputs.join(", ") }}
             </p>
-          </fieldset>
+            <p
+              v-for="problem in invalidInputs"
+              :key="problem"
+              role="alert"
+              class="m-0 text-sm text-red-600"
+            >
+              {{ problem }}
+            </p>
+          </div>
         </template>
       </template>
       <Message v-if="overflow" severity="warn" :closable="false">

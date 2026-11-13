@@ -246,6 +246,8 @@ function localDateText(value: unknown): string | null {
 
 function inputValue(field: RewriteDocumentInputField, draft: unknown): RewriteDocumentInputValue {
   switch (field.type) {
+    case "choice":
+      return typeof draft === "string" && draft !== "" ? draft : null;
     case "text": {
       const text = typeof draft === "string" ? draft.trim() : "";
       return text === "" ? null : text;
@@ -286,6 +288,24 @@ export function buildInputValues(
   );
 }
 
+export function invalidInputMessages(
+  fields: RewriteDocumentInputField[],
+  drafts: InputDrafts,
+): string[] {
+  return fields.flatMap((field) => {
+    const value = inputValue(field, drafts[field.key]);
+    if (value === null) return [];
+    if (field.type === "choice" && !field.options?.some((option) => option.value === value))
+      return [`${field.label}: choose an available option.`];
+    if (field.type !== "number" || typeof value !== "number") return [];
+    if (field.integer && !Number.isInteger(value)) return [`${field.label}: enter a whole number.`];
+    if (field.min !== undefined && value < field.min)
+      return [`${field.label}: minimum ${field.min}.`];
+    if (field.max !== undefined && value > field.max)
+      return [`${field.label}: maximum ${field.max}.`];
+    return [];
+  });
+}
 /**
  * Message for a failed generate call. The API client rejects a 409 with the
  * response body itself, so the message can sit on the error or in its response.

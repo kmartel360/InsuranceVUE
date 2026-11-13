@@ -4050,6 +4050,7 @@ class PolicyRewriteDocumentTemplate(db.Model):
     file_type = db.Column(db.String(20), nullable=False)
     field_mappings = db.Column(db.JSON, nullable=False, default=dict)
     input_fields = db.Column(db.JSON, nullable=False, default=list)
+    blank_fields = db.Column(db.JSON, nullable=False, default=list, server_default="[]")
     is_builtin = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     replaces_template_id = db.Column(
         db.Integer,

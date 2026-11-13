@@ -133,6 +133,7 @@ def _serialize_template(template):
         "file_type": template.file_type,
         "field_mappings": template.field_mappings or {},
         "input_fields": template.input_fields or [],
+        "blank_fields": template.blank_fields or [],
         "is_builtin": template.is_builtin,
         "replaces_template_id": template.replaces_template_id,
         "is_active": template.is_active,
@@ -240,6 +241,29 @@ def _validate_mapping_sources(data, mappings, inputs):
             _normalize_indexed_path(mapping["source"]),
         ) != "array":
             raise PolicyRewriteQuoteError(f"PDF field {target}: membership/join rules require a list source.", 422)
+
+
+def _validate_blank_fields(blank_fields, mappings, file_type, path):
+    if not blank_fields:
+        return
+    if len(blank_fields) != len(set(blank_fields)) or set(blank_fields) & set(mappings):
+        raise PolicyRewriteQuoteError("A document field must be mapped or left blank, not both.", 422)
+    if file_type != "pdf_form":
+        raise PolicyRewriteQuoteError("Only PDF fields can be explicitly left blank.", 422)
+    if set(blank_fields) - set(pdf_field_metadata(path)):
+        raise PolicyRewriteQuoteError("Blank fields reference fields that are not in the uploaded form.", 422)
+
+
+def _validate_input_choices(path, mappings, inputs):
+    choices = {f"input.{field['key']}": field["options"] for field in inputs if field["type"] == "choice"}
+    if not choices:
+        return
+    metadata = pdf_field_metadata(path)
+    for target, mapping in mappings.items():
+        options = choices.get(mapping_source(mapping), [])
+        for option in options:
+            rule = mapping if isinstance(mapping, dict) else {}
+            pdf_values({target: transform_value(option["value"], rule, target)}, metadata)
 
 
 def _validate_file(file):
@@ -352,6 +376,9 @@ def create_template(data, file, uploaded_by):
             data.get("field_mappings") or {}, file_type, data["purpose"], data.get("input_fields") or [],
         )
         _validate_mapping_sources(data, data.get("field_mappings") or {}, data.get("input_fields") or [])
+        _validate_blank_fields(data.get("blank_fields") or [], data.get("field_mappings") or {}, file_type, full_path)
+        if file_type == "pdf_form":
+            _validate_input_choices(full_path, data.get("field_mappings") or {}, data.get("input_fields") or [])
 
         template = models.PolicyRewriteDocumentTemplate(
             name=data["name"],
@@ -370,6 +397,7 @@ def create_template(data, file, uploaded_by):
             file_type=file_type,
             field_mappings=data.get("field_mappings") or {},
             input_fields=data.get("input_fields") or [],
+            blank_fields=data.get("blank_fields") or [],
             replaces_template_id=replacement.id if replacement else None,
             uploaded_by=uploaded_by,
         )
@@ -412,6 +440,17 @@ def update_template(template, data):
         )
     if "field_mappings" in data and template.file_type == "pdf_form":
         _validate_pdf_targets(_template_path(template), data["field_mappings"])
+    if "blank_fields" in data or "field_mappings" in data:
+        _validate_blank_fields(
+            data.get("blank_fields", template.blank_fields) or [],
+            data.get("field_mappings", template.field_mappings) or {},
+            template.file_type, _template_path(template),
+        )
+    if inputs_changed and template.file_type == "pdf_form":
+        _validate_input_choices(
+            _template_path(template), data.get("field_mappings", template.field_mappings) or {},
+            data.get("input_fields", template.input_fields) or [],
+        )
 
     # A new category moves the file into that category's folder. The file is copied so the stored
     # one stays valid until the change is committed; only then is the previous file removed.
@@ -514,6 +553,11 @@ class _TransientBoolean(fields.Boolean):
         return value
 
 
+def _validate_whole_number(value):
+    if value != int(value):
+        raise ValidationError("Must be a whole number.")
+
+
 def _validate_inputs(template, raw_inputs):
     definitions = template.input_fields or []
     schema_fields = {}
@@ -531,7 +575,16 @@ def _validate_inputs(template, raw_inputs):
         elif kind == "date":
             field = fields.Date(format="%Y-%m-%d", **options)
         elif kind == "number":
-            field = _TransientNumber(allow_nan=False, **options)
+            validators = []
+            if "min" in definition or "max" in definition:
+                validators.append(validate.Range(min=definition.get("min"), max=definition.get("max")))
+            if definition.get("integer"):
+                validators.append(_validate_whole_number)
+            field = _TransientNumber(allow_nan=False, validate=validators, **options)
+        elif kind == "choice":
+            field = fields.String(
+                validate=validate.OneOf([option["value"] for option in definition["options"]]), **options,
+            )
         elif kind == "checkbox":
             field = _TransientBoolean(**options)
         elif kind == "entity" and definition.get("entity_type") == "additional_interest":
@@ -596,7 +649,7 @@ def _resolve_path(data, path, *, blank_if_missing=False):
 def _pdf_context(template, context):
     mappings = template.field_mappings or {}
     valid_paths = _valid_paths(context, template)
-    result = {}
+    result = {target: None for target in getattr(template, "blank_fields", []) or []}
     for target, mapping in mappings.items():
         path = mapping_source(mapping)
         if any(_normalize_indexed_path(part) not in valid_paths for part in mapping_paths(mapping)):

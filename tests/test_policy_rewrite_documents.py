@@ -898,14 +898,21 @@ def test_rewrite_document_migration_round_trip_matches_models(db):
     )
     selection_module = importlib.util.module_from_spec(selection_spec)
     selection_spec.loader.exec_module(selection_module)
+    input_spec = importlib.util.spec_from_file_location(
+        "rewrite_document_inputs_migration", path.with_name("rewrite_document_inputs_001.py"),
+    )
+    input_module = importlib.util.module_from_spec(input_spec)
+    input_spec.loader.exec_module(input_module)
     connection = db.session.connection()
     with Operations.context(MigrationContext.configure(connection)):
+        input_module.downgrade()
         selection_module.downgrade()
         source_module.downgrade()
         module.downgrade()
         module.upgrade()
         source_module.upgrade()
         selection_module.upgrade()
+        input_module.upgrade()
     inspector = sa.inspect(connection)
     for name in (
         "policy_rewrite_quote_id", "policy_rewrite_revision_id",
@@ -923,6 +930,73 @@ def test_rewrite_document_migration_round_trip_matches_models(db):
     )
     assert form_fk["options"]["ondelete"] == "RESTRICT"
     assert form_fk["referred_columns"] == ["form_id", "number"]
+
+
+def test_document_field_assignments_and_grouped_questions_roundtrip(backend, admin_headers):
+    definitions = [{
+        "key": "product", "label": "Product", "type": "choice", "section": "Policy details",
+        "options": [{"label": "Personal auto", "value": "Yes_4"}, {"label": "IRCA", "value": "No_4"}],
+    }]
+    uploaded = _upload(backend, admin_headers, file=(_choice_pdf(), "questions.pdf"), metadata={
+        "field_mappings": {"question": "input.product"}, "input_fields": definitions, "blank_fields": ["year"],
+    })
+    assert uploaded.status_code == 201, uploaded.json
+    template = uploaded.json["data"]
+    assert template["blank_fields"] == ["year"]
+    assert template["input_fields"][0]["section"] == "Policy details"
+    assert template["input_fields"][0]["options"] == definitions[0]["options"]
+    endpoint = f"/api/policy-rewrite/document-templates/{template['id']}"
+    assert backend.client.put(endpoint, headers=admin_headers, json={
+        "field_mappings": {"question": "input.product", "year": "policy.policy_number"},
+    }).status_code == 422
+    changed = backend.client.put(endpoint, headers=admin_headers, json={
+        "field_mappings": {"question": "input.product", "year": "policy.policy_number"}, "blank_fields": [],
+    })
+    assert changed.status_code == 200, changed.json
+    invalid = backend.client.put(endpoint, headers=admin_headers, json={"blank_fields": ["not_in_pdf"]})
+    assert invalid.status_code == 422, invalid.json
+    invalid_choice = backend.client.put(endpoint, headers=admin_headers, json={
+        "input_fields": [{**definitions[0], "options": [{"label": "Personal auto", "value": "NotInPDF"}]}],
+    })
+    assert invalid_choice.status_code == 422, invalid_choice.json
+
+
+@pytest.mark.parametrize("definition", [
+    {"type": "choice", "options": []},
+    {"type": "choice", "options": [{"label": "Auto", "value": "A"}, {"label": "Other", "value": "A"}]},
+    {"type": "number", "min": 31, "max": 1},
+    {"type": "text", "integer": True},
+])
+def test_invalid_question_configuration_is_rejected(backend, admin_headers, definition):
+    response = _upload(backend, admin_headers, metadata={
+        "input_fields": [{"key": "answer", "label": "Answer", **definition}],
+    })
+    assert response.status_code == 422, response.json
+
+
+def test_explicit_blank_fields_clear_pdf_values():
+    template = SimpleNamespace(input_fields=[], field_mappings={}, blank_fields=["year", "question"])
+    assert service._pdf_context(template, {"fields": [], "data": {}}) == {"year": None, "question": None}
+
+
+@pytest.mark.parametrize("value", [0, 32, 1.5, True])
+def test_document_day_constraints_reject_invalid_values_without_echoing_answers(value):
+    definition = {"key": "day", "label": "Withdrawal day", "type": "number", "min": 1, "max": 31, "integer": True}
+    with pytest.raises(PolicyRewriteQuoteError, match="Invalid or missing document inputs: Withdrawal day"):
+        service._validate_inputs(SimpleNamespace(input_fields=[definition]), {"day": value})
+
+
+def test_choice_inputs_use_pdf_values_and_banking_text_preserves_leading_zeroes():
+    template = SimpleNamespace(input_fields=[
+        {"key": "product", "label": "Product", "type": "choice", "options": [{"label": "Personal auto", "value": "Auto"}]},
+        {"key": "transit", "label": "Transit", "type": "text"},
+        {"key": "day", "label": "Day", "type": "number", "min": 1, "max": 31, "integer": True},
+    ])
+    loaded = service._validate_inputs(template, {"product": "Auto", "transit": "00123", "day": 31})
+    assert loaded["product"] == "Auto"
+    assert loaded["transit"] == "00123"
+    with pytest.raises(PolicyRewriteQuoteError, match="Invalid or missing document inputs: Product"):
+        service._validate_inputs(template, {"product": "Personal auto", "transit": "00123", "day": 1})
 
 
 def test_generated_documents_cannot_escape_scope_or_revision_links(

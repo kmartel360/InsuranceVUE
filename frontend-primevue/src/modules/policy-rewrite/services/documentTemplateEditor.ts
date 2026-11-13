@@ -333,7 +333,7 @@ function placeInGroup(field: RewriteDocumentCatalogueField): {
 const INPUT_VALUE_TYPE: Record<
   Exclude<RewriteDocumentInputType, "entity">,
   RewriteDocumentFieldType
-> = { text: "string", date: "date", number: "number", checkbox: "boolean" };
+> = { text: "string", date: "date", number: "number", checkbox: "boolean", choice: "string" };
 
 const CONTACT_PARTS = [
   ["name", "Name"],
@@ -404,6 +404,7 @@ export interface MappingRow {
   items: (number | null)[];
   /** A saved mapping for a field the file no longer has. */
   unused: boolean;
+  pendingData?: boolean;
   rules?: Omit<RewritePdfMappingRule, "source">;
 }
 
@@ -503,7 +504,7 @@ export function withItem(row: MappingRow, position: number, value: number | null
 
 export function rowStatus(row: MappingRow, allowed: ReadonlySet<string>): RowStatus {
   if (row.unused) return "unused";
-  if (row.source === null) return "unmapped";
+  if (row.source === null) return row.pendingData ? "incomplete" : "unmapped";
   if (!allowed.has(row.source)) return "unavailable";
   if (row.rules?.when && !allowed.has(parseMappedPath(row.rules.when).source)) return "unavailable";
   return buildMappedPath(row.source, row.items) === null ? "incomplete" : "ok";
@@ -622,18 +623,28 @@ export function withInputType(
   field: RewriteDocumentInputField,
   type: RewriteDocumentInputType,
 ): RewriteDocumentInputField {
+  const { options: _options, min: _min, max: _max, integer: _integer, ...base } = field;
   return {
-    ...field,
+    ...base,
     type,
     entity_type: type === "entity" ? "additional_interest" : null,
     multiple: false,
     sensitive: type === "text" ? field.sensitive : false,
+    ...(type === "choice" ? { options: field.options ?? [{ label: "", value: "" }] } : {}),
+    ...(type === "number"
+      ? {
+          ...(field.min !== undefined ? { min: field.min } : {}),
+          ...(field.max !== undefined ? { max: field.max } : {}),
+          integer: field.integer ?? false,
+        }
+      : {}),
   };
 }
 
 export interface InputFieldProblems {
   key?: string;
   label?: string;
+  configuration?: string;
 }
 
 /** One entry per field, in order; an empty entry means the field is valid. */
@@ -652,6 +663,69 @@ export function inputFieldProblems(
         "Start with a letter, then use letters, numbers or underscores (64 characters at most).";
     } else if (seen.has(field.key)) problems.key = "Keys must be unique.";
     seen.add(field.key);
+    if (
+      field.type === "choice" &&
+      (!field.options?.length ||
+        field.options.some((option) => !option.label.trim() || !option.value.trim()) ||
+        new Set(field.options.map((option) => option.value)).size !== field.options.length)
+    )
+      problems.configuration = "Add choices with distinct PDF values and non-empty labels.";
+    if (
+      field.type === "number" &&
+      field.min !== undefined &&
+      field.max !== undefined &&
+      field.min > field.max
+    )
+      problems.configuration = "The maximum must be at least the minimum.";
     return problems;
   });
+}
+
+export type DocumentFieldKind = "data" | "input" | "blank" | "unassigned";
+
+export function documentFieldKind(
+  row: MappingRow,
+  blankFields: readonly string[],
+): DocumentFieldKind {
+  if (row.source?.startsWith("input.")) return "input";
+  if (row.source !== null) return "data";
+  if (row.pendingData) return "data";
+  return blankFields.includes(row.target) ? "blank" : "unassigned";
+}
+
+/** Classify once: a new question and its PDF/Word mapping are created together. */
+export function assignDocumentField(
+  row: MappingRow,
+  kind: DocumentFieldKind,
+  inputs: readonly RewriteDocumentInputField[],
+  metadata?: import("@/services/policyRewriteDocumentsApi").RewritePdfField,
+): { row: MappingRow; inputs: RewriteDocumentInputField[] } {
+  if (kind === "input" && row.source?.startsWith("input.")) return { row, inputs: [...inputs] };
+  const clean = { ...row };
+  delete clean.pendingData;
+  if (kind !== "input")
+    return {
+      row: { ...withSource(clean, null), ...(kind === "data" ? { pendingData: true } : {}) },
+      inputs: [...inputs],
+    };
+  const key = suggestInputKey(
+    row.target,
+    inputs.map((field) => field.key),
+  );
+  const options = metadata?.options.filter((option) => option !== "Off") ?? [];
+  const choice = metadata?.radio || metadata?.type === "Choice";
+  const type = choice ? "choice" : metadata?.type === "Button" ? "checkbox" : "text";
+  const input: RewriteDocumentInputField = {
+    ...newInputField(),
+    key:
+      key ||
+      suggestInputKey(
+        "Answer",
+        inputs.map((field) => field.key),
+      ),
+    label: row.target.replace(/_/g, " "),
+    type,
+    ...(choice ? { options: options.map((value) => ({ label: value, value })) } : {}),
+  };
+  return { row: withSource(clean, `input.${input.key}`), inputs: [...inputs, input] };
 }

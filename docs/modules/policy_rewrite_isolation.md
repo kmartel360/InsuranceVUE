@@ -62,6 +62,13 @@ Current-saved issued document sources reuse the latest active recorded change
 and its asset corrections; explicit historical revisions remain immutable.
 This resolution change is confined to rewrite document generation.
 
+The document-first editor and grouped generation questions are rewrite-only.
+Choice values, numeric limits and layout metadata use rewrite `input_fields`;
+`rewrite_document_inputs_001` adds only a default-empty `blank_fields` JSON
+column to rewrite templates. Existing mappings and legacy template editors are
+preserved. One-off answers remain transient; no banking values or input answers
+are added to audit records, account data or policy snapshots.
+
 Rewrite Auto document helpers derive combined insured names, vehicle descriptions,
 and named coverage amounts/statuses from the chosen saved quote or immutable
 issue/change/cancellation snapshot. No legacy resolver, policy storage, coverage selection, lifecycle

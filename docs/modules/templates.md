@@ -413,12 +413,29 @@ re-validates the whole template.
 ### One-off inputs and contacts
 
 Generation accepts `{"template_id": 123, "inputs": {...}}`. Input definitions
-contain `key`, `label`, `type` (`text`, `date`, `number`, `checkbox`, or `entity`),
+contain `key`, `label`, `type` (`text`, `date`, `number`, `checkbox`, `choice`, or `entity`),
 optional `required`, and `sensitive` (the generate dialog masks these text
 inputs and marks them with a lock icon). Dates
 use `YYYY-MM-DD`; numbers must be finite and bounded to 24 digits; checkboxes
 require JSON booleans. Unknown fields and invalid/missing required values are
 rejected.
+
+Optional `section`, `width` (`full`, `half`, `third`) and `help_text` arrange
+questions in document order, with full-width controls on mobile. Choice inputs
+declare `options: [{label, value}]`: staff see labels while generation uses the
+PDF's exact stored option values. Number inputs may set `min`, `max` and `integer`;
+both the dialog and backend enforce these limits. For example, scheduled
+withdrawal day is an integer from 1 to 31, not a calendar date. Banking identifiers
+must use text inputs so leading zeros survive.
+
+`blank_fields` records PDF fields deliberately left blank, separately from
+unfinished assignments. It cannot overlap mapped fields or reference missing
+fields. Generation explicitly clears these fields, including any template
+defaults. Apply migration `rewrite_document_inputs_001` before starting the
+updated backend (`python -m flask --app run.py db upgrade`). Existing mappings,
+inputs and documents are retained; all existing templates start with an empty
+blank-field list. The extra question metadata uses the existing `input_fields`
+JSON column.
 
 For certificate holders and additional insureds, define separate entity inputs
 with `entity_type: "additional_interest"`. Each accepts one integer contact ID;
@@ -460,14 +477,28 @@ listed only in the policy Documents panel, not in the legacy client Documents ta
   the file name), purpose, scope, an active client-document category and an
   optional description. Replacing a built-in sends the built-in's own purpose and
   scope, as the server requires. After upload the app opens the new template on
-  its Field mappings tab so it can be finished.
+  its Data-driven fields tab so it can be finished.
 - `/admin/policy-rewrite/document-templates/:templateId` (`?tab=settings`,
   `mappings` or `inputs`) edits one template. Settings covers name, description,
   category, purpose and scope; purpose and scope are locked on a replacement.
-  Field mappings pairs each Word variable or PDF field with a path from the line
-  field catalogue, limited to the scopes that suit the purpose, plus the declared
-  one-off inputs, and flags fields that are still unmapped. One-off inputs edits
-  the input definitions. Save changes sends the edits from all three tabs
+  The editor opens on **Data-driven fields**, alongside **User-input fields**
+  and Settings. **Assign document fields** lists detected fields and lets the
+  admin choose Saved data, Ask user, or (PDF only) Leave blank. Unassigned fields
+  remain visible. Ask user creates the question and mapping in one step, deriving
+  radio options from the PDF; it never guesses a data mapping. Data-driven fields
+  connects automatic fields to friendly catalogue labels. Advanced output rules,
+  existing Word/contact input bindings and internal keys remain available under
+  disclosure controls. User-input fields edits labels, type, sections, widths,
+  help, required status, order, choices and numeric limits. Reclassifying the
+  last PDF field using a question removes that unused question; shared questions
+  are retained. **Preview generation form** uses the actual generation renderer
+  with disabled, empty controls and performs no generation or answer storage.
+  **Show source PDF** opens an authenticated, read-only PDF reference beside the
+  editor on wide screens. It lazy-loads a bundled PDF.js renderer and worker
+  (no external viewer/CDN), renders pages at the available width, and supports
+  multi-page navigation. Printed areas without AcroForm fields cannot be
+  assigned; add those fields to the source PDF first.
+  Save changes sends the edits from all three tabs
   together; Discard changes reverts them. Mapping edits are blocked, rather than
   dropped, while the field list cannot be loaded.
 

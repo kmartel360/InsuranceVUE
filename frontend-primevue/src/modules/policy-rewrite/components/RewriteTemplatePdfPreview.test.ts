@@ -1,0 +1,89 @@
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import PrimeVue from "primevue/config";
+import Button from "primevue/button";
+import Preview from "./RewriteTemplatePdfPreview.vue";
+
+const mocks = vi.hoisted(() => ({
+  getDocument: vi.fn(),
+  getPage: vi.fn(),
+  render: vi.fn(),
+  destroy: vi.fn(),
+  cancel: vi.fn(),
+}));
+vi.mock("pdfjs-dist", () => ({ GlobalWorkerOptions: {}, getDocument: mocks.getDocument }));
+let wrapper: VueWrapper;
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  mocks.render.mockReturnValue({ promise: Promise.resolve(), cancel: mocks.cancel });
+  mocks.getPage.mockResolvedValue({
+    getViewport: ({ scale }: { scale: number }) => ({ width: 612 * scale, height: 792 * scale }),
+    render: mocks.render,
+  });
+  mocks.getDocument.mockReturnValue({
+    promise: Promise.resolve({ numPages: 2, getPage: mocks.getPage }),
+    destroy: mocks.destroy,
+  });
+});
+afterEach(() => {
+  wrapper?.unmount();
+  vi.unstubAllGlobals();
+});
+
+it("sizes the actual canvas before rendering and supports multiple PDF pages", async () => {
+  wrapper = mount(Preview, {
+    props: { src: "blob:local-source" },
+    global: { plugins: [PrimeVue] },
+  });
+  await flushPromises();
+  const canvas = wrapper.find("canvas").element;
+  expect(canvas.width).toBeGreaterThan(300);
+  expect(canvas.height / canvas.width).toBeCloseTo(792 / 612, 2);
+  expect(mocks.render).toHaveBeenCalledWith(expect.objectContaining({ canvas }));
+  expect(wrapper.text()).toContain("Page 1 of 2");
+  wrapper
+    .findAllComponents(Button)
+    .find((button) => button.attributes("aria-label") === "Next PDF page")!
+    .vm.$emit("click");
+  await flushPromises();
+  expect(mocks.getPage).toHaveBeenLastCalledWith(2);
+  expect(wrapper.text()).toContain("Page 2 of 2");
+  wrapper.unmount();
+  expect(mocks.destroy).toHaveBeenCalledOnce();
+});
+
+it("shows a clear failure when a PDF cannot be opened", async () => {
+  mocks.getDocument.mockReturnValue({
+    promise: Promise.reject(new Error("Invalid PDF")),
+    destroy: mocks.destroy,
+  });
+  wrapper = mount(Preview, { props: { src: "blob:invalid" }, global: { plugins: [PrimeVue] } });
+  await flushPromises();
+  expect(wrapper.text()).toContain("Invalid PDF");
+  expect(mocks.render).not.toHaveBeenCalled();
+});
+
+it("disposes the previous PDF and ignores its late result after the source changes", async () => {
+  let resolve!: (pdf: { numPages: number }) => void;
+  const pending = new Promise<{ numPages: number }>((done) => {
+    resolve = done;
+  });
+  const destroyOld = vi.fn();
+  mocks.getDocument.mockReturnValueOnce({ promise: pending, destroy: destroyOld });
+  wrapper = mount(Preview, { props: { src: "blob:old" }, global: { plugins: [PrimeVue] } });
+  await flushPromises();
+  await wrapper.setProps({ src: "blob:new" });
+  await flushPromises();
+  expect(destroyOld).toHaveBeenCalledOnce();
+  expect(wrapper.text()).toContain("Page 1 of 2");
+  resolve({ numPages: 9 });
+  await flushPromises();
+  expect(wrapper.text()).toContain("Page 1 of 2");
+});

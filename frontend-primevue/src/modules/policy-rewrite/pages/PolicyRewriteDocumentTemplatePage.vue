@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
@@ -32,8 +32,8 @@ import {
 } from "@/services/policyRewriteDocumentsApi";
 import { useTabStore } from "@/stores/tabs";
 import { downloadNative } from "@/utils/native";
-import RewriteTemplateInputFieldsEditor from "../components/RewriteTemplateInputFieldsEditor.vue";
-import RewriteTemplateMappingEditor from "../components/RewriteTemplateMappingEditor.vue";
+import RewriteDocumentFieldsEditor from "../components/RewriteDocumentFieldsEditor.vue";
+import RewriteTemplatePdfPreview from "../components/RewriteTemplatePdfPreview.vue";
 import { documentErrorMessage, documentFileIcon } from "../services/documentGeneration";
 import {
   allowedSources,
@@ -66,7 +66,7 @@ const template = ref<RewriteDocumentTemplateDetail | null>(null);
 const categories = ref<DocumentCategory[]>([]);
 const lines = ref<ScopeLine[]>([]);
 const forms = ref<FormSummary[]>([]);
-const activeTab = ref(props.tab && TAB_NAMES.includes(props.tab) ? props.tab : "settings");
+const activeTab = ref(props.tab && TAB_NAMES.includes(props.tab) ? props.tab : "mappings");
 
 // The form edits these drafts; the saved template stays untouched until a save succeeds.
 const name = ref("");
@@ -78,6 +78,11 @@ const selectionType = ref<RewriteDocumentSelectionType>("policy");
 const printOptions = computed(() => selectionOptions(scopeFromValue(scope.value).contract_type));
 const rows = ref<MappingRow[]>([]);
 const inputFields = ref<RewriteDocumentInputField[]>([]);
+const blankFields = ref<string[]>([]);
+const sourcePreview = ref("");
+const previewLoading = ref(false);
+const previewError = ref("");
+let disposed = false;
 
 const catalogue = ref<RewriteDocumentCatalogueField[]>([]);
 const catalogueLoading = ref(false);
@@ -92,7 +97,6 @@ const isReplacement = computed(() => template.value?.replaces_template_id != nul
 const fileTypeLabel = computed(() =>
   template.value ? rewriteDocumentFileTypeLabel(template.value.file_type) : "",
 );
-const mappingCount = computed(() => rows.value.filter((row) => !row.unused).length);
 
 const categoryOptions = computed(() => {
   const options = categories.value
@@ -128,6 +132,7 @@ function applyTemplate(saved: RewriteDocumentTemplateDetail) {
   selectionType.value = saved.selection_type ?? "policy";
   rows.value = mappingRows(saved.file_type, saved.template_fields, saved.field_mappings);
   inputFields.value = saved.input_fields.map((field) => ({ ...field }));
+  blankFields.value = [...(saved.blank_fields ?? [])];
 }
 
 // A slow answer for an earlier scope must not replace the catalogue for the current one.
@@ -219,9 +224,8 @@ const mappingIssues = computed(() =>
 );
 const inputIssues = computed(
   () =>
-    inputFieldProblems(inputFields.value).filter(
-      (problem) => problem.key !== undefined || problem.label !== undefined,
-    ).length,
+    inputFieldProblems(inputFields.value).filter((problem) => Object.keys(problem).length > 0)
+      .length,
 );
 
 function sameMappings(
@@ -242,7 +246,14 @@ function sameInput(a: RewriteDocumentInputField, b: RewriteDocumentInputField): 
     a.required === b.required &&
     a.sensitive === b.sensitive &&
     a.entity_type === b.entity_type &&
-    a.multiple === b.multiple
+    a.multiple === b.multiple &&
+    (a.section ?? "") === (b.section ?? "") &&
+    (a.width ?? "full") === (b.width ?? "full") &&
+    (a.help_text ?? "") === (b.help_text ?? "") &&
+    JSON.stringify(a.options ?? []) === JSON.stringify(b.options ?? []) &&
+    a.min === b.min &&
+    a.max === b.max &&
+    (a.integer ?? false) === (b.integer ?? false)
   );
 }
 
@@ -271,6 +282,11 @@ const changes = computed<RewriteDocumentTemplateUpdate>(() => {
   }
   const mappings = mappingsFromRows(rows.value);
   if (!sameMappings(mappings, saved.field_mappings)) update.field_mappings = mappings;
+  if (
+    JSON.stringify([...blankFields.value].sort()) !==
+    JSON.stringify([...(saved.blank_fields ?? [])].sort())
+  )
+    update.blank_fields = blankFields.value;
   const inputs = inputFields.value.map((field) => ({ ...field, label: field.label.trim() }));
   if (
     inputs.length !== saved.input_fields.length ||
@@ -393,6 +409,39 @@ function backToTemplates() {
   return router.push(LIST_PATH);
 }
 
+function updateFields(value: {
+  rows: MappingRow[];
+  inputs: RewriteDocumentInputField[];
+  blankFields: string[];
+}) {
+  rows.value = value.rows;
+  inputFields.value = value.inputs;
+  blankFields.value = value.blankFields;
+}
+
+async function toggleSourcePreview() {
+  if (sourcePreview.value) {
+    URL.revokeObjectURL(sourcePreview.value);
+    sourcePreview.value = "";
+    return;
+  }
+  if (!template.value || previewLoading.value) return;
+  previewLoading.value = true;
+  previewError.value = "";
+  try {
+    const blob = await policyRewriteDocumentsApi.downloadTemplateFile(template.value.id);
+    if (!disposed)
+      sourcePreview.value = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
+  } catch (cause) {
+    previewError.value = documentErrorMessage(cause, "Could not open the source PDF.");
+  } finally {
+    previewLoading.value = false;
+  }
+}
+onUnmounted(() => {
+  disposed = true;
+  if (sourcePreview.value) URL.revokeObjectURL(sourcePreview.value);
+});
 onMounted(() => void load());
 </script>
 
@@ -448,198 +497,227 @@ onMounted(() => void load());
         </div>
       </header>
 
-      <Tabs v-model:value="activeTab">
-        <TabList class="overflow-x-auto">
-          <Tab value="settings">Settings</Tab>
-          <Tab value="mappings">Field mappings ({{ mappingCount }})</Tab>
-          <Tab value="inputs">One-off inputs ({{ inputFields.length }})</Tab>
-        </TabList>
-        <TabPanels>
-          <TabPanel value="settings" class="pt-4">
-            <div class="grid max-w-3xl grid-cols-1 gap-4 md:grid-cols-2">
-              <div class="md:col-span-2">
-                <label
-                  for="rewrite-template-name"
-                  class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
-                >
-                  Name
-                </label>
-                <InputText
-                  id="rewrite-template-name"
-                  v-model="name"
-                  class="w-full"
-                  :maxlength="200"
-                  :invalid="name.trim() === ''"
-                  :disabled="saving"
-                />
-              </div>
-              <div class="md:col-span-2">
-                <label
-                  for="rewrite-template-description"
-                  class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
-                >
-                  Description
-                </label>
-                <Textarea
-                  id="rewrite-template-description"
-                  v-model="description"
-                  rows="3"
-                  class="w-full"
-                  :maxlength="2000"
-                  :disabled="saving"
-                />
-              </div>
-              <div>
-                <label
-                  for="rewrite-template-purpose"
-                  class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
-                >
-                  Purpose
-                </label>
-                <Select
-                  v-model="purpose"
-                  input-id="rewrite-template-purpose"
-                  :options="purposeOptions"
-                  option-label="label"
-                  option-value="value"
-                  class="w-full"
-                  :disabled="saving || isReplacement"
-                />
-              </div>
-              <div>
-                <label
-                  for="rewrite-template-category"
-                  class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
-                >
-                  Filed under
-                </label>
-                <Select
-                  v-model="categoryId"
-                  input-id="rewrite-template-category"
-                  :options="categoryOptions"
-                  option-label="name"
-                  option-value="id"
-                  class="w-full"
-                  :disabled="saving"
-                />
-              </div>
-              <div class="md:col-span-2">
-                <label
-                  for="rewrite-template-scope"
-                  class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
-                >
-                  Source
-                </label>
-                <Select
-                  :model-value="scope"
-                  input-id="rewrite-template-scope"
-                  aria-label="Source"
-                  :options="scopeGroups"
-                  :overlay-style="{ maxWidth: 'calc(100vw - 2rem)' }"
-                  :pt="{
-                    optionLabel: { style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } },
-                  }"
-                  option-group-label="label"
-                  option-group-children="items"
-                  option-label="label"
-                  option-value="value"
-                  class="w-full"
-                  :disabled="saving || isReplacement"
-                  @update:model-value="changeScope"
-                />
-                <p class="m-0 mt-1 text-sm text-surface-500">{{ scopeHelpText }}</p>
-              </div>
-              <p v-if="isReplacement" class="m-0 text-sm text-surface-500 md:col-span-2">
-                Replaces a built-in template. Its purpose and scope follow the built-in and cannot
-                be changed.
-              </p>
-              <div class="md:col-span-2">
-                <label
-                  for="rewrite-template-print-for"
-                  class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
-                  >Print for</label
-                >
-                <Select
-                  :model-value="selectionType"
-                  input-id="rewrite-template-print-for"
-                  aria-label="Print for"
-                  :options="printOptions"
-                  option-label="label"
-                  option-value="value"
-                  class="w-full"
-                  :disabled="saving || isReplacement"
-                  @update:model-value="changePrintFor"
-                />
-                <p class="m-0 mt-1 text-sm text-surface-500">
-                  Vehicle and location templates ask staff to choose the saved asset when
-                  generating. No asset number belongs in those mappings.
-                </p>
-              </div>
-            </div>
-
-            <section
-              class="mt-6 flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-lg border border-surface-200 p-4"
-              aria-labelledby="rewrite-template-file-heading"
-            >
-              <div class="flex items-start gap-3">
-                <i
-                  :class="documentFileIcon(template.original_filename)"
-                  class="mt-0.5 text-xl text-surface-500"
-                  aria-hidden="true"
-                />
-                <div>
-                  <p
-                    id="rewrite-template-file-heading"
-                    class="m-0 text-sm font-semibold text-surface-900"
+      <div
+        v-if="template.file_type === 'pdf_form'"
+        class="flex flex-wrap items-center justify-between gap-2"
+      >
+        <p class="m-0 text-sm text-surface-700">
+          Decide where each document field gets its answer.
+        </p>
+        <Button
+          :label="sourcePreview ? 'Hide source PDF' : 'Show source PDF'"
+          icon="pi pi-file-pdf"
+          severity="secondary"
+          outlined
+          size="small"
+          :loading="previewLoading"
+          @click="toggleSourcePreview"
+        />
+      </div>
+      <Message v-if="previewError" severity="error" :closable="false">{{ previewError }}</Message>
+      <div class="grid min-w-0 gap-5" :class="sourcePreview ? 'xl:grid-cols-2' : 'grid-cols-1'">
+        <Tabs v-model:value="activeTab" class="min-w-0">
+          <TabList class="overflow-x-auto">
+            <Tab value="mappings">Data-driven fields</Tab>
+            <Tab value="inputs">User-input fields ({{ inputFields.length }})</Tab>
+            <Tab value="settings">Settings</Tab>
+          </TabList>
+          <TabPanels>
+            <TabPanel value="settings" class="pt-4">
+              <div class="grid max-w-3xl grid-cols-1 gap-4 md:grid-cols-2">
+                <div class="md:col-span-2">
+                  <label
+                    for="rewrite-template-name"
+                    class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
                   >
-                    {{ template.original_filename }}
-                  </p>
-                  <p class="m-0 text-sm text-surface-500">
-                    {{ fileTypeLabel }}. The file cannot be replaced; upload a new template to
-                    change the layout.
+                    Name
+                  </label>
+                  <InputText
+                    id="rewrite-template-name"
+                    v-model="name"
+                    class="w-full"
+                    :maxlength="200"
+                    :invalid="name.trim() === ''"
+                    :disabled="saving"
+                  />
+                </div>
+                <div class="md:col-span-2">
+                  <label
+                    for="rewrite-template-description"
+                    class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+                  >
+                    Description
+                  </label>
+                  <Textarea
+                    id="rewrite-template-description"
+                    v-model="description"
+                    rows="3"
+                    class="w-full"
+                    :maxlength="2000"
+                    :disabled="saving"
+                  />
+                </div>
+                <div>
+                  <label
+                    for="rewrite-template-purpose"
+                    class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+                  >
+                    Purpose
+                  </label>
+                  <Select
+                    v-model="purpose"
+                    input-id="rewrite-template-purpose"
+                    :options="purposeOptions"
+                    option-label="label"
+                    option-value="value"
+                    class="w-full"
+                    :disabled="saving || isReplacement"
+                  />
+                </div>
+                <div>
+                  <label
+                    for="rewrite-template-category"
+                    class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+                  >
+                    Filed under
+                  </label>
+                  <Select
+                    v-model="categoryId"
+                    input-id="rewrite-template-category"
+                    :options="categoryOptions"
+                    option-label="name"
+                    option-value="id"
+                    class="w-full"
+                    :disabled="saving"
+                  />
+                </div>
+                <div class="md:col-span-2">
+                  <label
+                    for="rewrite-template-scope"
+                    class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+                  >
+                    Source
+                  </label>
+                  <Select
+                    :model-value="scope"
+                    input-id="rewrite-template-scope"
+                    aria-label="Source"
+                    :options="scopeGroups"
+                    :overlay-style="{ maxWidth: 'calc(100vw - 2rem)' }"
+                    :pt="{
+                      optionLabel: { style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } },
+                    }"
+                    option-group-label="label"
+                    option-group-children="items"
+                    option-label="label"
+                    option-value="value"
+                    class="w-full"
+                    :disabled="saving || isReplacement"
+                    @update:model-value="changeScope"
+                  />
+                  <p class="m-0 mt-1 text-sm text-surface-500">{{ scopeHelpText }}</p>
+                </div>
+                <p v-if="isReplacement" class="m-0 text-sm text-surface-500 md:col-span-2">
+                  Replaces a built-in template. Its purpose and scope follow the built-in and cannot
+                  be changed.
+                </p>
+                <div class="md:col-span-2">
+                  <label
+                    for="rewrite-template-print-for"
+                    class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+                    >Print for</label
+                  >
+                  <Select
+                    :model-value="selectionType"
+                    input-id="rewrite-template-print-for"
+                    aria-label="Print for"
+                    :options="printOptions"
+                    option-label="label"
+                    option-value="value"
+                    class="w-full"
+                    :disabled="saving || isReplacement"
+                    @update:model-value="changePrintFor"
+                  />
+                  <p class="m-0 mt-1 text-sm text-surface-500">
+                    Vehicle and location templates ask staff to choose the saved asset when
+                    generating. No asset number belongs in those mappings.
                   </p>
                 </div>
               </div>
-              <Button
-                label="Download source"
-                icon="pi pi-download"
-                severity="secondary"
-                outlined
-                size="small"
-                @click="downloadSource"
+
+              <section
+                class="mt-6 flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-lg border border-surface-200 p-4"
+                aria-labelledby="rewrite-template-file-heading"
+              >
+                <div class="flex items-start gap-3">
+                  <i
+                    :class="documentFileIcon(template.original_filename)"
+                    class="mt-0.5 text-xl text-surface-500"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p
+                      id="rewrite-template-file-heading"
+                      class="m-0 text-sm font-semibold text-surface-900"
+                    >
+                      {{ template.original_filename }}
+                    </p>
+                    <p class="m-0 text-sm text-surface-500">
+                      {{ fileTypeLabel }}. The file cannot be replaced; upload a new template to
+                      change the layout.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  label="Download source"
+                  icon="pi pi-download"
+                  severity="secondary"
+                  outlined
+                  size="small"
+                  @click="downloadSource"
+                />
+              </section>
+            </TabPanel>
+
+            <TabPanel
+              v-for="tab in ['mappings', 'inputs'] as const"
+              :key="tab"
+              :value="tab"
+              class="pt-4"
+            >
+              <RewriteDocumentFieldsEditor
+                :mode="tab === 'mappings' ? 'data' : 'input'"
+                :file-type="template.file_type"
+                :purpose="purpose"
+                :catalogue="catalogue"
+                :input-fields="inputFields"
+                :rows="rows"
+                :blank-fields="blankFields"
+                :pdf-fields="template.pdf_fields ?? []"
+                :loading="catalogueLoading"
+                :error="catalogueError || null"
+                :disabled="saving"
+                @change="updateFields"
               />
-            </section>
-          </TabPanel>
-
-          <TabPanel value="mappings" class="pt-4">
-            <RewriteTemplateMappingEditor
-              :file-type="template.file_type"
-              :purpose="purpose"
-              :catalogue="catalogue"
-              :input-fields="inputFields"
-              :rows="rows"
-              :pdf-fields="template.pdf_fields ?? []"
-              :loading="catalogueLoading"
-              :error="catalogueError || null"
-              :disabled="saving"
-              @update:rows="rows = $event"
-            />
-            <Button
-              v-if="catalogueError"
-              label="Try again"
-              icon="pi pi-refresh"
-              severity="secondary"
-              size="small"
-              class="mt-3"
-              @click="loadCatalogue"
-            />
-          </TabPanel>
-
-          <TabPanel value="inputs" class="pt-4">
-            <RewriteTemplateInputFieldsEditor v-model="inputFields" :disabled="saving" />
-          </TabPanel>
-        </TabPanels>
-      </Tabs>
+              <Button
+                v-if="catalogueError"
+                label="Try again"
+                icon="pi pi-refresh"
+                severity="secondary"
+                size="small"
+                class="mt-3"
+                @click="loadCatalogue"
+              />
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
+        <aside v-if="sourcePreview" class="min-w-0 xl:sticky xl:top-4 xl:self-start">
+          <RewriteTemplatePdfPreview :src="sourcePreview" />
+          <p class="mb-0 text-sm text-surface-500">
+            Original document for reference. Field assignments do not modify this PDF.
+          </p>
+        </aside>
+      </div>
 
       <footer class="space-y-3 border-t border-surface-200 pt-4">
         <Message v-if="saveError" severity="error" :closable="false">{{ saveError }}</Message>

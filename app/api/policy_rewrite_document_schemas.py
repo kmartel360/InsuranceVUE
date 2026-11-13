@@ -21,6 +21,14 @@ _PURPOSES = (
 )
 
 
+class RewriteDocumentInputOptionSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    label = fields.String(required=True, validate=validate.Length(min=1, max=160))
+    value = fields.String(required=True, validate=validate.Length(min=1, max=160))
+
+
 class RewriteDocumentInputFieldSchema(Schema):
     class Meta:
         unknown = RAISE
@@ -29,7 +37,7 @@ class RewriteDocumentInputFieldSchema(Schema):
     label = fields.String(required=True, validate=validate.Length(min=1, max=160))
     type = fields.String(
         required=True,
-        validate=validate.OneOf(["text", "date", "number", "checkbox", "entity"]),
+        validate=validate.OneOf(["text", "date", "number", "checkbox", "entity", "choice"]),
     )
     required = fields.Boolean(load_default=False)
     sensitive = fields.Boolean(load_default=False)
@@ -39,9 +47,29 @@ class RewriteDocumentInputFieldSchema(Schema):
         validate=validate.OneOf(["additional_interest"]),
     )
     multiple = fields.Boolean(load_default=False)
+    section = fields.String(validate=validate.Length(max=100))
+    width = fields.String(validate=validate.OneOf(["full", "half", "third"]))
+    help_text = fields.String(validate=validate.Length(max=500))
+    options = fields.List(
+        fields.Nested(RewriteDocumentInputOptionSchema), validate=validate.Length(min=1, max=100),
+    )
+    min = fields.Float(allow_nan=False)
+    max = fields.Float(allow_nan=False)
+    integer = fields.Boolean()
 
     @validates_schema
     def validate_entity_kind(self, data, **kwargs):
+        if data["type"] == "choice":
+            options = data.get("options", [])
+            if not options or len({option["value"] for option in options}) != len(options):
+                raise ValidationError({"options": ["Add distinct choices with labels and PDF values."]})
+        elif "options" in data:
+            raise ValidationError({"options": ["Only choice inputs can configure options."]})
+        if any(key in data for key in ("min", "max", "integer")):
+            if data["type"] != "number":
+                raise ValidationError({"type": ["Only number inputs can configure numeric limits."]})
+            if data.get("min", float("-inf")) > data.get("max", float("inf")):
+                raise ValidationError({"max": ["The maximum must be at least the minimum."]})
         if data["type"] == "entity":
             if data.get("entity_type") != "additional_interest":
                 raise ValidationError({"entity_type": ["Entity inputs must use an allowed contact source."]})
@@ -83,6 +111,9 @@ class RewriteDocumentTemplateCreateSchema(Schema):
         load_default=list,
         validate=validate.Length(max=100),
     )
+    blank_fields = fields.List(
+        fields.String(validate=validate.Length(min=1, max=256)), load_default=list,
+    )
 
     @validates_schema
     def unique_input_keys(self, data, **kwargs):
@@ -116,6 +147,7 @@ class RewriteDocumentTemplateUpdateSchema(Schema):
         fields.Nested(RewriteDocumentInputFieldSchema),
         validate=validate.Length(max=100),
     )
+    blank_fields = fields.List(fields.String(validate=validate.Length(min=1, max=256)))
     is_active = fields.Boolean()
 
     @validates_schema

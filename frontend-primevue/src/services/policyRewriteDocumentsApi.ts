@@ -33,7 +33,13 @@ export const REWRITE_DOCUMENT_SELECTION_TYPES = [
   { value: "vehicle", label: "Selected vehicle" },
   { value: "location", label: "Selected location" },
 ] as const;
-export type RewriteDocumentInputType = "text" | "date" | "number" | "checkbox" | "entity";
+export type RewriteDocumentInputType =
+  | "text"
+  | "date"
+  | "number"
+  | "checkbox"
+  | "entity"
+  | "choice";
 
 export const REWRITE_DOCUMENT_INPUT_TYPES: { value: RewriteDocumentInputType; label: string }[] = [
   { value: "text", label: "Text" },
@@ -41,6 +47,7 @@ export const REWRITE_DOCUMENT_INPUT_TYPES: { value: RewriteDocumentInputType; la
   { value: "number", label: "Number" },
   { value: "checkbox", label: "Checkbox" },
   { value: "entity", label: "Contact" },
+  { value: "choice", label: "Choice" },
 ];
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -56,6 +63,13 @@ export interface RewriteDocumentInputField {
   /** Only `entity` inputs name a contact source. */
   entity_type: "additional_interest" | null;
   multiple: boolean;
+  section?: string;
+  width?: "full" | "half" | "third";
+  help_text?: string;
+  options?: { label: string; value: string }[];
+  min?: number;
+  max?: number;
+  integer?: boolean;
 }
 
 export interface RewriteDocumentTemplate {
@@ -77,6 +91,7 @@ export interface RewriteDocumentTemplate {
   /** Word alias or PDF field name → context path. */
   field_mappings: Record<string, RewriteDocumentMapping>;
   input_fields: RewriteDocumentInputField[];
+  blank_fields?: string[];
   is_builtin: boolean;
   replaces_template_id: number | null;
   is_active: boolean;
@@ -136,6 +151,7 @@ export interface RewriteDocumentTemplateSettings {
   replaces_template_id?: number | null;
   field_mappings?: Record<string, RewriteDocumentMapping>;
   input_fields?: RewriteDocumentInputField[];
+  blank_fields?: string[];
 }
 
 export type RewriteDocumentTemplateUpdate = Partial<
