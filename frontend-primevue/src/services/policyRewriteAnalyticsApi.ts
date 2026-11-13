@@ -50,12 +50,65 @@ export interface RewriteEarningsTransaction {
   premium: number;
   commission_rate: number | null;
   commission: number;
+  reconciled: boolean;
+  reconciled_at: string | null;
+  reconciled_by: string | null;
+}
+
+export interface RewriteEarningsAdjustmentLine {
+  id: number;
+  amount: number;
+  description: string | null;
+}
+
+/** Manual payment-month adjustment (shared `/earnings-adjustments` records). */
+export interface RewriteEarningsAdjustment {
+  id: number;
+  payment_month: string;
+  amount: number;
+  description: string | null;
+  created_by: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface RewriteReconciliationResult {
+  id: number;
+  ledger: RewriteEarningsTransaction["ledger"];
+  reconciled: boolean;
+  reconciled_at: string | null;
+  reconciled_by: string | null;
+}
+
+/** Dashboard totals for one statement month (payment arrives the following month). */
+export interface RewriteDashboardMonthStats {
+  period: string;
+  newbusinesspremium: number;
+  newbusinesscommission: number;
+  renewalpremium: number;
+  renewalcommission: number;
+  totalpremium: number;
+  totalcommission: number;
+  adjustment: number;
+  adjustedcommission: number;
+}
+
+export interface RewritePolicyCounts {
+  total: number;
+  active: number;
+}
+
+export interface RewriteCommissionTrendPoint {
+  month: string;
+  label: string;
+  commission: number;
 }
 
 export interface RewriteEarningsMonthDetail {
   month: string;
   statement_month: string;
   transactions: RewriteEarningsTransaction[];
+  adjustments: RewriteEarningsAdjustmentLine[];
   transaction_commission: number;
   adjustment: number;
   total_commission: number;
@@ -119,5 +172,65 @@ export const policyRewriteAnalyticsApi = {
   ): Promise<RewriteBookOfBusinessResponse> {
     const response = await api.get("/policy-rewrite/analytics/book-of-business", { params });
     return response.data.data as RewriteBookOfBusinessResponse;
+  },
+
+  async setTransactionReconciled(
+    ledger: RewriteEarningsTransaction["ledger"],
+    id: number,
+    reconciled: boolean,
+  ): Promise<RewriteReconciliationResult> {
+    const response = await api.patch(
+      `/policy-rewrite/analytics/earnings/transactions/${ledger}/${id}/reconcile`,
+      { reconciled },
+    );
+    return response.data.data as RewriteReconciliationResult;
+  },
+
+  async getDashboardStats(
+    statementMonths: string[],
+  ): Promise<Record<string, RewriteDashboardMonthStats>> {
+    const response = await api.get("/policy-rewrite/analytics/dashboard/stats", {
+      params: { months: statementMonths.join(",") },
+    });
+    return response.data.data as Record<string, RewriteDashboardMonthStats>;
+  },
+
+  async getPolicyCounts(): Promise<RewritePolicyCounts> {
+    const response = await api.get("/policy-rewrite/analytics/dashboard/policy-counts");
+    return response.data.data as RewritePolicyCounts;
+  },
+
+  async getCommissionTrend(months = 6): Promise<RewriteCommissionTrendPoint[]> {
+    const response = await api.get("/policy-rewrite/analytics/commission-trend", {
+      params: { months },
+    });
+    return response.data.data as RewriteCommissionTrendPoint[];
+  },
+
+  async getAdjustments(fiscalYear: number): Promise<RewriteEarningsAdjustment[]> {
+    const response = await api.get("/earnings-adjustments", {
+      params: { fiscal_year: fiscalYear },
+    });
+    return response.data.data as RewriteEarningsAdjustment[];
+  },
+
+  async saveAdjustment(
+    paymentMonth: string,
+    amount: number,
+    description: string,
+    existingId?: number,
+  ): Promise<RewriteEarningsAdjustment> {
+    const response = existingId
+      ? await api.put(`/earnings-adjustments/${existingId}`, { amount, description })
+      : await api.post("/earnings-adjustments", {
+          payment_month: paymentMonth,
+          amount,
+          description,
+        });
+    return response.data.data as RewriteEarningsAdjustment;
+  },
+
+  async deleteAdjustment(id: number): Promise<void> {
+    await api.delete(`/earnings-adjustments/${id}`);
   },
 };

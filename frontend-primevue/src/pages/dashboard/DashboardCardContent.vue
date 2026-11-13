@@ -132,7 +132,7 @@
                     {{ p.policy_number }}
                   </p>
                   <p class="text-xs text-surface-500 m-0">
-                    {{ p.policy_number }} · {{ p.line_of_business || "—" }}
+                    {{ p.policy_number || "—" }} · {{ p.line_of_business || "—" }}
                   </p>
                 </div>
                 <div class="text-right shrink-0">
@@ -141,7 +141,7 @@
               </div>
             </div>
             <RouterLink
-              to="/renewals?window=60"
+              to="/rewrite-renewals?window=60"
               class="text-xs text-primary hover:underline mt-3 block"
             >
               View all renewals →
@@ -190,7 +190,10 @@
                   </p>
                 </div>
                 <div class="text-right shrink-0">
-                  <p class="text-xs m-0" :class="p.overdue ? 'text-red-600 font-semibold' : 'text-surface-500'">
+                  <p
+                    class="text-xs m-0"
+                    :class="p.overdue ? 'text-red-600 font-semibold' : 'text-surface-500'"
+                  >
                     {{ ctx.formatDate(p.start_date) }}
                   </p>
                   <p class="text-[10px] text-surface-400 m-0">
@@ -199,7 +202,10 @@
                 </div>
               </div>
             </div>
-            <RouterLink to="/prospects?tab=x-dates" class="text-xs text-primary hover:underline mt-3 block">
+            <RouterLink
+              to="/prospects?tab=x-dates"
+              class="text-xs text-primary hover:underline mt-3 block"
+            >
               View all x-dates →
             </RouterLink>
           </PageLoadState>
@@ -641,7 +647,7 @@
               </div>
               <div v-if="ctx.commissionTrend.length" class="mt-3 pt-3 border-t border-surface-100">
                 <p class="text-xs text-surface-400 uppercase tracking-wide mb-1">
-                  6-Month Transaction Trend (Action Date)
+                  6-Month Commission Trend (Statement Month)
                 </p>
                 <ApexChart
                   type="line"
@@ -705,7 +711,7 @@
               not an annual forecast.
             </p>
             <RouterLink
-              to="/book-of-business"
+              to="/rewrite-book-of-business"
               class="text-xs text-primary hover:underline mt-3 block"
             >
               View full book →
@@ -762,7 +768,10 @@
                   ctx.fmtShort(ctx.renewalPipeline.total_premium)
                 }}</span>
               </div>
-              <RouterLink to="/renewals" class="text-xs text-primary hover:underline block mt-1">
+              <RouterLink
+                to="/rewrite-renewals"
+                class="text-xs text-primary hover:underline block mt-1"
+              >
                 View all renewals →
               </RouterLink>
             </div>

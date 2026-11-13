@@ -3722,7 +3722,7 @@ class PolicyRewriteCancellation(db.Model):
     restored_by_user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
 
 
-class PolicyRewriteLifecycleTransaction(db.Model):
+class PolicyRewriteLifecycleTransaction(ReconciliationMixin, db.Model):
     """Cancellation ledger, including linked inverses and explicit adjustments."""
     __tablename__ = "policy_rewrite_lifecycle_transactions"
     __table_args__ = (
@@ -4083,7 +4083,7 @@ class PolicyRewriteDocumentTemplate(db.Model):
     )
 
 
-class PolicyRewriteTransaction(db.Model):
+class PolicyRewriteTransaction(ReconciliationMixin, db.Model):
     """Financial transactions for an isolated rewrite term."""
     __tablename__ = "policy_rewrite_transactions"
     __table_args__ = (

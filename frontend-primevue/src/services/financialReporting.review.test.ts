@@ -46,6 +46,23 @@ function monthRow(month: string, commission: number, adjustment = 0): EarningsMo
   };
 }
 
+type StatsBody = Record<string, number>;
+const STATS_URL = "/policy-rewrite/analytics/dashboard/stats";
+
+/** Answer the batched rewrite dashboard-stats call from a per-statement-month body. */
+function statsBatch(body: (month: string) => StatsBody) {
+  return async (url: string, config: { params: { months: string } }) => {
+    expect(url).toBe(STATS_URL);
+    const months = config.params.months.split(",");
+    return { data: { success: true, data: Object.fromEntries(months.map((m) => [m, body(m)])) } };
+  };
+}
+
+function requestedMonths(callIndex = 0): string[] {
+  const call = mocks.get.mock.calls[callIndex] as [string, { params: { months: string } }];
+  return call[1].params.months.split(",");
+}
+
 describe("Financial reporting review evidence", () => {
   it("shows a real financial-history error and allows retry without showing empty success", async () => {
     mocks.get.mockRejectedValueOnce({
@@ -75,20 +92,17 @@ describe("Financial reporting review evidence", () => {
   });
 
   it("keeps November production separate from January–November payment YTD", async () => {
-    mocks.get.mockResolvedValue({
-      data: {
-        newbusinesscommission: 1, renewalcommission: 0, totalcommission: 1,
-        adjustment: 0, adjustedcommission: 1,
-        newbusinesspremium: 10, renewalpremium: 0, totalpremium: 10,
-      },
-    });
-    await dashboardApi.getMonthStats();
-    expect(mocks.get).toHaveBeenLastCalledWith("/dashboard/stats", {
-      params: { month: "2026-11" },
-    });
+    mocks.get.mockImplementation(statsBatch(() => ({
+      newbusinesscommission: 1, renewalcommission: 0, totalcommission: 1,
+      adjustment: 0, adjustedcommission: 1,
+      newbusinesspremium: 10, renewalpremium: 0, totalpremium: 10,
+    })));
+    expect((await dashboardApi.getMonthStats()).totalpremium).toBe(10);
+    expect(mocks.get).toHaveBeenLastCalledWith(STATS_URL, { params: { months: "2026-11" } });
     mocks.get.mockClear();
     const result = await dashboardApi.getYtdEarnings();
-    const months = mocks.get.mock.calls.slice(0, 11).map((call) => call[1].params.month);
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+    const months = requestedMonths().slice(0, 11);
     expect(months).toEqual(["2025-12", ...Array.from({ length: 10 }, (_, i) =>
       `2026-${String(i + 1).padStart(2, "0")}`)]);
     expect(result.totalcommission).toBe(11);
@@ -99,22 +113,22 @@ describe("Financial reporting review evidence", () => {
 
   it("limits December YTD to twelve payments and separates next January", async () => {
     vi.setSystemTime(new Date(2026, 11, 3));
-    mocks.get.mockResolvedValue({
-      data: {
-        newbusinesscommission: 1, renewalcommission: 0, totalcommission: 1,
-        adjustment: 0, adjustedcommission: 1,
-        newbusinesspremium: 10, renewalpremium: 0, totalpremium: 10,
-      },
-    });
+    mocks.get.mockImplementation(statsBatch(() => ({
+      newbusinesscommission: 1, renewalcommission: 0, totalcommission: 1,
+      adjustment: 0, adjustedcommission: 1,
+      newbusinesspremium: 10, renewalpremium: 0, totalpremium: 10,
+    })));
     const result = await dashboardApi.getYtdEarnings();
-    expect(mocks.get).toHaveBeenCalledTimes(25);
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+    const months = requestedMonths();
+    expect(months).toHaveLength(25);
     expect(result.totalcommission).toBe(12);
     expect(result.prev_totalcommission).toBe(12);
     expect(result.months_label).toBe("Jan–Dec");
-    expect(mocks.get.mock.calls[0]?.[1].params.month).toBe("2025-12");
-    expect(mocks.get.mock.calls[11]?.[1].params.month).toBe("2026-11");
-    expect(mocks.get.mock.calls[12]?.[1].params.month).toBe("2024-12");
-    expect(mocks.get.mock.calls[24]?.[1].params.month).toBe("2026-12");
+    expect(months[0]).toBe("2025-12");
+    expect(months[11]).toBe("2026-11");
+    expect(months[12]).toBe("2024-12");
+    expect(months[24]).toBe("2026-12");
     expect(result.next_payment_label).toBe("Jan 2027");
   });
 
@@ -123,21 +137,21 @@ describe("Financial reporting review evidence", () => {
     async (currentMonth) => {
       vi.setSystemTime(new Date(2026, currentMonth - 1, 3));
       const currentStatement = `2026-${String(currentMonth).padStart(2, "0")}`;
-      mocks.get.mockImplementation(async (_url: string, config: { params: { month: string } }) => {
-        const month = config.params.month;
+      mocks.get.mockImplementation(statsBatch((month) => {
         const isNext = month === currentStatement;
         const adjustment = isNext ? -25 : month === "2025-12" ? -5 : month === "2024-12" ? 7 : 0;
         const transaction = isNext ? 1000 : 10;
-        return { data: {
+        return {
           newbusinesscommission: transaction, renewalcommission: 0,
           totalcommission: transaction, adjustment, adjustedcommission: transaction + adjustment,
           newbusinesspremium: transaction * 10, renewalpremium: 0, totalpremium: transaction * 10,
-        } };
-      });
+        };
+      }));
       const result = await dashboardApi.getYtdEarnings();
       const expected = ["2025-12", ...Array.from({ length: currentMonth - 1 }, (_, i) =>
         `2026-${String(i + 1).padStart(2, "0")}`)];
-      expect(mocks.get.mock.calls.map((call) => call[1].params.month)).toEqual([
+      expect(mocks.get).toHaveBeenCalledTimes(1);
+      expect(requestedMonths()).toEqual([
         ...expected,
         ...expected.map((month) => `${Number(month.slice(0, 4)) - 1}${month.slice(4)}`),
         currentStatement,
@@ -155,11 +169,11 @@ describe("Financial reporting review evidence", () => {
   );
 
   it("renders next month's adjusted expectation outside the YTD comparison", async () => {
-    mocks.get.mockResolvedValue({ data: {
+    mocks.get.mockImplementation(statsBatch(() => ({
       newbusinesscommission: 100, renewalcommission: 0, totalcommission: 100,
       adjustment: -25, adjustedcommission: 75,
       newbusinesspremium: 1000, renewalpremium: 0, totalpremium: 1000,
-    } });
+    })));
     const ytdEarnings = await dashboardApi.getYtdEarnings();
     wrapper = mount(DashboardCardContent, {
       props: { cardId: "ytd-earnings" },
@@ -319,30 +333,28 @@ describe("Financial reporting review evidence", () => {
     expect(wrapper.text()).toContain("Adjusted Commission");
   });
 
-  it("uses the complete Book of Business aggregate rather than a policy page", async () => {
+  it("uses the complete rewrite Book of Business aggregate rather than a policy page", async () => {
     const book = {
       summary: { total_policies: 305, total_premium: 1234567.89, total_commission: 98765.43 },
       companies: [],
     };
-    mocks.get.mockResolvedValue({ data: book });
+    mocks.get.mockResolvedValue({ data: { success: true, data: book } });
     expect(await dashboardApi.getActivePoliciesSummary()).toEqual(book);
-    expect(mocks.get).toHaveBeenCalledExactlyOnceWith("/analytics/book-of-business", {
-      params: { active_only: true, include_unassigned: true },
-    });
+    expect(mocks.get).toHaveBeenCalledExactlyOnceWith(
+      "/policy-rewrite/analytics/book-of-business",
+      { params: { active_only: true } },
+    );
   });
 
   it("keeps YTD adjustments separate and includes them in both comparison totals", async () => {
-    mocks.get.mockImplementation(async (_url: string, config: { params: { month: string } }) => {
-      const month = config.params.month;
+    mocks.get.mockImplementation(statsBatch((month) => {
       const adjustment = month === "2026-04" ? -248 : month === "2025-04" ? 25 : 0;
       return {
-        data: {
-          newbusinesscommission: 60, renewalcommission: -10, totalcommission: 50,
-          adjustment, adjustedcommission: 50 + adjustment,
-          newbusinesspremium: 1000, renewalpremium: 0, totalpremium: 1000,
-        },
+        newbusinesscommission: 60, renewalcommission: -10, totalcommission: 50,
+        adjustment, adjustedcommission: 50 + adjustment,
+        newbusinesspremium: 1000, renewalpremium: 0, totalpremium: 1000,
       };
-    });
+    }));
     const result = await dashboardApi.getYtdEarnings();
     expect(result.newbusinesscommission).toBe(660);
     expect(result.renewalcommission).toBe(-110);

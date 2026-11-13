@@ -1,5 +1,15 @@
 import { api } from "@/services/api";
-import { analyticsApi } from "@/services/analyticsApi";
+import {
+  policyRewriteAnalyticsApi,
+  type RewriteDashboardMonthStats,
+} from "@/services/policyRewriteAnalyticsApi";
+import {
+  policyRewriteRenewalsApi,
+  type RewriteRenewalStatus,
+} from "@/services/policyRewriteRenewalsApi";
+
+// Policy, earnings, book and renewal figures come from the rewrite ledgers for the
+// signed-in writing agent (the same scope as Rewrite Earnings / Book of Business).
 
 export interface CardStats {
   totalClients: number;
@@ -10,17 +20,7 @@ export interface CardStats {
   overdueFollowups: number;
 }
 
-export interface MonthStats {
-  newbusinesspremium: number;
-  newbusinesscommission: number;
-  renewalpremium: number;
-  renewalcommission: number;
-  totalpremium: number;
-  totalcommission: number;
-  adjustment: number;
-  adjustedcommission: number;
-  period: string;
-}
+export type MonthStats = RewriteDashboardMonthStats;
 
 // ─── New types for extra dashboard cards ─────────────────────────────────────
 
@@ -35,15 +35,13 @@ export interface DashClient {
 
 export interface DashPolicy {
   id: number;
-  policy_number: string;
+  policy_number: string | null;
   client_customer_code: string;
-  client_name?: string;
+  client_name: string | null;
   line_of_business: string | null;
   insurance_company: string | null;
-  expiry_date: string | null;
-  premium: string | null;
-  latest_premium: string | null;
-  is_active: boolean;
+  expiry_date: string;
+  premium: number | null;
 }
 
 export interface DashActivity {
@@ -106,11 +104,6 @@ export interface RenewalPipelineSummary {
   total_premium: number;
 }
 
-export interface StatementsPending {
-  unmatched_count: number;
-  total_commission: number;
-}
-
 export interface CommissionTrendPoint {
   month: string;
   label: string;
@@ -118,10 +111,16 @@ export interface CommissionTrendPoint {
 }
 
 export const dashboardApi = {
-  getCardStats: (): Promise<CardStats> =>
-    api.get<CardStats>("/dashboard/card-stats").then((r) => r.data),
+  getCardStats: async (): Promise<CardStats> => {
+    // Client and activity counts are shared; policy counts come from rewrite terms.
+    const [cards, policies] = await Promise.all([
+      api.get<CardStats>("/dashboard/card-stats").then((r) => r.data),
+      policyRewriteAnalyticsApi.getPolicyCounts(),
+    ]);
+    return { ...cards, totalPolicies: policies.total, activePolicies: policies.active };
+  },
 
-  getMonthStats: (month?: string): Promise<MonthStats> => {
+  getMonthStats: async (month?: string): Promise<MonthStats> => {
     // Default to the current calendar month (statement_month == this month).
     // The Earnings page offsets +1 (statement_month → payment_month), so the
     // same data appears there as the *next* month's payment.
@@ -131,9 +130,8 @@ export const dashboardApi = {
         const d = new Date();
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       })();
-    return api
-      .get<MonthStats>("/dashboard/stats", { params: { month: param } })
-      .then((r) => r.data);
+    const stats = await policyRewriteAnalyticsApi.getDashboardStats([param]);
+    return stats[param]!;
   },
 
   getRecentClients: (limit = 5): Promise<DashClient[]> =>
@@ -143,30 +141,21 @@ export const dashboardApi = {
       })
       .then((r) => (r.data.clients ?? r.data.data ?? r.data) as DashClient[]),
 
-  getUpcomingRenewals: (daysAhead = 60, limit = 10): Promise<DashPolicy[]> => {
-    const today = new Date();
-    const end = new Date(today);
-    end.setDate(end.getDate() + daysAhead);
-    return api
-      .get("/policies", {
-        params: {
-          "filter[is_active_eq]": true,
-          include: "client",
-          sort: "expiry_date",
-          order: "asc",
-          per_page: 100,
-        },
-      })
-      .then((r) => {
-        const all: DashPolicy[] = r.data.policies ?? r.data.data ?? r.data;
-        return all
-          .filter((p) => {
-            if (!p.expiry_date) return false;
-            const exp = new Date(p.expiry_date);
-            return exp >= today && exp <= end;
-          })
-          .slice(0, limit);
-      });
+  getUpcomingRenewals: async (limit = 10): Promise<DashPolicy[]> => {
+    const { terms } = await policyRewriteRenewalsApi.list({ window: "60" });
+    return [...terms]
+      .sort((a, b) => a.expiry_date.localeCompare(b.expiry_date))
+      .slice(0, limit)
+      .map((term) => ({
+        id: term.id,
+        policy_number: term.policy_number,
+        client_customer_code: term.customer_code,
+        client_name: term.client_name,
+        line_of_business: term.line_of_business,
+        insurance_company: term.insurance_company,
+        expiry_date: term.expiry_date,
+        premium: term.premium,
+      }));
   },
 
   getOpenActivities: (limit = 8): Promise<DashActivity[]> =>
@@ -197,7 +186,7 @@ export const dashboardApi = {
   },
 
   getActivePoliciesSummary: () =>
-    analyticsApi.getBookOfBusiness({ active_only: true, include_unassigned: true }),
+    policyRewriteAnalyticsApi.getBookOfBusiness({ active_only: true }),
 
   getYtdEarnings: (): Promise<YtdEarnings> => {
     const current = new Date();
@@ -234,72 +223,80 @@ export const dashboardApi = {
     const months_label = currentMonth === 1 ? "Jan" : `Jan–${monthNames[currentMonth - 1]}`;
     const next_payment_label = `${monthNames[currentMonth % 12]} ${year + (currentMonth === 12 ? 1 : 0)}`;
 
-    return Promise.all([
-      ...months.map((month) =>
-        api.get<MonthStats>("/dashboard/stats", { params: { month } }).then((r) => r.data),
-      ),
-      ...prevMonths.map((month) =>
-        api.get<MonthStats>("/dashboard/stats", { params: { month } }).then((r) => r.data),
-      ),
-      dashboardApi.getMonthStats(`${year}-${String(currentMonth).padStart(2, "0")}`),
-    ]).then((results) => {
-      const currResults = results.slice(0, months.length);
-      const prevResults = results.slice(months.length, months.length * 2);
-      const nextPayment = results[months.length * 2]!;
-      const sum = (arr: MonthStats[]) =>
-        arr.reduce(
-          (acc, r) => ({
-            newbusinesscommission: acc.newbusinesscommission + r.newbusinesscommission,
-            renewalcommission: acc.renewalcommission + r.renewalcommission,
-            totalcommission: acc.totalcommission + r.adjustedcommission,
-            adjustment: acc.adjustment + r.adjustment,
-            newbusinesspremium: acc.newbusinesspremium + r.newbusinesspremium,
-            renewalpremium: acc.renewalpremium + r.renewalpremium,
-            totalpremium: acc.totalpremium + r.totalpremium,
-          }),
-          {
-            newbusinesscommission: 0,
-            renewalcommission: 0,
-            totalcommission: 0,
-            adjustment: 0,
-            newbusinesspremium: 0,
-            renewalpremium: 0,
-            totalpremium: 0,
-          },
-        );
-      const curr = sum(currResults);
-      const prev = sum(prevResults);
-      return {
-        ...curr,
-        prev_newbusinesscommission: prev.newbusinesscommission,
-        prev_renewalcommission: prev.renewalcommission,
-        prev_totalcommission: prev.totalcommission,
-        prev_adjustment: prev.adjustment,
-        prev_totalpremium: prev.totalpremium,
-        months_label,
-        next_payment_label,
-        next_payment_commission: nextPayment.adjustedcommission,
-        next_payment_adjustment: nextPayment.adjustment,
-      };
-    });
+    const nextStatement = `${year}-${String(currentMonth).padStart(2, "0")}`;
+    return policyRewriteAnalyticsApi
+      .getDashboardStats([...months, ...prevMonths, nextStatement])
+      .then((stats) => {
+        const currResults = months.map((month) => stats[month]!);
+        const prevResults = prevMonths.map((month) => stats[month]!);
+        const nextPayment = stats[nextStatement]!;
+        const sum = (arr: MonthStats[]) =>
+          arr.reduce(
+            (acc, r) => ({
+              newbusinesscommission: acc.newbusinesscommission + r.newbusinesscommission,
+              renewalcommission: acc.renewalcommission + r.renewalcommission,
+              totalcommission: acc.totalcommission + r.adjustedcommission,
+              adjustment: acc.adjustment + r.adjustment,
+              newbusinesspremium: acc.newbusinesspremium + r.newbusinesspremium,
+              renewalpremium: acc.renewalpremium + r.renewalpremium,
+              totalpremium: acc.totalpremium + r.totalpremium,
+            }),
+            {
+              newbusinesscommission: 0,
+              renewalcommission: 0,
+              totalcommission: 0,
+              adjustment: 0,
+              newbusinesspremium: 0,
+              renewalpremium: 0,
+              totalpremium: 0,
+            },
+          );
+        const curr = sum(currResults);
+        const prev = sum(prevResults);
+        return {
+          ...curr,
+          prev_newbusinesscommission: prev.newbusinesscommission,
+          prev_renewalcommission: prev.renewalcommission,
+          prev_totalcommission: prev.totalcommission,
+          prev_adjustment: prev.adjustment,
+          prev_totalpremium: prev.totalpremium,
+          months_label,
+          next_payment_label,
+          next_payment_commission: nextPayment.adjustedcommission,
+          next_payment_adjustment: nextPayment.adjustment,
+        };
+      });
   },
 
-  getRenewalPipelineSummary: (): Promise<RenewalPipelineSummary> =>
-    api
-      .get<{ success: boolean; data: RenewalPipelineSummary }>(
-        "/analytics/renewal-pipeline-summary",
-      )
-      .then((r) => r.data.data),
-
-  getStatementsPending: (): Promise<StatementsPending> =>
-    api
-      .get<{ success: boolean; data: StatementsPending }>("/analytics/statements-pending")
-      .then((r) => r.data.data),
+  getRenewalPipelineSummary: async (): Promise<RenewalPipelineSummary> => {
+    const d = new Date();
+    const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const { terms } = await policyRewriteRenewalsApi.list({ month });
+    const statuses = PIPELINE_STATUSES.map((status) => {
+      const matching = terms.filter((term) => term.renewal_status === status);
+      return {
+        status,
+        count: matching.length,
+        total_premium: matching.reduce((sum, term) => sum + (term.premium ?? 0), 0),
+      };
+    });
+    return {
+      month,
+      statuses,
+      total_count: terms.length,
+      total_premium: statuses.reduce((sum, row) => sum + row.total_premium, 0),
+    };
+  },
 
   getCommissionTrend: (months = 6): Promise<CommissionTrendPoint[]> =>
-    api
-      .get<{ success: boolean; data: CommissionTrendPoint[] }>("/analytics/commission-trend", {
-        params: { months },
-      })
-      .then((r) => r.data.data),
+    policyRewriteAnalyticsApi.getCommissionTrend(months),
 };
+
+const PIPELINE_STATUSES: RewriteRenewalStatus[] = [
+  "pending",
+  "contacted",
+  "quoted",
+  "renewed",
+  "lost",
+  "non_renewed",
+];

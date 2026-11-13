@@ -32,10 +32,13 @@
       <!-- KPI row -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
-          <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Commission</p>
+          <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">
+            Adjusted Commission
+          </p>
           <p class="text-2xl font-bold text-primary m-0">{{ fmt(detail.total_commission) }}</p>
           <p class="text-sm text-surface-500 m-0 mt-1">
-            Confirmed rewrite transactions
+            Transactions {{ fmt(detail.transaction_commission) }} + adjustments
+            {{ fmt(detail.adjustment) }}
           </p>
         </div>
         <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
@@ -46,7 +49,47 @@
           <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Transactions</p>
           <p class="text-2xl font-bold text-surface-700 m-0">{{ detail.transactions.length }}</p>
         </div>
+        <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
+          <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Reconciled</p>
+          <p
+            class="text-2xl font-bold m-0"
+            :class="
+              reconciledCount === detail.transactions.length && detail.transactions.length > 0
+                ? 'text-emerald-600'
+                : 'text-surface-700'
+            "
+          >
+            {{ reconciledCount }} / {{ detail.transactions.length }}
+          </p>
+        </div>
       </div>
+
+      <Card>
+        <template #title>
+          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+            Manual Adjustments
+          </span>
+        </template>
+        <template #content>
+          <p class="text-sm text-surface-500 mt-0">
+            Applied to this payment month only, not to individual policies or transaction
+            reconciliation.
+          </p>
+          <DataTable :value="detail.adjustments" size="small">
+            <template #empty>No manual adjustments for this payment month.</template>
+            <Column header="Description">
+              <template #body="{ data }">
+                <span class="text-sm text-surface-700">{{ data.description ?? "—" }}</span>
+              </template>
+            </Column>
+            <Column header="Amount">
+              <template #body="{ data }">
+                <span class="text-sm font-semibold text-primary">{{ fmt(data.amount) }}</span>
+              </template>
+            </Column>
+          </DataTable>
+        </template>
+      </Card>
 
       <!-- Transactions table -->
       <Card>
@@ -66,6 +109,7 @@
             :rows-per-page-options="[25, 50, 100]"
             sort-field="client_name"
             :sort-order="1"
+            :data-key="rowKey"
           >
             <template #empty>No transactions for this month.</template>
 
@@ -137,6 +181,22 @@
               </template>
             </Column>
 
+            <Column field="reconciled" header="Reconciled" sortable style="width: 100px">
+              <template #body="{ data: tx }: { data: EarningsTransaction }">
+                <Checkbox
+                  :model-value="tx.reconciled"
+                  binary
+                  :disabled="reconcilingKeys.has(rowKey(tx))"
+                  :aria-label="`Reconciled ${tx.policy_number ?? ''} ${tx.transaction_type}`"
+                  v-tooltip.top="
+                    tx.reconciled && tx.reconciled_by
+                      ? `Reconciled by ${tx.reconciled_by}`
+                      : undefined
+                  "
+                  @update:model-value="(val: boolean) => toggleReconciled(tx, val)"
+                />
+              </template>
+            </Column>
           </DataTable>
         </template>
       </Card>
@@ -151,6 +211,8 @@ import Button from "primevue/button";
 import Card from "primevue/card";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
+import Checkbox from "primevue/checkbox";
+import { useToast } from "primevue/usetoast";
 import Skeleton from "primevue/skeleton";
 import Tag from "primevue/tag";
 import {
@@ -196,6 +258,40 @@ const totals = computed(() => {
     { commission: 0, premium: 0 },
   );
 });
+
+const reconciledCount = computed(() => {
+  if (!detail.value) return 0;
+  return detail.value.transactions.filter((tx: EarningsTransaction) => tx.reconciled).length;
+});
+
+// ─── Reconciliation ───────────────────────────────────────────────────────────
+
+const toast = useToast();
+// Policy and lifecycle ledgers have independent ids.
+const rowKey = (tx: EarningsTransaction) => `${tx.ledger}:${tx.id}`;
+const reconcilingKeys = ref<Set<string>>(new Set());
+
+async function toggleReconciled(tx: EarningsTransaction, value: boolean) {
+  const key = rowKey(tx);
+  reconcilingKeys.value.add(key);
+  const previous = tx.reconciled;
+  tx.reconciled = value;
+  try {
+    const result = await policyRewriteAnalyticsApi.setTransactionReconciled(
+      tx.ledger,
+      tx.id,
+      value,
+    );
+    tx.reconciled = result.reconciled;
+    tx.reconciled_at = result.reconciled_at;
+    tx.reconciled_by = result.reconciled_by;
+  } catch {
+    tx.reconciled = previous;
+    toast.add({ severity: "error", summary: "Could not update reconciliation", life: 4000 });
+  } finally {
+    reconcilingKeys.value.delete(key);
+  }
+}
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 

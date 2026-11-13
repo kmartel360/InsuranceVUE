@@ -9,7 +9,13 @@ from dateutil.relativedelta import relativedelta
 
 import models
 from app.extensions import db
+from app.services.earnings_reporting import adjustment_totals
 from .rewrite_auto_quote_service import opening_transaction_type
+
+LEDGERS = {
+    "policy": models.PolicyRewriteTransaction,
+    "lifecycle": models.PolicyRewriteLifecycleTransaction,
+}
 
 _TORONTO = ZoneInfo("America/Toronto")
 
@@ -76,10 +82,50 @@ def _earning_row(transaction, quote, account, company, lob, ledger):
         "premium": _money(transaction.premium),
         "commission_rate": _company_rate(transaction.agreement_snapshot),
         "commission": _money(commission),
-        "reconciled": False,
-        "reconciled_at": None,
-        "reconciled_by": None,
+        **reconciliation_state(transaction),
     }
+
+
+def reconciliation_state(transaction):
+    reconciler = transaction.reconciled_by_rel
+    return {
+        "reconciled": bool(transaction.reconciled),
+        "reconciled_at": (
+            transaction.reconciled_at.isoformat() if transaction.reconciled_at else None
+        ),
+        "reconciled_by": reconciler.email if reconciler else None,
+    }
+
+
+class RewriteReconciliationError(Exception):
+    def __init__(self, message, status_code):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def set_reconciled(writing_user_id, ledger, transaction_id, reconciled, actor_id):
+    """Toggle the manual statement checkmark on a confirmed rewrite ledger row."""
+    model = LEDGERS[ledger]
+    transaction = db.session.query(model).join(
+        models.PolicyRewriteQuote,
+        model.quote_id == models.PolicyRewriteQuote.id,
+    ).filter(
+        model.id == transaction_id,
+        models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+    ).with_for_update(of=model).one_or_none()
+    if transaction is None:
+        raise RewriteReconciliationError("Transaction not found.", 404)
+    if transaction.status != "confirmed":
+        raise RewriteReconciliationError(
+            "Only confirmed transactions can be reconciled.", 409,
+        )
+    before = reconciliation_state(transaction)
+    transaction.reconciled = reconciled
+    transaction.reconciled_at = datetime.utcnow() if reconciled else None
+    transaction.reconciled_by = actor_id if reconciled else None
+    db.session.flush()
+    db.session.refresh(transaction)
+    return transaction, before
 
 
 def _fiscal_transactions(writing_user_id, statement_months):
@@ -161,7 +207,6 @@ def earnings(writing_user_id, fiscal_year):
             "renewal": Decimal("0"),
             "total": Decimal("0"),
             "policy_count": 0,
-            "adjustment": 0.0,
         })
         category = "renewal" if row["is_renewal"] else "new_business"
         commission = _amount(row["commission"])
@@ -180,7 +225,23 @@ def earnings(writing_user_id, fiscal_year):
         else:
             new_business_total += commission
 
+    adjustments = adjustment_totals(
+        [f"{fiscal_year}-{month:02d}" for month in range(1, 13)]
+    )
+    adjustment_total = sum(adjustments.values(), Decimal("0"))
+    for payment_month, amount in adjustments.items():
+        month = monthly.setdefault(payment_month, {
+            "month": payment_month,
+            "new_business": Decimal("0"),
+            "renewal": Decimal("0"),
+            "total": Decimal("0"),
+            "policy_count": 0,
+        })
+        month["total"] += amount
+        month["adjustment"] = round(float(amount), 2)
+
     for month in monthly.values():
+        month.setdefault("adjustment", 0.0)
         for key in ("new_business", "renewal", "total"):
             month[key] = round(float(month[key]), 2)
 
@@ -210,8 +271,8 @@ def earnings(writing_user_id, fiscal_year):
             "new_business": round(float(new_business_total), 2),
             "renewal": round(float(renewal_total), 2),
             "transaction_commission": round(float(new_business_total + renewal_total), 2),
-            "adjustment": 0.0,
-            "total": round(float(new_business_total + renewal_total), 2),
+            "adjustment": round(float(adjustment_total), 2),
+            "total": round(float(new_business_total + renewal_total + adjustment_total), 2),
             "policy_count": len(rows),
         },
         "monthly": sorted(monthly.values(), key=lambda row: row["month"]),
@@ -227,42 +288,115 @@ def earnings_month_detail(writing_user_id, payment_month):
     )
     rows = _fiscal_transactions(writing_user_id, {statement_month})
     rows.sort(key=lambda row: (row["client_name"] or "", row["policy_number"] or ""))
-    transaction_commission = round(
-        float(sum((_amount(row["commission"]) for row in rows), Decimal("0"))),
-        2,
-    )
+    transaction_commission = sum((_amount(row["commission"]) for row in rows), Decimal("0"))
+    adjustments = models.EarningsAdjustment.query.filter_by(
+        payment_month=payment_month,
+    ).order_by(models.EarningsAdjustment.id).all()
+    adjustment = sum((_amount(row.amount) for row in adjustments), Decimal("0"))
     return {
         "month": payment_month,
         "statement_month": statement_month,
         "transactions": rows,
-        "adjustments": [],
-        "transaction_commission": transaction_commission,
-        "adjustment": 0.0,
-        "total_commission": transaction_commission,
+        "adjustments": [
+            {"id": row.id, "amount": _money(row.amount), "description": row.description}
+            for row in adjustments
+        ],
+        "transaction_commission": round(float(transaction_commission), 2),
+        "adjustment": round(float(adjustment), 2),
+        "total_commission": round(float(transaction_commission + adjustment), 2),
     }
 
 
-def book_of_business(writing_user_id, *, active_only=True):
-    today = date.today()
+def dashboard_month_stats(writing_user_id, statement_months):
+    """Per-statement-month totals for the dashboard, from the Earnings ledgers.
+
+    Premium counts only opening (NBS/RWL) transactions; adjustments are the
+    manual Earnings adjustments of the matching payment month.
+    """
+    rows = _fiscal_transactions(writing_user_id, set(statement_months))
+    adjustments = adjustment_totals([_payment_month(month) for month in statement_months])
+    totals = {
+        month: {
+            "new_business_premium": Decimal("0"),
+            "new_business_commission": Decimal("0"),
+            "renewal_premium": Decimal("0"),
+            "renewal_commission": Decimal("0"),
+        }
+        for month in statement_months
+    }
+    for row in rows:
+        bucket = totals[row["statement_month"]]
+        prefix = "renewal" if row["is_renewal"] else "new_business"
+        bucket[f"{prefix}_commission"] += _amount(row["commission"])
+        if row["transaction_type"] in ("NBS", "RWL"):
+            bucket[f"{prefix}_premium"] += _amount(row["premium"])
+
+    result = {}
+    for month, bucket in totals.items():
+        commission = bucket["new_business_commission"] + bucket["renewal_commission"]
+        adjustment = adjustments.get(_payment_month(month), Decimal("0"))
+        result[month] = {
+            "period": month,
+            "newbusinesspremium": _money(bucket["new_business_premium"]),
+            "newbusinesscommission": _money(bucket["new_business_commission"]),
+            "renewalpremium": _money(bucket["renewal_premium"]),
+            "renewalcommission": _money(bucket["renewal_commission"]),
+            "totalpremium": _money(bucket["new_business_premium"] + bucket["renewal_premium"]),
+            "totalcommission": _money(commission),
+            "adjustment": _money(adjustment),
+            "adjustedcommission": _money(commission + adjustment),
+        }
+    return result
+
+
+def commission_trend(writing_user_id, months, *, today=None):
+    """Agent commission by statement month for the trailing ``months`` months."""
+    month_start = (today or date.today()).replace(day=1)
+    statement_months = [
+        (month_start - relativedelta(months=months - 1 - offset)).strftime("%Y-%m")
+        for offset in range(months)
+    ]
+    totals = defaultdict(lambda: Decimal("0"))
+    for row in _fiscal_transactions(writing_user_id, set(statement_months)):
+        totals[row["statement_month"]] += _amount(row["commission"])
+    return [
+        {
+            "month": month,
+            "label": datetime.strptime(month, "%Y-%m").strftime("%b"),
+            "commission": _money(totals[month]),
+        }
+        for month in statement_months
+    ]
+
+
+def policy_counts(writing_user_id):
+    """Issued rewrite terms and those in force today (Book of Business rules)."""
+    total = models.PolicyRewriteQuote.query.filter(
+        models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+        models.PolicyRewriteQuote.status == "issued",
+    ).count()
+    active = len(_in_force_quotes(writing_user_id, date.today(), active_only=True))
+    return {"total": total, "active": active}
+
+
+def _in_force_quotes(writing_user_id, today, *, active_only):
     window_start = today - relativedelta(years=1)
-    quote_query = models.PolicyRewriteQuote.query.filter(
+    quotes = models.PolicyRewriteQuote.query.filter(
         models.PolicyRewriteQuote.writing_user_id == writing_user_id,
         models.PolicyRewriteQuote.status == "issued",
         models.PolicyRewriteQuote.start_date <= today,
         models.PolicyRewriteQuote.expiry_date >= (today if active_only else window_start),
-    )
-    quotes = quote_query.order_by(
+    ).order_by(
         models.PolicyRewriteQuote.insurance_company_id,
         models.PolicyRewriteQuote.line_of_business_id,
         models.PolicyRewriteQuote.policy_number,
     ).all()
     if not quotes:
-        return _empty_book(today, writing_user_id)
+        return []
 
     quote_ids = [quote.id for quote in quotes]
     successor_rows = db.session.query(
         models.PolicyRewriteQuote.renewal_of_id,
-        models.PolicyRewriteQuote.start_date,
     ).filter(
         models.PolicyRewriteQuote.renewal_of_id.in_(quote_ids),
         models.PolicyRewriteQuote.status == "issued",
@@ -276,11 +410,17 @@ def book_of_business(writing_user_id, *, active_only=True):
         <= datetime.combine(today, time.max, tzinfo=_TORONTO),
     ).all()
     cancelled_quote_ids = {row.quote_id for row in cancellations}
-    quotes = [
+    return [
         quote for quote in quotes
         if quote.id not in replaced_quote_ids
         and (not active_only or quote.id not in cancelled_quote_ids)
     ]
+
+
+def book_of_business(writing_user_id, *, active_only=True):
+    today = date.today()
+    window_start = today - relativedelta(years=1)
+    quotes = _in_force_quotes(writing_user_id, today, active_only=active_only)
     if not quotes:
         return _empty_book(today, writing_user_id)
 

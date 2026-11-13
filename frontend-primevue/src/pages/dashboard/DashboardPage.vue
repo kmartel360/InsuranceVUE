@@ -959,7 +959,7 @@ async function loadUpcomingRenewals() {
     loading: loadingUpcomingRenewals,
     error: upcomingRenewalsError,
     message: "Unable to load upcoming renewals.",
-    request: () => dashboardApi.getUpcomingRenewals(60, 10),
+    request: () => dashboardApi.getUpcomingRenewals(10),
     onSuccess: (data) => {
       upcomingRenewals.value = data;
     },

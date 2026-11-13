@@ -1549,3 +1549,20 @@ editor, review/issue validation and end-to-end lifecycle coverage.
   lifecycle transitions are unaffected.
 - **Evidence:** editor regressions cover active-panel isolation, shared location
   selection, retained unsaved answers and existing save/conflict behavior.
+
+### Rewrite dashboard, earnings adjustments and reconciliation
+
+- **Change:** the dashboard reads rewrite analytics and rewrite renewals.
+  Rewrite Earnings gains payment-month adjustments and a per-transaction
+  Reconciled checkmark on both rewrite ledgers (migration
+  `rewrite_reconciliation_001`).
+- **Shared/legacy impact:** `earnings_adjustment` and its endpoints are shared
+  unchanged, so an adjustment appears on both legacy and rewrite Earnings.
+  Legacy `/dashboard/*` and `/analytics/*` endpoints and legacy reconciliation
+  flags are untouched; `/dashboard/card-stats` still supplies client and
+  activity counts.
+- **Scope:** dashboard financial figures are now per writing user, like Rewrite
+  Earnings and Book (legacy figures were brokerage-wide).
+- **Tests:** backend analytics tests (adjustment merge, writer-scoped two-ledger
+  reconcile, dashboard stats/trend/counts) and frontend dashboard, adjustment
+  dialog and reconcile-toggle tests pass.

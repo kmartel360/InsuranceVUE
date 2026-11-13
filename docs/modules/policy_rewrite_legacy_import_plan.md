@@ -469,3 +469,6 @@ Remaining:
    schema, dry-run, approval, reconciliation and idempotency checks on that target.
 3. Review FR-08's older rounding path and verify the rewrite's existing branch-residual
    rule with regression tests.
+
+Retiring the legacy system after the production import is planned in
+[Legacy Policy System Retirement Plan](./legacy_policy_retirement_plan.md).

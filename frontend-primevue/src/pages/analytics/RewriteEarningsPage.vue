@@ -31,15 +31,16 @@
 
     <template v-else-if="data">
       <p class="text-sm text-surface-500 m-0">
-        Confirmed rewrite transactions only. Pending transactions, legacy earnings, and manual
-        adjustments are excluded.
+        Confirmed rewrite transactions plus manual payment-month adjustments. Pending transactions
+        and legacy earnings are excluded. Insurer and line-of-business breakdowns show transaction
+        commission only.
       </p>
       <!-- ── YTD Comparison ──────────────────────────────────────────── -->
       <Card v-if="ytdComparison">
         <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >{{ selectedYear === currentYear ? "YTD Comparison" : "Full Year Comparison" }}</span
-          >
+          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">{{
+            selectedYear === currentYear ? "YTD Comparison" : "Full Year Comparison"
+          }}</span>
           <span class="text-xs text-surface-400 font-normal ml-2">
             {{ ytdComparison.periodLabel }} — FY {{ selectedYear }} vs FY {{ selectedYear - 1 }} ({{
               ytdComparison.monthCount
@@ -98,7 +99,24 @@
               <p class="text-xs text-surface-400 m-0 mt-0.5">
                 prior: {{ fmt(ytdComparison.prev.total) }}
               </p>
-              <p class="text-xs text-surface-400 m-0 mt-1">Confirmed rewrite ledger totals</p>
+              <p class="text-sm text-surface-500 m-0 mt-1">
+                Includes adjustments:
+                {{
+                  fmt(
+                    ytdComparison.curr.total -
+                      ytdComparison.curr.new_business -
+                      ytdComparison.curr.renewal,
+                  )
+                }}
+                (prior:
+                {{
+                  fmt(
+                    ytdComparison.prev.total -
+                      ytdComparison.prev.new_business -
+                      ytdComparison.prev.renewal,
+                  )
+                }})
+              </p>
             </div>
           </div>
         </template>
@@ -120,7 +138,8 @@
               :series="monthlySeries"
             />
             <p class="text-sm text-surface-500 m-0">
-              Confirmed policy and lifecycle transaction commission.
+              Confirmed transaction commission plus manual adjustments. Adjustments are not assigned
+              to a policy, insurer, or line of business.
             </p>
           </template>
         </Card>
@@ -193,6 +212,19 @@
                 <span class="text-sm font-semibold text-sky-700">{{ fmt(row.renewal) }}</span>
               </template>
             </Column>
+            <Column field="adjustment" header="Adjustment" sortable style="width: 150px">
+              <template #body="{ data: row }: { data: EarningsMonthly }">
+                <span
+                  v-if="row.adjustment !== 0"
+                  :class="[
+                    'text-sm font-semibold',
+                    row.adjustment > 0 ? 'text-violet-700' : 'text-red-600',
+                  ]"
+                  >{{ fmt(row.adjustment) }}</span
+                >
+                <span v-else class="text-surface-300">—</span>
+              </template>
+            </Column>
             <Column field="total" header="Total" sortable style="width: 140px">
               <template #body="{ data: row }: { data: EarningsMonthly }">
                 <span class="text-sm font-semibold text-surface-900">{{ fmt(row.total) }}</span>
@@ -204,13 +236,88 @@
               </template>
             </Column>
             <Column header="" style="width: 70px">
-              <template #body>
-                <i class="pi pi-chevron-right text-surface-400 text-xs" />
+              <template #body="{ data: row }: { data: EarningsMonthly }">
+                <div class="flex items-center gap-1" @click.stop>
+                  <Button
+                    icon="pi pi-sliders-h"
+                    text
+                    rounded
+                    size="small"
+                    severity="secondary"
+                    v-tooltip.top="'Edit adjustment'"
+                    :aria-label="`Edit adjustment for ${fmtMonth(row.month)}`"
+                    @click="openAdjDialog(row)"
+                  />
+                  <i class="pi pi-chevron-right text-surface-400 text-xs" />
+                </div>
               </template>
             </Column>
           </DataTable>
         </template>
       </Card>
+
+      <!-- ── Adjustment edit dialog ─────────────────────────────── -->
+      <Dialog
+        v-model:visible="adjDialog.visible"
+        :header="`Adjustment — ${adjDialog.month ? fmtMonth(adjDialog.month) : ''}`"
+        :style="{ width: '440px' }"
+        modal
+      >
+        <div class="flex flex-col gap-4">
+          <p class="text-sm text-surface-700 m-0">
+            Enter a one-time dollar adjustment to reconcile this month's earnings with the
+            accounting statement. Use a negative value to deduct.
+          </p>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+              >Amount ($)</label
+            >
+            <InputNumber
+              v-model="adjDialog.amount"
+              mode="decimal"
+              :min-fraction-digits="2"
+              :max-fraction-digits="2"
+              class="w-full"
+              placeholder="0.00"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+              >Description / note</label
+            >
+            <Textarea
+              v-model="adjDialog.description"
+              rows="2"
+              class="w-full"
+              placeholder="e.g. Orphaned transactions from prior years processed by accounting"
+              auto-resize
+            />
+          </div>
+        </div>
+        <template #footer>
+          <div class="flex justify-between w-full">
+            <Button
+              v-if="adjDialog.existingId"
+              label="Remove adjustment"
+              icon="pi pi-trash"
+              severity="danger"
+              text
+              :loading="adjDialog.saving"
+              @click="deleteAdj"
+            />
+            <div v-else />
+            <div class="flex gap-2">
+              <Button label="Cancel" severity="secondary" @click="adjDialog.visible = false" />
+              <Button
+                label="Save"
+                icon="pi pi-check"
+                :loading="adjDialog.saving"
+                @click="saveAdj"
+              />
+            </div>
+          </div>
+        </template>
+      </Dialog>
 
       <!-- ── Company breakdown table ────────────────────────────── -->
       <Card>
@@ -270,7 +377,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, reactive } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Card from "primevue/card";
@@ -278,6 +385,10 @@ import Select from "primevue/select";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Skeleton from "primevue/skeleton";
+import Dialog from "primevue/dialog";
+import InputNumber from "primevue/inputnumber";
+import Textarea from "primevue/textarea";
+import { useToast } from "primevue/usetoast";
 import type { DataTableRowClickEvent } from "primevue/datatable";
 import ApexChart from "vue3-apexcharts";
 import type { ApexOptions } from "apexcharts";
@@ -286,6 +397,7 @@ import {
   type RewriteEarningsResponse as EarningsResponse,
   type RewriteEarningsMonthly as EarningsMonthly,
   type RewriteEarningsBreakdown as EarningsBreakdown,
+  type RewriteEarningsAdjustment as EarningsAdjustment,
 } from "@/services/policyRewriteAnalyticsApi";
 
 // ─── Fiscal year selector ────────────────────────────────────────────────────
@@ -317,6 +429,7 @@ async function load() {
     ]);
     data.value = curr;
     dataPrevYear.value = prev;
+    await loadAdjustments();
   } catch {
     error.value = "Failed to load earnings data.";
   } finally {
@@ -326,6 +439,83 @@ async function load() {
 
 onMounted(load);
 
+const toast = useToast();
+
+// ─── Adjustment dialog ────────────────────────────────────────────────────────
+
+// Build a map from the monthly data: payment_month → existing adjustment id
+// (the backend already merges adjustments into monthly rows, so we need a separate
+//  fetch to get the adjustment IDs for edit/delete)
+const adjMap = ref<Record<string, EarningsAdjustment>>({});
+
+async function loadAdjustments() {
+  try {
+    const adjs = await policyRewriteAnalyticsApi.getAdjustments(selectedYear.value);
+    const m: Record<string, EarningsAdjustment> = {};
+    for (const a of adjs) m[a.payment_month] = a;
+    adjMap.value = m;
+  } catch {
+    // non-fatal
+  }
+}
+
+const adjDialog = reactive({
+  visible: false,
+  month: "" as string,
+  amount: null as number | null,
+  description: "" as string,
+  existingId: null as number | null,
+  saving: false,
+});
+
+function openAdjDialog(row: EarningsMonthly) {
+  const existing = adjMap.value[row.month];
+  adjDialog.month = row.month;
+  adjDialog.amount = existing ? existing.amount : row.adjustment !== 0 ? row.adjustment : null;
+  adjDialog.description = existing?.description ?? "";
+  adjDialog.existingId = existing?.id ?? null;
+  adjDialog.saving = false;
+  adjDialog.visible = true;
+}
+
+async function saveAdj() {
+  if (adjDialog.amount === null) {
+    toast.add({ severity: "warn", summary: "Amount required", life: 3000 });
+    return;
+  }
+  adjDialog.saving = true;
+  try {
+    await policyRewriteAnalyticsApi.saveAdjustment(
+      adjDialog.month,
+      adjDialog.amount,
+      adjDialog.description,
+      adjDialog.existingId ?? undefined,
+    );
+    adjDialog.visible = false;
+    toast.add({ severity: "success", summary: "Adjustment saved", life: 3000 });
+    await load();
+  } catch {
+    toast.add({ severity: "error", summary: "Failed to save adjustment", life: 4000 });
+  } finally {
+    adjDialog.saving = false;
+  }
+}
+
+async function deleteAdj() {
+  if (!adjDialog.existingId) return;
+  adjDialog.saving = true;
+  try {
+    await policyRewriteAnalyticsApi.deleteAdjustment(adjDialog.existingId);
+    adjDialog.visible = false;
+    toast.add({ severity: "success", summary: "Adjustment removed", life: 3000 });
+    await load();
+  } catch {
+    toast.add({ severity: "error", summary: "Failed to remove adjustment", life: 4000 });
+  } finally {
+    adjDialog.saving = false;
+  }
+}
+
 // ─── Monthly stacked bar ──────────────────────────────────────────────────────
 
 const monthlySeries = computed(() => {
@@ -334,6 +524,7 @@ const monthlySeries = computed(() => {
   return [
     { name: "New Business", data: sorted.map((m) => +m.new_business.toFixed(2)) },
     { name: "Renewal", data: sorted.map((m) => +m.renewal.toFixed(2)) },
+    { name: "Adjustments", data: sorted.map((m) => +m.adjustment.toFixed(2)) },
   ];
 });
 
@@ -349,7 +540,7 @@ const monthlyChartOptions = computed<ApexOptions>(() => {
       fontFamily: "Inter, sans-serif",
     },
     plotOptions: { bar: { columnWidth: "60%", borderRadius: 3 } },
-    colors: ["#10b981", "#0369a1"],
+    colors: ["#10b981", "#0369a1", "#7c3aed"],
     xaxis: {
       categories: sorted.map((m) => fmtMonthShort(m.month)),
       labels: { style: { fontSize: "11px" } },
@@ -374,7 +565,8 @@ const monthlyChartOptions = computed<ApexOptions>(() => {
       }) => {
         const nb = series[0]?.[dataPointIndex] ?? 0;
         const ren = series[1]?.[dataPointIndex] ?? 0;
-        const total = nb + ren;
+        const adjustment = series[2]?.[dataPointIndex] ?? 0;
+        const total = nb + ren + adjustment;
         const label = w.globals.labels[dataPointIndex] ?? "";
         return `<div style="padding:8px 12px;font-size:12px;font-family:Inter,sans-serif;min-width:180px">
           <div style="font-weight:600;margin-bottom:6px;color:#374151">${label}</div>
@@ -383,6 +575,9 @@ const monthlyChartOptions = computed<ApexOptions>(() => {
           </div>
           <div style="display:flex;justify-content:space-between;gap:16px;color:#0284c7;margin-top:4px">
             <span>Renewal</span><span style="font-weight:600">${fmt(ren)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;gap:16px;color:#7c3aed;margin-top:4px">
+            <span>Adjustments</span><span style="font-weight:600">${fmt(adjustment)}</span>
           </div>
           <div style="display:flex;justify-content:space-between;gap:16px;border-top:1px solid #e5e7eb;margin-top:6px;padding-top:5px;font-weight:700;color:#111827">
             <span>Total</span><span>${fmt(total)}</span>
@@ -439,9 +634,12 @@ const lobChartOptions = computed<ApexOptions>(() => {
 const comparisonMonths = computed(() => {
   if (!data.value || !dataPrevYear.value) return [];
   const today = new Date();
-  const monthCount = selectedYear.value < today.getFullYear()
-    ? 12
-    : selectedYear.value === today.getFullYear() ? today.getMonth() + 1 : 0;
+  const monthCount =
+    selectedYear.value < today.getFullYear()
+      ? 12
+      : selectedYear.value === today.getFullYear()
+        ? today.getMonth() + 1
+        : 0;
   const currMap = new Map(data.value.monthly.map((m) => [m.month, m]));
   const prevMap = new Map(dataPrevYear.value.monthly.map((m) => [m.month, m]));
   return Array.from({ length: monthCount }, (_, i) => {
@@ -468,15 +666,16 @@ const ytdComparison = computed(() => {
   const isCurrentFY = selectedYear.value === currentYear;
 
   const zero = { new_business: 0, renewal: 0, total: 0, count: 0 };
-  const sum = (side: "curr" | "prev") => months.reduce(
-    (acc, entry) => ({
-      new_business: acc.new_business + (entry[side]?.new_business ?? 0),
-      renewal: acc.renewal + (entry[side]?.renewal ?? 0),
-      total: acc.total + (entry[side]?.total ?? 0),
-      count: acc.count + (entry[side]?.policy_count ?? 0),
-    }),
-    { ...zero },
-  );
+  const sum = (side: "curr" | "prev") =>
+    months.reduce(
+      (acc, entry) => ({
+        new_business: acc.new_business + (entry[side]?.new_business ?? 0),
+        renewal: acc.renewal + (entry[side]?.renewal ?? 0),
+        total: acc.total + (entry[side]?.total ?? 0),
+        count: acc.count + (entry[side]?.policy_count ?? 0),
+      }),
+      { ...zero },
+    );
   const curr = sum("curr");
   const prev = sum("prev");
   const last = months[months.length - 1]!;
