@@ -119,6 +119,55 @@ rescinded or reinstated is rejected with `409` because it is no longer in
 effect. Generated filenames combine the template name and policy number,
 shortened to 120 characters, with a unique suffix.
 
+### Commercial certificate of liability
+
+The supplied certificate is prepared as a separate
+[`Certificate_of_Liability_Ready.pdf`](../../Certificate_of_Liability_Ready.pdf);
+the original is unchanged. The one-page wording/layout is retained. The revised
+master normalizes 73 original fields, adds missing Auto/Excess limits, Excess
+policy number, address lines, notice days and brokerage/authorization fields,
+and clears every prechecked box. Printed example brokerage and authorization
+values are removed; the signature area is left blank, not automatically signed.
+
+[`Certificate_of_Liability_template.json`](../../Certificate_of_Liability_template.json)
+is reviewed upload metadata for **Commercial (prebuilt)**, **whole policy**,
+purpose **Certificate**. Add the chosen active client-document
+`document_category_id` before using it as upload API metadata. It is not a
+database seed and nothing is automatically uploaded or activated.
+The editor's advanced JSON importer reads mappings only, not this full metadata
+package. For a complete setup, use the upload API metadata or also configure the
+questions and explicit Leave blank assignments in the editor.
+[`Certificate_of_Liability_field_matching.csv`](../../Certificate_of_Liability_field_matching.csv)
+lists every original/revised name, source and assignment:
+
+- **73 saved-data targets:** CGL policy/insurer/dates, named insured and mailing
+  address, liability operations/options/limits, account code, assigned broker
+  helpers, generation date, and the separately recorded Auto/Excess insurance.
+  Their own insurer, number and dates are never taken from the CGL policy.
+- **20 targets from 10 questions:** certificate holder and additional-insured
+  contact pickers (including both address lines), two certificate description
+  lines, integer cancellation-notice days (0–365), and five brokerage-address,
+  fax/email answers unavailable in the frozen document context. Questions have
+  sections/widths and are entered only when generating; answers are not saved on
+  the policy or in document audits.
+- **9 explicitly blank targets:** two unconfigured custom coverage rows and the
+  signature area. The generic printed Other Liability row is also unconfigured;
+  no coverage or authorization is invented. Administrators may deliberately
+  configure those fields later.
+
+Auto output is gated by `contract.liability.auto_insurance.included`, Excess by
+`contract.liability.excess_insurance.included`. Unchecked records keep their saved
+details but print no insurer, dates, amounts or selected options. Personal injury
+and personal/advertising injury use distinct fields and their own inclusion
+checkboxes; neither borrows the other's deductible/limit. Zero deductibles print
+as `0.00`, not blank. Amounts use the existing currency formatter; dates use the
+existing ISO date order.
+
+This uses the ordinary rewrite template generation workflow, not the dedicated
+Auto liability-slip action. The provided
+[`Certificate_of_Liability_SAMPLE.pdf`](../../Certificate_of_Liability_SAMPLE.pdf)
+is synthetic, flattened and marked **SAMPLE - NOT VALID FOR INSURANCE PURPOSES**.
+
 ### Line field catalogue
 
 `GET /policy-rewrite/document-field-catalogue` lets an admin choose mapping
@@ -498,6 +547,10 @@ listed only in the policy Documents panel, not in the legacy client Documents ta
   (no external viewer/CDN), renders pages at the available width, and supports
   multi-page navigation. Printed areas without AcroForm fields cannot be
   assigned; add those fields to the source PDF first.
+  Production nginx explicitly serves `.mjs` workers as `application/javascript`
+  and returns 404 for missing modules; an `application/octet-stream` response
+  prevents browsers from loading the PDF worker. Rebuild/redeploy the frontend
+  image when changing this nginx configuration.
   Save changes sends the edits from all three tabs
   together; Discard changes reverts them. Mapping edits are blocked, rather than
   dropped, while the field list cannot be loaded.

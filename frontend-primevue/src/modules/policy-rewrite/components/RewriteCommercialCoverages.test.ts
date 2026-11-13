@@ -214,6 +214,65 @@ it.each([NonLocation, Liability])(
   },
 );
 
+it("records independent Auto and Excess policies on older commercial contracts without changing financials", async () => {
+  const original = defaultCommercialContract();
+  delete original.liability;
+  wrapper = mount(Liability, {
+    props: { modelValue: original },
+    global: { plugins: [PrimeVue] },
+  });
+  const insurer = (name: string) =>
+    wrapper
+      .findAllComponents(InputText)
+      .find((input) => input.attributes("aria-label") === `${name} Insurance Company`)!;
+  insurer("Auto Insurance").vm.$emit("update:modelValue", "Auto insurer");
+  await wrapper.setProps({ modelValue: latest() });
+  insurer("Excess Insurance").vm.$emit("update:modelValue", "Excess insurer");
+  await wrapper.setProps({ modelValue: latest() });
+  money("Bodily Injury and Property Damage Combined limit").vm.$emit("update:modelValue", 2000000);
+  await wrapper.setProps({ modelValue: latest() });
+  const include = wrapper
+    .findAllComponents(Checkbox)
+    .find((checkbox) =>
+      checkbox.find("input").attributes("id")?.endsWith("-auto_insurance-included"),
+    )!;
+  include.vm.$emit("update:modelValue", true);
+  await wrapper.setProps({ modelValue: latest() });
+  include.vm.$emit("update:modelValue", false);
+  expect(latest().liability).toMatchObject({
+    auto_insurance: {
+      included: false,
+      insurer: "Auto insurer",
+      coverages: { combined_liability: { limit: 2000000 } },
+    },
+    excess_insurance: { insurer: "Excess insurer", coverages: {} },
+  });
+  expect(original.liability).toBeUndefined();
+  expect(Object.keys(latest()).sort()).toEqual([...Object.keys(original), "liability"].sort());
+});
+
+it("locks the other-policy metadata, certificate selections and limits in read-only views", () => {
+  wrapper = mount(Liability, {
+    props: { modelValue: defaultCommercialContract(), readonly: true },
+    global: { plugins: [PrimeVue] },
+  });
+  const insurer = wrapper
+    .findAllComponents(InputText)
+    .find((input) => input.attributes("aria-label") === "Auto Insurance Insurance Company")!;
+  expect(
+    wrapper.get<HTMLInputElement>('input[aria-label="Auto Insurance Insurance Company"]').element
+      .readOnly,
+  ).toBe(true);
+  insurer.vm.$emit("update:modelValue", "Forbidden update");
+  const include = wrapper
+    .findAllComponents(Checkbox)
+    .find((checkbox) =>
+      checkbox.find("input").attributes("id")?.endsWith("-excess_insurance-included"),
+    )!;
+  include.vm.$emit("update:modelValue", true);
+  expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+});
+
 it("keeps profits forms and periods exclusive while retaining inactive limits and payroll answers", async () => {
   const original = defaultCommercialBusinessInterruption();
   wrapper = mount(BusinessInterruption, {

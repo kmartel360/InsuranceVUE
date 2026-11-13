@@ -653,6 +653,22 @@ Type of Insurance options and Coverage Extensions retain the source's checkbox
 on the left and label on the right, including on narrow screens. Credit Consent
 keeps its separate source layout with the label before the checkbox.
 
+The Liability tab also records **Other Policies - Auto Insurance** and **Other
+Policies - Excess Insurance**. Each is one optional, manually entered record at
+`liability.auto_insurance` / `liability.excess_insurance`: certificate inclusion,
+insurer, policy number and its own effective/expiry dates. Auto records Described,
+All Owned and Leased Automobiles and separate deductible/limit pairs for combined
+liability, bodily injury per person/per accident and property damage. Excess has
+separate each-occurrence and aggregate deductible/limit pairs.
+
+These are information-only records, not links to account policies and not new
+policy, premium or commission entries. Clearing certificate inclusion retains
+the recorded details and amounts. The certificate mappings blank that policy's
+output while inclusion is unchecked. Existing commercial contracts default to
+blank records; all fields remain optional. The shared commercial Liability
+component and contract serializer carry them through quote save, review/issue,
+read-only views, corrections, changes and renewal, without a migration.
+
 Answers are stored under `non_location_coverages` and `liability` in the existing
 commercial contract JSON, with explicit coded keys for source rows that have
 blank builder keys. Unchecking a coverage retains its deductible/limit and

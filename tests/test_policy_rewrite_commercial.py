@@ -79,6 +79,30 @@ def _customer_information():
     }
 
 
+def _other_liability_policies():
+    return {
+        "auto_insurance": {
+            "included": True, "insurer": "Other Auto Insurer", "policy_number": "AUTO-001",
+            "effective_date": "2026-03-01", "expiry_date": "2027-03-01",
+            "options": {"all_owned_automobiles": True, "leased_automobiles": False},
+            "coverages": {
+                "combined_liability": {"deductible": 0, "limit": 2000000},
+                "bodily_injury_per_person": {"limit": 500000},
+                "bodily_injury_per_accident": {"limit": 2000000},
+                "property_damage": {"deductible": 500, "limit": 1000000},
+            },
+        },
+        "excess_insurance": {
+            "included": True, "insurer": "Other Excess Insurer", "policy_number": "EXCESS-001",
+            "effective_date": "2026-05-01", "expiry_date": "2027-05-01",
+            "coverages": {
+                "each_occurrence": {"deductible": 1000, "limit": 5000000},
+                "aggregate": {"deductible": None, "limit": 10000000},
+            },
+        },
+    }
+
+
 def _coverage_information():
     def profit():
         return {
@@ -122,6 +146,7 @@ def _coverage_information():
             },
         },
         "liability": {
+            **_other_liability_policies(),
             "description_of_operations": "Contracting operations",
             "commercial_liability_type": ["claims_made", "occurrence"],
             "options": {"crane_hoist": False, "notice_30_days": True, "notice_60_days": False},
@@ -282,6 +307,35 @@ def test_commercial_loss_payees_allow_blank_answers_and_older_customer_informati
     assert loaded["customer_information"]["loss_payees"]["rows"] == [
         {"id": "blank-payee", "name_address": None, "interest": None},
     ]
+
+
+def test_other_liability_policies_are_optional_retained_and_available_to_documents():
+    raw = {"commercial_schema_version": 1, "liability": _other_liability_policies()}
+    raw["liability"]["auto_insurance"]["included"] = False
+    before = deepcopy(raw)
+    loaded = commercial._load(raw)
+    assert raw == before
+    assert loaded["liability"]["auto_insurance"] == before["liability"]["auto_insurance"]
+    context, definitions = commercial._document_shape(loaded)
+    assert context["liability"]["excess_insurance"]["policy_number"] == "EXCESS-001"
+    fields = {field["path"]: field["type"] for field in definitions}
+    assert fields["contract.liability.auto_insurance.effective_date"] == "date"
+    assert fields["contract.liability.excess_insurance.coverages.aggregate.limit"] == "currency"
+    old = commercial._load({"commercial_schema_version": 1})
+    assert old["liability"]["auto_insurance"]["included"] is False
+    assert old["liability"]["excess_insurance"]["policy_number"] is None
+
+
+@pytest.mark.parametrize(("kind", "changes"), [
+    ("auto_insurance", {"effective_date": "2026-02-30"}),
+    ("auto_insurance", {"options": {"unknown_option": True}}),
+    ("auto_insurance", {"coverages": {"aggregate": {"limit": 1}}}),
+    ("excess_insurance", {"coverages": {"each_occurrence": {"deductible": -1}}}),
+    ("excess_insurance", {"coverages": {"aggregate": {"limit": float("inf")}}}),
+])
+def test_other_liability_policies_reject_invalid_answers(kind, changes):
+    with pytest.raises(PolicyRewriteQuoteError, match=kind):
+        commercial._load({"commercial_schema_version": 1, "liability": {kind: changes}})
 
 
 @pytest.mark.parametrize("changes", [

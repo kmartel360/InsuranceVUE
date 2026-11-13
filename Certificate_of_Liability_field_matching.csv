@@ -1,0 +1,103 @@
+original_field,pdf_field,type,assignment,mapping,notes
+certificate_holder_name,certificate_holder_name,Text,Ask user,"""input.certificate_holder.name""",
+certificate_holder_address1,certificate_holder_address1,Text,Ask user,"""input.certificate_holder.address1""",
+certificate_holder_city,certificate_holder_city,Text,Ask user,"""input.certificate_holder.city""",
+certificate_holder_province,certificate_holder_province,Text,Ask user,"""input.certificate_holder.province""",
+certificate_holder_postalcode,certificate_holder_postal_code,Text,Ask user,"""input.certificate_holder.postal_code""",
+clientname,named_insured,Text,Saved data,"""policy.named_insureds_display""",
+client_address,insured_mailing_address1,Text,Saved data,"""addresses.mailing.address1""",
+client_city,insured_mailing_city,Text,Saved data,"""addresses.mailing.city""",
+client_province,insured_mailing_province,Text,Saved data,"""addresses.mailing.province""",
+client_postalcode,insured_mailing_postal_code,Text,Saved data,"""addresses.mailing.postal_code""",
+liability_description_of_operations,liability_description_of_operations,Text,Saved data,"""contract.liability.description_of_operations""",
+certificate_specifc_description_1,certificate_description_line1,Text,Ask user,"""input.certificate_description_line1""",
+certificate_specifc_description_2,certificate_description_line2,Text,Ask user,"""input.certificate_description_line2""",
+insurance_company,insurance_company,Text,Saved data,"""company.name""",
+policy_number,policy_number,Text,Saved data,"""policy.policy_number""",
+effective_date,effective_date,Text,Saved data,"""policy.effective_date""",
+expiry_date,expiry_date,Text,Saved data,"""policy.expiry_date""",
+general_aggregate_liability_deductible,liability_coverages_general_aggregate_deductible,Text,Saved data,"{""source"": ""contract.liability.coverages.general_aggregate.deductible"", ""format"": ""currency""}",
+general_aggregate_liability_limit,liability_coverages_general_aggregate_limit,Text,Saved data,"{""source"": ""contract.liability.coverages.general_aggregate.limit"", ""format"": ""currency""}",
+each_occurrence_liability_deductible,liability_coverages_each_occurrence_deductible,Text,Saved data,"{""source"": ""contract.liability.coverages.each_occurrence.deductible"", ""format"": ""currency""}",
+each_occurrence_liability_limit,liability_coverages_each_occurrence_limit,Text,Saved data,"{""source"": ""contract.liability.coverages.each_occurrence.limit"", ""format"": ""currency""}",
+prod_completed_operations_liability_deductible,liability_coverages_products_completed_operations_deductible,Text,Saved data,"{""source"": ""contract.liability.coverages.products_completed_operations.deductible"", ""format"": ""currency""}",
+prod_completed_operations_liability_deductible_limit,liability_coverages_products_completed_operations_limit,Text,Saved data,"{""source"": ""contract.liability.coverages.products_completed_operations.limit"", ""format"": ""currency""}",
+personal_injury_advertising_deductible,liability_coverages_personal_advertising_injury_deductible,Text,Saved data,"{""source"": ""contract.liability.coverages.personal_advertising_injury.deductible"", ""format"": ""currency"", ""when"": ""contract.liability.coverages.personal_advertising_injury.included""}",
+personal_injury_advertising_limit,liability_coverages_personal_advertising_injury_limit,Text,Saved data,"{""source"": ""contract.liability.coverages.personal_advertising_injury.limit"", ""format"": ""currency"", ""when"": ""contract.liability.coverages.personal_advertising_injury.included""}",
+medical_payments_deductible,liability_coverages_medical_payments_deductible,Text,Saved data,"{""source"": ""contract.liability.coverages.medical_payments.deductible"", ""format"": ""currency""}",
+medical_payments_limit,liability_coverages_medical_payments_limit,Text,Saved data,"{""source"": ""contract.liability.coverages.medical_payments.limit"", ""format"": ""currency""}",
+tenants_legal_liability_deductible,liability_coverages_tenants_legal_liability_deductible,Text,Saved data,"{""source"": ""contract.liability.coverages.tenants_legal_liability.deductible"", ""format"": ""currency""}",
+tenants_legal_liability_limit,liability_coverages_tenants_legal_liability_limit,Text,Saved data,"{""source"": ""contract.liability.coverages.tenants_legal_liability.limit"", ""format"": ""currency""}",
+pollution_liability_deductible,liability_coverages_pollution_extension_deductible,Text,Saved data,"{""source"": ""contract.liability.coverages.pollution_extension.deductible"", ""format"": ""currency""}",
+pollution_liability_deductible_limit,liability_coverages_pollution_extension_limit,Text,Saved data,"{""source"": ""contract.liability.coverages.pollution_extension.limit"", ""format"": ""currency""}",
+custom_coverage1_deductible,custom_coverage_1_deductible,Text,Leave blank,,Reserved custom coverage / unsigned authorization; no saved source assigned.
+customer_covearge1_limit,custom_coverage_1_limit,Text,Leave blank,,Reserved custom coverage / unsigned authorization; no saved source assigned.
+customer_covearge2_deductible,custom_coverage_2_deductible,Text,Leave blank,,Reserved custom coverage / unsigned authorization; no saved source assigned.
+customer_covearge2_limit,custom_coverage_2_limit,Text,Leave blank,,Reserved custom coverage / unsigned authorization; no saved source assigned.
+non_owned_auto_deductible,liability_coverages_non_owned_automobiles_deductible,Text,Saved data,"{""source"": ""contract.liability.coverages.non_owned_automobiles.deductible"", ""format"": ""currency""}",
+non_owned_auto_limit,liability_coverages_non_owned_automobiles_limit,Text,Saved data,"{""source"": ""contract.liability.coverages.non_owned_automobiles.limit"", ""format"": ""currency""}",
+hired_auto_deductible,liability_coverages_hired_automobiles_deductible,Text,Saved data,"{""source"": ""contract.liability.coverages.hired_automobiles.deductible"", ""format"": ""currency""}",
+hired_auto_limit,liability_coverages_hired_automobiles_limit,Text,Saved data,"{""source"": ""contract.liability.coverages.hired_automobiles.limit"", ""format"": ""currency""}",
+auto_insurance_company,liability_auto_insurance_insurer,Text,Saved data,"{""source"": ""contract.liability.auto_insurance.insurer"", ""when"": ""contract.liability.auto_insurance.included""}",
+auto_insurance_policy_number,liability_auto_insurance_policy_number,Text,Saved data,"{""source"": ""contract.liability.auto_insurance.policy_number"", ""when"": ""contract.liability.auto_insurance.included""}",
+auto_insurance_effective_date,liability_auto_insurance_effective_date,Text,Saved data,"{""source"": ""contract.liability.auto_insurance.effective_date"", ""when"": ""contract.liability.auto_insurance.included""}",
+auto_insurance_expiry_date,liability_auto_insurance_expiry_date,Text,Saved data,"{""source"": ""contract.liability.auto_insurance.expiry_date"", ""when"": ""contract.liability.auto_insurance.included""}",
+auto_liability_deductible,liability_auto_insurance_coverages_combined_liability_deductible,Text,Saved data,"{""source"": ""contract.liability.auto_insurance.coverages.combined_liability.deductible"", ""format"": ""currency"", ""when"": ""contract.liability.auto_insurance.included""}",
+auto_liability_limit,liability_auto_insurance_coverages_combined_liability_limit,Text,Saved data,"{""source"": ""contract.liability.auto_insurance.coverages.combined_liability.limit"", ""format"": ""currency"", ""when"": ""contract.liability.auto_insurance.included""}",
+Excess_liability_company,liability_excess_insurance_insurer,Text,Saved data,"{""source"": ""contract.liability.excess_insurance.insurer"", ""when"": ""contract.liability.excess_insurance.included""}",
+Excess_liability_effective_date,liability_excess_insurance_effective_date,Text,Saved data,"{""source"": ""contract.liability.excess_insurance.effective_date"", ""when"": ""contract.liability.excess_insurance.included""}",
+Excess_liability_expiry_date,liability_excess_insurance_expiry_date,Text,Saved data,"{""source"": ""contract.liability.excess_insurance.expiry_date"", ""when"": ""contract.liability.excess_insurance.included""}",
+Excess_liability_deductible,liability_excess_insurance_coverages_aggregate_deductible,Text,Saved data,"{""source"": ""contract.liability.excess_insurance.coverages.aggregate.deductible"", ""format"": ""currency"", ""when"": ""contract.liability.excess_insurance.included""}",
+excess_liability_limit,liability_excess_insurance_coverages_aggregate_limit,Text,Saved data,"{""source"": ""contract.liability.excess_insurance.coverages.aggregate.limit"", ""format"": ""currency"", ""when"": ""contract.liability.excess_insurance.included""}",
+namedinsuredname,additional_insured_name,Text,Ask user,"""input.additional_insured.name""",
+namedinsuredaddress1,additional_insured_address1,Text,Ask user,"""input.additional_insured.address1""",
+namedinsuredaddress2,additional_insured_address2,Text,Ask user,"""input.additional_insured.address2""",
+named_insured_city,additional_insured_city,Text,Ask user,"""input.additional_insured.city""",
+named_insured_province,additional_insured_province,Text,Ask user,"""input.additional_insured.province""",
+named_insured_postalcode,additional_insured_postal_code,Text,Ask user,"""input.additional_insured.postal_code""",
+chk_claims_made,liability_commercial_liability_type_claims_made,Button,Saved data,"{""source"": ""contract.liability.commercial_liability_type"", ""contains"": ""claims_made""}",
+chk_occurrence,liability_commercial_liability_type_occurrence,Button,Saved data,"{""source"": ""contract.liability.commercial_liability_type"", ""contains"": ""occurrence""}",
+chk_product_completed_ops,liability_options_products_completed_operations,Button,Saved data,"""contract.liability.options.products_completed_operations""",
+chk_employers_liability,liability_options_employers_liability,Button,Saved data,"""contract.liability.options.employers_liability""",
+chk_cross_liability,liability_options_cross_liability,Button,Saved data,"""contract.liability.options.cross_liability""",
+chk_waiver_of_subrogation,liability_options_waiver_of_subrogation,Button,Saved data,"""contract.liability.options.waiver_of_subrogation""",
+chk_tenants_legal_liability,liability_options_tenants_legal_liability,Button,Saved data,"""contract.liability.options.tenants_legal_liability""",
+chk_pollution_liability_extension,liability_options_pollution_extension,Button,Saved data,"""contract.liability.options.pollution_extension""",
+chk_custom_coverage1,custom_coverage_1_included,Button,Leave blank,,Reserved custom coverage / unsigned authorization; no saved source assigned.
+chk_custom_coverage2,custom_coverage_2_included,Button,Leave blank,,Reserved custom coverage / unsigned authorization; no saved source assigned.
+chk_non_owned_auto,liability_options_non_owned_automobiles,Button,Saved data,"""contract.liability.options.non_owned_automobiles""",
+chk_hired_auto,liability_options_hired_automobiles,Button,Saved data,"""contract.liability.options.hired_automobiles""",
+chk_described_auto,liability_auto_insurance_options_described_automobiles,Button,Saved data,"{""source"": ""contract.liability.auto_insurance.options.described_automobiles"", ""when"": ""contract.liability.auto_insurance.included""}",
+chk_excess_liaibility,liability_excess_insurance_included,Button,Saved data,"""contract.liability.excess_insurance.included""",
+chk_personal_injury,liability_coverages_personal_injury_included,Button,Saved data,"""contract.liability.coverages.personal_injury.included""",
+chk_personal_injury_advertising,liability_coverages_personal_advertising_injury_included,Button,Saved data,"""contract.liability.coverages.personal_advertising_injury.included""",
+export_date,generation_date,Text,Saved data,"""policy.generation_date""",
+,certificate_holder_address2,Text,Ask user,"""input.certificate_holder.address2""",New fillable area
+,insured_mailing_address2,Text,Saved data,"""addresses.mailing.address2""",New fillable area
+,liability_excess_insurance_policy_number,Text,Saved data,"{""source"": ""contract.liability.excess_insurance.policy_number"", ""when"": ""contract.liability.excess_insurance.included""}",New fillable area
+,brokerage_name,Text,Saved data,"""policy.broker_branch_name""",New fillable area
+,brokerage_address1,Text,Ask user,"""input.brokerage_address1""",New fillable area
+,brokerage_city_province,Text,Ask user,"""input.brokerage_city_province""",New fillable area
+,brokerage_postal_code,Text,Ask user,"""input.brokerage_postal_code""",New fillable area
+,broker_client_id,Text,Saved data,"""policy.account_customer_code""",New fillable area
+,authorization_issuer,Text,Saved data,"""policy.broker_branch_name""",New fillable area
+,authorization_representative,Text,Saved data,"""policy.broker_name""",New fillable area
+,authorization_signature,Text,Leave blank,,Reserved custom coverage / unsigned authorization; no saved source assigned.
+,broker_phone,Text,Saved data,"""policy.broker_phone""",New fillable area
+,broker_fax,Text,Ask user,"""input.broker_fax""",New fillable area
+,broker_email,Text,Ask user,"""input.broker_email""",New fillable area
+,cancellation_notice_days,Text,Ask user,"""input.cancellation_notice_days""",New fillable area
+,custom_coverage_1_description,Text,Leave blank,,Reserved custom coverage / unsigned authorization; no saved source assigned.
+,custom_coverage_2_description,Text,Leave blank,,Reserved custom coverage / unsigned authorization; no saved source assigned.
+,liability_auto_insurance_coverages_bodily_injury_per_person_deductible,Text,Saved data,"{""source"": ""contract.liability.auto_insurance.coverages.bodily_injury_per_person.deductible"", ""format"": ""currency"", ""when"": ""contract.liability.auto_insurance.included""}",New fillable area
+,liability_auto_insurance_coverages_bodily_injury_per_person_limit,Text,Saved data,"{""source"": ""contract.liability.auto_insurance.coverages.bodily_injury_per_person.limit"", ""format"": ""currency"", ""when"": ""contract.liability.auto_insurance.included""}",New fillable area
+,liability_auto_insurance_coverages_bodily_injury_per_accident_deductible,Text,Saved data,"{""source"": ""contract.liability.auto_insurance.coverages.bodily_injury_per_accident.deductible"", ""format"": ""currency"", ""when"": ""contract.liability.auto_insurance.included""}",New fillable area
+,liability_auto_insurance_coverages_bodily_injury_per_accident_limit,Text,Saved data,"{""source"": ""contract.liability.auto_insurance.coverages.bodily_injury_per_accident.limit"", ""format"": ""currency"", ""when"": ""contract.liability.auto_insurance.included""}",New fillable area
+,liability_auto_insurance_coverages_property_damage_deductible,Text,Saved data,"{""source"": ""contract.liability.auto_insurance.coverages.property_damage.deductible"", ""format"": ""currency"", ""when"": ""contract.liability.auto_insurance.included""}",New fillable area
+,liability_auto_insurance_coverages_property_damage_limit,Text,Saved data,"{""source"": ""contract.liability.auto_insurance.coverages.property_damage.limit"", ""format"": ""currency"", ""when"": ""contract.liability.auto_insurance.included""}",New fillable area
+,liability_excess_insurance_coverages_each_occurrence_deductible,Text,Saved data,"{""source"": ""contract.liability.excess_insurance.coverages.each_occurrence.deductible"", ""format"": ""currency"", ""when"": ""contract.liability.excess_insurance.included""}",New fillable area
+,liability_excess_insurance_coverages_each_occurrence_limit,Text,Saved data,"{""source"": ""contract.liability.excess_insurance.coverages.each_occurrence.limit"", ""format"": ""currency"", ""when"": ""contract.liability.excess_insurance.included""}",New fillable area
+,liability_coverages_personal_injury_deductible,Text,Saved data,"{""source"": ""contract.liability.coverages.personal_injury.deductible"", ""format"": ""currency"", ""when"": ""contract.liability.coverages.personal_injury.included""}",New fillable area
+,liability_coverages_personal_injury_limit,Text,Saved data,"{""source"": ""contract.liability.coverages.personal_injury.limit"", ""format"": ""currency"", ""when"": ""contract.liability.coverages.personal_injury.included""}",New fillable area
+,liability_auto_insurance_options_all_owned_automobiles,Button,Saved data,"{""source"": ""contract.liability.auto_insurance.options.all_owned_automobiles"", ""when"": ""contract.liability.auto_insurance.included""}",New fillable area
+,liability_auto_insurance_options_leased_automobiles,Button,Saved data,"{""source"": ""contract.liability.auto_insurance.options.leased_automobiles"", ""when"": ""contract.liability.auto_insurance.included""}",New fillable area

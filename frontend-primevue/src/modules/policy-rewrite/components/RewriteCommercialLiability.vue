@@ -10,6 +10,7 @@ import {
 } from "@/services/policyRewriteApi";
 import RewriteCommercialCoverageGroup from "./RewriteCommercialCoverageGroup.vue";
 import RewriteCommercialAmountCoverageTable from "./RewriteCommercialAmountCoverageTable.vue";
+import RewriteCommercialOtherLiabilityPolicies from "./RewriteCommercialOtherLiabilityPolicies.vue";
 
 const props = defineProps<{ modelValue: RewriteCommercialContract; readonly?: boolean }>();
 const emit = defineEmits<{ "update:modelValue": [value: RewriteCommercialContract] }>();
@@ -220,6 +221,11 @@ function updateInsuranceType(value: "claims_made" | "occurrence", checked: boole
         </template>
       </div>
     </RewriteCommercialCoverageGroup>
+    <RewriteCommercialOtherLiabilityPolicies
+      :model-value="liability"
+      :readonly="readonly"
+      @update:model-value="update($event)"
+    />
   </div>
 </template>
 

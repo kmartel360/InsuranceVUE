@@ -271,7 +271,38 @@ class NonLocationCoveragesSchema(CommercialCustomerInputSchema):
     ))
 
 
+class CommercialOtherLiabilityPolicySchema(CommercialCustomerInputSchema):
+    included = fields.Boolean(load_default=False)
+    insurer = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
+    policy_number = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
+    effective_date = fields.Date(allow_none=True, load_default=None)
+    expiry_date = fields.Date(allow_none=True, load_default=None)
+
+
+class CommercialAutoInsuranceSchema(CommercialOtherLiabilityPolicySchema):
+    options = fields.Dict(
+        keys=fields.String(validate=validate.OneOf((
+            "described_automobiles", "all_owned_automobiles", "leased_automobiles",
+        ))),
+        values=fields.Boolean(), load_default=dict,
+    )
+    coverages = _coverage_rows((
+        "combined_liability", "bodily_injury_per_person",
+        "bodily_injury_per_accident", "property_damage",
+    ))
+
+
+class CommercialExcessInsuranceSchema(CommercialOtherLiabilityPolicySchema):
+    coverages = _coverage_rows(("each_occurrence", "aggregate"))
+
+
 class CommercialLiabilitySchema(CommercialCustomerInputSchema):
+    auto_insurance = fields.Nested(
+        CommercialAutoInsuranceSchema, load_default=lambda: CommercialAutoInsuranceSchema().load({}),
+    )
+    excess_insurance = fields.Nested(
+        CommercialExcessInsuranceSchema, load_default=lambda: CommercialExcessInsuranceSchema().load({}),
+    )
     description_of_operations = fields.String(
         allow_none=True, load_default=None, validate=validate.Length(max=5000),
     )
@@ -562,6 +593,11 @@ def _load(contract):
     consent = loaded["credit_consent"]
     if consent.get("date_of_birth"):
         consent["date_of_birth"] = consent["date_of_birth"].isoformat()
+    for kind in ("auto_insurance", "excess_insurance"):
+        policy = loaded["liability"][kind]
+        for key in ("effective_date", "expiry_date"):
+            if policy[key]:
+                policy[key] = policy[key].isoformat()
     details = loaded["customer_information"]
     for location in loaded["locations"]:
         information = location["information"]

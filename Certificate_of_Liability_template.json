@@ -1,0 +1,379 @@
+{
+  "name": "Commercial Certificate of Liability",
+  "description": "Reviewed certificate mapping for coded commercial policies.",
+  "contract_type": "commercial",
+  "selection_type": "policy",
+  "purpose": "certificate",
+  "field_mappings": {
+    "named_insured": "policy.named_insureds_display",
+    "insurance_company": "company.name",
+    "policy_number": "policy.policy_number",
+    "effective_date": "policy.effective_date",
+    "expiry_date": "policy.expiry_date",
+    "liability_description_of_operations": "contract.liability.description_of_operations",
+    "generation_date": "policy.generation_date",
+    "broker_client_id": "policy.account_customer_code",
+    "brokerage_name": "policy.broker_branch_name",
+    "authorization_issuer": "policy.broker_branch_name",
+    "authorization_representative": "policy.broker_name",
+    "broker_phone": "policy.broker_phone",
+    "insured_mailing_address1": "addresses.mailing.address1",
+    "insured_mailing_address2": "addresses.mailing.address2",
+    "insured_mailing_city": "addresses.mailing.city",
+    "insured_mailing_province": "addresses.mailing.province",
+    "insured_mailing_postal_code": "addresses.mailing.postal_code",
+    "liability_commercial_liability_type_claims_made": {
+      "source": "contract.liability.commercial_liability_type",
+      "contains": "claims_made"
+    },
+    "liability_commercial_liability_type_occurrence": {
+      "source": "contract.liability.commercial_liability_type",
+      "contains": "occurrence"
+    },
+    "liability_coverages_general_aggregate_deductible": {
+      "source": "contract.liability.coverages.general_aggregate.deductible",
+      "format": "currency"
+    },
+    "liability_coverages_general_aggregate_limit": {
+      "source": "contract.liability.coverages.general_aggregate.limit",
+      "format": "currency"
+    },
+    "liability_coverages_each_occurrence_deductible": {
+      "source": "contract.liability.coverages.each_occurrence.deductible",
+      "format": "currency"
+    },
+    "liability_coverages_each_occurrence_limit": {
+      "source": "contract.liability.coverages.each_occurrence.limit",
+      "format": "currency"
+    },
+    "liability_coverages_products_completed_operations_deductible": {
+      "source": "contract.liability.coverages.products_completed_operations.deductible",
+      "format": "currency"
+    },
+    "liability_coverages_products_completed_operations_limit": {
+      "source": "contract.liability.coverages.products_completed_operations.limit",
+      "format": "currency"
+    },
+    "liability_coverages_personal_advertising_injury_deductible": {
+      "source": "contract.liability.coverages.personal_advertising_injury.deductible",
+      "format": "currency",
+      "when": "contract.liability.coverages.personal_advertising_injury.included"
+    },
+    "liability_coverages_personal_advertising_injury_limit": {
+      "source": "contract.liability.coverages.personal_advertising_injury.limit",
+      "format": "currency",
+      "when": "contract.liability.coverages.personal_advertising_injury.included"
+    },
+    "liability_coverages_medical_payments_deductible": {
+      "source": "contract.liability.coverages.medical_payments.deductible",
+      "format": "currency"
+    },
+    "liability_coverages_medical_payments_limit": {
+      "source": "contract.liability.coverages.medical_payments.limit",
+      "format": "currency"
+    },
+    "liability_coverages_tenants_legal_liability_deductible": {
+      "source": "contract.liability.coverages.tenants_legal_liability.deductible",
+      "format": "currency"
+    },
+    "liability_coverages_tenants_legal_liability_limit": {
+      "source": "contract.liability.coverages.tenants_legal_liability.limit",
+      "format": "currency"
+    },
+    "liability_coverages_pollution_extension_deductible": {
+      "source": "contract.liability.coverages.pollution_extension.deductible",
+      "format": "currency"
+    },
+    "liability_coverages_pollution_extension_limit": {
+      "source": "contract.liability.coverages.pollution_extension.limit",
+      "format": "currency"
+    },
+    "liability_coverages_non_owned_automobiles_deductible": {
+      "source": "contract.liability.coverages.non_owned_automobiles.deductible",
+      "format": "currency"
+    },
+    "liability_coverages_non_owned_automobiles_limit": {
+      "source": "contract.liability.coverages.non_owned_automobiles.limit",
+      "format": "currency"
+    },
+    "liability_coverages_hired_automobiles_deductible": {
+      "source": "contract.liability.coverages.hired_automobiles.deductible",
+      "format": "currency"
+    },
+    "liability_coverages_hired_automobiles_limit": {
+      "source": "contract.liability.coverages.hired_automobiles.limit",
+      "format": "currency"
+    },
+    "liability_auto_insurance_insurer": {
+      "source": "contract.liability.auto_insurance.insurer",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "liability_auto_insurance_policy_number": {
+      "source": "contract.liability.auto_insurance.policy_number",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "liability_auto_insurance_effective_date": {
+      "source": "contract.liability.auto_insurance.effective_date",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "liability_auto_insurance_expiry_date": {
+      "source": "contract.liability.auto_insurance.expiry_date",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "liability_auto_insurance_coverages_combined_liability_deductible": {
+      "source": "contract.liability.auto_insurance.coverages.combined_liability.deductible",
+      "format": "currency",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "liability_auto_insurance_coverages_combined_liability_limit": {
+      "source": "contract.liability.auto_insurance.coverages.combined_liability.limit",
+      "format": "currency",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "liability_excess_insurance_insurer": {
+      "source": "contract.liability.excess_insurance.insurer",
+      "when": "contract.liability.excess_insurance.included"
+    },
+    "liability_excess_insurance_effective_date": {
+      "source": "contract.liability.excess_insurance.effective_date",
+      "when": "contract.liability.excess_insurance.included"
+    },
+    "liability_excess_insurance_expiry_date": {
+      "source": "contract.liability.excess_insurance.expiry_date",
+      "when": "contract.liability.excess_insurance.included"
+    },
+    "liability_excess_insurance_coverages_aggregate_deductible": {
+      "source": "contract.liability.excess_insurance.coverages.aggregate.deductible",
+      "format": "currency",
+      "when": "contract.liability.excess_insurance.included"
+    },
+    "liability_excess_insurance_coverages_aggregate_limit": {
+      "source": "contract.liability.excess_insurance.coverages.aggregate.limit",
+      "format": "currency",
+      "when": "contract.liability.excess_insurance.included"
+    },
+    "liability_options_products_completed_operations": "contract.liability.options.products_completed_operations",
+    "liability_options_employers_liability": "contract.liability.options.employers_liability",
+    "liability_options_cross_liability": "contract.liability.options.cross_liability",
+    "liability_options_waiver_of_subrogation": "contract.liability.options.waiver_of_subrogation",
+    "liability_options_tenants_legal_liability": "contract.liability.options.tenants_legal_liability",
+    "liability_options_pollution_extension": "contract.liability.options.pollution_extension",
+    "liability_options_non_owned_automobiles": "contract.liability.options.non_owned_automobiles",
+    "liability_options_hired_automobiles": "contract.liability.options.hired_automobiles",
+    "liability_auto_insurance_options_described_automobiles": {
+      "source": "contract.liability.auto_insurance.options.described_automobiles",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "liability_excess_insurance_included": "contract.liability.excess_insurance.included",
+    "liability_coverages_personal_injury_included": "contract.liability.coverages.personal_injury.included",
+    "liability_coverages_personal_advertising_injury_included": "contract.liability.coverages.personal_advertising_injury.included",
+    "liability_excess_insurance_policy_number": {
+      "source": "contract.liability.excess_insurance.policy_number",
+      "when": "contract.liability.excess_insurance.included"
+    },
+    "liability_auto_insurance_coverages_bodily_injury_per_person_deductible": {
+      "source": "contract.liability.auto_insurance.coverages.bodily_injury_per_person.deductible",
+      "format": "currency",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "liability_auto_insurance_coverages_bodily_injury_per_person_limit": {
+      "source": "contract.liability.auto_insurance.coverages.bodily_injury_per_person.limit",
+      "format": "currency",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "liability_auto_insurance_coverages_bodily_injury_per_accident_deductible": {
+      "source": "contract.liability.auto_insurance.coverages.bodily_injury_per_accident.deductible",
+      "format": "currency",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "liability_auto_insurance_coverages_bodily_injury_per_accident_limit": {
+      "source": "contract.liability.auto_insurance.coverages.bodily_injury_per_accident.limit",
+      "format": "currency",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "liability_auto_insurance_coverages_property_damage_deductible": {
+      "source": "contract.liability.auto_insurance.coverages.property_damage.deductible",
+      "format": "currency",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "liability_auto_insurance_coverages_property_damage_limit": {
+      "source": "contract.liability.auto_insurance.coverages.property_damage.limit",
+      "format": "currency",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "liability_excess_insurance_coverages_each_occurrence_deductible": {
+      "source": "contract.liability.excess_insurance.coverages.each_occurrence.deductible",
+      "format": "currency",
+      "when": "contract.liability.excess_insurance.included"
+    },
+    "liability_excess_insurance_coverages_each_occurrence_limit": {
+      "source": "contract.liability.excess_insurance.coverages.each_occurrence.limit",
+      "format": "currency",
+      "when": "contract.liability.excess_insurance.included"
+    },
+    "liability_coverages_personal_injury_deductible": {
+      "source": "contract.liability.coverages.personal_injury.deductible",
+      "format": "currency",
+      "when": "contract.liability.coverages.personal_injury.included"
+    },
+    "liability_coverages_personal_injury_limit": {
+      "source": "contract.liability.coverages.personal_injury.limit",
+      "format": "currency",
+      "when": "contract.liability.coverages.personal_injury.included"
+    },
+    "liability_auto_insurance_options_all_owned_automobiles": {
+      "source": "contract.liability.auto_insurance.options.all_owned_automobiles",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "liability_auto_insurance_options_leased_automobiles": {
+      "source": "contract.liability.auto_insurance.options.leased_automobiles",
+      "when": "contract.liability.auto_insurance.included"
+    },
+    "certificate_holder_name": "input.certificate_holder.name",
+    "certificate_holder_address1": "input.certificate_holder.address1",
+    "certificate_holder_address2": "input.certificate_holder.address2",
+    "certificate_holder_city": "input.certificate_holder.city",
+    "certificate_holder_province": "input.certificate_holder.province",
+    "certificate_holder_postal_code": "input.certificate_holder.postal_code",
+    "additional_insured_name": "input.additional_insured.name",
+    "additional_insured_address1": "input.additional_insured.address1",
+    "additional_insured_address2": "input.additional_insured.address2",
+    "additional_insured_city": "input.additional_insured.city",
+    "additional_insured_province": "input.additional_insured.province",
+    "additional_insured_postal_code": "input.additional_insured.postal_code",
+    "certificate_description_line1": "input.certificate_description_line1",
+    "certificate_description_line2": "input.certificate_description_line2",
+    "cancellation_notice_days": "input.cancellation_notice_days",
+    "brokerage_address1": "input.brokerage_address1",
+    "brokerage_city_province": "input.brokerage_city_province",
+    "brokerage_postal_code": "input.brokerage_postal_code",
+    "broker_fax": "input.broker_fax",
+    "broker_email": "input.broker_email"
+  },
+  "input_fields": [
+    {
+      "key": "certificate_holder",
+      "label": "Certificate Holder",
+      "section": "Certificate recipients",
+      "width": "full",
+      "type": "entity",
+      "required": false,
+      "sensitive": false,
+      "entity_type": "additional_interest",
+      "multiple": false
+    },
+    {
+      "key": "additional_insured",
+      "label": "Additional Insured",
+      "section": "Certificate recipients",
+      "width": "full",
+      "type": "entity",
+      "required": false,
+      "sensitive": false,
+      "entity_type": "additional_interest",
+      "multiple": false
+    },
+    {
+      "key": "certificate_description_line1",
+      "label": "Certificate-specific description - line 1",
+      "section": "Certificate details",
+      "width": "full",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false
+    },
+    {
+      "key": "certificate_description_line2",
+      "label": "Certificate-specific description - line 2",
+      "section": "Certificate details",
+      "width": "full",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false
+    },
+    {
+      "key": "cancellation_notice_days",
+      "label": "Cancellation notice (days)",
+      "section": "Certificate details",
+      "width": "third",
+      "type": "number",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "min": 0,
+      "max": 365,
+      "integer": true
+    },
+    {
+      "key": "brokerage_address1",
+      "label": "Brokerage street address",
+      "section": "Brokerage details",
+      "width": "full",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false
+    },
+    {
+      "key": "brokerage_city_province",
+      "label": "Brokerage city and province",
+      "section": "Brokerage details",
+      "width": "half",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false
+    },
+    {
+      "key": "brokerage_postal_code",
+      "label": "Brokerage postal code",
+      "section": "Brokerage details",
+      "width": "half",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false
+    },
+    {
+      "key": "broker_fax",
+      "label": "Brokerage fax",
+      "section": "Brokerage details",
+      "width": "half",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false
+    },
+    {
+      "key": "broker_email",
+      "label": "Broker email",
+      "section": "Brokerage details",
+      "width": "half",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false
+    }
+  ],
+  "blank_fields": [
+    "authorization_signature",
+    "custom_coverage_1_deductible",
+    "custom_coverage_1_description",
+    "custom_coverage_1_included",
+    "custom_coverage_1_limit",
+    "custom_coverage_2_deductible",
+    "custom_coverage_2_description",
+    "custom_coverage_2_included",
+    "custom_coverage_2_limit"
+  ]
+}

@@ -43,6 +43,16 @@ rewrite customer-information component. No legacy policy, builder definition,
 shared contact, commission or ledger changes are required. The contractor PDF
 mapping uses its existing fields; no PDF or database schema changes are made.
 
+Commercial certificate Auto/Excess insurance records extend only the coded
+rewrite Liability JSON/schema/UI and its document catalogue. They are manual,
+unlinked information and never create financial or lifecycle records. The
+prepared certificate uses the existing general template generator; recipients,
+certificate descriptions, cancellation-notice days and unavailable brokerage
+details are transient generation inputs. No legacy Commercial/Auto UI, shared
+model, contact schema, builder definition or migration is changed. The original
+certificate PDF is preserved; the revised master has no preselected coverage or
+printed example signature.
+
 Rewrite document Print for settings resolve one stable-key vehicle/location from
 the chosen saved source, not a hard-coded asset index. Generation also accepts
 saved unissued quotes without issuing, reviewing, saving edits or writing policy
@@ -1526,3 +1536,16 @@ editor, review/issue validation and end-to-end lifecycle coverage.
   repeat commit changed no stored rows. Future imports support the coded adapter.
 - **Tests:** 72 focused importer/Commercial/form backend tests and 10 focused
   Commercial frontend tests passed, with type-check and targeted lint passing.
+
+### Commercial Edit assets tab parity
+
+- **Change:** the coded Commercial asset editor keeps the quote/detail section
+  tabs, including separate Location Information and Location Coverage panels
+  with shared building selection. The Policy Information tab shows the saved
+  policy snapshot read-only beside the existing editable broker declaration.
+- **Boundary:** this is a rewrite-only presentation change. The same contract
+  draft survives tab switches, and the existing audited assets endpoint saves
+  it unchanged in shape. Builder forms, legacy pages, models, financials and
+  lifecycle transitions are unaffected.
+- **Evidence:** editor regressions cover active-panel isolation, shared location
+  selection, retained unsaved answers and existing save/conflict behavior.

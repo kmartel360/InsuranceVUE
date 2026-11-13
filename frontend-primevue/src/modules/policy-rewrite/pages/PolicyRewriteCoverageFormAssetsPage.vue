@@ -4,11 +4,17 @@ import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Message from "primevue/message";
 import Skeleton from "primevue/skeleton";
+import Tabs from "primevue/tabs";
+import TabList from "primevue/tablist";
+import Tab from "primevue/tab";
+import TabPanels from "primevue/tabpanels";
+import TabPanel from "primevue/tabpanel";
 import {
   policyRewriteApi,
   type PolicyRewriteFormBundle,
   type PolicyRewriteFormContract,
   type PolicyRewriteQuote,
+  type RewriteContractSnapshot,
 } from "@/services/policyRewriteApi";
 import { isCommercialContract, type RewriteCommercialContract } from "@/services/policyRewriteApi";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
@@ -19,6 +25,7 @@ import RewriteCommercialLiability from "../components/RewriteCommercialLiability
 import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
 import { useAuthStore } from "@/stores/auth";
 import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverageFormEditor.vue";
+import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 
 const props = defineProps<{ customerCode: string; quoteId: string; commercial?: boolean }>();
 const router = useRouter();
@@ -27,6 +34,9 @@ const quote = ref<PolicyRewriteQuote<Record<string, unknown>> | null>(null);
 const bundle = ref<PolicyRewriteFormBundle | null>(null);
 const contract = ref<PolicyRewriteFormContract | null>(null);
 const commercialContract = ref<RewriteCommercialContract | null>(null);
+const commercialSnapshot = ref<RewriteContractSnapshot<RewriteCommercialContract> | null>(null);
+const activeTab = ref("policy-information");
+const selectedLocation = ref<string | null>(null);
 const namedInsuredNames = ref<string[]>([]);
 const loading = ref(true);
 const saving = ref(false);
@@ -41,6 +51,9 @@ async function load() {
   bundle.value = null;
   contract.value = null;
   commercialContract.value = null;
+  commercialSnapshot.value = null;
+  activeTab.value = "policy-information";
+  selectedLocation.value = null;
   namedInsuredNames.value = [];
   try {
     if (!auth.isAdmin)
@@ -68,6 +81,7 @@ async function load() {
       if (!isCommercialContract(current.latest_contract.contract_data))
         throw new Error("The current commercial contract is unavailable.");
       commercialContract.value = current.latest_contract.contract_data;
+      commercialSnapshot.value = current.latest_contract;
       namedInsuredNames.value = current.latest_contract.named_insureds.map(
         (row) => row.company_name || [row.first_name, row.last_name].filter(Boolean).join(" "),
       );
@@ -172,25 +186,73 @@ onActivated(() => {
         />
       </Message>
 
-      <template v-if="commercialContract">
-        <RewriteCommercialBrokerDeclaration
-          v-model="commercialContract.broker_declaration"
-          :broker="quote.broker_information"
-          :readonly="saving || conflict"
-        />
-        <RewriteCommercialCustomerInformation
-          v-model="commercialContract"
-          :named-insured-names="namedInsuredNames"
-          :readonly="saving || conflict"
-        />
-        <RewriteCommercialOperations v-model="commercialContract" :readonly="saving || conflict" />
-        <RewriteCommercialLocations v-model="commercialContract" :readonly="saving || conflict" />
-        <RewriteCommercialNonLocationCoverages
-          v-model="commercialContract"
-          :readonly="saving || conflict"
-        />
-        <RewriteCommercialLiability v-model="commercialContract" :readonly="saving || conflict" />
-      </template>
+      <Tabs v-if="commercialContract" v-model:value="activeTab">
+        <TabList class="overflow-x-auto">
+          <Tab value="policy-information">Policy Information</Tab>
+          <Tab value="customer-information">Customer Information</Tab>
+          <Tab value="operations">Operations</Tab>
+          <Tab value="location-information">Location Information</Tab>
+          <Tab value="location-coverage">Location Coverage</Tab>
+          <Tab value="non-location-coverages">Non-Location Coverages</Tab>
+          <Tab value="liability">Liability</Tab>
+        </TabList>
+        <TabPanels>
+          <TabPanel value="policy-information" class="pt-4">
+            <RewritePolicyInformationSnapshot
+              v-if="commercialSnapshot"
+              :snapshot="commercialSnapshot"
+              show-missing-address-warning
+            />
+            <RewriteCommercialBrokerDeclaration
+              v-model="commercialContract.broker_declaration"
+              :broker="quote.broker_information"
+              :readonly="saving || conflict"
+              class="mt-4"
+            />
+          </TabPanel>
+          <TabPanel value="customer-information" class="pt-4">
+            <RewriteCommercialCustomerInformation
+              v-model="commercialContract"
+              :named-insured-names="namedInsuredNames"
+              :readonly="saving || conflict"
+            />
+          </TabPanel>
+          <TabPanel value="operations" class="pt-4">
+            <RewriteCommercialOperations
+              v-model="commercialContract"
+              :readonly="saving || conflict"
+            />
+          </TabPanel>
+          <TabPanel value="location-information" class="pt-4">
+            <RewriteCommercialLocations
+              v-model="commercialContract"
+              v-model:selection="selectedLocation"
+              mode="information"
+              :readonly="saving || conflict"
+            />
+          </TabPanel>
+          <TabPanel value="location-coverage" class="pt-4">
+            <RewriteCommercialLocations
+              v-model="commercialContract"
+              v-model:selection="selectedLocation"
+              mode="coverage"
+              :readonly="saving || conflict"
+            />
+          </TabPanel>
+          <TabPanel value="non-location-coverages" class="pt-4">
+            <RewriteCommercialNonLocationCoverages
+              v-model="commercialContract"
+              :readonly="saving || conflict"
+            />
+          </TabPanel>
+          <TabPanel value="liability" class="pt-4">
+            <RewriteCommercialLiability
+              v-model="commercialContract"
+              :readonly="saving || conflict"
+            />
+          </TabPanel>
+        </TabPanels>
+      </Tabs>
       <PolicyRewriteCoverageFormEditor
         v-else-if="bundle && contract"
         v-model="contract"

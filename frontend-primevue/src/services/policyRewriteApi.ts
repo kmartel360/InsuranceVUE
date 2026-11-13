@@ -398,7 +398,52 @@ export type RewriteCommercialLiabilityOption =
   | "rip_and_tear"
   | "broad_form_completed_operations";
 
+export type RewriteCommercialAutoInsuranceCoverageKey =
+  | "combined_liability"
+  | "bodily_injury_per_person"
+  | "bodily_injury_per_accident"
+  | "property_damage";
+export type RewriteCommercialAutoInsuranceOption =
+  | "described_automobiles"
+  | "all_owned_automobiles"
+  | "leased_automobiles";
+export interface RewriteCommercialOtherLiabilityPolicy<K extends string> {
+  included: boolean;
+  insurer: string | null;
+  policy_number: string | null;
+  effective_date: string | null;
+  expiry_date: string | null;
+  coverages: Partial<Record<K, RewriteCommercialAmountCoverage>>;
+}
+export interface RewriteCommercialAutoInsurance extends RewriteCommercialOtherLiabilityPolicy<RewriteCommercialAutoInsuranceCoverageKey> {
+  options: Partial<Record<RewriteCommercialAutoInsuranceOption, boolean>>;
+}
+export type RewriteCommercialExcessInsurance = RewriteCommercialOtherLiabilityPolicy<
+  "each_occurrence" | "aggregate"
+>;
+
+export function defaultCommercialOtherLiabilityPolicy<
+  K extends string,
+>(): RewriteCommercialOtherLiabilityPolicy<K> {
+  return {
+    included: false,
+    insurer: null,
+    policy_number: null,
+    effective_date: null,
+    expiry_date: null,
+    coverages: {},
+  };
+}
+export function defaultCommercialAutoInsurance(): RewriteCommercialAutoInsurance {
+  return {
+    ...defaultCommercialOtherLiabilityPolicy<RewriteCommercialAutoInsuranceCoverageKey>(),
+    options: {},
+  };
+}
+
 export interface RewriteCommercialLiability {
+  auto_insurance?: RewriteCommercialAutoInsurance;
+  excess_insurance?: RewriteCommercialExcessInsurance;
   description_of_operations: string | null;
   commercial_liability_type: Array<"claims_made" | "occurrence">;
   options: Partial<Record<RewriteCommercialLiabilityOption, boolean>>;
@@ -417,6 +462,8 @@ export function defaultCommercialNonLocationCoverages(): RewriteCommercialNonLoc
 
 export function defaultCommercialLiability(): RewriteCommercialLiability {
   return {
+    auto_insurance: defaultCommercialAutoInsurance(),
+    excess_insurance: defaultCommercialOtherLiabilityPolicy<"each_occurrence" | "aggregate">(),
     description_of_operations: null,
     commercial_liability_type: [],
     options: {},

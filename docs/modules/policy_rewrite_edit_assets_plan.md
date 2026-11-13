@@ -40,6 +40,11 @@ or coverage is inferred, and historical snapshots are not rewritten.
 - Coded Commercial uses its dedicated customer, operations, location and coverage
   components, not Coverage Builder definitions. Its editor reloads on tab
   reactivation and rejects quote/current-snapshot version mismatches before editing.
+  Edit assets retains the Commercial tabs: Policy Information, Customer Information,
+  Operations, Location Information, Location Coverage, Non-Location Coverages and
+  Liability. Policy details are read-only; the broker declaration and asset answers
+  remain editable. Both location tabs share the selected building, and unsaved
+  answers persist when switching tabs. Save correction applies the entire draft.
 - Auto/Home share `PolicyRewritePersonalAssetsPage.vue`, which loads the current
   issued snapshot and reuses their line-specific forms. Writes contain only the
   loaded version and `contract_data`; identity and financial fields are not submitted.
