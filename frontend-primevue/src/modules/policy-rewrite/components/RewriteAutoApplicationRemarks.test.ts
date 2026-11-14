@@ -102,6 +102,63 @@ it("records other operators without converting licence numbers or deleting detai
   expect(latest().autoplus_operators?.[0]?.licence_number).toBe("0012345");
 });
 
+it("reads use and percentage from vehicle data without updating saved remarks", async () => {
+  open({ vehicle_records: [{ vehicle_key: "one", business_percentage: 90 }] });
+  await wrapper.setProps({
+    vehicles: [{ ...vehicles[0]!, use_code: "business", business_pct: "25.50" }],
+  });
+  const use = wrapper
+    .findAllComponents(InputText)
+    .find((input) => input.attributes("id")?.endsWith("-one-recorded-use"))!;
+  const percentage = wrapper.findComponent(InputNumber);
+  expect((use.props() as { modelValue: string }).modelValue).toBe("Business");
+  expect((percentage.props() as { modelValue: number; readonly: boolean }).modelValue).toBe(25.5);
+  expect((percentage.props() as { readonly: boolean }).readonly).toBe(true);
+  percentage.vm.$emit("update:modelValue", 80);
+  use.vm.$emit("update:modelValue", "Farm");
+  expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+  await wrapper.setProps({
+    vehicles: [{ ...vehicles[0]!, use_code: "commute", business_pct: 0 }],
+  });
+  expect((use.props() as { modelValue: string }).modelValue).toBe("Commute");
+  expect((percentage.props() as { modelValue: number }).modelValue).toBe(0);
+});
+
+it("shows recorded lapse history without answering or populating non-payment remarks", async () => {
+  open();
+  await wrapper.setProps({
+    drivers: [
+      {
+        member_id: 2,
+        member_snapshot: {
+          first_name: "Jane",
+          last_name: "Example",
+          company_name: null,
+          date_of_birth: null,
+        },
+        lapses: [
+          {
+            date: "2025-01-01",
+            duration_months: 2,
+            description: "Recorded lapse for review",
+            reinstate_date: "2025-03-01",
+          },
+        ],
+      },
+    ],
+  });
+  expect(wrapper.text()).toContain("Jane Example");
+  expect(wrapper.text()).toContain("Recorded lapse for review");
+  expect(wrapper.text()).toContain("Duration: 2 months");
+  const status = wrapper
+    .findAllComponents(Select)
+    .find((select) =>
+      (select.props() as { inputId: string }).inputId.endsWith("-non_payment_history"),
+    )!;
+  expect((status.props() as { modelValue: unknown }).modelValue).toBeNull();
+  expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+});
+
 it("locks controls and guards emitted edits in a historical snapshot", () => {
   open({ autoplus_operators: [{}] }, true);
   expect(

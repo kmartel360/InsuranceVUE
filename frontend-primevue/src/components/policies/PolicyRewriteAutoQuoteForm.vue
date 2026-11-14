@@ -688,6 +688,12 @@ function resetForm() {
     identityBaselines.set(driver.member_id, driverIdentity(driver));
   }
   savedPrintFingerprint.value = printFingerprint();
+  prefillAccountExecutive(props.quote?.broker_information?.broker_name);
+}
+
+function prefillAccountExecutive(name?: string | null) {
+  if (name && !("account_executive" in form.applicationRemarks))
+    form.applicationRemarks = { ...form.applicationRemarks, account_executive: name };
 }
 
 let optionsRequest = 0;
@@ -720,12 +726,14 @@ async function loadOptions() {
                 eligibility_error: null,
               },
             ],
+            broker_information: savedQuote.broker_information,
           })
         : policyRewriteApi.quoteOptions(props.customerCode, dateToIso(form.startDate), "auto"),
       autoCoverageCatalogueApi.get(props.changeDraft?.effectiveDate ?? dateToIso(form.startDate)),
     ]);
     if (currentRequest !== optionsRequest) return;
     catalogue.value = definitions;
+    if (!savedQuote) prefillAccountExecutive(result.broker_information?.broker_name);
     if (!props.quote) {
       for (const vehicle of form.vehicles) {
         if (!vehicle.coverages.length) {
@@ -1609,6 +1617,7 @@ watch(
               v-if="activeTab === 'application-remarks'"
               v-model="form.applicationRemarks"
               :vehicles="form.vehicles"
+              :drivers="form.drivers"
               :customer-code="customerCode"
               :quote-id="quote?.id"
               :print-source="quote ? { saved_quote: true, version: quote.version } : undefined"

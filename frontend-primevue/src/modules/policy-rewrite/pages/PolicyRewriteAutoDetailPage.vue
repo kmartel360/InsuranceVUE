@@ -652,8 +652,13 @@ onActivated(() => {
             <TabPanel value="application-remarks" class="pt-4">
               <ApplicationRemarks
                 v-if="activeTab === 'application-remarks'"
-                :model-value="snapshot.contract_data.application_remarks ?? {}"
+                :model-value="{
+                  account_executive:
+                    snapshot.document_details?.broker_information?.broker_name ?? null,
+                  ...snapshot.contract_data.application_remarks,
+                }"
                 :vehicles="snapshot.contract_data.vehicles"
+                :drivers="snapshot.contract_data.drivers"
                 :customer-code="customerCode"
                 :quote-id="detail.quote_id"
                 :print-source="revision ? { revision_id: revision.id } : undefined"

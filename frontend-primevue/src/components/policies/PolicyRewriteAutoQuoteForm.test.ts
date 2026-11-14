@@ -1221,6 +1221,57 @@ describe("Rewrite Auto quote workspace", () => {
     expect(printDisabled()).toBe(true);
   });
 
+  it("prefills the writing agent rather than the operator and saves the editable answer", async () => {
+    const quote = existingQuote();
+    quote.broker_information = {
+      branch_name: null,
+      broker_name: "Writing Agent",
+      broker_phone: null,
+    };
+    mocks.options.mockResolvedValue({
+      agreements: [agreement],
+      broker_information: { broker_name: "Other Operator" },
+    });
+    await open(quote);
+    await tab("application-remarks");
+    const remarks = wrapper.findComponent(ApplicationRemarks);
+    const values = remarks.props() as {
+      modelValue: RewriteAutoApplicationRemarks;
+      printDisabled: boolean;
+    };
+    expect(values.modelValue.account_executive).toBe("Writing Agent");
+    expect(values.printDisabled).toBe(true);
+    remarks.vm.$emit("update:modelValue", {
+      ...values.modelValue,
+      account_executive: "Corrected Executive",
+    });
+    await flushPromises();
+    await click("Save changes");
+    expect(
+      mocks.update.mock.calls[0]?.[2].contract_data.application_remarks.account_executive,
+    ).toBe("Corrected Executive");
+    expect(quote.contract_data.application_remarks).toBeUndefined();
+  });
+
+  it.each(["Saved Executive", null])(
+    "preserves an explicitly saved executive answer %s",
+    async (answer) => {
+      const quote = existingQuote();
+      quote.broker_information = {
+        branch_name: null,
+        broker_name: "Writing Agent",
+        broker_phone: null,
+      };
+      quote.contract_data.application_remarks = { account_executive: answer };
+      await open(quote);
+      await tab("application-remarks");
+      const values = wrapper.findComponent(ApplicationRemarks).props() as {
+        modelValue: RewriteAutoApplicationRemarks;
+      };
+      expect(values.modelValue.account_executive).toBe(answer);
+    },
+  );
+
   it("retains remarks across tabs and sends them with the entire draft without mutating the saved quote", async () => {
     const quote = existingQuote();
     quote.contract_data.application_remarks = { underwriter_name: "Saved underwriter" };

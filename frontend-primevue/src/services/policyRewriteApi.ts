@@ -1470,6 +1470,10 @@ export type PolicyRewriteLineQuote = PolicyRewriteQuote<
 >;
 
 export interface RewriteContractSnapshot<TContract = RewriteAutoContract> {
+  document_details?: {
+    account_primary_phone?: string | null;
+    broker_information?: RewriteBrokerInformation;
+  };
   _change?: {
     id: number;
     effective_at: string;

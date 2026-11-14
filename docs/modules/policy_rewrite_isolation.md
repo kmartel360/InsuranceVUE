@@ -294,10 +294,17 @@ form and saved-snapshot viewer. Optional underwriting and operator information
 does not purchase/decline coverage, add policy drivers, impose issue requirements
 or write financial records. Vehicle discussions use stable vehicle keys.
 Administrators may correct remarks through the existing audited Edit assets
-workflow. Every renewal clears all remarks, including approval and
-acknowledgement answers, while retaining its unchanged predecessor source.
+workflow. Every renewal clears all remarks, including approvals and vehicle
+discussions, while retaining its unchanged predecessor source.
 The dedicated PDF download uses saved quote/current issued details or an exact
 recorded revision, paginates all information and leaves signature lines blank.
+It retains the supplied PDF's original wording and artwork, expands its native
+coverage-answer rows per vehicle and references overflowing answers in numbered
+continuations. The packaged layout master requires no administrator setup.
+Page-one alternatives are replaced by the selected answer; inapplicable details
+remain saved but are not printed. Account Executive defaults to the writing
+agent with editable overrides. Vehicle use/percentage come from vehicle data,
+and lapse history is reference-only; neither source infers manual confirmations.
 It does not store a Document, capture signatures or change legacy Auto.
 Shared document context accepts recorded revisions only through an explicit
 report-only opt-in; general template generation remains issued-revision-only.

@@ -179,6 +179,14 @@ be assigned directly as a fillable template.
   date/time bound (Toronto), relationships, cross-file, payment, ownership,
   excluded-driver/non-payment details, other operators and vehicle-use
   explanations are recorded independently of lifecycle and financial commands.
+- Account Executive prefills from the policy's writing agent and can be
+  corrected or explicitly cleared. Saved overrides take precedence; historical
+  reports use the broker information in that exact snapshot, not today's profile.
+  Vehicle use and business percentage read directly from the selected vehicle
+  data; older duplicate remarks percentages are retained but are not used by
+  this tab or report. Applicability and explanations remain explicit user answers.
+  Recorded driver lapse history is shown as reference only; it never selects
+  non-payment or copies an explanation automatically. OPCF 28A remains manual.
 - Each vehicle has separate Collision, Comprehensive, All Perils, OPCF 43,
   OPCF 20, OPCF 27, Accident Waiver, Minor Conviction Protection and
   UBI/Telematics discussion answers. Included/Excluded coverage is shown for
@@ -190,13 +198,22 @@ be assigned directly as a fillable template.
   their answers. Removing/replacing a vehicle removes its draft-specific
   remarks; PDF replacement reports that clearing while retaining policy-wide
   answers.
-- All remarks start blank on renewal. Predecessor snapshots/source evidence
+- Manual confirmations and explanations start blank on renewal; the writing
+  agent default and recorded vehicle facts remain available. Predecessor snapshots/source evidence
   remain unchanged. Issued corrections use administrator **Edit assets**,
   preserving the immutable prior revisions and both financial ledgers.
 - **Print Application Remarks** downloads one paginated PDF for all vehicles,
   including long notes and repeatable operators. It uses the saved source, not
   unsaved editor input; all quote/policy edits must be saved before printing.
-  Acknowledgements have blank signature lines and stay together when paginating.
+  The original wording, typography, questions, dividers and blank signature
+  areas are retained. Page one prints only the selected choice (including
+  Yes/No and payment method), rather than all alternatives. Not Applicable
+  omits associated details without deleting them; unanswered choices remain
+  blank and do not print unconfirmed explanations. A single vehicle keeps the original two-page layout;
+  multiple vehicles add native choice rows below each original coverage
+  explanation, with up to four vehicles per batch and intact coverage sections
+  across pages. Long answers and additional operators/use details are printed
+  in numbered continuations referenced from the original spaces, never truncated.
   No signature or agreement is captured/inferred.
 
 `GET /accounts/:customer_code/policy-rewrite/quotes/:quote_id/auto-remarks`
@@ -208,9 +225,14 @@ restriction. Current-source capture holds a shared quote lock so a correction
 cannot change between the version check and snapshot resolution.
 
 The PDF is rendered by
-`app/services/policy/rewrite_documents/auto_remarks.py` using the existing
-ReportLab dependency. No template upload, category setting, migration or stored
-Document is needed. Printing is a read-only download and does not create audit,
+`app/services/policy/rewrite_documents/auto_remarks.py` using existing pypdf and
+ReportLab dependencies and the packaged vector master
+`app/services/policy/rewrite_documents/assets/auto_remarks_layout.pdf`.
+The master preserves original questions and clean reusable coverage fragments;
+page-one choice words are removed from its artwork so only recorded selections
+are added. Coverage pages retain all original choices and checked selections.
+No template upload, category setting, migration or stored Document is needed.
+Printing is a read-only download and does not create audit,
 policy, lifecycle or financial records. Both the form and print service are
 rewrite-owned; legacy templates/forms are unaffected.
 

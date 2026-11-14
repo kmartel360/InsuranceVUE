@@ -269,6 +269,7 @@ def test_auto_remarks_print_saved_corrections_and_exact_revisions_without_writes
         driver.pop("member_snapshot", None)
     correction["application_remarks"] = {
         "underwriter_name": "CURRENT_REMARKS_MARKER",
+        "autoplus_other_operators": "applicable",
         "autoplus_operators": [{"name": "Example Operator", "licence_number": "0012345"}],
         "vehicle_records": [{
             "vehicle_key": correction["vehicles"][0]["vehicle_key"],
@@ -291,8 +292,13 @@ def test_auto_remarks_print_saved_corrections_and_exact_revisions_without_writes
     assert current.status_code == 200
     assert current.mimetype == "application/pdf"
     current_text = "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(current.data)).pages)
-    for marker in ("CURRENT_REMARKS_MARKER", "0012345", "[X] Declined"):
+    for marker in ("CURRENT_REMARKS_MARKER", "0012345"):
         assert marker in current_text
+    marks = []
+    PdfReader(io.BytesIO(current.data)).pages[1].extract_text(
+        visitor_text=lambda value, _cm, tm, _font, _size: marks.append((value.strip(), tm[4], tm[5])),
+    )
+    assert any(value == "X" and 216 < x < 221 and 615 < y < 620 for value, x, y in marks)
     historical = backend.client.get(endpoint, headers=admin_headers, query_string={
         "revision_id": backend.revision.id,
     })
@@ -343,19 +349,24 @@ def test_auto_remarks_paginate_long_notes_operators_and_more_than_three_vehicles
     from app.services.policy.rewrite_lines import auto
     contract = auto._load({
         "vehicles": [
-            {"vehicle_key": f"vehicle-{index}", "year": 2026, "make": "Example", "model": f"MODEL-{index}"}
-            for index in range(1, 5)
+            {"vehicle_key": f"vehicle-{index}", "year": 2026, "make": "Example", "model": f"MODEL-{index}",
+             "use_code": "business", "business_pct": 25.12 if index in (1, 4) else None}
+            for index in range(1, 7)
         ],
         "application_remarks": {
             "referral_reason": "Long referral explanation. " * 180 + "REFERRAL_END_MARKER",
+            "autoplus_other_operators": "applicable",
             "autoplus_operators": [
                 {"name": f"OPERATOR-{index}", "licence_number": "0012345", "relationship": "Other household operator"}
                 for index in range(24)
             ] + [{"name": "FINAL_OPERATOR_MARKER"}],
-            "vehicle_records": [{
-                "vehicle_key": "vehicle-4", "business_use_type": "FINAL_VEHICLE_DETAILS",
-                "business_percentage": 25.123456789,
-            }],
+            "vehicle_records": [
+                {"vehicle_key": "vehicle-1", "business_percentage": 25.123456789, "business_use": "applicable"},
+                {"vehicle_key": "vehicle-4", "business_use_type": "FINAL_VEHICLE_DETAILS",
+                 "business_percentage": 25.123456789, "business_use": "applicable"},
+                {"vehicle_key": "vehicle-5", "business_use_type": "FIFTH_VEHICLE_DETAILS", "business_use": "applicable"},
+                {"vehicle_key": "vehicle-6", "business_use_type": "SIXTH_VEHICLE_DETAILS", "business_use": "applicable"},
+            ],
         },
     })
     data = {"policy": {"named_insureds_display": "Sample Insured"}, "company": {"name": "Sample Insurer"},
@@ -363,9 +374,140 @@ def test_auto_remarks_paginate_long_notes_operators_and_more_than_three_vehicles
     reader = PdfReader(render_auto_remarks(data))
     text = "\n".join(page.extract_text() for page in reader.pages)
     assert len(reader.pages) > 3
-    for marker in ("REFERRAL_END_MARKER", "FINAL_OPERATOR_MARKER", "Vehicle 4", "FINAL_VEHICLE_DETAILS", "0012345", "25.123456789%"):
+    for marker in ("REFERRAL_END_MARKER", "FINAL_OPERATOR_MARKER", "Vehicle 4", "FINAL_VEHICLE_DETAILS", "0012345", "25.12%"):
         assert marker in text
+    assert "FIFTH_VEHICLE_DETAILS" in text
+    assert "SIXTH_VEHICLE_DETAILS" in text
+    assert text.count("Additional vehicles: see continuation") == 1
+    assert "25.123456789" not in text
+    assert "Percentage: %" not in text
     assert not reader.get_fields()
+
+
+def test_auto_remarks_preserves_original_question_and_signature_positions():
+    from app.services.policy.rewrite_documents.auto_remarks import render_auto_remarks
+    from app.services.policy.rewrite_lines import auto
+    contract = auto._load({
+        "vehicles": [{"vehicle_key": "one", "year": 2026, "make": "Example", "model": "One"}],
+    })
+    reader = PdfReader(render_auto_remarks({
+        "policy": {}, "company": {}, "contract": auto._document_context(contract),
+    }))
+    original = PdfReader(Path(__file__).resolve().parents[1] / "autoremarks.pdf")
+
+    def positioned_text(page, remove_choices=False):
+        parts = set()
+
+        def collect(value, _cm, tm, _font, _size):
+            words = value.split()
+            if remove_choices:
+                words = [word for word in words if word not in {
+                    "Applicable", "Not", "Full", "Pay", "Monthly", "Yes", "No",
+                }]
+            if words:
+                parts.add((" ".join(words), round(tm[4], 2), round(tm[5], 2)))
+
+        page.extract_text(visitor_text=collect)
+        return parts
+
+    assert len(reader.pages) == 2
+    for index, (original_page, filled_page) in enumerate(zip(original.pages, reader.pages)):
+        assert positioned_text(original_page, index == 0) <= positioned_text(filled_page, index == 0)
+
+
+def test_auto_remarks_prints_only_selected_answers_and_omits_inapplicable_details():
+    from app.services.policy.rewrite_documents.auto_remarks import render_auto_remarks
+    from app.services.policy.rewrite_lines import auto
+    remarks = {
+        key: "not_applicable" for key in (
+            "home_cross_file", "company_approval", "opcf28a", "non_payment_history",
+            "autoplus_other_operators", "household_other_operators", "spouse_unlicensed",
+            "commercial_ridesharing",
+        )
+    }
+    remarks.update({
+        key: "HIDDEN_SAVED_DETAIL" for key in (
+            "home_policy_number", "company_approval_explanation", "opcf28a_details",
+            "non_payment_details", "spouse_unlicensed_reason", "commercial_ridesharing_details",
+        )
+    })
+    remarks.update({
+        "payment_method": "monthly", "ownership_reviewed": False,
+        "autoplus_operators": [{"name": "HIDDEN_SAVED_DETAIL"}],
+        "household_operators": [{"name": "HIDDEN_SAVED_DETAIL"}],
+        "vehicle_records": [{
+            "vehicle_key": "one", "pleasure_use": "not_applicable", "business_use": "not_applicable",
+            "pleasure_reason": "HIDDEN_SAVED_DETAIL", "business_use_type": "HIDDEN_SAVED_DETAIL",
+        }],
+    })
+    contract = auto._load({
+        "vehicles": [{"vehicle_key": "one", "year": 2026, "make": "Example", "model": "One",
+                      "use_code": "business", "business_pct": 37.25}],
+        "application_remarks": remarks,
+    })
+    data = {"policy": {}, "company": {}, "contract": auto._document_context(contract)}
+    before = deepcopy(data)
+    reader = PdfReader(render_auto_remarks(data))
+    text = reader.pages[0].extract_text()
+    assert "Monthly" in text and "Full Pay" not in text
+    assert "Not Applicable" in text
+    assert "HIDDEN_SAVED_DETAIL" not in text
+    assert "37.25" not in text
+    assert data == before
+    assert len(reader.pages) == 2
+
+
+@pytest.mark.parametrize("executive", ["Override Executive", None])
+def test_auto_remarks_respects_explicit_executive_answers_and_blank_questions(executive):
+    from app.services.policy.rewrite_documents.auto_remarks import render_auto_remarks
+    from app.services.policy.rewrite_lines import auto
+    contract = auto._load({
+        "vehicles": [{"vehicle_key": "one", "year": 2026, "make": "Example", "model": "One",
+                      "use_code": "business", "business_pct": 37.25}],
+        "application_remarks": {"account_executive": executive},
+    })
+    data = {"policy": {"broker_name": "Writing Agent"}, "company": {}, "contract": auto._document_context(contract)}
+    text = PdfReader(render_auto_remarks(data)).pages[0].extract_text()
+    assert "Writing Agent" not in text
+    assert ("Override Executive" in text) == (executive is not None)
+    assert "Applicable" not in text and "Monthly" not in text and "Full Pay" not in text
+    assert "37.25" not in text
+    data["contract"]["application_remarks"].pop("account_executive")
+    assert "Writing Agent" in PdfReader(render_auto_remarks(data)).pages[0].extract_text()
+    data["contract"]["application_remarks"].update({
+        "opcf28a": "applicable", "opcf28a_details": "CONFIRMED_MANUAL_EXCLUSION",
+    })
+    text = PdfReader(render_auto_remarks(data)).pages[0].extract_text()
+    assert "CONFIRMED_MANUAL_EXCLUSION" in text
+    assert "Applicable" in text and "Not Applicable" not in text
+
+
+@pytest.mark.parametrize("vehicle_count", [2, 5])
+def test_auto_remarks_expands_native_choices_for_each_vehicle_and_batch(vehicle_count):
+    from app.services.policy.rewrite_documents.auto_remarks import render_auto_remarks
+    from app.services.policy.rewrite_lines import auto
+    contract = auto._load({
+        "vehicles": [
+            {"vehicle_key": f"vehicle-{index}", "year": 2026, "make": "Example", "model": f"Model {index}"}
+            for index in range(1, vehicle_count + 1)
+        ],
+        "application_remarks": {"vehicle_records": [
+            {"vehicle_key": "vehicle-1", "coverage_discussions": {"collision": "applicable"}},
+            {"vehicle_key": "vehicle-2", "coverage_discussions": {"collision": "declined"}},
+        ]},
+    })
+    reader = PdfReader(render_auto_remarks({
+        "policy": {}, "company": {}, "contract": auto._document_context(contract),
+    }))
+    text = "\n".join(page.extract_text() for page in reader.pages)
+    for index in range(1, vehicle_count + 1):
+        assert text.count(f"Vehicle {index} -") == 9
+    marks = []
+    reader.pages[1].extract_text(
+        visitor_text=lambda value, _cm, tm, _font, _size: marks.append((value.strip(), tm[4], tm[5])),
+    )
+    assert any(value == "X" and 118 < x < 122 and 615 < y < 620 for value, x, y in marks)
+    assert any(value == "X" and 216 < x < 221 and 602 < y < 607 for value, x, y in marks)
 
 
 def test_template_api_round_trip_and_permissions(backend, db, admin_headers, make_user):

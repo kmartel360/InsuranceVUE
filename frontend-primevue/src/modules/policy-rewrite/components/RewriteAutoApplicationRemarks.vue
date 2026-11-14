@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useId } from "vue";
+import { computed, ref, useId } from "vue";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
@@ -11,12 +11,16 @@ import {
   policyRewriteApi,
   type RewriteAutoApplicationRemarks,
   type RewriteAutoCoverage,
+  type RewriteAutoDriver,
   type RewriteAutoDiscussionAnswer,
   type RewriteAutoDiscussionKey,
   type RewriteAutoOtherOperator,
   type RewriteAutoRemarksPrintSource,
   type RewriteAutoVehicleRemarks,
+  type RewriteAutoVehicle,
 } from "@/services/policyRewriteApi";
+import { driverName } from "../services/driverPresentation";
+import { formatDate } from "@/utils/formatters";
 
 const props = defineProps<{
   modelValue: RewriteAutoApplicationRemarks;
@@ -25,8 +29,11 @@ const props = defineProps<{
     year: number | null;
     make: string;
     model: string;
+    use_code?: RewriteAutoVehicle["use_code"];
+    business_pct?: RewriteAutoVehicle["business_pct"];
     coverages: readonly Pick<RewriteAutoCoverage, "coverage_code" | "state">[];
   }[];
+  drivers?: readonly RewriteAutoDriver[];
   customerCode: string;
   quoteId?: number | undefined;
   printSource?: RewriteAutoRemarksPrintSource | undefined;
@@ -37,6 +44,14 @@ const emit = defineEmits<{ "update:modelValue": [value: RewriteAutoApplicationRe
 const id = useId();
 const toast = useToast();
 const printing = ref(false);
+const lapseHistory = computed(() =>
+  (props.drivers ?? []).filter((driver) => driver.lapses?.length),
+);
+function recordedUse(vehicle: (typeof props.vehicles)[number]) {
+  return vehicle.use_code
+    ? vehicle.use_code.charAt(0).toUpperCase() + vehicle.use_code.slice(1)
+    : "";
+}
 const applicability = [
   { label: "Applicable", value: "applicable" },
   { label: "Not applicable", value: "not_applicable" },
@@ -316,8 +331,9 @@ async function print() {
         </div>
       </div>
       <p class="px-3 m-0 mt-3 text-sm text-surface-500">
-        Not applicable selections do not delete recorded details. For no commercial use, confirm
-        with the insured that there are no deliveries, ridesharing or food-delivery services.
+        Not applicable selections retain recorded details but omit them from the PDF. For no
+        commercial use, confirm with the insured that there are no deliveries, ridesharing or
+        food-delivery services.
       </p>
       <div v-for="field in noteFields" :key="field.key" class="remarks-note">
         <label :for="`${id}-${field.key}`">{{ field.label }}</label>
@@ -332,6 +348,31 @@ async function print() {
           @update:model-value="update(field.key, $event || null)"
         />
       </div>
+    </fieldset>
+    <fieldset class="remarks-group">
+      <legend>Recorded lapse history — reference only</legend>
+      <p class="m-0 mb-3 text-sm text-surface-500">
+        A recorded lapse does not confirm non-payment. Review this history, then answer the
+        non-payment question and enter any relevant details above.
+      </p>
+      <p v-if="!lapseHistory.length" class="m-0 text-sm text-surface-500">
+        No lapse history is recorded on this application.
+      </p>
+      <section v-for="driver in lapseHistory" :key="driver.member_id" class="py-2">
+        <h4 class="m-0 mb-1 text-sm font-semibold text-surface-900">{{ driverName(driver) }}</h4>
+        <ul class="m-0 pl-5 space-y-2 text-sm text-surface-700">
+          <li v-for="(lapse, index) in driver.lapses" :key="index" class="break-words">
+            {{ lapse.date ? formatDate(lapse.date) : "Date not recorded" }}
+            <template v-if="lapse.description"> — {{ lapse.description }}</template>
+            <template v-if="lapse.duration_months != null">
+              · Duration: {{ lapse.duration_months }} months
+            </template>
+            <template v-if="lapse.reinstate_date">
+              · Reinstated: {{ formatDate(lapse.reinstate_date) }}
+            </template>
+          </li>
+        </ul>
+      </section>
     </fieldset>
     <fieldset v-for="section in operatorSections" :key="section.key" class="remarks-group">
       <legend>{{ section.label }}</legend>
@@ -408,6 +449,10 @@ async function print() {
         does not imply Declined or Does not qualify. Leave unanswered decisions blank until
         discussed.
       </p>
+      <p class="m-0 mb-3 text-sm text-surface-500">
+        Recorded use and business percentage come from Vehicles &amp; Coverages. Correct them there;
+        applicability and explanations are saved here.
+      </p>
       <article
         v-for="(vehicle, index) in vehicles"
         :key="vehicle.vehicle_key"
@@ -418,6 +463,17 @@ async function print() {
           {{ [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ") }}
         </h4>
         <div class="remarks-fields">
+          <div class="remarks-field">
+            <label :for="`${id}-${vehicle.vehicle_key}-recorded-use`">Recorded vehicle use</label>
+            <InputText
+              :id="`${id}-${vehicle.vehicle_key}-recorded-use`"
+              :model-value="recordedUse(vehicle)"
+              placeholder="Not recorded"
+              readonly
+              size="small"
+              class="w-full min-w-0"
+            />
+          </div>
           <div class="remarks-field">
             <label :for="`${id}-${vehicle.vehicle_key}-pleasure`">Pleasure use (no commute)</label>
             <Select
@@ -454,7 +510,7 @@ async function print() {
             <label :for="`${id}-${vehicle.vehicle_key}-percentage`">Business use percentage</label>
             <InputNumber
               :input-id="`${id}-${vehicle.vehicle_key}-percentage`"
-              :model-value="vehicleRecord(vehicle.vehicle_key).business_percentage ?? null"
+              :model-value="vehicle.business_pct == null ? null : Number(vehicle.business_pct)"
               :min="0"
               :max="100"
               :max-fraction-digits="2"
@@ -462,10 +518,7 @@ async function print() {
               size="small"
               class="w-full min-w-0"
               input-class="w-full min-w-0"
-              :readonly="readonly"
-              @update:model-value="
-                updateVehicle(vehicle.vehicle_key, { business_percentage: $event })
-              "
+              readonly
             />
           </div>
         </div>
