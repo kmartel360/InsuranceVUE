@@ -352,6 +352,59 @@ it("saves Auto asset corrections through the supplied callback rather than quote
   expect(mocks.update).not.toHaveBeenCalled();
   expect(mocks.create).not.toHaveBeenCalled();
 });
+it.each([1, 2])(
+  "imports a v%s PDF into Auto asset corrections without changing policy information or saving automatically",
+  async (schemaVersion) => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const quote = { ...existingQuote(), status: "issued" as const, premium: 1750 };
+    quote.contract_data.application_remarks = {
+      underwriter_name: "Saved underwriter",
+      vehicle_records: [
+        { vehicle_key: "vehicle-one", coverage_discussions: { collision: "declined" } },
+      ],
+    };
+    await open(quote, [], { effectiveDate: quote.start_date, save });
+    await wrapper.setProps({ assetCorrection: true });
+    expect(
+      wrapper
+        .findAllComponents(Button)
+        .some((button) => button.props().label === "Import from PDF"),
+    ).toBe(true);
+    const result = pdfResult();
+    if (schemaVersion === 2) result.schema_version = 2;
+    result.premium = 9900;
+    result.carrier = "Different PDF insurer";
+    await uploadPdf(result);
+    if (schemaVersion === 2) {
+      expect(wrapper.findComponent(AutoQuoteImportPreview).props()).toMatchObject({
+        assetsOnly: true,
+      });
+    }
+    expect(save).not.toHaveBeenCalled();
+    await click("Apply PDF import");
+    expect(save).not.toHaveBeenCalled();
+    expect(mocks.options).not.toHaveBeenCalled();
+    await click("Save assets");
+    expect(save, wrapper.text()).toHaveBeenCalledWith(
+      expect.objectContaining({
+        policy_number: quote.policy_number,
+        start_date: quote.start_date,
+        expiry_date: quote.expiry_date,
+        premium: quote.premium,
+        insurance_company_id: quote.insurance_company_id,
+        commission_agreement_id: quote.commission_agreement_id,
+        named_insured_ids: [member.id],
+        contract_data: expect.objectContaining({
+          vehicles: [expect.objectContaining({ make: "Toyota", model: "Camry" })],
+          drivers: [expect.objectContaining({ member_id: member.id, licence_number: "G1234" })],
+          application_remarks: { underwriter_name: "Saved underwriter", vehicle_records: [] },
+        }),
+      }),
+    );
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  },
+);
 it("allows a Changes tab in the change editor without changing draft save behavior", async () => {
   const save = vi.fn().mockResolvedValue(undefined);
   await open(

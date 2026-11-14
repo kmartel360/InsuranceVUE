@@ -811,9 +811,10 @@ async function importPdf(event: Event) {
 async function applyImport() {
   const preview = importPreview.value;
   if (!preview) return;
-  const targetLocation = locationIsEmpty(activeLocation.value)
-    ? activeLocation.value
-    : emptyLocation();
+  const targetLocation =
+    props.assetCorrection || locationIsEmpty(activeLocation.value)
+      ? activeLocation.value
+      : emptyLocation();
   const isNewLocation = !form.locations.includes(targetLocation);
   const firstLocationImport = form.locations.length === 1 && !isNewLocation;
   if (isNewLocation) form.locations.push(targetLocation);
@@ -839,7 +840,7 @@ async function applyImport() {
     parseImportedCoverage(row, allowedCodes),
   );
   if (policyType) addCatalogueRows(importCatalogue);
-  if (firstLocationImport) {
+  if (firstLocationImport && !props.assetCorrection) {
     if (preview.term.effective_date) form.startDate = isoToDate(preview.term.effective_date);
     if (preview.term.expiry_date) form.expiryDate = isoToDate(preview.term.expiry_date);
     if (preview.premium.annual != null) form.premium = preview.premium.annual;
@@ -1023,7 +1024,7 @@ async function save(action: "draft" | "issue" = "draft") {
           @change="importPdf"
         />
         <Button
-          v-if="!changeDraft"
+          v-if="!changeDraft || assetCorrection"
           label="Import from PDF"
           icon="pi pi-upload"
           severity="secondary"
@@ -1129,7 +1130,12 @@ async function save(action: "draft" | "issue" = "draft") {
           <span v-if="importPreview.policy_type"> · {{ importPolicyTypeLabel }} </span>
           · {{ importPreview.coverages.length }} coverage item(s)
         </p>
-        <p class="m-0 mt-2 text-sm text-surface-700">
+        <p v-if="assetCorrection" class="m-0 mt-2 text-sm text-surface-700">
+          Applying replaces the selected location's property details and coverages, keeping its
+          location identity and mortgages. Other locations, policy information, premium and
+          commission are unchanged. Review the assets before saving.
+        </p>
+        <p v-else class="m-0 mt-2 text-sm text-surface-700">
           Applying adds the extracted property as a location without replacing existing locations.
           Term and annual premium are filled only when importing the first location. It does not
           save the quote or select an insurer agreement.

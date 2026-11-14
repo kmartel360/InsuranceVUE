@@ -393,6 +393,24 @@ for history but no longer gates availability or creation.
 Do not dual-write a policy into both workflows or infer that enrollment migrates
 existing policy terms.
 
+### Rewrite Auto/Home asset corrections
+
+Administrator **Edit assets** supports **Import from PDF** using the rewrite
+Auto/Home parsers. Extraction remains a preview until explicitly applied and
+never saves automatically. **Save assets** uses the loaded-version audited
+correction endpoint; no policy-change or financial transaction is created.
+
+- Auto can replace or append vehicles and drivers using the existing import
+  preview. Named insureds, insurer/agreement, dates and policy premium remain
+  unchanged, including in replace mode. Unmatched drivers still require explicit
+  Member selection/creation before saving. Remarks tied to replaced vehicle IDs
+  are cleared with a warning; policy-wide remarks remain.
+- Home replaces the selected location's property details and coverages, keeping
+  its stable location ID and existing mortgages. Other locations remain unchanged.
+  An empty imported policy can populate its first location. Dates, policy premium
+  and commission remain unchanged. Normal Home quote imports continue adding a
+  location rather than replacing an existing populated one.
+
 ### Rewrite Auto policy changes
 
 From **Policies → View contract → Policy changes**, start an independent draft

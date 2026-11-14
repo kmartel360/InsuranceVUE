@@ -8,6 +8,7 @@ import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
 import Tab from "primevue/tab";
 import TabPanel from "primevue/tabpanel";
+import Tooltip from "primevue/tooltip";
 import type { Account, AccountMember } from "@/services/accountsApi";
 import type { PolicyRewriteQuote, PolicyRewriteQuoteInput } from "@/services/policyRewriteApi";
 import type {
@@ -495,6 +496,7 @@ async function open(quote?: PolicyRewriteQuote<RewriteHomeContract>) {
     global: {
       plugins: [PrimeVue],
       components: { Tab, TabPanel },
+      directives: { tooltip: Tooltip },
       stubs: { teleport: true },
     },
   });
@@ -541,6 +543,87 @@ it("starts unrecorded Home assets with an unselected type and saves through the 
   );
   expect(mocks.update).not.toHaveBeenCalled();
 });
+
+it.each([false, true])(
+  "imports a PDF into the selected Home asset without adding a location or changing financials (empty: %s)",
+  async (empty) => {
+    const quote = { ...homeQuote(), status: "issued" as const };
+    const original = quote.contract_data.locations[0]!;
+    quote.contract_data.locations = empty
+      ? []
+      : [
+          original,
+          {
+            ...structuredClone(original),
+            location_id: "second-property",
+            property: { ...original.property, risk_address: "Second property" },
+            mortgages: [
+              {
+                name: "Existing lender",
+                address: null,
+                city: null,
+                province: null,
+                postal_code: null,
+              },
+            ],
+          },
+        ];
+    const save = vi.fn().mockResolvedValue(undefined);
+    mocks.parseQuote.mockResolvedValue(homePreview());
+    await open(quote);
+    await wrapper.setProps({ assetCorrection: true, changeDraft: { save } });
+    expect(
+      wrapper
+        .findAllComponents(Button)
+        .some((button) => button.props().label === "Import from PDF"),
+    ).toBe(true);
+    if (!empty) {
+      const locationSelect = wrapper
+        .findAllComponents(Select)
+        .find((item) => item.props("inputId") === "home-location-select")!;
+      locationSelect.vm.$emit("update:modelValue", "second-property");
+      await flushPromises();
+    }
+    const input = wrapper.find('input[type="file"]');
+    const file = new File(["quote"], "home-assets.pdf", { type: "application/pdf" });
+    Object.defineProperty(input.element, "files", { configurable: true, value: [file] });
+    await input.trigger("change");
+    await flushPromises();
+    expect(mocks.parseQuote).toHaveBeenCalledWith(file);
+    expect(wrapper.text()).toContain("Applying replaces the selected location");
+    expect(save).not.toHaveBeenCalled();
+    await click("Apply extracted details");
+    expect(save).not.toHaveBeenCalled();
+    await click("Save assets");
+    expect(save, wrapper.text()).toHaveBeenCalledOnce();
+    const payload = save.mock.calls[0]![0] as PolicyRewriteQuoteInput<RewriteHomeContract>;
+    expect(payload).toMatchObject({
+      start_date: quote.start_date,
+      expiry_date: quote.expiry_date,
+      premium: quote.premium,
+      commission_agreement_id: quote.commission_agreement_id,
+    });
+    expect(payload.contract_data.locations).toHaveLength(empty ? 1 : 2);
+    const imported = payload.contract_data.locations[empty ? 0 : 1]!;
+    expect(imported).toMatchObject({
+      policy_type: "homeowner",
+      property: { risk_address: "11 Imported Street", year_built: 1998 },
+      coverages: expect.arrayContaining([
+        expect.objectContaining({ code: "dwelling", limit_amount: 400000 }),
+      ]),
+    });
+    if (!empty) {
+      expect(imported.location_id).toBe("second-property");
+      expect(imported.mortgages).toEqual(quote.contract_data.locations[1]!.mortgages);
+      expect(payload.contract_data.locations[0]).toMatchObject({
+        location_id: original.location_id,
+        property: { risk_address: original.property.risk_address },
+      });
+    }
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+  },
+);
 
 it("renders catalogue-driven property and coverage definitions and saves an incomplete draft", async () => {
   await open();

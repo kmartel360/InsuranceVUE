@@ -511,7 +511,7 @@ async function applyPdfImport(mode: AutoQuoteImportMode = "replace") {
   const oldStart = dateToIso(form.startDate);
   const defaultExpiry = isoToDate(oldStart);
   defaultExpiry.setFullYear(defaultExpiry.getFullYear() + 1);
-  if (imported.effectiveDate) {
+  if (!props.assetCorrection && imported.effectiveDate) {
     const adjustExpiry = dateToIso(form.expiryDate) === dateToIso(defaultExpiry);
     form.startDate = isoToDate(imported.effectiveDate);
     if (adjustExpiry) {
@@ -525,15 +525,28 @@ async function applyPdfImport(mode: AutoQuoteImportMode = "replace") {
     );
   form.drivers = imported.drivers;
   pendingDrivers.value = imported.unmatchedDrivers;
-  form.namedInsuredIds = imported.namedInsuredIds;
-  form.premium = imported.premium;
+  if (!props.assetCorrection) {
+    form.namedInsuredIds = imported.namedInsuredIds;
+    form.premium = imported.premium;
+  }
   importWarnings.value = [
     ...imported.warnings,
-    "Review the expiry date: the PDF parser does not extract it.",
+    ...(props.assetCorrection
+      ? []
+      : ["Review the expiry date: the PDF parser does not extract it."]),
     "Missing PDF fields remain unrecorded. Review limits and checkboxes.",
   ];
+  if (pruneVehicleRemarks())
+    importWarnings.value.push(
+      "Vehicle-specific application remarks for replaced vehicles were cleared; policy-wide remarks were retained.",
+    );
   formError.value = "";
   importPreview.value = null;
+  if (props.assetCorrection) {
+    sourcePreview.value = null;
+    activeTab.value = "vehicles";
+    return;
+  }
   importing.value = true;
 
   try {
@@ -1449,7 +1462,7 @@ watch(
           @change="importPdf"
         />
         <Button
-          v-if="!changeDraft"
+          v-if="!changeDraft || assetCorrection"
           label="Import from PDF"
           icon="pi pi-upload"
           size="small"
@@ -1501,6 +1514,7 @@ watch(
       v-if="importPreview && sourcePreview?.schema_version === 2"
       :preview="sourcePreview"
       :busy="busy"
+      :assets-only="assetCorrection"
       @apply="applyPdfImport"
       :vehicle-only="perVehicleImport != null"
       @discard="
@@ -1542,6 +1556,10 @@ watch(
           >Applying replaces only the selected vehicle's coverages, rating information and quoted
           premium. It does not save the quote or change drivers.</template
         >
+        <template v-else-if="assetCorrection">
+          Applying replaces the draft's drivers and any extracted vehicles. Policy information,
+          named insureds, premium and commission are unchanged. Review the assets before saving.
+        </template>
         <template v-else>
           Applying replaces the draft's drivers, named-insured selection, and quoted premium.
           Vehicles are replaced when extracted, and the PDF effective date is used when available.
