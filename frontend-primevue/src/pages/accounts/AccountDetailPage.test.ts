@@ -11,6 +11,7 @@ import RewriteAccountPolicies from "@/modules/policy-rewrite/components/RewriteA
 import Tabs from "primevue/tabs";
 import Tab from "primevue/tab";
 import type { PolicyRewriteQuote } from "@/services/policyRewriteApi";
+import type { MenuItem } from "primevue/menuitem";
 
 const mocks = vi.hoisted(() => ({
   admin: true,
@@ -163,10 +164,7 @@ it("partitions rewrite records by issuance, not financial readiness, with matchi
   expect(component.findComponent(RewriteAccountPolicies).props()).toMatchObject({
     policies: records.slice(1),
   });
-  expect(component.findComponent(ClientPoliciesTab).props()).toMatchObject({
-    hasRewritePolicies: true,
-    policies: [],
-  });
+  expect(component.findComponent(ClientPoliciesTab).exists()).toBe(false);
   const tabs = component.findAllComponents(Tab);
   expect(tabs.find((tab) => tab.props().value === "policies")!.text()).toContain("2");
   expect(tabs.find((tab) => tab.props().value === "quotes")!.text()).toContain("1");
@@ -205,9 +203,9 @@ it("surfaces rewrite load failures in both tabs without hiding the account", asy
     error: "Rewrite unavailable.",
     policies: [],
   });
-  expect(component.findComponent(ClientPoliciesTab).exists()).toBe(true);
+  expect(component.findComponent(ClientPoliciesTab).exists()).toBe(false);
 });
-it("adds rewrite counts without changing legacy quote/policy partitioning", async () => {
+it("hides legacy policies and quotes and excludes them from tab counts", async () => {
   const component = await open(true, [rewriteRecord(1, "quote"), rewriteRecord(2, "issued")]);
   const account = await mocks.get();
   const legacyQuote = { id: 20, issued_at: null, start_date: "2026-12-01" };
@@ -220,13 +218,28 @@ it("adds rewrite counts without changing legacy quote/policy partitioning", asyn
   mocks.get.mockResolvedValue({ ...account, policies: [legacyQuote, legacyPolicy] });
   component.findComponent(RewriteAccountPolicies).vm.$emit("reload");
   await flushPromises();
-  expect(component.findComponent(ClientQuotesTab).props()).toMatchObject({ quotes: [legacyQuote] });
-  expect(component.findComponent(ClientPoliciesTab).props()).toMatchObject({
-    policies: [legacyPolicy],
+  expect(component.findComponent(ClientQuotesTab).props()).toMatchObject({
+    quotes: [],
+    hideLegacy: true,
   });
+  expect(component.findComponent(ClientPoliciesTab).exists()).toBe(false);
   const tabs = component.findAllComponents(Tab);
-  expect(tabs.find((tab) => tab.props().value === "policies")!.text()).toContain("2");
-  expect(tabs.find((tab) => tab.props().value === "quotes")!.text()).toContain("2");
+  expect(tabs.find((tab) => tab.props().value === "policies")!.text()).toContain("1");
+  expect(tabs.find((tab) => tab.props().value === "quotes")!.text()).toContain("1");
+});
+
+it("opens rewrite quote choices from New Policy instead of the legacy creation dialog", async () => {
+  const component = await open();
+  const menu = component.findComponent({ name: "Menu" }).props() as { model: MenuItem[] };
+  const action = menu.model
+    .find((group) => group.label === "Policies")
+    ?.items?.find((item) => item.label === "New Policy");
+  expect(action?.command).toBeDefined();
+  action!.command!({ originalEvent: new Event("click"), item: action! });
+  await flushPromises();
+  expect(component.findComponent(Tabs).props()).toMatchObject({ value: "quotes" });
+  expect(component.findComponent(ClientQuotesTab).props()).toMatchObject({ hideLegacy: true });
+  expect(component.findComponent(ClientPoliciesTab).exists()).toBe(false);
 });
 it("does not replace a newer issued-policy refresh with an older quote response", async () => {
   const component = await open(true, [rewriteRecord(1, "quote")]);
@@ -258,8 +271,12 @@ it("loads all rewrite lines so Home quotes and policies reach their account surf
   };
   const component = await open(true, [homeQuote, homePolicy]);
   expect(mocks.listRewrite).toHaveBeenCalledWith("123456");
-  expect(component.findComponent(ClientQuotesTab).props("rewriteQuotes")).toEqual([homeQuote]);
-  expect(component.findComponent(RewriteAccountPolicies).props("policies")).toEqual([homePolicy]);
+  expect(component.findComponent(ClientQuotesTab).props()).toMatchObject({
+    rewriteQuotes: [homeQuote],
+  });
+  expect(component.findComponent(RewriteAccountPolicies).props()).toMatchObject({
+    policies: [homePolicy],
+  });
 });
 it("offers an explicit retry without financial indicators on the policy row", async () => {
   vi.stubGlobal("matchMedia", () => ({

@@ -579,6 +579,12 @@ export interface AppliedQuoteResult {
   premium?: number | null;
   expiry_date?: string | null;
   warnings?: string[];
+  applicant_contact?: {
+    phones: PhoneEntry[];
+    emails: EmailEntry[];
+    addresses: AddressEntry[];
+  };
 }
 
 export type AutoQuoteImportMode = "append" | "replace";
+import type { AddressEntry, EmailEntry, PhoneEntry } from "@/services/accountsApi";

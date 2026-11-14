@@ -5,6 +5,7 @@ import ClientQuotesTab from "./ClientQuotesTab.vue";
 import RewriteIssueDialog from "@/modules/policy-rewrite/components/RewriteIssueDialog.vue";
 import type { PolicyRewriteQuote } from "@/services/policyRewriteApi";
 import RewriteDocumentActions from "@/modules/policy-rewrite/components/RewriteDocumentActions.vue";
+import type { Account } from "@/services/accountsApi";
 
 const mocks = vi.hoisted(() => ({
   delete: vi.fn(),
@@ -37,6 +38,36 @@ let wrapper: VueWrapper | undefined;
 afterEach(() => {
   wrapper?.unmount();
   vi.resetAllMocks();
+});
+
+it("hides legacy creation and rows while keeping rewrite quote choices", async () => {
+  wrapper = shallowMount(ClientQuotesTab, {
+    props: {
+      customerCode: "123456",
+      quotes: [],
+      hideLegacy: true,
+      client: { policy_rewrite_available: true } as Account,
+    },
+    global: {
+      directives: { tooltip: () => {} },
+      stubs: {
+        Button: defineComponent({
+          name: "Button",
+          props: ["label"],
+          template: "<button>{{ label }}</button>",
+        }),
+      },
+    },
+  });
+  const buttons = wrapper
+    .findAllComponents({ name: "Button" })
+    .map((button) => button.props().label);
+  expect(buttons).not.toContain("New Quote");
+  expect(buttons).toContain("New Auto Quote");
+  expect(buttons).toContain("New Home Quote");
+  expect(buttons).toContain("New Commercial Quote");
+  expect(wrapper.findAllComponents({ name: "DataTable" })).toHaveLength(1);
+  expect(wrapper.findComponent({ name: "NewPolicyDialog" }).exists()).toBe(false);
 });
 
 async function openDelete(version: number | undefined = 2) {
@@ -78,8 +109,15 @@ async function openRewriteRows(rows: PolicyRewriteQuote[]) {
     props: { quotes: [], customerCode: "123456", rewriteQuotes: rows },
     global: {
       stubs: {
-        Dialog: defineComponent({ props: ["visible"], template: "<div v-if='visible'><slot /><slot name='footer' /></div>" }),
-        Button: defineComponent({ props: ["label"], emits: ["click"], template: "<button @click='$emit(\"click\")'>{{ label }}</button>" }),
+        Dialog: defineComponent({
+          props: ["visible"],
+          template: "<div v-if='visible'><slot /><slot name='footer' /></div>",
+        }),
+        Button: defineComponent({
+          props: ["label"],
+          emits: ["click"],
+          template: "<button @click='$emit(\"click\")'>{{ label }}</button>",
+        }),
         DataTable: true,
         Column: true,
       },
@@ -198,23 +236,41 @@ it("opens rewrite quote creation and editing as account-scoped pages", async () 
 
 it("offers document generation for saved rewrite quotes with the row's source", () => {
   const row: PolicyRewriteQuote = {
-    id: 9, version: 7, client_customer_code: "123456",
-    status: "quote", contract_type: "auto", line_of_business_id: 2,
-    policy_number: null, start_date: "2026-01-01", expiry_date: "2027-01-01",
-    premium: null, contract_data: { vehicles: [], drivers: [] },
-    insurance_company_id: 1, insurance_company_name: "Example Insurer",
-    line_of_business_name: "Auto", commission_agreement_id: 1,
-    brokerage_branch_agreement_id: null, user_commission_agreement_id: null,
-    brokerage_id: 1, branch_id: 1, writing_user_id: 1, statement_month: null,
-    named_insureds: [], notes: null, issued_at: null, created_at: null,
-    updated_at: null, transaction: null,
+    id: 9,
+    version: 7,
+    client_customer_code: "123456",
+    status: "quote",
+    contract_type: "auto",
+    line_of_business_id: 2,
+    policy_number: null,
+    start_date: "2026-01-01",
+    expiry_date: "2027-01-01",
+    premium: null,
+    contract_data: { vehicles: [], drivers: [] },
+    insurance_company_id: 1,
+    insurance_company_name: "Example Insurer",
+    line_of_business_name: "Auto",
+    commission_agreement_id: 1,
+    brokerage_branch_agreement_id: null,
+    user_commission_agreement_id: null,
+    brokerage_id: 1,
+    branch_id: 1,
+    writing_user_id: 1,
+    statement_month: null,
+    named_insureds: [],
+    notes: null,
+    issued_at: null,
+    created_at: null,
+    updated_at: null,
+    transaction: null,
     commission_basis: {
       company: { id: 1, name: "Example Insurer", rate: ".15", label: null },
       line_of_business: { id: 2, name: "Auto" },
       brokerage: { agreement_id: null, id: 1, percentage: "10" },
       branch: { id: 1, percentage: "25" },
       agent: { agreement_id: null, id: 1, percentage: "65", allow_chargeback: false },
-      transaction_type: "NBS", effective_date: "2026-01-01",
+      transaction_type: "NBS",
+      effective_date: "2026-01-01",
     },
   };
   wrapper = shallowMount(ClientQuotesTab, {
@@ -238,7 +294,10 @@ it("offers document generation for saved rewrite quotes with the row's source", 
   const actions = wrapper.findComponent(RewriteDocumentActions);
   expect(actions.exists()).toBe(true);
   expect(actions.props()).toMatchObject({
-    customerCode: "123456", quoteId: 9, compact: true, initialSourceKey: "quote",
+    customerCode: "123456",
+    quoteId: 9,
+    compact: true,
+    initialSourceKey: "quote",
     context: { contractType: "auto", lineOfBusinessId: 2 },
   });
 });
@@ -273,7 +332,12 @@ it("opens rewrite issue confirmation without issuing or navigating before confir
 });
 
 it("keeps withdrawn rewrite quotes visible but never offers edit, issue or another withdrawal", async () => {
-  const archived = { id: 80, version: 4, status: "withdrawn", policy_number: "RW-80" } as PolicyRewriteQuote;
+  const archived = {
+    id: 80,
+    version: 4,
+    status: "withdrawn",
+    policy_number: "RW-80",
+  } as PolicyRewriteQuote;
   const component = await openRewriteRows([archived]);
   const vm = component.vm as typeof component.vm & {
     unissuedRewriteQuotes: PolicyRewriteQuote[];
@@ -288,7 +352,12 @@ it("keeps withdrawn rewrite quotes visible but never offers edit, issue or anoth
 });
 
 it("withdraws an unissued rewrite quote with its loaded version and reloads after success", async () => {
-  const draft = { id: 81, version: 6, status: "quote", policy_number: "RW-81" } as PolicyRewriteQuote;
+  const draft = {
+    id: 81,
+    version: 6,
+    status: "quote",
+    policy_number: "RW-81",
+  } as PolicyRewriteQuote;
   mocks.withdraw.mockResolvedValue({ ...draft, status: "withdrawn", version: 7 });
   const component = await openRewriteRows([draft]);
   const vm = component.vm as typeof component.vm & {
@@ -306,8 +375,15 @@ it("withdraws an unissued rewrite quote with its loaded version and reloads afte
 });
 
 it("retains withdrawal confirmation on conflict and never retries automatically", async () => {
-  const draft = { id: 82, version: 2, status: "quote", policy_number: "RW-82" } as PolicyRewriteQuote;
-  mocks.withdraw.mockRejectedValue({ response: { status: 409, data: { message: "Reload this quote." } } });
+  const draft = {
+    id: 82,
+    version: 2,
+    status: "quote",
+    policy_number: "RW-82",
+  } as PolicyRewriteQuote;
+  mocks.withdraw.mockRejectedValue({
+    response: { status: 409, data: { message: "Reload this quote." } },
+  });
   const component = await openRewriteRows([draft]);
   const vm = component.vm as typeof component.vm & {
     openWithdrawRewriteQuote: (quote: PolicyRewriteQuote) => void;

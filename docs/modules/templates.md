@@ -168,6 +168,56 @@ Auto liability-slip action. The provided
 [`Certificate_of_Liability_SAMPLE.pdf`](../../Certificate_of_Liability_SAMPLE.pdf)
 is synthetic, flattened and marked **SAMPLE - NOT VALID FOR INSURANCE PURPOSES**.
 
+### Auto application remarks printing
+
+The rewrite Auto **Application Remarks** tab captures the supplied
+[`autoremarks.pdf`](../../autoremarks.pdf) questionnaire in one form. The original
+is two Letter pages with **no AcroForm fields** and remains unchanged; it cannot
+be assigned directly as a fillable template.
+
+- Optional answers live in `contract_data.application_remarks`. Underwriting,
+  date/time bound (Toronto), relationships, cross-file, payment, ownership,
+  excluded-driver/non-payment details, other operators and vehicle-use
+  explanations are recorded independently of lifecycle and financial commands.
+- Each vehicle has separate Collision, Comprehensive, All Perils, OPCF 43,
+  OPCF 20, OPCF 27, Accident Waiver, Minor Conviction Protection and
+  UBI/Telematics discussion answers. Included/Excluded coverage is shown for
+  reference, never inferred as Applicable/Declined/Does not qualify. UBI uses
+  Accepted/Declined/Does not qualify and does not add a new purchased coverage.
+- Vehicle records use `vehicle_key`; document helpers project each matching
+  record to `contract.vehicles[].application_remarks.*` before internal keys
+  are filtered from the template catalogue. Reordering vehicles does not move
+  their answers. Removing/replacing a vehicle removes its draft-specific
+  remarks; PDF replacement reports that clearing while retaining policy-wide
+  answers.
+- All remarks start blank on renewal. Predecessor snapshots/source evidence
+  remain unchanged. Issued corrections use administrator **Edit assets**,
+  preserving the immutable prior revisions and both financial ledgers.
+- **Print Application Remarks** downloads one paginated PDF for all vehicles,
+  including long notes and repeatable operators. It uses the saved source, not
+  unsaved editor input; all quote/policy edits must be saved before printing.
+  Acknowledgements have blank signature lines and stay together when paginating.
+  No signature or agreement is captured/inferred.
+
+`GET /accounts/:customer_code/policy-rewrite/quotes/:quote_id/auto-remarks`
+accepts either `saved_quote=true&version=<current version>` or
+`revision_id=<recorded revision>`. It checks account scope, rejects stale saved
+versions with `409`, and permits exact review/issue/change/asset revisions for
+this report only. General template generation retains its issued-revision
+restriction. Current-source capture holds a shared quote lock so a correction
+cannot change between the version check and snapshot resolution.
+
+The PDF is rendered by
+`app/services/policy/rewrite_documents/auto_remarks.py` using the existing
+ReportLab dependency. No template upload, category setting, migration or stored
+Document is needed. Printing is a read-only download and does not create audit,
+policy, lifecycle or financial records. Both the form and print service are
+rewrite-owned; legacy templates/forms are unaffected.
+
+[`Auto_Application_Remarks_SAMPLE.pdf`](../../Auto_Application_Remarks_SAMPLE.pdf)
+demonstrates one four-vehicle report with independent decisions and unanswered
+items. Every page is marked **SAMPLE - NOT VALID FOR INSURANCE PURPOSES**.
+
 ### Line field catalogue
 
 `GET /policy-rewrite/document-field-catalogue` lets an admin choose mapping

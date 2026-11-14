@@ -84,10 +84,9 @@ Each item ships behind tests and is usable while legacy is still live.
    `commission_calculator` output; rewrite allocations are the source.
 7. **Documents**: decide the 2 legacy-only documents (relink to the matching
    rewrite term, or leave them visible in the account's general Documents tab).
-8. **Account rewrite gate**: after cutover every account must be able to start
-   rewrite quotes, including accounts created later. Default
-   `policy_rewrite_enabled` to true (or retire the per-account gate) so new
-   accounts are not stranded.
+8. **Account rewrite gate — done:** per-account enrollment is retired.
+   Existing and future accounts can create rewrite quotes without enrollment,
+   subject to scope/validation and the global new-quote pause switch.
 
 Exit: every daily task (quote, issue, change, cancel, renew, earnings,
 reconciliation, dashboard, search) can be done without opening a legacy page.
@@ -108,6 +107,29 @@ Rollback within the window: turn the read-only setting off. Imported rewrite
 rows are left in place (the importer is idempotent; drift report shows changes).
 
 ## Phase 3 — Hide
+
+Frontend hide implemented ahead of the backend cutover, by approval:
+
+- Sidebar Earnings, Book of Business and Renewals now open rewrite pages,
+  without duplicate "Rewrite" entries. Old reporting URLs redirect and keep
+  month/filter query parameters.
+- Accounts show only rewrite policies and draft/withdrawn quotes, with
+  rewrite-only tab counts. Actions → New Policy opens the Quotes tab's Auto,
+  Home and Commercial choices. Per-account enrollment is now retired; the
+  global new-quote pause and normal authorization still apply.
+- Legacy Auto/Home/Commercial coverage workspaces redirect to the rewrite
+  book (legacy IDs are never treated as rewrite IDs). The old account quote
+  creation URL redirects to that account's Quotes tab.
+- Legacy account financial summary/tab remain hidden pending replacement.
+  Prospects Import PDF now preserves the reviewed account/Member workflow for
+  Auto and Home, creating rewrite drafts atomically without legacy policy rows.
+  Short Rate Calculator, account/contact tools,
+  document storage/general templates and the shared Component Library remain.
+- Unused Statements and legacy Step/Template Builder links are hidden; their
+  builder URLs redirect to Coverage Builder Rewrite.
+- **Not included:** backend write freeze, database changes, code deletion or
+  the admin read-only archive. Frontend redirects are not a server-side write
+  restriction.
 
 1. Account page shows rewrite Policies/Quotes only; **New Policy** opens the
    rewrite quote flow.

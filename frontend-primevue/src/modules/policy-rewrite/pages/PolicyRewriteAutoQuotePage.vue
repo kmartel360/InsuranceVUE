@@ -53,7 +53,7 @@ async function load() {
     }
     if (!loadedQuote && !loadedAccount.policy_rewrite_available) {
       throw new Error(
-        "Starting an Auto quote requires account enrollment and the global policy-rewrite switch.",
+        "New Auto quotes are globally paused. Existing rewrite quotes remain available.",
       );
     }
     account.value = loadedAccount;

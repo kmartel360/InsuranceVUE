@@ -26,6 +26,7 @@ import { useAuthStore } from "@/stores/auth";
 import { formatDate } from "@/utils/formatters";
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import RewriteAutoVehicleDetails from "../components/RewriteAutoVehicleDetails.vue";
+import ApplicationRemarks from "../components/RewriteAutoApplicationRemarks.vue";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
@@ -477,6 +478,7 @@ onActivated(() => {
               >Vehicles &amp; Coverages ({{ snapshot.contract_data.vehicles.length }})</Tab
             >
             <Tab v-if="detail.status === 'issued'" value="financials">Financials</Tab>
+            <Tab value="application-remarks">Application Remarks</Tab>
             <Tab v-if="detail.status === 'issued'" value="documents">Documents</Tab>
           </TabList>
           <TabPanels>
@@ -647,6 +649,17 @@ onActivated(() => {
               </section>
             </TabPanel>
 
+            <TabPanel value="application-remarks" class="pt-4">
+              <ApplicationRemarks
+                v-if="activeTab === 'application-remarks'"
+                :model-value="snapshot.contract_data.application_remarks ?? {}"
+                :vehicles="snapshot.contract_data.vehicles"
+                :customer-code="customerCode"
+                :quote-id="detail.quote_id"
+                :print-source="revision ? { revision_id: revision.id } : undefined"
+                readonly
+              />
+            </TabPanel>
             <TabPanel v-if="detail.status === 'issued'" value="financials" class="pt-4">
               <section
                 v-if="detail.status === 'issued'"

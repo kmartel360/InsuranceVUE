@@ -84,7 +84,12 @@ def _coverage_catalogue(effective_date, ownership="owned"):
 
 def _document_context(contract):
     vehicles = deepcopy(contract.get("vehicles") or [])
+    remarks = contract.get("application_remarks") or {}
+    vehicle_remarks = {row["vehicle_key"]: row for row in remarks.get("vehicle_records", [])}
     for vehicle in vehicles:
+        if vehicle.get("vehicle_key") in vehicle_remarks:
+            vehicle["application_remarks"] = deepcopy(vehicle_remarks[vehicle["vehicle_key"]])
+            vehicle["application_remarks"].pop("vehicle_key")
         vehicle["year_make_model"] = " ".join(
             str(vehicle[key]).strip() for key in ("year", "make", "model")
             if vehicle.get(key) is not None and str(vehicle[key]).strip()
@@ -98,16 +103,25 @@ def _document_context(contract):
                 raise PolicyRewriteQuoteError("The saved Auto coverage status is invalid.", 409)
             vehicle[f"{key}_status"] = _DOCUMENT_COVERAGE_STATES[state]
             vehicle[f"{key}_{suffix}"] = coverage.get(amount) if state == "included" else None
-    return {
+    result = {
         "vehicles": vehicles,
         "drivers": deepcopy(contract.get("drivers") or []),
     }
+    if "application_remarks" in contract:
+        result["application_remarks"] = deepcopy(contract["application_remarks"])
+    return result
 
 
 def _document_field_definitions(contract):
     from .document_fields import schema_fields
+    from app.api.policy_rewrite_auto_remarks_schemas import RewriteAutoVehicleRemarksSchema
 
     fields = schema_fields(RewriteAutoContractInputSchema())
+    fields.extend(
+        {**field, "path": "contract.vehicles[].application_remarks." + field["path"].removeprefix("contract.")}
+        for field in schema_fields(RewriteAutoVehicleRemarksSchema())
+        if field["path"] != "contract.vehicle_key"
+    )
     fields.append({
         "path": "contract.vehicles[].year_make_model",
         "label": "Year Make Model (helper)", "type": "string",
@@ -184,6 +198,11 @@ def _prepare_change(account, named_insureds, baseline_contract, source_contract,
     return contract
 
 
+def _prepare_renewal(line, contract):
+    contract.pop("application_remarks", None)
+    return contract
+
+
 AUTO = register(LineAdapter(
     key="auto",
     label="Auto",
@@ -198,8 +217,10 @@ AUTO = register(LineAdapter(
         "vehicles": "vehicle_key",
         "vehicles.coverages": "coverage_code",
         "drivers": "member_id",
+        "application_remarks.vehicle_records": "vehicle_key",
     },
     renewal_resets={"vehicles.quoted_premium": None},
+    prepare_renewal=_prepare_renewal,
     parse_quote=_parse_quote,
     coverage_catalogue=_coverage_catalogue,
     document_context=_document_context,

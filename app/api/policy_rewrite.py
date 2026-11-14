@@ -25,6 +25,8 @@ from app.services.policy.rewrite_auto_quote_service import (
     resolve_commission_basis,
     saved_financial_amounts,
     snapshot_named_insureds,
+    prepare_quote_data as _prepare_quote_data,
+    json_safe as _json_safe,
 )
 from app.services.policy import rewrite_lines
 from app.services import coverage_builder_rewrite_forms
@@ -60,6 +62,43 @@ def _error(message, status, *, label="Policy rewrite request failed", details=No
     if details is not None:
         payload["details"] = details
     return jsonify(payload), status
+
+
+@api_bp.route("/policy-rewrite/prospects/import-quote", methods=["POST"])
+def import_policy_rewrite_prospect_quote():
+    from .policy_rewrite_intake_schemas import RewriteProspectQuoteIntakeSchema
+    from app.services.policy.rewrite_prospect_intake import import_prospect_quote
+
+    user = get_current_user()
+    if user is None:
+        return _error("Authentication required.", 401, label="Unauthorized")
+    try:
+        data = RewriteProspectQuoteIntakeSchema().load(request.get_json(silent=True) or {})
+        account, quote = import_prospect_quote(
+            data, user, account_in_scope=account_in_scope, member_in_scope=member_in_scope,
+        )
+        db.session.commit()
+    except ValidationError as exc:
+        db.session.rollback()
+        return _error("Review the account, member and quote details.", 422, details=exc.messages)
+    except PolicyRewriteQuoteError as exc:
+        db.session.rollback()
+        return _error(str(exc), exc.status_code)
+    except VersionMismatchError as exc:
+        db.session.rollback()
+        return version_conflict_response(exc)
+    except (IntegrityError, StaleDataError):
+        db.session.rollback()
+        logger.exception("Rewrite prospect PDF intake conflicted with stored data")
+        return _error("The import conflicted with stored data. Reload before retrying.", 409)
+    except SQLAlchemyError:
+        db.session.rollback()
+        logger.exception("Rewrite prospect PDF intake failed")
+        return _error("The import could not be saved. No records were created.", 500)
+    return jsonify({"success": True, "data": {
+        "customer_code": account.customer_code, "account_name": account.name,
+        "quote": _serialize_quote(quote),
+    }}), 201
 
 
 @api_bp.route("/policy-rewrite/auto/coverage-catalogue", methods=["GET"])
@@ -247,61 +286,6 @@ def _load_payload(schema, payload):
         return None, err.messages
 
 
-def _prepare_quote_data(account, data, user_id, *, renewal=None):
-    line = models.LineOfBusiness.query.filter_by(
-        id=data["line_of_business_id"], is_active=True,
-    ).one_or_none()
-    submitted_contract = data["contract_data"]
-    company = models.InsuranceCompany.query.filter_by(
-        id=data["insurance_company_id"]
-    ).one_or_none()
-    if not company:
-        raise PolicyRewriteQuoteError("Select an active insurance company.")
-    basis, company_agreement, brokerage_agreement, user_agreement = resolve_commission_basis(
-        account,
-        data["insurance_company_id"],
-        data["line_of_business_id"],
-        data["commission_agreement_id"],
-        data["start_date"],
-        **({
-            "transaction_type": "RWL",
-            "insurer_date": data["start_date"],
-        } if renewal else {}),
-    )
-    named_insureds = snapshot_named_insureds(account, data["named_insured_ids"])
-    contract_data = rewrite_lines.prepare_contract(
-        account,
-        line,
-        named_insureds,
-        submitted_contract,
-        adapter_key=data.get("contract_type"),
-    )
-    rewrite_lines.validate_term(line, contract_data, data["start_date"], data["expiry_date"])
-    result = {
-        "insurance_company_id": company.id,
-        "line_of_business_id": data["line_of_business_id"],
-        "commission_agreement_id": company_agreement.id,
-        "brokerage_branch_agreement_id": brokerage_agreement.id,
-        "user_commission_agreement_id": user_agreement.id,
-        "brokerage_id": account.brokerage_id,
-        "branch_id": account.branch_id,
-        "writing_user_id": account.writing_user_id,
-        "start_date": data["start_date"],
-        "expiry_date": data["expiry_date"],
-        "policy_number": data["policy_number"],
-        "premium": data["premium"],
-        "statement_month": data["statement_month"],
-        "named_insureds": named_insureds,
-        "contract_data": _json_safe(contract_data),
-        "commission_basis": basis,
-        "notes": data["notes"],
-        "created_by_user_id": user_id,
-    }
-    if "policy_information" in data:
-        result["policy_information"] = data["policy_information"]
-    return result
-
-
 def _assets_ready_for_review(account, quote_data):
     line = db.session.get(models.LineOfBusiness, quote_data["line_of_business_id"])
     try:
@@ -318,18 +302,6 @@ def _assets_ready_for_review(account, quote_data):
             return False
         raise
     return True
-
-
-def _json_safe(value):
-    if isinstance(value, Decimal):
-        return str(value)
-    if isinstance(value, date):
-        return value.isoformat()
-    if isinstance(value, dict):
-        return {key: _json_safe(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [_json_safe(item) for item in value]
-    return value
 
 
 def _contract_snapshot(quote):
@@ -357,6 +329,32 @@ def get_policy_rewrite_quote_options(customer_code):
     except ValueError:
         return _error("A valid start_date in YYYY-MM-DD format is required.", 422)
 
+    return _quote_options_response(account, coverage_type, start_date)
+
+
+@api_bp.route("/policy-rewrite/prospects/quote-options", methods=["GET"])
+def get_policy_rewrite_prospect_quote_options():
+    from .policy_rewrite_intake_schemas import RewriteProspectQuoteOptionsSchema
+    from app.services.account_service import assign_creation_ownership
+
+    user = get_current_user()
+    if user is None:
+        return _error("Authentication required.", 401, label="Unauthorized")
+    try:
+        query = RewriteProspectQuoteOptionsSchema().load(request.args.to_dict())
+        if "existing_customer_code" in query:
+            account, _ = _account_for_user(query["existing_customer_code"])
+            if account is None:
+                return _error("Account not found.", 404)
+        else:
+            account = models.Account()
+            assign_creation_ownership(account, user)
+    except ValidationError as exc:
+        return _error("Review the quote options and account ownership.", 422, details=exc.messages)
+    return _quote_options_response(account, query["coverage_type"], query["start_date"])
+
+
+def _quote_options_response(account, coverage_type, start_date):
     lines_query = models.LineOfBusiness.query.filter_by(is_active=True)
     if coverage_type == "form":
         lines_query = lines_query.join(

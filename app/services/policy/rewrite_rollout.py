@@ -18,4 +18,4 @@ def is_policy_rewrite_globally_enabled(*, lock: bool = False) -> bool:
 
 
 def is_policy_rewrite_available(account: Account) -> bool:
-    return bool(account.policy_rewrite_enabled and is_policy_rewrite_globally_enabled())
+    return is_policy_rewrite_globally_enabled()

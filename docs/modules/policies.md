@@ -119,17 +119,18 @@ then uses that saved commission context. Issued terms keep the agreement locked.
 
 ### Rollout Controls
 
-The rewrite rollout is controlled separately from the existing policy workflow:
+Rewrite is the default for every Account. Per-account enrollment and the account
+toggle are retired; the old `account.policy_rewrite_enabled` value is retained
+for history but no longer gates availability or creation.
 
-- `account.policy_rewrite_enabled` enrolls an account; it defaults off.
-- The editable `system.policy_rewrite.enabled` setting is the global kill switch.
-- New enrollment and new Auto quotes require both controls to be enabled.
-  Disabling the global switch does not remove existing rewrite quotes or move
-  issued rewrite policies back to the legacy workflow.
-- Enrollment changes are admin-only, version-checked, and audited.
-- The first live slice is Auto new business, in the existing account Quotes tab.
-  Legacy quote controls remain unchanged and continue writing only to legacy
-  tables.
+- The editable `system.policy_rewrite.enabled` setting pauses new quotes globally.
+  Disabling it does not prevent servicing existing rewrite quotes/policies and
+  never falls back to legacy creation.
+- Account scope, Member authorization, saved agreement eligibility and normal
+  validation remain enforced.
+- Prospects PDF intake supports Auto/Home through the rewrite parsers and the
+  atomic `/policy-rewrite/prospects/import-quote` endpoint. Legacy frontend
+  workspaces and quote controls are hidden/redirected.
 - Rewrite Auto quote creation and editing open full-page workspaces in an app
   tab, matching the production Auto tab layout: Policy Information, Drivers,
   Vehicles & Coverages. There is no stepper or sequential
@@ -338,7 +339,7 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   confirmed zero commissions are valid. Issued is a recorded state, not an
   assertion that a future-dated term is already in force. Missing issued snapshots
   or transactions produce explicit errors. Reads work independently of account
-  enrollment and the global new-quote switch, subject to normal Account scope.
+  creation availability and the global new-quote switch, subject to normal Account scope.
 - Rewrite Auto quote create/edit/review/issue requests are account-scoped and
   version-checked. New quotes require an explicit eligible insurer NBS
   agreement plus exactly one applicable NBS brokerage/branch agreement and
@@ -371,7 +372,7 @@ The rewrite rollout is controlled separately from the existing policy workflow:
   from **View contract → Financials → Finalize financials**.
   `POST /accounts/:code/policy-rewrite/quotes/:id/finalize-financials` accepts
   only a positive integer `version` and a required `YYYY-MM` `statement_month`.
-  The existing account authorization applies; enrollment and the new-quote kill
+  The existing account authorization applies; the new-quote kill
   switch do not prevent servicing an issued policy.
   The command locks the quote and transaction, checks the loaded quote version,
   verifies the financial record against the issued snapshot, and calculates from
@@ -1200,7 +1201,7 @@ line-specific.
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/accounts/<code>/policy-rewrite/quotes` | List all rewrite quotes and issued policies |
-| `POST` | `/accounts/<code>/policy-rewrite/quotes` | Create an enrolled account's supported rewrite quote |
+| `POST` | `/accounts/<code>/policy-rewrite/quotes` | Create any scoped account's supported rewrite quote while global creation is enabled |
 | `GET` | `/accounts/<code>/policy-rewrite/quotes/<id>` | Read one rewrite quote and its contract data |
 | `GET` | `/accounts/<code>/policy-rewrite/quotes/<id>/revisions` | Read immutable review/issue snapshots and the opening transaction |
 | `PUT` | `/accounts/<code>/policy-rewrite/quotes/<id>` | Update an unissued quote with its version and contract data |
@@ -1229,7 +1230,8 @@ Auto and Home PDF/catalogue reference endpoints remain line-specific.
 
 **Services:**
 - `app/services/policy/policy_lifecycle_service.py` — status transitions (issue, cancel, reinstate, renew)
-- `app/services/policy/rewrite_auto_quote_service.py` — pilot gating, strict NBS agreement resolution, and Auto contract validation
+- `app/services/policy/rewrite_auto_quote_service.py` — global new-quote pause, shared quote preparation and strict NBS agreement resolution
+- `app/services/policy/rewrite_prospect_intake.py` — atomic shared prospect/Member resolution and rewrite Auto/Home draft creation
 - `app/services/policy/policy_event_service.py` — event creation logic
 - `app/services/policy/policy_event_handler.py` — post-event side-effects (commission recalc)
 - `app/services/policy/policy_edit_service.py` — validated quote inputs and issued metadata edits

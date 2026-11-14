@@ -14,7 +14,7 @@
           icon="pi pi-file-import"
           severity="secondary"
           outlined
-          @click="router.push({ name: 'prospect-auto-quote-intake' })"
+          @click="router.push({ name: 'prospect-quote-intake' })"
         />
         <Button label="New Prospect" icon="pi pi-plus" @click="showNewProspectDialog = true" />
       </div>
@@ -317,7 +317,9 @@ const search = ref("");
 const filterSource = ref<ProspectSource | null>(null);
 const activeStatus = ref<ProspectStatus | null>(null);
 const showNewProspectDialog = ref(false);
-const activeTab = ref<"prospects" | "x-dates">(route.query.tab === "x-dates" ? "x-dates" : "prospects");
+const activeTab = ref<"prospects" | "x-dates">(
+  route.query.tab === "x-dates" ? "x-dates" : "prospects",
+);
 
 function onProspectCreated(newClient: Client) {
   router.push(`/accounts/${newClient.customer_code}`);

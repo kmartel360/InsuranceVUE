@@ -875,7 +875,74 @@ export interface RewriteAutoDriver {
   current_carrier?: string | null;
 }
 
+export type RewriteAutoRemarksApplicability = "applicable" | "not_applicable";
+export type RewriteAutoDiscussionAnswer =
+  | "applicable"
+  | "accepted"
+  | "declined"
+  | "does_not_qualify";
+export type RewriteAutoDiscussionKey =
+  | "collision"
+  | "comprehensive"
+  | "all_perils"
+  | "opcf_43"
+  | "loss_of_use"
+  | "opcf27"
+  | "accident_forgiveness"
+  | "conviction_protection"
+  | "telematics";
+export interface RewriteAutoOtherOperator {
+  name?: string | null;
+  relationship?: string | null;
+  licence_number?: string | null;
+  insurance_company?: string | null;
+  policy_number?: string | null;
+  expiry_date?: string | null;
+}
+export interface RewriteAutoVehicleRemarks {
+  vehicle_key: string;
+  pleasure_use?: RewriteAutoRemarksApplicability | null;
+  pleasure_reason?: string | null;
+  business_use?: RewriteAutoRemarksApplicability | null;
+  business_percentage?: number | null;
+  business_use_type?: string | null;
+  coverage_discussions?: Partial<
+    Record<RewriteAutoDiscussionKey, RewriteAutoDiscussionAnswer | null>
+  >;
+}
+export interface RewriteAutoApplicationRemarks {
+  underwriter_name?: string | null;
+  referral_reason?: string | null;
+  account_executive?: string | null;
+  bound_date?: string | null;
+  bound_time?: string | null;
+  insured_relationship?: string | null;
+  home_cross_file?: RewriteAutoRemarksApplicability | null;
+  home_policy_number?: string | null;
+  payment_method?: "full_pay" | "monthly" | null;
+  ownership_reviewed?: boolean | null;
+  company_approval?: "yes" | "no" | "not_applicable" | null;
+  company_approval_explanation?: string | null;
+  opcf28a?: RewriteAutoRemarksApplicability | null;
+  opcf28a_details?: string | null;
+  non_payment_history?: RewriteAutoRemarksApplicability | null;
+  non_payment_details?: string | null;
+  autoplus_other_operators?: RewriteAutoRemarksApplicability | null;
+  autoplus_operators?: RewriteAutoOtherOperator[];
+  household_other_operators?: RewriteAutoRemarksApplicability | null;
+  household_operators?: RewriteAutoOtherOperator[];
+  spouse_unlicensed?: RewriteAutoRemarksApplicability | null;
+  spouse_unlicensed_reason?: string | null;
+  commercial_ridesharing?: RewriteAutoRemarksApplicability | null;
+  commercial_ridesharing_details?: string | null;
+  vehicle_records?: RewriteAutoVehicleRemarks[];
+}
+export type RewriteAutoRemarksPrintSource =
+  | { saved_quote: true; version: number }
+  | { revision_id: number };
+
 export interface RewriteAutoContract {
+  application_remarks?: RewriteAutoApplicationRemarks;
   vehicles: RewriteAutoVehicle[];
   drivers: RewriteAutoDriver[];
 }
@@ -1589,6 +1656,17 @@ export interface RewriteRenewalOptions {
 type ApiEnvelope<T> = { success: boolean; data: T };
 
 export const policyRewriteApi = {
+  async downloadAutoRemarks(
+    customerCode: string,
+    quoteId: number,
+    source: RewriteAutoRemarksPrintSource,
+  ): Promise<Blob> {
+    const response = await api.get<Blob>(
+      `/accounts/${encodeURIComponent(customerCode)}/policy-rewrite/quotes/${quoteId}/auto-remarks`,
+      { params: source, responseType: "blob" },
+    );
+    return response.data;
+  },
   async listChanges<TContract = RewriteAutoContract>(
     customerCode: string,
     quoteId: number,

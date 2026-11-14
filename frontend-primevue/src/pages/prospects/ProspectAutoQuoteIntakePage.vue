@@ -8,9 +8,10 @@
         >
           <i class="pi pi-arrow-left" /> Prospects
         </RouterLink>
-        <h2 class="text-2xl font-bold text-surface-900 m-0">Import an Auto quote</h2>
+        <h2 class="text-2xl font-bold text-surface-900 m-0">Import a quote PDF</h2>
         <p class="text-sm text-surface-500 m-0 mt-1">
-          Create or select an account, resolve the named insured and drivers, then save the quote.
+          Create or select an account, resolve the named insured and any Auto drivers, then save a
+          rewrite quote.
         </p>
       </div>
     </div>
@@ -19,7 +20,21 @@
       {{ errorMessage }}
     </Message>
 
-    <section v-if="!extracted" class="max-w-3xl">
+    <section v-if="!hasPreview" class="max-w-3xl">
+      <label
+        for="quote-import-type"
+        class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+        >Quote type</label
+      >
+      <Select
+        id="quote-import-type"
+        v-model="coverageType"
+        :options="quoteTypes"
+        option-label="label"
+        option-value="value"
+        :disabled="parsing"
+        class="w-full mb-4"
+      />
       <label
         for="auto-quote-pdf"
         class="rounded-xl border-2 border-dashed p-8 text-center transition-colors"
@@ -45,11 +60,15 @@
           :class="isDragging ? 'pi-cloud-upload text-primary' : 'pi-file-pdf text-surface-400'"
         />
         <p class="m-0 text-sm font-semibold text-surface-800">
-          {{ isDragging ? "Drop the PDF to continue" : "Choose an Applied Systems Auto quote PDF" }}
+          {{
+            isDragging
+              ? "Drop the PDF to continue"
+              : `Choose an ${coverageType === "auto" ? "Auto" : "Home"} quote PDF`
+          }}
         </p>
         <p class="m-0 mt-1 text-sm text-surface-600">or drag and drop it here</p>
         <p class="m-0 mt-4 text-xs text-surface-500">
-          Only Auto quote PDFs are supported in this workflow.
+          Auto and Home imports use the rewrite PDF parsers. Review extracted details before saving.
         </p>
       </label>
       <div
@@ -61,10 +80,10 @@
     </section>
 
     <div v-else class="space-y-6">
-      <Message v-if="extracted.warnings?.length" severity="warn" :closable="false">
+      <Message v-if="previewWarnings.length" severity="warn" :closable="false">
         <p class="mb-2 mt-0 font-semibold">Review the extracted information carefully.</p>
         <ul class="m-0 list-disc space-y-1 pl-5">
-          <li v-for="warning in extracted.warnings" :key="warning">{{ warning }}</li>
+          <li v-for="warning in previewWarnings" :key="warning">{{ warning }}</li>
         </ul>
       </Message>
 
@@ -487,7 +506,9 @@
 
       <section class="rounded-xl border border-surface-200 bg-white p-4 md:p-6">
         <div class="mb-4">
-          <h3 class="m-0 text-base font-semibold text-surface-900">Auto quote details</h3>
+          <h3 class="m-0 text-base font-semibold text-surface-900">
+            {{ coverageType === "auto" ? "Auto" : "Home" }} quote details
+          </h3>
           <p class="m-0 mt-1 text-sm text-surface-600">
             Confirm the dates, premium, and insurer before creating the quote.
           </p>
@@ -540,11 +561,88 @@
               class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
               >Insurer</label
             >
-            <InputText id="auto-quote-insurer" v-model="insurerName" class="w-full" />
+            <p class="m-0 text-sm text-surface-700">
+              {{ insurerName || "Not extracted; select an agreement below." }}
+            </p>
           </div>
         </div>
 
-        <details class="mt-5 border-t border-surface-200 pt-4">
+        <div class="mt-4">
+          <label
+            for="quote-import-agreement"
+            class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Insurer, line of business and commission agreement</label
+          >
+          <Select
+            id="quote-import-agreement"
+            v-model="selectedAgreementId"
+            :options="agreementOptions"
+            option-label="label"
+            option-value="value"
+            option-disabled="disabled"
+            :loading="optionsLoading"
+            :disabled="optionsLoading || saving"
+            placeholder="Select an eligible agreement"
+            class="w-full"
+          />
+          <Message v-if="optionsError" severity="error" :closable="false" class="mt-3">{{
+            optionsError
+          }}</Message>
+          <Button
+            v-if="optionsError"
+            label="Retry quote options"
+            severity="secondary"
+            class="mt-2"
+            @click="loadOptions"
+          />
+          <p
+            v-if="options && !options.agreements.some((row) => row.eligible)"
+            class="text-sm text-surface-700 mt-2"
+          >
+            No eligible agreement is available. Check account ownership and insurer, branch and
+            agent agreements before importing.
+          </p>
+        </div>
+
+        <div v-if="homeExtracted" class="mt-4 space-y-3">
+          <label
+            for="home-import-policy-type"
+            class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Home policy type</label
+          >
+          <Select
+            id="home-import-policy-type"
+            v-model="homePolicyType"
+            :options="homePolicyTypes"
+            option-label="label"
+            option-value="value"
+            placeholder="Select Home policy type"
+            class="w-full"
+          />
+          <p class="text-sm text-surface-700 m-0">
+            {{
+              [
+                homeExtracted.property.risk_address,
+                homeExtracted.property.risk_city,
+                homeExtracted.property.risk_province,
+                homeExtracted.property.risk_postal_code,
+              ]
+                .filter(Boolean)
+                .join(", ") ||
+              "Risk address was not extracted. Complete it in the Home quote workspace."
+            }}
+          </p>
+          <p class="text-sm text-surface-700 m-0">
+            Imported coverages:
+            {{ homeExtracted.coverages.map((row) => row.label).join(", ") || "None found" }}
+          </p>
+          <p class="text-sm text-surface-500 m-0">
+            Resolve the named insured above. You can review and edit all property details and
+            coverages in the saved Home quote.
+          </p>
+        </div>
+
+        <details v-if="extracted" class="mt-5 border-t border-surface-200 pt-4">
           <summary class="cursor-pointer text-sm font-semibold text-primary">
             Review imported vehicles, drivers, and coverages
           </summary>
@@ -588,7 +686,7 @@
         />
         <div class="flex flex-wrap items-center gap-3">
           <p v-if="!canSave" class="m-0 text-sm text-surface-600">
-            Select an account and resolve every person to continue.
+            Select an account, resolve every person and choose an eligible agreement to continue.
           </p>
           <Button
             :label="
@@ -606,7 +704,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
@@ -614,8 +712,24 @@ import InputText from "primevue/inputtext";
 import Message from "primevue/message";
 import Tag from "primevue/tag";
 import Checkbox from "primevue/checkbox";
+import Select from "primevue/select";
 import PhoneEmailEditor from "@/components/ui/PhoneEmailEditor.vue";
-import { autoApi, type AppliedQuoteResult } from "@/services/autoPolicyApi";
+import type { AppliedQuoteResult } from "@/modules/policy-rewrite/services/autoEditor";
+import {
+  homeReferenceApi,
+  type RewriteHomeQuotePreview,
+  type RewriteHomePolicyType,
+} from "@/modules/policy-rewrite/services/homeReferenceApi";
+import {
+  policyRewriteApi,
+  mapRewriteAutoPdf,
+  type PolicyRewriteQuoteOptions,
+} from "@/services/policyRewriteApi";
+import {
+  rewriteProspectIntakeApi,
+  type ProspectImportContract,
+} from "@/services/rewriteProspectIntakeApi";
+import { rewritePolicyRoute } from "@/modules/policy-rewrite/services/navigation";
 import {
   accountsApi,
   type AccountSearchResult,
@@ -625,7 +739,6 @@ import {
   type PhoneEntry,
 } from "@/services/accountsApi";
 import { membersApi } from "@/services/membersApi";
-import { prospectsApi } from "@/services/prospectsApi";
 
 interface PersonResolution {
   key: string;
@@ -659,6 +772,37 @@ const saving = ref(false);
 const isDragging = ref(false);
 const errorMessage = ref("");
 const extracted = ref<AppliedQuoteResult | null>(null);
+const homeExtracted = ref<RewriteHomeQuotePreview | null>(null);
+const coverageType = ref<"auto" | "home">("auto");
+const homePolicyType = ref<RewriteHomePolicyType | null>(null);
+const quoteTypes = [
+  { label: "Auto", value: "auto" },
+  { label: "Home", value: "home" },
+];
+const homePolicyTypes = [
+  { label: "Homeowner", value: "homeowner" },
+  { label: "Condo", value: "condo" },
+  { label: "Tenant", value: "tenant" },
+];
+const hasPreview = computed(() => extracted.value !== null || homeExtracted.value !== null);
+const previewWarnings = computed(
+  () => extracted.value?.warnings ?? homeExtracted.value?.warnings ?? [],
+);
+const options = ref<PolicyRewriteQuoteOptions | null>(null);
+const optionsLoading = ref(false);
+const optionsError = ref("");
+const selectedAgreementId = ref<number | null>(null);
+let optionsRequest = 0;
+const selectedAgreement = computed(() =>
+  options.value?.agreements.find((row) => row.id === selectedAgreementId.value && row.eligible),
+);
+const agreementOptions = computed(() =>
+  (options.value?.agreements ?? []).map((row) => ({
+    value: row.id,
+    disabled: !row.eligible,
+    label: `${row.insurance_company_name} · ${row.line_of_business_name} · ${row.label || "Standard"} (${(row.commission_rate * 100).toFixed(2)}%)${row.eligible ? "" : ` — ${row.eligibility_error || "Ineligible"}`}`,
+  })),
+);
 const people = ref<PersonResolution[]>([]);
 const accountQuery = ref("");
 const accountName = ref("");
@@ -674,7 +818,9 @@ const premium = ref("");
 const insurerName = ref("");
 
 const canSave = computed(() => {
-  if (!extracted.value || saving.value) return false;
+  if (!hasPreview.value || saving.value || optionsLoading.value || !selectedAgreement.value)
+    return false;
+  if (coverageType.value === "home" && !homePolicyType.value) return false;
   if (accountMode.value === "unselected") return false;
   if (accountMode.value === "existing" && !selectedAccount.value) return false;
   if (accountMode.value === "new" && !accountName.value.trim()) return false;
@@ -806,26 +952,37 @@ async function acceptFile(file: File | undefined) {
   if (!file) return;
   errorMessage.value = "";
   if (file.type !== "application/pdf" && !file.name.toLocaleLowerCase().endsWith(".pdf")) {
-    errorMessage.value = "Choose a PDF file to import an Auto quote.";
+    errorMessage.value = "Choose an Auto or Home quote PDF.";
     return;
   }
 
   parsing.value = true;
   try {
-    const quote = await autoApi.parseQuote(file);
-    extracted.value = quote;
-    people.value = buildPeople(quote);
-    accountQuery.value = quote.insured_name ?? "";
-    accountName.value = quote.insured_name ?? "";
-    startDate.value = quote.effective_date || localDateString(new Date());
-    expiryDate.value = quote.expiry_date || defaultExpiryDate(startDate.value);
-    premium.value = quote.premium == null ? "" : String(quote.premium);
-    insurerName.value = quote.carrier ?? "";
+    if (coverageType.value === "auto") {
+      const quote = await policyRewriteApi.parseAutoQuotePdf(file);
+      extracted.value = quote;
+      people.value = buildPeople(quote);
+      accountQuery.value = quote.insured_name ?? "";
+      accountName.value = quote.insured_name ?? "";
+      startDate.value = quote.effective_date || localDateString(new Date());
+      expiryDate.value = quote.expiry_date || defaultExpiryDate(startDate.value);
+      premium.value = quote.premium == null ? "" : String(quote.premium);
+      insurerName.value = quote.carrier ?? "";
+    } else {
+      const quote = await homeReferenceApi.parseQuote(file);
+      homeExtracted.value = quote;
+      homePolicyType.value = quote.policy_type;
+      people.value = [makePerson("person_0", "", "", null, true)];
+      startDate.value = quote.term.effective_date || localDateString(new Date());
+      expiryDate.value = quote.term.expiry_date || defaultExpiryDate(startDate.value);
+      premium.value = quote.premium.annual == null ? "" : String(quote.premium.annual);
+      insurerName.value = quote.carrier ?? "";
+    }
     await searchAccounts();
   } catch (error) {
     errorMessage.value = errorText(
       error,
-      "The PDF could not be read. Confirm it is a supported Auto quote and try again.",
+      "The PDF could not be read. Confirm it is a supported Auto or Home quote and try again.",
     );
   } finally {
     parsing.value = false;
@@ -1053,18 +1210,43 @@ function validationMessages(value: unknown, path = ""): string[] {
 }
 
 async function saveIntake() {
-  if (!extracted.value || !canSave.value) return;
+  const agreement = selectedAgreement.value;
+  if (!hasPreview.value || !canSave.value || !agreement) return;
   errorMessage.value = "";
   saving.value = true;
   try {
-    const driverPersonKeys = extracted.value.drivers.map(
+    const driverPersonKeys = (extracted.value?.drivers ?? []).map(
       (_, index) => people.value.find((person) => person.driverIndexes.includes(index))?.key ?? "",
     );
     if (driverPersonKeys.some((key) => !key)) {
       throw new Error("Every imported driver must resolve to a Member before saving.");
     }
 
-    const result = await prospectsApi.importAutoQuote({
+    let contract: ProspectImportContract;
+    if (extracted.value) {
+      const imported = mapRewriteAutoPdf(extracted.value, []);
+      contract = {
+        vehicles: imported.vehicles,
+        drivers: imported.unmatchedDrivers.map((driver) => driver.details),
+      };
+    } else if (homeExtracted.value && homePolicyType.value) {
+      contract = {
+        schema_version: 2,
+        locations: [
+          {
+            location_id: crypto.randomUUID(),
+            policy_type: homePolicyType.value,
+            property: homeExtracted.value.property,
+            coverages: homeExtracted.value.coverages,
+            mortgages: [],
+          },
+        ],
+      };
+    } else {
+      throw new Error("Review the parsed quote before saving.");
+    }
+    const result = await rewriteProspectIntakeApi.importQuote({
+      coverage_type: coverageType.value,
       existing_customer_code:
         accountMode.value === "existing" ? (selectedAccount.value?.customer_code ?? null) : null,
       account_name: accountMode.value === "new" ? accountName.value.trim() : null,
@@ -1097,19 +1279,26 @@ async function saveIntake() {
       ),
       named_insured_key: people.value.find((person) => person.isNamedInsured)?.key ?? "",
       driver_member_keys: driverPersonKeys,
-      extracted: extracted.value,
-      start_date: startDate.value,
-      expiry_date: expiryDate.value,
-      premium: premium.value === "" ? null : Number(premium.value),
-      insurer_name: insurerName.value.trim() || null,
+      quote: {
+        insurance_company_id: agreement.insurance_company_id,
+        line_of_business_id: agreement.line_of_business_id,
+        commission_agreement_id: agreement.id,
+        start_date: startDate.value,
+        expiry_date: expiryDate.value,
+        premium: premium.value === "" ? null : Number(premium.value),
+        contract_data: contract,
+      },
     });
     toast.add({
       severity: "success",
-      summary: "Auto quote created",
-      detail: `${result.account_name} · ${result.policy.policy_number}`,
+      summary: `${coverageType.value === "auto" ? "Auto" : "Home"} rewrite quote created`,
+      detail: result.account_name,
       life: 5000,
     });
-    await router.push(`/accounts/${result.customer_code}`);
+    await router.push({
+      name: rewritePolicyRoute(result.quote, "quote-edit"),
+      params: { customerCode: result.customer_code, quoteId: result.quote.id },
+    });
   } catch (error) {
     if ((error as { response?: { status?: number } })?.response?.status === 409) {
       for (const person of people.value) {
@@ -1130,6 +1319,10 @@ async function saveIntake() {
 
 function resetIntake() {
   extracted.value = null;
+  homeExtracted.value = null;
+  homePolicyType.value = null;
+  options.value = null;
+  selectedAgreementId.value = null;
   people.value = [];
   selectedAccount.value = null;
   accountMode.value = "unselected";
@@ -1138,4 +1331,44 @@ function resetIntake() {
   accountSearchError.value = "";
   errorMessage.value = "";
 }
+
+async function loadOptions() {
+  const request = ++optionsRequest;
+  options.value = null;
+  optionsError.value = "";
+  if (!hasPreview.value || !startDate.value || accountMode.value === "unselected") {
+    optionsLoading.value = false;
+    return;
+  }
+  optionsLoading.value = true;
+  try {
+    const result = await rewriteProspectIntakeApi.getOptions(
+      coverageType.value,
+      startDate.value,
+      accountMode.value === "existing" ? selectedAccount.value?.customer_code : undefined,
+    );
+    if (request !== optionsRequest) return;
+    options.value = result;
+    if (!result.agreements.some((row) => row.id === selectedAgreementId.value && row.eligible)) {
+      const matches = result.agreements.filter(
+        (row) =>
+          row.eligible &&
+          row.insurance_company_name?.trim().toLowerCase() ===
+            insurerName.value.trim().toLowerCase(),
+      );
+      selectedAgreementId.value = matches.length === 1 ? matches[0].id : null;
+    }
+  } catch (error) {
+    if (request !== optionsRequest) return;
+    selectedAgreementId.value = null;
+    optionsError.value = errorText(error, "Could not load rewrite quote agreements.");
+  } finally {
+    if (request === optionsRequest) optionsLoading.value = false;
+  }
+}
+
+watch(
+  [hasPreview, startDate, accountMode, () => selectedAccount.value?.customer_code],
+  loadOptions,
+);
 </script>

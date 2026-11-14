@@ -2,10 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { flushPromises, mount } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Button from "primevue/button";
+import Select from "primevue/select";
 import ProspectAutoQuoteIntakePage from "./ProspectAutoQuoteIntakePage.vue";
 
 const mocks = vi.hoisted(() => ({
   parseQuote: vi.fn(),
+  parseHomeQuote: vi.fn(),
+  getOptions: vi.fn(),
   searchAccounts: vi.fn(),
   searchMembers: vi.fn(),
   getMember: vi.fn(),
@@ -15,13 +18,20 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
-vi.mock("@/services/autoPolicyApi", () => ({ autoApi: { parseQuote: mocks.parseQuote } }));
+vi.mock("@/services/policyRewriteApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/policyRewriteApi")>()),
+  policyRewriteApi: { parseAutoQuotePdf: mocks.parseQuote },
+}));
+vi.mock("@/modules/policy-rewrite/services/homeReferenceApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/policy-rewrite/services/homeReferenceApi")>()),
+  homeReferenceApi: { parseQuote: mocks.parseHomeQuote },
+}));
 vi.mock("@/services/accountsApi", () => ({ accountsApi: { search: mocks.searchAccounts } }));
 vi.mock("@/services/membersApi", () => ({
   membersApi: { search: mocks.searchMembers, get: mocks.getMember },
 }));
-vi.mock("@/services/prospectsApi", () => ({
-  prospectsApi: { importAutoQuote: mocks.importAutoQuote },
+vi.mock("@/services/rewriteProspectIntakeApi", () => ({
+  rewriteProspectIntakeApi: { importQuote: mocks.importAutoQuote, getOptions: mocks.getOptions },
 }));
 
 const quote = {
@@ -67,10 +77,27 @@ beforeEach(() => {
   mocks.parseQuote.mockResolvedValue(structuredClone(quote));
   mocks.searchAccounts.mockResolvedValue([]);
   mocks.searchMembers.mockResolvedValue([]);
+  mocks.getOptions.mockResolvedValue({
+    start_date: "2026-07-13",
+    lines_of_business: [{ id: 2, name: "Auto" }],
+    agreements: [
+      {
+        id: 3,
+        insurance_company_id: 1,
+        insurance_company_name: "Echelon",
+        line_of_business_id: 2,
+        line_of_business_name: "Auto",
+        label: "Standard",
+        commission_rate: 0.1,
+        eligible: true,
+        eligibility_error: null,
+      },
+    ],
+  });
   mocks.importAutoQuote.mockResolvedValue({
     customer_code: "100001",
     account_name: "Jordan Lee",
-    policy: { policy_number: "QUOTE-1" },
+    quote: { id: 9, coverage_type: "auto", contract_type: "auto" },
   });
 });
 afterEach(() => {
@@ -125,9 +152,97 @@ async function chooseExistingMember() {
 }
 
 describe("Auto quote PDF intake", () => {
+  it("imports a Home PDF through the rewrite parser and saves a Home quote with no Auto drivers", async () => {
+    mocks.parseHomeQuote.mockResolvedValue({
+      schema_version: 1,
+      line_of_business: "home",
+      policy_type: "homeowner",
+      property: {
+        risk_address: "10 Example Road",
+        risk_city: "Toronto",
+        risk_province: "ON",
+        risk_postal_code: "M1M 1M1",
+      },
+      term: { effective_date: "2026-07-13", expiry_date: "2027-07-13" },
+      carrier: "Echelon",
+      premium: { annual: 1200, tax: null, total: 1200 },
+      coverages: [
+        {
+          code: "dwelling",
+          label: "Dwelling",
+          status: "included",
+          limit_amount: 500000,
+          deductible: 1000,
+          premium: null,
+          source_pages: [1],
+        },
+      ],
+      warnings: [],
+    });
+    mocks.importAutoQuote.mockResolvedValue({
+      customer_code: "100001",
+      account_name: "Example Home",
+      quote: { id: 10, coverage_type: "home", contract_type: "home" },
+    });
+    wrapper = mount(ProspectAutoQuoteIntakePage, {
+      global: { plugins: [PrimeVue], stubs: { RouterLink: { template: "<a><slot /></a>" } } },
+    });
+    wrapper.findComponent(Select).vm.$emit("update:modelValue", "home");
+    await flushPromises();
+    const input = wrapper.find<HTMLInputElement>('input[type="file"]');
+    const file = new File(["home quote"], "home.pdf", { type: "application/pdf" });
+    Object.defineProperty(input.element, "files", { value: [file] });
+    await input.trigger("change");
+    await flushPromises();
+    expect(mocks.parseHomeQuote).toHaveBeenCalledExactlyOnceWith(file);
+    expect(mocks.parseQuote).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("10 Example Road");
+    await click("Create a new prospect");
+    await wrapper.find("#prospect-account-name").setValue("Example Home");
+    await click("Create new");
+    await wrapper.find("#person_0-first-name").setValue("Example");
+    await wrapper.find("#person_0-last-name").setValue("Home");
+    await click("Create prospect and quote");
+    expect(mocks.importAutoQuote).toHaveBeenCalledWith(
+      expect.objectContaining({
+        coverage_type: "home",
+        driver_member_keys: [],
+        quote: expect.objectContaining({
+          premium: 1200,
+          expiry_date: "2027-07-13",
+          contract_data: {
+            schema_version: 2,
+            locations: [
+              expect.objectContaining({
+                policy_type: "homeowner",
+                property: expect.objectContaining({ risk_address: "10 Example Road" }),
+                coverages: [expect.objectContaining({ code: "dwelling", limit_amount: 500000 })],
+              }),
+            ],
+          },
+        }),
+      }),
+    );
+    expect(mocks.push).toHaveBeenCalledWith({
+      name: "policy-rewrite-home-quote-edit",
+      params: { customerCode: "100001", quoteId: 10 },
+    });
+  });
+
+  it("blocks saving when rewrite quote options fail without using a legacy import", async () => {
+    mocks.getOptions.mockRejectedValue(new Error("Agreement service unavailable"));
+    await prepareNewProspect();
+    expect(wrapper.text()).toContain("Agreement service unavailable");
+    const save = wrapper
+      .findAllComponents(Button)
+      .find((button) => button.props("label") === "Create prospect and quote")!;
+    expect(save.element).toHaveProperty("disabled", true);
+    expect(mocks.importAutoQuote).not.toHaveBeenCalled();
+  });
+
   it("creates one Member for the matching named insured and driver with the parsed term", async () => {
     await prepareNewProspect();
-    expect(wrapper.find("#auto-quote-insurer").element).toHaveProperty("value", "Echelon");
+    expect(wrapper.text()).toContain("Echelon");
     expect(wrapper.find("#auto-quote-premium").element).toHaveProperty("value", "6611");
     expect(wrapper.find("#auto-quote-expiry-date").element).toHaveProperty("value", "2027-01-13");
     expect(wrapper.text()).toContain("Term premium");
@@ -148,14 +263,24 @@ describe("Auto quote PDF intake", () => {
         ],
         named_insured_key: "person_0",
         driver_member_keys: ["person_0"],
-        extracted: quote,
-        start_date: "2026-07-13",
-        expiry_date: "2027-01-13",
-        premium: 6611,
-        insurer_name: "Echelon",
+        coverage_type: "auto",
+        quote: expect.objectContaining({
+          start_date: "2026-07-13",
+          expiry_date: "2027-01-13",
+          premium: 6611,
+          insurance_company_id: 1,
+          line_of_business_id: 2,
+          commission_agreement_id: 3,
+          contract_data: expect.objectContaining({
+            drivers: [expect.objectContaining({ date_of_birth: "1990-04-03" })],
+          }),
+        }),
       }),
     );
-    expect(mocks.push).toHaveBeenCalledWith("/accounts/100001");
+    expect(mocks.push).toHaveBeenCalledWith({
+      name: "policy-rewrite-auto-quote-edit",
+      params: { customerCode: "100001", quoteId: 9 },
+    });
   });
 
   it("allows reviewing and editing imported contacts before creating a Member", async () => {
@@ -173,7 +298,7 @@ describe("Auto quote PDF intake", () => {
       emails: [{ type: "personal", email: "reviewed@example.test" }],
       addresses: [{ address1: "25 Reviewed Street", address2: "Unit 4" }],
     });
-    expect(mocks.importAutoQuote.mock.calls[0][0].extracted).toEqual(quote);
+    expect(mocks.importAutoQuote.mock.calls[0][0].coverage_type).toBe("auto");
   });
 
   it("does not copy applicant contacts to a separate driver", async () => {

@@ -15,9 +15,10 @@ navigation and UI libraries remain shared application infrastructure. Shared dat
 is not duplicated. Changes to these contracts still require compatibility review;
 separate lifecycle files do not eliminate shared-data or infrastructure risks.
 
-Prospect PDF intake and standard quote creation remain on the legacy path. Do not
-silently enroll accounts, reroute legacy controls, migrate existing policies, or
-dual-write between the two policy stores.
+The November 13 retirement approval moves frontend quote creation and prospect
+Auto/Home PDF intake to rewrite only. Per-account enrollment is retired for all
+future quotes. Do not dual-write policy records or interpret this as permission
+to migrate/delete more legacy data. The global new-quote pause remains.
 
 ## Ownership
 
@@ -285,6 +286,22 @@ At-risk premium includes confirmed rewrite policy changes effective by today,
 and estimated agent commission uses the quote's stored commission basis.
 
 ## Impact log
+
+### Auto Application Remarks
+
+Auto Application Remarks extend only the rewrite Auto contract, quote/change
+form and saved-snapshot viewer. Optional underwriting and operator information
+does not purchase/decline coverage, add policy drivers, impose issue requirements
+or write financial records. Vehicle discussions use stable vehicle keys.
+Administrators may correct remarks through the existing audited Edit assets
+workflow. Every renewal clears all remarks, including approval and
+acknowledgement answers, while retaining its unchanged predecessor source.
+The dedicated PDF download uses saved quote/current issued details or an exact
+recorded revision, paginates all information and leaves signature lines blank.
+It does not store a Document, capture signatures or change legacy Auto.
+Shared document context accepts recorded revisions only through an explicit
+report-only opt-in; general template generation remains issued-revision-only.
+No model, migration, shared member or organization changes are required.
 
 ### Independent Coverage Builder Rewrite
 
@@ -1566,3 +1583,40 @@ editor, review/issue validation and end-to-end lifecycle coverage.
 - **Tests:** backend analytics tests (adjustment merge, writer-scoped two-ledger
   reconcile, dashboard stats/trend/counts) and frontend dashboard, adjustment
   dialog and reconcile-toggle tests pass.
+
+### Frontend legacy policy retirement
+
+- **Change:** daily navigation and account Policies/Quotes expose rewrite only.
+  Old reporting URLs redirect to their rewrite counterparts, while legacy
+  workspace URLs go to the rewrite book without reusing legacy IDs. Legacy
+  account financial displays, prospect legacy quote intake, Statements and
+  legacy builder entry points are hidden.
+- **Shared impact:** accounts, members, contacts, documents/general templates,
+  the Component Library and Short Rate Calculator remain available. Existing
+  global new-quote pause and ordinary authorization remain in force; per-account
+  enrollment was subsequently retired.
+- **Boundary:** frontend-only hide; no backend guards, migration, data deletion
+  or archive implementation. Legacy sources remain for the later cleanup step.
+- **Evidence:** routing regressions cover retired bookmarked URLs and preserved
+  report filters; account tests verify legacy rows are not counted or rendered,
+  and quote tests retain rewrite creation choices without legacy controls.
+
+### Rewrite-only prospect Auto/Home PDF intake and default availability
+
+- **Change:** Prospects Import PDF retains account search/create, named-insured
+  and Auto driver Member resolution, reviewed contact editing and explicit
+  versioned contact-merge consent. It now supports both rewrite Auto and Home
+  parsers and saves a rewrite draft through an atomic intake endpoint.
+- **Shared impact:** the shared Member schemas/services, contact-append helper,
+  Account ownership resolution and audit infrastructure are reused. Quote
+  preparation is shared with ordinary rewrite create/update; the prospect flow
+  cannot create PolicyTerm, AutoPolicy or HomePolicy rows.
+- **Default:** per-account enrollment no longer gates rewrite availability or
+  quote creation. The account toggle is removed. Historical flags/endpoints
+  remain for later cleanup; the global setting can still pause new quotes.
+- **Home:** parsed property/coverage data stays in a Home location contract.
+  Applicant identity must currently be entered/selected because the Home parser
+  does not extract it. Success opens the matching rewrite quote editor.
+- **Evidence:** atomic Auto/Home creation, rollback on invalid agreements,
+  retained Member-version conflicts, no legacy policy writes, and frontend
+  parser/endpoint/navigation regressions cover the new workflow.

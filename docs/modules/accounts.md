@@ -50,6 +50,8 @@ Related models: `Policy`, `AccountMemberLink`, `Document`, `ClientActivity`, `Co
 | `POST` | `/accounts/<code>/quotes/import-pdf` | Extract quote data from uploaded PDF |
 | `POST` | `/accounts/<code>/quotes/import` | Create policy from extracted quote data |
 | `POST` | `/prospects/import-auto-quote` | Atomically create/link an Auto quote's prospect, Members, and policy records |
+| `GET` | `/policy-rewrite/prospects/quote-options` | Rewrite Auto/Home agreements using the selected account or creator's ownership |
+| `POST` | `/policy-rewrite/prospects/import-quote` | Atomically create/link a prospect and Members, and save a rewrite Auto/Home draft |
 
 **Schema:** `AccountSchema` in `app/api/schemas.py`
 
@@ -230,15 +232,31 @@ Members. This avoids the previous follow-up request sequence that could leave a
 partially-created Account (DR-19); it is conflict-safe, but does not yet support
 durable idempotency keys that replay the original success response.
 
-**Auto quote PDF intake:** The Prospects page's Import PDF action opens the
-Auto-only intake. It parses the PDF with `POST /auto-policy/parse-quote`, searches
-for an existing Account, and requires an explicit existing-or-new Member choice
-for the named insured and each driver. Saving calls
-`POST /prospects/import-auto-quote`; when no Account is selected it creates a
-personal prospect, then writes Member links, the unissued PolicyTerm, AutoPolicy
-state, named-insured association, and audit records in one database transaction.
-Validation or database failure rolls back the complete database operation.
-Home quote intake is not part of this flow.
+**Quote PDF intake (rewrite-only):** Prospects → Import PDF opens
+`/prospects/import-quote` with an Auto/Home selector. The old
+`/prospects/import-auto-quote` frontend URL redirects here.
+Parsing uses `POST /policy-rewrite/auto/parse-quote` or
+`POST /policy-rewrite/home/parse-quote`. Review the extracted details, search/select
+an Account or create a prospect, and explicitly resolve the named insured and
+each Auto driver to existing/new Members. Home's current parser does not extract
+the applicant's identity; enter or select that person explicitly.
+
+Choose an eligible insurer/LOB/commission agreement from
+`GET /policy-rewrite/prospects/quote-options`. Options use the selected Account's
+ownership, or the creator's default branch/writer for a new prospect. Missing or
+ambiguous agreements/ownership block saving with an explicit error.
+`POST /policy-rewrite/prospects/import-quote` saves the personal prospect (when
+needed), Member profiles/links, the named-insured snapshot, and the rewrite
+Auto/Home draft in one transaction. Auto driver Member IDs are resolved by the
+server from the reviewed person keys; Home keeps the imported property and
+coverage data in its location contract. Validation, stale profile versions or
+database failure rolls everything back. No Policy/PolicyTerm, AutoPolicy,
+HomePolicy or legacy financial records are created. Success opens the rewrite
+quote editor for further review.
+
+Per-account enrollment is retired: existing and newly created Accounts can use
+rewrite without an enrollment step. The global new-quote switch remains a pause
+control, not a legacy fallback.
 
 Unknown parser values are accepted as JSON nulls; they do not prevent creating
 a prospect or Member. A named insured matching an imported driver resolves to
@@ -248,7 +266,7 @@ the imported expiry (clamped to month end); otherwise the intake retains its
 one-year default. The displayed premium is the term total, not annualized.
 Nested validation failures display their field paths and retain the draft.
 
-The legacy preview includes `applicant_contact` with structured Member phones,
+The rewrite Auto preview includes `applicant_contact` with structured Member phones,
 emails and addresses (including a unit/suite line where present). Extraction
 reads the applicant header, not brokerage/insurer contact details. Contacts are
 prefilled only for the named insured, including when that person is also a

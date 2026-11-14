@@ -156,13 +156,10 @@ const navItems = [
   { label: "Members", to: "/members", icon: "pi-id-card" },
   { label: "Prospects", to: "/prospects", icon: "pi-user" },
   { label: "Activities", to: "/activities", icon: "pi-list-check" },
-  { label: "Book of Business", to: "/book-of-business", icon: "pi-briefcase" },
-  { label: "Rewrite Book", to: "/rewrite-book-of-business", icon: "pi-briefcase" },
-  { label: "Renewals", to: "/renewals", icon: "pi-refresh" },
-  { label: "Rewrite Renewals", to: "/rewrite-renewals", icon: "pi-calendar" },
+  { label: "Book of Business", to: "/rewrite-book-of-business", icon: "pi-briefcase" },
+  { label: "Renewals", to: "/rewrite-renewals", icon: "pi-calendar" },
   { label: "Social Content", to: "/social-content", icon: "pi-images" },
-  { label: "Earnings", to: "/earnings", icon: "pi-wallet" },
-  { label: "Rewrite Earnings", to: "/rewrite-earnings", icon: "pi-chart-line" },
+  { label: "Earnings", to: "/rewrite-earnings", icon: "pi-chart-line" },
   { label: "Budget & Tax", to: "/budget", icon: "pi-wallet" },
   { label: "Tax Estimator", to: "/tax-estimator", icon: "pi-calculator" },
   { label: "Additional Interests", to: "/contacts", icon: "pi-address-book" },
@@ -176,11 +173,6 @@ const navItems = [
 const adminItem = { label: "Admin", to: "/admin", icon: "pi-shield" };
 const adminSubItems: Array<{ label: string; to: string; icon: string }> = [
   { label: "System Settings", to: "/admin/system-settings", icon: "pi-sliders-h" },
-  {
-    label: "Commercial Coverage Gaps",
-    to: "/admin/commercial-coverage-gaps",
-    icon: "pi-exclamation-circle",
-  },
 ];
 
 async function handleLogout() {

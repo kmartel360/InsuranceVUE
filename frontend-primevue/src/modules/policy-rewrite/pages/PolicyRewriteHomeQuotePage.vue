@@ -59,7 +59,7 @@ async function load() {
     }
     if (!loadedQuote && !loadedAccount.policy_rewrite_available) {
       throw new Error(
-        "Starting a Home quote requires account enrollment and the global policy-rewrite switch.",
+        "New Home quotes are globally paused. Existing rewrite quotes remain available.",
       );
     }
     account.value = loadedAccount;

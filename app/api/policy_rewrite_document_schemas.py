@@ -167,6 +167,22 @@ class RewriteDocumentGenerateSchema(Schema):
     overflow_confirmation = fields.String(validate=validate.Regexp(r"^[a-f0-9]{64}$"))
 
 
+class RewriteAutoRemarksPrintSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    saved_quote = fields.Boolean(load_default=False)
+    revision_id = fields.Integer(validate=validate.Range(min=1))
+    version = fields.Integer(validate=validate.Range(min=1))
+
+    @validates_schema
+    def validate_source(self, data, **kwargs):
+        if int(data["saved_quote"]) + int("revision_id" in data) != 1:
+            raise ValidationError("Select exactly one saved source or recorded revision.")
+        if data["saved_quote"] and "version" not in data:
+            raise ValidationError({"version": ["Reload the saved quote or policy before printing."]})
+
+
 class RewriteLiabilitySlipsGenerateSchema(Schema):
     class Meta:
         unknown = RAISE

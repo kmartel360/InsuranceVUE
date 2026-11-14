@@ -19,13 +19,13 @@ def _set_global_rewrite_switch(db, enabled):
 def test_account_detail_reports_rewrite_enrollment_and_global_availability(
     app, db, admin_headers
 ):
-    account = make_account(db, policy_rewrite_enabled=True)
+    account = make_account(db, policy_rewrite_enabled=False)
     client = app.test_client()
 
     response = client.get(f"/api/accounts/{account.customer_code}", headers=admin_headers)
 
     assert response.status_code == 200
-    assert response.json["policy_rewrite_enabled"] is True
+    assert response.json["policy_rewrite_enabled"] is False
     assert response.json["policy_rewrite_available"] is False
 
     _set_global_rewrite_switch(db, True)

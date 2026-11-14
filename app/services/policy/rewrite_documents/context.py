@@ -293,7 +293,7 @@ def _named_insureds_display(insureds):
 
 
 def build_document_context(quote, revision=None, *, cancellation=None, saved_quote=False,
-                           selection_type="policy", selection_key=None):
+                           selection_type="policy", selection_key=None, allow_recorded_revision=False):
     """Render a saved quote, or preserve an immutable issue/change/cancellation source."""
     from app.services.policy import rewrite_lines
 
@@ -311,7 +311,10 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
     elif revision is not None:
         if revision.quote_id != quote.id:
             raise PolicyRewriteQuoteError("The revision does not belong to this policy.", 404)
-        if revision.revision_type not in {"issue", "change_issue"}:
+        allowed = {"issue", "change_issue"}
+        if allow_recorded_revision:
+            allowed.update(("review", "change_review", "asset_baseline", "asset_edit"))
+        if revision.revision_type not in allowed:
             raise PolicyRewriteQuoteError("Documents can only be built from an issued revision.", 409)
         snapshot = revision.contract_snapshot
     else:

@@ -67,7 +67,7 @@ describe("Routed rewrite Auto workspace", () => {
   it("blocks new quotes when the account is not available for the pilot", async () => {
     mocks.getAccount.mockResolvedValue({ name: "Jane Doe", policy_rewrite_available: false });
     await open();
-    expect(wrapper.text()).toContain("requires account enrollment");
+    expect(wrapper.text()).toContain("globally paused");
     expect(wrapper.findComponent(PolicyRewriteAutoQuoteForm).exists()).toBe(false);
   });
 

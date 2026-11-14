@@ -104,43 +104,6 @@
           </div>
         </Message>
 
-        <Message
-          v-if="client && isAdmin"
-          severity="info"
-          :closable="false"
-          class="policy-rewrite-enrollment"
-        >
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p class="text-sm font-semibold text-surface-900 m-0">
-                Policy rewrite pilot enrollment
-              </p>
-              <p class="text-sm text-surface-500 m-0 mt-1">
-                Enrollment is available only while the global pilot switch is on.
-              </p>
-              <p
-                v-if="!client.policy_rewrite_global_enabled"
-                class="text-xs text-amber-700 m-0 mt-1"
-              >
-                The global pilot switch is off. Existing rewrite policies remain serviceable in
-                their own workflow.
-              </p>
-            </div>
-            <div class="flex items-center gap-3">
-              <span class="text-sm font-semibold text-surface-700">Enable for this account</span>
-              <ToggleSwitch
-                :model-value="client.policy_rewrite_enabled ?? false"
-                :disabled="
-                  policyRewriteSaving ||
-                  (!client.policy_rewrite_global_enabled && !client.policy_rewrite_enabled)
-                "
-                input-id="policy-rewrite-enrollment"
-                @update:model-value="setPolicyRewriteEnrollment"
-              />
-            </div>
-          </div>
-        </Message>
-
         <!-- Info grid -->
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <!-- Members / Contacts card -->
@@ -185,43 +148,6 @@
               </template>
             </Card>
 
-            <Card class="detail-card">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                  >Financial</span
-                >
-              </template>
-              <template #content>
-                <div class="space-y-3">
-                  <div>
-                    <p
-                      class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0"
-                    >
-                      Total Premium
-                    </p>
-                    <p
-                      class="mt-1 text-2xl font-bold leading-none tabular-nums text-surface-900 m-0"
-                    >
-                      {{ client.total_premium_formatted ?? formatCurrency(client.total_premium) }}
-                    </p>
-                  </div>
-                  <div>
-                    <p
-                      class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0"
-                    >
-                      Total Commission
-                    </p>
-                    <p class="mt-1 text-2xl font-bold leading-none tabular-nums text-primary m-0">
-                      {{
-                        client.total_commission_formatted ?? formatCurrency(client.total_commission)
-                      }}
-                    </p>
-                  </div>
-                  <p class="text-sm leading-6 text-surface-500 m-0">Active policies only</p>
-                </div>
-              </template>
-            </Card>
-
             <Card v-if="clientNotes" class="detail-card">
               <template #title>
                 <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
@@ -248,20 +174,19 @@
                   <i class="pi pi-file-edit mr-1.5" />Policies
                   <span
                     class="ml-1.5 rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-500"
-                    >{{ issuedPolicies.length + issuedRewritePolicies.length }}</span
+                    >{{ issuedRewritePolicies.length }}</span
                   >
                 </Tab>
                 <Tab value="quotes">
                   <i class="pi pi-clock mr-1.5" />Quotes
                   <span
-                    v-if="quotePolicies.length + unissuedRewriteQuotes.length"
+                    v-if="unissuedRewriteQuotes.length"
                     class="ml-1.5 rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-500"
-                    >{{ quotePolicies.length + unissuedRewriteQuotes.length }}</span
+                    >{{ unissuedRewriteQuotes.length }}</span
                   >
                 </Tab>
                 <Tab value="activities"><i class="pi pi-list-check mr-1.5" />Activities</Tab>
                 <Tab value="documents"><i class="pi pi-folder mr-1.5" />Documents</Tab>
-                <Tab value="financials"><i class="pi pi-chart-bar mr-1.5" />Financials</Tab>
               </TabList>
 
               <TabPanels>
@@ -273,19 +198,11 @@
                     :error="rewriteLoadError"
                     @reload="load"
                   />
-                  <ClientPoliciesTab
-                    ref="policiesTabRef"
-                    :policies="issuedPolicies"
-                    :customer-code="customerCode"
-                    :account-members="accountMembers"
-                    :client="client"
-                    :has-rewrite-policies="issuedRewritePolicies.length > 0"
-                    @reload="load"
-                  />
                 </TabPanel>
                 <TabPanel value="quotes">
                   <ClientQuotesTab
-                    :quotes="quotePolicies"
+                    :quotes="[]"
+                    hide-legacy
                     :customer-code="customerCode"
                     :client="client"
                     :account-members="accountMembers"
@@ -311,9 +228,6 @@
                     @send-email="onDocumentSendEmail"
                   />
                 </TabPanel>
-                <TabPanel value="financials">
-                  <ClientFinancialsTab :key="customerCode" :customer-code="customerCode" />
-                </TabPanel>
               </TabPanels>
             </Tabs>
           </template>
@@ -329,6 +243,8 @@
           "
           @saved="onClientSaved"
         />
+
+        <ShortRateCalculatorDialog v-model="showShortRateCalculator" />
 
         <MemberEditDrawer
           v-model="showMemberDrawer"
@@ -498,13 +414,12 @@ import MemberLinkEditDialog from "@/components/accounts/MemberLinkEditDialog.vue
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import SendEmailDialog from "@/components/client/SendEmailDialog.vue";
 import ClientMembersCard from "@/components/accounts/ClientMembersCard.vue";
-import ClientPoliciesTab from "@/components/accounts/ClientPoliciesTab.vue";
+import ShortRateCalculatorDialog from "@/components/insurance/ShortRateCalculatorDialog.vue";
 import ClientQuotesTab from "@/components/accounts/ClientQuotesTab.vue";
 import RewriteAccountPolicies from "@/modules/policy-rewrite/components/RewriteAccountPolicies.vue";
 import { policyRewriteApi, type PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 import ClientActivitiesTab from "@/components/accounts/ClientActivitiesTab.vue";
 import ClientDocumentsTab from "@/components/accounts/ClientDocumentsTab.vue";
-import ClientFinancialsTab from "@/components/accounts/ClientFinancialsTab.vue";
 import MergeClientDialog from "@/components/accounts/MergeClientDialog.vue";
 import TestAccountResetDialog from "@/components/accounts/TestAccountResetDialog.vue";
 import {
@@ -517,11 +432,8 @@ import TabList from "primevue/tablist";
 import Tab from "primevue/tab";
 import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
-import { formatCurrency } from "@/utils/formatters";
 import { saveRecentClient, removeRecentClient } from "@/utils/recentClients";
 import { usePageTab } from "@/composables/usePageTab";
-import ToggleSwitch from "primevue/toggleswitch";
-import { accountsApi } from "@/services/accountsApi";
 import { useAuthStore } from "@/stores/auth";
 
 // Internal labelled field component
@@ -568,6 +480,7 @@ const client = ref<Client | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const activeTab = ref("policies");
+const showShortRateCalculator = ref(false);
 const rewriteRecords = ref<PolicyRewriteLineQuote[]>([]);
 const rewriteLoading = ref(false);
 const rewriteLoadError = ref("");
@@ -575,11 +488,10 @@ const issuedRewritePolicies = computed(() =>
   rewriteRecords.value.filter((row) => row.status === "issued"),
 );
 const unissuedRewriteQuotes = computed(() =>
-  rewriteRecords.value.filter((row) => row.status === "quote"),
+  rewriteRecords.value.filter((row) => row.status === "quote" || row.status === "withdrawn"),
 );
 let rewriteRequest = 0;
 let accountRequest = 0;
-const policyRewriteSaving = ref(false);
 const isAdmin = computed(
   () =>
     authStore.isAdmin ||
@@ -593,7 +505,6 @@ const dialogWidth = "min(420px, calc(100vw - 2rem))";
 // Template refs
 const actionsMenu = ref();
 const membersCardRef = ref<InstanceType<typeof ClientMembersCard>>();
-const policiesTabRef = ref<InstanceType<typeof ClientPoliciesTab>>();
 const documentsTabRef = ref<InstanceType<typeof ClientDocumentsTab>>();
 
 // Derived from members card
@@ -603,25 +514,6 @@ const entityMember = computed(
 );
 
 // Derived from client
-const issuedPolicies = computed(() => {
-  const policies = client.value?.policies ?? [];
-  return [...policies]
-    .filter((p) => p.issued_at !== null)
-    .sort((a, b) => {
-      const aActive = a.policy_status === "active" ? 0 : 1;
-      const bActive = b.policy_status === "active" ? 0 : 1;
-      if (aActive !== bActive) return aActive - bActive;
-      return (b.start_date ?? "").localeCompare(a.start_date ?? "");
-    });
-});
-
-const quotePolicies = computed(() => {
-  const policies = client.value?.policies ?? [];
-  return [...policies]
-    .filter((p) => p.issued_at === null)
-    .sort((a, b) => (b.start_date ?? "").localeCompare(a.start_date ?? ""));
-});
-
 const emails = computed(() => {
   if (client.value?.customer_type === "commercial" && entityMember.value?.emails?.length) {
     return entityMember.value.emails;
@@ -684,7 +576,10 @@ const showDeactivateDialog = ref(false);
 const deactivateLoading = ref(false);
 
 const activePolicyCount = computed(
-  () => issuedPolicies.value.filter((p) => p.policy_status === "active").length,
+  () =>
+    (client.value?.policies ?? []).filter(
+      (p) => p.issued_at !== null && p.policy_status === "active",
+    ).length,
 );
 const supportingDataWarning = computed(() => {
   return relationshipTypesError.value;
@@ -737,14 +632,15 @@ const actionItems = computed(() => {
           label: "New Policy",
           icon: "pi pi-file-plus",
           command: () => {
-            activeTab.value = "policies";
-            policiesTabRef.value?.openNewPolicy();
+            activeTab.value = "quotes";
           },
         },
         {
           label: "Calculate Short Rate",
           icon: "pi pi-calculator",
-          command: () => policiesTabRef.value?.openShortRate(),
+          command: () => {
+            showShortRateCalculator.value = true;
+          },
         },
       ],
     },
@@ -1091,47 +987,6 @@ async function loadRewriteRecords() {
   }
 }
 
-async function setPolicyRewriteEnrollment(enabled: boolean) {
-  const account = client.value;
-  if (!account || policyRewriteSaving.value) return;
-
-  policyRewriteSaving.value = true;
-  try {
-    const status = await accountsApi.setPolicyRewriteEnrollment(
-      account.customer_code,
-      enabled,
-      account.version,
-    );
-    account.policy_rewrite_enabled = status.policy_rewrite_enabled;
-    account.policy_rewrite_available = status.policy_rewrite_available;
-    account.version = status.version;
-    toast.add({
-      severity: "success",
-      summary: "Pilot enrollment updated",
-      detail: enabled
-        ? "This account is enrolled for the policy rewrite pilot."
-        : "This account will not start new policies in the rewrite pilot.",
-      life: 3500,
-    });
-  } catch (error: unknown) {
-    const response = (error as { response?: { status?: number; data?: { message?: string } } })
-      ?.response;
-    toast.add({
-      severity: "error",
-      summary: "Could not update pilot enrollment",
-      detail:
-        response?.data?.message ??
-        (response?.status === 409
-          ? "The account changed elsewhere. Review the latest account state and try again."
-          : "No changes were saved."),
-      life: 5000,
-    });
-    if (response?.status === 409) await load();
-  } finally {
-    policyRewriteSaving.value = false;
-  }
-}
-
 async function loadSupportingData() {
   relationshipTypesError.value = null;
   try {
@@ -1155,7 +1010,8 @@ watch(
 
 onMounted(() => {
   const tabParam = route.query.tab;
-  if (typeof tabParam === "string" && tabParam) activeTab.value = tabParam;
+  if (typeof tabParam === "string" && tabParam)
+    activeTab.value = tabParam === "financials" ? "policies" : tabParam;
   void load();
   void loadSupportingData();
 });
@@ -1168,14 +1024,15 @@ onActivated(() => {
   }
   if (route.name === "account-detail") {
     const tab = route.query.tab;
-    if (typeof tab === "string" && tab) activeTab.value = tab;
+    if (typeof tab === "string" && tab) activeTab.value = tab === "financials" ? "policies" : tab;
     void load();
   }
 });
 watch(
   () => route.query.tab,
   (tab) => {
-    if (route.name === "account-detail" && typeof tab === "string" && tab) activeTab.value = tab;
+    if (route.name === "account-detail" && typeof tab === "string" && tab)
+      activeTab.value = tab === "financials" ? "policies" : tab;
   },
 );
 </script>

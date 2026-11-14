@@ -2,6 +2,7 @@
 
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from copy import deepcopy
+from datetime import date
 
 import models
 from app.extensions import db
@@ -10,6 +11,63 @@ from app.utils.optimistic_locking import increment_version
 
 
 CENT = Decimal("0.01")
+
+
+def json_safe(value):
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {key: json_safe(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [json_safe(item) for item in value]
+    return value
+
+
+def prepare_quote_data(account, data, user_id, *, renewal=None):
+    from app.services.policy import rewrite_lines
+
+    line = models.LineOfBusiness.query.filter_by(
+        id=data["line_of_business_id"], is_active=True,
+    ).one_or_none()
+    company = db.session.get(models.InsuranceCompany, data["insurance_company_id"])
+    if not company:
+        raise PolicyRewriteQuoteError("Select an active insurance company.")
+    basis, company_agreement, brokerage_agreement, user_agreement = resolve_commission_basis(
+        account, data["insurance_company_id"], data["line_of_business_id"],
+        data["commission_agreement_id"], data["start_date"],
+        **({"transaction_type": "RWL", "insurer_date": data["start_date"]} if renewal else {}),
+    )
+    named_insureds = snapshot_named_insureds(account, data["named_insured_ids"])
+    contract = rewrite_lines.prepare_contract(
+        account, line, named_insureds, data["contract_data"],
+        adapter_key=data.get("contract_type"),
+    )
+    rewrite_lines.validate_term(line, contract, data["start_date"], data["expiry_date"])
+    result = {
+        "insurance_company_id": company.id,
+        "line_of_business_id": data["line_of_business_id"],
+        "commission_agreement_id": company_agreement.id,
+        "brokerage_branch_agreement_id": brokerage_agreement.id,
+        "user_commission_agreement_id": user_agreement.id,
+        "brokerage_id": account.brokerage_id,
+        "branch_id": account.branch_id,
+        "writing_user_id": account.writing_user_id,
+        "start_date": data["start_date"],
+        "expiry_date": data["expiry_date"],
+        "policy_number": data["policy_number"],
+        "premium": data["premium"],
+        "statement_month": data["statement_month"],
+        "named_insureds": named_insureds,
+        "contract_data": json_safe(contract),
+        "commission_basis": basis,
+        "notes": data["notes"],
+        "created_by_user_id": user_id,
+    }
+    if "policy_information" in data:
+        result["policy_information"] = data["policy_information"]
+    return result
 
 
 class PolicyRewriteQuoteError(Exception):
@@ -316,13 +374,9 @@ def validate_auto_contract(account, named_insureds, auto_contract, *, for_review
 
 
 def require_new_quote_rollout(account):
-    if not account.policy_rewrite_enabled:
-        raise PolicyRewriteQuoteError(
-            "This account is not enrolled in the policy-rewrite pilot.", 403
-        )
     if not is_policy_rewrite_globally_enabled(lock=True):
         raise PolicyRewriteQuoteError(
-            "The policy-rewrite pilot is globally disabled for new quotes.", 409
+            "New policy-rewrite quotes are globally paused.", 409
         )
 
 

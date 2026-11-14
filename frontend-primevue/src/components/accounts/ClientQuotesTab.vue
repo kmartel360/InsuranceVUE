@@ -26,6 +26,7 @@ const props = defineProps<{
   rewriteQuotes?: PolicyRewriteLineQuote[];
   rewriteLoading?: boolean;
   rewriteLoadError?: string;
+  hideLegacy?: boolean;
 }>();
 const emit = defineEmits<{ reload: [switchTo?: string] }>();
 const toast = useToast();
@@ -47,14 +48,17 @@ const withdrawRewriteConflict = ref(false);
 const showGenerateDialog = ref(false);
 const generateDocPolicyId = ref<number | null>(null);
 const unissuedRewriteQuotes = computed(() =>
-  (props.rewriteQuotes ?? []).filter((quote) => quote.status === "quote" || quote.status === "withdrawn"),
+  (props.rewriteQuotes ?? []).filter(
+    (quote) => quote.status === "quote" || quote.status === "withdrawn",
+  ),
 );
 const rewriteActionId = ref<number | null>(null);
 const showRewriteIssueDialog = ref(false);
 const issuingRewriteQuote = ref<PolicyRewriteLineQuote | null>(null);
 const showRewriteQuotes = computed(() =>
   Boolean(
-    props.client?.policy_rewrite_enabled ||
+    props.hideLegacy ||
+    props.client?.policy_rewrite_available ||
     unissuedRewriteQuotes.value.length ||
     props.rewriteLoadError,
   ),
@@ -116,7 +120,6 @@ function openRewriteDetail(quote: PolicyRewriteLineQuote) {
   });
 }
 
-
 function issueRewriteQuote(quote: PolicyRewriteLineQuote) {
   issuingRewriteQuote.value = quote;
   showRewriteIssueDialog.value = true;
@@ -131,9 +134,16 @@ function openWithdrawRewriteQuote(quote: PolicyRewriteLineQuote) {
 
 async function withdrawRewriteQuote() {
   const quote = withdrawingRewriteQuote.value;
-  if (!quote || quote.status !== "quote" || withdrawRewriteLoading.value || withdrawRewriteConflict.value) return;
+  if (
+    !quote ||
+    quote.status !== "quote" ||
+    withdrawRewriteLoading.value ||
+    withdrawRewriteConflict.value
+  )
+    return;
   if (!Number.isInteger(quote.version) || quote.version < 1) {
-    withdrawRewriteError.value = "The loaded quote has no valid version. Reload quotes before withdrawing.";
+    withdrawRewriteError.value =
+      "The loaded quote has no valid version. Reload quotes before withdrawing.";
     return;
   }
   withdrawRewriteLoading.value = true;
@@ -141,12 +151,19 @@ async function withdrawRewriteQuote() {
   try {
     await policyRewriteApi.withdrawQuote(props.customerCode, quote.id, quote.version);
     withdrawingRewriteQuote.value = null;
-    toast.add({ severity: "success", summary: "Draft withdrawn", detail: "The quote was archived. Its saved revisions remain available.", life: 3500 });
+    toast.add({
+      severity: "success",
+      summary: "Draft withdrawn",
+      detail: "The quote was archived. Its saved revisions remain available.",
+      life: 3500,
+    });
     emit("reload");
   } catch (cause: unknown) {
     const response = cause as { response?: { status?: number; data?: { message?: string } } };
     withdrawRewriteConflict.value = response.response?.status === 409;
-    withdrawRewriteError.value = response.response?.data?.message ?? (cause instanceof Error ? cause.message : "Could not withdraw this draft.");
+    withdrawRewriteError.value =
+      response.response?.data?.message ??
+      (cause instanceof Error ? cause.message : "Could not withdraw this draft.");
   } finally {
     withdrawRewriteLoading.value = false;
   }
@@ -367,10 +384,16 @@ async function onDeleteQuote() {
 <template>
   <div>
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
-      <div class="text-sm text-surface-500">Imported quotes appear here as pending policies.</div>
+      <div class="text-sm text-surface-500">
+        {{
+          hideLegacy
+            ? "Choose a quote type to start a new policy."
+            : "Imported quotes appear here as pending policies."
+        }}
+      </div>
       <div class="flex flex-wrap items-center gap-2">
         <Button
-          v-if="client"
+          v-if="client && !hideLegacy"
           label="New Quote"
           icon="pi pi-plus"
           size="small"
@@ -403,23 +426,37 @@ async function onDeleteQuote() {
       </div>
     </div>
 
+    <Message
+      v-if="hideLegacy && client && !client.policy_rewrite_available"
+      severity="warn"
+      :closable="false"
+      class="mb-3"
+    >
+      New quotes are globally paused. Existing policies and quotes remain accessible.
+    </Message>
+
     <section v-if="showRewriteQuotes" class="mb-6">
       <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-3">
         <div>
-          <h3 class="text-base font-semibold text-surface-900 m-0">Policy-rewrite quotes</h3>
+          <h3 class="text-base font-semibold text-surface-900 m-0">
+            {{ hideLegacy ? "Quotes" : "Policy-rewrite quotes" }}
+          </h3>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
-            These quotes use the new contract workflow and are not written to legacy policy records.
+            {{
+              hideLegacy
+                ? "Draft and withdrawn quotes. Issued policies appear in the Policies tab."
+                : "These quotes use the new contract workflow and are not written to legacy policy records."
+            }}
           </p>
         </div>
       </div>
       <Message
-        v-if="client?.policy_rewrite_enabled && !client.policy_rewrite_global_enabled"
+        v-if="!hideLegacy && client && !client.policy_rewrite_global_enabled"
         severity="warn"
         :closable="false"
         class="mb-3"
       >
-        The global pilot switch is off. Existing rewrite quotes remain available, but new ones
-        cannot be created.
+        New quotes are globally paused. Existing rewrite quotes remain available.
       </Message>
       <Message v-if="rewriteLoadError" severity="error" :closable="false" class="mb-3">
         {{ rewriteLoadError }}
@@ -556,7 +593,7 @@ async function onDeleteQuote() {
       </DataTable>
     </section>
 
-    <DataTable :value="quotes" data-key="id" size="small" striped-rows>
+    <DataTable v-if="!hideLegacy" :value="quotes" data-key="id" size="small" striped-rows>
       <template #empty>
         <div class="text-center py-8 text-surface-400 text-sm">
           No quotes found. Use Actions → New Policy to create one.
@@ -640,7 +677,7 @@ async function onDeleteQuote() {
     </DataTable>
 
     <NewPolicyDialog
-      v-if="client"
+      v-if="client && !hideLegacy"
       v-model="showNewQuoteDialog"
       :client="client"
       @select-lob="openNewPolicyQuote"
@@ -668,13 +705,49 @@ async function onDeleteQuote() {
       @issued="onRewriteIssued"
       @reload="reloadRewriteIssue"
     />
-    <Dialog :visible="!!withdrawingRewriteQuote" header="Withdraw rewrite draft?" modal :style="{ width: 'min(94vw, 440px)' }" :closable="!withdrawRewriteLoading" @update:visible="!withdrawRewriteLoading && (withdrawingRewriteQuote = null)">
-      <p class="m-0 text-sm text-surface-700">Withdraw <strong>{{ withdrawingRewriteQuote?.policy_number || `Rewrite quote ${withdrawingRewriteQuote?.id}` }}</strong>? The draft and saved revisions remain in Quotes as withdrawn. No coverage or financial transaction changes.</p>
-      <Message v-if="withdrawRewriteError" severity="error" :closable="false" class="mt-3">{{ withdrawRewriteError }}</Message>
-      <Button v-if="withdrawRewriteConflict" label="Reload quotes" icon="pi pi-refresh" severity="secondary" class="mt-3" @click="emit('reload')" />
-      <template #footer><Button label="Keep Draft" severity="secondary" :disabled="withdrawRewriteLoading" @click="withdrawingRewriteQuote = null" /><Button label="Withdraw Draft" icon="pi pi-times-circle" severity="danger" :loading="withdrawRewriteLoading" :disabled="withdrawRewriteConflict" @click="withdrawRewriteQuote" /></template>
+    <Dialog
+      :visible="!!withdrawingRewriteQuote"
+      header="Withdraw rewrite draft?"
+      modal
+      :style="{ width: 'min(94vw, 440px)' }"
+      :closable="!withdrawRewriteLoading"
+      @update:visible="!withdrawRewriteLoading && (withdrawingRewriteQuote = null)"
+    >
+      <p class="m-0 text-sm text-surface-700">
+        Withdraw
+        <strong>{{
+          withdrawingRewriteQuote?.policy_number || `Rewrite quote ${withdrawingRewriteQuote?.id}`
+        }}</strong
+        >? The draft and saved revisions remain in Quotes as withdrawn. No coverage or financial
+        transaction changes.
+      </p>
+      <Message v-if="withdrawRewriteError" severity="error" :closable="false" class="mt-3">{{
+        withdrawRewriteError
+      }}</Message>
+      <Button
+        v-if="withdrawRewriteConflict"
+        label="Reload quotes"
+        icon="pi pi-refresh"
+        severity="secondary"
+        class="mt-3"
+        @click="emit('reload')"
+      />
+      <template #footer
+        ><Button
+          label="Keep Draft"
+          severity="secondary"
+          :disabled="withdrawRewriteLoading"
+          @click="withdrawingRewriteQuote = null" /><Button
+          label="Withdraw Draft"
+          icon="pi pi-times-circle"
+          severity="danger"
+          :loading="withdrawRewriteLoading"
+          :disabled="withdrawRewriteConflict"
+          @click="withdrawRewriteQuote"
+      /></template>
     </Dialog>
     <GenerateDocumentDialog
+      v-if="!hideLegacy"
       v-model="showGenerateDialog"
       :client-code="customerCode"
       :policies="quotes"

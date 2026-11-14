@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, toRaw, watch } from "vue";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
@@ -13,6 +13,7 @@ import TabPanels from "primevue/tabpanels";
 import Tabs from "primevue/tabs";
 import Textarea from "primevue/textarea";
 import VehicleCard from "@/modules/policy-rewrite/components/RewriteAutoVehicleCard.vue";
+import ApplicationRemarks from "@/modules/policy-rewrite/components/RewriteAutoApplicationRemarks.vue";
 import DriverCard from "@/modules/policy-rewrite/components/RewriteAutoDriverCard.vue";
 import VehicleCoverageGrid from "@/modules/policy-rewrite/components/RewriteAutoVehicleCoverageGrid.vue";
 import AutoQuoteImportPreview from "@/modules/policy-rewrite/components/RewriteAutoQuoteImportPreview.vue";
@@ -45,6 +46,7 @@ import {
   type RewriteAutoCoverage,
   type RewriteAutoDriver,
   type RewriteAutoVehicle,
+  type RewriteAutoApplicationRemarks,
   mapRewriteAutoPdf,
   type RewriteAutoPdfImport,
   rewriteCoveragesForEditor,
@@ -147,6 +149,7 @@ type QuoteVehicleForm = Omit<
   coverages: QuoteCoverageForm[];
 };
 interface AutoQuoteForm {
+  applicationRemarks: RewriteAutoApplicationRemarks;
   startDate: Date;
   expiryDate: Date;
   namedInsuredIds: number[];
@@ -243,6 +246,7 @@ function buildInitialForm(): AutoQuoteForm {
   );
   const firstMember = localMembers.value.find((member) => member.member_type !== "entity");
   return {
+    applicationRemarks: {},
     startDate: start,
     expiryDate: expiry,
     namedInsuredIds: firstInsured ? [firstInsured.id] : [],
@@ -266,6 +270,25 @@ function buildInitialForm(): AutoQuoteForm {
 }
 
 const form = reactive<AutoQuoteForm>(buildInitialForm());
+const savedPrintFingerprint = ref("");
+function printFingerprint() {
+  return JSON.stringify({
+    form,
+    information: information.value,
+    companyId: companyId.value,
+    agreementId: agreementId.value,
+  });
+}
+const remarksChanged = computed(() => printFingerprint() !== savedPrintFingerprint.value);
+function pruneVehicleRemarks() {
+  const records = form.applicationRemarks.vehicle_records ?? [];
+  const retained = records.filter((row) =>
+    form.vehicles.some((vehicle) => vehicle.vehicle_key === row.vehicle_key),
+  );
+  if (retained.length !== records.length)
+    form.applicationRemarks = { ...form.applicationRemarks, vehicle_records: retained };
+  return records.length - retained.length;
+}
 const policyInformationDraft = computed<RewritePolicyInformationDraft>({
   get: () => ({
     ...information.value,
@@ -460,6 +483,10 @@ async function applyPdfImport(mode: AutoQuoteImportMode = "replace") {
       ...imported.warnings,
       "Missing PDF fields remain unrecorded. Review limits and checkboxes.",
     ];
+    if (pruneVehicleRemarks())
+      importWarnings.value.push(
+        "Vehicle-specific application remarks for replaced vehicles were cleared; policy-wide remarks were retained.",
+      );
     importPreview.value = null;
     perVehicleImport.value = null;
     activeTab.value = "coverages";
@@ -637,6 +664,9 @@ function resetForm() {
   information.value = { ...defaultRewritePolicyInformation(), ...props.quote?.policy_information };
   companyId.value = props.quote?.insurance_company_id ?? null;
   if (props.quote) {
+    form.applicationRemarks = structuredClone(
+      toRaw(props.quote.contract_data.application_remarks ?? {}),
+    );
     form.startDate = isoToDate(props.quote.start_date);
     form.expiryDate = isoToDate(props.quote.expiry_date);
     form.namedInsuredIds = props.quote.named_insureds.map((member) => member.member_id);
@@ -657,6 +687,7 @@ function resetForm() {
   for (const driver of form.drivers) {
     identityBaselines.set(driver.member_id, driverIdentity(driver));
   }
+  savedPrintFingerprint.value = printFingerprint();
 }
 
 let optionsRequest = 0;
@@ -913,6 +944,7 @@ function addVehicle() {
 
 function removeVehicle(index: number) {
   const [removed] = form.vehicles.splice(index, 1);
+  pruneVehicleRemarks();
   if (removed) {
     for (const driver of form.drivers) {
       if (driver.vehicle_assignments) {
@@ -1183,6 +1215,9 @@ function quotePayload(): PolicyRewriteQuoteInput {
     expiry_date: dateToIso(form.expiryDate),
     named_insured_ids: [...form.namedInsuredIds],
     contract_data: {
+      ...(Object.keys(form.applicationRemarks).length
+        ? { application_remarks: form.applicationRemarks }
+        : {}),
       vehicles: form.vehicles.map((vehicle) => {
         if (vehicle.year == null) throw new Error("Enter a year for every vehicle.");
         return {
@@ -1566,8 +1601,21 @@ watch(
             <span class="ml-1 text-xs text-surface-400">({{ form.vehicles.length }})</span></Tab
           >
           <slot name="extra-tabs" />
+          <Tab value="application-remarks">Application Remarks</Tab>
         </TabList>
         <TabPanels>
+          <TabPanel value="application-remarks" class="pt-4">
+            <ApplicationRemarks
+              v-if="activeTab === 'application-remarks'"
+              v-model="form.applicationRemarks"
+              :vehicles="form.vehicles"
+              :customer-code="customerCode"
+              :quote-id="quote?.id"
+              :print-source="quote ? { saved_quote: true, version: quote.version } : undefined"
+              :print-disabled="remarksChanged || busy"
+              :readonly="busy"
+            />
+          </TabPanel>
           <TabPanel value="policy-information" class="pt-4">
             <PolicyInformationPanel
               v-model="policyInformationDraft"

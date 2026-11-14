@@ -118,7 +118,7 @@ it("loads an account-scoped Home quote and its members through the shared APIs",
   );
 });
 
-it("starts a new Home quote only when the account is enrolled and available", async () => {
+it("starts a new Home quote when rewrite creation is available", async () => {
   mocks.account.mockResolvedValue(account);
   mocks.members.mockResolvedValue([]);
   const component = open();

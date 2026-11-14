@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isAdmin: true }) }));
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
+import ToastService from "primevue/toastservice";
 import Button from "primevue/button";
 import DataTable from "primevue/datatable";
 import Tab from "primevue/tab";
@@ -10,6 +11,7 @@ import PolicyRewriteAutoDetailPage from "./PolicyRewriteAutoDetailPage.vue";
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
+import ApplicationRemarks from "../components/RewriteAutoApplicationRemarks.vue";
 import type {
   PolicyRewriteRevisionDetail,
   RewriteContractSnapshot,
@@ -209,7 +211,7 @@ async function open(quoteId = "9", expand = true, revisionId?: string | (string 
   wrapper = mount(PolicyRewriteAutoDetailPage, {
     props: { customerCode: "123456", quoteId, revisionId },
     global: {
-      plugins: [PrimeVue],
+      plugins: [PrimeVue, ToastService],
       stubs: { teleport: true, RewritePolicyDocumentsPanel: true },
     },
   });
@@ -228,6 +230,28 @@ async function showFinancials() {
 }
 
 describe("Rewrite saved contract detail", () => {
+  it("shows one read-only remarks form with the exact selected historical print source", async () => {
+    const data = structuredClone(fixture());
+    const issued = data.revisions.find((row) => row.revision_type === "issue")!;
+    issued.contract_snapshot.contract_data.application_remarks = {
+      referral_reason: "Historical remarks",
+    };
+    mocks.get.mockResolvedValue(data);
+    await open("9", false, String(issued.id));
+    expect(wrapper.findComponent(ApplicationRemarks).exists()).toBe(false);
+    await wrapper
+      .findAllComponents(Tab)
+      .find((tab) => tab.props().value === "application-remarks")!
+      .trigger("click");
+    await flushPromises();
+    const remarks = wrapper.findComponent(ApplicationRemarks);
+    expect(remarks.props()).toMatchObject({
+      readonly: true,
+      modelValue: { referral_reason: "Historical remarks" },
+      printSource: { revision_id: issued.id },
+    });
+  });
+
   it("shows audited Auto corrections and opens the rewrite asset editor", async () => {
     const data = fixture();
     const corrected = structuredClone(snapshot);
@@ -690,6 +714,7 @@ describe("Rewrite saved contract detail", () => {
       "Drivers (1)",
       "Vehicles & Coverages (1)",
       "Financials",
+      "Application Remarks",
       "Documents",
     ]);
     expect(wrapper.find(".snapshot-policy-details").exists()).toBe(true);

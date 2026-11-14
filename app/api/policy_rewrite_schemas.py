@@ -6,6 +6,7 @@ from marshmallow import (
     RAISE, Schema, fields, pre_load, validate, validates_schema,
     ValidationError as MarshmallowValidationError,
 )
+from .policy_rewrite_auto_remarks_schemas import RewriteAutoApplicationRemarksSchema
 
 _STATEMENT_MONTH_PATTERN = r"^[0-9]{4}-(0[1-9]|1[0-2])$"
 
@@ -216,6 +217,7 @@ class RewriteAutoDriverInputSchema(RewriteAutoDriverDetailsSchema):
 
 
 class RewriteAutoContractInputSchema(Schema):
+    application_remarks = fields.Nested(RewriteAutoApplicationRemarksSchema)
     vehicles = fields.List(
         fields.Nested(RewriteAutoVehicleInputSchema),
         required=True,
@@ -226,6 +228,15 @@ class RewriteAutoContractInputSchema(Schema):
         load_default=list,
         validate=validate.Length(max=200),
     )
+
+    @validates_schema
+    def remarks_refer_to_recorded_vehicles(self, data, **kwargs):
+        keys = {vehicle["vehicle_key"] for vehicle in data.get("vehicles", [])}
+        if any(
+            record["vehicle_key"] not in keys
+            for record in data.get("application_remarks", {}).get("vehicle_records", [])
+        ):
+            raise MarshmallowValidationError({"application_remarks": ["Vehicle remarks must refer to a vehicle on this application."]})
 
     @validates_schema
     def validate_unique_contract_keys(self, data, **kwargs):

@@ -79,8 +79,13 @@ const router = createRouter({
         {
           path: "prospects/import-auto-quote",
           name: "prospect-auto-quote-intake",
+          redirect: "/prospects/import-quote",
+        },
+        {
+          path: "prospects/import-quote",
+          name: "prospect-quote-intake",
           component: () => import("@/pages/prospects/ProspectAutoQuoteIntakePage.vue"),
-          meta: { title: "Import Auto Quote", icon: "pi-file-import" },
+          meta: { title: "Import Quote PDF", icon: "pi-file-import" },
         },
         {
           path: "accounts/:id",
@@ -91,8 +96,11 @@ const router = createRouter({
         {
           path: "accounts/:customerCode/quotes/new/:lineOfBusinessId",
           name: "policy-quote-new",
-          component: () => import("@/pages/accounts/NewPolicyQuotePage.vue"),
-          props: true,
+          redirect: (to) => ({
+            name: "account-detail",
+            params: { id: to.params.customerCode },
+            query: { tab: "quotes" },
+          }),
           meta: { title: "New Quote", icon: "pi-file-edit" },
         },
         {
@@ -128,14 +136,14 @@ const router = createRouter({
         {
           path: "renewals",
           name: "renewals",
-          component: () => import("@/pages/renewals/RenewalsPage.vue"),
+          redirect: (to) => ({ name: "rewrite-renewals", query: to.query }),
           meta: { title: "Renewals", icon: "pi-calendar" },
         },
         {
           path: "rewrite-renewals",
           name: "rewrite-renewals",
           component: () => import("@/pages/renewals/RewriteRenewalsPage.vue"),
-          meta: { title: "Rewrite Renewals", icon: "pi-calendar" },
+          meta: { title: "Renewals", icon: "pi-calendar" },
         },
         {
           path: "social-content",
@@ -158,38 +166,42 @@ const router = createRouter({
         {
           path: "earnings",
           name: "earnings",
-          component: () => import("@/pages/analytics/EarningsPage.vue"),
+          redirect: (to) => ({ name: "rewrite-earnings", query: to.query }),
           meta: { title: "Earnings", icon: "pi-chart-line" },
         },
         {
           path: "earnings/:month",
           name: "earnings-month-detail",
-          component: () => import("@/pages/analytics/EarningsMonthDetailPage.vue"),
+          redirect: (to) => ({
+            name: "rewrite-earnings-month-detail",
+            params: { month: to.params.month },
+            query: to.query,
+          }),
           meta: { title: "Earnings Detail", icon: "pi-chart-line" },
         },
         {
           path: "book-of-business",
           name: "book-of-business",
-          component: () => import("@/pages/analytics/BookOfBusinessPage.vue"),
+          redirect: (to) => ({ name: "rewrite-book-of-business", query: to.query }),
           meta: { title: "Book of Business", icon: "pi-book" },
         },
         {
           path: "rewrite-book-of-business",
           name: "rewrite-book-of-business",
           component: () => import("@/pages/analytics/RewriteBookOfBusinessPage.vue"),
-          meta: { title: "Rewrite Book of Business", icon: "pi-briefcase" },
+          meta: { title: "Book of Business", icon: "pi-briefcase" },
         },
         {
           path: "rewrite-earnings",
           name: "rewrite-earnings",
           component: () => import("@/pages/analytics/RewriteEarningsPage.vue"),
-          meta: { title: "Rewrite Earnings", icon: "pi-chart-line" },
+          meta: { title: "Earnings", icon: "pi-chart-line" },
         },
         {
           path: "rewrite-earnings/:month",
           name: "rewrite-earnings-month-detail",
           component: () => import("@/pages/analytics/RewriteEarningsMonthDetailPage.vue"),
-          meta: { title: "Rewrite Earnings Detail", icon: "pi-chart-line" },
+          meta: { title: "Earnings Detail", icon: "pi-chart-line" },
         },
         {
           path: "reports",
@@ -234,12 +246,32 @@ const router = createRouter({
           meta: { title: "Admin", icon: "pi-cog", requiresAdmin: true },
         },
         ...documentTemplatesRoutes,
-        ...commercialAppRoutes,
+        ...commercialAppRoutes.map((route) =>
+          route.path.startsWith("admin/step-builder") ||
+          route.path === "admin/application-builder" ||
+          route.path === "admin/signoff-library"
+            ? { path: route.path, name: route.name, redirect: "/admin/coverage-builder-rewrite" }
+            : route,
+        ),
         ...coverageBuilderRewriteRoutes,
-        ...autoPolicyRoutes,
+        ...autoPolicyRoutes.map((route) => ({
+          path: route.path,
+          name: route.name,
+          redirect: "/rewrite-book-of-business",
+        })),
         ...policyRewriteRoutes,
-        ...homePolicyRoutes,
-        ...commercialCoverageV2Routes,
+        ...homePolicyRoutes.map((route) => ({
+          path: route.path,
+          name: route.name,
+          redirect: "/rewrite-book-of-business",
+        })),
+        ...commercialCoverageV2Routes.map((route) => ({
+          path: route.path,
+          name: route.name,
+          redirect: route.path.startsWith("admin/")
+            ? "/admin/coverage-builder-rewrite"
+            : "/rewrite-book-of-business",
+        })),
         {
           path: "admin/insurance-companies",
           name: "admin-insurance-companies",
@@ -327,7 +359,7 @@ const router = createRouter({
         {
           path: "admin/commercial-coverage-gaps",
           name: "admin-commercial-coverage-gaps",
-          component: () => import("@/pages/admin/CommercialCoverageGapsPage.vue"),
+          redirect: "/admin/coverage-builder-rewrite",
           meta: { title: "Commercial Coverage Gaps", requiresAdmin: true },
         },
       ],

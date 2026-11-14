@@ -48,6 +48,9 @@ or coverage is inferred, and historical snapshots are not rewritten.
 - Auto/Home share `PolicyRewritePersonalAssetsPage.vue`, which loads the current
   issued snapshot and reuses their line-specific forms. Writes contain only the
   loaded version and `contract_data`; identity and financial fields are not submitted.
+  Auto also includes Application Remarks. Its optional answers are corrected in
+  the same audited save, without buying/declining coverages, linking other
+  operators as drivers or creating a financial transaction.
 - API: `PUT /api/accounts/:customer_code/policy-rewrite/quotes/:quote_id/assets`
 - Service and model ownership: `app/api/policy_rewrite.py`,
   `app/api/policy_rewrite_schemas.py`, `app/services/policy/rewrite_lines/form.py`,

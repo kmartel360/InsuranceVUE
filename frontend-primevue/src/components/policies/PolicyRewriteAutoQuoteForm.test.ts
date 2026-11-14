@@ -12,10 +12,15 @@ import DriverCard from "@/modules/policy-rewrite/components/RewriteAutoDriverCar
 import VehicleCoverageGrid from "@/modules/policy-rewrite/components/RewriteAutoVehicleCoverageGrid.vue";
 import AutoQuoteImportPreview from "@/modules/policy-rewrite/components/RewriteAutoQuoteImportPreview.vue";
 import PolicyInformationPanel from "@/modules/policy-rewrite/components/RewritePolicyInformationPanel.vue";
+import ApplicationRemarks from "@/modules/policy-rewrite/components/RewriteAutoApplicationRemarks.vue";
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import Checkbox from "primevue/checkbox";
 import type { Account, AccountMember } from "@/services/accountsApi";
-import { mapRewriteAutoPdf, type PolicyRewriteQuote } from "@/services/policyRewriteApi";
+import {
+  mapRewriteAutoPdf,
+  type PolicyRewriteQuote,
+  type RewriteAutoApplicationRemarks,
+} from "@/services/policyRewriteApi";
 import {
   defaultCoverages,
   type AppliedQuoteResult,
@@ -1126,6 +1131,7 @@ describe("Rewrite Auto quote workspace", () => {
       "Policy Information",
       "Drivers (1)",
       "Vehicles & Coverages (1)",
+      "Application Remarks",
     ]);
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     expect(wrapper.findAllComponents(Button).map((item) => item.props("label"))).not.toContain(
@@ -1200,6 +1206,53 @@ describe("Rewrite Auto quote workspace", () => {
       "member_snapshot",
     );
     expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("requires other edited policy information to be saved before remarks printing", async () => {
+    await open(existingQuote());
+    await tab("application-remarks");
+    const printDisabled = () =>
+      (wrapper.findComponent(ApplicationRemarks).props() as { printDisabled: boolean })
+        .printDisabled;
+    expect(printDisabled()).toBe(false);
+    await tab("policy-information");
+    await wrapper.findAllComponents(InputNumber)[0].setValue(0);
+    await tab("application-remarks");
+    expect(printDisabled()).toBe(true);
+  });
+
+  it("retains remarks across tabs and sends them with the entire draft without mutating the saved quote", async () => {
+    const quote = existingQuote();
+    quote.contract_data.application_remarks = { underwriter_name: "Saved underwriter" };
+    await open(quote);
+    expect(wrapper.findComponent(ApplicationRemarks).exists()).toBe(false);
+    await tab("application-remarks");
+    const remarks = wrapper.findComponent(ApplicationRemarks);
+    const remarksProps = () =>
+      remarks.props() as {
+        modelValue: RewriteAutoApplicationRemarks;
+        printDisabled: boolean;
+      };
+    expect(remarksProps().modelValue).toEqual({ underwriter_name: "Saved underwriter" });
+    remarks.vm.$emit("update:modelValue", {
+      underwriter_name: "Edited underwriter",
+      vehicle_records: [
+        { vehicle_key: "vehicle-one", coverage_discussions: { collision: "declined" } },
+      ],
+    });
+    await flushPromises();
+    expect(remarksProps().printDisabled).toBe(true);
+    await tab("vehicles");
+    await click("Save changes");
+    expect(mocks.update.mock.calls[0]?.[2].contract_data.application_remarks).toEqual({
+      underwriter_name: "Edited underwriter",
+      vehicle_records: [
+        { vehicle_key: "vehicle-one", coverage_discussions: { collision: "declined" } },
+      ],
+    });
+    expect(quote.contract_data.application_remarks).toEqual({
+      underwriter_name: "Saved underwriter",
+    });
   });
 
   it("uses the production asset cards without legacy actions and retains extended fields on save", async () => {

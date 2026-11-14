@@ -151,6 +151,34 @@ def test_renewal_issue_window_boundary_allows_45_days_but_not_46(clock):
         service.require_issue_window(now + timedelta(days=46))
 
 
+def test_renewal_starts_all_application_remarks_blank_without_erasing_predecessor(
+    issued_policy, renewal_agreements, admin_headers, clock,
+):
+    from app.services.policy.rewrite_change_service import active_tip, issued_snapshot
+    client, path, opening, _, _ = issued_policy
+    agreement, _ = renewal_agreements
+    quote = db.session.get(models.PolicyRewriteQuote, opening["id"])
+    correction = deepcopy(issued_snapshot(quote, active_tip(quote))["contract_data"])
+    for driver in correction.get("drivers", []):
+        driver.pop("member_snapshot", None)
+    correction["application_remarks"] = {
+        "underwriter_name": "Previous term approval",
+        "home_cross_file": "applicable", "home_policy_number": "HOME-OLD",
+        "ownership_reviewed": True,
+        "vehicle_records": [{"vehicle_key": correction["vehicles"][0]["vehicle_key"],
+                             "coverage_discussions": {"collision": "declined"}}],
+    }
+    data(client.put(path + "/assets", headers=admin_headers, json={
+        "version": version(client, path, admin_headers), "contract_data": correction,
+    }))
+    corrected_source = deepcopy(issued_snapshot(quote, active_tip(quote)))
+    renewal = prepare(client, path, admin_headers, opening, agreement, f"{clock}T12:00")
+    assert "application_remarks" not in renewal["contract_data"]
+    renewed = db.session.get(models.PolicyRewriteQuote, renewal["id"])
+    assert renewed.renewal_source_snapshot["contract_data"]["application_remarks"] == correction["application_remarks"]
+    assert issued_snapshot(quote, active_tip(quote)) == corrected_source
+
+
 @pytest.mark.parametrize("financials", [None, {"statement_month": "2027-01"}])
 def test_one_step_renewal_issues_current_contract_without_a_persisted_draft(issued_policy, renewal_agreements, admin_headers, clock, financials):
     client, path, opening, _, _ = issued_policy

@@ -335,7 +335,7 @@ async function load() {
     if (quoteId === null) {
       if (!loadedAccount.policy_rewrite_available) {
         throw new Error(
-          "Starting a policy-rewrite quote requires account enrollment and the global policy-rewrite switch.",
+          "New policy-rewrite quotes are globally paused. Existing rewrite quotes remain available.",
         );
       }
       const start = today();

@@ -408,6 +408,18 @@ def build_auto_quote_preview(extracted, pdf_path):
         "carrier": selected[1].group(1).strip() if selected else None,
         "premium": _amount(total.group(1)) if total else None,
         "vehicles": vehicles, "drivers": drivers, "warnings": list(dict.fromkeys(warnings)),
+        "applicant_contact": {
+            "phones": prospect.get("phones") or [],
+            "emails": prospect.get("emails") or [],
+            "addresses": [{
+                "type": "mailing", "is_primary": True,
+                "address1": prospect.get("address") or "",
+                "address2": prospect.get("address2"),
+                "city": prospect.get("city") or "",
+                "province": prospect.get("province") or "",
+                "postal_code": prospect.get("postal_code") or "",
+            }] if prospect.get("address") else [],
+        },
     }
 
 

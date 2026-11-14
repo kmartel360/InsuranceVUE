@@ -142,9 +142,13 @@ const sections: AdminSection[] = [
     iconBgClass: "bg-violet-100",
     iconClass: "text-violet-600",
     links: [
-      { label: "Document Templates", to: "/admin/document-templates", icon: "pi-file-word" },
       {
-        label: "Rewrite Document Templates",
+        label: "General Document Templates",
+        to: "/admin/document-templates",
+        icon: "pi-file-word",
+      },
+      {
+        label: "Policy Document Templates",
         to: "/admin/policy-rewrite/document-templates",
         icon: "pi-file-export",
       },
@@ -152,8 +156,8 @@ const sections: AdminSection[] = [
     ],
   },
   {
-    title: "Commercial Applications",
-    description: "Build custom wizard-driven commercial insurance application forms.",
+    title: "Coverage Forms",
+    description: "Manage reusable components and rewrite coverage forms.",
     icon: "pi-building-columns",
     headerClass: "bg-orange-50 border-orange-100",
     iconBgClass: "bg-orange-100",
@@ -165,20 +169,7 @@ const sections: AdminSection[] = [
         to: "/admin/coverage-builder-rewrite",
         icon: "pi-objects-column",
       },
-      { label: "Step Builder", to: "/admin/step-builder", icon: "pi-th-large" },
-      { label: "Coverage Template Builder", to: "/admin/application-builder", icon: "pi-sitemap" },
       { label: "GridStack Sandbox", to: "/admin/gridstack-sandbox", icon: "pi-table" },
-    ],
-  },
-  {
-    title: "Billing & Statements",
-    description: "Reconcile insurer statements and track billing ledger entries.",
-    icon: "pi-receipt",
-    headerClass: "bg-sky-50 border-sky-100",
-    iconBgClass: "bg-sky-100",
-    iconClass: "text-sky-600",
-    links: [
-      { label: "Insurer Statements", to: "/commissions?tab=statements", icon: "pi-file-text" },
     ],
   },
   {

@@ -262,6 +262,112 @@ def _upload(backend, headers, *, text="{{ policy.policy_number }}", metadata=Non
     )
 
 
+def test_auto_remarks_print_saved_corrections_and_exact_revisions_without_writes(backend, db, admin_headers):
+    original = deepcopy(backend.revision.contract_snapshot)
+    correction = deepcopy(original["contract_data"])
+    for driver in correction.get("drivers", []):
+        driver.pop("member_snapshot", None)
+    correction["application_remarks"] = {
+        "underwriter_name": "CURRENT_REMARKS_MARKER",
+        "autoplus_operators": [{"name": "Example Operator", "licence_number": "0012345"}],
+        "vehicle_records": [{
+            "vehicle_key": correction["vehicles"][0]["vehicle_key"],
+            "coverage_discussions": {"collision": "declined"},
+        }],
+    }
+    saved = backend.client.put(backend.path + "/assets", headers=admin_headers, json={
+        "version": backend.quote.version, "contract_data": correction,
+    })
+    assert saved.status_code == 200, saved.json
+    current_version = saved.json["data"]["quote"]["version"]
+    counts = [model.query.count() for model in (
+        models.Document, models.PolicyRewriteTransaction, models.PolicyRewriteLifecycleTransaction,
+        models.PolicyRewriteRevision, models.PolicyRewriteChange,
+    )]
+    endpoint = backend.path + "/auto-remarks"
+    current = backend.client.get(endpoint, headers=admin_headers, query_string={
+        "saved_quote": "true", "version": current_version,
+    })
+    assert current.status_code == 200
+    assert current.mimetype == "application/pdf"
+    current_text = "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(current.data)).pages)
+    for marker in ("CURRENT_REMARKS_MARKER", "0012345", "[X] Declined"):
+        assert marker in current_text
+    historical = backend.client.get(endpoint, headers=admin_headers, query_string={
+        "revision_id": backend.revision.id,
+    })
+    assert historical.status_code == 200
+    assert "CURRENT_REMARKS_MARKER" not in "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(historical.data)).pages)
+    asset_revision = models.PolicyRewriteRevision.query.filter_by(
+        quote_id=backend.quote.id, revision_type="asset_baseline",
+    ).one()
+    assert backend.client.get(endpoint, headers=admin_headers, query_string={
+        "revision_id": asset_revision.id,
+    }).status_code == 200
+    assert backend.client.get(endpoint, headers=admin_headers, query_string={
+        "saved_quote": "true", "version": current_version - 1,
+    }).status_code == 409
+    assert backend.client.get(endpoint, headers=admin_headers, query_string={
+        "revision_id": asset_revision.id + 10000,
+    }).status_code == 404
+    assert backend.client.get(endpoint, headers=admin_headers).status_code == 422
+    assert [model.query.count() for model in (
+        models.Document, models.PolicyRewriteTransaction, models.PolicyRewriteLifecycleTransaction,
+        models.PolicyRewriteRevision, models.PolicyRewriteChange,
+    )] == counts
+    assert backend.quote.version == current_version
+    assert backend.revision.contract_snapshot == original
+
+
+def test_auto_remarks_prints_saved_unissued_quote_without_creating_a_revision(backend, db, admin_headers):
+    backend.quote.status = "quote"
+    contract = deepcopy(backend.quote.contract_data)
+    contract["application_remarks"] = {"underwriter_name": "SAVED_UNISSUED_REMARKS"}
+    backend.quote.contract_data = contract
+    db.session.commit()
+    version = backend.quote.version
+    revision_count = models.PolicyRewriteRevision.query.count()
+    response = backend.client.get(backend.path + "/auto-remarks", headers=admin_headers, query_string={
+        "saved_quote": "true", "version": version,
+    })
+    assert response.status_code == 200, response.json
+    assert response.cache_control.no_store
+    assert "SAVED_UNISSUED_REMARKS" in "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(response.data)).pages)
+    assert models.PolicyRewriteRevision.query.count() == revision_count
+    assert backend.quote.version == version
+    assert backend.quote.status == "quote"
+
+
+def test_auto_remarks_paginate_long_notes_operators_and_more_than_three_vehicles():
+    from app.services.policy.rewrite_documents.auto_remarks import render_auto_remarks
+    from app.services.policy.rewrite_lines import auto
+    contract = auto._load({
+        "vehicles": [
+            {"vehicle_key": f"vehicle-{index}", "year": 2026, "make": "Example", "model": f"MODEL-{index}"}
+            for index in range(1, 5)
+        ],
+        "application_remarks": {
+            "referral_reason": "Long referral explanation. " * 180 + "REFERRAL_END_MARKER",
+            "autoplus_operators": [
+                {"name": f"OPERATOR-{index}", "licence_number": "0012345", "relationship": "Other household operator"}
+                for index in range(24)
+            ] + [{"name": "FINAL_OPERATOR_MARKER"}],
+            "vehicle_records": [{
+                "vehicle_key": "vehicle-4", "business_use_type": "FINAL_VEHICLE_DETAILS",
+                "business_percentage": 25.123456789,
+            }],
+        },
+    })
+    data = {"policy": {"named_insureds_display": "Sample Insured"}, "company": {"name": "Sample Insurer"},
+            "contract": auto._document_context(contract)}
+    reader = PdfReader(render_auto_remarks(data))
+    text = "\n".join(page.extract_text() for page in reader.pages)
+    assert len(reader.pages) > 3
+    for marker in ("REFERRAL_END_MARKER", "FINAL_OPERATOR_MARKER", "Vehicle 4", "FINAL_VEHICLE_DETAILS", "0012345", "25.123456789%"):
+        assert marker in text
+    assert not reader.get_fields()
+
+
 def test_template_api_round_trip_and_permissions(backend, db, admin_headers, make_user):
     user_headers = established_session_headers(make_user(email="document-operator@example.test"))
     assert _upload(backend, user_headers).status_code == 403
