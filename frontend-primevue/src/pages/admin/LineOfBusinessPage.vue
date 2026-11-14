@@ -5,7 +5,7 @@
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">Lines of Business</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Manage available line of business types and their default commission rates.
+          Manage available lines of business and their policy coverage forms.
         </p>
       </div>
       <Button label="New Line of Business" icon="pi pi-plus" @click="openNew" />
@@ -64,28 +64,6 @@
                 value="Commercial"
                 severity="warn"
               />
-              <Tag
-                v-else-if="data.coverage_template_id"
-                :value="`${data.coverage_template_name ?? 'Custom'} (admin built)`"
-                severity="secondary"
-              />
-              <span v-else class="text-surface-300">—</span>
-            </template>
-          </Column>
-
-          <Column
-            field="commission_rate"
-            header="Commission Rate"
-            sortable
-            style="text-align: right"
-          >
-            <template #body="{ data }">
-              <span
-                v-if="data.commission_rate !== null"
-                class="text-sm font-semibold text-surface-900"
-              >
-                {{ (data.commission_rate * 100).toFixed(2) }}%
-              </span>
               <span v-else class="text-surface-300">—</span>
             </template>
           </Column>
@@ -158,21 +136,6 @@
 
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-            >Commission Rate</label
-          >
-          <InputText
-            v-model="form.commission_rate"
-            type="number"
-            step="0.0001"
-            min="0"
-            max="1"
-            placeholder="e.g. 0.1500"
-          />
-          <small class="text-surface-400">Enter as decimal (0.15 = 15%)</small>
-        </div>
-
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
             >Business Segment</label
           >
           <Select
@@ -199,9 +162,12 @@
             placeholder="Select coverage form"
             show-clear
           />
-          <small class="text-surface-400"
-            >Admin-built templates route straight to the v2 coverage page.</small
-          >
+          <small class="text-sm text-surface-500">
+            Choose a coded form or a published Coverage Builder form.
+          </small>
+          <small v-if="form.coverage_template_id" class="text-red-600" role="alert">
+            Select a current coverage form before saving this line of business.
+          </small>
           <small v-if="rewriteFormsError" class="text-red-600" role="alert">
             {{ rewriteFormsError }}
           </small>
@@ -249,7 +215,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { lobApi, type LineOfBusiness } from "@/services/organizationsApi";
-import { commercialWizardApi, type CoverageTemplate } from "@/services/commercialWizardApi";
 import { formsApi, type FormSummary } from "@/modules/coverage-builder-rewrite/services/formsApi";
 
 import Button from "primevue/button";
@@ -269,7 +234,6 @@ import ToggleSwitch from "primevue/toggleswitch";
 const items = ref<LineOfBusiness[]>([]);
 const loading = ref(false);
 const search = ref("");
-const coverageTemplates = ref<CoverageTemplate[]>([]);
 const rewriteForms = ref<FormSummary[]>([]);
 const rewriteFormsError = ref("");
 
@@ -302,8 +266,6 @@ const segmentOptions = [
   { label: "Commercial Lines", value: "commercial" },
 ];
 
-// Combined "Coverage Form" options: the two hardcoded coded forms, plus every
-// active admin-built CoverageTemplate (prefixed so its value is unambiguous).
 const coverageOptions = computed(() => [
   {
     group: "Coded Forms",
@@ -312,13 +274,6 @@ const coverageOptions = computed(() => [
       { label: "Home Coverage Form", value: "home" },
       { label: "Commercial Coverage Form", value: "commercial" },
     ],
-  },
-  {
-    group: "Admin-Built Templates",
-    items: coverageTemplates.value.map((t) => ({
-      label: `${t.name} (admin built)`,
-      value: `template:${t.id}`,
-    })),
   },
   {
     group: "Coverage Builder Rewrite",
@@ -331,20 +286,14 @@ const coverageOptions = computed(() => [
   },
 ]);
 
-// Bridges the combined select value to/from form.coverage_type + form.coverage_template_id
 const coverageFormValue = computed<string | null>({
   get() {
-    if (form.value.coverage_template_id) return `template:${form.value.coverage_template_id}`;
     if (form.value.coverage_builder_rewrite_form_id)
       return `rewrite-form:${form.value.coverage_builder_rewrite_form_id}`;
     return form.value.coverage_type;
   },
   set(val) {
-    if (val && val.startsWith("template:")) {
-      form.value.coverage_type = null;
-      form.value.coverage_template_id = Number(val.slice("template:".length));
-      form.value.coverage_builder_rewrite_form_id = null;
-    } else if (val && val.startsWith("rewrite-form:")) {
+    if (val && val.startsWith("rewrite-form:")) {
       form.value.coverage_type = null;
       form.value.coverage_template_id = null;
       form.value.coverage_builder_rewrite_form_id = Number(val.slice("rewrite-form:".length));
@@ -374,15 +323,6 @@ async function fetchItems() {
     items.value = await lobApi.list();
   } finally {
     loading.value = false;
-  }
-}
-
-async function fetchCoverageTemplates() {
-  try {
-    const res = await commercialWizardApi.getCoverageTemplates({ is_active: true });
-    coverageTemplates.value = res.data.application_types;
-  } catch {
-    // silent — Coverage Form select just won't offer admin-built templates
   }
 }
 
@@ -434,6 +374,10 @@ async function save() {
   nameError.value = "";
   if (!form.value.name.trim()) {
     nameError.value = "Name is required.";
+    return;
+  }
+  if (form.value.coverage_template_id) {
+    formError.value = "Select a current coverage form before saving this line of business.";
     return;
   }
 
@@ -491,7 +435,6 @@ async function confirmDelete() {
 
 onMounted(() => {
   fetchItems();
-  fetchCoverageTemplates();
   fetchRewriteForms();
 });
 </script>

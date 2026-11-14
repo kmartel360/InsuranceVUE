@@ -7,9 +7,7 @@
         <h2 class="text-2xl font-bold text-surface-900 m-0">
           {{ month ? fmtMonth(month) : "Transactions" }}
         </h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Rewrite earnings detail &mdash; payment month
-        </p>
+        <p class="text-sm text-surface-500 m-0 mt-0.5">Earnings detail &mdash; payment month</p>
       </div>
     </div>
 

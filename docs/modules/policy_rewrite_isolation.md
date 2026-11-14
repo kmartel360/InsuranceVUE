@@ -22,6 +22,22 @@ to migrate/delete more legacy data. The global new-quote pause remains.
 
 ## Ownership
 
+The full frontend retirement follow-up removes the account quote component's
+legacy branch, enrollment client API/types and legacy policy selectors in
+account document actions. Retired route definitions are redirect-only and no
+longer import old workspaces; backend legacy write routes remain unchanged.
+Shared account document storage/general templates, Members and agreements are
+preserved. Filesystem imports without current policy options use general
+account storage rather than silently accepting legacy policy suggestions.
+The deactivation warning reads current/upcoming rewrite terms. Budget and tax
+commission inputs now use rewrite earnings. LOB administration offers current
+coded/published forms only; changing an obsolete assignment is explicit.
+General template administration is account-only; policy templates use the
+rewrite library. Shared account/Member/additional-interest mappings remain,
+while old policy sources and workflow settings are removed from those editors.
+No policy contracts or commission ledger records are migrated/deleted by these
+UI changes.
+
 Home binder helpers and deductible control sizing are rewrite-only. Helpers
 project the selected saved location's address, coverage limits, guarantee
 selection, water endorsements and mortgagees without changing stored contracts.

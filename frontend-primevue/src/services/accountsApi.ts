@@ -362,9 +362,7 @@ export interface Account {
   created_at: string | null;
   updated_at: string | null;
   version: number;
-  policy_rewrite_enabled?: boolean;
   is_test_data?: boolean;
-  policy_rewrite_available?: boolean;
   policy_rewrite_global_enabled?: boolean;
   total_premium: number | null;
   total_premium_formatted: string | null;
@@ -444,13 +442,6 @@ export interface AccountFinancials {
 
 /** @deprecated renamed to AccountFinancials */
 export type ClientFinancials = AccountFinancials;
-
-export interface PolicyRewriteEnrollment {
-  policy_rewrite_enabled: boolean;
-  policy_rewrite_available: boolean;
-  policy_rewrite_global_enabled: boolean;
-  version: number;
-}
 
 // ─── Quote import ─────────────────────────────────────────────────────────────
 
@@ -541,19 +532,6 @@ export const accountsApi = {
     data: Partial<Account> & { version: number; phones?: PhoneEntry[]; emails?: EmailEntry[] },
   ): Promise<Account> {
     return api.put<Account>(`/accounts/${customerCode}`, data).then((r) => r.data);
-  },
-
-  setPolicyRewriteEnrollment(
-    customerCode: string,
-    enabled: boolean,
-    version: number,
-  ): Promise<PolicyRewriteEnrollment> {
-    return api
-      .put<{ success: boolean; data: PolicyRewriteEnrollment }>(
-        `/accounts/${customerCode}/policy-rewrite`,
-        { enabled, version },
-      )
-      .then((r) => r.data.data);
   },
 
   create(

@@ -127,6 +127,30 @@ Frontend hide implemented ahead of the backend cutover, by approval:
   document storage/general templates and the shared Component Library remain.
 - Unused Statements and legacy Step/Template Builder links are hidden; their
   builder URLs redirect to Coverage Builder Rewrite.
+- Follow-up removal makes the account Quotes component rewrite-only rather
+  than keeping a hidden legacy mode. Frontend enrollment fields/commands are
+  removed; creation screens check only the global new-quote switch.
+- Account document actions no longer receive legacy policies or offer legacy
+  assignments; general account templates/documents remain available. Policy
+  document generation stays in the corresponding quote/policy workspace.
+  Account deactivation warnings use current/upcoming rewrite terms.
+- Sidebar removes the obsolete Report entry. Admin no longer links to legacy
+  policy cleanup, data migration or commission reports; old URLs redirect safely.
+  Retired Auto/Home/commercial/builders have redirect-only route definitions:
+  no old workspace component imports are retained in the production route graph.
+- LOB configuration offers coded forms and published Coverage Builder forms,
+  not legacy admin-built templates or default commission-rate controls.
+  Editing an obsolete template assignment requires choosing a current form;
+  no bulk reassignment or automatic data conversion is performed.
+- General template administration/upload/mapping is account-only. Legacy policy
+  requirements, template/purpose/coverage selectors, policy field suggestions,
+  policy test generation and old repeater references are removed from that UI.
+  Policy templates are managed in the rewrite template library; old policy
+  template mapping bookmarks redirect there without reusing IDs.
+- Budget commission income and Tax Estimator revenue now read rewrite Earnings,
+  including payment-month adjustments, with explicit refresh-error messages.
+  Reporting headings use the normal names (Earnings, Book of Business, Renewals),
+  without pilot/side-by-side workflow wording.
 - **Not included:** backend write freeze, database changes, code deletion or
   the admin read-only archive. Frontend redirects are not a server-side write
   restriction.
@@ -145,7 +169,7 @@ outside the archive.
 
 ## Phase 4 — Code cleanup (after soak)
 
-1. Delete legacy write routes, services and frontend workspaces
+1. Delete legacy write routes, services and unreferenced frontend workspace source
    (`auto-policy`, `home-policy`, `commercial-app`, `commercial-coverage-v2`
    workspaces, legacy renewals/analytics pages, statements UI/API) and their
    tests. Keep anything still shared (accounts, members, agreements,

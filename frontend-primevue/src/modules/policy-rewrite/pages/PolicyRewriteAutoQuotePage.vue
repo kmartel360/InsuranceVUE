@@ -51,7 +51,7 @@ async function load() {
     if (loadedQuote?.status === "issued") {
       throw new Error("This Auto quote has already been issued and cannot be edited.");
     }
-    if (!loadedQuote && !loadedAccount.policy_rewrite_available) {
+    if (!loadedQuote && !loadedAccount.policy_rewrite_global_enabled) {
       throw new Error(
         "New Auto quotes are globally paused. Existing rewrite quotes remain available.",
       );

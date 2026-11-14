@@ -554,23 +554,6 @@
               @item-select="onTestClientSelect"
             />
           </div>
-          <div v-if="template?.requires_policy" class="flex-1">
-            <label
-              class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-              >Test Policy</label
-            >
-            <Select
-              v-model="testPolicyId"
-              :options="testPolicyOptions"
-              option-label="label"
-              option-value="value"
-              placeholder="Select policy..."
-              class="w-full"
-              size="small"
-              :loading="loadingTestPolicies"
-              :disabled="!testClientCode"
-            />
-          </div>
         </div>
 
         <template v-if="customFields.some((f) => f.name)">
@@ -599,61 +582,9 @@
           icon="pi pi-play"
           size="small"
           :loading="testing"
-          :disabled="!testClientCode || (template?.requires_policy && !testPolicyId)"
+          :disabled="!testClientCode"
           @click="runTestGenerate"
         />
-      </div>
-    </div>
-
-    <!-- Loop Variables reference -->
-    <div class="border border-surface-200 rounded-lg overflow-hidden">
-      <button
-        type="button"
-        class="w-full flex items-center justify-between px-4 py-2.5 bg-surface-50 hover:bg-surface-100 transition-colors"
-        @click="showLoopVariables = !showLoopVariables"
-      >
-        <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-          >Loop Variables (for repeating tables — vehicles, drivers, commercial repeaters)</span
-        >
-        <i
-          :class="showLoopVariables ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
-          class="text-surface-400"
-        />
-      </button>
-      <div v-if="showLoopVariables" class="p-4 space-y-4">
-        <p v-pre class="text-sm text-surface-500 m-0">
-          These aren't scalar field mappings above — they're raw lists available in every
-          policy-linked docx template. Type the loop directly into the Word table using docxtpl's
-          row-repeating syntax, e.g.
-          <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{%tr for v in vehicles %}</code>
-          in the first row of a table, referencing
-          <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{{ v.year_make_model }}</code> in
-          cells, then
-          <code class="text-xs bg-surface-100 px-1 py-0.5 rounded">{%tr endfor %}</code> in the last
-          row. Works for any number of rows — no fixed slot limit.
-        </p>
-
-        <template v-for="(group, gi) in LOOP_VARIABLE_GROUPS" :key="group.name">
-          <p
-            v-if="gi === 0 || group.section !== LOOP_VARIABLE_GROUPS[gi - 1].section"
-            class="text-xs font-bold text-surface-600 uppercase tracking-wider pt-2 mt-1 border-t border-surface-100 first:border-t-0 first:pt-0 first:mt-0"
-          >
-            {{ group.section }}
-          </p>
-          <div>
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1.5">
-              {{ group.name }}[] fields
-            </p>
-            <div class="flex flex-wrap gap-1.5">
-              <span
-                v-for="f in group.fields"
-                :key="f"
-                class="text-xs font-mono bg-surface-100 text-surface-700 rounded px-2 py-0.5"
-                >{{ group.loopVar }}.{{ f }}</span
-              >
-            </div>
-          </div>
-        </template>
       </div>
     </div>
   </div>
@@ -680,17 +611,17 @@ import Popover from "primevue/popover";
 import { useToast } from "primevue/usetoast";
 import {
   templateApi,
+  isAccountDocumentTable,
+  isAccountDocumentTemplate,
   type DocumentTemplate,
   type DatabaseFieldMapping,
   type CustomFieldDef,
   type FieldInfo,
   type GeneratedDocument,
 } from "@/services/templateApi";
-import { policiesApi } from "@/services/policiesApi";
 import { api } from "@/services/api";
 import {
   suggestFieldMatches,
-  suggestFieldMatchesRemote,
   SUGGESTION_THRESHOLD,
   type MatchCandidate,
 } from "../utils/fieldMatcher";
@@ -801,8 +732,12 @@ async function loadData(id: number) {
       templateApi.get(id),
       templateApi.getAvailableTables(id),
     ]);
+    if (!isAccountDocumentTemplate(tpl)) {
+      await router.replace("/admin/policy-rewrite/document-templates");
+      return;
+    }
     template.value = tpl;
-    availableTables.value = tables;
+    availableTables.value = tables.filter((table) => isAccountDocumentTable(table.name));
 
     const fm = tpl.field_mappings;
     databaseFields.value = fm?.database_fields?.map((f) => ({ ...f })) ?? [];
@@ -827,7 +762,7 @@ async function loadTableFields(tableName: string) {
     const fields = await templateApi.getTableFields(tableName, templateId.value);
     tableFieldsCache.value = { ...tableFieldsCache.value, [tableName]: fields };
   } catch {
-    // non-fatal
+    error.value = "Account document fields could not be loaded. Retry before mapping.";
   }
 }
 
@@ -866,25 +801,15 @@ async function preloadAllTableFields() {
 async function suggestAllMappings() {
   suggesting.value = true;
   try {
-    let bestByVariable: Record<string, MatchCandidate[]>;
-    try {
-      bestByVariable = await suggestFieldMatchesRemote(
-        unmappedVariables.value,
+    await preloadAllTableFields();
+    const bestByVariable: Record<string, MatchCandidate[]> = {};
+    for (const variable of unmappedVariables.value) {
+      bestByVariable[variable] = suggestFieldMatches(
+        variable,
+        availableTables.value,
+        tableFieldsCache.value,
         1,
-        templateId.value,
       );
-    } catch {
-      // Backend unavailable — fall back to the local bigram matcher
-      await preloadAllTableFields();
-      bestByVariable = {};
-      for (const variable of unmappedVariables.value) {
-        bestByVariable[variable] = suggestFieldMatches(
-          variable,
-          availableTables.value,
-          tableFieldsCache.value,
-          1,
-        );
-      }
     }
     let appliedCount = 0;
     for (const variable of unmappedVariables.value) {
@@ -920,19 +845,13 @@ async function openSuggestPopover(event: Event, variableName: string) {
   suggestPopover.value?.toggle(event);
   suggestingPopover.value = true;
   try {
-    try {
-      const remote = await suggestFieldMatchesRemote([variableName], 3, templateId.value);
-      popoverCandidates.value = remote[variableName] ?? [];
-    } catch {
-      // Backend unavailable — fall back to the local bigram matcher
-      await preloadAllTableFields();
-      popoverCandidates.value = suggestFieldMatches(
-        variableName,
-        availableTables.value,
-        tableFieldsCache.value,
-        3,
-      );
-    }
+    await preloadAllTableFields();
+    popoverCandidates.value = suggestFieldMatches(
+      variableName,
+      availableTables.value,
+      tableFieldsCache.value,
+      3,
+    );
   } finally {
     suggestingPopover.value = false;
   }
@@ -1011,107 +930,10 @@ async function handleSave() {
 
 // ── Test generate ───────────────────────────────────────────────────────────
 const showTestGenerate = ref(false);
-const showLoopVariables = ref(false);
-
-// Mirrors app/utils/documents/field_resolver.py's build_context() loop-variable
-// injection (vehicles/drivers + CPC_REPEATER_SOURCES) — keep in sync if either changes.
-const LOOP_VARIABLE_GROUPS: { section: string; name: string; loopVar: string; fields: string[] }[] =
-  [
-    {
-      section: "Auto",
-      name: "vehicles",
-      loopVar: "v",
-      fields: [
-        "year_make_model",
-        "endorsements_summary",
-        "loss_or_damage",
-        "loss_damage_summary",
-        "collision_deductible_formatted",
-        "comp_deductible_formatted",
-      ],
-    },
-    {
-      section: "Auto",
-      name: "drivers",
-      loopVar: "d",
-      fields: [
-        "first_name",
-        "last_name",
-        "full_name",
-        "date_of_birth",
-        "gender",
-        "marital_status",
-        "licence_number",
-        "licence_province",
-        "licence_class",
-        "g1_date",
-        "g2_date",
-        "g_date",
-        "drivers_training",
-        "years_licensed",
-        "role",
-        "occupation",
-        "relationship",
-        "retired",
-        "current_carrier",
-      ],
-    },
-    {
-      section: "Commercial Coverage (v2)",
-      name: "principal_owners",
-      loopVar: "p",
-      fields: ["principal_owner"],
-    },
-    {
-      section: "Commercial Coverage (v2)",
-      name: "revenue_breakdown",
-      loopVar: "r",
-      fields: ["operation", "operation_revenue"],
-    },
-    {
-      section: "Commercial Coverage (v2)",
-      name: "other_insurance_policies",
-      loopVar: "o",
-      fields: ["coverage_type", "other_insurer", "other_expiry_date", "marketing"],
-    },
-    {
-      section: "Commercial Coverage (v2)",
-      name: "claims_history",
-      loopVar: "c",
-      fields: ["claim_date", "claim_type", "claim_amount", "claim_description", "claim_status"],
-    },
-    {
-      section: "Commercial Coverage (v2)",
-      name: "other_occupants",
-      loopVar: "o",
-      fields: ["other_occupants"],
-    },
-    {
-      section: "Commercial Coverage (v2)",
-      name: "mortgagees",
-      loopVar: "m",
-      fields: ["mortgagee_name_address", "mortgagee_interest"],
-    },
-    {
-      section: "Commercial Coverage (v2)",
-      name: "loss_payees",
-      loopVar: "l",
-      fields: ["loss_payee_name_address", "loss_payee_interest"],
-    },
-    {
-      section: "Commercial Coverage (v2)",
-      name: "additional_insureds",
-      loopVar: "a",
-      fields: ["additional_insured_name_address", "additional_insured_with_respect_to"],
-    },
-  ];
 const testClientSearch = ref<{ label: string; value: string } | null>(null);
 const testClientSuggestions = ref<{ label: string; value: string }[]>([]);
 const loadingTestClients = ref(false);
 const testClientCode = ref<string | null>(null);
-const testPolicyId = ref<number | null>(null);
-const testPolicyOptions = ref<{ label: string; value: number }[]>([]);
-const loadingTestPolicies = ref(false);
 const testCustomValues = ref<Record<string, string | boolean>>({});
 const testing = ref(false);
 const testError = ref("");
@@ -1141,23 +963,8 @@ async function searchTestClients(event: { query: string }) {
   }
 }
 
-async function onTestClientSelect(event: { value: { label: string; value: string } }) {
+function onTestClientSelect(event: { value: { label: string; value: string } }) {
   testClientCode.value = event.value.value;
-  testPolicyId.value = null;
-  testPolicyOptions.value = [];
-  if (!template.value?.requires_policy) return;
-  loadingTestPolicies.value = true;
-  try {
-    const policies = await policiesApi.list({ customer_code: event.value.value });
-    testPolicyOptions.value = policies.map((p) => ({
-      label: `${p.policy_number} — ${p.line_of_business ?? ""}`,
-      value: p.id,
-    }));
-  } catch {
-    testPolicyOptions.value = [];
-  } finally {
-    loadingTestPolicies.value = false;
-  }
 }
 
 async function runTestGenerate() {
@@ -1168,7 +975,6 @@ async function runTestGenerate() {
   try {
     testResult.value = await templateApi.generate(template.value.id, {
       client_code: testClientCode.value,
-      policy_id: testPolicyId.value,
       custom_values: testCustomValues.value,
     });
   } catch (e: any) {

@@ -176,27 +176,27 @@ reference/path refusal, rollback and durable post-commit cleanup recovery.
 ```
 pages/accounts/
   AccountsPage.vue        — searchable list with "New Account" button
-  AccountDetailPage.vue   — tabbed detail (Policies, Quotes, Members, Documents,
-                            Activities, Financials, Commercial Apps)
+  AccountDetailPage.vue   — shared Members/contact summary and rewrite-only
+                            Policies/Quotes, Activities and Documents tabs
 
 components/accounts/
   ClientFormDialog.vue        — create / edit account form
   ClientEditDrawer.vue        — inline edit drawer on detail page
   ClientMembersCard.vue       — members summary card
-  ClientPoliciesTab.vue       — active policies tab
-  ClientQuotesTab.vue         — quotes tab
+  ClientPoliciesTab.vue       — retired legacy component; not mounted
+  ClientQuotesTab.vue         — rewrite-only draft/withdrawn quotes and creation
   ClientActivitiesTab.vue     — activities tab
-  ClientDocumentsTab.vue      — documents tab
-  ClientFinancialsTab.vue     — premium/commission financials tab
-  ClientCommercialAppsTab.vue — commercial applications tab
+  ClientDocumentsTab.vue      — shared account documents, without legacy policy selectors
+  ClientFinancialsTab.vue     — retired legacy financials component; not mounted
+  ClientCommercialAppsTab.vue — retired commercial applications component; not mounted
   MergeClientDialog.vue       — merge two accounts
   MemberEditDrawer.vue        — edit member profile from account context
   MemberLinkEditDialog.vue    — edit member↔account link (role, type)
   clientFormPayload.ts        — shared form-to-payload transformer
 
 pages/prospects/
-  ProspectsPage.vue                 — prospect pipeline and Auto PDF import entry point
-  ProspectAutoQuoteIntakePage.vue   — account and Member resolution for Auto quote PDFs
+  ProspectsPage.vue                 — prospect pipeline and Auto/Home PDF import entry point
+  ProspectAutoQuoteIntakePage.vue   — shared account/Member resolution and rewrite Auto/Home save
 
 services/
   accountsApi.ts  — all types (Account, Policy, PolicyEvent, PolicyInsured,
@@ -209,19 +209,21 @@ services/
 
 ## Key Workflows
 
-**Standard New Quote:** the account action opens a dialog containing only the
-Line of Business selector. Selecting Auto opens the standard Auto tabbed workspace
-(Policy Information, Drivers, Vehicles & Coverages), shared with Edit Assets via
-`AutoPolicyWorkspace.vue`. It is not the policy-rewrite pilot and does not change
-pilot enrollment or storage. Insurer, agreement, quote number, dates, premium,
-named insureds, and addresses are completed on Policy Information. Driver and
-vehicle edits stay in memory until Save Quote. Saving uses the existing policies
-API followed by the standard Auto assets API. If assets fail after the policy
-is created, the workspace keeps the created policy ID, locks already-saved policy
-information, and permits an explicit assets retry without creating another quote.
-Returning after save/cancel resets this cached workspace for the next new quote.
-Other LOBs are not interpreted as Auto; their existing quote-information flow is
-unchanged. Billing Type retirement is handled separately, not by this workflow.
+**Current quote entry:** Actions → New Policy opens the Quotes tab, which offers
+Auto, Home and Commercial creation directly. There is no enrollment mode, legacy
+quote table, legacy issue/delete dialog, or on-demand legacy coverage conversion.
+Only the global new-quote switch controls availability; existing records remain
+accessible while paused. The deactivation warning counts current/upcoming
+rewrite policies, not migrated legacy copies.
+
+Account document actions remain available, but no longer offer legacy policy
+assignments. Templates that require a policy are generated from the matching
+policy/quote workspace instead; the account dialog offers general templates.
+Filesystem imports cannot silently inherit a legacy policy suggestion.
+
+The former legacy LOB-selection dialog and standard Auto workspace are no longer
+reachable from account actions. Old workspace URLs redirect without interpreting
+legacy IDs as rewrite quote IDs.
 
 **Create account:** `ClientFormDialog` → `POST /accounts` → router push to `/accounts/:code`.
 The request may include a `members` array of Member-creation/link commands; the

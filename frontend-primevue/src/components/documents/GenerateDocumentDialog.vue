@@ -92,7 +92,7 @@
       </div>
 
       <!-- Policy selection (required or optional) -->
-      <div>
+      <div v-if="policies.length">
         <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
           Policy
           <span v-if="selectedTemplate?.requires_policy" class="text-red-500">*</span>
@@ -394,7 +394,12 @@ import Checkbox from "primevue/checkbox";
 import RadioButton from "primevue/radiobutton";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
-import { templateApi, type DocumentTemplate, type CustomFieldDef } from "@/services/templateApi";
+import {
+  templateApi,
+  isAccountDocumentTemplate,
+  type DocumentTemplate,
+  type CustomFieldDef,
+} from "@/services/templateApi";
 import type { Policy } from "@/services/clientsApi";
 import type { AdditionalInterest } from "@/services/contactsApi";
 import { autoCoverageApi, type OntarioVehicle } from "@/services/coverageApi";
@@ -461,8 +466,11 @@ const categoryOptions = computed(() => {
 });
 
 const filteredTemplates = computed(() => {
-  if (!selectedCategory.value) return templates.value;
-  return templates.value.filter((t) => (t.category ?? "Other") === selectedCategory.value);
+  return templates.value.filter(
+    (t) =>
+      (props.policies.length > 0 || isAccountDocumentTemplate(t)) &&
+      (!selectedCategory.value || (t.category ?? "Other") === selectedCategory.value),
+  );
 });
 
 const policyOptions = computed(() => {
@@ -577,6 +585,12 @@ async function goToStep2() {
   loadingDetail.value = true;
   try {
     const detail = await templateApi.get(selectedTemplate.value.id);
+    if (!props.policies.length && !isAccountDocumentTemplate(detail)) {
+      selectedTemplate.value = null;
+      errorMessage.value =
+        "This template uses policy fields. Generate policy documents from the policy or quote workspace.";
+      return;
+    }
     customFields.value = detail.field_mappings?.custom_fields ?? [];
     // Pre-fill default values
     for (const f of customFields.value) {

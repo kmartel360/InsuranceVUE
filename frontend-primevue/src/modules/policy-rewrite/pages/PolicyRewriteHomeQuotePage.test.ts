@@ -65,7 +65,7 @@ const account: Account = {
   created_at: null,
   updated_at: null,
   version: 3,
-  policy_rewrite_available: true,
+  policy_rewrite_global_enabled: true,
   total_premium: null,
   total_premium_formatted: null,
   total_commission: null,

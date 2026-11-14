@@ -93,8 +93,7 @@ const tabs: TabDef[] = [
     key: "system",
     label: "System",
     icon: "pi-globe",
-    description:
-      "App-wide timezone, policy rewrite pilot switch and guarded fake-test-account reset",
+    description: "App-wide timezone, new-quote pause switch and guarded fake-test-account reset",
   },
 ];
 

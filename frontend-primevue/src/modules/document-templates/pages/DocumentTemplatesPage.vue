@@ -3,9 +3,9 @@
     <!-- Page header -->
     <div class="flex items-start justify-between gap-4">
       <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Document Templates</h2>
+        <h2 class="text-xl font-semibold text-surface-900 m-0">Account Document Templates</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Manage categories and .docx templates for automated document generation
+          General account documents. Manage policy documents under Policy Document Templates.
         </p>
       </div>
       <div class="flex items-center gap-2 shrink-0">
@@ -15,14 +15,6 @@
           severity="secondary"
           size="small"
           @click="openCreateCategory"
-        />
-        <Button
-          label="Download Starter Template"
-          icon="pi pi-download"
-          severity="secondary"
-          size="small"
-          v-tooltip="'Download the Auto Policy Change Letter starter .docx'"
-          @click="downloadStarterTemplate"
         />
         <Button
           label="Upload Template"
@@ -344,28 +336,10 @@
         </div>
         <div class="grid grid-cols-2 gap-2 pt-1">
           <div class="flex items-center gap-2">
-            <Checkbox
-              v-model="editForm.requires_policy"
-              :binary="true"
-              inputId="edit-req-policy"
-            /><label for="edit-req-policy" class="text-sm text-surface-700 cursor-pointer"
-              >Requires Policy</label
-            >
-          </div>
-          <div class="flex items-center gap-2">
             <Checkbox v-model="editForm.is_active" :binary="true" inputId="edit-is-active" /><label
               for="edit-is-active"
               class="text-sm text-surface-700 cursor-pointer"
               >Active</label
-            >
-          </div>
-          <div class="flex items-center gap-2">
-            <Checkbox
-              v-model="editForm.show_coverages"
-              :binary="true"
-              inputId="edit-show-cov"
-            /><label for="edit-show-cov" class="text-sm text-surface-700 cursor-pointer"
-              >Show Coverages</label
             >
           </div>
           <div class="flex items-center gap-2">
@@ -386,63 +360,6 @@
               >Named Insured</label
             >
           </div>
-        </div>
-        <div class="mt-3">
-          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-            >Policy Type Filter</label
-          >
-          <Select
-            v-model="editForm.policy_type"
-            :options="[
-              { label: 'Auto / Vehicle', value: 'auto' },
-              { label: 'Home / Property', value: 'home' },
-              { label: 'Commercial / Liability', value: 'commercial' },
-            ]"
-            option-label="label"
-            option-value="value"
-            placeholder="All policies (no filter)"
-            class="w-full"
-            size="small"
-            show-clear
-          />
-        </div>
-        <div class="mt-3">
-          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-            >Template Purpose</label
-          >
-          <Select
-            v-model="editForm.template_purpose"
-            :options="[
-              { label: 'Policy Change Letter (shared, all LOBs)', value: 'policy_change_letter' },
-            ]"
-            option-label="label"
-            option-value="value"
-            placeholder="None (plain client document)"
-            class="w-full"
-            size="small"
-            show-clear
-          />
-        </div>
-        <div class="mt-3">
-          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-            >Coverage Template</label
-          >
-          <Select
-            v-model="editForm.coverage_template_id"
-            :options="coverageTemplateOptions"
-            option-label="label"
-            option-value="value"
-            placeholder="None (universal fields only)"
-            class="w-full"
-            size="small"
-            show-clear
-            :loading="loadingCoverageTemplates"
-          />
-          <p class="text-xs text-surface-400 mt-1 mb-0">
-            Scopes the field-mapping picker to this CoverageTemplate's assigned components only
-            (e.g. "Certificate of Liability" → "General Liability"), instead of every component in
-            the builder. Policy/Account/Client/Insurance Company fields remain available either way.
-          </p>
         </div>
       </div>
       <template #footer>
@@ -552,9 +469,11 @@ import Skeleton from "primevue/skeleton";
 import ConfirmDialog from "primevue/confirmdialog";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
-import { templateApi, type DocumentTemplate } from "@/services/templateApi";
-import { commercialWizardApi, type CoverageTemplate } from "@/services/commercialWizardApi";
-import { api } from "@/services/api";
+import {
+  templateApi,
+  isAccountDocumentTemplate,
+  type DocumentTemplate,
+} from "@/services/templateApi";
 import { fmtDate } from "@/utils/datetime";
 import {
   getAllCategories,
@@ -583,21 +502,6 @@ const showInactive = ref(false);
 // ─── Dialog flags ─────────────────────────────────────────────────────────────
 const showWizardDialog = ref(false);
 
-async function downloadStarterTemplate() {
-  try {
-    const response = await api.get("/auto-policy/change-letter-template/starter", {
-      responseType: "blob",
-    });
-    const url = URL.createObjectURL(response.data as Blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "auto_change_letter_template.docx";
-    a.click();
-    URL.revokeObjectURL(url);
-  } catch {
-    toast.add({ severity: "error", summary: "Download failed", life: 4000 });
-  }
-}
 const showEditDialog = ref(false);
 const showCategoryDialog = ref(false);
 
@@ -619,24 +523,6 @@ const editForm = ref({
   template_purpose: null as string | null,
   coverage_template_id: null as number | null,
 });
-
-const coverageTemplates = ref<CoverageTemplate[]>([]);
-const loadingCoverageTemplates = ref(false);
-const coverageTemplateOptions = computed(() =>
-  coverageTemplates.value.map((t) => ({ label: t.name, value: t.id })),
-);
-
-async function fetchCoverageTemplates() {
-  loadingCoverageTemplates.value = true;
-  try {
-    const res = await commercialWizardApi.getCoverageTemplates({ is_active: true });
-    coverageTemplates.value = res.data.application_types;
-  } catch {
-    // non-fatal
-  } finally {
-    loadingCoverageTemplates.value = false;
-  }
-}
 
 const catForm = ref<DocumentCategoryForm>({
   name: "",
@@ -782,11 +668,10 @@ async function loadTemplates() {
   const params: { is_active?: boolean } = {};
   if (!showInactive.value) params.is_active = true;
   const data = await templateApi.list(params);
-  templates.value = data;
+  templates.value = data.filter(isAccountDocumentTemplate);
 }
 
 onMounted(loadAll);
-onMounted(fetchCoverageTemplates);
 
 // ─── Template actions ─────────────────────────────────────────────────────────
 function openUploadWizard() {

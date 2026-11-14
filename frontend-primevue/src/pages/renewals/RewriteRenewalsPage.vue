@@ -1,10 +1,8 @@
 <template>
   <div class="p-6 space-y-5">
     <div>
-      <h2 class="text-xl font-semibold text-surface-900 m-0">Rewrite Renewals</h2>
-      <p class="text-sm text-surface-500 m-0 mt-0.5">
-        Pipeline view of upcoming policy-rewrite renewals
-      </p>
+      <h2 class="text-xl font-semibold text-surface-900 m-0">Renewals</h2>
+      <p class="text-sm text-surface-500 m-0 mt-0.5">Pipeline view of upcoming policy renewals</p>
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
@@ -30,7 +28,13 @@
     <Message v-else-if="error" severity="error" :closable="false">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <span>{{ error }}</span>
-        <Button label="Retry" icon="pi pi-refresh" size="small" severity="secondary" @click="loadRenewals" />
+        <Button
+          label="Retry"
+          icon="pi pi-refresh"
+          size="small"
+          severity="secondary"
+          @click="loadRenewals"
+        />
       </div>
     </Message>
 
@@ -203,10 +207,7 @@
           style="min-width: 120px"
         >
           <template #body="{ data }: { data: RewriteRenewalTerm }">
-            <span
-              v-if="data.at_risk_commission != null"
-              class="text-sm font-semibold text-primary"
-            >
+            <span v-if="data.at_risk_commission != null" class="text-sm font-semibold text-primary">
               ${{ formatCurrency(data.at_risk_commission) }}
             </span>
             <span v-else class="text-surface-300">—</span>
@@ -349,7 +350,9 @@ const renewedCount = computed(
   () => terms.value.filter((term) => term.renewal_status === "renewed").length,
 );
 const uniqueInsurers = computed(() =>
-  [...new Set(terms.value.map((term) => term.insurance_company).filter(Boolean) as string[])].sort(),
+  [
+    ...new Set(terms.value.map((term) => term.insurance_company).filter(Boolean) as string[]),
+  ].sort(),
 );
 const uniqueLobs = computed(() =>
   [...new Set(terms.value.map((term) => term.line_of_business).filter(Boolean) as string[])].sort(),

@@ -201,11 +201,8 @@
                 </TabPanel>
                 <TabPanel value="quotes">
                   <ClientQuotesTab
-                    :quotes="[]"
-                    hide-legacy
                     :customer-code="customerCode"
                     :client="client"
-                    :account-members="accountMembers"
                     :rewrite-quotes="unissuedRewriteQuotes"
                     :rewrite-loading="rewriteLoading"
                     :rewrite-load-error="rewriteLoadError"
@@ -224,7 +221,6 @@
                     ref="documentsTabRef"
                     :key="customerCode"
                     :customer-code="customerCode"
-                    :policies="client.policies ?? []"
                     @send-email="onDocumentSendEmail"
                   />
                 </TabPanel>
@@ -369,6 +365,10 @@
                 This client has active policies. Deactivating will not cancel them.
               </p>
             </div>
+            <Message v-if="rewriteLoading || rewriteLoadError" severity="warn" :closable="false">
+              Policy status could not yet be confirmed. Deactivating this account will not cancel
+              its policies.
+            </Message>
           </div>
           <template #footer>
             <Button label="Cancel" severity="secondary" @click="showDeactivateDialog = false" />
@@ -577,8 +577,8 @@ const deactivateLoading = ref(false);
 
 const activePolicyCount = computed(
   () =>
-    (client.value?.policies ?? []).filter(
-      (p) => p.issued_at !== null && p.policy_status === "active",
+    issuedRewritePolicies.value.filter(
+      (policy) => policy.in_force === true || policy.term_state === "future",
     ).length,
 );
 const supportingDataWarning = computed(() => {

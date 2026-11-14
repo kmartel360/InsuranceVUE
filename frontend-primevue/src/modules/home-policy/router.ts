@@ -4,31 +4,31 @@ const routes: RouteRecordRaw[] = [
   {
     path: "home-policies",
     name: "home-policies",
-    component: () => import("./pages/HomePolicyListPage.vue"),
+    redirect: "/rewrite-book-of-business",
     meta: { title: "Home Policies", icon: "pi-home" },
   },
   {
     path: "home-policies/new",
     name: "home-policy-new",
-    component: () => import("./pages/HomePolicyNewBusinessPage.vue"),
+    redirect: "/rewrite-book-of-business",
     meta: { title: "New Home Policy" },
   },
   {
     path: "home-policies/:id",
     name: "home-policy-detail",
-    component: () => import("./pages/HomePolicyDetailPage.vue"),
+    redirect: "/rewrite-book-of-business",
     meta: { title: "Home Policy" },
   },
   {
     path: "home-policies/:id/assets",
     name: "home-policy-assets",
-    component: () => import("./pages/HomePolicyAssetsPage.vue"),
+    redirect: "/rewrite-book-of-business",
     meta: { title: "Edit Assets" },
   },
   {
     path: "home-policies/:id/change",
     name: "home-policy-change",
-    component: () => import("./pages/HomePolicyChangePage.vue"),
+    redirect: "/rewrite-book-of-business",
     meta: { title: "Policy Change" },
   },
 ];

@@ -2,7 +2,6 @@
 import { ref, onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
-import type { Policy } from "@/services/clientsApi";
 import { documentsApi, type ClientDocument } from "@/services/documentsApi";
 import { viewNative, downloadNative } from "@/utils/native";
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
@@ -11,7 +10,7 @@ import ImportDocumentsDialog from "@/components/documents/ImportDocumentsDialog.
 import MergeDocumentsDialog from "@/components/documents/MergeDocumentsDialog.vue";
 import { formatDate } from "@/utils/formatters";
 
-const props = defineProps<{ customerCode: string; policies: Policy[] }>();
+const props = defineProps<{ customerCode: string }>();
 const toast = useToast();
 const confirm = useConfirm();
 
@@ -52,17 +51,6 @@ async function viewDocument(d: ClientDocument) {
   } catch {
     toast.add({ severity: "error", summary: "Error", detail: "Could not open file", life: 3000 });
   }
-}
-
-/** Resolve a human-readable policy label from the document or the policies prop. */
-function policyLabel(doc: ClientDocument): string {
-  if (doc.policy?.policy_number) return doc.policy.policy_number;
-  if (doc.policy_id != null) {
-    const match = props.policies.find((p) => p.id === doc.policy_id);
-    if (match) return match.policy_number;
-    return String(doc.policy_id);
-  }
-  return "—";
 }
 
 async function downloadDocument(d: ClientDocument) {
@@ -190,11 +178,6 @@ const emit = defineEmits<{
           }}</span>
         </template>
       </Column>
-      <Column header="Policy" style="width: 140px">
-        <template #body="{ data: d }">
-          <span class="text-sm text-surface-700">{{ policyLabel(d) }}</span>
-        </template>
-      </Column>
       <Column header="Date" style="width: 120px">
         <template #body="{ data: d }">
           <span class="text-sm text-surface-700">{{
@@ -254,27 +237,15 @@ const emit = defineEmits<{
     <GenerateDocumentDialog
       v-model="showGenerateDialog"
       :client-code="customerCode"
-      :policies="policies"
       @generated="load"
       @send-email="emit('send-email', $event)"
     />
-    <UploadDocumentDialog
-      v-model="showUploadDialog"
-      :client-code="customerCode"
-      :policies="policies"
-      @uploaded="load"
-    />
+    <UploadDocumentDialog v-model="showUploadDialog" :client-code="customerCode" @uploaded="load" />
     <ImportDocumentsDialog
       v-model="showImportDialog"
       :client-code="customerCode"
-      :policies="policies"
       @imported="load"
     />
-    <MergeDocumentsDialog
-      v-model="showMergeDialog"
-      :client-code="customerCode"
-      :policies="policies"
-      @merged="load"
-    />
+    <MergeDocumentsDialog v-model="showMergeDialog" :client-code="customerCode" @merged="load" />
   </div>
 </template>

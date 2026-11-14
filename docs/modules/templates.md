@@ -7,6 +7,25 @@ The system provides two distinct but related template systems:
 
 This document covers both.
 
+### Current frontend boundary
+
+The legacy commercial application/template-management dashboard is retired and
+redirects to Coverage Builder Rewrite. Old policy-template records are not
+silently converted or treated as rewrite template IDs.
+
+**General Document Templates** now manages account-only documents. Uploads no
+longer offer legacy policy requirements, coverage/template assignments, policy
+filters, automatic policy change-letter hooks or the legacy Auto starter file.
+Account field mapping and suggestions are restricted to shared account/Member
+and additional-interest sources; legacy policy/Auto/Home/commercial sources,
+policy test pickers and old repeater references are removed. A bookmark to an
+old policy template's mapping page opens the rewrite template library instead.
+Account generation also rejects old policy-dependent mappings explicitly.
+
+**Policy Document Templates** remains the rewrite-only policy template manager
+described below. Generate policy documents from the corresponding saved quote
+or issued policy, not from an account dialog using legacy policy IDs.
+
 Schema maintenance note (2026-11-02): the forward migration
 [schema_index_names_001](../../migrations/versions/schema_index_names_001.py)
 renames legacy `commapp_*` index names on `coverage_templates`,
@@ -50,7 +69,8 @@ financials, plus **Generate document** for ordinary templates. Saved Auto quote
 editors also offer both actions. Rewrite policy rows in the account Policies tab
 and saved quote rows in Quotes offer the general document action alongside their
 existing coverage, renewal and issue controls. Home, prebuilt Commercial and
-Forms detail toolbars offer the general action too; legacy actions are unchanged.
+Forms detail toolbars offer the general action too. Legacy frontend actions
+are retired; legacy backend APIs are unchanged.
 
 Liability slips use the packaged, fillable single-card master in
 `app/services/policy/rewrite_documents/assets/liability_slip.pdf`, preserving the

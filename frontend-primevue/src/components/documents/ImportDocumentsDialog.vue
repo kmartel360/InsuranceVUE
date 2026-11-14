@@ -55,7 +55,7 @@
           </template>
         </Column>
 
-        <Column header="Suggested Policy" style="width: 160px">
+        <Column v-if="policies.length" header="Suggested Policy" style="width: 160px">
           <template #body="{ data: f }">
             <span class="text-surface-500">
               {{ policyLabel(f.policy_id) }}
@@ -78,7 +78,7 @@
           </template>
         </Column>
 
-        <Column header="Policy" style="width: 180px">
+        <Column v-if="policies.length" header="Policy" style="width: 180px">
           <template #body="{ data: f }">
             <Select
               v-model="assignments[f.file_path].policy_id"
@@ -109,6 +109,7 @@
           show-clear
         />
         <Select
+          v-if="policies.length"
           v-model="bulkPolicy"
           :options="policyOptions"
           option-label="label"
@@ -226,7 +227,9 @@ async function scan() {
     for (const f of found) {
       assignments.value[f.file_path] = {
         category_id: null,
-        policy_id: f.policy_id ?? null,
+        policy_id: props.policies.some((policy) => policy.id === f.policy_id)
+          ? (f.policy_id ?? null)
+          : null,
       };
     }
     // Auto-select all

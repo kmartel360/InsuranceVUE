@@ -57,7 +57,7 @@ async function load() {
     if (loadedQuote?.status !== undefined && loadedQuote.status !== "quote") {
       throw new Error("Only unissued Home quotes can be edited.");
     }
-    if (!loadedQuote && !loadedAccount.policy_rewrite_available) {
+    if (!loadedQuote && !loadedAccount.policy_rewrite_global_enabled) {
       throw new Error(
         "New Home quotes are globally paused. Existing rewrite quotes remain available.",
       );

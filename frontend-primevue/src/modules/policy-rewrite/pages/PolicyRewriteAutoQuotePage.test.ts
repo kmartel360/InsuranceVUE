@@ -26,7 +26,7 @@ vi.mock("vue-router", () => ({
 
 let wrapper: VueWrapper;
 beforeEach(() => {
-  mocks.getAccount.mockResolvedValue({ name: "Jane Doe", policy_rewrite_available: true });
+  mocks.getAccount.mockResolvedValue({ name: "Jane Doe", policy_rewrite_global_enabled: true });
   mocks.getMembers.mockResolvedValue([]);
   mocks.push.mockResolvedValue(undefined);
 });
@@ -43,6 +43,17 @@ async function open(quoteId?: string) {
 }
 
 describe("Routed rewrite Auto workspace", () => {
+  it("ignores historical account availability flags when global creation is enabled", async () => {
+    mocks.getAccount.mockResolvedValue({
+      name: "Jane Doe",
+      policy_rewrite_global_enabled: true,
+      policy_rewrite_available: false,
+      policy_rewrite_enabled: false,
+    });
+    await open();
+    expect(wrapper.findComponent(PolicyRewriteAutoQuoteForm).exists()).toBe(true);
+    expect(wrapper.text()).not.toContain("globally paused");
+  });
   it("loads the account and linked members and returns to Quotes after saving", async () => {
     await open();
     expect(mocks.getAccount).toHaveBeenCalledWith("100001");
@@ -55,7 +66,7 @@ describe("Routed rewrite Auto workspace", () => {
   });
 
   it("loads existing quotes even when creation is switched off", async () => {
-    mocks.getAccount.mockResolvedValue({ name: "Jane Doe", policy_rewrite_available: false });
+    mocks.getAccount.mockResolvedValue({ name: "Jane Doe", policy_rewrite_global_enabled: false });
     mocks.getQuote.mockResolvedValue({ id: 9, version: 7, status: "quote" });
     await open("9");
     expect(mocks.getQuote).toHaveBeenCalledWith("100001", 9);
@@ -64,8 +75,8 @@ describe("Routed rewrite Auto workspace", () => {
     );
   });
 
-  it("blocks new quotes when the account is not available for the pilot", async () => {
-    mocks.getAccount.mockResolvedValue({ name: "Jane Doe", policy_rewrite_available: false });
+  it("blocks new quotes only when global creation is paused", async () => {
+    mocks.getAccount.mockResolvedValue({ name: "Jane Doe", policy_rewrite_global_enabled: false });
     await open();
     expect(wrapper.text()).toContain("globally paused");
     expect(wrapper.findComponent(PolicyRewriteAutoQuoteForm).exists()).toBe(false);

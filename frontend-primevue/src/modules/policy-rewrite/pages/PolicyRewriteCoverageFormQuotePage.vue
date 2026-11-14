@@ -333,7 +333,7 @@ async function load() {
     account.value = loadedAccount;
     members.value = loadedMembers;
     if (quoteId === null) {
-      if (!loadedAccount.policy_rewrite_available) {
+      if (!loadedAccount.policy_rewrite_global_enabled) {
         throw new Error(
           "New policy-rewrite quotes are globally paused. Existing rewrite quotes remain available.",
         );

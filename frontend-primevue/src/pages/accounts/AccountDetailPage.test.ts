@@ -6,6 +6,7 @@ import { defineComponent } from "vue";
 import AccountDetailPage from "./AccountDetailPage.vue";
 import TestAccountResetDialog from "@/components/accounts/TestAccountResetDialog.vue";
 import ClientQuotesTab from "@/components/accounts/ClientQuotesTab.vue";
+import ClientDocumentsTab from "@/components/accounts/ClientDocumentsTab.vue";
 import ClientPoliciesTab from "@/components/accounts/ClientPoliciesTab.vue";
 import RewriteAccountPolicies from "@/modules/policy-rewrite/components/RewriteAccountPolicies.vue";
 import Tabs from "primevue/tabs";
@@ -219,9 +220,12 @@ it("hides legacy policies and quotes and excludes them from tab counts", async (
   component.findComponent(RewriteAccountPolicies).vm.$emit("reload");
   await flushPromises();
   expect(component.findComponent(ClientQuotesTab).props()).toMatchObject({
-    quotes: [],
-    hideLegacy: true,
+    rewriteQuotes: [expect.objectContaining({ id: 1 })],
   });
+  expect(component.findComponent(ClientQuotesTab).props()).not.toHaveProperty("quotes");
+  expect(component.findComponent(ClientQuotesTab).props()).not.toHaveProperty("hideLegacy");
+  expect(component.findComponent(ClientDocumentsTab).props()).not.toHaveProperty("policies");
+  expect(component.text()).not.toMatch(/enroll|opt.in|legacy/i);
   expect(component.findComponent(ClientPoliciesTab).exists()).toBe(false);
   const tabs = component.findAllComponents(Tab);
   expect(tabs.find((tab) => tab.props().value === "policies")!.text()).toContain("1");
@@ -238,8 +242,26 @@ it("opens rewrite quote choices from New Policy instead of the legacy creation d
   action!.command!({ originalEvent: new Event("click"), item: action! });
   await flushPromises();
   expect(component.findComponent(Tabs).props()).toMatchObject({ value: "quotes" });
-  expect(component.findComponent(ClientQuotesTab).props()).toMatchObject({ hideLegacy: true });
+  expect(component.findComponent(ClientQuotesTab).props()).not.toHaveProperty("hideLegacy");
   expect(component.findComponent(ClientPoliciesTab).exists()).toBe(false);
+});
+
+it("uses current rewrite terms rather than legacy copies in the deactivation warning", async () => {
+  const component = await open(true, [
+    { ...rewriteRecord(1, "issued"), in_force: true, term_state: "in_force" },
+    { ...rewriteRecord(2, "issued"), in_force: false, term_state: "cancelled" },
+    { ...rewriteRecord(3, "issued"), in_force: false, term_state: "expired" },
+    { ...rewriteRecord(4, "issued"), in_force: false, term_state: "future" },
+  ]);
+  const account = await mocks.get();
+  mocks.get.mockResolvedValue({
+    ...account,
+    policies: [{ issued_at: "2026-01-01", policy_status: "active" }],
+  });
+  component.findComponent(RewriteAccountPolicies).vm.$emit("reload");
+  await flushPromises();
+  const vm = component.vm as typeof component.vm & { activePolicyCount: number };
+  expect(vm.activePolicyCount).toBe(2);
 });
 it("does not replace a newer issued-policy refresh with an older quote response", async () => {
   const component = await open(true, [rewriteRecord(1, "quote")]);

@@ -1,7 +1,7 @@
 <template>
   <Dialog
     v-model:visible="visible"
-    header="Upload Document Template"
+    header="Upload Account Document Template"
     :style="{ width: '620px', maxWidth: '96vw' }"
     modal
     @show="onShow"
@@ -77,7 +77,7 @@
           </label>
           <InputText
             v-model="templateName"
-            placeholder="e.g., Certificate of Insurance"
+            placeholder="e.g., Account Contact Letter"
             class="w-full"
             size="small"
           />
@@ -114,18 +114,6 @@
 
         <div class="grid grid-cols-2 gap-2 pt-1">
           <div class="flex items-center gap-2">
-            <Checkbox v-model="requiresPolicy" :binary="true" inputId="w-requires-policy" />
-            <label for="w-requires-policy" class="text-sm text-surface-700 cursor-pointer"
-              >Requires Policy</label
-            >
-          </div>
-          <div class="flex items-center gap-2">
-            <Checkbox v-model="showCoverages" :binary="true" inputId="w-show-coverages" />
-            <label for="w-show-coverages" class="text-sm text-surface-700 cursor-pointer"
-              >Show Coverages</label
-            >
-          </div>
-          <div class="flex items-center gap-2">
             <Checkbox v-model="showCertificateHolder" :binary="true" inputId="w-show-cert-holder" />
             <label for="w-show-cert-holder" class="text-sm text-surface-700 cursor-pointer"
               >Show Certificate Holder</label
@@ -137,45 +125,6 @@
               >Show Named Insured</label
             >
           </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-            Policy Type Filter
-          </label>
-          <Select
-            v-model="policyType"
-            :options="policyTypeOptions"
-            option-label="label"
-            option-value="value"
-            placeholder="All policies (no filter)"
-            class="w-full"
-            size="small"
-            show-clear
-          />
-          <p class="text-xs text-surface-400 mt-1 mb-0">
-            Limits which policies appear in the policy dropdown when generating this template.
-          </p>
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-            Template Purpose
-          </label>
-          <Select
-            v-model="templatePurpose"
-            :options="templatePurposeOptions"
-            option-label="label"
-            option-value="value"
-            placeholder="None (plain client document)"
-            class="w-full"
-            size="small"
-            show-clear
-          />
-          <p class="text-xs text-surface-400 mt-1 mb-0">
-            Only set this if a backend process looks up this exact template by purpose (e.g. the
-            shared policy change letter used for all lines of business).
-          </p>
         </div>
       </div>
     </div>
@@ -235,24 +184,11 @@ const selectedFile = ref<File | null>(null);
 const templateName = ref("");
 const description = ref("");
 const category = ref("");
-const requiresPolicy = ref(true);
-const showCoverages = ref(false);
 const showCertificateHolder = ref(false);
 const showNamedInsured = ref(false);
-const policyType = ref<string | null>(null);
-const templatePurpose = ref<string | null>(null);
 const dragging = ref(false);
 const loadingCategories = ref(false);
 const categoryOptions = ref<{ value: string; title: string }[]>([]);
-
-const policyTypeOptions = [
-  { label: "Auto / Vehicle", value: "auto" },
-  { label: "Home / Property", value: "home" },
-  { label: "Commercial / Liability", value: "commercial" },
-];
-const templatePurposeOptions = [
-  { label: "Policy Change Letter (shared, all LOBs)", value: "policy_change_letter" },
-];
 
 async function loadCategories() {
   loadingCategories.value = true;
@@ -328,12 +264,12 @@ async function handleUpload() {
     const meta = {
       name: templateName.value,
       category: category.value,
-      requires_policy: requiresPolicy.value,
-      show_coverages: showCoverages.value,
+      requires_policy: false,
+      show_coverages: false,
       show_certificate_holder: showCertificateHolder.value,
       show_named_insured: showNamedInsured.value,
-      policy_type: policyType.value || null,
-      template_purpose: templatePurpose.value || null,
+      policy_type: null,
+      template_purpose: null,
       ...(description.value ? { description: description.value } : {}),
     };
     const uploaded = await templateApi.upload(selectedFile.value, meta);
@@ -357,12 +293,8 @@ function resetState() {
   templateName.value = "";
   description.value = "";
   category.value = "";
-  requiresPolicy.value = true;
-  showCoverages.value = false;
   showCertificateHolder.value = false;
   showNamedInsured.value = false;
-  policyType.value = null;
-  templatePurpose.value = null;
   error.value = "";
 }
 </script>

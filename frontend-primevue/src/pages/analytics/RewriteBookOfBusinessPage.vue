@@ -3,10 +3,10 @@
     <!-- Header -->
     <div class="flex items-center justify-between flex-wrap gap-3">
       <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Rewrite Book of Business</h2>
+        <h2 class="text-xl font-semibold text-surface-900 m-0">Book of Business</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">
           {{ data?.agent?.name ? `For ${data.agent.name} · ` : "" }}
-          {{ activeOnly ? "In-force rewrite terms as of today" : "Rewrite terms ending within the past 12 months" }}
+          {{ activeOnly ? "In-force terms as of today" : "Terms ending within the past 12 months" }}
         </p>
       </div>
       <div class="flex items-center gap-4">
@@ -45,7 +45,7 @@
             <p class="text-2xl font-bold text-surface-700 m-0">
               {{ data.summary.total_policies?.toLocaleString() }}
             </p>
-            <p class="text-xs text-surface-400 m-0 mt-1">reported rewrite terms</p>
+            <p class="text-xs text-surface-400 m-0 mt-1">reported terms</p>
           </template>
         </Card>
         <Card>

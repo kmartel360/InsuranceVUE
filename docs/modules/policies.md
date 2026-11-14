@@ -68,13 +68,15 @@ Junction between a policy and its named insureds (members with role `named_insur
 
 ---
 
-## Policy Rewrite Pilot Rollout
+## Policy Rewrite Default Workflow
 
 **Ownership boundary:** legacy Auto and the rewrite now have separate
 implementations. See [Auto rewrite isolation and legacy impact review](policy_rewrite_isolation.md)
 for file ownership, shared-service boundaries, and the required impact log for
-future legacy changes. Prospect intake and standard legacy quote entry points
-are not being rerouted.
+future legacy changes. Frontend quote entry, prospect Auto/Home PDF intake,
+daily policy reporting and account policy/quote tabs now use rewrite exclusively.
+Retired workspaces have redirect-only routes and are not imported by the active
+router. Shared accounts, Members, agreements and account documents remain.
 
 ### Auto Editor Layout
 
@@ -90,13 +92,10 @@ This layout is opt-in through `VehicleCard.compact`, its `coverages` slot, and
 this presentation through its own components, including embedded per-vehicle
 PDF import. It does not import the legacy workspace or save/bind logic.
 
-Account **New Quote** now selects only LOB in its dialog. For an Auto LOB, the
-destination shares `AutoPolicyWorkspace` with Edit Assets: Policy Information,
-Drivers, and Vehicles & Coverages are available in the same standard Auto shell.
-It uses the standard policy and Auto assets APIs, not rewrite-pilot APIs. New
-draft assets are not saved on navigation. A partial policy/assets save retains
-the policy ID for an explicit asset retry rather than recreating the policy.
-The standalone stepper and the gated rewrite pilot remain separate entry points.
+Account **New Policy** now opens the Quotes tab's Auto/Home/Commercial choices.
+The former standard Auto workspace and its legacy policy/assets save sequence
+are retired from the frontend. The active quote component has no legacy mode,
+conversion action, legacy issue/delete dialog or enrollment client command.
 
 The standard Auto **Drivers** editor uses `DriverCard.compact` in the shared
 workspace and Make a Change. Populated compact cards open expanded with the

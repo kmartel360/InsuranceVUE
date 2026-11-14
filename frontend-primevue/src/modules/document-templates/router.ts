@@ -16,7 +16,7 @@ const documentTemplatesRoutes: RouteRecordRaw[] = [
   {
     path: "admin/template-management",
     name: "admin-template-management",
-    component: () => import("./pages/TemplateManagementDashboardPage.vue"),
+    redirect: "/admin/coverage-builder-rewrite",
     meta: { title: "Template Management", requiresAdmin: true },
   },
 ];

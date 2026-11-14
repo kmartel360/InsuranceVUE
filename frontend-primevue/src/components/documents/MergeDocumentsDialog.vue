@@ -159,7 +159,7 @@
             :loading="loadingCategories"
           />
         </div>
-        <div>
+        <div v-if="policies.length">
           <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
             Policy
             <span class="text-surface-400 font-normal normal-case tracking-normal ml-1"

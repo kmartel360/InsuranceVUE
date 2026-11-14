@@ -206,7 +206,7 @@ const router = createRouter({
         {
           path: "reports",
           name: "reports",
-          component: () => import("@/pages/reports/ReportsPage.vue"),
+          redirect: "/rewrite-book-of-business",
           meta: { title: "Reports", icon: "pi-chart-bar" },
         },
         {
@@ -246,32 +246,12 @@ const router = createRouter({
           meta: { title: "Admin", icon: "pi-cog", requiresAdmin: true },
         },
         ...documentTemplatesRoutes,
-        ...commercialAppRoutes.map((route) =>
-          route.path.startsWith("admin/step-builder") ||
-          route.path === "admin/application-builder" ||
-          route.path === "admin/signoff-library"
-            ? { path: route.path, name: route.name, redirect: "/admin/coverage-builder-rewrite" }
-            : route,
-        ),
+        ...commercialAppRoutes,
         ...coverageBuilderRewriteRoutes,
-        ...autoPolicyRoutes.map((route) => ({
-          path: route.path,
-          name: route.name,
-          redirect: "/rewrite-book-of-business",
-        })),
+        ...autoPolicyRoutes,
         ...policyRewriteRoutes,
-        ...homePolicyRoutes.map((route) => ({
-          path: route.path,
-          name: route.name,
-          redirect: "/rewrite-book-of-business",
-        })),
-        ...commercialCoverageV2Routes.map((route) => ({
-          path: route.path,
-          name: route.name,
-          redirect: route.path.startsWith("admin/")
-            ? "/admin/coverage-builder-rewrite"
-            : "/rewrite-book-of-business",
-        })),
+        ...homePolicyRoutes,
+        ...commercialCoverageV2Routes,
         {
           path: "admin/insurance-companies",
           name: "admin-insurance-companies",
@@ -341,8 +321,18 @@ const router = createRouter({
         {
           path: "admin/data-cleanup",
           name: "admin-data-cleanup",
-          component: () => import("@/pages/admin/DataCleanupPage.vue"),
+          redirect: "/admin",
           meta: { title: "Data Cleanup", requiresAdmin: true },
+        },
+        {
+          path: "admin/data-migration",
+          redirect: "/admin",
+          meta: { requiresAdmin: true },
+        },
+        {
+          path: "admin/commission-reports",
+          redirect: "/rewrite-earnings",
+          meta: { requiresAdmin: true },
         },
         {
           path: "admin/vueform-sandbox",

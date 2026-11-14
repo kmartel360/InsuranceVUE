@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="flex items-center justify-between">
       <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Rewrite Earnings</h2>
+        <h2 class="text-xl font-semibold text-surface-900 m-0">Earnings</h2>
         <p v-if="data" class="text-sm text-surface-500 m-0 mt-0.5">
           Expected payments Jan–Dec {{ data.fiscal_year }} &mdash; statements Dec
           {{ data.fiscal_year - 1 }} to Nov {{ data.fiscal_year }}
@@ -31,9 +31,8 @@
 
     <template v-else-if="data">
       <p class="text-sm text-surface-500 m-0">
-        Confirmed rewrite transactions plus manual payment-month adjustments. Pending transactions
-        and legacy earnings are excluded. Insurer and line-of-business breakdowns show transaction
-        commission only.
+        Confirmed transactions plus manual payment-month adjustments. Pending transactions are
+        excluded. Insurer and line-of-business breakdowns show transaction commission only.
       </p>
       <!-- ── YTD Comparison ──────────────────────────────────────────── -->
       <Card v-if="ytdComparison">

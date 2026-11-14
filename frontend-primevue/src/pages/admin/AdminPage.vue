@@ -124,15 +124,12 @@ const sections: AdminSection[] = [
   },
   {
     title: "Commission System",
-    description: "Commission structures, company agreements, and reports.",
+    description: "Commission structures and saved company agreements.",
     icon: "pi-percentage",
     headerClass: "bg-emerald-50 border-emerald-100",
     iconBgClass: "bg-emerald-100",
     iconClass: "text-emerald-600",
-    links: [
-      { label: "Commission Structures", to: "/commissions", icon: "pi-percentage" },
-      { label: "Commission Reports", to: "/admin/commission-reports", icon: "pi-chart-bar" },
-    ],
+    links: [{ label: "Commission Structures", to: "/commissions", icon: "pi-percentage" }],
   },
   {
     title: "Templates & Documents",
@@ -174,15 +171,13 @@ const sections: AdminSection[] = [
   },
   {
     title: "System",
-    description: "Settings, data integrity checks, migration, and email templates.",
+    description: "Application settings and email templates.",
     icon: "pi-cog",
     headerClass: "bg-rose-50 border-rose-100",
     iconBgClass: "bg-rose-100",
     iconClass: "text-rose-600",
     links: [
       { label: "System Settings", to: "/admin/system-settings", icon: "pi-sliders-h" },
-      { label: "Data Migration", to: "/admin/data-migration", icon: "pi-database" },
-      { label: "Data Cleanup", to: "/admin/data-cleanup", icon: "pi-trash" },
       { label: "Email Templates", to: "/admin/email-templates", icon: "pi-envelope" },
     ],
   },

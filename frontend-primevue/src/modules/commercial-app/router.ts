@@ -22,25 +22,25 @@ const routes: RouteRecordRaw[] = [
   {
     path: "admin/step-builder",
     name: "admin-step-builder",
-    component: () => import("./pages/StepBuilderPage.vue"),
+    redirect: "/admin/coverage-builder-rewrite",
     meta: { title: "Step Builder", requiresAdmin: true },
   },
   {
     path: "admin/step-builder/:stepId",
     name: "admin-step-builder-step",
-    component: () => import("./pages/StepBuilderStepPage.vue"),
+    redirect: "/admin/coverage-builder-rewrite",
     meta: { title: "Step Builder — Step", requiresAdmin: true },
   },
   {
     path: "admin/application-builder",
     name: "admin-application-builder",
-    component: () => import("./pages/ApplicationBuilderPage.vue"),
+    redirect: "/admin/coverage-builder-rewrite",
     meta: { title: "Coverage Template Builder", requiresAdmin: true },
   },
   {
     path: "admin/signoff-library",
     name: "admin-signoff-library",
-    component: () => import("./pages/SignoffLibraryPage.vue"),
+    redirect: "/admin/coverage-builder-rewrite",
     meta: { title: "Sign-off Library", requiresAdmin: true },
   },
 ];

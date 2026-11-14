@@ -114,6 +114,23 @@ export interface GeneratePayload {
   selected_vehicle_indices?: number[];
 }
 
+export function isAccountDocumentTable(name: string): boolean {
+  return ["client", "account_member", "contact", "named_insured_contact"].includes(name);
+}
+
+export function isAccountDocumentTemplate(template: DocumentTemplate): boolean {
+  return (
+    !template.requires_policy &&
+    !template.policy_type &&
+    !template.show_coverages &&
+    !template.template_purpose &&
+    !template.coverage_template_id &&
+    (template.field_mappings?.database_fields ?? []).every(
+      (field) => !field.source_table || isAccountDocumentTable(field.source_table),
+    )
+  );
+}
+
 export interface GeneratedDocument {
   id: number;
   filename: string;

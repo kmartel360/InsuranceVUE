@@ -10,6 +10,9 @@
       </div>
     </div>
 
+    <Message v-if="earningsError" severity="warn" :closable="false">
+      {{ earningsError }}
+    </Message>
     <Tabs v-model:value="activeTab">
       <TabList>
         <Tab value="overview">Overview</Tab>
@@ -1749,7 +1752,10 @@ import {
   type DocCategory,
   type Debt,
 } from "@/services/budgetApi";
-import { analyticsApi, type EarningsMonthly } from "@/services/analyticsApi";
+import {
+  policyRewriteAnalyticsApi,
+  type RewriteEarningsMonthly as EarningsMonthly,
+} from "@/services/policyRewriteAnalyticsApi";
 import { fmtDate } from "@/utils/datetime";
 
 const MONTH_NAMES = [
@@ -1804,6 +1810,7 @@ const viewMode = ref<"month" | "ytd">("month");
 const budgets = ref<Budget[]>([]);
 const loadingBudgets = ref(false);
 const earningsMonthly = ref<EarningsMonthly[]>([]);
+const earningsError = ref("");
 const expandedRows = ref<Record<string, boolean>>({});
 const taxCategoryOptions = ref<TaxCategoryOption[]>([]);
 const taxDocuments = ref<TaxDocument[]>([]);
@@ -2073,12 +2080,14 @@ const planIncomeTotal = computed(() => {
 const planLeftover = computed(() => planIncomeTotal.value - planExpenseTotal.value);
 
 async function loadEarnings() {
+  earningsError.value = "";
   try {
-    const res = await analyticsApi.getEarnings(selectedYear.value);
-    earningsMonthly.value = res.monthly ?? [];
+    const res = await policyRewriteAnalyticsApi.getEarnings(selectedYear.value);
+    earningsMonthly.value = res.monthly;
     await syncCommissionActuals();
   } catch {
-    /* non-blocking */
+    earningsError.value =
+      "Commission income could not be refreshed. Budget actuals may be out of date.";
   }
 }
 async function syncCommissionActuals() {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from "vue";
-import { api } from "@/services/api";
+import { policyRewriteAnalyticsApi } from "@/services/policyRewriteAnalyticsApi";
 import {
   taxProfileApi,
   budgetProjectionApi,
@@ -60,6 +60,7 @@ const employmentType = ref<"self-employed" | "employee">("self-employed");
 const loading = ref(false);
 const isProjection = ref(false);
 const grossRevenue = ref(0);
+const earningsError = ref("");
 const otherIncome = ref(0);
 
 const expenses = ref<Expenses>({
@@ -538,15 +539,13 @@ const childcareMax = computed(
 // ─── Data Loading ──────────────────────────────────────────────────────────────
 
 const loadEarningsData = async (): Promise<void> => {
+  earningsError.value = "";
   try {
-    const response = await api.get<{ summary?: { total?: number } }>("/analytics/earnings", {
-      params: { fiscal_year: taxYear.value },
-    });
-    if (response.data?.summary?.total !== undefined) {
-      grossRevenue.value = response.data.summary.total;
-    }
+    const earnings = await policyRewriteAnalyticsApi.getEarnings(taxYear.value);
+    grossRevenue.value = earnings.summary.total;
   } catch {
-    // earnings may not be available; skip silently
+    earningsError.value =
+      "Commission income could not be refreshed. Review revenue before using this estimate.";
   }
 };
 
@@ -814,6 +813,9 @@ const employmentTypeOptions = [
         </div>
       </template>
       <template #content>
+        <Message v-if="earningsError" severity="warn" :closable="false" class="mb-3">
+          {{ earningsError }}
+        </Message>
         <Message severity="warn" :closable="false" class="mb-3">
           <strong>Disclaimer:</strong> This is an estimation tool for planning purposes only. It
           provides reasonable guidelines but is not a substitute for professional tax advice.
@@ -1531,15 +1533,16 @@ const employmentTypeOptions = [
                   >${{ fmt(ontarioTax - ontarioCredits) }}</span
                 >
               </div>
-              <div v-if="ontarioSurtax > 0" class="flex justify-between pl-4 text-xs text-surface-500">
+              <div
+                v-if="ontarioSurtax > 0"
+                class="flex justify-between pl-4 text-xs text-surface-500"
+              >
                 <span>• Ontario Surtax</span>
                 <span>${{ fmt(ontarioSurtax) }}</span>
               </div>
               <div v-if="ontarioHealthPremium > 0" class="flex justify-between">
                 <span class="text-surface-700">Ontario Health Premium</span>
-                <span class="font-semibold text-surface-900"
-                  >${{ fmt(ontarioHealthPremium) }}</span
-                >
+                <span class="font-semibold text-surface-900">${{ fmt(ontarioHealthPremium) }}</span>
               </div>
               <div class="flex justify-between">
                 <span class="text-surface-700">CPP Contributions</span>
