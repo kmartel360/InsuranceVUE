@@ -190,6 +190,8 @@ def _serialize_transaction(transaction):
         "premium": float(transaction.premium) if transaction.premium is not None else None,
         "statement_month": transaction.statement_month,
         "status": transaction.status,
+        "insurer_rate": transaction.agreement_snapshot["company"]["rate"],
+        "reconciled": transaction.reconciled,
         **{
             field: float(getattr(transaction, field))
             if getattr(transaction, field) is not None else None
@@ -846,6 +848,7 @@ def get_policy_rewrite_auto_revisions(customer_code, quote_id):
         "data": {
             "quote_id": quote.id,
             "version": quote.version,
+            "policy_number": quote.policy_number,
             "status": quote.status,
             **cancellations.coverage_state(quote),
             "issued_at": quote.issued_at.isoformat() if quote.issued_at else None,

@@ -22,6 +22,7 @@ type PolicyInformationSnapshot = Omit<
 const props = defineProps<{
   snapshot: PolicyInformationSnapshot;
   showMissingAddressWarning?: boolean;
+  currentPolicyNumber?: string | null | undefined;
 }>();
 
 const addresses = computed(() => Object.entries(props.snapshot.resolved_addresses ?? {}));
@@ -39,7 +40,12 @@ const addresses = computed(() => Object.entries(props.snapshot.resolved_addresse
           <div class="grid grid-cols-[minmax(0,40%)_minmax(0,1fr)] gap-3 px-3 py-2">
             <dt class="text-sm text-surface-500">Policy number</dt>
             <dd class="m-0 break-words text-sm text-surface-700">
-              {{ snapshot.policy_number || "Not recorded" }}
+              {{ currentPolicyNumber ?? snapshot.policy_number ?? "Not recorded" }}
+              <span
+                v-if="currentPolicyNumber && currentPolicyNumber !== snapshot.policy_number"
+                class="mt-1 block text-sm text-surface-500"
+                >Recorded in this snapshot: {{ snapshot.policy_number || "Not recorded" }}</span
+              >
             </dd>
           </div>
           <div class="grid grid-cols-[minmax(0,40%)_minmax(0,1fr)] gap-3 px-3 py-2">
@@ -119,10 +125,13 @@ const addresses = computed(() => Object.entries(props.snapshot.resolved_addresse
             :closable="false"
             class="mt-4"
           >
-            Resolved addresses were not captured in this revision. Current Account addresses are
-            not substituted.
+            Resolved addresses were not captured in this revision. Current Account addresses are not
+            substituted.
           </Message>
-          <p v-else class="m-0 rounded-md border border-surface-200 bg-white p-3 text-sm text-surface-500">
+          <p
+            v-else
+            class="m-0 rounded-md border border-surface-200 bg-white p-3 text-sm text-surface-500"
+          >
             Not recorded
           </p>
         </section>

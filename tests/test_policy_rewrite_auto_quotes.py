@@ -1048,7 +1048,7 @@ def test_finalize_rewrite_financials_rejects_stale_retry_and_confirmed_correctio
     payload.update(version=current["version"], statement_month="2026-12")
     locked = client.post(f"{path}/finalize-financials", json=payload, headers=admin_headers)
     assert locked.status_code == 409
-    assert "read-only" in locked.json["message"]
+    assert "Edit transactions" in locked.json["message"]
     assert models.PolicyRewriteTransaction.query.one().statement_month == "2026-11"
     assert models.AuditLog.query.filter_by(
         entity_type="policy_rewrite_transaction", operation="update",
@@ -1609,7 +1609,7 @@ def test_rewrite_document_context_uses_issued_revision_and_auto_adapter_fields(d
     )
     db.session.add(line)
     db.session.flush()
-    quote = SimpleNamespace(id=12, line_of_business_id=line.id)
+    quote = SimpleNamespace(id=12, line_of_business_id=line.id, policy_number="R-123-CORRECTED", client_customer_code="123456")
     revision = _rewrite_document_revision(_rewrite_document_snapshot({
         "vehicles": [{
             "vehicle_key": "vehicle-private-id",
@@ -1633,9 +1633,15 @@ def test_rewrite_document_context_uses_issued_revision_and_auto_adapter_fields(d
 
     assert result["contract_type"] == "auto"
     assert result["data"]["policy"]["premium"] == "1200.00"
+    assert result["data"]["policy"]["policy_number"] == "R-123-CORRECTED"
+    assert revision.contract_snapshot["policy_number"] == "R-123"
     assert result["data"]["addresses"] == {
         "mailing": {"address1": "1 Main St", "city": "Toronto"},
         "risk": {"address1": "2 Main St", "city": "Toronto"},
+        "branch": {
+            "address1": None, "address2": None, "city": None, "province": None,
+            "postal_code": None, "street_display": None, "city_province": None,
+        },
     }
     assert result["data"]["contract"]["vehicles"][0]["make"] == "Honda"
     paths = {field["path"] for field in result["fields"]}
@@ -1654,7 +1660,7 @@ def test_rewrite_document_context_keeps_home_risk_addresses_line_specific(db):
     line = models.LineOfBusiness(name="Rewrite Home", coverage_type="home", business_segment="personal")
     db.session.add(line)
     db.session.flush()
-    quote = SimpleNamespace(id=12, line_of_business_id=line.id)
+    quote = SimpleNamespace(id=12, line_of_business_id=line.id, policy_number="R-123", client_customer_code="123456")
     revision = _rewrite_document_revision(_rewrite_document_snapshot({
         "locations": [{
             "location_id": "loc-1",
@@ -1699,7 +1705,7 @@ def test_rewrite_document_context_uses_frozen_template_structure_labels(db):
     )
     db.session.add(version)
     db.session.flush()
-    quote = SimpleNamespace(id=12, line_of_business_id=line.id)
+    quote = SimpleNamespace(id=12, line_of_business_id=line.id, policy_number="R-123", client_customer_code="123456")
     revision = _rewrite_document_revision(_rewrite_document_snapshot({
         "template_version_id": version.id,
         "coverage_template_id": 9,
@@ -1728,7 +1734,7 @@ def test_rewrite_document_context_rejects_non_issued_or_foreign_revision(db, rev
     line = models.LineOfBusiness(name="Rewrite Auto", coverage_type="auto", business_segment="personal")
     db.session.add(line)
     db.session.flush()
-    quote = SimpleNamespace(id=12, line_of_business_id=line.id)
+    quote = SimpleNamespace(id=12, line_of_business_id=line.id, policy_number="R-123", client_customer_code="123456")
 
     with pytest.raises(PolicyRewriteQuoteError, match=message):
         build_document_context(quote, revision)
@@ -1740,7 +1746,7 @@ def test_rewrite_document_field_catalogue_does_not_expose_sensitive_or_internal_
     line = models.LineOfBusiness(name="Rewrite Auto", coverage_type="auto", business_segment="personal")
     db.session.add(line)
     db.session.flush()
-    quote = SimpleNamespace(id=12, line_of_business_id=line.id)
+    quote = SimpleNamespace(id=12, line_of_business_id=line.id, policy_number="R-123", client_customer_code="123456")
     revision = _rewrite_document_revision(_rewrite_document_snapshot({
         "vehicles": [{
             "bank_account_number": "must-not-be-listed",

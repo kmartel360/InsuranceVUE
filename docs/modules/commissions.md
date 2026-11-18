@@ -202,6 +202,13 @@ financially pending. See the [policy contract](policies.md#financial-confirmatio
 - Manual earnings adjustments belong to an **expected payment month**, not to
   an Account, policy, insurer, LOB, or NBS/RWL bucket. A shared read-only aggregate
   supplies their totals to Earnings and dashboard statistics.
+- Rewrite policy transaction corrections are different from these monthly
+  earnings adjustments: the account-scoped audited editor updates the actual
+  transaction month/premium/rates and recalculates its allocations. Month-only
+  edits preserve historical amounts exactly. Corrections clear reconciliation
+  on affected rows with explicit acknowledgement; linked inverse amounts/rates
+  stay synchronized while their statement months remain independent. Reporting
+  reads the corrected rows, without reversal/repost premium activity.
 - `/dashboard/stats` keeps `totalcommission` as transaction commission and adds
   `adjustment` and `adjustedcommission`. Adjustment month is statement month + 1,
   including December-to-January rollover, for single, batch, and year requests.

@@ -22,6 +22,7 @@ import RewritePolicyInformationSnapshot from "../components/RewritePolicyInforma
 import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapshot.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
+import RewritePolicyServicing from "../components/RewritePolicyServicing.vue";
 import { documentContextForQuote } from "../services/documentGeneration";
 import {
   normalizeRewriteHomeContract,
@@ -171,6 +172,13 @@ onActivated(() => {
             :context="documentContextForQuote(quote)"
             @generated="documentsRefresh++"
           />
+          <RewritePolicyServicing
+            v-if="quote.status === 'issued'"
+            :customer-code="customerCode"
+            :quote-id="quote.id"
+            :version="quote.version"
+            @saved="load"
+          />
         </div>
       </header>
 
@@ -193,7 +201,11 @@ onActivated(() => {
           </TabList>
           <TabPanels>
             <TabPanel value="policy-information" class="pt-4">
-              <RewritePolicyInformationSnapshot :snapshot="snapshot" show-missing-address-warning />
+              <RewritePolicyInformationSnapshot
+                :snapshot="snapshot"
+                :current-policy-number="quote.policy_number"
+                show-missing-address-warning
+              />
             </TabPanel>
             <TabPanel v-if="contract" value="property" class="pt-4">
               <RewriteHomeContractSnapshot :contract="contract" />

@@ -10,6 +10,7 @@ from app.extensions import db
 from app.utils.optimistic_locking import increment_version
 from .rewrite_auto_quote_service import (
     PolicyRewriteQuoteError, saved_financial_amounts, snapshot_named_insureds,
+    financial_basis_matches, has_financial_correction,
 )
 from . import rewrite_lines
 
@@ -228,7 +229,10 @@ def change_amounts(transaction, snapshot):
         "start_date": transaction.effective_date.isoformat(),
         "commission_basis": snapshot["commission_basis"],
     }
-    return saved_financial_amounts(transaction, basis_snapshot, expected_type="PCH")
+    return saved_financial_amounts(
+        transaction, basis_snapshot, expected_type="PCH",
+        allow_corrections=has_financial_correction(transaction, basis_only=True),
+    )
 
 
 def issue_change(quote, change, data, user):
@@ -292,7 +296,7 @@ def reverse_change(quote, change, data):
         raise PolicyRewriteQuoteError("The original change transaction is missing.", 409)
     snapshot = issued_snapshot(quote, change)
     if (
-        original.agreement_snapshot != snapshot["commission_basis"]
+        not financial_basis_matches(original, snapshot["commission_basis"])
         or original.effective_date != change.effective_at.astimezone(TORONTO).date()
     ):
         raise PolicyRewriteQuoteError("The original transaction does not match the saved change.", 409)
@@ -321,11 +325,11 @@ def finalize_change_transaction(quote, transaction, data):
     if quote.status != "issued":
         raise PolicyRewriteQuoteError("Issue this policy before finalizing change financials.", 409)
     if transaction.status != "pending":
-        raise PolicyRewriteQuoteError("Finalized financials are read-only.", 409)
+        raise PolicyRewriteQuoteError("Financials are already confirmed. Use Edit transactions for an audited correction.", 409)
     issue = models.PolicyRewriteRevision.query.filter_by(
         quote_id=quote.id, change_id=transaction.change_id, revision_type="change_issue",
     ).one_or_none()
-    if issue is None or issue.contract_snapshot["commission_basis"] != transaction.agreement_snapshot:
+    if issue is None or not financial_basis_matches(transaction, issue.contract_snapshot["commission_basis"]):
         raise PolicyRewriteQuoteError("The financial record does not match the saved change.", 409)
     if transaction.transaction_type == "PCH_REV":
         original = db.session.get(models.PolicyRewriteTransaction, transaction.reversal_of_id)

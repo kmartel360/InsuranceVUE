@@ -22,6 +22,15 @@ to migrate/delete more legacy data. The global new-quote pause remains.
 
 ## Ownership
 
+Audited transaction and policy-number corrections operate only on rewrite quotes
+and their two financial ledgers. They reuse shared audit, authorization,
+optimistic locking and the HTTP client without modifying those mechanisms.
+Reversal/cancellation handling recognizes recorded financial corrections and
+preserves exact inverse amounts; legacy financial and policy tables are untouched.
+New rewrite documents resolve the term's current corrected policy number while
+retaining immutable source snapshots and existing files. No schema migration or
+legacy document-generation change is required.
+
 The full frontend retirement follow-up removes the account quote component's
 legacy branch, enrollment client API/types and legacy policy selectors in
 account document actions. Retired route definitions are redirect-only and no
@@ -302,6 +311,13 @@ At-risk premium includes confirmed rewrite policy changes effective by today,
 and estimated agent commission uses the quote's stored commission basis.
 
 ## Impact log
+
+### Certificate brokerage and branch fields
+
+Rewrite documents expose the assigned brokerage name and branch office address.
+New snapshots preserve the office details; older snapshots resolve them using
+their saved organization assignments. Generation does not rewrite policy
+snapshots or organization records. No schema or legacy document changes.
 
 ### Auto Application Remarks
 

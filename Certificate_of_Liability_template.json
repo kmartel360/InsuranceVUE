@@ -13,7 +13,7 @@
     "liability_description_of_operations": "contract.liability.description_of_operations",
     "generation_date": "policy.generation_date",
     "broker_client_id": "policy.account_customer_code",
-    "brokerage_name": "policy.broker_branch_name",
+    "brokerage_name": "policy.brokerage_name",
     "authorization_issuer": "policy.broker_branch_name",
     "authorization_representative": "policy.broker_name",
     "broker_phone": "policy.broker_phone",
@@ -244,9 +244,9 @@
     "certificate_description_line1": "input.certificate_description_line1",
     "certificate_description_line2": "input.certificate_description_line2",
     "cancellation_notice_days": "input.cancellation_notice_days",
-    "brokerage_address1": "input.brokerage_address1",
-    "brokerage_city_province": "input.brokerage_city_province",
-    "brokerage_postal_code": "input.brokerage_postal_code",
+    "brokerage_address1": "addresses.branch.street_display",
+    "brokerage_city_province": "addresses.branch.city_province",
+    "brokerage_postal_code": "addresses.branch.postal_code",
     "broker_fax": "input.broker_fax",
     "broker_email": "input.broker_email"
   },
@@ -308,39 +308,6 @@
       "min": 0,
       "max": 365,
       "integer": true
-    },
-    {
-      "key": "brokerage_address1",
-      "label": "Brokerage street address",
-      "section": "Brokerage details",
-      "width": "full",
-      "type": "text",
-      "required": false,
-      "sensitive": false,
-      "entity_type": null,
-      "multiple": false
-    },
-    {
-      "key": "brokerage_city_province",
-      "label": "Brokerage city and province",
-      "section": "Brokerage details",
-      "width": "half",
-      "type": "text",
-      "required": false,
-      "sensitive": false,
-      "entity_type": null,
-      "multiple": false
-    },
-    {
-      "key": "brokerage_postal_code",
-      "label": "Brokerage postal code",
-      "section": "Brokerage details",
-      "width": "half",
-      "type": "text",
-      "required": false,
-      "sensitive": false,
-      "entity_type": null,
-      "multiple": false
     },
     {
       "key": "broker_fax",

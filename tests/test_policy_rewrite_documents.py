@@ -202,6 +202,55 @@ def test_snapshot_document_helpers_do_not_read_changed_account_contact_details(b
     assert context["data"]["policy"]["account_primary_phone"] is None
 
 
+def test_certificate_office_mappings_use_saved_assignment_and_freeze_new_snapshots(backend, db, admin_headers):
+    from app.services.policy.rewrite_auto_quote_service import contract_snapshot
+
+    brokerage = db.session.get(models.Brokerage, backend.quote.brokerage_id)
+    branch = db.session.get(models.Branch, backend.quote.branch_id)
+    brokerage.name = "Example Brokerage"
+    brokerage.address_line1 = "Head office (not the branch)"
+    branch.address1, branch.address2 = "12 Branch Street", "Suite 2"
+    branch.city, branch.province, branch.postal_code = "Ottawa", "ON", "K1A 0B1"
+    snapshot = contract_snapshot(backend.quote)
+    legacy = deepcopy(snapshot)
+    legacy["document_details"].pop("assigned_office")
+    branch.address1, branch.address2 = "27 Moved Street", None
+    brokerage.name = "Renamed Brokerage"
+    unrelated = models.Brokerage(name="Unrelated Brokerage")
+    db.session.add(unrelated)
+    db.session.flush()
+    unrelated_branch = models.Branch(
+        name="Unrelated Branch", brokerage_id=unrelated.id, office_code="unrelated", address1="99 Wrong Street",
+    )
+    db.session.add(unrelated_branch)
+    db.session.flush()
+    backend.quote.brokerage_id, backend.quote.branch_id = unrelated.id, unrelated_branch.id
+
+    metadata = json.loads((Path(__file__).resolve().parents[1] / "Certificate_of_Liability_template.json").read_text())
+    targets = ("brokerage_name", "brokerage_address1", "brokerage_city_province", "brokerage_postal_code")
+    mappings = {key: metadata["field_mappings"][key] for key in targets}
+    catalogue = backend.client.get(
+        "/api/policy-rewrite/document-field-catalogue",
+        headers=admin_headers, query_string={"contract_type": "commercial"},
+    )
+    assert catalogue.status_code == 200, catalogue.json
+    assert set(mappings.values()) <= {field["path"] for field in catalogue.json["data"]["fields"]}
+
+    for saved, expected in (
+        (snapshot, ("Example Brokerage", "12 Branch Street, Suite 2", "Ottawa, ON", "K1A 0B1")),
+        (legacy, ("Renamed Brokerage", "27 Moved Street", "Ottawa, ON", "K1A 0B1")),
+    ):
+        original = deepcopy(saved)
+        revision = SimpleNamespace(
+            id=backend.revision.id, quote_id=backend.quote.id,
+            revision_type="issue", contract_snapshot=saved,
+        )
+        context = service.build_document_context(backend.quote, revision)
+        template = SimpleNamespace(field_mappings=mappings, input_fields=[], blank_fields=[])
+        assert service._pdf_context(template, context) == dict(zip(targets, expected))
+        assert saved == original
+
+
 def test_pdf_generation_requires_explicit_overflow_confirmation_before_creating_document(
     backend, db, admin_headers,
 ):
@@ -1003,7 +1052,7 @@ def test_renderer_failure_never_logs_input_values(backend, db, admin_headers, mo
     assert models.Document.query.filter_by(policy_rewrite_quote_id=backend.quote.id).count() == 0
 
 
-def test_word_renders_snapshot_and_transient_inputs_to_real_pdf(backend, db, admin_headers):
+def test_word_renders_corrected_number_and_preserves_existing_pdf_and_snapshot(backend, db, admin_headers):
     if shutil.which("soffice") is None:
         pytest.skip("LibreOffice is required for the Word integration test.")
     secret = "oneoff-bank-12345"
@@ -1020,26 +1069,37 @@ def test_word_renders_snapshot_and_transient_inputs_to_real_pdf(backend, db, adm
     )
     assert upload.status_code == 201, upload.json
     frozen_number = backend.revision.contract_snapshot["policy_number"]
-    backend.quote.policy_number = "MUTATED-DRAFT-NUMBER"
-    db.session.commit()
+    endpoint = f"{backend.path}/revisions/{backend.revision.id}/documents"
+    payload = {"template_id": upload.json["data"]["id"], "inputs": {"bank": secret}}
+    original = backend.client.post(endpoint, json=payload, headers=admin_headers)
+    assert original.status_code == 201, original.json
+    original_url = original.json["data"]["download_url"]
+    original_pdf = backend.client.get(original_url, headers=admin_headers).data
+    assert frozen_number in "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(original_pdf)).pages)
+    corrected = backend.client.patch(backend.path + "/policy-number", headers=admin_headers, json={
+        "version": backend.quote.version, "policy_number": "FINAL-INSURER-NUMBER",
+        "reason": "Replace binder number", "draft_renewals": [],
+    })
+    assert corrected.status_code == 200, corrected.json
     log_count = models.DocumentGenerationLog.query.count()
     response = backend.client.post(
-        f"{backend.path}/revisions/{backend.revision.id}/documents",
-        json={"template_id": upload.json["data"]["id"], "inputs": {"bank": secret}},
+        endpoint, json=payload,
         headers=admin_headers,
     )
     assert response.status_code == 201, response.json
     content = backend.client.get(response.json["data"]["download_url"], headers=admin_headers)
     assert content.status_code == 200
     text = "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(content.data)).pages)
-    assert frozen_number in text
+    assert "FINAL-INSURER-NUMBER" in text
     assert secret in text
-    assert "MUTATED-DRAFT-NUMBER" not in text
+    assert frozen_number not in text
+    assert backend.revision.contract_snapshot["policy_number"] == frozen_number
+    assert backend.client.get(original_url, headers=admin_headers).data == original_pdf
     document = db.session.get(models.Document, response.json["data"]["document"]["id"])
     assert document.metadata_json is None
     assert models.DocumentGenerationLog.query.count() == log_count
     assert not list(backend.root.rglob("*.source.docx"))
-    assert len(list(backend.root.rglob("*.pdf"))) == 1
+    assert len(list(backend.root.rglob("*.pdf"))) == 2
 
 
 @pytest.mark.parametrize("optional_inputs", [{}, {"note": None}])
@@ -1387,7 +1447,7 @@ def test_long_template_names_and_policy_numbers_keep_stored_filenames_valid(
 ):
     upload = _upload(backend, admin_headers, metadata={"name": "T" * 200})
     assert upload.status_code == 201, upload.json
-    backend.revision.contract_snapshot = {**backend.revision.contract_snapshot, "policy_number": "P" * 64}
+    backend.quote.policy_number = "P" * 64
     db.session.commit()
     monkeypatch.setattr(service, "_render_pdf", lambda template, context, path: path.write_bytes(b"%PDF-1.7\nsample"))
     response = backend.client.post(
@@ -1478,7 +1538,8 @@ def test_liability_slips_use_only_the_chosen_saved_source_and_store_one_document
         "1HGCM82633A123454", "1HGCM82633A123450" if saved_quote else "1HGCM82633A999999",
     ]
     if not saved_quote:
-        assert seen[0]["policy_number"] == "IMMUTABLE-POLICY"
+        assert seen[0]["policy_number"] == backend.quote.policy_number
+        assert backend.revision.contract_snapshot["policy_number"] == "IMMUTABLE-POLICY"
         assert seen[0]["effective_date"] == "2024-01-01"
         assert seen[0]["expiry_date"] == "2025-01-01"
         assert seen[0]["insured_address"] == "1 Saved Street, Unit 5"

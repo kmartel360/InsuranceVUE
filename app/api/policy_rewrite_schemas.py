@@ -1,6 +1,7 @@
 """Rewrite-owned request contracts, independent of legacy Auto schemas."""
 
 import re
+from decimal import Decimal
 
 from marshmallow import (
     RAISE, Schema, fields, pre_load, validate, validates_schema,
@@ -14,6 +15,69 @@ _STATEMENT_MONTH_PATTERN = r"^[0-9]{4}-(0[1-9]|1[0-2])$"
 def _validate_finite_decimal(value):
     if not value.is_finite():
         raise MarshmallowValidationError("Must be a finite decimal value.")
+
+
+class PolicyRewriteCorrectionCommandSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+    reason = fields.String(required=True, validate=validate.Length(min=1, max=2000))
+
+    @pre_load
+    def trim_text(self, data, **kwargs):
+        if isinstance(data, dict):
+            return {
+                key: value.strip() if key in ("reason", "policy_number") and isinstance(value, str) else value
+                for key, value in data.items()
+            }
+        return data
+
+
+class PolicyRewriteTransactionEditSchema(PolicyRewriteCorrectionCommandSchema):
+    premium = fields.Decimal(
+        required=True, allow_none=True, places=2,
+        validate=[_validate_finite_decimal, validate.Range(min=Decimal("-9999999999.99"), max=Decimal("9999999999.99"))],
+    )
+    statement_month = fields.String(
+        required=True, allow_none=True, validate=validate.Regexp(_STATEMENT_MONTH_PATTERN),
+    )
+    insurer_rate = fields.Decimal(
+        required=True, validate=[_validate_finite_decimal, validate.Range(min=0, max=1)],
+    )
+    brokerage_percentage = fields.Decimal(
+        required=True, validate=[_validate_finite_decimal, validate.Range(min=0, max=100)],
+    )
+    agent_percentage = fields.Decimal(
+        required=True, validate=[_validate_finite_decimal, validate.Range(min=0, max=100)],
+    )
+    clear_reconciliation = fields.Boolean(required=True)
+
+    @validates_schema
+    def valid_split(self, data, **kwargs):
+        if data["brokerage_percentage"] + data["agent_percentage"] > 100:
+            raise MarshmallowValidationError({"agent_percentage": ["Brokerage and agent shares cannot exceed 100%."]})
+
+
+class PolicyRewriteDraftRenewalSelectionSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    id = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+    version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+
+
+class PolicyRewritePolicyNumberEditSchema(PolicyRewriteCorrectionCommandSchema):
+    policy_number = fields.String(required=True, validate=validate.Length(min=1, max=64))
+    draft_renewals = fields.List(
+        fields.Nested(PolicyRewriteDraftRenewalSelectionSchema), required=True, validate=validate.Length(max=100),
+    )
+
+    @validates_schema
+    def unique_drafts(self, data, **kwargs):
+        ids = [row["id"] for row in data["draft_renewals"]]
+        if len(ids) != len(set(ids)):
+            raise MarshmallowValidationError({"draft_renewals": ["Select each draft only once."]})
 
 
 class AccountPolicyRewriteEnrollmentSchema(Schema):

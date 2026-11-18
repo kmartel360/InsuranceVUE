@@ -1,0 +1,253 @@
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import PrimeVue from "primevue/config";
+import InputNumber from "primevue/inputnumber";
+import type { RewriteCorrectionContext } from "@/services/policyRewriteApi";
+import RewritePolicyServicing from "./RewritePolicyServicing.vue";
+
+const mocks = vi.hoisted(() => ({ context: vi.fn(), edit: vi.fn(), number: vi.fn() }));
+vi.mock("@/services/policyRewriteApi", () => ({
+  policyRewriteApi: {
+    correctionContext: mocks.context,
+    editTransaction: mocks.edit,
+    editPolicyNumber: mocks.number,
+  },
+}));
+
+function context(): RewriteCorrectionContext {
+  const source: RewriteCorrectionContext["transactions"][number] = {
+    id: 8,
+    ledger: "lifecycle",
+    transaction_type: "XLC",
+    effective_date: "2026-09-01",
+    premium: "-100.01",
+    statement_month: "2026-09",
+    status: "confirmed",
+    agreement_snapshot: {
+      company: { id: 1, name: "Insurer", rate: "0.125", label: null },
+      line_of_business: { id: 1, name: "Auto" },
+      brokerage: { id: 1, agreement_id: 1, percentage: "10" },
+      branch: { id: 1, percentage: "25" },
+      agent: { id: 1, agreement_id: 1, percentage: "65", allow_chargeback: true },
+      transaction_type: "NBS",
+      effective_date: "2026-01-01",
+    },
+    gross_commission: "-12.50",
+    brokerage_amount: "-1.25",
+    branch_amount: "-3.12",
+    agent_amount: "-8.13",
+    reconciled: true,
+    reconciled_at: "2026-10-01T10:00:00",
+    reconciled_by: 1,
+    source: null,
+  };
+  return {
+    version: 4,
+    policy_number: "BINDER-001",
+    transactions: [
+      source,
+      {
+        ...source,
+        id: 9,
+        transaction_type: "XLC_REV",
+        premium: "100.01",
+        statement_month: "2026-10",
+        source: { ledger: "lifecycle", id: 8 },
+      },
+    ],
+    draft_renewals: [
+      { id: 21, version: 2, policy_number: "BINDER-001", start_date: "2027-01-01" },
+      { id: 22, version: 3, policy_number: "BINDER-001", start_date: "2027-01-01" },
+    ],
+  };
+}
+let wrapper: VueWrapper;
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-18T17:00:00Z"));
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  mocks.context.mockResolvedValue(context());
+  mocks.edit.mockResolvedValue({ version: 5 });
+  mocks.number.mockResolvedValue({ version: 5 });
+});
+afterEach(() => {
+  wrapper?.unmount();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+function mountEditor(transaction?: { ledger: "policy" | "lifecycle"; id: number }) {
+  wrapper = mount(RewritePolicyServicing, {
+    props: {
+      customerCode: "123456",
+      quoteId: 7,
+      version: 4,
+      ...(transaction ? { transaction } : {}),
+    },
+    global: { plugins: [PrimeVue], stubs: { teleport: true } },
+  });
+}
+async function open(label: string) {
+  await wrapper.get(`[aria-label="${label}"]`).trigger("click");
+  await flushPromises();
+}
+async function submit() {
+  await wrapper.get("form").trigger("submit");
+  await flushPromises();
+}
+function setAmount(inputId: string, value: number) {
+  const input = wrapper.findAllComponents(InputNumber).find((component) => {
+    const props = component.props() as { inputId: string };
+    return props.inputId === inputId;
+  });
+  if (!input) throw new Error(`Missing amount input ${inputId}`);
+  input.vm.$emit("update:modelValue", value);
+}
+
+it("edits a statement month in place, requiring an explicit reconciliation warning acknowledgement", async () => {
+  mountEditor({ ledger: "lifecycle", id: 8 });
+  await open("Edit transaction");
+  await wrapper.get("#correction-month").setValue("2026-10");
+  await wrapper.get("#correction-reason").setValue("Processed on October statement");
+  await submit();
+  expect(mocks.edit).not.toHaveBeenCalled();
+  expect(wrapper.text()).toContain("clears reconciliation on 1 transaction");
+  expect(wrapper.text()).not.toContain("linked inverse transaction(s) will receive");
+  await wrapper.get('input[type="checkbox"]').setValue(true);
+  await submit();
+  expect(mocks.edit).toHaveBeenCalledExactlyOnceWith("123456", 7, "lifecycle", 8, {
+    version: 4,
+    premium: -100.01,
+    statement_month: "2026-10",
+    insurer_rate: "0.125",
+    brokerage_percentage: "10",
+    agent_percentage: "65",
+    reason: "Processed on October statement",
+    clear_reconciliation: true,
+  });
+  expect(wrapper.emitted("saved")).toHaveLength(1);
+});
+
+it("locks inverse amounts, navigates to the original and warns about every affected reconciled inverse", async () => {
+  mountEditor({ ledger: "lifecycle", id: 9 });
+  await open("Edit transaction");
+  expect(wrapper.get("#correction-premium").attributes("disabled")).toBeDefined();
+  const original = wrapper.findAll("button").find((button) => button.text() === "Edit original");
+  await original!.trigger("click");
+  setAmount("correction-premium", -200.01);
+  setAmount("correction-rate", 15);
+  await flushPromises();
+  expect(wrapper.text()).toContain("1 linked inverse transaction");
+  expect(wrapper.text()).toContain("clears reconciliation on 2 transaction");
+  await wrapper.get("#correction-reason").setValue("Correct insurer premium and rate");
+  await wrapper.get('input[type="checkbox"]').setValue(true);
+  await submit();
+  expect(mocks.edit).toHaveBeenCalledExactlyOnceWith(
+    "123456",
+    7,
+    "lifecycle",
+    8,
+    expect.objectContaining({
+      premium: -200.01,
+      insurer_rate: "0.15000000",
+      clear_reconciliation: true,
+      statement_month: "2026-09",
+    }),
+  );
+});
+
+it("replaces a binder number and includes only explicitly selected draft renewal versions", async () => {
+  mountEditor();
+  await open("Edit policy number");
+  await wrapper.get("#corrected-policy-number").setValue(" FINAL-123 ");
+  await wrapper.get("#correction-reason").setValue("Final insurer documents received");
+  await wrapper.findAll('input[type="checkbox"]')[0]!.setValue(true);
+  await submit();
+  expect(mocks.number).toHaveBeenCalledExactlyOnceWith("123456", 7, {
+    version: 4,
+    policy_number: "FINAL-123",
+    reason: "Final insurer documents received",
+    draft_renewals: [{ id: 21, version: 2 }],
+  });
+  expect(wrapper.emitted("saved")).toHaveLength(1);
+});
+
+it("retains inputs on a conflict and never retries automatically", async () => {
+  mocks.edit.mockRejectedValue({
+    response: { status: 409, data: { message: "Version conflict" } },
+  });
+  mountEditor({ ledger: "lifecycle", id: 8 });
+  await open("Edit transaction");
+  await wrapper.get("#correction-month").setValue("2026-10");
+  await wrapper.get("#correction-reason").setValue("Keep this reason");
+  await wrapper.get('input[type="checkbox"]').setValue(true);
+  await submit();
+  expect(wrapper.text()).toContain("Version conflict");
+  expect((wrapper.get("#correction-reason").element as HTMLTextAreaElement).value).toBe(
+    "Keep this reason",
+  );
+  expect((wrapper.get("#correction-month").element as HTMLInputElement).value).toBe("2026-10");
+  await submit();
+  expect(mocks.edit).toHaveBeenCalledTimes(1);
+  expect(wrapper.emitted("saved")).toBeUndefined();
+});
+
+it("keeps a corrected pending transaction pending without a statement month", async () => {
+  const loaded = context();
+  loaded.transactions[0] = {
+    ...loaded.transactions[0]!,
+    status: "pending",
+    statement_month: null,
+    reconciled: false,
+  };
+  loaded.transactions = loaded.transactions.slice(0, 1);
+  mocks.context.mockResolvedValue(loaded);
+  mountEditor({ ledger: "lifecycle", id: 8 });
+  await open("Edit transaction");
+  expect(wrapper.find("#correction-month").exists()).toBe(false);
+  setAmount("correction-premium", -200);
+  await wrapper.get("#correction-reason").setValue("Actual insurer amount");
+  await submit();
+  expect(mocks.edit).toHaveBeenCalledWith(
+    "123456",
+    7,
+    "lifecycle",
+    8,
+    expect.objectContaining({
+      premium: -200,
+      statement_month: null,
+    }),
+  );
+});
+
+it("blocks editing when the loaded correction context is stale", async () => {
+  mocks.context.mockResolvedValue({ ...context(), version: 5 });
+  mountEditor();
+  await open("Edit policy number");
+  expect(wrapper.text()).toContain("Close and reload the policy");
+  expect(wrapper.find("form").exists()).toBe(false);
+  expect(mocks.number).not.toHaveBeenCalled();
+});
+
+it("preserves the full saved rate precision for a month-only correction", async () => {
+  const loaded = context();
+  loaded.transactions[0]!.agreement_snapshot.company.rate = "0.123456789012345";
+  mocks.context.mockResolvedValue(loaded);
+  mountEditor({ ledger: "lifecycle", id: 8 });
+  await open("Edit transaction");
+  await wrapper.get("#correction-month").setValue("2026-10");
+  await wrapper.get("#correction-reason").setValue("Statement timing only");
+  await wrapper.get('input[type="checkbox"]').setValue(true);
+  await submit();
+  expect(mocks.edit).toHaveBeenCalledWith(
+    "123456",
+    7,
+    "lifecycle",
+    8,
+    expect.objectContaining({ insurer_rate: "0.123456789012345" }),
+  );
+});

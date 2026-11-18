@@ -156,6 +156,7 @@ function set(key: string, value: unknown) {
                 v-if="!preview"
                 :model-value="contact(field.key)"
                 :placeholder="`Search ${field.label.toLowerCase()}`"
+                show-full-address
                 @update:model-value="set(field.key, $event)"
               />
               <InputText v-else disabled placeholder="Contact picker" class="w-full" />

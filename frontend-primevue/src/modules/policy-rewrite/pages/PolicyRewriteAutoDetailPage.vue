@@ -30,6 +30,7 @@ import ApplicationRemarks from "../components/RewriteAutoApplicationRemarks.vue"
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
+import RewritePolicyServicing from "../components/RewritePolicyServicing.vue";
 import type { RewriteDocumentContext } from "../services/documentGeneration";
 import { historyAmount, historyEffectiveDate } from "../services/transactionHistory";
 import {
@@ -268,8 +269,9 @@ async function load() {
           "Transaction history could not be loaded consistently. Reload before continuing.";
       }
     }
-    const number = loaded.revisions.find((row) => row.id === selectedId.value)?.contract_snapshot
-      .policy_number;
+    const number =
+      loaded.policy_number ??
+      loaded.revisions.find((row) => row.id === selectedId.value)?.contract_snapshot.policy_number;
     tabs.setTitle(router.currentRoute.value.fullPath, `${number || `Auto quote ${id}`} · Contract`);
   } catch (cause: unknown) {
     const response = cause as { response?: { data?: { message?: string } } };
@@ -339,7 +341,7 @@ onActivated(() => {
         />
         <div class="min-w-0">
           <h2 class="text-2xl font-bold text-surface-900 m-0 break-words">
-            {{ snapshot?.policy_number || "Auto contract" }}
+            {{ detail?.policy_number ?? snapshot?.policy_number ?? "Auto contract" }}
           </h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
             Policy rewrite · Saved contract snapshots · Account {{ customerCode }}
@@ -410,6 +412,13 @@ onActivated(() => {
           :initial-source-key="documentSourceKey"
           liability-slips
           @generated="documentsRefresh++"
+        />
+        <RewritePolicyServicing
+          v-if="detail.status === 'issued'"
+          :customer-code="customerCode"
+          :quote-id="Number(quoteId)"
+          :version="detail.version"
+          @saved="load"
         />
       </div>
     </header>
@@ -483,7 +492,11 @@ onActivated(() => {
           </TabList>
           <TabPanels>
             <TabPanel value="policy-information" class="pt-4">
-              <RewritePolicyInformationSnapshot :snapshot="snapshot" show-missing-address-warning />
+              <RewritePolicyInformationSnapshot
+                :snapshot="snapshot"
+                :current-policy-number="detail.policy_number"
+                show-missing-address-warning
+              />
             </TabPanel>
 
             <TabPanel value="vehicles" class="pt-4">
@@ -721,7 +734,7 @@ onActivated(() => {
                       Use the insurer's statement month for this issued
                       {{ detail.transaction.transaction_type }} transaction. Commissions use its
                       issued premium and saved agreements, not today's rates. The contract stays
-                      unchanged, and finalized financials are read-only.
+                      unchanged. Use Edit transactions for audited financial corrections.
                     </p>
                     <div class="flex flex-wrap items-end gap-3">
                       <div>
@@ -764,7 +777,8 @@ onActivated(() => {
                     v-else-if="detail.transaction.status === 'confirmed'"
                     class="mb-0 mt-4 text-sm text-surface-700"
                   >
-                    Financials finalized. Statement month and commission amounts are read-only.
+                    Financials finalized. Use Edit transactions to correct the statement month or
+                    financial amounts with an audit history.
                   </p>
                 </template>
                 <Message v-else severity="error" :closable="false"

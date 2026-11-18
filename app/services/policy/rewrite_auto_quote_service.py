@@ -85,6 +85,20 @@ def opening_transaction_type(quote):
     return "RWL" if quote.renewal_of_id else "NBS"
 
 
+def assigned_office_details(commission_basis):
+    brokerage_id = (commission_basis.get("brokerage") or {}).get("id")
+    branch_id = (commission_basis.get("branch") or {}).get("id")
+    brokerage = db.session.get(models.Brokerage, brokerage_id) if brokerage_id else None
+    branch = db.session.get(models.Branch, branch_id) if branch_id else None
+    return {
+        "brokerage_name": brokerage.name if brokerage else None,
+        "branch_address": {
+            key: getattr(branch, key) if branch else None
+            for key in ("address1", "address2", "city", "province", "postal_code")
+        },
+    }
+
+
 def contract_snapshot(quote):
     from app.services.policy.rewrite_lines.commercial import broker_information
 
@@ -107,6 +121,7 @@ def contract_snapshot(quote):
         "resolved_addresses": {"mailing": mailing, "risk": risk}, "commission_basis": quote.commission_basis,
         "document_details": {
             "account_primary_phone": quote.account.primary_phone,
+            "assigned_office": assigned_office_details(quote.commission_basis),
             "broker_information": broker_information(
                 (quote.commission_basis.get("branch") or {}).get("id"),
                 (quote.commission_basis.get("agent") or {}).get("id"),
@@ -406,20 +421,41 @@ def financial_summary(transactions, *, opening_premium_unrecorded=False):
     }
 
 
-def saved_financial_amounts(transaction, snapshot, *, expected_type="NBS"):
-    """Validate against the immutable contract before calculating its commissions."""
+def financial_basis_identity(basis):
+    identity = deepcopy(basis)
+    identity["company"].pop("rate", None)
+    for tier in ("brokerage", "branch", "agent"):
+        identity[tier].pop("percentage", None)
+    return identity
+
+
+def has_financial_correction(transaction, *, basis_only=False):
+    import json
+
+    ledger = "policy" if isinstance(transaction, models.PolicyRewriteTransaction) else "lifecycle"
+    audit = models.AuditLog.query.filter_by(
+        entity_type=f"policy_rewrite_{ledger}_correction", entity_id=str(transaction.id),
+    ).order_by(models.AuditLog.id.desc()).first()
+    if audit is None:
+        return False
+    correction = json.loads(audit.changes)
+    after = correction["after"]
+    return (
+        correction["quote_id"] == transaction.quote_id
+        and after["agreement_snapshot"] == transaction.agreement_snapshot
+        and (basis_only or after["premium"] == (str(transaction.premium) if transaction.premium is not None else None))
+    )
+
+
+def financial_basis_matches(transaction, original_basis):
+    return transaction.agreement_snapshot == original_basis or (
+        financial_basis_identity(transaction.agreement_snapshot) == financial_basis_identity(original_basis)
+        and has_financial_correction(transaction, basis_only=True)
+    )
+
+
+def validate_financial_basis(basis):
     try:
-        basis = transaction.agreement_snapshot
-        if (
-            transaction.transaction_type != expected_type
-            or transaction.premium != Decimal(snapshot["premium"])
-            or transaction.effective_date.isoformat() != snapshot["start_date"]
-            or basis != snapshot["commission_basis"]
-        ):
-            raise PolicyRewriteQuoteError(
-                "The financial transaction does not match the issued contract. Review the stored records before finalizing.",
-                409,
-            )
         rate = Decimal(basis["company"]["rate"])
         shares = [Decimal(basis[tier]["percentage"]) for tier in ("brokerage", "branch", "agent")]
         if (
@@ -428,6 +464,28 @@ def saved_financial_amounts(transaction, snapshot, *, expected_type="NBS"):
             or sum(shares) != 100
         ):
             raise PolicyRewriteQuoteError("The saved commission basis is invalid.", 409)
+    except (InvalidOperation, KeyError, TypeError, ValueError) as exc:
+        raise PolicyRewriteQuoteError("The saved commission basis is invalid.", 409) from exc
+
+
+def saved_financial_amounts(transaction, snapshot, *, expected_type="NBS", allow_corrections=False):
+    """Validate against the immutable contract before calculating its commissions."""
+    try:
+        basis = transaction.agreement_snapshot
+        if (
+            transaction.transaction_type != expected_type
+            or (not allow_corrections and transaction.premium != Decimal(snapshot["premium"]))
+            or transaction.effective_date.isoformat() != snapshot["start_date"]
+            or (
+                financial_basis_identity(basis) != financial_basis_identity(snapshot["commission_basis"])
+                if allow_corrections else basis != snapshot["commission_basis"]
+            )
+        ):
+            raise PolicyRewriteQuoteError(
+                "The financial transaction does not match the issued contract. Review the stored records before finalizing.",
+                409,
+            )
+        validate_financial_basis(basis)
         return commission_amounts(transaction.premium, basis)
     except (InvalidOperation, KeyError, TypeError, ValueError) as exc:
         raise PolicyRewriteQuoteError(
@@ -445,13 +503,16 @@ def finalize_financials(quote, statement_month):
     if transaction is None:
         raise PolicyRewriteQuoteError("The issued financial transaction is missing.", 409)
     if transaction.status != "pending":
-        raise PolicyRewriteQuoteError("Financials are already finalized and are read-only.", 409)
+        raise PolicyRewriteQuoteError("Financials are already finalized. Use Edit transactions for an audited correction.", 409)
     issue = models.PolicyRewriteRevision.query.filter_by(
         quote_id=quote.id, revision_type="issue",
     ).one_or_none()
     if issue is None:
         raise PolicyRewriteQuoteError("The issued contract snapshot is missing.", 409)
-    amounts = saved_financial_amounts(transaction, issue.contract_snapshot, expected_type=transaction.transaction_type)
+    amounts = saved_financial_amounts(
+        transaction, issue.contract_snapshot, expected_type=transaction.transaction_type,
+        allow_corrections=has_financial_correction(transaction),
+    )
     transaction.statement_month = statement_month
     (
         transaction.gross_commission,

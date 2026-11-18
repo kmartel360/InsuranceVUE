@@ -45,6 +45,7 @@ import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapsh
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewriteContractDetails from "../components/RewriteContractDetails.vue";
 import RewriteChangeComparison from "../components/RewriteChangeComparison.vue";
+import RewritePolicyServicing from "../components/RewritePolicyServicing.vue";
 import {
   normalizeRewriteHomeContract,
   isUnrecordedRewriteHomeContract,
@@ -654,13 +655,22 @@ onActivated(() => {
           </p>
         </div>
       </div>
-      <Button
-        label="Reload saved policy"
-        icon="pi pi-refresh"
-        severity="secondary"
-        :disabled="disabled || editing"
-        @click="load"
-      />
+      <div class="flex flex-wrap gap-2">
+        <RewritePolicyServicing
+          v-if="quote && detail && !editing && !busy"
+          :customer-code="customerCode"
+          :quote-id="quote.id"
+          :version="detail.version"
+          @saved="load"
+        />
+        <Button
+          label="Reload saved policy"
+          icon="pi pi-refresh"
+          severity="secondary"
+          :disabled="disabled || editing"
+          @click="load"
+        />
+      </div>
     </header>
     <Message v-if="error" severity="error" :closable="false"
       >{{ error }} Reload saved policy and review before retrying a version conflict; inputs are
@@ -1312,7 +1322,7 @@ onActivated(() => {
         /></label>
         <p class="text-sm text-surface-500">
           The term's original commission basis applies. Finalization does not modify coverage or
-          saved revisions. Confirmed financials are read-only.
+          saved revisions. Use Edit transactions for audited financial corrections.
         </p>
       </div>
       <template #footer

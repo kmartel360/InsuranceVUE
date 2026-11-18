@@ -9,6 +9,291 @@ from tests.test_policy_rewrite_auto_quotes import _financial_policy
 from tests.auth_support import established_session_headers
 
 
+def correction_payload(client, path, headers, ledger, transaction_id, **overrides):
+    context = client.get(path + "/corrections", headers=headers).json["data"]
+    row = next(row for row in context["transactions"] if row["ledger"] == ledger and row["id"] == transaction_id)
+    basis = row["agreement_snapshot"]
+    return {
+        "version": context["version"], "premium": row["premium"],
+        "statement_month": row["statement_month"], "insurer_rate": basis["company"]["rate"],
+        "brokerage_percentage": basis["brokerage"]["percentage"],
+        "agent_percentage": basis["agent"]["percentage"],
+        "reason": "Insurer statement correction", "clear_reconciliation": False,
+        **overrides,
+    }
+
+
+def test_correction_moves_cancelled_statement_without_premium_activity(app, db, make_user, admin_headers):
+    import json
+    from app.services.policy import rewrite_analytics
+
+    client, path, opening, account, _ = _financial_policy(
+        app, db, make_user, admin_headers, statement_month="2026-09",
+    )
+    effective = "2027-01-01T00:01"
+    preview = client.post(path + "/cancellations/preview", headers=admin_headers, json={
+        "version": opening["version"], "effective_at": effective,
+    }).json["data"]
+    result = client.post(path + "/cancellations", headers=admin_headers, json={
+        "version": preview["version"], "effective_at": effective, "affected_change_ids": [],
+        "premium": "-100.01", "financials": {"statement_month": "2026-09"},
+    })
+    assert result.status_code == 201, result.json
+    row = models.PolicyRewriteLifecycleTransaction.query.one()
+    row.reconciled = True
+    row.reconciled_at = datetime(2026, 10, 1)
+    row.reconciled_by = account.writing_user_id
+    row.agent_amount -= Decimal("0.01")
+    row.branch_amount += Decimal("0.01")
+    row.agreement_snapshot = {
+        **row.agreement_snapshot,
+        "branch": {**row.agreement_snapshot["branch"], "percentage": "25.00001"},
+    }
+    db.session.commit()
+    original = {key: getattr(row, key) for key in ("premium", "gross_commission", "brokerage_amount", "branch_amount", "agent_amount")}
+    snapshots = [deepcopy(rev.contract_snapshot) for rev in models.PolicyRewriteRevision.query.all()]
+    endpoint = f"{path}/transactions/lifecycle/{row.id}"
+    payload = correction_payload(client, path, admin_headers, "lifecycle", row.id, statement_month="2026-10")
+    assert client.patch(endpoint, headers=admin_headers, json=payload).status_code == 409
+    assert models.PolicyRewriteLifecycleTransaction.query.one().reconciled is True
+    response = client.patch(endpoint, headers=admin_headers, json={**payload, "clear_reconciliation": True})
+    assert response.status_code == 200, response.json
+    db.session.expire_all()
+    row = models.PolicyRewriteLifecycleTransaction.query.one()
+    assert row.statement_month == "2026-10"
+    assert row.reconciled is False
+    assert row.reconciled_at is row.reconciled_by is None
+    assert {key: getattr(row, key) for key in original} == original
+    assert models.PolicyRewriteLifecycleTransaction.query.count() == 1
+    assert snapshots == [rev.contract_snapshot for rev in models.PolicyRewriteRevision.query.all()]
+    assert not any(tx["ledger"] == "lifecycle" for tx in rewrite_analytics._fiscal_transactions(account.writing_user_id, {"2026-09"}))
+    assert any(tx["ledger"] == "lifecycle" and tx["id"] == row.id for tx in rewrite_analytics._fiscal_transactions(account.writing_user_id, {"2026-10"}))
+    audit = models.AuditLog.query.filter_by(entity_type="policy_rewrite_lifecycle_correction").one()
+    detail = json.loads(audit.changes)
+    assert detail["before"]["statement_month"] == "2026-09"
+    assert detail["after"]["statement_month"] == "2026-10"
+    assert detail["before"]["reconciled"] is True
+    assert detail["after"]["reconciled"] is False
+    assert audit.operator != "anonymous"
+    assert detail["reason"] == payload["reason"]
+
+
+def test_pending_opening_correction_finalizes_without_rewriting_contract(app, db, make_user, admin_headers):
+    client, path, opening, _, _ = setup_policy(app, db, make_user, admin_headers)
+    original = deepcopy(models.PolicyRewriteRevision.query.filter_by(revision_type="issue").one().contract_snapshot)
+    tx_id = opening["transaction"]["id"]
+    payload = correction_payload(
+        client, path, admin_headers, "policy", tx_id,
+        premium="1000.01", insurer_rate="0.15", brokerage_percentage="10", agent_percentage="60",
+    )
+    response = client.patch(f"{path}/transactions/policy/{tx_id}", headers=admin_headers, json=payload)
+    assert response.status_code == 200, response.json
+    tx = models.PolicyRewriteTransaction.query.one()
+    assert tx.status == "pending" and tx.gross_commission is None and tx.statement_month is None
+    response = client.post(path + "/finalize-financials", headers=admin_headers, json={
+        "version": response.json["data"]["version"], "statement_month": "2026-10",
+    })
+    assert response.status_code == 200, response.json
+    tx = models.PolicyRewriteTransaction.query.one()
+    assert (tx.premium, tx.gross_commission, tx.brokerage_amount, tx.branch_amount, tx.agent_amount) == (
+        Decimal("1000.01"), Decimal("150.00"), Decimal("15.00"), Decimal("45.00"), Decimal("90.00"),
+    )
+    assert models.PolicyRewriteRevision.query.filter_by(revision_type="issue").one().contract_snapshot == original
+    assert models.PolicyRewriteQuote.query.one().premium == Decimal(original["premium"])
+
+
+def test_correction_propagates_exact_inverses_and_clears_all_affected_reconciliation(app, db, make_user, admin_headers):
+    client, path, _, account, _ = setup_policy(app, db, make_user, admin_headers)
+    result = issue(client, path, admin_headers, edit(client, path, admin_headers, start(
+        client, path, admin_headers, "2027-02-01T00:01",
+    ), "10.01"), {"statement_month": "2026-09"})
+    tx_id = result["change"]["transactions"][0]["id"]
+    preview = client.post(path + "/cancellations/preview", headers=admin_headers, json={
+        "version": result["version"], "effective_at": "2027-01-01T00:01",
+    }).json["data"]
+    cancelled = client.post(path + "/cancellations", headers=admin_headers, json={
+        "version": preview["version"], "effective_at": "2027-01-01T00:01",
+        "affected_change_ids": preview["affected_change_ids"],
+        "premium": "-50", "financials": {"statement_month": "2026-10"},
+    }).json["data"]
+    void = models.PolicyRewriteLifecycleTransaction.query.filter_by(transaction_type="PCH_VOID").one()
+    confirmed = client.post(f"{path}/cancellations/transactions/{void.id}/finalize", headers=admin_headers, json={
+        "version": cancelled["version"], "premium": "-10.01", "statement_month": "2026-10",
+    })
+    assert confirmed.status_code == 200, confirmed.json
+    restored = client.post(f"{path}/cancellations/{void.cancellation_id}/restore", headers=admin_headers, json={
+        "version": confirmed.json["data"]["version"], "action": "rescind",
+        "financials": {"statement_month": "2026-11"},
+    })
+    assert restored.status_code == 200, restored.json
+    restored_row = models.PolicyRewriteLifecycleTransaction.query.filter_by(transaction_type="PCH_RESTORE").one()
+    response = client.post(f"{path}/cancellations/transactions/{restored_row.id}/finalize", headers=admin_headers, json={
+        "version": restored.json["data"]["version"], "premium": "10.01", "statement_month": "2026-11",
+    })
+    assert response.status_code == 200, response.json
+    source = db.session.get(models.PolicyRewriteTransaction, tx_id)
+    for row in (source, void, restored_row):
+        row.reconciled = True
+        row.reconciled_by = account.writing_user_id
+        row.reconciled_at = datetime(2026, 11, 1)
+    db.session.commit()
+    payload = correction_payload(client, path, admin_headers, "policy", tx_id, premium="20.01", insurer_rate="0.17", clear_reconciliation=True)
+    response = client.patch(f"{path}/transactions/policy/{tx_id}", headers=admin_headers, json=payload)
+    assert response.status_code == 200, response.json
+    assert len(response.json["data"]["transactions"]) == 3
+    db.session.expire_all()
+    for field in ("premium", "gross_commission", "brokerage_amount", "branch_amount", "agent_amount"):
+        assert getattr(void, field) == -getattr(source, field)
+        assert getattr(restored_row, field) == getattr(source, field)
+    assert source.premium == Decimal("20.01")
+    assert source.agreement_snapshot["company"]["rate"] == "0.17"
+    assert source.agreement_snapshot == void.agreement_snapshot == restored_row.agreement_snapshot
+    assert all(not row.reconciled and row.reconciled_at is row.reconciled_by is None for row in (source, void, restored_row))
+    assert [row.statement_month for row in (source, void, restored_row)] == ["2026-09", "2026-10", "2026-11"]
+    inverse_payload = correction_payload(client, path, admin_headers, "lifecycle", void.id, premium="-99")
+    assert client.patch(f"{path}/transactions/lifecycle/{void.id}", headers=admin_headers, json=inverse_payload).status_code == 409
+    inverse_payload = correction_payload(client, path, admin_headers, "lifecycle", void.id, statement_month="2026-12")
+    response = client.patch(f"{path}/transactions/lifecycle/{void.id}", headers=admin_headers, json=inverse_payload)
+    assert response.status_code == 200, response.json
+    assert models.PolicyRewriteLifecycleTransaction.query.filter_by(id=restored_row.id).one().statement_month == "2026-11"
+
+
+def test_corrected_change_rate_survives_actual_premium_finalization_and_later_reversal(app, db, make_user, admin_headers):
+    client, path, _, _, _ = setup_policy(app, db, make_user, admin_headers)
+    result = issue(client, path, admin_headers, edit(client, path, admin_headers, start(client, path, admin_headers), "10"))
+    tx = result["change"]["transactions"][0]
+    payload = correction_payload(client, path, admin_headers, "policy", tx["id"], insurer_rate="0.2")
+    corrected = client.patch(f"{path}/transactions/policy/{tx['id']}", headers=admin_headers, json=payload)
+    assert corrected.status_code == 200, corrected.json
+    finalized = client.post(f"{path}/changes/transactions/{tx['id']}/finalize", headers=admin_headers, json={
+        "version": corrected.json["data"]["version"], "premium": "50.01", "statement_month": "2026-10",
+    })
+    assert finalized.status_code == 200, finalized.json
+    reversed_tx = client.post(f"{path}/changes/{result['change']['id']}/reverse", headers=admin_headers, json={
+        "version": finalized.json["data"]["version"], "financials": {"statement_month": "2026-11"},
+    })
+    assert reversed_tx.status_code == 200, reversed_tx.json
+    rows = models.PolicyRewriteTransaction.query.filter_by(change_id=result["change"]["id"]).order_by(models.PolicyRewriteTransaction.id).all()
+    for field in ("premium", "gross_commission", "brokerage_amount", "branch_amount", "agent_amount"):
+        assert getattr(rows[0], field) == -getattr(rows[1], field)
+
+
+def test_transaction_corrections_validate_version_shape_and_atomic_audit(app, db, make_user, admin_headers, monkeypatch):
+    from app.services.policy import rewrite_correction_service
+
+    client, path, opening, _, _ = setup_policy(app, db, make_user, admin_headers)
+    tx_id = opening["transaction"]["id"]
+    endpoint = f"{path}/transactions/policy/{tx_id}"
+    payload = correction_payload(client, path, admin_headers, "policy", tx_id, premium="100")
+    for invalid in (
+        {"reason": " "}, {"effective_date": "2027-02-01"}, {"transaction_type": "XLC"},
+        {"insurer_rate": "NaN"}, {"premium": "-1"},
+        {"agent_percentage": "99", "brokerage_percentage": "10"},
+    ):
+        response = client.patch(endpoint, headers=admin_headers, json={**payload, **invalid})
+        assert response.status_code == 422, response.json
+    assert client.patch(endpoint, headers=admin_headers, json={**payload, "version": opening["version"] - 1}).status_code == 409
+    assert client.patch(path + "/transactions/other/1", headers=admin_headers, json=payload).status_code == 404
+    assert client.patch(path + "/transactions/policy/999999", headers=admin_headers, json=payload).status_code == 404
+    before = models.PolicyRewriteTransaction.query.one().premium
+    def fail(*args, **kwargs):
+        raise RuntimeError("audit failure")
+    monkeypatch.setattr(rewrite_correction_service, "create_audit_log", fail)
+    assert client.patch(endpoint, headers=admin_headers, json=payload).status_code == 500
+    assert models.PolicyRewriteTransaction.query.one().premium == before
+    assert models.PolicyRewriteQuote.query.one().version == opening["version"]
+
+
+def test_policy_number_correction_updates_selected_drafts_and_new_document_context_only(app, db, make_user, admin_headers):
+    import json
+    from app.services.policy.rewrite_documents import build_document_context
+
+    client, path, opening, account, agreement = setup_policy(app, db, make_user, admin_headers)
+    agreement.transaction_types = "NBS,RWL"
+    db.session.add_all([
+        models.BrokerageBranchAgreement(
+            brokerage_id=account.brokerage_id, branch_id=account.branch_id,
+            transaction_type="RWL", brokerage_percentage=Decimal("10"),
+        ),
+        models.UserCommissionAgreement(
+            branch_id=account.branch_id, user_id=account.writing_user_id,
+            transaction_type="RWL", user_percentage=Decimal("65"),
+        ),
+    ])
+    db.session.commit()
+    drafts = []
+    for _ in range(2):
+        response = client.post(path + "/renewals", headers=admin_headers, json={
+            "version": client.get(path, headers=admin_headers).json["data"]["version"],
+            "premium": "1000", "expiry_date": "2028-12-01",
+            "commission_agreement_id": agreement.id,
+        })
+        assert response.status_code == 201, response.json
+        drafts.append(response.json["data"]["renewal"])
+    revisions = {rev.id: deepcopy(rev.contract_snapshot) for rev in models.PolicyRewriteRevision.query.all()}
+    draft_sources = {draft.id: deepcopy(draft.renewal_source_snapshot) for draft in models.PolicyRewriteQuote.query.filter_by(status="quote").all()}
+    context = client.get(path + "/corrections", headers=admin_headers).json["data"]
+    assert len(context["draft_renewals"]) == 2
+    payload = {
+        "version": context["version"], "policy_number": " FINAL-POLICY-123 ",
+        "reason": "Replace binder number with insurer policy number",
+        "draft_renewals": [{"id": drafts[0]["id"], "version": drafts[0]["version"]}],
+    }
+    stale = client.patch(path + "/policy-number", headers=admin_headers, json={
+        **payload, "draft_renewals": [{"id": drafts[0]["id"], "version": drafts[0]["version"] + 1}],
+    })
+    assert stale.status_code == 409, stale.json
+    assert db.session.get(models.PolicyRewriteQuote, opening["id"]).policy_number == opening["policy_number"]
+    response = client.patch(path + "/policy-number", headers=admin_headers, json=payload)
+    assert response.status_code == 200, response.json
+    db.session.expire_all()
+    quote = db.session.get(models.PolicyRewriteQuote, opening["id"])
+    assert quote.policy_number == "FINAL-POLICY-123"
+    assert db.session.get(models.PolicyRewriteQuote, drafts[0]["id"]).policy_number == "FINAL-POLICY-123"
+    assert db.session.get(models.PolicyRewriteQuote, drafts[1]["id"]).policy_number == opening["policy_number"]
+    assert revisions == {rev.id: rev.contract_snapshot for rev in models.PolicyRewriteRevision.query.all()}
+    assert draft_sources == {draft.id: draft.renewal_source_snapshot for draft in models.PolicyRewriteQuote.query.filter_by(status="quote").all()}
+    revision = models.PolicyRewriteRevision.query.filter_by(quote_id=quote.id, revision_type="issue").one()
+    context = build_document_context(quote, revision)
+    assert context["data"]["policy"]["policy_number"] == "FINAL-POLICY-123"
+    assert revision.contract_snapshot["policy_number"] == opening["policy_number"]
+    assert client.get(path + "/revisions", headers=admin_headers).json["data"]["policy_number"] == "FINAL-POLICY-123"
+    audit = models.AuditLog.query.filter_by(entity_type="policy_rewrite_quote", entity_id=str(quote.id)).order_by(models.AuditLog.id.desc()).first()
+    assert json.loads(audit.changes)["before"]["policy_number"] == opening["policy_number"]
+    assert json.loads(audit.changes)["after"]["policy_number"] == "FINAL-POLICY-123"
+    assert models.PolicyRewriteTransaction.query.one().premium == Decimal(str(opening["transaction"]["premium"]))
+    renewed = db.session.get(models.PolicyRewriteQuote, drafts[0]["id"])
+    response = client.post(path.rsplit("/", 1)[0] + f"/{renewed.id}/review", headers=admin_headers, json={"version": renewed.version})
+    assert response.status_code == 200, response.json
+
+
+def test_policy_number_correction_rejects_another_chain_and_rolls_back_audit_failure(app, db, make_user, admin_headers, monkeypatch):
+    from app.services.policy import rewrite_correction_service
+    from tests.test_policy_rewrite_auto_quotes import _quote_payload
+
+    client, path, opening, _, agreement = setup_policy(app, db, make_user, admin_headers)
+    member = db.session.get(models.AccountMember, opening["named_insureds"][0]["member_id"])
+    company = db.session.get(models.InsuranceCompany, opening["insurance_company_id"])
+    line = db.session.get(models.LineOfBusiness, opening["line_of_business_id"])
+    base = path.rsplit("/", 1)[0]
+    other = client.post(base, headers=admin_headers, json=_quote_payload(
+        member, company, line, agreement, policy_number="OCCUPIED-POLICY",
+    )).json["data"]
+    other_path = f"{base}/{other['id']}"
+    assert client.post(other_path + "/review", headers=admin_headers, json={"version": other["version"]}).status_code == 200
+    assert client.post(other_path + "/issue", headers=admin_headers, json={"version": other["version"]}).status_code == 200
+    payload = {"version": opening["version"], "policy_number": "OCCUPIED-POLICY", "reason": "Correction", "draft_renewals": []}
+    assert client.patch(path + "/policy-number", headers=admin_headers, json=payload).status_code == 409
+    assert client.patch(path + "/policy-number", headers=admin_headers, json={**payload, "policy_number": " "}).status_code == 422
+    def fail(*args, **kwargs):
+        raise RuntimeError("audit failure")
+    monkeypatch.setattr(rewrite_correction_service, "create_audit_log", fail)
+    assert client.patch(path + "/policy-number", headers=admin_headers, json={**payload, "policy_number": "NEW-NUMBER"}).status_code == 500
+    quote = db.session.get(models.PolicyRewriteQuote, opening["id"])
+    assert quote.policy_number == opening["policy_number"]
+    assert quote.version == opening["version"]
+
+
 @pytest.fixture(autouse=True)
 def fixed_clock(monkeypatch):
     from app.api import policy_rewrite_changes

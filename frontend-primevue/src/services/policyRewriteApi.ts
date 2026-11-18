@@ -1392,6 +1392,50 @@ export interface PolicyRewriteTransaction {
   brokerage_amount: number | null;
   branch_amount: number | null;
   agent_amount: number | null;
+  insurer_rate?: string;
+  reconciled?: boolean;
+}
+
+export interface RewriteCorrectionTransaction {
+  id: number;
+  ledger: "policy" | "lifecycle";
+  transaction_type: string;
+  effective_date: string;
+  premium: string | null;
+  statement_month: string | null;
+  status: "pending" | "confirmed";
+  agreement_snapshot: PolicyRewriteQuote["commission_basis"];
+  gross_commission: string | null;
+  brokerage_amount: string | null;
+  branch_amount: string | null;
+  agent_amount: string | null;
+  reconciled: boolean;
+  reconciled_at: string | null;
+  reconciled_by: number | null;
+  source: { ledger: "policy" | "lifecycle"; id: number } | null;
+}
+
+export interface RewriteCorrectionContext {
+  version: number;
+  policy_number: string | null;
+  transactions: RewriteCorrectionTransaction[];
+  draft_renewals: Array<{
+    id: number;
+    version: number;
+    policy_number: string | null;
+    start_date: string;
+  }>;
+}
+
+export interface RewriteTransactionEdit {
+  version: number;
+  premium: number | null;
+  statement_month: string | null;
+  insurer_rate: string;
+  brokerage_percentage: string;
+  agent_percentage: string;
+  reason: string;
+  clear_reconciliation: boolean;
 }
 
 export interface PolicyRewriteQuote<TContract = RewriteAutoContract> {
@@ -1519,6 +1563,7 @@ export interface PolicyRewriteRevision<TContract = RewriteAutoContract> {
 export interface PolicyRewriteRevisionDetail<TContract = RewriteAutoContract> {
   quote_id: number;
   version: number;
+  policy_number?: string | null;
   status: "quote" | "issued" | "withdrawn";
   issued_at: string | null;
   transaction: PolicyRewriteTransaction | null;
@@ -1660,6 +1705,47 @@ export interface RewriteRenewalOptions {
 type ApiEnvelope<T> = { success: boolean; data: T };
 
 export const policyRewriteApi = {
+  async correctionContext(
+    customerCode: string,
+    quoteId: number,
+  ): Promise<RewriteCorrectionContext> {
+    const response = await api.get<ApiEnvelope<RewriteCorrectionContext>>(
+      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/corrections`,
+    );
+    return response.data.data;
+  },
+
+  async editTransaction(
+    customerCode: string,
+    quoteId: number,
+    ledger: "policy" | "lifecycle",
+    transactionId: number,
+    payload: RewriteTransactionEdit,
+  ): Promise<{ version: number }> {
+    const response = await api.patch<ApiEnvelope<{ version: number }>>(
+      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/transactions/${ledger}/${transactionId}`,
+      payload,
+    );
+    return response.data.data;
+  },
+
+  async editPolicyNumber(
+    customerCode: string,
+    quoteId: number,
+    payload: {
+      version: number;
+      policy_number: string;
+      reason: string;
+      draft_renewals: Array<{ id: number; version: number }>;
+    },
+  ): Promise<{ version: number }> {
+    const response = await api.patch<ApiEnvelope<{ version: number }>>(
+      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/policy-number`,
+      payload,
+    );
+    return response.data.data;
+  },
+
   async downloadAutoRemarks(
     customerCode: string,
     quoteId: number,

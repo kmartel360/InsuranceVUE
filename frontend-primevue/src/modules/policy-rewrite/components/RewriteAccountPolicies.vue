@@ -25,6 +25,7 @@ import {
 } from "../services/policyPresentation";
 import RewritePolicyActionDialog from "./RewritePolicyActionDialog.vue";
 import RewriteDocumentActions from "./RewriteDocumentActions.vue";
+import RewritePolicyServicing from "./RewritePolicyServicing.vue";
 import { documentContextForQuote } from "../services/documentGeneration";
 
 const props = defineProps<{
@@ -57,7 +58,9 @@ const requests = new Map<number, number>();
 let requestId = 0;
 const menu = ref<InstanceType<typeof Menu>>();
 const menuItems = ref<MenuItem[]>([]);
-const action = ref<"renew" | "cancel" | "renewal-cancel" | "restore" | "finance" | "adjust" | null>(null);
+const action = ref<"renew" | "cancel" | "renewal-cancel" | "restore" | "finance" | "adjust" | null>(
+  null,
+);
 const actionPolicy = ref<PolicyRewriteLineQuote | null>(null);
 const target = ref<TransactionRow>();
 
@@ -201,8 +204,7 @@ function canAdjust(row: TransactionRow): boolean {
   return (
     row.ledger === "lifecycle" &&
     row.transaction.status === "confirmed" &&
-    (row.transaction.transaction_type === "XLC" ||
-      row.transaction.transaction_type === "XLC_REV")
+    (row.transaction.transaction_type === "XLC" || row.transaction.transaction_type === "XLC_REV")
   );
 }
 watch(
@@ -301,16 +303,8 @@ watch(
               value="Premium unrecorded"
               severity="warn"
             />
-            <Tag
-              v-if="data.assets_unrecorded"
-              value="Assets unrecorded"
-              severity="warn"
-            />
-            <Tag
-              v-if="data.is_historical_stub"
-              value="Historical stub"
-              severity="secondary"
-            />
+            <Tag v-if="data.assets_unrecorded" value="Assets unrecorded" severity="warn" />
+            <Tag v-if="data.is_historical_stub" value="Historical stub" severity="secondary" />
           </div>
         </template>
       </Column>
@@ -391,6 +385,13 @@ watch(
               :context="documentContextForQuote(data)"
               initial-source-key="quote"
               compact
+            />
+            <RewritePolicyServicing
+              :customer-code="customerCode"
+              :quote-id="data.id"
+              :version="data.version"
+              compact
+              @saved="emit('reload')"
             />
             <Button
               icon="pi pi-ellipsis-v"
@@ -485,9 +486,12 @@ watch(
                 ></Column
               >
               <Column header="Rate" style="min-width: 80px"
-                ><template #body
+                ><template #body="{ data: row }"
                   ><span class="text-surface-500"
-                    >{{ Number(policy.commission_basis.company.rate) * 100 }}%</span
+                    >{{
+                      Number(row.transaction.insurer_rate ?? policy.commission_basis.company.rate) *
+                      100
+                    }}%</span
                   ></template
                 ></Column
               >
@@ -546,9 +550,17 @@ watch(
                     text
                     @click="selectAction(policy, 'adjust', row)"
                   />
-                  <span v-else class="text-surface-500">Read-only</span>
-                </template></Column
-              >
+                  <RewritePolicyServicing
+                    :customer-code="customerCode"
+                    :quote-id="policy.id"
+                    :version="policy.version"
+                    :transaction="{
+                      ledger: row.ledger === 'lifecycle' ? 'lifecycle' : 'policy',
+                      id: row.transaction.id,
+                    }"
+                    @saved="emit('reload')"
+                  /> </template
+              ></Column>
             </DataTable>
           </template>
         </div>

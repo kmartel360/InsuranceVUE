@@ -1,0 +1,448 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import Button from "primevue/button";
+import Dialog from "primevue/dialog";
+import Message from "primevue/message";
+import Select from "primevue/select";
+import InputNumber from "primevue/inputnumber";
+import InputText from "primevue/inputtext";
+import Textarea from "primevue/textarea";
+import Checkbox from "primevue/checkbox";
+import {
+  policyRewriteApi,
+  type RewriteCorrectionContext,
+  type RewriteCorrectionTransaction,
+} from "@/services/policyRewriteApi";
+import { formatDate } from "@/utils/formatters";
+import { policyUiError, transactionLabels } from "../services/policyPresentation";
+
+const props = defineProps<{
+  customerCode: string;
+  quoteId: number;
+  version: number;
+  compact?: boolean;
+  transaction?: { ledger: "policy" | "lifecycle"; id: number };
+}>();
+const emit = defineEmits<{ saved: [] }>();
+const mode = ref<"number" | "transaction" | null>(null);
+const context = ref<RewriteCorrectionContext | null>(null);
+const loading = ref(false);
+const saving = ref(false);
+const error = ref("");
+const conflict = ref(false);
+const selectedKey = ref("");
+const number = ref("");
+const reason = ref("");
+const premium = ref<number | null>(null);
+const insurerRate = ref<number | null>(null);
+const brokerage = ref<number | null>(null);
+const agent = ref<number | null>(null);
+const month = ref("");
+const clearReconciliation = ref(false);
+const selectedDrafts = ref<number[]>([]);
+let requestId = 0;
+const keyOf = (row: { ledger: string; id: number }) => `${row.ledger}:${row.id}`;
+const selected = computed(() =>
+  context.value?.transactions.find((row) => keyOf(row) === selectedKey.value),
+);
+const transactionOptions = computed(() =>
+  (context.value?.transactions ?? []).map((row) => ({
+    value: keyOf(row),
+    label: `${transactionLabels[row.transaction_type] ?? row.transaction_type} #${row.id} · ${formatDate(row.effective_date)} · ${row.statement_month ?? "Pending"}`,
+  })),
+);
+const branch = computed(() => 100 - (brokerage.value ?? 0) - (agent.value ?? 0));
+const amountsChanged = computed(() => {
+  const row = selected.value;
+  return (
+    !!row &&
+    (premium.value !== (row.premium === null ? null : Number(row.premium)) ||
+      insurerRate.value !== Number(row.agreement_snapshot.company.rate) * 100 ||
+      brokerage.value !== Number(row.agreement_snapshot.brokerage.percentage) ||
+      agent.value !== Number(row.agreement_snapshot.agent.percentage))
+  );
+});
+const affected = computed(() => {
+  const rows: RewriteCorrectionTransaction[] = selected.value ? [selected.value] : [];
+  if (amountsChanged.value) {
+    for (const source of rows) {
+      for (const row of context.value?.transactions ?? []) {
+        if (row.source && keyOf(row.source) === keyOf(source) && !rows.includes(row))
+          rows.push(row);
+      }
+    }
+  }
+  return rows;
+});
+const reconciledCount = computed(() => affected.value.filter((row) => row.reconciled).length);
+const valid = computed(() => {
+  if (!context.value || loading.value || saving.value || conflict.value || !reason.value.trim())
+    return false;
+  if (mode.value === "number")
+    return !!number.value.trim() && number.value.trim() !== context.value.policy_number;
+  const row = selected.value;
+  return (
+    !!row &&
+    (amountsChanged.value || month.value !== (row.statement_month ?? "")) &&
+    (row.status !== "confirmed" ||
+      (premium.value !== null && /^\d{4}-(0[1-9]|1[0-2])$/.test(month.value))) &&
+    (!["NBS", "RWL"].includes(row.transaction_type) ||
+      (premium.value !== null && premium.value >= 0)) &&
+    insurerRate.value !== null &&
+    insurerRate.value >= 0 &&
+    insurerRate.value <= 100 &&
+    brokerage.value !== null &&
+    brokerage.value >= 0 &&
+    brokerage.value <= 100 &&
+    agent.value !== null &&
+    agent.value >= 0 &&
+    agent.value <= 100 &&
+    branch.value >= 0 &&
+    (!reconciledCount.value || clearReconciliation.value)
+  );
+});
+watch(selected, (row) => {
+  premium.value = row?.premium == null ? null : Number(row.premium);
+  insurerRate.value = row ? Number(row.agreement_snapshot.company.rate) * 100 : null;
+  brokerage.value = row ? Number(row.agreement_snapshot.brokerage.percentage) : null;
+  agent.value = row ? Number(row.agreement_snapshot.agent.percentage) : null;
+  month.value = row?.statement_month ?? "";
+  reason.value = "";
+  clearReconciliation.value = false;
+});
+watch(reconciledCount, () => {
+  clearReconciliation.value = false;
+});
+watch(
+  () => [props.customerCode, props.quoteId, props.version],
+  () => {
+    if (mode.value) {
+      conflict.value = true;
+      error.value = "The policy changed. Close and reopen this editor to load the latest values.";
+    }
+  },
+);
+onBeforeUnmount(() => {
+  requestId++;
+});
+
+async function open(next: "number" | "transaction") {
+  mode.value = next;
+  context.value = null;
+  selectedKey.value = "";
+  reason.value = "";
+  selectedDrafts.value = [];
+  error.value = "";
+  conflict.value = false;
+  loading.value = true;
+  const id = ++requestId;
+  try {
+    const loaded = await policyRewriteApi.correctionContext(props.customerCode, props.quoteId);
+    if (id !== requestId) return;
+    if (loaded.version !== props.version) {
+      conflict.value = true;
+      throw new Error("The policy changed. Close and reload the policy before editing.");
+    }
+    context.value = loaded;
+    number.value = loaded.policy_number ?? "";
+    selectedKey.value = props.transaction
+      ? keyOf(props.transaction)
+      : (transactionOptions.value[0]?.value ?? "");
+    if (next === "transaction" && !selected.value)
+      throw new Error("The selected transaction is no longer available. Reload the policy.");
+  } catch (cause) {
+    if (id === requestId) error.value = policyUiError(cause);
+  } finally {
+    if (id === requestId) loading.value = false;
+  }
+}
+function close() {
+  if (saving.value) return;
+  requestId++;
+  mode.value = null;
+}
+async function save() {
+  if (!valid.value || !context.value) return;
+  saving.value = true;
+  error.value = "";
+  try {
+    if (mode.value === "number") {
+      await policyRewriteApi.editPolicyNumber(props.customerCode, props.quoteId, {
+        version: context.value.version,
+        policy_number: number.value.trim(),
+        reason: reason.value.trim(),
+        draft_renewals: context.value.draft_renewals
+          .filter((row) => selectedDrafts.value.includes(row.id))
+          .map(({ id, version }) => ({ id, version })),
+      });
+    } else {
+      const row = selected.value!;
+      const basis = row.agreement_snapshot;
+      await policyRewriteApi.editTransaction(
+        props.customerCode,
+        props.quoteId,
+        row.ledger,
+        row.id,
+        {
+          version: context.value.version,
+          premium: premium.value,
+          statement_month: row.status === "confirmed" ? month.value : null,
+          insurer_rate:
+            insurerRate.value === Number(basis.company.rate) * 100
+              ? basis.company.rate
+              : (insurerRate.value! / 100).toFixed(8),
+          brokerage_percentage:
+            brokerage.value === Number(basis.brokerage.percentage)
+              ? basis.brokerage.percentage
+              : String(brokerage.value),
+          agent_percentage:
+            agent.value === Number(basis.agent.percentage)
+              ? basis.agent.percentage
+              : String(agent.value),
+          reason: reason.value.trim(),
+          clear_reconciliation: clearReconciliation.value,
+        },
+      );
+    }
+    mode.value = null;
+    emit("saved");
+  } catch (cause) {
+    error.value = policyUiError(cause);
+    conflict.value = (cause as { response?: { status?: number } }).response?.status === 409;
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+
+<template>
+  <div class="inline-flex flex-wrap gap-2">
+    <Button
+      v-if="!transaction"
+      :label="compact ? undefined : 'Edit policy number'"
+      aria-label="Edit policy number"
+      title="Edit policy number"
+      icon="pi pi-pencil"
+      severity="secondary"
+      outlined
+      size="small"
+      @click="open('number')"
+    />
+    <Button
+      :label="compact ? undefined : transaction ? 'Edit' : 'Edit transactions'"
+      :aria-label="transaction ? 'Edit transaction' : 'Edit transactions'"
+      :title="transaction ? 'Edit transaction' : 'Edit transactions'"
+      icon="pi pi-file-edit"
+      severity="secondary"
+      :text="!!transaction"
+      :outlined="!transaction"
+      size="small"
+      @click="open('transaction')"
+    />
+  </div>
+  <Dialog
+    v-if="mode !== null"
+    :visible="mode !== null"
+    :header="mode === 'number' ? 'Edit policy number' : 'Edit transaction'"
+    modal
+    :closable="!saving"
+    :close-on-escape="!saving"
+    :style="{ width: '38rem', maxWidth: '95vw' }"
+    @update:visible="!$event && close()"
+  >
+    <div v-if="loading" role="status" class="text-sm text-surface-700">Loading saved values…</div>
+    <Message v-if="error" severity="error" :closable="false" class="mb-3">{{ error }}</Message>
+    <form
+      v-if="context && !loading"
+      id="rewrite-correction"
+      class="space-y-4"
+      @submit.prevent="save"
+    >
+      <template v-if="mode === 'number'">
+        <p class="m-0 text-sm text-surface-700">
+          Update this term's current number, including replacing a binder number. Historical
+          snapshots and existing documents stay unchanged. New documents use the corrected number.
+        </p>
+        <div>
+          <label for="corrected-policy-number" class="field-label">Policy number</label>
+          <InputText
+            id="corrected-policy-number"
+            v-model="number"
+            maxlength="64"
+            class="w-full"
+            :disabled="saving"
+          />
+        </div>
+        <fieldset
+          v-if="context.draft_renewals.length"
+          class="rounded border border-surface-200 p-3"
+        >
+          <legend class="px-1 text-sm font-semibold text-surface-900">
+            Also update draft renewals
+          </legend>
+          <label
+            v-for="draft in context.draft_renewals"
+            :key="draft.id"
+            class="mb-2 flex items-center gap-2 text-sm text-surface-700"
+          >
+            <Checkbox v-model="selectedDrafts" :value="draft.id" :disabled="saving" />
+            Draft #{{ draft.id }} · {{ formatDate(draft.start_date) }} ·
+            {{ draft.policy_number || "No number" }}
+          </label>
+          <p class="m-0 text-sm text-surface-500">
+            Unselected drafts keep their number and must be corrected before issue.
+          </p>
+        </fieldset>
+      </template>
+      <template v-else>
+        <div>
+          <label for="correction-transaction" class="field-label">Transaction</label>
+          <Select
+            input-id="correction-transaction"
+            v-model="selectedKey"
+            :options="transactionOptions"
+            option-label="label"
+            option-value="value"
+            class="w-full"
+            :disabled="saving"
+          />
+        </div>
+        <template v-if="selected">
+          <p class="m-0 text-sm text-surface-700">
+            Effective date and transaction type stay unchanged. Amounts are replacement values, not
+            incremental adjustments.
+          </p>
+          <Message v-if="selected.source" severity="info" :closable="false">
+            Amounts and rates follow the original transaction.
+            <Button
+              label="Edit original"
+              text
+              size="small"
+              :disabled="saving"
+              @click="selectedKey = keyOf(selected.source)"
+            />
+            This transaction's statement month can be changed independently.
+          </Message>
+          <div class="grid grid-cols-1 gap-3 rounded border border-surface-200 p-3 sm:grid-cols-2">
+            <div>
+              <label for="correction-premium" class="field-label">Signed premium</label>
+              <InputNumber
+                input-id="correction-premium"
+                v-model="premium"
+                mode="currency"
+                currency="CAD"
+                locale="en-CA"
+                :max-fraction-digits="2"
+                :disabled="saving || !!selected.source"
+                fluid
+                size="small"
+              />
+            </div>
+            <div>
+              <label for="correction-rate" class="field-label">Insurer commission %</label>
+              <InputNumber
+                input-id="correction-rate"
+                v-model="insurerRate"
+                :min="0"
+                :max="100"
+                :max-fraction-digits="6"
+                :disabled="saving || !!selected.source"
+                fluid
+                size="small"
+              />
+            </div>
+            <div>
+              <label for="correction-brokerage" class="field-label">Brokerage share %</label>
+              <InputNumber
+                input-id="correction-brokerage"
+                v-model="brokerage"
+                :min="0"
+                :max="100"
+                :max-fraction-digits="6"
+                :disabled="saving || !!selected.source"
+                fluid
+                size="small"
+              />
+            </div>
+            <div>
+              <label for="correction-agent" class="field-label">Agent share %</label>
+              <InputNumber
+                input-id="correction-agent"
+                v-model="agent"
+                :min="0"
+                :max="100"
+                :max-fraction-digits="6"
+                :disabled="saving || !!selected.source"
+                fluid
+                size="small"
+              />
+            </div>
+            <p class="m-0 text-sm text-surface-700 sm:col-span-2">
+              Branch share: {{ Number(branch.toFixed(6)) }}%. Commission amounts recalculate using
+              the saved allocation identities and rounding rules.
+            </p>
+          </div>
+          <div v-if="selected.status === 'confirmed'">
+            <label for="correction-month" class="field-label">Statement month</label>
+            <InputText
+              id="correction-month"
+              v-model="month"
+              type="month"
+              class="w-full"
+              :disabled="saving"
+            />
+          </div>
+          <Message v-else severity="info" :closable="false"
+            >Financials remain pending. Save any corrections, then use Confirm financials to record
+            the statement month.</Message
+          >
+          <Message v-if="affected.length > 1" severity="warn" :closable="false">
+            {{ affected.length - 1 }} linked inverse transaction(s) will receive exact opposite
+            amounts and matching rates. Their statement months stay unchanged.
+          </Message>
+          <label
+            v-if="reconciledCount"
+            class="flex items-start gap-2 rounded border border-surface-200 p-3 text-sm text-surface-700"
+          >
+            <Checkbox v-model="clearReconciliation" binary :disabled="saving" />
+            I understand this edit clears reconciliation on {{ reconciledCount }} transaction(s).
+            They must be checked against the insurer statement again.
+          </label>
+        </template>
+      </template>
+      <div>
+        <label for="correction-reason" class="field-label">Reason for correction</label>
+        <Textarea
+          id="correction-reason"
+          v-model="reason"
+          rows="2"
+          maxlength="2000"
+          class="w-full"
+          :disabled="saving"
+        />
+        <p class="m-0 mt-1 text-sm text-surface-500">
+          Required. Original values, new values, operator and time are retained in the audit
+          history.
+        </p>
+      </div>
+    </form>
+    <template #footer>
+      <Button label="Cancel" severity="secondary" :disabled="saving" @click="close" />
+      <Button
+        label="Save correction"
+        icon="pi pi-check"
+        type="submit"
+        form="rewrite-correction"
+        :loading="saving"
+        :disabled="!valid"
+      />
+    </template>
+  </Dialog>
+</template>
+
+<style scoped>
+@reference "../../../assets/main.css";
+.field-label {
+  @apply mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500;
+}
+</style>

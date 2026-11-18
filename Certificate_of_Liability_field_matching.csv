@@ -75,10 +75,10 @@ export_date,generation_date,Text,Saved data,"""policy.generation_date""",
 ,certificate_holder_address2,Text,Ask user,"""input.certificate_holder.address2""",New fillable area
 ,insured_mailing_address2,Text,Saved data,"""addresses.mailing.address2""",New fillable area
 ,liability_excess_insurance_policy_number,Text,Saved data,"{""source"": ""contract.liability.excess_insurance.policy_number"", ""when"": ""contract.liability.excess_insurance.included""}",New fillable area
-,brokerage_name,Text,Saved data,"""policy.broker_branch_name""",New fillable area
-,brokerage_address1,Text,Ask user,"""input.brokerage_address1""",New fillable area
-,brokerage_city_province,Text,Ask user,"""input.brokerage_city_province""",New fillable area
-,brokerage_postal_code,Text,Ask user,"""input.brokerage_postal_code""",New fillable area
+,brokerage_name,Text,Saved data,"""policy.brokerage_name""",Assigned brokerage name
+,brokerage_address1,Text,Saved data,"""addresses.branch.street_display""",Assigned branch street address (both lines)
+,brokerage_city_province,Text,Saved data,"""addresses.branch.city_province""",Assigned branch city and province
+,brokerage_postal_code,Text,Saved data,"""addresses.branch.postal_code""",Assigned branch postal code
 ,broker_client_id,Text,Saved data,"""policy.account_customer_code""",New fillable area
 ,authorization_issuer,Text,Saved data,"""policy.broker_branch_name""",New fillable area
 ,authorization_representative,Text,Saved data,"""policy.broker_name""",New fillable area

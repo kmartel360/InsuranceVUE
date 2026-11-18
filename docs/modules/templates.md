@@ -160,14 +160,15 @@ questions and explicit Leave blank assignments in the editor.
 [`Certificate_of_Liability_field_matching.csv`](../../Certificate_of_Liability_field_matching.csv)
 lists every original/revised name, source and assignment:
 
-- **73 saved-data targets:** CGL policy/insurer/dates, named insured and mailing
+- **76 data-driven targets:** CGL policy/insurer/dates, named insured and mailing
   address, liability operations/options/limits, account code, assigned broker
-  helpers, generation date, and the separately recorded Auto/Excess insurance.
+  helpers, assigned brokerage name and branch office address, generation date,
+  and the separately recorded Auto/Excess insurance.
   Their own insurer, number and dates are never taken from the CGL policy.
-- **20 targets from 10 questions:** certificate holder and additional-insured
+- **17 targets from 7 questions:** certificate holder and additional-insured
   contact pickers (including both address lines), two certificate description
-  lines, integer cancellation-notice days (0–365), and five brokerage-address,
-  fax/email answers unavailable in the frozen document context. Questions have
+  lines, integer cancellation-notice days (0–365), and fax/email answers.
+  Questions have
   sections/widths and are entered only when generating; answers are not saved on
   the policy or in document audits.
 
@@ -179,6 +180,14 @@ lists every original/revised name, source and assignment:
 Optional generation inputs, including either certificate description line, may
 be omitted or sent as `null` to leave the corresponding PDF fields blank.
 Required template inputs still reject `null`.
+
+For an existing certificate template, explicitly remap the four brokerage
+fields; JSON import does not overwrite existing mappings. Use
+`policy.brokerage_name` for `brokerage_name` and `addresses.branch.street_display`,
+`addresses.branch.city_province`, and `addresses.branch.postal_code` for
+`brokerage_address1`, `brokerage_city_province`, and `brokerage_postal_code`.
+Remove the three old address questions after remapping. The address comes from
+the assigned branch, not the brokerage main office or the client's address.
 
 Auto output is gated by `contract.liability.auto_insurance.included`, Excess by
 `contract.liability.excess_insurance.included`. Unchecked records keep their saved
@@ -373,7 +382,11 @@ New snapshot `document_details` freeze account primary phone and the assigned
 writing broker's branch/name/phone. They are exposed as `policy.account_primary_phone`,
 `policy.broker_branch_name`, `policy.broker_name`, and `policy.broker_phone`.
 Older immutable snapshots without these details leave them blank rather than
-reading today's account or staff profile. `policy.account_customer_code`,
+reading today's account or staff profile. Separately, new snapshots freeze
+the assigned brokerage name and branch address. Older snapshots that lack
+those office details look up the current organization records by the brokerage
+and branch IDs saved in the selected snapshot, without rewriting it.
+`policy.account_customer_code`,
 `policy.generation_date`, and `policy.named_insured_company_name` are also
 available; the latter reads only the first saved insured's company name, never
 a personal-name fallback. Commercial consent output is suppressed unless
@@ -416,7 +429,10 @@ explicitly when it is unavailable.
 Word templates use Jinja variables and loops over `policy`, `insureds`,
 `addresses`, `company`, `line`, `commission_basis`, `contract`, and `input`;
 change/cancellation sources also expose their respective event data. Data is
-copied from the selected snapshot, not current account/member/quote values.
+copied from the selected snapshot, not current account/member/quote values,
+except `policy.policy_number`: new documents always use the selected term's
+current audited policy number (including a binder-to-policy correction).
+The selected snapshot and previously generated files are never rewritten.
 Auto includes its risk address; Home keeps risk addresses inside its locations.
 Word rendering uses an escaping, strict-undefined Jinja sandbox: unavailable
 fields fail explicitly rather than producing a misleading blank document. A
@@ -666,7 +682,10 @@ Quote-editor generation immediately opens the saved PDF; an opening failure
 offers **Open PDF** to retry without generating another copy.
 The template's one-off inputs appear as
 a form in which sensitive text is masked and certificate holder and additional
-insured are contact pickers that can add a contact inline. Typed values exist
+insured are contact pickers that can add a contact inline. After selection, each
+picker shows the full contact name and saved mailing address for confirmation
+(or **No address on file**). Only the contact ID is sent with the generation
+request. Typed values exist
 only while the dialog is open. They are cleared on close and after a successful
 generation, and are never stored in the database, Pinia, browser storage or logs.
 Form templates are filtered by the pinned form/version as well as line, and the

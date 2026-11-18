@@ -12,6 +12,8 @@ from .rewrite_auto_quote_service import (
     PolicyRewriteQuoteError,
     opening_transaction_type,
     saved_financial_amounts,
+    financial_basis_matches,
+    has_financial_correction,
 )
 from . import rewrite_lines
 
@@ -87,10 +89,20 @@ def preview(quote, data, user):
 
 
 def make_transaction(quote, cancellation, kind, premium, effective_date, **links):
+    source = None
+    if links.get("inverse_of_id"):
+        source = db.session.get(models.PolicyRewriteLifecycleTransaction, links["inverse_of_id"])
+    elif links.get("original_change_transaction_id") or links.get("renewal_transaction_id"):
+        source = db.session.get(
+            models.PolicyRewriteTransaction,
+            links.get("original_change_transaction_id") or links["renewal_transaction_id"],
+        )
     row = models.PolicyRewriteLifecycleTransaction(
         quote_id=quote.id, cancellation_id=cancellation.id, transaction_type=kind,
         premium=premium, effective_date=effective_date, status="pending",
-        agreement_snapshot=deepcopy(cancellation.contract_snapshot["commission_basis"]), **links,
+        agreement_snapshot=deepcopy(
+            source.agreement_snapshot if source else cancellation.contract_snapshot["commission_basis"]
+        ), **links,
     )
     db.session.add(row)
     return row
@@ -120,10 +132,10 @@ def inverse_source(row):
 def confirm(row, premium, month):
     cancellation = db.session.get(models.PolicyRewriteCancellation, row.cancellation_id)
     if row.status != "pending":
-        raise PolicyRewriteQuoteError("Confirmed financials are read-only; record a linked adjustment.", 409)
-    if row.agreement_snapshot != cancellation.contract_snapshot["commission_basis"]:
-        raise PolicyRewriteQuoteError("Financial basis does not match cancellation evidence.", 409)
+        raise PolicyRewriteQuoteError("Financials are already confirmed. Use Edit transactions for an audited correction.", 409)
     source = inverse_source(row)
+    if source is None and not financial_basis_matches(row, cancellation.contract_snapshot["commission_basis"]):
+        raise PolicyRewriteQuoteError("Financial basis does not match cancellation evidence.", 409)
     if source:
         if source.status != "confirmed":
             raise PolicyRewriteQuoteError("Confirm the original financial transaction before its inverse.", 409)
@@ -138,7 +150,7 @@ def confirm(row, premium, month):
         row.premium = premium
         amounts = saved_financial_amounts(row, {
             "premium": str(premium), "start_date": row.effective_date.isoformat(),
-            "commission_basis": cancellation.contract_snapshot["commission_basis"],
+            "commission_basis": row.agreement_snapshot,
         }, expected_type=row.transaction_type)
     row.premium = premium
     row.statement_month = month
@@ -178,7 +190,9 @@ def renewal_preview(quote, user):
     if original is None:
         raise PolicyRewriteQuoteError("The renewal opening transaction is missing.", 409)
     # Validate the immutable opening evidence even when finance is still pending.
-    saved_financial_amounts(original, opening, expected_type="RWL")
+    saved_financial_amounts(
+        original, opening, expected_type="RWL", allow_corrections=has_financial_correction(original),
+    )
     return effective, affected, snapshot, original
 
 
@@ -211,7 +225,7 @@ def cancel(quote, data, user, *, renewal=False):
         if original is None:
             raise PolicyRewriteQuoteError("A superseded change is missing its original financial transaction.", 409)
         if (
-            original.agreement_snapshot != snapshot["commission_basis"]
+            not financial_basis_matches(original, snapshot["commission_basis"])
             or original.effective_date != change.effective_at.astimezone(changes.TORONTO).date()
         ):
             raise PolicyRewriteQuoteError("The superseded change transaction does not match the saved contract.", 409)

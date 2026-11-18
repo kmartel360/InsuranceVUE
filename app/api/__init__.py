@@ -19,6 +19,8 @@ from .policy_rewrite_documents import bp as policy_rewrite_documents_bp
 api_bp.register_blueprint(policy_rewrite_documents_bp)
 from .policy_rewrite_cancellations import bp as policy_rewrite_cancellations_bp
 api_bp.register_blueprint(policy_rewrite_cancellations_bp)
+from .policy_rewrite_corrections import bp as policy_rewrite_corrections_bp
+api_bp.register_blueprint(policy_rewrite_corrections_bp)
 from .policy_rewrite_renewals import bp as policy_rewrite_renewals_bp
 api_bp.register_blueprint(policy_rewrite_renewals_bp)
 from .policy_rewrite_analytics import bp as policy_rewrite_analytics_bp

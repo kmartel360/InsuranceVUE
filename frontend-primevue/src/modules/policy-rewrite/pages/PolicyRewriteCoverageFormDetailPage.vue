@@ -26,6 +26,7 @@ import { useTabStore } from "@/stores/tabs";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
+import RewritePolicyServicing from "../components/RewritePolicyServicing.vue";
 import { documentContextForQuote } from "../services/documentGeneration";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
@@ -194,6 +195,12 @@ onActivated(() => {
             :context="documentContextForQuote(quote)"
             @generated="documentsRefresh++"
           />
+          <RewritePolicyServicing
+            :customer-code="customerCode"
+            :quote-id="quote.id"
+            :version="quote.version"
+            @saved="load"
+          />
         </div>
       </header>
 
@@ -216,6 +223,7 @@ onActivated(() => {
             <RewritePolicyInformationSnapshot
               v-if="snapshot"
               :snapshot="snapshot"
+              :current-policy-number="quote.policy_number"
               show-missing-address-warning
             />
             <Message v-else severity="error" :closable="false">

@@ -358,7 +358,8 @@ for history but no longer gates availability or creation.
   Issue and financial finalization are one atomic command: a validation,
   calculation or audit failure rolls back issuance and all financial writes.
   The entered month belongs to the NBS transaction only; quote data and the
-  reviewed/issued snapshots remain unchanged. Finalized financials are read-only.
+  reviewed/issued snapshots remain unchanged. Later corrections use the audited
+  transaction editor described below, not the issue command.
   Stale/missing reviews block confirmation; a version conflict retains inputs
   and requires explicit reload/review, with no automatic retry.
   `POST /accounts/:code/policy-rewrite/quotes/:id/issue` accepts `version`
@@ -381,8 +382,8 @@ for history but no longer gates availability or creation.
   database transaction. Any calculation/audit failure rolls back the operation.
   Review/issue revisions, dates, contract premium, and quote-level statement
   month remain unchanged; the transaction contains the finalized statement month.
-  Confirmed financials are read-only: clearing or correcting the month/premium is
-  not part of this slice. Duplicate/stale commands cannot add financial rows or
+  Confirmed financials cannot be re-finalized; month/premium corrections use the
+  separate audited transaction editor below. Duplicate/stale commands cannot add financial rows or
   change a confirmed record. Conflicts preserve input and require explicit
   reload/review, never an automatic retry. No allocations/accruals are written to
   legacy commission or ledger tables; this remains the isolated rewrite NBS
@@ -392,6 +393,66 @@ for history but no longer gates availability or creation.
 
 Do not dual-write a policy into both workflows or infer that enrollment migrates
 existing policy terms.
+
+### Audited rewrite transaction and policy-number corrections
+
+All issued rewrite terms (including cancelled and expired terms) expose **Edit
+policy number** and **Edit transactions** from their policy viewer and account
+Policies actions. Expanded account transaction rows also have **Edit**.
+
+- Transaction edits replace recorded values; they never create artificial
+  premium reversals or change coverage. Editable inputs are signed premium,
+  insurer commission rate, brokerage/agent shares and confirmed statement month.
+  Branch share is the remainder to 100%; commission amounts use the existing
+  half-up/remainder calculation. Recipient and agreement identities, effective
+  date, transaction type and financial status cannot be edited.
+- Pending rows remain pending with no month/commission amounts. Save their
+  actual premium/rates first, then use the normal financial confirmation action.
+  Opening premiums remain known and nonnegative; signed midterm amounts and
+  explicit zero remain valid. Confirmed rows require a known premium and month.
+- A month-only correction preserves premium, rates and all historical rounded
+  allocations exactly, moving reporting months without new premium activity.
+- Amount/rate corrections are made on the original. Every linked financial
+  inverse (PCH reversal/void/restoration, renewal cancellation or cancellation
+  withdrawal) receives the exact signed inverse and matching basis, recursively.
+  Pending inverse commissions remain pending. Each statement month is independent.
+  An inverse can edit its month directly, but not its amounts/rates.
+- A visible warning and explicit acknowledgement are required if any affected
+  row is reconciled. Saving clears reconciliation, timestamp and operator on
+  every affected row; each must subsequently be checked against its statement.
+  Changing only one inverse's month does not clear unrelated rows.
+- Each edit requires a nonblank reason and the loaded aggregate version. All
+  affected rows, version advances and individual before/after audit entries
+  (including financial basis, reconciliation evidence, operator and time) commit
+  atomically. Stale versions preserve UI inputs and require explicit reload.
+  Existing immutable contract/review/cancellation evidence is not rewritten.
+  An audited financial correction is recognized by subsequent finalization,
+  reversal and cancellation commands; unrecorded basis tampering is not accepted.
+- Policy-number edits replace a binder/provisional number on the selected issued
+  term without changing coverage or financials. Current policy/transaction/
+  earnings displays and newly generated documents use that number. Stored
+  snapshots and previously generated documents retain their original contents.
+  The viewer also identifies the number originally recorded in its snapshot.
+  Another policy chain's number cannot be reused.
+- The number editor lists existing direct draft renewals. Only explicitly
+  selected drafts are updated, with their own version checks/audit entries.
+  Their historical source snapshots and reviews remain intact; their version
+  advances invalidate old reviews. Unselected drafts keep their number and must
+  be corrected before issue. Prior and already issued future terms are unchanged.
+
+Relative to `/api/accounts/:code/policy-rewrite/quotes/:id`:
+
+| Method/path | Request / response |
+|---|---|
+| `GET /corrections` | Current version/number, both financial ledgers with their saved rates, reconciliation and inverse source, and available draft renewal IDs/versions |
+| `PATCH /transactions/:ledger/:transactionId` | `version`, signed/null `premium`, confirmed month or pending null `statement_month`, fractional `insurer_rate` (0–1), percentage-point `brokerage_percentage` / `agent_percentage`, `reason`, boolean `clear_reconciliation`; returns updated version and affected rows |
+| `PATCH /policy-number` | `version`, trimmed nonblank `policy_number` (max 64), `reason`, `draft_renewals: [{id, version}]`; returns updated term versions/number |
+
+Ledger is `policy` for NBS/RWL/PCH/PCH_REV and `lifecycle` for cancellation
+records; IDs are never interchangeable. These commands use existing Account
+scope and remain available while new-quote creation is paused. No migration or
+legacy policy/commission/ledger writes are involved. Genuine incremental
+financial activity can still use the existing linked adjustment workflow.
 
 ### Rewrite Auto/Home asset corrections
 
@@ -484,8 +545,8 @@ opening premium are locked; these are not midterm change fields.
 - Pending PCH financials accept the actual signed insurer premium and month.
   Calculations use the immutable term-opening commission basis and the same
   half-up/remainder rounding as NBS. Finalization never edits contract evidence.
-  Confirmed financials are read-only; corrections, reconciliation, payouts and
-  document generation are not implemented by this slice.
+  Confirmed financial corrections use the separate audited editor above, not
+  finalization. Contract evidence remains unchanged.
 - Account Policies shows net term premium across NBS/PCH/reversals and an explicit
   incomplete total if any amount is unknown. Its pending count includes all
   financial transactions, not just NBS. Financial readiness is separate from
@@ -580,8 +641,9 @@ separate facts. Cancellation history/financials have a dedicated endpoint.
   amounts are never recalculated using current agreement rates.
 - If cancellation premium is still unknown at restoration, its premium and the
   restoration premium become explicit **$0**, with **financials still pending**
-  until each month is supplied. These amounts are then locked; later evidence
-  uses a separate linked adjustment, never overwriting the original $0 record.
+  until each month is supplied. Finalization alone cannot change those amounts.
+  An audited correction can replace the original amount and synchronizes its
+  linked inverse; genuinely incremental activity uses a separate adjustment.
 - A confirmed `XLC` or `XLC_REV` can receive an audited signed `ADJ` with a
   required reason, pending or confirmed financials. It is an incremental amount,
   not a replacement total. **No counterpart is fabricated:** a later restoration

@@ -39,9 +39,22 @@
       />
     </div>
 
-    <!-- Selected contact pill -->
     <div
-      v-if="modelValue"
+      v-if="modelValue && showFullAddress"
+      class="mt-1.5 flex items-start gap-2 rounded border border-surface-200 bg-surface-50 px-3 py-2 text-sm"
+      aria-live="polite"
+    >
+      <i class="pi pi-check-circle mt-0.5 shrink-0 text-emerald-700" aria-hidden="true" />
+      <div class="min-w-0 [overflow-wrap:anywhere]">
+        <p class="m-0 font-semibold text-surface-900">{{ modelValue.name }}</p>
+        <p v-for="(line, index) in addressLines" :key="index" class="m-0 text-surface-700">
+          {{ line }}
+        </p>
+        <p v-if="!addressLines.length" class="m-0 text-surface-700">No address on file</p>
+      </div>
+    </div>
+    <div
+      v-else-if="modelValue"
       class="mt-1.5 flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2 py-1"
     >
       <i class="pi pi-check-circle text-emerald-600" />
@@ -182,7 +195,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import InputText from "primevue/inputtext";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
@@ -194,6 +207,7 @@ import { api } from "@/services/api";
 
 interface Props {
   placeholder?: string;
+  showFullAddress?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -201,6 +215,13 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const modelValue = defineModel<AdditionalInterest | null>({ default: null });
+const addressLines = computed(() => {
+  const contact = modelValue.value;
+  if (!contact) return [];
+  const region = [contact.province?.trim(), contact.postal_code?.trim()].filter(Boolean).join(" ");
+  const locality = [contact.city?.trim(), region].filter(Boolean).join(", ");
+  return [contact.address1?.trim(), contact.address2?.trim(), locality].filter(Boolean);
+});
 
 // ─── State ────────────────────────────────────────────────────────────────────
 

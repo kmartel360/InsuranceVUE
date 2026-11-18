@@ -6,7 +6,7 @@ from datetime import date
 
 import models
 from app.extensions import db
-from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError, assigned_office_details
 
 
 _PRIVATE_OR_INTERNAL_KEYS = {
@@ -140,6 +140,7 @@ _SHARED_DEFINITIONS = (
     ("policy.statement_month", "Statement Month", "string"),
     ("policy.account_customer_code", "Account Customer Code (helper)", "string"),
     ("policy.account_primary_phone", "Account Primary Phone (helper)", "string"),
+    ("policy.brokerage_name", "Assigned Brokerage Name", "string"),
     ("policy.broker_branch_name", "Assigned Broker Branch (helper)", "string"),
     ("policy.broker_name", "Assigned Writing Broker Name (helper)", "string"),
     ("policy.broker_phone", "Assigned Writing Broker Phone (helper)", "string"),
@@ -175,6 +176,11 @@ def base_field_definitions(contract_type, *, change=False, cancellation=False):
     """
     rows = list(_SHARED_DEFINITIONS)
     rows += [(f"addresses.mailing.{key}", f"Mailing {label}", "string") for key, label in _ADDRESS_PARTS]
+    rows += [(f"addresses.branch.{key}", f"Assigned Branch {label}", "string") for key, label in _ADDRESS_PARTS]
+    rows += [
+        ("addresses.branch.street_display", "Assigned Branch Street Address (combined)", "string"),
+        ("addresses.branch.city_province", "Assigned Branch City and Province (combined)", "string"),
+    ]
     if contract_type == "auto":
         rows += [(f"addresses.risk.{key}", f"Risk {label}", "string") for key, label in _ADDRESS_PARTS]
     if change:
@@ -336,10 +342,19 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
     resolved_addresses = snapshot.get("resolved_addresses") or {}
     document_details = snapshot.get("document_details") or {}
     broker = document_details.get("broker_information") or {}
+    office = document_details.get("assigned_office")
+    if office is None:
+        office = assigned_office_details(snapshot["commission_basis"])
+    branch = office["branch_address"]
+    branch_address = {
+        **branch,
+        "street_display": ", ".join(filter(None, (branch.get("address1"), branch.get("address2")))) or None,
+        "city_province": ", ".join(filter(None, (branch.get("city"), branch.get("province")))) or None,
+    }
     insureds = snapshot.get("named_insureds") or []
     data = {
         "policy": {
-            "policy_number": snapshot.get("policy_number"),
+            "policy_number": quote.policy_number,
             "named_insureds_display": _named_insureds_display(snapshot.get("named_insureds") or []),
             "effective_date": snapshot.get("start_date"),
             "expiry_date": snapshot.get("expiry_date"),
@@ -347,6 +362,7 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
             "statement_month": snapshot.get("statement_month"),
             "account_customer_code": quote.client_customer_code,
             "account_primary_phone": document_details.get("account_primary_phone"),
+            "brokerage_name": office.get("brokerage_name"),
             "broker_branch_name": broker.get("branch_name"),
             "broker_name": broker.get("broker_name"),
             "broker_phone": broker.get("broker_phone"),
@@ -356,6 +372,7 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
         "insureds": deepcopy(snapshot.get("named_insureds") or []),
         "addresses": {
             "mailing": deepcopy(resolved_addresses.get("mailing") or {}),
+            "branch": branch_address,
         },
         "company": {
             "name": company.get("name"),

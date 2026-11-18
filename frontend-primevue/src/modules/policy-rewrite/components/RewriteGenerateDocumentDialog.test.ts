@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { defineComponent, h } from "vue";
 import PrimeVue from "primevue/config";
+import ToastService from "primevue/toastservice";
 import Button from "primevue/button";
 import Checkbox from "primevue/checkbox";
 import DatePicker from "primevue/datepicker";
@@ -10,6 +10,8 @@ import InputNumber from "primevue/inputnumber";
 import Password from "primevue/password";
 import Select from "primevue/select";
 import RadioButton from "primevue/radiobutton";
+import ContactSelector from "@/components/contacts/ContactSelector.vue";
+import type { AdditionalInterest } from "@/services/contactsApi";
 import type { PolicyRewriteRevision, RewriteContractSnapshot } from "@/services/policyRewriteApi";
 import type {
   RewriteDocumentContractType,
@@ -171,16 +173,6 @@ const generatedDocument = {
   filename: "Declarations_POL-9_0123456789ab.pdf",
 } as RewriteGeneratedDocument;
 
-const ContactSelectorStub = defineComponent({
-  name: "ContactSelector",
-  props: {
-    modelValue: { type: Object, default: null },
-    placeholder: { type: String, default: "" },
-  },
-  emits: ["update:modelValue"],
-  setup: () => () => h("div", { class: "contact-selector-stub" }),
-});
-
 let wrapper: VueWrapper;
 beforeEach(() => {
   vi.resetAllMocks();
@@ -243,8 +235,9 @@ async function open(
       "onUpdate:modelValue": (value: boolean) => wrapper.setProps({ modelValue: value }),
     },
     global: {
-      plugins: [PrimeVue],
-      stubs: { teleport: true, ContactSelector: ContactSelectorStub },
+      plugins: [PrimeVue, ToastService],
+      directives: { tooltip: () => {} },
+      stubs: { teleport: true },
     },
   });
   await flushPromises();
@@ -644,22 +637,70 @@ describe("generate document dialog", () => {
       });
     });
 
-    it("sends the ids of the chosen certificate holder and additional insured", async () => {
+    it("shows each contact's full saved address while submitting only contact IDs", async () => {
       await open();
       await chooseTemplate(3);
-      const [holder, insured] = wrapper.findAllComponents(ContactSelectorStub);
+      const [holder, insured] = wrapper.findAllComponents(ContactSelector);
 
       expect(generateButton().attributes("disabled")).toBeDefined();
       expect(wrapper.text()).toContain("Required: Certificate holder");
-      holder!.vm.$emit("update:modelValue", { id: 42, name: "Holder Inc" });
+      const holderContact: AdditionalInterest = {
+        id: 42,
+        name: "Example Certificate Holder Inc.",
+        address1: "12 Example Street",
+        address2: "Suite 203",
+        city: "Ottawa",
+        province: "ON",
+        postal_code: "K1A 0B1",
+        created_at: null,
+      };
+      holder!.vm.$emit("update:modelValue", holderContact);
+      insured!.vm.$emit("update:modelValue", {
+        ...holderContact,
+        id: 43,
+        name: "Example Additional Insured Ltd.",
+        address1: null,
+        address2: null,
+        city: null,
+        province: null,
+        postal_code: null,
+      });
       await flushPromises();
       expect(generateButton().attributes("disabled")).toBeUndefined();
-      expect(insured).toBeDefined();
+      expect(
+        holder!
+          .get("[aria-live='polite']")
+          .findAll("p")
+          .map((line) => line.text()),
+      ).toEqual([
+        "Example Certificate Holder Inc.",
+        "12 Example Street",
+        "Suite 203",
+        "Ottawa, ON K1A 0B1",
+      ]);
+      expect(insured!.get("[aria-live='polite']").text()).toContain("No address on file");
+      insured!.vm.$emit("update:modelValue", null);
+      await flushPromises();
+      expect(insured!.find("[aria-live='polite']").exists()).toBe(false);
+      insured!.vm.$emit("update:modelValue", {
+        ...holderContact,
+        id: 43,
+        name: "Example Additional Insured Ltd.",
+        address1: "55 Other Road",
+        address2: null,
+      });
+      await flushPromises();
+      expect(
+        insured!
+          .get("[aria-live='polite']")
+          .findAll("p")
+          .map((line) => line.text()),
+      ).toEqual(["Example Additional Insured Ltd.", "55 Other Road", "Ottawa, ON K1A 0B1"]);
       await generate();
 
       expect(mocks.generateFromRevision).toHaveBeenCalledExactlyOnceWith("123456", 9, 13, {
         template_id: 3,
-        inputs: { holder: 42, insured: null, project: null },
+        inputs: { holder: 42, insured: 43, project: null },
       });
     });
 

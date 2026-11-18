@@ -1059,7 +1059,7 @@ describe("Rewrite saved contract detail", () => {
     expect(wrapper.text()).toContain("confirmed");
     expect(wrapper.text()).toContain("2026-12");
     expect(wrapper.find("form").exists()).toBe(false);
-    expect(wrapper.text()).toContain("Statement month and commission amounts are read-only");
+    expect(wrapper.text()).toContain("Use Edit transactions to correct the statement month");
     expect(mocks.finalize).not.toHaveBeenCalled();
   });
 
