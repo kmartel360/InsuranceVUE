@@ -170,10 +170,15 @@ lists every original/revised name, source and assignment:
   fax/email answers unavailable in the frozen document context. Questions have
   sections/widths and are entered only when generating; answers are not saved on
   the policy or in document audits.
+
 - **9 explicitly blank targets:** two unconfigured custom coverage rows and the
   signature area. The generic printed Other Liability row is also unconfigured;
   no coverage or authorization is invented. Administrators may deliberately
   configure those fields later.
+
+Optional generation inputs, including either certificate description line, may
+be omitted or sent as `null` to leave the corresponding PDF fields blank.
+Required template inputs still reject `null`.
 
 Auto output is gated by `contract.liability.auto_insurance.included`, Excess by
 `contract.liability.excess_insurance.included`. Unchecked records keep their saved

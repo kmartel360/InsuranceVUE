@@ -162,7 +162,7 @@ class RewriteDocumentGenerateSchema(Schema):
         unknown = RAISE
 
     template_id = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
-    inputs = fields.Dict(keys=fields.String(), values=fields.Raw(), load_default=dict)
+    inputs = fields.Dict(keys=fields.String(), values=fields.Raw(allow_none=True), load_default=dict)
     selection_key = fields.String(validate=validate.Length(min=1, max=128))
     overflow_confirmation = fields.String(validate=validate.Regexp(r"^[a-f0-9]{64}$"))
 

@@ -1042,7 +1042,10 @@ def test_word_renders_snapshot_and_transient_inputs_to_real_pdf(backend, db, adm
     assert len(list(backend.root.rglob("*.pdf"))) == 1
 
 
-def test_word_templates_render_missing_optional_values_as_blank(backend, db, admin_headers, monkeypatch):
+@pytest.mark.parametrize("optional_inputs", [{}, {"note": None}])
+def test_word_templates_render_missing_optional_values_as_blank(
+    backend, db, admin_headers, monkeypatch, optional_inputs,
+):
     rendered = []
 
     def capture(source, output):
@@ -1058,17 +1061,26 @@ def test_word_templates_render_missing_optional_values_as_blank(backend, db, adm
             "field_mappings": {"note_alias": "input.note"},
             "input_fields": [
                 {"key": "note", "label": "Note", "type": "text"},
-                {"key": "count", "label": "Count", "type": "number"},
+                {"key": "count", "label": "Count", "type": "number", "required": True},
             ],
         },
     )
     assert upload.status_code == 201, upload.json
+    endpoint = backend.path + "/documents"
     response = backend.client.post(
-        f"{backend.path}/revisions/{backend.revision.id}/documents",
-        json={"template_id": upload.json["data"]["id"], "inputs": {"count": 0}},
+        endpoint,
+        json={"template_id": upload.json["data"]["id"], "inputs": {**optional_inputs, "count": 0}},
         headers=admin_headers,
     )
     assert response.status_code == 201, response.json
+    assert rendered == ["Note=[] Alias=[] Zero=[0]"]
+    response = backend.client.post(
+        endpoint,
+        json={"template_id": upload.json["data"]["id"], "inputs": {**optional_inputs, "count": None}},
+        headers=admin_headers,
+    )
+    assert response.status_code == 422, response.json
+    assert response.json["message"] == "Invalid or missing document inputs: Count."
     assert rendered == ["Note=[] Alias=[] Zero=[0]"]
 
 
@@ -1086,13 +1098,14 @@ def test_pdf_form_renders_separate_inline_created_contact_roles(backend, db, adm
         holders.append(contact.json["id"])
     stream = io.BytesIO()
     pdf = canvas.Canvas(stream)
-    for offset, key in enumerate(("bank", "holder", "additional", "policy")):
+    for offset, key in enumerate(("bank", "holder", "additional", "policy", "certificate_description_line2")):
         pdf.acroForm.textfield(name=key, x=50, y=700 - offset * 40, width=400)
     pdf.showPage()
     pdf.save()
     stream.seek(0)
     inputs = [
         {"key": "bank", "label": "Bank", "type": "text", "sensitive": True, "required": True},
+        {"key": "certificate_description_line2", "label": "Certificate description line 2", "type": "text"},
         *[
             {"key": key, "label": key, "type": "entity", "entity_type": "additional_interest", "required": True}
             for key in ("holder", "additional")
@@ -1104,17 +1117,21 @@ def test_pdf_form_renders_separate_inline_created_contact_roles(backend, db, adm
         "field_mappings": {
             "bank": "input.bank", "holder": "input.holder.name",
             "additional": "input.additional.name", "policy": "policy.policy_number",
+            "certificate_description_line2": "input.certificate_description_line2",
         },
     })
     assert upload.status_code == 201, upload.json
     detail = backend.client.get(
         f"/api/policy-rewrite/document-templates/{upload.json['data']['id']}", headers=admin_headers,
     )
-    assert set(detail.json["data"]["template_fields"]) == {"bank", "holder", "additional", "policy"}
+    assert set(detail.json["data"]["template_fields"]) == {
+        "bank", "holder", "additional", "policy", "certificate_description_line2",
+    }
     response = backend.client.post(
         f"{backend.path}/revisions/{backend.revision.id}/documents",
         json={"template_id": upload.json["data"]["id"], "inputs": {
             "bank": "not-persisted-1234", "holder": holders[0], "additional": holders[1],
+            "certificate_description_line2": None,
         }},
         headers=admin_headers,
     )
