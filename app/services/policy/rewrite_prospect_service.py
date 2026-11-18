@@ -1,0 +1,129 @@
+"""Rewrite-only quote summaries and prospect follow-up commands."""
+
+from datetime import date, timedelta
+
+import models
+from app.extensions import db
+from app.services.policy import rewrite_lines
+from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+from app.utils.core.audit import create_audit_log
+from app.utils.core.optimistic_locking import check_version
+
+
+def _quotes_query():
+    return db.session.query(models.PolicyRewriteQuote, models.LineOfBusiness).join(
+        models.LineOfBusiness,
+        models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
+    ).filter(models.PolicyRewriteQuote.status == "quote")
+
+
+def _quote_summary(quote, line):
+    return {
+        "id": quote.id,
+        "version": quote.version,
+        "client_customer_code": quote.client_customer_code,
+        "status": quote.status,
+        "policy_number": quote.policy_number,
+        "insurance_company_name": quote.commission_basis["company"]["name"],
+        "line_of_business_name": quote.commission_basis["line_of_business"]["name"],
+        "coverage_type": line.coverage_type,
+        "contract_type": rewrite_lines.contract_type(line, quote.contract_data),
+        "start_date": quote.start_date.isoformat(),
+        "expiry_date": quote.expiry_date.isoformat(),
+        "premium": float(quote.premium) if quote.premium is not None else None,
+    }
+
+
+def quotes_for_accounts(accounts):
+    grouped = {account.customer_code: [] for account in accounts}
+    if not grouped:
+        return grouped
+    rows = _quotes_query().filter(
+        models.PolicyRewriteQuote.client_customer_code.in_(grouped),
+    ).order_by(models.PolicyRewriteQuote.start_date, models.PolicyRewriteQuote.id).all()
+    for quote, line in rows:
+        grouped[quote.client_customer_code].append(_quote_summary(quote, line))
+    return grouped
+
+
+def upcoming_x_dates(options, user):
+    from app.api.utils import apply_account_visibility
+
+    today = date.today()
+    query = _quotes_query().join(
+        models.Account, models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
+    ).add_entity(models.Account).filter(
+        models.Account.is_prospect.is_(True),
+        models.PolicyRewriteQuote.start_date >= today - timedelta(days=14),
+        models.PolicyRewriteQuote.start_date <= today + timedelta(days=options["days"]),
+    )
+    query = apply_account_visibility(query, user)
+    if options.get("lob"):
+        query = query.filter(models.LineOfBusiness.name.ilike(f'%{options["lob"]}%'))
+    if options.get("status"):
+        query = query.filter(models.Account.lifecycle_status == options["status"])
+    else:
+        query = query.filter(db.or_(
+            models.Account.lifecycle_status.is_(None),
+            models.Account.lifecycle_status.notin_(["won", "lost"]),
+        ))
+    result = []
+    for quote, line, account in query.order_by(
+        models.PolicyRewriteQuote.start_date, models.PolicyRewriteQuote.id,
+    ).all():
+        days_remaining = (quote.start_date - today).days
+        result.append({
+            **_quote_summary(quote, line),
+            "days_remaining": days_remaining,
+            "overdue": days_remaining < 0,
+            "prospect": {
+                "id": account.customer_code,
+                "version": account.version,
+                "display_name": account.name,
+                "status": account.lifecycle_status,
+                "do_not_solicit": bool(account.do_not_solicit),
+                "emails": account.emails or [],
+                "phones": account.phones or [],
+            },
+        })
+    return result
+
+
+def log_email(account, data):
+    check_version(account, data["version"])
+    quote = models.PolicyRewriteQuote.query.filter_by(
+        id=data["quote_id"], client_customer_code=account.customer_code,
+    ).with_for_update().populate_existing().one_or_none()
+    if quote is None:
+        raise PolicyRewriteQuoteError("Rewrite quote not found for this prospect.", 404)
+    check_version(quote, data["quote_version"])
+    if quote.status != "quote":
+        raise PolicyRewriteQuoteError("This quote is no longer an open draft. Reload X-Dates.", 409)
+
+    before = {
+        "notes": account.notes,
+        "follow_up_date": account.follow_up_date.isoformat() if account.follow_up_date else None,
+    }
+    if data["schedule_follow_up"]:
+        follow_up = rewrite_lines.add_months(quote.start_date, 12)
+        if follow_up is None:
+            raise PolicyRewriteQuoteError("The next-year follow-up date is outside the supported range.", 422)
+        account.follow_up_date = follow_up
+    subject = data["subject"].strip()
+    note = f"[{date.today().isoformat()}] Mail app opened" + (f": {subject}" if subject else "")
+    existing = (account.notes or "").rstrip()
+    account.notes = f"{existing}\n{note}" if existing else note
+    account.updated_at = date.today()
+    create_audit_log(
+        db, operation="update", entity_type="account", entity_id=account.customer_code,
+        changes={
+            "action": "prospect_email_follow_up",
+            "rewrite_quote_id": quote.id,
+            "before": before,
+            "after": {
+                "notes": account.notes,
+                "follow_up_date": account.follow_up_date.isoformat() if account.follow_up_date else None,
+            },
+        },
+        note="Opened prospect email; rewrite quote dates and reviews were not changed.",
+    )

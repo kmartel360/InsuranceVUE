@@ -83,23 +83,27 @@
 
       <Column header="LOB" style="width: 120px">
         <template #body="{ data: r }: { data: XDateRecord }">
-          <Tag
-            :value="r.line_of_business ?? '—'"
-            severity="secondary"
-            class="!text-[10px] !py-0"
-          />
+          <Tag :value="r.line_of_business_name" severity="secondary" class="!text-[10px] !py-0" />
         </template>
       </Column>
 
       <Column header="Insurer" style="min-width: 140px">
         <template #body="{ data: r }: { data: XDateRecord }">
-          <span class="text-sm text-surface-700">{{ r.insurance_company ?? "—" }}</span>
+          <span class="text-sm text-surface-700">{{ r.insurance_company_name }}</span>
         </template>
       </Column>
 
-      <Column header="Policy #" style="min-width: 120px">
+      <Column header="Quote / Reference" style="min-width: 120px">
         <template #body="{ data: r }: { data: XDateRecord }">
-          <span class="text-sm font-semibold text-surface-900">{{ r.policy_number ?? "—" }}</span>
+          <RouterLink
+            :to="{
+              name: rewritePolicyRoute(r, 'quote-edit'),
+              params: { customerCode: r.prospect.id, quoteId: r.id },
+              query: { returnTo: '/prospects?tab=x-dates' },
+            }"
+            class="text-sm font-semibold text-primary hover:underline"
+            >{{ r.policy_number || `Draft #${r.id}` }}</RouterLink
+          >
         </template>
       </Column>
 
@@ -144,7 +148,7 @@
     v-if="emailRecord"
     v-model="showEmailDialog"
     :record="emailRecord"
-    @sent="load"
+    @sent="onEmailLogged"
   />
 </template>
 
@@ -160,8 +164,10 @@ import Button from "primevue/button";
 import Tag from "primevue/tag";
 import { prospectsApi, type XDateRecord } from "@/services/prospectsApi";
 import ProspectEmailDialog from "@/components/prospects/ProspectEmailDialog.vue";
+import { rewritePolicyRoute } from "@/modules/policy-rewrite/services/navigation";
 
 const toast = useToast();
+const emit = defineEmits<{ updated: [] }>();
 
 const records = ref<XDateRecord[]>([]);
 const loading = ref(false);
@@ -173,6 +179,11 @@ const emailRecord = ref<XDateRecord | null>(null);
 function openEmailDialog(r: XDateRecord) {
   emailRecord.value = r;
   showEmailDialog.value = true;
+}
+
+function onEmailLogged() {
+  void load();
+  emit("updated");
 }
 
 const dayOptions = [

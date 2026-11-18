@@ -1,8 +1,10 @@
 """Prospect-backed Accounts must use the normal Account ownership contract."""
 
 import json
-from datetime import date
+from copy import deepcopy
+from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from marshmallow import ValidationError
@@ -12,6 +14,7 @@ from app.api.schemas import ProspectAutoQuoteIntakeSchema
 from tests.auth_support import established_session_headers as headers_for
 from tests.factories import make_account, make_branch
 from tests.factories import make_member
+from tests.factories import make_policy
 
 
 @pytest.fixture(autouse=True)
@@ -178,6 +181,201 @@ def test_prospect_rejects_conflicting_writer_aliases(client, db, make_user):
     })
     assert response.status_code == 422, response.get_json()
     assert db.session.query(models.Account).count() == 0
+
+
+@pytest.fixture
+def rewrite_prospect(app, db, make_user, admin_headers):
+    from tests.test_policy_rewrite_auto_quotes import _financial_policy
+    from app.services.policy.rewrite_lines import add_months
+
+    client, path, payload, account, _ = _financial_policy(
+        app, db, make_user, admin_headers, issue=False,
+    )
+    quote = db.session.get(models.PolicyRewriteQuote, payload["id"])
+    account.is_prospect, account.lifecycle_status = True, "quoted"
+    account.notes = "Existing notes"
+    quote.start_date = date.today() + timedelta(days=30)
+    quote.expiry_date = add_months(quote.start_date, 12)
+    db.session.commit()
+    return SimpleNamespace(client=client, path=path, quote=quote, account=account)
+
+
+def _copy_prospect_quote(db, quote, **overrides):
+    values = {key: deepcopy(getattr(quote, key)) for key in (
+        "client_customer_code", "insurance_company_id", "line_of_business_id",
+        "commission_agreement_id", "brokerage_id", "branch_id", "writing_user_id",
+        "start_date", "expiry_date", "premium", "named_insureds", "contract_data", "commission_basis",
+    )}
+    values.update(overrides)
+    copied = models.PolicyRewriteQuote(**values)
+    db.session.add(copied)
+    db.session.commit()
+    return copied
+
+
+def test_prospect_list_and_detail_use_only_open_rewrite_quotes(rewrite_prospect, db, admin_headers):
+    ctx = rewrite_prospect
+    legacy = make_policy(
+        db, ctx.account, id=ctx.quote.id, issued_at=None, policy_status="quote", policy_number="LEGACY-ONLY",
+    )
+    _copy_prospect_quote(db, ctx.quote, status="withdrawn")
+    _copy_prospect_quote(db, ctx.quote, status="issued")
+    listing = ctx.client.get("/api/prospects", headers=admin_headers, query_string={"page": 1})
+    assert listing.status_code == 200, listing.json
+    detail = ctx.client.get(f"/api/prospects/{ctx.account.customer_code}", headers=admin_headers)
+    assert detail.status_code == 200, detail.json
+    for data in (listing.json["data"][0], detail.json["data"]):
+        assert data["version"] == ctx.account.version
+        assert [quote["id"] for quote in data["quotes"]] == [ctx.quote.id]
+        summary = data["quotes"][0]
+        assert summary["contract_type"] == "auto"
+        assert summary["line_of_business_name"] == ctx.quote.commission_basis["line_of_business"]["name"]
+        assert summary["policy_number"] != legacy.policy_number
+        assert data["lines_of_business_interest"] == [summary["line_of_business_name"]]
+        assert "contract_data" not in summary
+
+
+def test_rewrite_x_dates_apply_visibility_window_and_prospect_filters(rewrite_prospect, db, make_user):
+    ctx = rewrite_prospect
+    agent = db.session.get(models.User, ctx.account.writing_user_id)
+    headers = headers_for(agent)
+    overdue = _copy_prospect_quote(db, ctx.quote, start_date=date.today() - timedelta(days=1))
+    _copy_prospect_quote(db, ctx.quote, status="withdrawn")
+    _copy_prospect_quote(db, ctx.quote, status="issued")
+    _copy_prospect_quote(db, ctx.quote, start_date=date.today() - timedelta(days=15))
+    _copy_prospect_quote(
+        db, ctx.quote, start_date=date.today() + timedelta(days=91),
+        expiry_date=date.today() + timedelta(days=456),
+    )
+    foreign_branch = make_branch(db)
+    foreign_account = make_account(
+        db, is_prospect=True, lifecycle_status="quoted", branch_id=foreign_branch.id,
+        brokerage_id=foreign_branch.brokerage_id,
+    )
+    _copy_prospect_quote(db, ctx.quote, client_customer_code=foreign_account.customer_code)
+    make_policy(
+        db, ctx.account, issued_at=None, policy_status="quote",
+        start_date=date.today() + timedelta(days=2),
+    )
+    response = ctx.client.get("/api/prospects/x-dates?days=90", headers=headers)
+    assert response.status_code == 200, response.json
+    assert [row["id"] for row in response.json["data"]] == [overdue.id, ctx.quote.id]
+    assert response.json["data"][0]["overdue"] is True
+    assert response.json["data"][1]["prospect"]["version"] == ctx.account.version
+    assert ctx.client.get("/api/prospects/x-dates?lob=NoSuchLine", headers=headers).json["data"] == []
+    ctx.account.lifecycle_status = "lost"
+    db.session.commit()
+    assert ctx.client.get("/api/prospects/x-dates", headers=headers).json["data"] == []
+    assert len(ctx.client.get("/api/prospects/x-dates?status=lost", headers=headers).json["data"]) == 2
+    assert ctx.client.get("/api/prospects/x-dates?days=-1", headers=headers).status_code == 422
+
+
+@pytest.mark.parametrize("schedule", [True, False])
+def test_prospect_email_schedules_follow_up_without_changing_reviewed_quotes(
+    rewrite_prospect, db, admin_headers, schedule,
+):
+    from app.services.policy.rewrite_auto_quote_service import contract_snapshot
+    from app.services.policy.rewrite_lines import add_months
+
+    ctx = rewrite_prospect
+    revision = models.PolicyRewriteRevision(
+        quote_id=ctx.quote.id, quote_version=ctx.quote.version, revision_type="review",
+        contract_snapshot=deepcopy(contract_snapshot(ctx.quote)),
+    )
+    db.session.add(revision)
+    ctx.account.follow_up_date = date.today()
+    db.session.commit()
+    snapshot = deepcopy(revision.contract_snapshot)
+    before = (ctx.quote.start_date, ctx.quote.expiry_date, ctx.quote.version, deepcopy(ctx.quote.commission_basis))
+    legacy = make_policy(db, ctx.account, issued_at=None, policy_status="quote")
+    legacy_dates = (legacy.start_date, legacy.expiry_date)
+    response = ctx.client.post(
+        f"/api/prospects/{ctx.account.customer_code}/log-email", headers=admin_headers, json={
+            "version": ctx.account.version, "quote_id": ctx.quote.id, "quote_version": ctx.quote.version,
+            "subject": "Renewal follow-up", "schedule_follow_up": schedule,
+        },
+    )
+    assert response.status_code == 200, response.json
+    db.session.expire_all()
+    assert ctx.account.follow_up_date == (add_months(before[0], 12) if schedule else date.today())
+    assert (ctx.quote.start_date, ctx.quote.expiry_date, ctx.quote.version, ctx.quote.commission_basis) == before
+    assert revision.contract_snapshot == snapshot
+    assert (legacy.start_date, legacy.expiry_date) == legacy_dates
+    assert "Existing notes\n" in ctx.account.notes
+    assert "Mail app opened: Renewal follow-up" in ctx.account.notes
+    assert "Email sent" not in ctx.account.notes
+    audit = models.AuditLog.query.filter_by(entity_type="account", entity_id=ctx.account.customer_code).all()
+    assert any(json.loads(row.changes or "{}").get("action") == "prospect_email_follow_up" for row in audit)
+
+
+@pytest.mark.parametrize(("case", "status"), [
+    ("stale_account", 409), ("stale_quote", 409), ("withdrawn", 409),
+    ("wrong_account", 404), ("legacy_payload", 422),
+])
+def test_prospect_email_rejects_stale_or_legacy_commands_atomically(
+    rewrite_prospect, db, admin_headers, case, status,
+):
+    ctx = rewrite_prospect
+    payload = {
+        "version": ctx.account.version, "quote_id": ctx.quote.id, "quote_version": ctx.quote.version,
+        "subject": "Must not save", "schedule_follow_up": True,
+    }
+    if case == "stale_account":
+        payload["version"] += 1
+    elif case == "stale_quote":
+        payload["quote_version"] += 1
+    elif case == "withdrawn":
+        ctx.quote.status = "withdrawn"
+        db.session.commit()
+        payload["quote_version"] = ctx.quote.version
+    elif case == "wrong_account":
+        other = make_account(db)
+        payload["quote_id"] = _copy_prospect_quote(db, ctx.quote, client_customer_code=other.customer_code).id
+    else:
+        payload = {"policy_id": ctx.quote.id, "advance_x_date": True}
+    response = ctx.client.post(
+        f"/api/prospects/{ctx.account.customer_code}/log-email", headers=admin_headers, json=payload,
+    )
+    assert response.status_code == status, response.json
+    db.session.expire_all()
+    assert ctx.account.notes == "Existing notes"
+    assert ctx.account.follow_up_date is None
+
+
+def test_prospect_email_audit_failure_rolls_back_follow_up(rewrite_prospect, db, admin_headers, monkeypatch):
+    from sqlalchemy.exc import SQLAlchemyError
+    from app.services.policy import rewrite_prospect_service
+
+    ctx = rewrite_prospect
+
+    def fail_audit(*args, **kwargs):
+        raise SQLAlchemyError("Audit unavailable")
+
+    monkeypatch.setattr(rewrite_prospect_service, "create_audit_log", fail_audit)
+    response = ctx.client.post(
+        f"/api/prospects/{ctx.account.customer_code}/log-email", headers=admin_headers, json={
+            "version": ctx.account.version, "quote_id": ctx.quote.id, "quote_version": ctx.quote.version,
+            "schedule_follow_up": True,
+        },
+    )
+    assert response.status_code == 500, response.json
+    db.session.expire_all()
+    assert ctx.account.notes == "Existing notes"
+    assert ctx.account.follow_up_date is None
+
+
+def test_prospect_rewrite_history_is_preserved_on_delete_and_conversion(rewrite_prospect, db, admin_headers):
+    ctx = rewrite_prospect
+    base = f"/api/prospects/{ctx.account.customer_code}"
+    assert ctx.client.delete(base, headers=admin_headers).status_code == 409
+    response = ctx.client.post(
+        base + "/convert", headers=admin_headers, json={"version": ctx.account.version},
+    )
+    assert response.status_code == 201, response.json
+    db.session.expire_all()
+    assert ctx.account.is_prospect is False
+    assert ctx.quote.client_customer_code == ctx.account.customer_code
+    assert ctx.quote.status == "quote"
 
 
 def _auto_quote_intake_payload(**overrides):

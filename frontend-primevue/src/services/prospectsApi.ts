@@ -1,6 +1,7 @@
 import { api } from "@/services/api";
 import type { AddressEntry, EmailEntry, PhoneEntry, Policy } from "@/services/accountsApi";
 import type { AppliedQuoteResult } from "@/services/autoPolicyApi";
+import type { PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -8,25 +9,34 @@ export type ProspectStatus = "new" | "contacted" | "quoted" | "won" | "lost";
 export type ProspectSource = "referral" | "cold_call" | "web" | "walk_in" | "other";
 export type CustomerType = "personal" | "commercial";
 
-/**
- * A prospect "quote" is just a regular Policy (PolicyTerm) row that hasn't been
- * issued yet (`issued_at === null`). Quotes are created/edited/issued through the
- * same generic Policy endpoints used everywhere else — see NewPolicyDialog.vue /
- * EditQuoteDialog.vue / IssueQuoteDialog.vue (the same components the Account
- * Detail page's Quotes tab uses).
- */
-export type ProspectQuote = Policy;
+/** Lightweight open rewrite draft; IDs never refer to legacy Policy/PolicyTerm rows. */
+export type ProspectQuote = Pick<
+  PolicyRewriteLineQuote,
+  | "id"
+  | "version"
+  | "client_customer_code"
+  | "status"
+  | "policy_number"
+  | "insurance_company_name"
+  | "line_of_business_name"
+  | "coverage_type"
+  | "contract_type"
+  | "start_date"
+  | "expiry_date"
+  | "premium"
+>;
 
 /** Flat record returned by GET /prospects/x-dates — a quote plus x-date metadata. */
-export interface XDateRecord extends Policy {
+export interface XDateRecord extends ProspectQuote {
   /** Days between today and start_date (the x-date); negative = overdue */
   days_remaining: number;
   /** True when start_date is in the past (within the 14-day grace window) */
   overdue: boolean;
   prospect: {
     id: string;
+    version: number;
     display_name: string;
-    status: ProspectStatus;
+    status: ProspectStatus | null;
     do_not_solicit: boolean;
     emails: Array<{ type: string; email: string }>;
     phones: Array<{ type: string; number: string }>;
@@ -36,6 +46,7 @@ export interface XDateRecord extends Policy {
 export interface Prospect {
   /** 6-digit customer_code — a prospect IS a Client row flagged is_prospect=true. */
   id: string;
+  version: number;
   customer_code: string;
   brokerage_id: number | null;
   branch_id: number | null;
@@ -65,7 +76,7 @@ export interface Prospect {
   follow_up_date: string | null;
   created_at: string;
   updated_at: string;
-  /** Open (unissued) quotes for this prospect. */
+  /** Open rewrite drafts for this prospect (excludes issued and withdrawn terms). */
   quotes: ProspectQuote[];
 }
 
@@ -213,20 +224,29 @@ export const prospectsApi = {
       .then((r) => r.data.data);
   },
 
-  /**
-   * Append an "Email sent" note to the prospect and optionally push a quote's x-date
-   * (its start_date + expiry_date, preserving the term length) out by a year.
-   * Call this after opening the mail client — it does NOT send the email itself.
-   */
+  /** Log mail-app opening and optionally schedule an Account follow-up, without re-dating a quote. */
   logEmail(
     prospectId: string,
-    opts: { subject?: string; policyId?: number; advanceXDate?: boolean },
-  ): Promise<{ notes: string }> {
+    opts: {
+      subject: string;
+      version: number;
+      quoteId: number;
+      quoteVersion: number;
+      scheduleFollowUp: boolean;
+    },
+  ): Promise<{ notes: string; version: number; follow_up_date: string | null }> {
     return api
-      .post<{ success: boolean; notes: string }>(`/prospects/${prospectId}/log-email`, {
+      .post<{
+        success: boolean;
+        notes: string;
+        version: number;
+        follow_up_date: string | null;
+      }>(`/prospects/${prospectId}/log-email`, {
         subject: opts.subject,
-        policy_id: opts.policyId,
-        advance_x_date: opts.advanceXDate ?? false,
+        version: opts.version,
+        quote_id: opts.quoteId,
+        quote_version: opts.quoteVersion,
+        schedule_follow_up: opts.scheduleFollowUp,
       })
       .then((r) => r.data);
   },

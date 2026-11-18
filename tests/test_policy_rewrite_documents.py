@@ -202,6 +202,49 @@ def test_snapshot_document_helpers_do_not_read_changed_account_contact_details(b
     assert context["data"]["policy"]["account_primary_phone"] is None
 
 
+@pytest.mark.parametrize("source", ["new_snapshot", "old_snapshot", "old_without_details", "unassigned"])
+def test_document_broker_email_uses_saved_agent_and_preserves_snapshots(
+    backend, db, admin_headers, source,
+):
+    from app.services.policy.rewrite_auto_quote_service import contract_snapshot
+
+    agent = db.session.get(models.User, backend.quote.commission_basis["agent"]["id"])
+    agent.email = "assigned-original@example.test"
+    snapshot = deepcopy(contract_snapshot(backend.quote))
+    assert snapshot["document_details"]["broker_information"]["broker_email"] == agent.email
+    agent.email = "assigned-current@example.test"
+    if source == "old_without_details":
+        del snapshot["document_details"]
+    elif source != "new_snapshot":
+        del snapshot["document_details"]["broker_information"]["broker_email"]
+    if source == "unassigned":
+        snapshot["commission_basis"]["agent"].pop("id")
+    # The account's current writer is not the selected snapshot's assignment.
+    backend.account.writing_user_id = None
+    original = deepcopy(snapshot)
+    revision = SimpleNamespace(
+        id=backend.revision.id, quote_id=backend.quote.id,
+        revision_type="issue", contract_snapshot=snapshot,
+    )
+    context = service.build_document_context(backend.quote, revision)
+    expected = (
+        None if source == "unassigned"
+        else "assigned-original@example.test" if source == "new_snapshot"
+        else "assigned-current@example.test"
+    )
+    template = SimpleNamespace(
+        field_mappings={"email": "policy.broker_email"}, input_fields=[], blank_fields=[],
+    )
+    assert service._pdf_context(template, context) == {"email": expected}
+    assert snapshot == original
+    catalogue = backend.client.get(
+        "/api/policy-rewrite/document-field-catalogue",
+        headers=admin_headers, query_string={"contract_type": "commercial"},
+    )
+    assert catalogue.status_code == 200, catalogue.json
+    assert "policy.broker_email" in {field["path"] for field in catalogue.json["data"]["fields"]}
+
+
 def test_certificate_office_mappings_use_saved_assignment_and_freeze_new_snapshots(backend, db, admin_headers):
     from app.services.policy.rewrite_auto_quote_service import contract_snapshot
 
@@ -1026,6 +1069,31 @@ def test_typed_runtime_input_values_and_optional_contacts():
     assert str(loaded["amount"]) == "12.34"
     assert loaded["checked"] is False
     assert loaded["holder"]["name"] is None
+    assert loaded["holder"]["city_province"] is None
+
+
+@pytest.mark.parametrize(("city", "province", "expected"), [
+    ("Ottawa", "ON", "Ottawa, ON"),
+    (" Ottawa ", " ON ", "Ottawa, ON"),
+    ("Ottawa", None, "Ottawa"),
+    (None, "ON", "ON"),
+    (" ", None, None),
+])
+def test_contact_city_province_helper_maps_combined_or_partial_addresses(db, city, province, expected):
+    contact = models.AdditionalInterest(name="Example Holder", city=city, province=province)
+    db.session.add(contact)
+    db.session.flush()
+    template = SimpleNamespace(
+        input_fields=[_HOLDER_INPUT],
+        field_mappings={"holder_city": "input.holder.city_province"},
+        blank_fields=[],
+    )
+    service._validate_mappings(template.field_mappings, "pdf_form", "certificate", template.input_fields)
+    loaded = service._validate_inputs(template, {"holder": contact.id})
+    context = {"fields": [], "data": {"input": loaded}}
+    assert service._pdf_context(template, context) == {"holder_city": expected}
+    assert loaded["holder"]["city"] == city
+    assert loaded["holder"]["province"] == province
 
 
 def test_renderer_failure_never_logs_input_values(backend, db, admin_headers, monkeypatch, caplog):

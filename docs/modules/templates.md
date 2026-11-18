@@ -189,6 +189,20 @@ fields; JSON import does not overwrite existing mappings. Use
 Remove the three old address questions after remapping. The address comes from
 the assigned branch, not the brokerage main office or the client's address.
 
+Map the assigned writing agent's email with `policy.broker_email`
+(**Assigned Writing Broker Email (helper)** in Data fields). This is the email
+on the policy's assigned User record, not the logged-in document operator.
+New snapshots preserve it with the existing broker name/phone. Older snapshots
+without this field resolve the current email using their saved agent assignment;
+no assignment means blank, with no fallback to another user. Reading an older
+snapshot does not modify it.
+
+Contact questions also expose **City, Province (combined)**, for example
+`input.holder.city_province` or `input.additional_insured.city_province` (using
+the question's actual key). This prints `Ottawa, ON`; missing parts are omitted
+without stray commas, and an unselected contact stays blank. City and province
+remain separately available.
+
 Auto output is gated by `contract.liability.auto_insurance.included`, Excess by
 `contract.liability.excess_insurance.included`. Unchecked records keep their saved
 details but print no insurer, dates, amounts or selected options. Personal injury

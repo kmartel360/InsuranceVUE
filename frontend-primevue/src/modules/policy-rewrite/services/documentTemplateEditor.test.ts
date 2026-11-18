@@ -381,6 +381,7 @@ describe("mappingOptionGroups", () => {
       ["input.holder.address2", "Certificate holder › Address 2", "string"],
       ["input.holder.city", "Certificate holder › City", "string"],
       ["input.holder.province", "Certificate holder › Province", "string"],
+      ["input.holder.city_province", "Certificate holder › City, Province (combined)", "string"],
       ["input.holder.postal_code", "Certificate holder › Postal Code", "string"],
     ]);
   });

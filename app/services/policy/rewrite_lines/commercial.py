@@ -582,6 +582,7 @@ def broker_information(branch_id, writing_user_id):
         "branch_name": branch.name if branch else None,
         "broker_name": (profile.full_name or None) if profile else None,
         "broker_phone": profile.phone if profile else None,
+        "broker_email": user.email if user else None,
     }
 
 

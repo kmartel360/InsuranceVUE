@@ -186,7 +186,7 @@ def _input_paths(definitions):
     for definition in definitions or []:
         key = definition["key"]
         if definition["type"] == "entity":
-            paths.update(f"input.{key}.{field}" for field in _ENTITY_FIELDS)
+            paths.update(f"input.{key}.{field}" for field in (*_ENTITY_FIELDS, "city_province"))
         else:
             paths.add(f"input.{key}")
     return paths
@@ -616,6 +616,10 @@ def _validate_inputs(template, raw_inputs):
                 field: getattr(entity, field) if entity is not None else None
                 for field in _ENTITY_FIELDS
             }
+            values[key]["city_province"] = ", ".join(
+                part.strip() for part in (values[key]["city"], values[key]["province"])
+                if part and part.strip()
+            ) or None
     return values
 
 

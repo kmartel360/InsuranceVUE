@@ -4,6 +4,8 @@
     :header="`Email — ${record.prospect.display_name}`"
     :style="{ width: '640px', maxWidth: '96vw' }"
     modal
+    :closable="!sending"
+    :close-on-escape="!sending"
     @hide="reset"
   >
     <div class="flex flex-col gap-4 pt-1">
@@ -12,7 +14,12 @@
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
           >To</label
         >
-        <InputText v-model="form.to" class="w-full" placeholder="recipient@example.com" />
+        <InputText
+          v-model="form.to"
+          class="w-full"
+          placeholder="recipient@example.com"
+          :disabled="sending || mailOpened"
+        />
       </div>
 
       <!-- Template picker -->
@@ -30,6 +37,7 @@
           show-clear
           class="w-full"
           :loading="loadingTemplates"
+          :disabled="sending || mailOpened"
           @change="onTemplateChange"
         />
       </div>
@@ -39,7 +47,12 @@
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
           >Subject</label
         >
-        <InputText v-model="form.subject" class="w-full" placeholder="Email subject" />
+        <InputText
+          v-model="form.subject"
+          class="w-full"
+          placeholder="Email subject"
+          :disabled="sending || mailOpened"
+        />
       </div>
 
       <!-- Body -->
@@ -56,6 +69,7 @@
           class="w-full font-mono text-sm"
           placeholder="Compose your message…"
           auto-resize
+          :disabled="sending || mailOpened"
         />
       </div>
 
@@ -64,15 +78,23 @@
         class="flex items-center justify-between rounded-lg border border-surface-200 bg-surface-50 px-3 py-2.5"
       >
         <div>
-          <p class="text-sm font-semibold text-surface-900 m-0">Advance X-Date to next year</p>
-          <p class="text-xs text-surface-500 m-0">
-            Updates this quote's X-date to
-            <strong>{{ nextYearXDate }}</strong> after sending so it resurfaces automatically next
-            year.
+          <label for="prospect-next-year-follow-up" class="text-sm font-semibold text-surface-900">
+            Schedule next-year follow-up
+          </label>
+          <p class="text-sm text-surface-500 m-0">
+            Sets the prospect's follow-up date to <strong>{{ nextYearXDate }}</strong
+            >. Quote dates and saved reviews stay unchanged.
           </p>
         </div>
-        <ToggleSwitch v-model="advanceXDate" />
+        <ToggleSwitch
+          v-model="scheduleFollowUp"
+          input-id="prospect-next-year-follow-up"
+          :disabled="sending || mailOpened"
+        />
       </div>
+      <Message v-if="conflict" severity="warn" :closable="false">
+        The prospect or quote changed. Close this dialog and reload X-Dates before retrying.
+      </Message>
     </div>
 
     <template #footer>
@@ -86,12 +108,19 @@
           @click="copyBody"
         />
         <div class="flex gap-2">
-          <Button label="Cancel" severity="secondary" size="small" text @click="visible = false" />
           <Button
-            label="Open in Mail App"
+            label="Cancel"
+            severity="secondary"
+            size="small"
+            text
+            :disabled="sending"
+            @click="visible = false"
+          />
+          <Button
+            :label="mailOpened ? 'Save follow-up' : 'Open in Mail App'"
             icon="pi pi-envelope"
             size="small"
-            :disabled="!form.to || sending"
+            :disabled="!form.to || sending || conflict || loadingTemplates"
             :loading="sending"
             @click="send"
           />
@@ -103,12 +132,14 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
+import { isAxiosError } from "axios";
 import Dialog from "primevue/dialog";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
 import Select from "primevue/select";
 import ToggleSwitch from "primevue/toggleswitch";
+import Message from "primevue/message";
 import { useToast } from "primevue/usetoast";
 import { emailTemplatesApi, type EmailTemplate } from "@/services/emailTemplatesApi";
 import { prospectsApi, type XDateRecord } from "@/services/prospectsApi";
@@ -126,7 +157,9 @@ watch(
 watch(visible, (v) => emit("update:modelValue", v));
 
 const sending = ref(false);
-const advanceXDate = ref(true);
+const scheduleFollowUp = ref(true);
+const conflict = ref(false);
+const mailOpened = ref(false);
 const form = ref({ to: "", subject: "", body: "" });
 const templates = ref<EmailTemplate[]>([]);
 const loadingTemplates = ref(false);
@@ -137,8 +170,10 @@ const selectedTemplateKey = ref<string | null>(null);
 const nextYearXDate = computed(() => {
   const xd = props.record.start_date;
   if (!xd) return "—";
-  const d = new Date(xd);
-  return `${d.getFullYear() + 1}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const [year, month, day] = xd.split("-").map(Number);
+  if (!year || !month || !day) return "—";
+  const lastDay = new Date(Date.UTC(year + 1, month, 0)).getUTCDate();
+  return `${year + 1}-${String(month).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
 });
 
 // ── Template options: prospect renewal templates first ──────────────────────
@@ -156,16 +191,17 @@ function buildContext() {
   const r = props.record;
   const p = r.prospect;
   const premium = r.premium != null ? Number(r.premium) : null;
-  const qp = premium != null ? ` at $${premium.toLocaleString("en-CA", { minimumFractionDigits: 2 })}` : "";
+  const qp =
+    premium != null ? ` at $${premium.toLocaleString("en-CA", { minimumFractionDigits: 2 })}` : "";
   return {
     name: p.display_name ?? "",
-    first_name: (p as unknown as { first_name?: string }).first_name ?? p.display_name ?? "",
-    last_name: (p as unknown as { last_name?: string }).last_name ?? "",
+    first_name: p.display_name ?? "",
+    last_name: "",
     x_date: r.start_date ?? "",
     days_remaining: String(r.days_remaining ?? ""),
     quoted_premium: premium != null ? `$${premium.toFixed(2)}` : "",
     quoted_premium_line: qp,
-    lob: r.line_of_business?.toUpperCase() ?? "",
+    lob: r.line_of_business_name.toUpperCase(),
     broker_name: "", // User fills this in the template
   };
 }
@@ -181,45 +217,54 @@ function substituteVars(text: string): string {
 
 // ── Lifecycle ───────────────────────────────────────────────────────────────
 
-watch(visible, async (open) => {
-  if (!open) return;
-  // Pre-fill To
-  const emails = props.record.prospect.emails ?? [];
-  form.value.to = (emails[0] as { email?: string })?.email ?? "";
-  // Default subject
-  form.value.subject = `Your ${(props.record.line_of_business ?? "policy").toUpperCase()} renewal — ${props.record.start_date}`;
-  form.value.body = "";
+watch(
+  visible,
+  async (open) => {
+    if (!open) return;
+    // Pre-fill To
+    const emails = props.record.prospect.emails ?? [];
+    form.value.to = emails[0]?.email ?? "";
+    // Default subject
+    form.value.subject = `Your ${props.record.line_of_business_name.toUpperCase()} renewal — ${props.record.start_date}`;
+    form.value.body = "";
 
-  // Load templates sorted: prospect_xdate first, then the rest
-  if (templates.value.length === 0) {
-    loadingTemplates.value = true;
-    try {
-      const res = await emailTemplatesApi.getAll({ per_page: 200 });
-      templates.value = [
-        ...res.data.data.filter((t) => t.key.startsWith("prospect_xdate")),
-        ...res.data.data.filter((t) => !t.key.startsWith("prospect_xdate")),
-      ];
-      // Auto-select the 30-day renewal template if present
-      const def = templates.value.find((t) => t.key === "prospect_xdate_30");
-      if (def) {
-        selectedTemplateKey.value = def.key;
-        form.value.subject = substituteVars(def.subject);
-        form.value.body = substituteVars(def.body);
+    // Load templates sorted: prospect_xdate first, then the rest
+    if (templates.value.length === 0) {
+      loadingTemplates.value = true;
+      try {
+        const res = await emailTemplatesApi.getAll({ per_page: 200 });
+        templates.value = [
+          ...res.data.data.filter((t) => t.key.startsWith("prospect_xdate")),
+          ...res.data.data.filter((t) => !t.key.startsWith("prospect_xdate")),
+        ];
+        // Auto-select the 30-day renewal template if present
+        const def = templates.value.find((t) => t.key === "prospect_xdate_30");
+        if (def) {
+          selectedTemplateKey.value = def.key;
+          form.value.subject = substituteVars(def.subject);
+          form.value.body = substituteVars(def.body);
+        }
+      } catch {
+        toast.add({
+          severity: "warn",
+          summary: "Templates unavailable",
+          detail: "Could not load email templates. You can still compose the message manually.",
+          life: 5000,
+        });
+      } finally {
+        loadingTemplates.value = false;
       }
-    } catch {
-      // Non-fatal
-    } finally {
-      loadingTemplates.value = false;
+    } else {
+      // Re-apply substitution if already loaded
+      const tpl = templates.value.find((t) => t.key === selectedTemplateKey.value);
+      if (tpl) {
+        form.value.subject = substituteVars(tpl.subject);
+        form.value.body = substituteVars(tpl.body);
+      }
     }
-  } else {
-    // Re-apply substitution if already loaded
-    const tpl = templates.value.find((t) => t.key === selectedTemplateKey.value);
-    if (tpl) {
-      form.value.subject = substituteVars(tpl.subject);
-      form.value.body = substituteVars(tpl.body);
-    }
-  }
-});
+  },
+  { immediate: true },
+);
 
 function onTemplateChange() {
   if (!selectedTemplateKey.value) {
@@ -237,7 +282,9 @@ function onTemplateChange() {
 function reset() {
   selectedTemplateKey.value = null;
   form.value = { to: "", subject: "", body: "" };
-  advanceXDate.value = true;
+  scheduleFollowUp.value = true;
+  conflict.value = false;
+  mailOpened.value = false;
 }
 
 // ── Copy body ───────────────────────────────────────────────────────────────
@@ -259,33 +306,49 @@ async function copyBody() {
 // ── Send ─────────────────────────────────────────────────────────────────────
 
 async function send() {
-  if (!form.value.to) return;
+  if (!form.value.to || sending.value || conflict.value) return;
   sending.value = true;
+  const command = {
+    subject: form.value.subject,
+    version: props.record.prospect.version,
+    quoteId: props.record.id,
+    quoteVersion: props.record.version,
+    scheduleFollowUp: scheduleFollowUp.value,
+  };
+  const prospectId = props.record.prospect.id;
   try {
-    // 1. Open local mail client
-    await openMailto(form.value.to, form.value.subject, form.value.body);
-
-    // 2. Log the email send on the prospect (note + optional advance-x-date)
-    await prospectsApi.logEmail(props.record.prospect.id, {
-      subject: form.value.subject,
-      policyId: props.record.id,
-      advanceXDate: advanceXDate.value,
-    });
+    if (!mailOpened.value) {
+      await openMailto(form.value.to, form.value.subject, form.value.body);
+      mailOpened.value = true;
+    }
+    const saved = await prospectsApi.logEmail(prospectId, command);
 
     toast.add({
       severity: "success",
       summary: "Email opened",
-      detail: advanceXDate.value
-        ? `Mail app opened and X-date advanced to ${nextYearXDate.value}`
+      detail: command.scheduleFollowUp
+        ? `Mail app opened and prospect follow-up set to ${saved.follow_up_date}`
         : "Mail app opened and note recorded",
       life: 4000,
     });
 
     emit("sent");
     visible.value = false;
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Unknown error";
-    toast.add({ severity: "error", summary: "Error", detail: msg, life: 4000 });
+  } catch (err: unknown) {
+    conflict.value = isAxiosError(err) && err.response?.status === 409;
+    const message = isAxiosError<{ message?: string }>(err)
+      ? (err.response?.data.message ?? err.message)
+      : err instanceof Error
+        ? err.message
+        : "Could not save the prospect follow-up.";
+    toast.add({
+      severity: "error",
+      summary: mailOpened.value ? "Mail opened; follow-up not saved" : "Could not open email",
+      detail: conflict.value
+        ? `${message} Close this dialog and reload X-Dates before retrying.`
+        : message,
+      life: 6000,
+    });
   } finally {
     sending.value = false;
   }

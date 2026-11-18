@@ -426,7 +426,7 @@ function suggestKey(index: number) {
             wordExample(field)
           }}</code>
           <template v-if="field.type === 'entity'">
-            (also address1, address2, city, province and postal_code)
+            (also address1, address2, city, province, city_province and postal_code)
           </template>
           .
         </p>

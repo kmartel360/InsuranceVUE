@@ -149,11 +149,16 @@
             <Column header="Quotes" style="width: 130px">
               <template #body="{ data }: { data: Prospect }">
                 <div v-if="data.quotes && data.quotes.length" class="flex flex-wrap gap-1">
-                  <span
+                  <RouterLink
                     v-for="q in data.quotes"
                     :key="q.id"
-                    class="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-surface-100 text-surface-600"
-                    >{{ q.line_of_business ?? "—" }}</span
+                    :to="{
+                      name: rewritePolicyRoute(q, 'quote-edit'),
+                      params: { customerCode: data.customer_code, quoteId: q.id },
+                      query: { returnTo: route.fullPath },
+                    }"
+                    class="text-sm text-primary hover:underline"
+                    >{{ q.line_of_business_name }}</RouterLink
                   >
                 </div>
                 <span v-else class="text-surface-300">—</span>
@@ -237,7 +242,7 @@
         </TabPanel>
 
         <TabPanel value="x-dates">
-          <XDatesTab />
+          <XDatesTab @updated="loadProspects" />
         </TabPanel>
       </TabPanels>
     </Tabs>
@@ -297,6 +302,8 @@ import XDatesTab from "@/components/prospects/XDatesTab.vue";
 import ClientFormDialog from "@/components/accounts/ClientFormDialog.vue";
 import type { Client } from "@/services/clientsApi";
 import { accountsApi } from "@/services/accountsApi";
+import { rewritePolicyRoute } from "@/modules/policy-rewrite/services/navigation";
+import { isAxiosError } from "axios";
 import {
   prospectsApi,
   type Prospect,
@@ -505,8 +512,15 @@ function confirmDelete(p: Prospect) {
           detail: "Prospect removed",
           life: 2000,
         });
-      } catch {
-        toast.add({ severity: "error", summary: "Error", detail: "Delete failed", life: 3000 });
+      } catch (error: unknown) {
+        toast.add({
+          severity: "error",
+          summary: "Could not delete prospect",
+          detail: isAxiosError<{ message?: string }>(error)
+            ? (error.response?.data.message ?? error.message)
+            : "Delete failed",
+          life: 5000,
+        });
       }
     },
   });

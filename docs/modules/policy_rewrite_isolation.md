@@ -22,6 +22,16 @@ to migrate/delete more legacy data. The global new-quote pause remains.
 
 ## Ownership
 
+The prospect pipeline and X-Dates now read only open rewrite drafts, including
+dashboard/sidebar consumers. Quote links use rewrite routes with rewrite IDs.
+The prospect mail command logs mail-app opening and optionally sets an audited,
+version-checked Account follow-up; it never re-dates quotes or writes legacy
+policies/terms. Existing prospect creation, shared Account/Member ownership,
+PDF parsing/intake and conversion remain shared workflows. Legacy quote/import
+APIs remain unchanged; no legacy records are migrated, deleted or dual-written.
+Prospect deletion explicitly refuses retained rewrite history. No schema change
+or migration is required.
+
 Audited transaction and policy-number corrections operate only on rewrite quotes
 and their two financial ledgers. They reuse shared audit, authorization,
 optimistic locking and the HTTP client without modifying those mechanisms.

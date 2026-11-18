@@ -341,6 +341,26 @@ class AccountMemberCreateCommandSchema(Schema):
     notes = fields.String(allow_none=True)
 
 
+class ProspectEmailLogSchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+    quote_id = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+    quote_version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
+    subject = fields.String(load_default="", validate=validate.Length(max=1000))
+    schedule_follow_up = fields.Boolean(load_default=False)
+
+
+class ProspectXDatesQuerySchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    days = fields.Integer(load_default=90, validate=validate.Range(min=0, max=365))
+    lob = fields.String(validate=validate.Length(max=128))
+    status = fields.String(validate=validate.OneOf(["new", "contacted", "quoted", "won", "lost"]))
+
+
 class AccountMergeSchema(Schema):
     dry_run = fields.Boolean(load_default=False)
     preview_token = fields.String(validate=validate.Regexp(r"^[0-9a-f]{64}$"))

@@ -1,21 +1,16 @@
 """
 Prospects API — CRM pipeline for tracking potential clients before conversion.
 
-X-dates are sourced from PolicyTerm, not a standalone table: an unissued
-("quote") PolicyTerm row linked to a prospect Account represents an open
-quote, and its start_date is the x-date — the date the prospect's current/
-competitor policy expires and our quoted policy would take effect. Quotes
-are created/edited/issued through the same generic Policy endpoints used
-everywhere else (POST /policies, PUT /policies/<id>, POST /policies/<id>/issue,
-DELETE /policies/<id>) — see NewPolicyDialog.vue / EditQuoteDialog.vue /
-IssueQuoteDialog.vue, which this module's frontend counterpart reuses.
+Open quotes and X-dates come only from PolicyRewriteQuote drafts. Email
+follow-ups update the shared Account, never quote dates or review evidence.
 """
-from datetime import datetime, date, timedelta
+import logging
+from datetime import date
 from flask import jsonify, request
 from app.extensions import db
 from app.utils.audit import get_operator, create_audit_log
 from . import api_bp
-from .schemas import AccountSchema, PolicyListSchema, PolicySchema
+from .schemas import AccountSchema, ProspectEmailLogSchema, ProspectXDatesQuerySchema
 from marshmallow import ValidationError
 import models
 from sqlalchemy.orm.exc import StaleDataError
@@ -26,16 +21,15 @@ from app.utils.core.optimistic_locking import (
     required_version,
     version_conflict_response,
 )
-from app.utils.query_optimization import (
-    load_commercial_coverage_flags, optimize_policy_query,
-)
+from sqlalchemy.exc import SQLAlchemyError
+from app.services.policy import rewrite_prospect_service
+from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.services.account_service import (
     OWNERSHIP_FIELDS, assign_creation_ownership, validated_ownership_update,
 )
 
 _client_schema = AccountSchema()
-_policy_schema = PolicySchema()
-_policies_schema = PolicyListSchema(many=True, include_client=True)
+logger = logging.getLogger(__name__)
 
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -79,48 +73,21 @@ def _assigned_user_name(client):
     return user.username or user.email
 
 
-def _prospect_quotes_query(customer_code):
-    """Unissued PolicyTerm rows for this prospect — i.e. open quotes."""
-    query = (
-        models.PolicyTerm.query
-        .filter_by(client_customer_code=customer_code, issued_at=None)
-        .order_by(models.PolicyTerm.start_date.asc().nullslast())
-    )
-    return optimize_policy_query(query, include_client=True)
-
-
 def _prospect_quotes_for_accounts(accounts):
-    customer_codes = [client.customer_code for client in accounts]
-    if not customer_codes:
-        return {}
-    quotes = optimize_policy_query(
-        models.PolicyTerm.query.filter(
-            models.PolicyTerm.client_customer_code.in_(customer_codes),
-            models.PolicyTerm.issued_at.is_(None),
-        ).order_by(
-            models.PolicyTerm.start_date.asc().nullslast(),
-            models.PolicyTerm.id.asc(),
-        ),
-        include_client=True,
-    ).all()
-    load_commercial_coverage_flags(quotes)
-    grouped = {code: [] for code in customer_codes}
-    for quote in quotes:
-        grouped[quote.client_customer_code].append(quote)
-    return grouped
+    return rewrite_prospect_service.quotes_for_accounts(accounts)
 
 
 def _lines_of_business_interest(quotes):
-    """Derive LOB interest from the prospect's open quotes (unissued PolicyTerm rows)."""
-    return sorted({q.line_of_business_rel.name for q in quotes if q.line_of_business_rel})
+    """Derive LOB interest from open rewrite drafts."""
+    return sorted({quote["line_of_business_name"] for quote in quotes})
 
 
 def _serialize_client_for_prospect_payload(client, quotes=None):
     if quotes is None:
-        quotes = _prospect_quotes_query(client.customer_code).all()
-        load_commercial_coverage_flags(quotes)
+        quotes = _prospect_quotes_for_accounts([client])[client.customer_code]
     return {
         'id': client.customer_code,
+        'version': client.version,
         'customer_code': client.customer_code,
         'customer_type': client.customer_type or 'personal',
         'first_name': None,
@@ -149,7 +116,7 @@ def _serialize_client_for_prospect_payload(client, quotes=None):
         'assigned_user_name': _assigned_user_name(client),
         'created_at': client.created_at.isoformat() if client.created_at else None,
         'updated_at': client.updated_at.isoformat() if client.updated_at else None,
-        'quotes': _policies_schema.dump(quotes),
+        'quotes': quotes,
     }
 
 
@@ -404,6 +371,11 @@ def delete_prospect(prospect_id):
         return _client_not_found()
 
     try:
+        if models.PolicyRewriteQuote.query.filter_by(client_customer_code=client.customer_code).first():
+            return jsonify({
+                'success': False, 'error': 'Prospect has rewrite records',
+                'message': 'This prospect has rewrite quotes or policies. Deactivate the Account instead; its history must be retained.',
+            }), 409
         db.session.delete(client)
         db.session.commit()
         return jsonify({'success': True, 'message': 'Prospect deleted.'})
@@ -463,46 +435,41 @@ def convert_prospect(prospect_id):
 
 @api_bp.route('/prospects/<prospect_id>/log-email', methods=['POST'])
 def log_prospect_email(prospect_id):
-    """Append a timestamped note to the prospect and optionally push a quote's x-date out a year.
-
-    Body JSON:
-      subject         str   — email subject line (included in the note)
-      policy_id       int?  — the quote (unissued PolicyTerm) this email is about
-      advance_x_date  bool? — when true, pushes that quote's start_date (and expiry_date,
-                               preserving the term length) forward by one year
-    """
+    """Log mail-app opening and optionally schedule a next-year Account follow-up."""
     client = _get_client(prospect_id)
     if not client or not client.is_prospect:
         return _client_not_found()
     try:
-        body = request.get_json() or {}
-        subject = (body.get('subject') or '').strip()
-        policy_id = body.get('policy_id')
-        advance_x_date = bool(body.get('advance_x_date', False))
-
-        today = date.today()
-        note_line = f"[{today.isoformat()}] Email sent: {subject}" if subject else f"[{today.isoformat()}] Email sent"
-
-        existing = (client.notes or '').rstrip()
-        client.notes = f"{existing}\n{note_line}" if existing else note_line
-        client.updated_at = today
-
-        if advance_x_date and policy_id:
-            quote = models.PolicyTerm.query.filter_by(
-                id=policy_id, client_customer_code=client.customer_code, issued_at=None
-            ).first()
-            if quote and quote.start_date:
-                term_days = (quote.expiry_date - quote.start_date).days if quote.expiry_date else 365
-                quote.start_date = _advance_one_year(quote.start_date)
-                if quote.expiry_date:
-                    quote.expiry_date = quote.start_date + timedelta(days=term_days)
-                quote.updated_at = today
-
+        data = ProspectEmailLogSchema().load(request.get_json(silent=True) or {})
+        client = models.Account.query.filter_by(
+            customer_code=client.customer_code,
+        ).with_for_update().populate_existing().one()
+        rewrite_prospect_service.log_email(client, data)
         db.session.commit()
-        return jsonify({'success': True, 'notes': client.notes})
-    except Exception as exc:
+        return jsonify({
+            'success': True, 'notes': client.notes, 'version': client.version,
+            'follow_up_date': client.follow_up_date.isoformat() if client.follow_up_date else None,
+        })
+    except ValidationError as exc:
         db.session.rollback()
-        return jsonify({'success': False, 'error': 'Server error', 'message': str(exc)}), 500
+        return jsonify({
+            'success': False, 'error': 'Validation failed',
+            'message': 'Reload X-Dates and review the email follow-up request.', 'details': exc.messages,
+        }), 422
+    except PolicyRewriteQuoteError as exc:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': 'Prospect follow-up failed', 'message': str(exc)}), exc.status_code
+    except VersionMismatchError as exc:
+        db.session.rollback()
+        return version_conflict_response(exc)
+    except StaleDataError:
+        return database_version_conflict()
+    except SQLAlchemyError:
+        db.session.rollback()
+        logger.exception("Could not save prospect email follow-up")
+        return jsonify({
+            'success': False, 'error': 'Server error', 'message': 'The prospect follow-up could not be saved.',
+        }), 500
 
 
 # ─── X-Dates Dashboard ────────────────────────────────────────────────────────
@@ -511,9 +478,7 @@ def log_prospect_email(prospect_id):
 def list_x_dates():
     """Return upcoming prospect x-dates as a flat list.
 
-    An x-date is the start_date of an unissued PolicyTerm quote linked to a
-    prospect Account — the date the prospect's current/competitor policy
-    expires and our quote would take effect.
+    An x-date is an open rewrite draft's start_date, scoped by Account visibility.
 
     Query params:
       days     — look-ahead window in days (default 90)
@@ -521,61 +486,19 @@ def list_x_dates():
       status   — filter by prospect lifecycle_status (excludes won/lost by default)
     """
     try:
-        days = min(request.args.get('days', 90, type=int), 365)
-        lob_filter = request.args.get('lob')
-        prospect_status = request.args.get('status')
-
-        today = date.today()
-        cutoff = today + timedelta(days=days)
-        # Include a 14-day grace window for overdue x-dates
-        grace_start = today - timedelta(days=14)
-
-        q = (
-            models.PolicyTerm.query
-            .join(models.Account, models.PolicyTerm.client_customer_code == models.Account.customer_code)
-            .filter(models.PolicyTerm.issued_at.is_(None))
-            .filter(models.PolicyTerm.start_date.isnot(None))
-            .filter(models.PolicyTerm.start_date >= grace_start)
-            .filter(models.PolicyTerm.start_date <= cutoff)
-            .filter(models.Account.is_prospect.is_(True))
-        )
-
-        if lob_filter:
-            q = (
-                q.join(models.LineOfBusiness, models.PolicyTerm.line_of_business_id == models.LineOfBusiness.id)
-                .filter(models.LineOfBusiness.name.ilike(f'%{lob_filter}%'))
-            )
-
-        if prospect_status:
-            q = q.filter(models.Account.lifecycle_status == prospect_status)
-        else:
-            q = q.filter(models.Account.lifecycle_status.notin_(['won', 'lost']))
-
-        quotes = q.order_by(models.PolicyTerm.start_date.asc()).all()
-
-        result = []
-        for quote in quotes:
-            c = quote.account_rel
-            if not c:
-                continue
-            days_remaining = (quote.start_date - today).days
-            payload = _policy_schema.dump(quote)
-            payload['days_remaining'] = days_remaining
-            payload['overdue'] = days_remaining < 0
-            payload['prospect'] = {
-                'id': c.customer_code,
-                'display_name': c.name,
-                'status': c.lifecycle_status,
-                'do_not_solicit': bool(c.do_not_solicit),
-                'emails': c.emails or [],
-                'phones': c.phones or [],
-            }
-            result.append(payload)
-
+        from app.auth import get_current_user
+        options = ProspectXDatesQuerySchema().load(request.args.to_dict())
+        result = rewrite_prospect_service.upcoming_x_dates(options, get_current_user())
         return jsonify({'success': True, 'data': result})
 
-    except Exception as exc:
-        return jsonify({'success': False, 'error': 'Server error', 'message': str(exc)}), 500
+    except ValidationError as exc:
+        return jsonify({
+            'success': False, 'error': 'Validation failed',
+            'message': 'Invalid X-Dates filters.', 'details': exc.messages,
+        }), 422
+    except SQLAlchemyError:
+        logger.exception("Could not load prospect rewrite X-Dates")
+        return jsonify({'success': False, 'error': 'Server error', 'message': 'Could not load X-Dates.'}), 500
 
 
 # ─── Utilities ────────────────────────────────────────────────────────────────
@@ -598,11 +521,3 @@ def _to_decimal(value):
         return float(value)
     except (ValueError, TypeError):
         return None
-
-
-def _advance_one_year(d: date) -> date:
-    """Return the same date one year later (Feb 29 clamps to Feb 28)."""
-    try:
-        return d.replace(year=d.year + 1)
-    except ValueError:
-        return d.replace(year=d.year + 1, day=28)

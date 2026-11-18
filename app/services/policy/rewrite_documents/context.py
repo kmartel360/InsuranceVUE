@@ -144,6 +144,7 @@ _SHARED_DEFINITIONS = (
     ("policy.broker_branch_name", "Assigned Broker Branch (helper)", "string"),
     ("policy.broker_name", "Assigned Writing Broker Name (helper)", "string"),
     ("policy.broker_phone", "Assigned Writing Broker Phone (helper)", "string"),
+    ("policy.broker_email", "Assigned Writing Broker Email (helper)", "string"),
     ("policy.generation_date", "Document Generation Date (helper)", "date"),
     ("policy.named_insured_company_name", "Named Insured Company Only (helper)", "string"),
     ("insureds", "Named Insureds", "array"),
@@ -342,6 +343,11 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
     resolved_addresses = snapshot.get("resolved_addresses") or {}
     document_details = snapshot.get("document_details") or {}
     broker = document_details.get("broker_information") or {}
+    broker_email = broker.get("broker_email")
+    if "broker_email" not in broker:
+        agent_id = (snapshot["commission_basis"].get("agent") or {}).get("id")
+        agent = db.session.get(models.User, agent_id) if agent_id else None
+        broker_email = agent.email if agent else None
     office = document_details.get("assigned_office")
     if office is None:
         office = assigned_office_details(snapshot["commission_basis"])
@@ -366,6 +372,7 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
             "broker_branch_name": broker.get("branch_name"),
             "broker_name": broker.get("broker_name"),
             "broker_phone": broker.get("broker_phone"),
+            "broker_email": broker_email,
             "generation_date": date.today().isoformat(),
             "named_insured_company_name": insureds[0].get("company_name") if insureds else None,
         },

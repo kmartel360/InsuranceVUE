@@ -341,6 +341,7 @@ const CONTACT_PARTS = [
   ["address2", "Address 2"],
   ["city", "City"],
   ["province", "Province"],
+  ["city_province", "City, Province (combined)"],
   ["postal_code", "Postal Code"],
 ] as const;
 

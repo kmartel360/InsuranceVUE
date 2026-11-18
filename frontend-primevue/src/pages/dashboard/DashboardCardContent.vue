@@ -186,7 +186,7 @@
                     {{ p.prospect.display_name }}
                   </RouterLink>
                   <p class="text-xs text-surface-500 m-0">
-                    {{ p.line_of_business || "—" }}
+                    {{ p.line_of_business_name }}
                   </p>
                 </div>
                 <div class="text-right shrink-0">

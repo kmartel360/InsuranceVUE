@@ -52,6 +52,9 @@ Related models: `Policy`, `AccountMemberLink`, `Document`, `ClientActivity`, `Co
 | `POST` | `/prospects/import-auto-quote` | Atomically create/link an Auto quote's prospect, Members, and policy records |
 | `GET` | `/policy-rewrite/prospects/quote-options` | Rewrite Auto/Home agreements using the selected account or creator's ownership |
 | `POST` | `/policy-rewrite/prospects/import-quote` | Atomically create/link a prospect and Members, and save a rewrite Auto/Home draft |
+| `GET` | `/prospects` / `/prospects/<code>` | Prospect Account details with lightweight open rewrite quote summaries |
+| `GET` | `/prospects/x-dates` | Account-scoped open rewrite drafts by effective date; excludes legacy, issued and withdrawn quotes |
+| `POST` | `/prospects/<code>/log-email` | Audit mail-app opening and optionally schedule a next-year Account follow-up without changing quote dates |
 
 **Schema:** `AccountSchema` in `app/api/schemas.py`
 
@@ -255,6 +258,37 @@ coverage data in its location contract. Validation, stale profile versions or
 database failure rolls everything back. No Policy/PolicyTerm, AutoPolicy,
 HomePolicy or legacy financial records are created. Success opens the rewrite
 quote editor for further review.
+
+**Prospect pipeline and X-Dates (rewrite-only):** Quote badges, LOB interests,
+earliest X-dates, the X-Dates tab, dashboard card and sidebar count use only
+`PolicyRewriteQuote.status == 'quote'`. Issued and withdrawn rewrite records and
+all legacy Policy/PolicyTerm rows are excluded. Summaries contain rewrite IDs,
+versions, contract/coverage types, insurer/LOB names, dates, reference and premium;
+they omit full contracts and financial ledgers. Quote links open the appropriate
+Auto/Home/Commercial/Form rewrite editor, never a legacy policy route.
+
+X-Dates retain the 14-day overdue grace window and the selected look-ahead
+(0–365 days). LOB and prospect-stage filters remain; won/lost prospects are
+excluded unless explicitly requested. Account branch/brokerage visibility applies
+to the list, including its dashboard/sidebar consumers.
+
+The email dialog opens the local mail app; it does not prove that an email was
+sent. It records **Mail app opened**, not **Email sent**. The optional
+**Schedule next-year follow-up** sets the shared Account's `follow_up_date` to
+one year after the selected draft's start date (February 29 clamps to February
+28). It replaces an existing Account follow-up only when explicitly selected;
+opting out leaves it unchanged. It does not advance X-Dates, modify quote dates,
+re-resolve agreements, invalidate reviews or generate next year's quote.
+The follow-up remains visible in the prospect pipeline's Follow-up column.
+
+The log command requires `version` (Account), `quote_id`, `quote_version`,
+optional `subject`, and `schedule_follow_up` (default false). Stale versions
+return 409; a missing/foreign rewrite quote returns 404; issued/withdrawn quotes
+return 409. Legacy `policy_id` / `advance_x_date` payloads are rejected rather
+than interpreting a legacy ID as a rewrite ID. Account notes, follow-up and
+operator audit commit atomically. Conversion preserves attached rewrite drafts.
+Deleting a prospect with any rewrite history returns a clear 409; deactivate
+the Account instead of deleting its retained policy history.
 
 Per-account enrollment is retired: existing and newly created Accounts can use
 rewrite without an enrollment step. The global new-quote switch remains a pause
