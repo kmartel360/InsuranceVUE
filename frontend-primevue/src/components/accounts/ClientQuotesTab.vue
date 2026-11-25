@@ -271,6 +271,7 @@ function reloadRewriteIssue() {
                 :quote-id="quote.id"
                 :context="documentContextForQuote(quote)"
                 initial-source-key="quote"
+                quote-proposal
                 compact
               />
               <template v-if="quote.status === 'quote'">

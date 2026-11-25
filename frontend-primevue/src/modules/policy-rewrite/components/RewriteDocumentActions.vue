@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import Button from "primevue/button";
+import { useToast } from "primevue/usetoast";
+import {
+  policyRewriteApi,
+  type RewriteAutoQuoteProposalSource,
+} from "@/services/policyRewriteApi";
 import type { RewriteGeneratedDocument } from "@/services/policyRewriteDocumentsApi";
+import { downloadNative } from "@/utils/native";
 import type { RewriteDocumentContext } from "../services/documentGeneration";
 import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
 import RewriteLiabilitySlipsDialog from "./RewriteLiabilitySlipsDialog.vue";
@@ -12,12 +18,70 @@ const props = defineProps<{
   context: RewriteDocumentContext | null;
   compact?: boolean;
   liabilitySlips?: boolean;
+  quoteProposal?: boolean;
   initialSourceKey?: string;
   disabled?: boolean;
 }>();
 const emit = defineEmits<{ generated: [document: RewriteGeneratedDocument] }>();
 const showDocument = ref(false);
 const showSlips = ref(false);
+const downloadingProposal = ref(false);
+
+let toast: ReturnType<typeof useToast> | null = null;
+try {
+  toast = useToast();
+} catch {
+  toast = null;
+}
+
+const showQuoteProposal = computed(
+  () => Boolean(props.quoteProposal) && props.context?.contractType === "auto",
+);
+
+function proposalSource(): RewriteAutoQuoteProposalSource {
+  const key = props.initialSourceKey ?? "";
+  if (key.startsWith("revision:")) {
+    const revId = Number(key.slice("revision:".length));
+    if (Number.isSafeInteger(revId) && revId > 0) {
+      return { revision_id: revId };
+    }
+  }
+  return { saved_quote: true };
+}
+
+async function downloadProposal() {
+  if (downloadingProposal.value || props.disabled || !showQuoteProposal.value) return;
+  downloadingProposal.value = true;
+  try {
+    const { blob, filename } = await policyRewriteApi.downloadAutoQuoteProposal(
+      props.customerCode,
+      props.quoteId,
+      proposalSource(),
+    );
+    const savedMessage = await downloadNative(filename, blob);
+    if (savedMessage && toast) {
+      toast.add({
+        severity: "success",
+        summary: "Quote proposal downloaded",
+        detail: savedMessage,
+        life: 5000,
+      });
+    }
+  } catch (cause: unknown) {
+    const response = cause as { response?: { data?: { message?: string } } };
+    const message =
+      response.response?.data?.message ??
+      (cause instanceof Error ? cause.message : "Could not generate the Auto quote proposal PDF.");
+    toast?.add({
+      severity: "error",
+      summary: "Quote proposal failed",
+      detail: message,
+      life: 6000,
+    });
+  } finally {
+    downloadingProposal.value = false;
+  }
+}
 
 watch(
   () => [props.customerCode, props.quoteId],
@@ -30,6 +94,21 @@ watch(
 
 <template>
   <div class="inline-flex flex-wrap items-center gap-1">
+    <Button
+      v-if="showQuoteProposal"
+      :label="compact ? undefined : 'Quote proposal'"
+      icon="pi pi-file-pdf"
+      aria-label="Quote proposal"
+      title="Download quote proposal PDF"
+      severity="secondary"
+      :loading="downloadingProposal"
+      :disabled="disabled || downloadingProposal"
+      :text="compact"
+      :rounded="compact"
+      :outlined="!compact"
+      :size="compact ? 'small' : undefined"
+      @click.stop="downloadProposal"
+    />
     <Button
       v-if="liabilitySlips"
       :label="compact ? undefined : 'Liability slips'"

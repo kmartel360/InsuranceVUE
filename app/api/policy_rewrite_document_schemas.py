@@ -183,6 +183,27 @@ class RewriteAutoRemarksPrintSchema(Schema):
             raise ValidationError({"version": ["Reload the saved quote or policy before printing."]})
 
 
+class RewriteAutoQuoteProposalQuerySchema(Schema):
+    class Meta:
+        unknown = RAISE
+
+    saved_quote = fields.Boolean(load_default=None)
+    revision_id = fields.Integer(validate=validate.Range(min=1))
+    version = fields.Integer(validate=validate.Range(min=1))
+    inline = fields.Boolean(load_default=False)
+
+    @validates_schema
+    def validate_source(self, data, **kwargs):
+        has_revision = "revision_id" in data
+        saved_flag = data.get("saved_quote")
+        if saved_flag is True and has_revision:
+            raise ValidationError("Select either the saved quote or a recorded revision, not both.")
+        if saved_flag is False and not has_revision:
+            raise ValidationError("Select either the saved quote or a recorded revision.")
+        if has_revision and "version" in data:
+            raise ValidationError({"version": ["Version is only used when printing the current saved quote."]})
+
+
 class RewriteLiabilitySlipsGenerateSchema(Schema):
     class Meta:
         unknown = RAISE

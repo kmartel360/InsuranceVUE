@@ -1,20 +1,31 @@
-import { afterEach, expect, it } from "vite-plus/test";
-import { mount, type VueWrapper } from "@vue/test-utils";
+import { afterEach, expect, it, vi } from "vite-plus/test";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
+import { policyRewriteApi } from "@/services/policyRewriteApi";
 import RewriteDocumentActions from "./RewriteDocumentActions.vue";
 import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
 import RewriteLiabilitySlipsDialog from "./RewriteLiabilitySlipsDialog.vue";
 import { documentContextForQuote } from "../services/documentGeneration";
 
+const mocks = vi.hoisted(() => ({
+  downloadNative: vi.fn(),
+}));
+vi.mock("@/utils/native", () => ({ downloadNative: mocks.downloadNative }));
+
 let wrapper: VueWrapper;
 const propsOf = <T>(found: VueWrapper) => found.props() as T;
-afterEach(() => wrapper?.unmount());
+afterEach(() => {
+  wrapper?.unmount();
+  vi.restoreAllMocks();
+  mocks.downloadNative.mockReset();
+});
 function open(
   compact = false,
   context: ReturnType<typeof documentContextForQuote> = {
     contractType: "auto",
     lineOfBusinessId: 2,
   },
+  extra: { quoteProposal?: boolean; initialSourceKey?: string } = {},
 ) {
   wrapper = mount(RewriteDocumentActions, {
     props: {
@@ -22,8 +33,9 @@ function open(
       quoteId: 9,
       context,
       liabilitySlips: !compact,
+      quoteProposal: extra.quoteProposal ?? false,
       compact,
-      initialSourceKey: "revision:11",
+      initialSourceKey: extra.initialSourceKey ?? "revision:11",
     },
     global: {
       plugins: [PrimeVue],
@@ -81,4 +93,25 @@ it("disables generation for an unresolved source and closes dialogs when the acc
   await wrapper.get('button[aria-label="Generate document"]').trigger("click");
   await wrapper.setProps({ customerCode: "654321" });
   expect(wrapper.findComponent(RewriteGenerateDocumentDialog).exists()).toBe(false);
+});
+it("downloads the Auto quote proposal PDF for Auto contracts only", async () => {
+  const blob = new Blob(["%PDF-1.4"], { type: "application/pdf" });
+  const download = vi
+    .spyOn(policyRewriteApi, "downloadAutoQuoteProposal")
+    .mockResolvedValue({ blob, filename: "Auto Quote Proposal - ARIB608821PA.pdf" });
+  mocks.downloadNative.mockResolvedValue(null);
+
+  open(false, { contractType: "auto", lineOfBusinessId: 2 }, { quoteProposal: true, initialSourceKey: "quote" });
+  await wrapper.get('button[aria-label="Quote proposal"]').trigger("click");
+  await flushPromises();
+  expect(download).toHaveBeenCalledWith("123456", 9, { saved_quote: true });
+  expect(mocks.downloadNative).toHaveBeenCalledWith("Auto Quote Proposal - ARIB608821PA.pdf", blob);
+
+  await wrapper.setProps({ initialSourceKey: "revision:11" });
+  await wrapper.get('button[aria-label="Quote proposal"]').trigger("click");
+  await flushPromises();
+  expect(download).toHaveBeenLastCalledWith("123456", 9, { revision_id: 11 });
+
+  await wrapper.setProps({ context: { contractType: "home", lineOfBusinessId: 3 } });
+  expect(wrapper.find('button[aria-label="Quote proposal"]').exists()).toBe(false);
 });

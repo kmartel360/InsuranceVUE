@@ -410,6 +410,7 @@ onActivated(() => {
           :quote-id="Number(quoteId)"
           :context="documentContext"
           :initial-source-key="documentSourceKey"
+          quote-proposal
           liability-slips
           @generated="documentsRefresh++"
         />
