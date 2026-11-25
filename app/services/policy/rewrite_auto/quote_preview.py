@@ -17,6 +17,7 @@ from .applied_systems_auto_extractor import (
     AppliedSystemsExtractor, _parse_date, _parse_vehicle_page,
 )
 from .coverage_catalogue import get_coverage_catalogue
+from .pak_catalogue import extract_endorsement_packages
 
 
 _NUMBER = r"\d[\d,]*(?:\.\d+)?(?:[ \t]*[MK]\b)?"
@@ -138,7 +139,8 @@ def _pattern_premium(text, pattern, operator_count=1):
     return best
 
 
-def _coverage_rows(text, *, rated, warnings, catalogue=None, extract_premiums=False):
+def _coverage_rows(text, *, rated, warnings, catalogue=None, extract_premiums=False,
+                   endorsement_packages=None):
     # Continuations may break a benefit label across lines.
     text = re.sub(r"\n(?:Rehabilitation,\s*and Attendant Care|etc\.)", " ", text)
     text = re.sub(
@@ -164,7 +166,7 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None, extract_premiums=Fa
         ("all_perils", r"^All Perils", "deductible"),
         ("comprehensive", r"^Comprehensive", "deductible"),
         ("specified_perils", r"^Specified Perils", "deductible"),
-        ("loss_of_use", r"^#?20\s+Loss of Use", "limit"),
+        ("loss_of_use", r"^#?20A?\s+Loss of Use", "limit"),
         ("opcf27", r"^#?27\s+(?:Liab to Unowned Veh\.?|Non-Owned Automobile)", "limit"),
         ("opcf_44", r"^#?44(?:R)?\s+Family Protection", "limit"),
     ]:
@@ -216,10 +218,20 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None, extract_premiums=Fa
             put(code, included=False)
     if re.search(r"(?:OPCF\s*49|DCPD.*(?:Declined|Opt.out))", text, re.I):
         put("dcpd", included=False, notes=json.dumps({"catalogue_dcpd_selection": "declined"}))
-    duration = re.search(r"^(?:#?43|OPCF 43).*?(\d+)\s*months", text, re.M | re.I)
+    duration = re.search(r"^(?:#?43[AR]?|OPCF\s*43[AR]?)\b.*?(\d+)\s*months", text, re.M | re.I)
     if duration:
-        opcf43_prem = _pattern_premium(text, r"^(?:#?43|OPCF 43)", op_cols) if extract_premiums else None
+        opcf43_prem = _pattern_premium(text, r"^(?:#?43[AR]?|OPCF\s*43[AR]?)\b", op_cols) if extract_premiums else None
         put("opcf_43", notes=duration.group(1), quoted_premium=opcf43_prem)
+    elif re.search(r"^(?:#?43[AR]?|OPCF\s*43[AR]?)\s+(?:Limited\s+)?(?:Waiver|Removing)\s+(?:of\s+)?Depreciation", text, re.M | re.I):
+        opcf43_prem = _pattern_premium(text, r"^(?:#?43[AR]?|OPCF\s*43[AR]?)\b", op_cols) if extract_premiums else None
+        put("opcf_43", quoted_premium=opcf43_prem)
+
+    # Ensure coverages bundled in a recognized carrier PAK are marked included
+    # even when the carrier printout omits individual sub-endorsement rows.
+    for pack in endorsement_packages or []:
+        for cov_code in pack.get("coverage_codes") or []:
+            if cov_code not in rows:
+                put(cov_code)
 
     ab = _unselected_benefit_defaults(catalogue)
     ab_breakdown = {}
@@ -451,9 +463,17 @@ def build_auto_quote_preview(extracted, pdf_path):
             )
             if rated and not complete_table:
                 warnings.append(f"Vehicle {number}: incomplete carrier coverage table; verify coverage selections against the quote.")
-            coverages = _coverage_rows(
-                rated or entered, rated=complete_table, warnings=warnings, catalogue=catalogue,
+            source_text = rated or entered
+            op_cols = _operator_column_count(source_text) if rated else 1
+            endorsement_packages, raw_packages, pak_sublines = extract_endorsement_packages(
+                source_text,
+                op_cols=op_cols,
                 extract_premiums=bool(rated),
+                line_premium_fn=_line_premium,
+            )
+            coverages = _coverage_rows(
+                source_text, rated=complete_table, warnings=warnings, catalogue=catalogue,
+                extract_premiums=bool(rated), endorsement_packages=endorsement_packages,
             )
             if catalogue:
                 present = {row["coverage_code"] for row in coverages}
@@ -498,14 +518,19 @@ def build_auto_quote_preview(extracted, pdf_path):
                 "coverages": coverages,
                 "driver_roles": [{"name": name.strip(), "role": {"prn": "principal", "sec": "secondary", "occ": "occasional", "exc": "excluded"}[role.lower()]} for name, role in roles],
                 "source": "carrier_detail" if rated else "entered",
-                "packages": re.findall(r"^.*\bPAK\d+\b.*$", rated or "", re.M),
+                "packages": raw_packages,
+                "endorsement_packages": endorsement_packages,
             })
             if not re.search(r"\b(?:Owned|Leased|Financed)\b", entered, re.I):
                 vehicles[-1]["ownership"] = None
-            unsupported = [line.strip() for line in (rated or entered).splitlines()
-                           if re.match(r"^(?:#|OPCF\s*)\d+", line, re.I)
-                           and not re.match(_LEASE_ENDORSEMENT, line, re.I)
-                           and not re.match(r"^(?:#|OPCF\s*)?(?:5A|20|23A|27|28A|43|44R?|47R|48|49)\b", line, re.I)]
+            unsupported = [
+                line.strip()
+                for line_idx, line in enumerate(source_text.splitlines())
+                if line_idx not in pak_sublines
+                and re.match(r"^(?:#|OPCF\s*)\d+", line, re.I)
+                and not re.match(_LEASE_ENDORSEMENT, line, re.I)
+                and not re.match(r"^(?:#|OPCF\s*)?(?:5A|20A?|23A|27|28A|43[AR]?|44R?|47R|48|49)\b", line, re.I)
+            ]
             if unsupported:
                 warnings.append(f"Vehicle {number}: unrecognized endorsements require manual review: {'; '.join(unsupported)}.")
         drivers = []

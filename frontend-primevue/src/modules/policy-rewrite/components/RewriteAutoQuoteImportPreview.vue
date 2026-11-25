@@ -7,6 +7,11 @@ import {
   COVERAGE_META,
   type AppliedQuoteResult,
 } from "@/modules/policy-rewrite/services/autoEditor";
+import {
+  formatPakItems,
+  formatPakTitle,
+  packageForCoverage,
+} from "@/modules/policy-rewrite/services/autoEndorsementPackages";
 import type { AutoQuoteImportMode } from "@/modules/policy-rewrite/services/autoEditor";
 
 defineProps<{
@@ -119,6 +124,15 @@ function noteLines(code: string, notes: string): string[] {
           <template v-if="coverage.quoted_premium != null && !coverage.is_waived">
             · Cost {{ money(coverage.quoted_premium) }}</template
           >
+          <template
+            v-else-if="
+              !coverage.is_waived &&
+              packageForCoverage(vehicle.endorsement_packages, coverage.coverage_code)
+            "
+          >
+            · Bundled in
+            {{ packageForCoverage(vehicle.endorsement_packages, coverage.coverage_code)!.code }}
+          </template>
           <ul v-if="coverage.notes" class="pl-4 mt-1 space-y-1">
             <li
               v-for="line in noteLines(coverage.coverage_code, coverage.notes)"
@@ -130,9 +144,24 @@ function noteLines(code: string, notes: string): string[] {
           </ul>
         </li>
       </ul>
-      <p v-for="pack in vehicle.packages ?? []" :key="pack" class="my-2">
-        Carrier package: {{ pack }}
-      </p>
+      <div v-if="vehicle.endorsement_packages?.length" class="my-2 space-y-1">
+        <p
+          v-for="pack in vehicle.endorsement_packages"
+          :key="pack.code"
+          class="m-0 text-sm text-surface-700"
+        >
+          Endorsement package: <strong>{{ formatPakTitle(pack) }}</strong>
+          <template v-if="pack.items?.length"> · {{ formatPakItems(pack.items) }}</template>
+          <template v-if="pack.quoted_premium != null">
+            · Cost {{ money(pack.quoted_premium) }}</template
+          >
+        </p>
+      </div>
+      <template v-else>
+        <p v-for="pack in vehicle.packages ?? []" :key="pack" class="my-2">
+          Carrier package: {{ pack }}
+        </p>
+      </template>
     </details>
     <details
       v-for="(driver, index) in preview.drivers"

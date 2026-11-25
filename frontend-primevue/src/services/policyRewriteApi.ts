@@ -780,6 +780,14 @@ export interface RewriteAutoCoverage {
   notes?: string | null;
 }
 
+export interface RewriteAutoEndorsementPackage {
+  code: string;
+  label?: string | null;
+  items: string[];
+  coverage_codes: string[];
+  quoted_premium?: number | string | null;
+}
+
 export interface RewriteAutoVehicle {
   vehicle_key: string;
   year: number;
@@ -814,6 +822,7 @@ export interface RewriteAutoVehicle {
   collision_star?: string | null;
   quoted_premium?: number | string | null;
   coverages: RewriteAutoCoverage[];
+  endorsement_packages?: RewriteAutoEndorsementPackage[];
 }
 
 export interface RewriteAutoConviction {
@@ -1244,6 +1253,13 @@ export function mapRewriteAutoPdf(
       collision_star: vehicle.collision_star,
       quoted_premium: vehicle.vehicle_premium,
       coverages,
+      endorsement_packages: (vehicle.endorsement_packages ?? []).map((pack) => ({
+        code: pack.code,
+        label: pack.label ?? null,
+        items: [...(pack.items ?? [])],
+        coverage_codes: [...(pack.coverage_codes ?? [])],
+        quoted_premium: pack.quoted_premium == null ? null : Number(pack.quoted_premium),
+      })),
     };
   });
   const drivers: RewriteAutoDriver[] = [];

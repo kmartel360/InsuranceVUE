@@ -27,6 +27,7 @@ import {
   type AutoVehicle,
   type AutoDriver,
   type AutoVehicleCoverage,
+  type AutoEndorsementPackage,
   type AppliedQuoteResult,
 } from "@/modules/policy-rewrite/services/autoEditor";
 import { autoReferenceApi } from "@/modules/policy-rewrite/services/autoReferenceApi";
@@ -44,6 +45,7 @@ import {
   type PolicyRewriteQuote,
   type PolicyRewriteQuoteInput,
   type RewriteAutoCoverage,
+  type RewriteAutoEndorsementPackage,
   type RewriteAutoDriver,
   type RewriteAutoVehicle,
   type RewriteAutoApplicationRemarks,
@@ -143,7 +145,13 @@ type QuoteCoverageForm = Omit<
 };
 type QuoteVehicleForm = Omit<
   RewriteAutoVehicle,
-  "year" | "coverages" | "purchase_price" | "pleasure_pct" | "business_pct" | "quoted_premium"
+  | "year"
+  | "coverages"
+  | "endorsement_packages"
+  | "purchase_price"
+  | "pleasure_pct"
+  | "business_pct"
+  | "quoted_premium"
 > & {
   year: number | null;
   purchase_price: number | null;
@@ -151,6 +159,7 @@ type QuoteVehicleForm = Omit<
   business_pct: number | null;
   quoted_premium: number | null;
   coverages: QuoteCoverageForm[];
+  endorsement_packages: AutoEndorsementPackage[];
 };
 interface AutoQuoteForm {
   applicationRemarks: RewriteAutoApplicationRemarks;
@@ -202,6 +211,18 @@ function isoToDate(value: string) {
   return new Date(year, month - 1, day);
 }
 
+function normalizePackages(
+  packages?: Array<RewriteAutoEndorsementPackage | AutoEndorsementPackage> | null,
+): AutoEndorsementPackage[] {
+  return (packages ?? []).map((pack) => ({
+    code: pack.code,
+    label: pack.label ?? null,
+    items: [...(pack.items ?? [])],
+    coverage_codes: [...(pack.coverage_codes ?? [])],
+    quoted_premium: pack.quoted_premium == null ? null : Number(pack.quoted_premium),
+  }));
+}
+
 function emptyVehicle(): QuoteVehicleForm {
   const { id: _id, added_date: _addedDate, vehicle_uuid, coverages, ...fields } = newVehicle();
   return {
@@ -231,12 +252,14 @@ function emptyVehicle(): QuoteVehicleForm {
     liability_star: null,
     collision_star: null,
     quoted_premium: null,
+    endorsement_packages: [],
     coverages: rewriteCoveragesFromEditor(
       catalogue.value ? newCatalogueCoverages(catalogue.value, "owned") : [],
     ).map((coverage) => ({
       ...coverage,
       limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
       deductible: coverage.deductible == null ? null : Number(coverage.deductible),
+      quoted_premium: coverage.quoted_premium == null ? null : Number(coverage.quoted_premium),
     })),
   };
 }
@@ -402,6 +425,7 @@ function vehicleForm(vehicle: RewriteAutoVehicle, imported = false): QuoteVehicl
     pleasure_pct: vehicle.pleasure_pct == null ? null : Number(vehicle.pleasure_pct),
     business_pct: vehicle.business_pct == null ? null : Number(vehicle.business_pct),
     quoted_premium: vehicle.quoted_premium == null ? null : Number(vehicle.quoted_premium),
+    endorsement_packages: normalizePackages(vehicle.endorsement_packages),
     coverages: normalized.map((coverage) => ({
       ...coverage,
       endorsements: coverage.endorsements?.map((item) => ({ ...item })) ?? [],
@@ -483,6 +507,7 @@ async function applyPdfImport(mode: AutoQuoteImportMode = "replace") {
       collision_star: mapped.collision_star ?? null,
       quoted_premium: mapped.quoted_premium,
       coverages: mapped.coverages,
+      endorsement_packages: mapped.endorsement_packages,
     };
     importWarnings.value = [
       ...imported.warnings,
@@ -761,6 +786,7 @@ async function loadOptions() {
             ...coverage,
             limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
             deductible: coverage.deductible == null ? null : Number(coverage.deductible),
+            quoted_premium: coverage.quoted_premium == null ? null : Number(coverage.quoted_premium),
           }));
         }
       }
@@ -847,6 +873,9 @@ function updateVehicle(index: number, edited: AutoVehicle) {
     pleasure_pct: edited.pleasure_pct ?? null,
     business_pct: edited.business_pct ?? null,
     quoted_premium: edited.quoted_premium ?? null,
+    endorsement_packages: normalizePackages(
+      edited.endorsement_packages ?? original.endorsement_packages,
+    ),
     coverages: rewriteCoveragesFromEditor(
       catalogue.value && ownership !== original.ownership
         ? applyOwnershipCoverageRequirements(edited.coverages, catalogue.value, ownership)

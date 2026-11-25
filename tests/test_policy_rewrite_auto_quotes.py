@@ -385,6 +385,142 @@ def test_rewrite_preview_still_flags_unfamiliar_lost_education_limit(monkeypatch
     assert any("unfamiliar lost education amount: 25000" in w for w in result["warnings"])
 
 
+def test_rewrite_preview_parses_endorsement_packages_combos_and_bundled_coverages(monkeypatch):
+    from app.services.policy.rewrite_auto import quote_preview
+    from app.services.policy.rewrite_auto.pak_catalogue import PAK_DEFINITIONS
+    from app.api.policy_rewrite_schemas import RewriteAutoContractInputSchema
+
+    assert set(PAK_DEFINITIONS) == {
+        *(f"PAK{n}" for n in range(1, 15)),
+        "PAKC1",
+        "PAKC2",
+        "EVP",
+    }
+
+    def run_detail(pak_block):
+        pages = [
+            "Vehicle 1 of 1 | Private Passenger - 2022 NISSAN FRONTIER (123)\n"
+            "Private Passenger 1N6ED1EK8NN671840\nCoverages\nBodily Injury (2,000,000)\n",
+            "Aviva\n10030802 | New Business | Effective Date: 10/24/2026\n"
+            "Vehicles TOTALS\nPrivate Passenger - 2022 NISSAN FRONTIER (123) $1,798\n"
+            "Total Premium $1,798.00\nOperator PRIN. TOTALS\nClass/Liability/Collision 01/9/9\n"
+            "Bodily Injury 2 M 155 155\nDirect Compensation 0 354 354\nAccident Benefits 95 95\n"
+            "All Perils 1,000 756 756\nUninsured Automobile 6 6\n#44 Family Protection 2 M 21 21\n"
+            f"{pak_block}\n"
+            "Total Premium $1,798.00 $1,798.00\n1 of 1 | 2022 NISSAN FRONTIER (123)\n",
+        ]
+        monkeypatch.setattr(quote_preview.pdfplumber, "open", lambda _: nullcontext(
+            SimpleNamespace(pages=[SimpleNamespace(extract_words=lambda: []) for _ in pages])
+        ))
+        return quote_preview.build_auto_quote_preview({
+            "vehicles": [{}], "drivers": [], "prospect_info": {},
+            "metadata": {"pages_text": pages},
+        }, "unused.pdf")
+
+    # 1. Aviva-style PAK6 with sub-lines
+    aviva = run_detail("20/27 PAK6 140 140\n#20 Loss of Use 5,000\n#27 Liab to Unowned Veh. 75K")
+    assert aviva["warnings"] == []
+    assert aviva["vehicles"][0]["packages"] == ["20/27 PAK6 140 140"]
+    assert aviva["vehicles"][0]["endorsement_packages"] == [{
+        "code": "PAK6",
+        "label": "20/27",
+        "items": ["20", "27"],
+        "coverage_codes": ["loss_of_use", "opcf27"],
+        "quoted_premium": 140.0,
+    }]
+    aviva_cov = {row["coverage_code"]: row for row in aviva["vehicles"][0]["coverages"]}
+    assert aviva_cov["loss_of_use"]["limit_amount"] == 5000.0
+    assert aviva_cov["loss_of_use"]["quoted_premium"] is None
+    assert aviva_cov["opcf27"]["limit_amount"] == 75000.0
+    assert aviva_cov["opcf27"]["quoted_premium"] is None
+
+    # 2. Multi-combo PAK8 with #35 and #43R (no spurious unrecognized warning)
+    pak8 = run_detail(
+        "Grand Touring PAK8 215 215\n"
+        "#20 Loss of Use 5,000\n#27 Liab to Unowned Veh. 75K\n"
+        "#35 Emergency Service 50\n#43R Limited Waiver of Depreciation 24 months"
+    )
+    assert pak8["warnings"] == []
+    assert pak8["vehicles"][0]["endorsement_packages"] == [{
+        "code": "PAK8",
+        "label": "Grand Touring",
+        "items": ["20", "27", "35", "43R"],
+        "coverage_codes": ["loss_of_use", "opcf27", "opcf_43"],
+        "quoted_premium": 215.0,
+    }]
+    pak8_cov = {row["coverage_code"]: row for row in pak8["vehicles"][0]["coverages"]}
+    assert pak8_cov["opcf_43"]["is_waived"] is False
+    assert pak8_cov["opcf_43"]["notes"] == "24"
+
+    # 3. PAKC1, PAKC2, and EVP without sub-lines still activate bundled catalogued coverages
+    pakc1 = run_detail("Opt Bundle PAKC1 95 95")
+    assert pakc1["vehicles"][0]["endorsement_packages"] == [{
+        "code": "PAKC1",
+        "label": "Opt Bundle",
+        "items": ["ACCW", "20", "26"],
+        "coverage_codes": ["accident_forgiveness", "loss_of_use"],
+        "quoted_premium": 95.0,
+    }]
+    pakc1_cov = {row["coverage_code"]: row for row in pakc1["vehicles"][0]["coverages"]}
+    assert pakc1_cov["accident_forgiveness"]["is_waived"] is False
+    assert pakc1_cov["loss_of_use"]["is_waived"] is False
+
+    evp = run_detail("Enhanced Value EVP 110 110\n#2 Drive Other Auto\n#27 Liab to Unowned Veh. 50K\n#35 Emergency Service")
+    assert evp["warnings"] == []
+    assert evp["vehicles"][0]["endorsement_packages"] == [{
+        "code": "EVP",
+        "label": "Enhanced Value",
+        "items": ["2", "27", "35"],
+        "coverage_codes": ["opcf27"],
+        "quoted_premium": 110.0,
+    }]
+
+    # 4. Schema validation normalizes code/items and rejects unknown or duplicate PAKs
+    loaded = RewriteAutoContractInputSchema().load({
+        "vehicles": [{
+            "vehicle_key": "veh-1",
+            "year": 2022,
+            "make": "Nissan",
+            "model": "Frontier",
+            "endorsement_packages": [{
+                "code": "pak14",
+                "label": " 2/20/27/43r ",
+                "items": ["2", "20", "27", "43r"],
+                "coverage_codes": ["loss_of_use", "opcf27", "opcf_43"],
+                "quoted_premium": 190,
+            }],
+        }],
+        "drivers": [],
+    })
+    assert loaded["vehicles"][0]["endorsement_packages"] == [{
+        "code": "PAK14",
+        "label": "2/20/27/43r",
+        "items": ["2", "20", "27", "43R"],
+        "coverage_codes": ["loss_of_use", "opcf27", "opcf_43"],
+        "quoted_premium": Decimal("190.00"),
+    }]
+    with pytest.raises(ValidationError):
+        RewriteAutoContractInputSchema().load({
+            "vehicles": [{
+                "vehicle_key": "veh-1",
+                "year": 2022,
+                "make": "Nissan",
+                "model": "Frontier",
+                "endorsement_packages": [{"code": "PAK99"}],
+            }],
+        })
+    with pytest.raises(ValidationError):
+        RewriteAutoContractInputSchema().load({
+            "vehicles": [{
+                "vehicle_key": "veh-1",
+                "year": 2022,
+                "make": "Nissan",
+                "model": "Frontier",
+                "endorsement_packages": [{"code": "PAK6"}, {"code": "PAK6"}],
+            }],
+        })
+
+
 def test_rewrite_reference_services_are_independent():
     import ast
     import app.api.policy_rewrite_schemas as schemas

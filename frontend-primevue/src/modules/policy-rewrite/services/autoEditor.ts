@@ -1,3 +1,6 @@
+import type { AutoEndorsementPackage } from "./autoEndorsementPackages";
+export type { AutoEndorsementPackage };
+
 export interface OpcfEndorsement {
   code: string;
   label: string;
@@ -56,6 +59,7 @@ export interface AutoVehicle {
   collision_star?: string | null;
   quoted_premium?: number | null;
   coverages: AutoVehicleCoverage[];
+  endorsement_packages?: AutoEndorsementPackage[];
 }
 
 export type AutoDriverRole = "principal" | "secondary" | "occasional" | "excluded";
@@ -473,6 +477,7 @@ export function newVehicle(): AutoVehicle {
     lienholder_postal: null,
     added_date: null,
     coverages: defaultCoverages(),
+    endorsement_packages: [],
   };
 }
 
@@ -568,6 +573,7 @@ export interface AppliedQuoteVehicle {
   purchase_condition?: string | null;
   km_at_purchase?: number | null;
   packages?: string[];
+  endorsement_packages?: AutoEndorsementPackage[];
   source?: "carrier_detail" | "entered";
   source_vehicle_number?: number;
 }

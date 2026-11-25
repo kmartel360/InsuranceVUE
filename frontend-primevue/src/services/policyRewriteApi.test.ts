@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import {
+  mapRewriteAutoPdf,
   policyRewriteApi,
   rewriteCoveragesForEditor,
   rewriteCoveragesFromEditor,
@@ -240,4 +241,72 @@ it("applies mandatory ownership endorsements on load without mutating the source
   const output = rewriteCoveragesFromEditor(rewriteCoveragesForEditor(source, "financed"));
   expect(output.find((row) => row.coverage_code === "opcf_23a")!.state).toBe("included");
   expect(source).toEqual([{ coverage_code: "tpl", state: "unknown" }]);
+});
+
+it("maps imported endorsement packages from parsed Auto PDFs", () => {
+  const imported = mapRewriteAutoPdf(
+    {
+      schema_version: 2,
+      insured_name: "Fernando Cipriano",
+      effective_date: "2026-10-24",
+      carrier: "Aviva",
+      premium: 1798,
+      vehicles: [
+        {
+          year: 2022,
+          make: "Nissan",
+          model: "Frontier",
+          trim: null,
+          vin: "1N6ED1EK8NN671840",
+          use_code: "pleasure",
+          annual_km: 12000,
+          class_rating: "01",
+          liability_star: "9",
+          collision_star: "9",
+          vehicle_premium: 1798,
+          coverages: [
+            {
+              coverage_code: "loss_of_use",
+              limit_amount: 5000,
+              deductible: null,
+              quoted_premium: null,
+              is_waived: false,
+              endorsements: [],
+              notes: null,
+            },
+            {
+              coverage_code: "opcf27",
+              limit_amount: 75000,
+              deductible: null,
+              quoted_premium: null,
+              is_waived: false,
+              endorsements: [],
+              notes: null,
+            },
+          ],
+          driver_roles: [],
+          endorsement_packages: [
+            {
+              code: "PAK6",
+              label: "20/27",
+              items: ["20", "27"],
+              coverage_codes: ["loss_of_use", "opcf27"],
+              quoted_premium: 140,
+            },
+          ],
+        },
+      ],
+      drivers: [],
+    },
+    [],
+  );
+  expect(imported.vehicles[0]!.endorsement_packages).toEqual([
+    {
+      code: "PAK6",
+      label: "20/27",
+      items: ["20", "27"],
+      coverage_codes: ["loss_of_use", "opcf27"],
+      quoted_premium: 140,
+    },
+  ]);
 });

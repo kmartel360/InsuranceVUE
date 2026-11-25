@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { REWRITE_AUTO_COVERAGES, type RewriteAutoVehicle } from "@/services/policyRewriteApi";
+import {
+  formatPakItems,
+  formatPakTitle,
+  packageForCoverage,
+} from "@/modules/policy-rewrite/services/autoEndorsementPackages";
 import { formatCurrency } from "@/utils/formatters";
 import RewriteSnapshotFields from "./RewriteSnapshotFields.vue";
 
@@ -117,6 +122,7 @@ const endorsements = computed(() =>
 const benefits = computed(() =>
   props.vehicle.coverages.find((row) => row.coverage_code === "accident_benefits"),
 );
+const endorsementPackages = computed(() => props.vehicle.endorsement_packages ?? []);
 function kilometres(value: number | null | undefined) {
   return value == null ? "—" : `${value.toLocaleString()} km`;
 }
@@ -258,6 +264,12 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
                     <template v-if="coverage.quoted_premium != null">
                       · {{ formatCurrency(coverage.quoted_premium) }}</template
                     >
+                    <template
+                      v-else-if="packageForCoverage(endorsementPackages, coverage.coverage_code)"
+                    >
+                      · Bundled in
+                      {{ packageForCoverage(endorsementPackages, coverage.coverage_code)!.code }}
+                    </template>
                   </span>
                   <span v-else-if="coverage.state === 'excluded'" class="text-surface-500 italic"
                     >Not included</span
@@ -280,6 +292,33 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
               </div>
             </div>
           </template>
+        </section>
+        <section v-if="endorsementPackages.length" aria-label="Endorsement Packages">
+          <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">
+            Endorsement Packages
+          </p>
+          <div
+            class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden"
+          >
+            <div
+              v-for="pack in endorsementPackages"
+              :key="pack.code"
+              class="flex items-start justify-between gap-4 px-4 py-2 bg-surface-0"
+            >
+              <div class="min-w-0">
+                <div class="text-surface-900 font-medium">{{ formatPakTitle(pack) }}</div>
+                <div v-if="pack.items?.length" class="text-xs text-surface-500">
+                  {{ formatPakItems(pack.items) }}
+                </div>
+              </div>
+              <span class="font-semibold text-emerald-600 text-right shrink-0">
+                Included
+                <template v-if="pack.quoted_premium != null">
+                  · {{ formatCurrency(pack.quoted_premium) }}</template
+                >
+              </span>
+            </div>
+          </div>
         </section>
         <section v-if="benefits" aria-label="Accident Benefits">
           <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">

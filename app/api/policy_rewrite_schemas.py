@@ -8,6 +8,15 @@ from marshmallow import (
     ValidationError as MarshmallowValidationError,
 )
 from .policy_rewrite_auto_remarks_schemas import RewriteAutoApplicationRemarksSchema
+from app.services.policy.rewrite_auto.pak_catalogue import PAK_CODES
+
+_AUTO_COVERAGE_CODES = (
+    "tpl", "accident_benefits", "dcpd", "uninsured", "collision",
+    "comprehensive", "all_perils", "specified_perils", "loss_of_use",
+    "opcf27",
+    "opcf_44", "opcf_5a", "opcf_23a", "opcf_43", "opcf_28a",
+    "conviction_protection", "accident_forgiveness", "opcf48",
+)
 
 _STATEMENT_MONTH_PATTERN = r"^[0-9]{4}-(0[1-9]|1[0-2])$"
 
@@ -98,13 +107,7 @@ class RewriteAutoDriverHistoryQuerySchema(Schema):
 class RewriteAutoCoverageInputSchema(Schema):
     coverage_code = fields.String(
         required=True,
-        validate=validate.OneOf([
-            "tpl", "accident_benefits", "dcpd", "uninsured", "collision",
-            "comprehensive", "all_perils", "specified_perils", "loss_of_use",
-            "opcf27",
-            "opcf_44", "opcf_5a", "opcf_23a", "opcf_43", "opcf_28a",
-            "conviction_protection", "accident_forgiveness", "opcf48",
-        ]),
+        validate=validate.OneOf(_AUTO_COVERAGE_CODES),
     )
     state = fields.String(
         required=True,
@@ -136,6 +139,42 @@ class RewriteAutoCoverageInputSchema(Schema):
         load_default=list,
     )
     notes = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2000))
+
+
+class RewriteAutoEndorsementPackageInputSchema(Schema):
+    code = fields.String(
+        required=True,
+        validate=validate.OneOf(PAK_CODES),
+    )
+    label = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=120))
+    items = fields.List(
+        fields.String(validate=validate.Length(min=1, max=16)),
+        load_default=list,
+    )
+    coverage_codes = fields.List(
+        fields.String(validate=validate.OneOf(_AUTO_COVERAGE_CODES)),
+        load_default=list,
+    )
+    quoted_premium = fields.Decimal(
+        allow_none=True, load_default=None, places=2, as_string=False,
+        validate=[_validate_finite_decimal, validate.Range(min=0)],
+    )
+
+    @pre_load
+    def normalize_package(self, data, **kwargs):
+        if not isinstance(data, dict):
+            return data
+        updated = dict(data)
+        if isinstance(updated.get("code"), str):
+            updated["code"] = updated["code"].strip().upper()
+        if isinstance(updated.get("label"), str):
+            updated["label"] = updated["label"].strip() or None
+        if isinstance(updated.get("items"), list):
+            updated["items"] = [
+                item.strip().upper() if isinstance(item, str) else item
+                for item in updated["items"]
+            ]
+        return updated
 
 
 class RewriteAutoVehicleInputSchema(Schema):
@@ -198,6 +237,9 @@ class RewriteAutoVehicleInputSchema(Schema):
         validate=[_validate_finite_decimal, validate.Range(min=0)],
     )
     coverages = fields.List(fields.Nested(RewriteAutoCoverageInputSchema), load_default=list)
+    endorsement_packages = fields.List(
+        fields.Nested(RewriteAutoEndorsementPackageInputSchema), load_default=list,
+    )
 
     @pre_load
     def null_business_km_is_zero(self, data, **kwargs):
@@ -329,6 +371,12 @@ class RewriteAutoContractInputSchema(Schema):
             if len(codes) != len(set(codes)):
                 raise MarshmallowValidationError({
                     "vehicles": ["Coverage codes must be unique for each vehicle."]
+                })
+            packages = vehicle.get("endorsement_packages") or []
+            package_codes = [pack["code"] for pack in packages]
+            if len(package_codes) != len(set(package_codes)):
+                raise MarshmallowValidationError({
+                    "vehicles": ["Endorsement package codes must be unique for each vehicle."]
                 })
         drivers = data.get("drivers") or []
         driver_ids = [driver["member_id"] for driver in drivers]

@@ -163,6 +163,17 @@ def _document_field_definitions(contract):
 
 def _prepare_change(account, named_insureds, baseline_contract, source_contract, submitted, line=None):
     contract = _load(submitted)
+    baseline_vehicles = {
+        row["vehicle_key"]: row for row in (baseline_contract.get("vehicles") or [])
+    }
+    for vehicle in contract["vehicles"]:
+        baseline_vehicle = baseline_vehicles.get(vehicle["vehicle_key"])
+        if (
+            baseline_vehicle
+            and "endorsement_packages" not in baseline_vehicle
+            and vehicle.get("endorsement_packages") in (None, [])
+        ):
+            vehicle.pop("endorsement_packages", None)
     baseline_drivers = {
         row["member_id"]: row for row in (baseline_contract.get("drivers") or [])
     }
@@ -216,6 +227,7 @@ AUTO = register(LineAdapter(
     list_identities={
         "vehicles": "vehicle_key",
         "vehicles.coverages": "coverage_code",
+        "vehicles.endorsement_packages": "code",
         "drivers": "member_id",
         "application_remarks.vehicle_records": "vehicle_key",
     },
@@ -223,6 +235,7 @@ AUTO = register(LineAdapter(
         "vehicles.quoted_premium": None,
         "vehicles.coverages.quoted_premium": None,
         "vehicles.coverages.quoted_premium_breakdown": None,
+        "vehicles.endorsement_packages.quoted_premium": None,
     },
     prepare_renewal=_prepare_renewal,
     parse_quote=_parse_quote,

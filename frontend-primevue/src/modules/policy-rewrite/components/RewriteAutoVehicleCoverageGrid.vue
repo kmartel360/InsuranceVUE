@@ -322,9 +322,19 @@
           />
           <label
             :for="`end-${vehicleIdx}-${row.coverage_code}`"
-            class="text-sm text-surface-700 cursor-pointer flex-1"
+            class="text-sm text-surface-700 cursor-pointer flex-1 flex flex-wrap items-center gap-2"
           >
-            {{ row.meta.label }}
+            <span>{{ row.meta.label }}</span>
+            <span
+              v-if="
+                !row.is_waived &&
+                packageForCoverage(vehicle.endorsement_packages, row.coverage_code)
+              "
+              class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-surface-100 text-surface-600 border border-surface-200"
+            >
+              Bundled in
+              {{ packageForCoverage(vehicle.endorsement_packages, row.coverage_code)!.code }}
+            </span>
           </label>
           <!-- OPCF 43 months -->
           <Select
@@ -349,6 +359,71 @@
             class="w-36"
             @update:model-value="updateRow(row.coverage_code, 'limit_amount', $event)"
           />
+        </div>
+      </div>
+
+      <!-- Endorsement Packages (PAK) -->
+      <div
+        class="coverage-packages-table border border-surface-200 rounded-lg overflow-hidden mt-4 min-w-[620px]"
+        aria-label="Endorsement packages"
+      >
+        <div
+          class="bg-surface-50 border-b border-surface-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Endorsement Packages (PAK)</span
+          >
+          <Select
+            v-if="availablePakOptions.length"
+            :model-value="null"
+            :options="availablePakOptions"
+            option-label="label"
+            option-value="code"
+            placeholder="+ Add PAK"
+            aria-label="Add endorsement package"
+            class="w-56"
+            @update:model-value="onAddPackage"
+          />
+        </div>
+        <div
+          v-if="!endorsementPackages.length"
+          class="px-3 py-2 text-xs text-surface-500 bg-surface-0"
+        >
+          No endorsement packages recorded.
+        </div>
+        <div
+          v-for="pack in endorsementPackages"
+          :key="pack.code"
+          class="flex flex-wrap items-center justify-between gap-3 px-3 py-2 border-b border-surface-100 last:border-b-0 bg-surface-0"
+        >
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-medium text-surface-800">{{ formatPakTitle(pack) }}</div>
+            <div v-if="pack.items.length" class="text-xs text-surface-500">
+              Includes: {{ formatPakItems(pack.items) }}
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <InputNumber
+              :model-value="pack.quoted_premium ?? null"
+              mode="currency"
+              currency="CAD"
+              locale="en-CA"
+              :min="0"
+              :aria-label="`${pack.code} quoted premium`"
+              input-class="text-right w-28 text-xs font-semibold text-primary h-7 px-1.5"
+              placeholder="Cost"
+              @update:model-value="updatePackagePremium(pack.code, $event ?? null)"
+            />
+            <Button
+              icon="pi pi-times"
+              severity="secondary"
+              text
+              rounded
+              size="small"
+              :aria-label="`Remove ${pack.code}`"
+              @click="removePackage(pack.code)"
+            />
+          </div>
         </div>
       </div>
       <section
@@ -419,6 +494,13 @@ import {
   type CoverageToggleMemory,
 } from "@/modules/policy-rewrite/services/autoCoverageCompatibility";
 import { driverAssignments } from "@/modules/policy-rewrite/services/autoDriverAssignments";
+import {
+  PAK_OPTIONS,
+  formatPakItems,
+  formatPakTitle,
+  packageForCoverage,
+  type AutoEndorsementPackage,
+} from "@/modules/policy-rewrite/services/autoEndorsementPackages";
 import type { AutoDriver } from "@/modules/policy-rewrite/services/autoEditor";
 
 const props = defineProps<{
@@ -548,6 +630,75 @@ const rows = computed<RowData[]>(() =>
 
 const mainRows = computed(() => rows.value.filter((r) => !r.meta.endorsement));
 const endorsementRows = computed(() => rows.value.filter((r) => r.meta.endorsement));
+const endorsementPackages = computed<AutoEndorsementPackage[]>(
+  () => props.vehicle.endorsement_packages ?? [],
+);
+const availablePakOptions = computed(() => {
+  const existing = new Set(endorsementPackages.value.map((pack) => pack.code));
+  return PAK_OPTIONS.filter((option) => !existing.has(option.code));
+});
+
+function onAddPackage(code: string | null) {
+  if (!code) return;
+  const option = PAK_OPTIONS.find((item) => item.code === code);
+  if (!option || endorsementPackages.value.some((pack) => pack.code === code)) return;
+  const nextPackages: AutoEndorsementPackage[] = [
+    ...endorsementPackages.value,
+    {
+      code: option.code,
+      label: null,
+      items: [...option.defaultItems],
+      coverage_codes: [...option.coverageCodes],
+      quoted_premium: null,
+    },
+  ];
+  emit("update:vehicle", { ...props.vehicle, endorsement_packages: nextPackages });
+  if (option.coverageCodes.length) {
+    if (props.catalogue) {
+      let updated = props.modelValue;
+      for (const covCode of option.coverageCodes) {
+        const current = updated.find((row) => row.coverage_code === covCode);
+        if ((!current || current.is_waived) && !coverageDisabledReason(updated, covCode, props.catalogue, props.vehicle.ownership)) {
+          updated = toggleCatalogueCoverage(
+            updated,
+            covCode,
+            true,
+            props.catalogue,
+            props.vehicle.ownership,
+            toggleMemory,
+          );
+        }
+      }
+      if (updated !== props.modelValue) emit("update:modelValue", updated);
+    } else {
+      const toEnable = new Set(
+        option.coverageCodes.filter((covCode) => !disabledReason(covCode)),
+      );
+      if (toEnable.size) {
+        const updated = rows.value.map(({ meta: _meta, ...row }) =>
+          toEnable.has(row.coverage_code) ? { ...row, is_waived: false } : row,
+        );
+        emit("update:modelValue", updated);
+      }
+    }
+  }
+}
+
+function updatePackagePremium(code: string, premium: number | null) {
+  emit("update:vehicle", {
+    ...props.vehicle,
+    endorsement_packages: endorsementPackages.value.map((pack) =>
+      pack.code === code ? { ...pack, quoted_premium: premium } : pack,
+    ),
+  });
+}
+
+function removePackage(code: string) {
+  emit("update:vehicle", {
+    ...props.vehicle,
+    endorsement_packages: endorsementPackages.value.filter((pack) => pack.code !== code),
+  });
+}
 
 const allPerilsActive = computed(() => {
   const ap = rows.value.find((r) => r.coverage_code === "all_perils");
@@ -762,7 +913,8 @@ async function onImportFile(event: Event) {
 
 <style scoped>
 .coverage-grid-embedded .coverage-main-table,
-.coverage-grid-embedded .coverage-endorsements-table {
+.coverage-grid-embedded .coverage-endorsements-table,
+.coverage-grid-embedded .coverage-packages-table {
   min-width: 0;
   background: var(--p-content-background);
 }

@@ -45,6 +45,8 @@ const labels: Record<string, string> = {
   other_pd: "Other property damage",
   pleasure_pct: "Pleasure use (%)",
   business_pct: "Business use (%)",
+  endorsement_packages: "Endorsement packages",
+  coverage_codes: "Included coverages",
 };
 // Snapshot codes are translated without applying current editor defaults.
 const benefitValues: Record<string, Record<string, string>> = {

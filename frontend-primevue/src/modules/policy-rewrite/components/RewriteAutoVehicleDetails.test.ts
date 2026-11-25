@@ -182,4 +182,31 @@ describe("Legacy-style saved vehicle presentation", () => {
     expect(wrapper.text()).toContain("No coverages recorded");
     expect(wrapper.text()).not.toContain("Third-party liability");
   });
+
+  it("displays saved endorsement packages and marks bundled endorsements", () => {
+    const saved: RewriteAutoVehicle = {
+      ...vehicle(),
+      coverages: [
+        ...vehicle().coverages,
+        { coverage_code: "loss_of_use", state: "included", limit_amount: "5000.00" },
+        { coverage_code: "opcf27", state: "included", limit_amount: "75000.00" },
+      ],
+      endorsement_packages: [
+        {
+          code: "PAK6",
+          label: "20/27",
+          items: ["20", "27"],
+          coverage_codes: ["loss_of_use", "opcf27"],
+          quoted_premium: "140.00",
+        },
+      ],
+    };
+    const wrapper = mount(RewriteAutoVehicleDetails, { props: { vehicle: saved } });
+    const packages = wrapper.find('[aria-label="Endorsement Packages"]');
+    expect(packages.exists()).toBe(true);
+    expect(packages.text()).toContain("PAK6 — 20/27");
+    expect(packages.text()).toContain("OPCF 20 (Loss of Use), OPCF 27 (Non-Owned Auto)");
+    expect(packages.text()).toContain("$140.00");
+    expect(wrapper.text()).toContain("Bundled in PAK6");
+  });
 });

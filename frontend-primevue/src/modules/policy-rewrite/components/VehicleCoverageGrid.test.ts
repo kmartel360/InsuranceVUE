@@ -228,4 +228,50 @@ describe("catalogue-aware coverage grid", () => {
       non_earner: "none",
     });
   });
+
+  it("adds, displays, and removes endorsement packages (PAK) and activates bundled coverages", async () => {
+    const rows = newCatalogueCoverages(catalogue);
+    wrapper = mount(VehicleCoverageGrid, {
+      props: {
+        modelValue: rows,
+        vehicle: {
+          ...newVehicle(),
+          endorsement_packages: [],
+        },
+        vehicleIdx: 0,
+        catalogue,
+      },
+      global: { plugins: [PrimeVue], directives: { tooltip: Tooltip } },
+    });
+    const addSelect = wrapper
+      .findAllComponents(Select)
+      .find((select) => select.props("placeholder") === "+ Add PAK")!;
+    addSelect.vm.$emit("update:modelValue", "PAK6");
+    await flushPromises();
+    const updatedVehicle = wrapper.emitted("update:vehicle")!.at(-1)![0] as ReturnType<
+      typeof newVehicle
+    >;
+    expect(updatedVehicle.endorsement_packages).toEqual([
+      {
+        code: "PAK6",
+        label: null,
+        items: ["20", "27"],
+        coverage_codes: ["loss_of_use", "opcf27"],
+        quoted_premium: null,
+      },
+    ]);
+    const updatedCoverages = emitted();
+    expect(updatedCoverages.find((row) => row.coverage_code === "opcf27")!.is_waived).toBe(false);
+
+    await wrapper.setProps({ vehicle: updatedVehicle, modelValue: updatedCoverages });
+    expect(wrapper.text()).toContain("PAK6");
+    expect(wrapper.text()).toContain("Bundled in PAK6");
+
+    await wrapper.find('button[aria-label="Remove PAK6"]').trigger("click");
+    await flushPromises();
+    const afterRemove = wrapper.emitted("update:vehicle")!.at(-1)![0] as ReturnType<
+      typeof newVehicle
+    >;
+    expect(afterRemove.endorsement_packages).toEqual([]);
+  });
 });
