@@ -116,11 +116,25 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None):
     ]:
         if re.search(pattern, text, re.M | re.I):
             put(code)
-    for code, label in [
-        ("accident_forgiveness", "Accident Waiver"),
-        ("conviction_protection", "Minor Conviction Protection"),
+    for code, decline_pattern in [
+        (
+            "accident_forgiveness",
+            r"(?:Accident Waiver|Claims Forgiveness|Forgive\s*&\s*Forget)[^\n]*\b(?:not (?:supported|offered|available)|ineligible)\b"
+            r"|ineligible for (?:Claims Forgiveness|Accident (?:Waiver|Forgiveness))\b"
+            r"|^Accident Waiver[ \t]+N/A\b",
+        ),
+        (
+            "conviction_protection",
+            r"(?:Minor Conviction Protection|Conviction Free)[^\n]*\b(?:not (?:supported|offered|available)|ineligible)\b"
+            r"|^Minor Conviction Protection[ \t]+N/A\b",
+        ),
+        (
+            "loss_of_use",
+            r"(?:OPCF\s*20\b|#?20\s+Loss of Use)[^\n]*\bnot (?:supported|offered|available)\b"
+            r"|^#?20\s+Loss of Use[ \t]+N/A\b",
+        ),
     ]:
-        if re.search(rf"{label} not supported|^{label}[ \t]+N/A\b", text, re.M | re.I):
+        if re.search(decline_pattern, text, re.M | re.I):
             put(code, included=False)
     if re.search(r"(?:OPCF\s*49|DCPD.*(?:Declined|Opt.out))", text, re.I):
         put("dcpd", included=False, notes=json.dumps({"catalogue_dcpd_selection": "declined"}))
@@ -133,8 +147,9 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None):
         ("income_replacement", r"^(?:-\s*)?Income Replacement", {400: "400", 600: "600", 800: "800", 1000: "1000"}),
         ("non_earner", r"^(?:-\s*)?Non-Earner", {185: "185"}),
         ("funeral", r"^(?:-\s*)?Funeral", {6000: "6000", 8000: "8000"}),
-        ("lost_education", r"^(?:-\s*)?Lost Education(?:al)? Expenses", {15000: "15k"}),
-        ("dependant_care", r"^(?:-\s*)?Dependant Care", {150: "150"}),
+        # Ontario Dependant Care is $75 first / $25 each additional up to $150/week;
+        # carriers like Pembridge print "(75)*" and Applied summaries print "(75)".
+        ("dependant_care", r"^(?:-\s*)?Dependant Care", {75: "150", 150: "150"}),
     ]:
         value = _first_amount(text, pattern)
         if value in allowed:
@@ -144,6 +159,23 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None):
             # unfamiliar recorded values instead of coercing them to a preset.
             ab[field] = str(int(value)) if value.is_integer() else str(value)
             warnings.append(f"Review unfamiliar {field.replace('_', ' ')} amount: {value:g}.")
+    lost_ed = re.search(r"^(?:-\s*)?Lost Education(?:al)? Expenses(.*)$", text, re.M | re.I)
+    if lost_ed:
+        tail_amounts = [_amount(m.group(1)) for m in re.finditer(rf"\(?\$?({_NUMBER})", lost_ed.group(1))]
+        # Standard Ontario Lost Education is $15,000. Carriers such as Pembridge omit the
+        # limit column and print only PRIN. and TOTALS premiums (e.g. "1 1"), while
+        # entered summaries may print "(0)".
+        if (
+            not tail_amounts
+            or tail_amounts[0] == 15000
+            or (len(tail_amounts) == 1 and tail_amounts[0] == 0)
+            or (rated and len(tail_amounts) == 2 and tail_amounts[0] == tail_amounts[1] and tail_amounts[0] < 1000)
+        ):
+            ab["lost_education"] = "15k"
+        else:
+            value = tail_amounts[0]
+            ab["lost_education"] = str(int(value)) if value.is_integer() else str(value)
+            warnings.append(f"Review unfamiliar lost education amount: {value:g}.")
     death = re.search(rf"^(?:-\s*)?Death[ \t]+\(?\$?({_NUMBER})(?:[ \t]*/[ \t]*\$?({_NUMBER}))?", text, re.M | re.I)
     if death:
         spouse = _amount(death.group(1))
@@ -219,6 +251,8 @@ def build_auto_quote_preview(extracted, pdf_path):
     if not selected:
         warnings.append("No detailed carrier quote found. Entered coverages are shown; rated selections and premiums need review.")
     selected_pages = pages[selected[0]:detailed[1][0] if len(detailed) > 1 else len(pages)] if selected else []
+    breakdown_start = re.compile(r"Class/Liability/Collision|^Coverages\s+Limit/Ded\.", re.M)
+    rates_header = re.compile(r"^Effective Date\s+Book\s+Territory\b", re.M)
     blocks = {}
     pending = ""
     for text in selected_pages:
@@ -229,9 +263,16 @@ def build_auto_quote_preview(extracted, pdf_path):
             key = int(footer.group(1))
             blocks[key] = pending + "\n" + text
             pending = ""
-        elif blocks and not re.search(r"Class/Liability/Collision", text):
-            key = next(reversed(blocks))
-            blocks[key] += "\n" + text
+        elif blocks:
+            last_key = next(reversed(blocks))
+            starts_new_vehicle = (
+                bool(breakdown_start.search(blocks[last_key]) and breakdown_start.search(text))
+                or bool(rates_header.search(blocks[last_key]) and rates_header.search(text))
+            )
+            if not starts_new_vehicle:
+                blocks[last_key] += "\n" + text
+            else:
+                pending += "\n" + text
         else:
             pending += "\n" + text
     if pending:
@@ -332,7 +373,7 @@ def build_auto_quote_preview(extracted, pdf_path):
             unsupported = [line.strip() for line in (rated or entered).splitlines()
                            if re.match(r"^(?:#|OPCF\s*)\d+", line, re.I)
                            and not re.match(_LEASE_ENDORSEMENT, line, re.I)
-                           and not re.match(r"^(?:#|OPCF\s*)?(?:5A|20|23A|27|28A|43|44R?|48|49)\b", line, re.I)]
+                           and not re.match(r"^(?:#|OPCF\s*)?(?:5A|20|23A|27|28A|43|44R?|47R|48|49)\b", line, re.I)]
             if unsupported:
                 warnings.append(f"Vehicle {number}: unrecognized endorsements require manual review: {'; '.join(unsupported)}.")
         drivers = []
@@ -342,19 +383,42 @@ def build_auto_quote_preview(extracted, pdf_path):
                            "licence_province": None, "role": None, "suspensions": []})
             name = f'{source["first_name"]} {source["last_name"]}'.casefold()
             for index, text in enumerate(pages):
-                header = re.search(r"Driver\s+\d+\s+of\s+\d+\s*\|\s*(.+)", text)
-                if not header or header.group(1).strip().casefold() != name:
+                sections = [
+                    section for section in re.split(r"(?=Driver\s+\d+\s+of\s+\d+\s*\|)", text, flags=re.I)
+                    if re.match(r"Driver\s+\d+\s+of\s+\d+\s*\|", section, re.I)
+                ]
+                matched = [
+                    (sec_idx, section) for sec_idx, section in enumerate(sections)
+                    if (header := re.match(r"Driver\s+\d+\s+of\s+\d+\s*\|\s*(.+)", section, re.I))
+                    and header.group(1).strip().casefold() == name
+                ]
+                if not matched:
                     continue
-                for line in text.splitlines():
+                sec_idx, section = matched[0]
+                for line in section.splitlines():
                     match = re.search(r"\b(G1|G2|G|M1|M2|M)\s+\d{2}/\d{2}/\d{4}", line)
                     if match:
                         driver["licence_class"] = match.group(1)
-                words = pdf.pages[index].extract_words()
+                all_words = pdf.pages[index].extract_words()
+                header_tops = sorted(
+                    word["top"] for word_i, word in enumerate(all_words)
+                    if word["text"] == "Driver"
+                    and word_i + 2 < len(all_words)
+                    and all_words[word_i + 1]["text"].isdigit()
+                    and all_words[word_i + 2]["text"].lower() == "of"
+                    and abs(all_words[word_i + 1]["top"] - word["top"]) < 2
+                )
+                if len(header_tops) == len(sections):
+                    y_min = header_tops[sec_idx] - 2
+                    y_max = header_tops[sec_idx + 1] - 2 if sec_idx + 1 < len(header_tops) else float("inf")
+                    words = [word for word in all_words if y_min <= word["top"] < y_max]
+                else:
+                    words = all_words
                 number = next((word for word in words if word["text"] == "Number"), None)
                 licence = " ".join(word["text"] for word in words if number and 2 < number["top"] - word["top"] < 18)
                 province = re.search(r"\b(ON|QC|BC|AB|MB|SK|NB|NS|PE|NL|NT|NU|YT)\b", licence)
                 driver["licence_province"] = province.group(1) if province else None
-                suspension = re.search(r"\bSuspensions\n(.*?)(?:\nDisclaimer|$)", text, re.S)
+                suspension = re.search(r"\bSuspensions\n(.*?)(?:\nDisclaimer|$)", section, re.S)
                 if suspension:
                     for match in re.finditer(r"^(.+?)\s+(\d{2}/\d{2}/\d{4})\s+(\d+)\s+(\d{2}/\d{2}/\d{4})$", suspension.group(1), re.M):
                         driver["suspensions"].append({"description": match.group(1), "date": _parse_date(match.group(2)), "duration_months": int(match.group(3)), "reinstate_date": _parse_date(match.group(4))})
@@ -377,7 +441,7 @@ def build_auto_quote_preview(extracted, pdf_path):
                         entry["severity"] = entry["severity"].title()
                     speed = re.search(
                         rf"^{re.escape(entry.get('conviction_type') or '')}\s+\d{{2}}/\d{{2}}/\d{{4}}\s+(\d+)\s+(?:Minor|Major|Criminal)\s*$",
-                        text, re.M | re.I,
+                        section, re.M | re.I,
                     )
                     if speed:
                         entry["speed_kmh"] = int(speed.group(1))

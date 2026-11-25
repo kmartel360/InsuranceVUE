@@ -197,6 +197,161 @@ def test_rewrite_owned_preview_preserves_rated_carrier_and_optional_coverage_rul
     assert benefits["med_rehab_upgrade"] == "none"
 
 
+def test_rewrite_preview_attaches_next_page_vehicle1_breakdown_and_pembridge_variants(monkeypatch):
+    from app.services.policy.rewrite_auto import quote_preview
+
+    pages = [
+        "Vehicle 1 of 2 | Private Passenger - 2001 VOLVO S60 2.4 4DR (067900)\n"
+        "Private Passenger YV1RS61R212013074\nDrivers\nAlex Test (Prn)\nCoverages\n"
+        "Bodily Injury (1,000,000)\n- Dependant Care (75)\n- Lost Education Expenses (0)\n",
+        "Vehicle 2 of 2 | Private Passenger - 1998 FORD MUSTANG GT 2DR (327200)\n"
+        "Private Passenger 1FAFP42XXWF218367\nDrivers\nSam Test (Prn)\nCoverages\n"
+        "Bodily Injury (1,000,000)\n",
+        "Driver 1 of 2 | Alex Test\n07/05/1961 Single Female Spouse\n"
+        "Birth Date Marital Status Gender Relationship to Applicant\n"
+        "No No G 08/08/1985\nLicence Class Date G\nA00010000000001 ON\n"
+        "Licence Number Licence Province Occupation\n"
+        "Driver 2 of 2 | Sam Test\n05/14/1991 Married Male Child\n"
+        "Birth Date Marital Status Gender Relationship to Applicant\n"
+        "No No G2 08/08/2014\nLicence Class Date G\nB00020000000002 QC\n"
+        "Licence Number Licence Province Occupation\n",
+        # Carrier page 1: policy totals + Vehicle 1 header/MSG only (breakdown pushed to next page)
+        "Pembridge\n287039 | New Business | Effective Date: 11/19/2026\n"
+        "Vehicles TOTALS\n"
+        "Private Passenger - 2001 VOLVO S60 2.4 4DR (067900) $1,351\n"
+        "Private Passenger - 1998 FORD MUSTANG GT 2DR (327200) $1,462\n"
+        "Annual Premium $2,813.00\nTotal Premium $2,813.00\n"
+        "RB RB MISSISSAUGA / Territory 56 RB 14 34 15 9\n"
+        "Effective Date Book Territory VRG eff. date DCPD AB Coll Comp\n"
+        "Coverage Minor Conviction Protection is not offered by Pembridge\n"
+        "Vehicle 1, Claims Forgiveness applied.\n"
+        "OPCF 20 - Coverage for Transportation Replacement is not offered on vehicle 1\n"
+        "1 of 2 | 2001 VOLVO S60 2.4 4DR (067900)\n",
+        # Carrier page 2: Vehicle 1 full breakdown table (no vehicle footer)
+        "Operator PRIN. TOTALS\n"
+        "Class/Liability/Collision 02/P/P\n"
+        "Bodily Injury 1 M 268 268\n"
+        "Direct Compensation 0 297 297\n"
+        "Accident Benefits 651 651\n"
+        "Uninsured Automobile 8 8\n"
+        "#20 Loss of Use 1,500 0\n"
+        "#44 Family Protection 1 M 7 7\n"
+        "Accident Waiver 0 0\n"
+        "Minor Conviction Protection 0\n"
+        "OPCF 47R - Optional Accident Benefits Endorsement 0 0\n"
+        "Optional Accident Benefits (Total $120)\n"
+        "Death 50K / 20K 4 4\n"
+        "Funeral 6,000 1 1\n"
+        "Dependant Care (75)* 1 1\n"
+        "Lost Education Expenses 1 1\n"
+        "Income Replacement 800 85 85\n"
+        "Total Premium $1,351.00 $1,351.00\n",
+        # Carrier page 3: Vehicle 2 header, MSG, and breakdown
+        "RB RB MISSISSAUGA / Territory 56 RB 9 31 14 11\n"
+        "Effective Date Book Territory VRG eff. date DCPD AB Coll Comp\n"
+        "Vehicle 2, is ineligible for Claims Forgiveness\n"
+        "OPCF 20 - Coverage for Transportation Replacement is not offered on vehicle 2\n"
+        "Coverage Minor Conviction Protection is not offered by Pembridge\n"
+        "Operator PRIN. TOTALS\n"
+        "Class/Liability/Collision 01/0/0\n"
+        "Bodily Injury 1 M 466 466\n"
+        "Direct Compensation 0 417 417\n"
+        "Accident Benefits 456 456\n"
+        "Uninsured Automobile 8 8\n"
+        "#20 Loss of Use 1,500 0\n"
+        "#44 Family Protection 1 M 7 7\n"
+        "Accident Waiver 0\n"
+        "Minor Conviction Protection 0\n"
+        "OPCF 47R - Optional Accident Benefits Endorsement 0 0\n"
+        "Optional Accident Benefits (Total $108)\n"
+        "Dependant Care (75)* 1 1\n"
+        "Lost Education Expenses 1 1\n"
+        "Total Premium $1,462.00 $1,462.00\n"
+        "2 of 2 | 1998 FORD MUSTANG GT 2DR (327200)\n",
+    ]
+    driver_page_words = [
+        {"text": "Driver", "top": 100, "x0": 40},
+        {"text": "1", "top": 100, "x0": 70},
+        {"text": "of", "top": 100, "x0": 80},
+        {"text": "A00010000000001", "top": 180, "x0": 40},
+        {"text": "ON", "top": 180, "x0": 160},
+        {"text": "Number", "top": 192, "x0": 70},
+        {"text": "Driver", "top": 320, "x0": 40},
+        {"text": "2", "top": 320, "x0": 70},
+        {"text": "of", "top": 320, "x0": 80},
+        {"text": "B00020000000002", "top": 400, "x0": 40},
+        {"text": "QC", "top": 400, "x0": 160},
+        {"text": "Number", "top": 412, "x0": 70},
+    ]
+    fake_pages = [
+        SimpleNamespace(extract_words=(lambda w=driver_page_words: w) if i == 2 else (lambda: []))
+        for i in range(len(pages))
+    ]
+    monkeypatch.setattr(quote_preview.pdfplumber, "open", lambda _: nullcontext(SimpleNamespace(pages=fake_pages)))
+    result = quote_preview.build_auto_quote_preview({
+        "vehicles": [{}, {}],
+        "drivers": [
+            {"first_name": "Alex", "last_name": "Test", "license_number": "A0001-00000-00001",
+             "claims": [], "convictions": [], "lapses": []},
+            {"first_name": "Sam", "last_name": "Test", "license_number": "B0002-00000-00002",
+             "claims": [], "convictions": [], "lapses": []},
+        ],
+        "prospect_info": {},
+        "metadata": {"pages_text": pages},
+    }, "unused.pdf")
+
+    assert result["carrier"] == "Pembridge"
+    assert result["premium"] == 2813
+    assert result["warnings"] == []
+
+    v1, v2 = result["vehicles"]
+    assert (v1["vehicle_premium"], v1["class_rating"], v1["liability_star"], v1["collision_star"]) == (1351, "02", "P", "P")
+    assert (v2["vehicle_premium"], v2["class_rating"], v2["liability_star"], v2["collision_star"]) == (1462, "01", "0", "0")
+
+    v1_cov = {row["coverage_code"]: row for row in v1["coverages"]}
+    v2_cov = {row["coverage_code"]: row for row in v2["coverages"]}
+    assert v1_cov["tpl"]["limit_amount"] == 1000000 and not v1_cov["tpl"].get("is_unrecorded")
+    assert v1_cov["loss_of_use"]["is_waived"] is True
+    assert v1_cov["conviction_protection"]["is_waived"] is True
+    assert v1_cov["accident_forgiveness"]["is_waived"] is False
+    assert v2_cov["loss_of_use"]["is_waived"] is True
+    assert v2_cov["conviction_protection"]["is_waived"] is True
+    assert v2_cov["accident_forgiveness"]["is_waived"] is True
+
+    for cov in (v1_cov, v2_cov):
+        ab = json.loads(cov["accident_benefits"]["notes"])
+        assert ab["dependant_care"] == "150"
+        assert ab["lost_education"] == "15k"
+
+    assert [(d["first_name"], d["licence_class"], d["licence_province"]) for d in result["drivers"]] == [
+        ("Alex", "G", "ON"),
+        ("Sam", "G2", "QC"),
+    ]
+
+
+def test_rewrite_preview_still_flags_unfamiliar_lost_education_limit(monkeypatch):
+    from app.services.policy.rewrite_auto import quote_preview
+
+    pages = [
+        "Vehicle 1 of 1 | Private Passenger - 2020 HONDA CIVIC (123)\nCoverages\nBodily Injury (1,000,000)\n",
+        "Test Carrier\nQ1 | New Business | Effective Date: 11/05/2026\n"
+        "Total Premium $1,200.00\nClass/Liability/Collision 01/4/4\n"
+        "Bodily Injury 1 M 50 50\nDirect Compensation 0 20 20\nAccident Benefits 30 30\n"
+        "Uninsured Automobile 1 1\nLost Education Expenses 25,000 5 5\n"
+        "Total Premium $1,200.00 $1,200.00\n1 of 1 | 2020 HONDA CIVIC (123)\n",
+    ]
+    monkeypatch.setattr(quote_preview.pdfplumber, "open", lambda _: nullcontext(
+        SimpleNamespace(pages=[SimpleNamespace(extract_words=lambda: []) for _ in pages])
+    ))
+    result = quote_preview.build_auto_quote_preview({
+        "vehicles": [{}], "drivers": [], "prospect_info": {},
+        "metadata": {"pages_text": pages},
+    }, "unused.pdf")
+    cov = {row["coverage_code"]: row for row in result["vehicles"][0]["coverages"]}
+    assert json.loads(cov["accident_benefits"]["notes"])["lost_education"] == "25000"
+    assert any("unfamiliar lost education amount: 25000" in w for w in result["warnings"])
+
+
 def test_rewrite_reference_services_are_independent():
     import ast
     import app.api.policy_rewrite_schemas as schemas
