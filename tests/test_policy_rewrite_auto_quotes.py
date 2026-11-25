@@ -242,6 +242,8 @@ def test_rewrite_preview_attaches_next_page_vehicle1_breakdown_and_pembridge_var
         "Optional Accident Benefits (Total $120)\n"
         "Death 50K / 20K 4 4\n"
         "Funeral 6,000 1 1\n"
+        "Damage to Personal Items (clothing, glasses, hearing aids, 2 2\netc.)\n"
+        "Additional Catastrophic Impairment - Medical, 0 0\nRehabilitation, and Attendant Care (Increased)\n"
         "Dependant Care (75)* 1 1\n"
         "Lost Education Expenses 1 1\n"
         "Income Replacement 800 85 85\n"
@@ -311,12 +313,43 @@ def test_rewrite_preview_attaches_next_page_vehicle1_breakdown_and_pembridge_var
     v1_cov = {row["coverage_code"]: row for row in v1["coverages"]}
     v2_cov = {row["coverage_code"]: row for row in v2["coverages"]}
     assert v1_cov["tpl"]["limit_amount"] == 1000000 and not v1_cov["tpl"].get("is_unrecorded")
-    assert v1_cov["loss_of_use"]["is_waived"] is True
-    assert v1_cov["conviction_protection"]["is_waived"] is True
-    assert v1_cov["accident_forgiveness"]["is_waived"] is False
-    assert v2_cov["loss_of_use"]["is_waived"] is True
-    assert v2_cov["conviction_protection"]["is_waived"] is True
-    assert v2_cov["accident_forgiveness"]["is_waived"] is True
+    assert v1_cov["tpl"]["quoted_premium"] == 268.0
+    assert v1_cov["tpl"]["quoted_premium_breakdown"] == {"bodily_injury": 268.0}
+    assert v1_cov["dcpd"]["quoted_premium"] == 297.0
+    assert v1_cov["opcf_44"]["quoted_premium"] == 7.0
+    assert v1_cov["uninsured"]["quoted_premium"] == 8.0
+    assert v1_cov["accident_benefits"]["quoted_premium"] == 771.0
+    assert v1_cov["accident_benefits"]["quoted_premium_breakdown"] == {
+        "base": 651.0,
+        "optional_total": 120.0,
+        "income_replacement": 85.0,
+        "funeral": 1.0,
+        "dependant_care": 1.0,
+        "lost_education": 1.0,
+        "death_benefit": 4.0,
+        "personal_items": 2.0,
+        "med_rehab_catastrophic": 0.0,
+    }
+    assert v1_cov["loss_of_use"]["is_waived"] is True and v1_cov["loss_of_use"]["quoted_premium"] is None
+    assert v1_cov["conviction_protection"]["is_waived"] is True and v1_cov["conviction_protection"]["quoted_premium"] is None
+    assert v1_cov["accident_forgiveness"]["is_waived"] is False and v1_cov["accident_forgiveness"]["quoted_premium"] == 0.0
+    assert v2_cov["loss_of_use"]["is_waived"] is True and v2_cov["loss_of_use"]["quoted_premium"] is None
+    assert v2_cov["conviction_protection"]["is_waived"] is True and v2_cov["conviction_protection"]["quoted_premium"] is None
+    assert v2_cov["accident_forgiveness"]["is_waived"] is True and v2_cov["accident_forgiveness"]["quoted_premium"] is None
+    assert v2_cov["tpl"]["quoted_premium"] == 466.0
+    assert v2_cov["dcpd"]["quoted_premium"] == 417.0
+    assert v2_cov["accident_benefits"]["quoted_premium"] == 564.0
+
+    from app.api.policy_rewrite_schemas import RewriteAutoCoverageInputSchema
+    loaded_ab = RewriteAutoCoverageInputSchema().load({
+        "coverage_code": "accident_benefits",
+        "state": "included",
+        "quoted_premium": v1_cov["accident_benefits"]["quoted_premium"],
+        "quoted_premium_breakdown": v1_cov["accident_benefits"]["quoted_premium_breakdown"],
+        "notes": v1_cov["accident_benefits"]["notes"],
+    })
+    assert loaded_ab["quoted_premium"] == Decimal("771.00")
+    assert loaded_ab["quoted_premium_breakdown"]["income_replacement"] == Decimal("85.00")
 
     for cov in (v1_cov, v2_cov):
         ab = json.loads(cov["accident_benefits"]["notes"])

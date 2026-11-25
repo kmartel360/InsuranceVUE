@@ -116,6 +116,9 @@ function noteLines(code: string, notes: string): string[] {
           <template v-if="coverage.deductible != null && !coverage.is_waived">
             · Deductible {{ money(coverage.deductible) }}</template
           >
+          <template v-if="coverage.quoted_premium != null && !coverage.is_waived">
+            · Cost {{ money(coverage.quoted_premium) }}</template
+          >
           <ul v-if="coverage.notes" class="pl-4 mt-1 space-y-1">
             <li
               v-for="line in noteLines(coverage.coverage_code, coverage.notes)"

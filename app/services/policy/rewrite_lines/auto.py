@@ -219,7 +219,11 @@ AUTO = register(LineAdapter(
         "drivers": "member_id",
         "application_remarks.vehicle_records": "vehicle_key",
     },
-    renewal_resets={"vehicles.quoted_premium": None},
+    renewal_resets={
+        "vehicles.quoted_premium": None,
+        "vehicles.coverages.quoted_premium": None,
+        "vehicles.coverages.quoted_premium_breakdown": None,
+    },
     prepare_renewal=_prepare_renewal,
     parse_quote=_parse_quote,
     coverage_catalogue=_coverage_catalogue,

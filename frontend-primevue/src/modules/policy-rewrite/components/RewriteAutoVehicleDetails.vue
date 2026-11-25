@@ -255,6 +255,9 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
                     <template v-if="coverage.deductible != null">
                       · {{ formatCurrency(coverage.deductible) }} deductible</template
                     >
+                    <template v-if="coverage.quoted_premium != null">
+                      · {{ formatCurrency(coverage.quoted_premium) }}</template
+                    >
                   </span>
                   <span v-else-if="coverage.state === 'excluded'" class="text-surface-500 italic"
                     >Not included</span
@@ -291,6 +294,9 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
                     ? "Not included"
                     : "Not recorded"
               }}
+              <template v-if="benefits.state === 'included' && benefits.quoted_premium != null">
+                · {{ formatCurrency(benefits.quoted_premium) }}
+              </template>
             </p>
             <RewriteSnapshotFields
               v-if="structuredNotes(benefits.notes)"

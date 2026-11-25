@@ -77,18 +77,83 @@ def _unselected_benefit_defaults(catalogue):
     return defaults
 
 
-def _coverage_rows(text, *, rated, warnings, catalogue=None):
+def _operator_column_count(text):
+    """Count rated operator columns between 'Operator' and 'TOTALS'."""
+    match = re.search(r"^Operator[ \t]+(.+?)[ \t]+TOTALS\b", text, re.M | re.I)
+    if not match:
+        return 1
+    tokens = [tok for tok in match.group(1).split() if tok.strip()]
+    return max(1, len(tokens))
+
+
+_TRAILING_WRAP = re.compile(
+    r"(?:[ \t]+(?:\)|etc\.\)|\(Increased\)|Rehabilitation,\s*and Attendant Care(?:\s*\(Increased\))?))+[ \t]*$",
+    re.I,
+)
+_PREM_TOKEN = re.compile(r"(?:^|[ \t])(\$?\d[\d,]*(?:\.\d{2})?)(?=[ \t]|$)")
+
+
+def _line_premium(line, operator_count=1):
+    """Extract the TOTALS column premium from a single carrier breakdown row."""
+    cleaned = _TRAILING_WRAP.sub("", line).strip()
+    if not cleaned:
+        return None
+    if re.search(r"(?:^|[ \t])Inc\.(?:[ \t]+Inc\.)+[ \t]*$", cleaned, re.I):
+        return 0.0
+    # Scan backwards for contiguous numeric/currency tokens at the end of the line,
+    # stopping at non-premium tokens (e.g. "M", "K", "Ded.", "(75)*", "/").
+    tokens = cleaned.split()
+    trailing = []
+    for tok in reversed(tokens):
+        if re.fullmatch(r"\$?\d[\d,]*(?:\.\d{2})?", tok):
+            trailing.append(float(Decimal(tok.replace("$", "").replace(",", ""))))
+        else:
+            break
+    trailing.reverse()
+    if len(trailing) < 2:
+        return None
+    # Guard against limit ratios like "250 / 50" when no premiums follow.
+    max_cols = min(len(trailing), operator_count + 1)
+    for k in range(max_cols, 1, -1):
+        cols = trailing[-k:]
+        # Make sure the first column of this candidate isn't immediately preceded by "/"
+        prefix_idx = len(tokens) - k - 1
+        if prefix_idx >= 0 and tokens[prefix_idx] == "/":
+            continue
+        if abs(sum(cols[:-1]) - cols[-1]) < 0.01:
+            return round(cols[-1], 2)
+    return None
+
+
+def _pattern_premium(text, pattern, operator_count=1):
+    """Return the first rated TOTALS premium matching a line-start pattern."""
+    best = None
+    for match in re.finditer(pattern + r"[^\n]*", text, re.M | re.I):
+        value = _line_premium(match.group(0), operator_count)
+        if value is not None:
+            if value > 0:
+                return value
+            if best is None:
+                best = value
+    return best
+
+
+def _coverage_rows(text, *, rated, warnings, catalogue=None, extract_premiums=False):
     # Continuations may break a benefit label across lines.
     text = re.sub(r"\n(?:Rehabilitation,\s*and Attendant Care|etc\.)", " ", text)
     text = re.sub(
         rf"(^[ \t]*(?:-\s*)?Death[^\n]*?/[ \t]*)([^\n]*)\n[ \t]*(\$?{_NUMBER})[ \t]*$",
         r"\1\3 \2", text, flags=re.M | re.I,
     )
+    op_cols = _operator_column_count(text) if extract_premiums else 1
     rows = {}
 
-    def put(code, *, limit=None, deductible=None, included=True, notes=None):
+    def put(code, *, limit=None, deductible=None, included=True, notes=None,
+            quoted_premium=None, quoted_premium_breakdown=None):
         rows[code] = {
             "coverage_code": code, "limit_amount": limit, "deductible": deductible,
+            "quoted_premium": quoted_premium if included else None,
+            "quoted_premium_breakdown": quoted_premium_breakdown if included else None,
             "is_waived": not included, "endorsements": [], "notes": notes,
         }
 
@@ -105,7 +170,19 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None):
     ]:
         value = _first_amount(text, pattern)
         if value is not None:
-            put(code, **{kind: value})
+            prem = _pattern_premium(text, pattern, op_cols) if extract_premiums else None
+            breakdown = None
+            if code == "tpl" and extract_premiums:
+                bi_prem = prem
+                pd_prem = _pattern_premium(text, r"^Property Damage", op_cols)
+                if bi_prem is not None or pd_prem is not None:
+                    prem = round((bi_prem or 0.0) + (pd_prem or 0.0), 2)
+                    breakdown = {}
+                    if bi_prem is not None:
+                        breakdown["bodily_injury"] = bi_prem
+                    if pd_prem is not None:
+                        breakdown["property_damage"] = pd_prem
+            put(code, **{kind: value}, quoted_premium=prem, quoted_premium_breakdown=breakdown)
     for code, pattern in [
         ("uninsured", r"^Uninsured Automobile"),
         ("opcf_5a", _LEASE_ENDORSEMENT),
@@ -115,7 +192,8 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None):
         ("conviction_protection", r"^(?:Minor Conviction Protection|Conviction Free)"),
     ]:
         if re.search(pattern, text, re.M | re.I):
-            put(code)
+            prem = _pattern_premium(text, pattern, op_cols) if extract_premiums else None
+            put(code, quoted_premium=prem)
     for code, decline_pattern in [
         (
             "accident_forgiveness",
@@ -140,9 +218,11 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None):
         put("dcpd", included=False, notes=json.dumps({"catalogue_dcpd_selection": "declined"}))
     duration = re.search(r"^(?:#?43|OPCF 43).*?(\d+)\s*months", text, re.M | re.I)
     if duration:
-        put("opcf_43", notes=duration.group(1))
+        opcf43_prem = _pattern_premium(text, r"^(?:#?43|OPCF 43)", op_cols) if extract_premiums else None
+        put("opcf_43", notes=duration.group(1), quoted_premium=opcf43_prem)
 
     ab = _unselected_benefit_defaults(catalogue)
+    ab_breakdown = {}
     for field, pattern, allowed in [
         ("income_replacement", r"^(?:-\s*)?Income Replacement", {400: "400", 600: "600", 800: "800", 1000: "1000"}),
         ("non_earner", r"^(?:-\s*)?Non-Earner", {185: "185"}),
@@ -159,6 +239,10 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None):
             # unfamiliar recorded values instead of coercing them to a preset.
             ab[field] = str(int(value)) if value.is_integer() else str(value)
             warnings.append(f"Review unfamiliar {field.replace('_', ' ')} amount: {value:g}.")
+        if extract_premiums and value is not None:
+            b_prem = _pattern_premium(text, pattern, op_cols)
+            if b_prem is not None:
+                ab_breakdown[field] = b_prem
     lost_ed = re.search(r"^(?:-\s*)?Lost Education(?:al)? Expenses(.*)$", text, re.M | re.I)
     if lost_ed:
         tail_amounts = [_amount(m.group(1)) for m in re.finditer(rf"\(?\$?({_NUMBER})", lost_ed.group(1))]
@@ -176,6 +260,10 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None):
             value = tail_amounts[0]
             ab["lost_education"] = str(int(value)) if value.is_integer() else str(value)
             warnings.append(f"Review unfamiliar lost education amount: {value:g}.")
+        if extract_premiums:
+            b_prem = _line_premium(lost_ed.group(0), op_cols)
+            if b_prem is not None:
+                ab_breakdown["lost_education"] = b_prem
     death = re.search(rf"^(?:-\s*)?Death[ \t]+\(?\$?({_NUMBER})(?:[ \t]*/[ \t]*\$?({_NUMBER}))?", text, re.M | re.I)
     if death:
         spouse = _amount(death.group(1))
@@ -185,6 +273,10 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None):
         else:
             ab["source_death_spouse_amount"] = spouse
             warnings.append("Death benefit dependant amount is not recorded; confirm the pair.")
+        if extract_premiums:
+            b_prem = _pattern_premium(text, r"^(?:-\s*)?Death\b", op_cols)
+            if b_prem is not None:
+                ab_breakdown["death_benefit"] = b_prem
     for field, pattern in [
         ("visitors_expenses", r"^(?:-\s*)?Expenses of Visitors"),
         ("personal_items", r"^(?:-\s*)?Damage to (?:Personal Items|Clothing)"),
@@ -193,9 +285,17 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None):
     ]:
         if re.search(pattern, text, re.M | re.I):
             ab[field] = True
+            if extract_premiums:
+                b_prem = _pattern_premium(text, pattern, op_cols)
+                if b_prem is not None:
+                    ab_breakdown[field] = b_prem
     medical = _first_amount(text, r"^(?:-\s*)?Medical,\s*Rehabilitation and Attendant Care")
     if medical is not None:
         ab["med_rehab_upgrade"] = {65000: "none", 130000: "130k", 1000000: "1m"}.get(medical, str(medical))
+        if extract_premiums:
+            b_prem = _pattern_premium(text, r"^(?:-\s*)?Medical,\s*Rehabilitation and Attendant Care", op_cols)
+            if b_prem is not None:
+                ab_breakdown["med_rehab_upgrade"] = b_prem
     for field, label, value in [
         ("caregiver", "Caregiver", "250_50"),
         ("housekeeping", r"Housekeeping\s*&?\s*Home Maintenance Expense", "100"),
@@ -208,8 +308,36 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None):
                 ab[field + "_condition"] = "catastrophic_only"
             elif "impairment" in detail:
                 ab[field + "_condition"] = "impairment"
+            if extract_premiums:
+                b_prem = _pattern_premium(text, rf"^(?:-\s*)?{label}", op_cols)
+                if b_prem is not None:
+                    ab_breakdown[field] = b_prem
     if re.search(r"^Accident Benefits\b", text, re.M | re.I) or ab:
-        put("accident_benefits", notes=json.dumps(ab))
+        ab_total = None
+        if extract_premiums:
+            ab_base = _pattern_premium(text, r"^Accident Benefits\b", op_cols)
+            opt_total_match = re.search(
+                r"^Optional Accident Benefits\s*\(\s*Total\s*\$?([\d,]+(?:\.\d{2})?)\s*\)",
+                text, re.M | re.I,
+            )
+            opt_total = _amount(opt_total_match.group(1)) if opt_total_match else None
+            if opt_total is None and ab_breakdown:
+                opt_total = round(sum(ab_breakdown.values()), 2)
+            ordered_ab = {}
+            if ab_base is not None:
+                ordered_ab["base"] = ab_base
+            if opt_total is not None:
+                ordered_ab["optional_total"] = opt_total
+            ordered_ab.update(ab_breakdown)
+            ab_breakdown = ordered_ab
+            if ab_base is not None or opt_total is not None:
+                ab_total = round((ab_base or 0.0) + (opt_total or 0.0), 2)
+        put(
+            "accident_benefits",
+            notes=json.dumps(ab),
+            quoted_premium=ab_total,
+            quoted_premium_breakdown=ab_breakdown or None,
+        )
     if rated:
         # A complete carrier coverage table is evidence that unlisted physical
         # damage is not selected. Other omitted fields are not defaulted.
@@ -325,6 +453,7 @@ def build_auto_quote_preview(extracted, pdf_path):
                 warnings.append(f"Vehicle {number}: incomplete carrier coverage table; verify coverage selections against the quote.")
             coverages = _coverage_rows(
                 rated or entered, rated=complete_table, warnings=warnings, catalogue=catalogue,
+                extract_premiums=bool(rated),
             )
             if catalogue:
                 present = {row["coverage_code"] for row in coverages}
@@ -335,18 +464,21 @@ def build_auto_quote_preview(extracted, pdf_path):
                     if code == "accident_benefits":
                         coverages.append({
                             "coverage_code": code, "limit_amount": None, "deductible": None,
+                            "quoted_premium": None, "quoted_premium_breakdown": None,
                             "is_waived": False, "endorsements": [],
                             "notes": json.dumps(_unselected_benefit_defaults(catalogue)),
                         })
                     elif code == "dcpd" or definition["required"]:
                         coverages.append({
                             "coverage_code": code, "limit_amount": None, "deductible": None,
+                            "quoted_premium": None, "quoted_premium_breakdown": None,
                             "is_waived": True, "is_unrecorded": True,
                             "endorsements": [], "notes": None,
                         })
                     else:
                         coverages.append({
                             "coverage_code": code, "limit_amount": None, "deductible": None,
+                            "quoted_premium": None, "quoted_premium_breakdown": None,
                             "is_waived": True, "endorsements": [], "notes": None,
                         })
             rating = re.search(r"Class/Liability/Collision\s+([\w]+)/([\w]+)/([\w]+)", rated or "")

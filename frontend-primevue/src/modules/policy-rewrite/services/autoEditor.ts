@@ -9,6 +9,8 @@ export interface AutoVehicleCoverage {
   coverage_code: string;
   limit_amount: number | null;
   deductible: number | null;
+  quoted_premium?: number | null;
+  quoted_premium_breakdown?: Record<string, number | null> | null;
   is_waived: boolean;
   /** Editor-only distinction; rewrite adapters strip this from persisted coverage. */
   is_unrecorded?: boolean;
@@ -509,6 +511,8 @@ export interface AppliedQuoteCoverage {
   coverage_code: string;
   limit_amount?: number | null;
   deductible?: number | null;
+  quoted_premium?: number | null;
+  quoted_premium_breakdown?: Record<string, number | null> | null;
   is_waived: boolean;
   is_unrecorded?: boolean;
   endorsements: unknown[];

@@ -774,6 +774,8 @@ export interface RewriteAutoCoverage {
   state: "unknown" | "included" | "excluded";
   limit_amount?: number | string | null;
   deductible?: number | string | null;
+  quoted_premium?: number | string | null;
+  quoted_premium_breakdown?: Record<string, number | string | null> | null;
   endorsements?: Array<Record<string, string>>;
   notes?: string | null;
 }
@@ -1049,12 +1051,24 @@ export function rewritePolicyInformationFromDraft(
     risk_postal_code: draft.risk_postal_code,
   };
 }
+function numericBreakdown(
+  breakdown?: Record<string, number | string | null> | null,
+): Record<string, number | null> | null {
+  if (!breakdown) return null;
+  return Object.fromEntries(
+    Object.entries(breakdown).map(([key, value]) => [key, value == null ? null : Number(value)]),
+  );
+}
 export function rewriteCoveragesFromEditor(
   coverages: AutoVehicleCoverage[],
   recorded?: RewriteAutoCoverage[],
 ): RewriteAutoCoverage[] {
   return coverages.map(({ is_waived, is_unrecorded, id: _id, ...coverage }) => ({
     ...coverage,
+    quoted_premium: is_waived ? null : (coverage.quoted_premium ?? null),
+    quoted_premium_breakdown: is_waived
+      ? null
+      : (numericBreakdown(coverage.quoted_premium_breakdown) ?? null),
     endorsements: coverage.endorsements.map((entry) => ({ ...entry })),
     state:
       is_waived &&
@@ -1078,6 +1092,8 @@ export function recordedRewriteCoveragesForEditor(
     is_unrecorded: row.state === "unknown",
     limit_amount: row.limit_amount == null ? null : Number(row.limit_amount),
     deductible: row.deductible == null ? null : Number(row.deductible),
+    quoted_premium: row.quoted_premium == null ? null : Number(row.quoted_premium),
+    quoted_premium_breakdown: numericBreakdown(row.quoted_premium_breakdown),
     endorsements: (row.endorsements ?? []).map((entry) => ({
       ...entry,
       code: entry.code ?? "",
@@ -1099,6 +1115,8 @@ export function rewriteCoveragesForEditor(
       limit_amount:
         stored?.limit_amount == null ? fallback.limit_amount : Number(stored.limit_amount),
       deductible: stored?.deductible == null ? fallback.deductible : Number(stored.deductible),
+      quoted_premium: stored?.quoted_premium == null ? null : Number(stored.quoted_premium),
+      quoted_premium_breakdown: numericBreakdown(stored?.quoted_premium_breakdown),
       is_waived:
         stored && stored.state !== "unknown" ? stored.state === "excluded" : fallback.is_waived,
       endorsements: (stored?.endorsements ?? []).map((item) => ({
@@ -1157,6 +1175,8 @@ export function mapRewriteAutoPdf(
       state: "unknown",
       limit_amount: null,
       deductible: null,
+      quoted_premium: null,
+      quoted_premium_breakdown: null,
       endorsements: [],
       notes: null,
     }));
@@ -1175,6 +1195,8 @@ export function mapRewriteAutoPdf(
           : "included";
       target.limit_amount = coverage.limit_amount ?? null;
       target.deductible = coverage.deductible ?? null;
+      target.quoted_premium = coverage.quoted_premium ?? null;
+      target.quoted_premium_breakdown = numericBreakdown(coverage.quoted_premium_breakdown);
       target.notes = coverage.notes ?? null;
       for (const endorsement of coverage.endorsements ?? []) {
         if (

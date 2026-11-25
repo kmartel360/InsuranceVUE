@@ -186,6 +186,9 @@ it("roundtrips every production coverage including custom amounts, zeros and met
     state: "included",
     limit_amount: "3000123.45",
     deductible: "0",
+    quoted_premium: meta.code === "tpl" ? "268.00" : null,
+    quoted_premium_breakdown:
+      meta.code === "tpl" ? { bodily_injury: "268.00", property_damage: "0.00" } : null,
     endorsements: [{ code: "CUSTOM", label: "Keep me", extra: "Preserved" }],
     notes: meta.code === "accident_benefits" ? '{"income_replacement":"800"}' : "Custom note",
   }));
@@ -200,6 +203,10 @@ it("roundtrips every production coverage including custom amounts, zeros and met
     });
     expect(row).not.toHaveProperty("is_waived");
   }
+  expect(output.find((row) => row.coverage_code === "tpl")).toMatchObject({
+    quoted_premium: 268,
+    quoted_premium_breakdown: { bodily_injury: 268, property_damage: 0 },
+  });
   expect(
     JSON.parse(output.find((row) => row.coverage_code === "accident_benefits")!.notes!),
   ).toMatchObject({ income_replacement: "800", funeral: "6000" });

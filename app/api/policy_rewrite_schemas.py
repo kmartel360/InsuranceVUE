@@ -118,6 +118,19 @@ class RewriteAutoCoverageInputSchema(Schema):
         allow_none=True, load_default=None, places=2, as_string=False,
         validate=[_validate_finite_decimal, validate.Range(min=0)],
     )
+    quoted_premium = fields.Decimal(
+        allow_none=True, load_default=None, places=2, as_string=False,
+        validate=[_validate_finite_decimal, validate.Range(min=0)],
+    )
+    quoted_premium_breakdown = fields.Dict(
+        keys=fields.String(validate=validate.Length(min=1, max=64)),
+        values=fields.Decimal(
+            allow_none=True, places=2, as_string=False,
+            validate=[_validate_finite_decimal, validate.Range(min=0)],
+        ),
+        allow_none=True,
+        load_default=None,
+    )
     endorsements = fields.List(
         fields.Dict(keys=fields.String(), values=fields.String()),
         load_default=list,

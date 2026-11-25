@@ -133,9 +133,13 @@ const selectedGlobalMember = ref<MemberSearchResult | null>(null);
 const showLinkMember = ref(false);
 let resolveMemberLink: ((value: boolean) => void) | null = null;
 
-type QuoteCoverageForm = Omit<RewriteAutoCoverage, "limit_amount" | "deductible"> & {
+type QuoteCoverageForm = Omit<
+  RewriteAutoCoverage,
+  "limit_amount" | "deductible" | "quoted_premium"
+> & {
   limit_amount: number | null;
   deductible: number | null;
+  quoted_premium?: number | null;
 };
 type QuoteVehicleForm = Omit<
   RewriteAutoVehicle,
@@ -403,6 +407,7 @@ function vehicleForm(vehicle: RewriteAutoVehicle, imported = false): QuoteVehicl
       endorsements: coverage.endorsements?.map((item) => ({ ...item })) ?? [],
       limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
       deductible: coverage.deductible == null ? null : Number(coverage.deductible),
+      quoted_premium: coverage.quoted_premium == null ? null : Number(coverage.quoted_premium),
     })),
   };
 }
@@ -798,6 +803,7 @@ function updateCoverages(index: number, coverages: AutoVehicleCoverage[]) {
       ...coverage,
       limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
       deductible: coverage.deductible == null ? null : Number(coverage.deductible),
+      quoted_premium: coverage.quoted_premium == null ? null : Number(coverage.quoted_premium),
     })),
   };
 }
@@ -850,6 +856,7 @@ function updateVehicle(index: number, edited: AutoVehicle) {
       ...coverage,
       limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
       deductible: coverage.deductible == null ? null : Number(coverage.deductible),
+      quoted_premium: coverage.quoted_premium == null ? null : Number(coverage.quoted_premium),
     })),
   };
 }
