@@ -20,6 +20,7 @@ wheels/
 .installed.cfg
 *.egg
 MANIFEST
+.ruff_cache/
 
 # Virtual Environments
 .venv/
@@ -27,11 +28,12 @@ venv/
 ENV/
 env/
 
-# Flask
+# Flask / Runtime Storage
 instance/
 instance/*.db
 flask_session/
-*.log
+docs/clientdocuments/*
+!docs/clientdocuments/.gitkeep
 
 # Database
 *.db
@@ -46,17 +48,16 @@ backup.json
 *.swp
 *.swo
 *~
-.DS_Store
 *.sublime-project
 *.sublime-workspace
 
 # Node / Frontend
-frontend-new/node_modules/
-frontend-new/dist/
-frontend-new/.vite/
-frontend-new/package-lock.json
-temp-materio/
+node_modules/
+frontend-primevue/node_modules/
+frontend-primevue/dist/
+frontend-primevue/.vite/
 .playwright-mcp/
+
 # Environment variables — never commit real secrets
 .env
 .env.*
@@ -65,10 +66,7 @@ temp-materio/
 frontend-primevue/.env
 frontend-primevue/.env.*
 !frontend-primevue/.env.example
-frontend-rust/node_modules/
-frontend-rust/dist/
-frontend-rust/.vite/
-frontend-new/package-lock.json
+
 # Docker volumes
 postgres_data/
 
@@ -76,6 +74,7 @@ postgres_data/
 Thumbs.db
 .DS_Store
 *.tmp
+*:Zone.Identifier
 
 # Logs
 *.log
@@ -92,63 +91,6 @@ htmlcov/
 
 # Documentation builds
 docs/_build/
-tests/*
-!tests/test_policy_rewrite_documents.py
-!tests/test_policy_rewrite_document_catalogue.py
-!tests/test_policy_rewrite_change_letters.py
-!tests/test_policy_rewrite_template_lines.py
-!tests/test_policy_rewrite_form_lines.py
-!tests/test_policy_rewrite_form_lifecycle.py
-!tests/test_policy_rewrite_commercial.py
-!tests/conftest.py
-!tests/factories.py
-!tests/auth_support.py
-!tests/db_support.py
-!tests/check_migrations.py
-!tests/test_database_safety.py
-!tests/test_coverage_builder_rewrite.py
-!tests/test_coverage_builder_rewrite_pages.py
-!tests/test_coverage_builder_rewrite_forms.py
-!tests/test_database_fixtures.py
-!tests/README.md
-!tests/schema_fingerprint.sql
-!tests/schema_baseline.py
-!tests/test_policy_rewrite_home_lifecycle.py
-!tests/test_schema_baseline.py
-!tests/test_schema_reconciliation.py
-!tests/test_domain_safety.py
-!tests/test_merge_safety.py
-!tests/test_financial_history.py
-!tests/test_financial_reporting.py
-!tests/test_policy_projection.py
-!tests/test_transaction_confirmation.py
-!tests/test_billing_type_retirement.py
-!tests/test_renewal_snapshots.py
-!tests/test_member_integrity.py
-!tests/test_optimistic_concurrency.py
-!tests/test_policy.py
-!tests/test_review_probes.py
-!tests/test_google_reauth.py
-!tests/test_dr19_atomic_commands.py
-!tests/test_account_contact_repair.py
-!tests/test_migration_account_cleanup.py
-!tests/test_prospect_ownership.py
-!tests/test_account_reset.py
-!tests/test_social_content.py
-!tests/test_copilot_integration.py
-!tests/test_policy_rewrite_rollout.py
-!tests/test_policy_rewrite_auto_quotes.py
-!tests/test_policy_rewrite_changes.py
-!tests/test_policy_rewrite_pdf_lifecycle.py
-!tests/test_policy_rewrite_cancellations.py
-!tests/test_policy_rewrite_renewals.py
-!tests/test_policy_rewrite_renewal_cancellation.py
-!tests/test_policy_rewrite_legacy_import.py
-!tests/test_auto_coverage_catalogue.py
-!tests/test_auto_quote_preview.py
-!tests/test_auto_driver_contract.py
-androidapp/
-backend-rust/target/
 
 # Tauri — compiled Rust build artifacts
 tauri-app/src-tauri/target/
@@ -158,14 +100,10 @@ tauri-app/src-tauri/gen/
 tauri-app/src-tauri/tauri-signing.key
 tauri-app/src-tauri/tauri-signing.key.pub
 
-# Production env file — contains real domain names and placeholder secrets.
-# Template only; real values must be supplied at deploy time via secrets manager.
-.env.production
 # Scripts / dev utilities — may contain hardcoded dev credentials
 scripts/*
-# ...except run_migrations.py, which docker-entrypoint.sh requires at deploy
-# time (COPY . . won't include gitignored files even though .dockerignore
-# doesn't exclude scripts/ — must be explicitly un-ignored and committed).
+# ...except run_migrations.py and repair_account_contacts.py, which deploy /
+# ops tooling requires in git.
 !scripts/run_migrations.py
 !scripts/repair_account_contacts.py
 test scripts/
@@ -174,35 +112,11 @@ test scripts/
 WSL_MIGRATION_STATUS.md
 temp_plan.txt
 
-
 # Backup files
 *.backup
 *.bak
 *.dump
 *.sql.gz
-*~
 backups/
-data_backup_20260112_150332.json
-data_backup_20260112_150419.json
-data_backup_20260112_150603.json
-data_backup_20260112_150656.json
-data_backup_20260112_151206.json
-data_backup_20260112_151254.json
-data_backup_20260112_151332.json
-data_backup_20260112_151444.json
-data_backup_20260112_151508.json
-data_backup_20260112_151713.json
-data_backup_20260112_151902.json
+data_backup_*.json
 data_backup.json
-instance/data.db
-
-# (duplicates of entries above — kept for clarity, no action needed)
-frontend-primevue/.id AS section_id, ts.name AS section_name, ts.is_active AS section_active
-frontend-primevue/().all()
-frontend-primevue/= db.session.execute(db.text('''
-frontend-primevue/ql -h 192.168.0.19 -p 6332 -U insurance_user -d insurance_db -c /d template_sections
-frontend-primevue/ions import db
-frontend-primevue/ql -h 192.168.0.19 -p 6332 -U insurance_user -d insurance_db -c /d template_sections
-frontend-primevue/= FieldResolver.get_table_fields('commercial_coverage_step_fleet_test')
-frontend-primevue/ession.execute(db.text("SELECT * FROM template_sections WHERE id=32")).mappings().first()
-frontend-primevue/ql -h 192.168.0.19 -p 6332 -U insurance_user -d insurance_db -c /d template_sections

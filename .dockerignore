@@ -1,36 +1,79 @@
+# Python bytecode & caches
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
 .Python
-env/
-venv/
-.venv/
-ENV/
-instance/*.db
-instance/*.db-journal
-*.log
-.git/
-.gitignore
-.env
-.env.*
-.vscode/
-.idea/
-*.swp
-*.swo
-.DS_Store
-temp-materio/
-migrations/__pycache__/
-*.pyc
 .pytest_cache/
+.ruff_cache/
 htmlcov/
 .coverage
 *.cover
 .hypothesis/
-docs/commapp_blueprints/__pycache__/
-docs/utils/__pycache__/
-frontend-new/
-README.md
-*.md
-.github/
 
+# Virtual environments
+env/
+venv/
+.venv/
+ENV/
+
+# Git, IDE & agent tooling
+.git/
+.gitignore
+.github/
+.vscode/
+.idea/
+.impeccable/
+.playwright-mcp/
+*.swp
+*.swo
+.DS_Store
+*:Zone.Identifier
+*.code-workspace
+
+# Secrets & environment files
+.env
+.env.*
+
+# Runtime & mounted volume directories
+instance/
+app/instance/
+flask_session/
+*.log
+*.db
+*.db-journal
+
+# Non-backend apps & workspaces
+frontend-primevue/
+tauri-app/
+node_modules/
+package.json
+pnpm-lock.yaml
+
+# Tests, ad-hoc scripts & non-runtime assets
+tests/
+test scripts/
+testquotes/
+backups/
+quote_style_samples/
+marketing/
+insurance_docs/
+review_files/
+review.html
+
+# Documentation & runtime uploads (docs/ is mounted at runtime)
+*.md
+docs/archive/
+docs/modules/
+docs/clientdocuments/
+app/docs/
+
+# Root-level scratch files & dumps (leading / keeps app/ assets intact)
+/*.pdf
+/*.png
+/*.docx
+/*.sql
+/*.csv
+/*.json
+/*.html
+/, 
