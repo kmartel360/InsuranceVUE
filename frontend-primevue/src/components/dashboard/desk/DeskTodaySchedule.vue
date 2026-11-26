@@ -71,7 +71,7 @@
               <div class="flex items-start gap-2 min-w-0">
                 <span
                   class="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                  :class="entry.source === 'google' ? 'bg-emerald-600' : 'bg-sky-500'"
+                  :class="entryDotClass(entry.source)"
                 />
                 <div class="min-w-0">
                   <p class="m-0 text-sm font-medium text-surface-900 truncate">{{ entry.title }}</p>
@@ -103,7 +103,7 @@
               <div class="flex items-start gap-2 min-w-0">
                 <span
                   class="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                  :class="entry.source === 'google' ? 'bg-emerald-600' : 'bg-sky-500'"
+                  :class="entryDotClass(entry.source)"
                 />
                 <div class="min-w-0">
                   <p class="m-0 text-sm font-medium text-surface-900 truncate">{{ entry.title }}</p>
@@ -125,11 +125,14 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Skeleton from "primevue/skeleton";
 import type { EditableGoogleEvent } from "@/components/calendar/GoogleEventDialog.vue";
 import type { GoogleCalendarEvent } from "@/services/googleCalendarApi";
-import type { WorkQueueItem } from "@/services/workQueueApi";
+import { resolveWorkQueueTargetRoute, type WorkQueueItem } from "@/services/workQueueApi";
+
+const router = useRouter();
 
 const props = defineProps<{
   gcalConnected: boolean;
@@ -148,12 +151,26 @@ interface ScheduleEntry {
   key: string;
   day: "today" | "tomorrow";
   sortOrder: string;
-  source: "google" | "task";
+  source: "google" | "task" | "renewal" | "x_date";
   title: string;
   subtitle: string;
   timeLabel: string;
   gcalEvent?: EditableGoogleEvent;
   activityId?: number;
+  queueItem?: WorkQueueItem;
+}
+
+function entryDotClass(source: ScheduleEntry["source"]): string {
+  switch (source) {
+    case "google":
+      return "bg-emerald-600";
+    case "renewal":
+      return "bg-amber-500";
+    case "x_date":
+      return "bg-violet-500";
+    default:
+      return "bg-sky-500";
+  }
 }
 
 function localDateKey(d: Date): string {
@@ -181,21 +198,48 @@ const allEntries = computed<ScheduleEntry[]>(() => {
   const out: ScheduleEntry[] = [];
   const linkedGcalIds = new Set<string>();
 
-  // Tasks due today or tomorrow (from work queue activities)
+  // Tasks, expiring renewals, and X-dates due today or tomorrow
   for (const item of props.queueItems) {
-    if (item.kind !== "activity" || !item.due_date) continue;
-    if (item.meta.google_event_id) linkedGcalIds.add(item.meta.google_event_id);
+    if (!item.due_date) continue;
+    if (item.kind === "activity" && item.meta.google_event_id) {
+      linkedGcalIds.add(item.meta.google_event_id);
+    }
     if (item.due_date !== todayIso && item.due_date !== tomorrowIso) continue;
-    out.push({
-      key: `task-${item.meta.activity_id}`,
-      day: item.due_date === todayIso ? "today" : "tomorrow",
-      sortOrder: "00:00-task",
-      source: "task",
-      title: item.title,
-      subtitle: item.client_name ? `${item.client_name} · Task` : "General task",
-      timeLabel: "Task",
-      activityId: item.meta.activity_id,
-    });
+    const day = item.due_date === todayIso ? "today" : "tomorrow";
+    if (item.kind === "activity") {
+      out.push({
+        key: `task-${item.meta.activity_id}`,
+        day,
+        sortOrder: "00:00-task",
+        source: "task",
+        title: item.title,
+        subtitle: item.client_name ? `${item.client_name} · Task` : "General task",
+        timeLabel: "Task",
+        activityId: item.meta.activity_id,
+      });
+    } else if (item.kind === "renewal") {
+      out.push({
+        key: item.id,
+        day,
+        sortOrder: "00:01-renewal",
+        source: "renewal",
+        title: `${item.client_name || item.customer_code} — Renewal expires`,
+        subtitle: item.subtitle,
+        timeLabel: "Expiry",
+        queueItem: item,
+      });
+    } else if (item.kind === "x_date") {
+      out.push({
+        key: item.id,
+        day,
+        sortOrder: "00:02-xdate",
+        source: "x_date",
+        title: `${item.client_name || item.customer_code} — X-Date`,
+        subtitle: item.subtitle,
+        timeLabel: "X-Date",
+        queueItem: item,
+      });
+    }
   }
 
   // Google Calendar events for today or tomorrow (skip duplicates already shown as synced tasks)
@@ -237,6 +281,8 @@ function onSelect(entry: ScheduleEntry) {
     emit("edit-google-event", entry.gcalEvent);
   } else if (entry.activityId != null) {
     emit("edit-activity", entry.activityId);
+  } else if (entry.queueItem) {
+    void router.push(resolveWorkQueueTargetRoute(entry.queueItem));
   }
 }
 </script>

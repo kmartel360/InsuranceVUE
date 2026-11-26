@@ -27,9 +27,9 @@ from datetime import datetime, timezone
 from typing import NoReturn
 
 import jwt
-from flask import current_app
 from google.auth.exceptions import RefreshError
 
+from app.config import get_config
 from app.extensions import db
 from app.services.google.logging_setup import get_google_auth_logger
 import models
@@ -59,9 +59,9 @@ class GoogleReauthRequired(Exception):
 
 
 def _client_config() -> dict:
-    client_id = current_app.config['GOOGLE_CLIENT_ID']
-    client_secret = current_app.config['GOOGLE_CLIENT_SECRET']
-    redirect_uri = current_app.config['GOOGLE_REDIRECT_URI']
+    client_id = get_config('GOOGLE_CLIENT_ID', '')
+    client_secret = get_config('GOOGLE_CLIENT_SECRET', '')
+    redirect_uri = get_config('GOOGLE_REDIRECT_URI', '')
 
     gauth_log = get_google_auth_logger()
     if not client_id or not client_secret:
@@ -95,7 +95,7 @@ def build_auth_url(state: str, scopes: list[str] = CALENDAR_CONTACTS_SCOPES) -> 
         # would never match the one used at exchange time. The client_secret already
         # secures the exchange since this is a confidential (not public) client.
         flow = Flow.from_client_config(_client_config(), scopes=scopes, autogenerate_code_verifier=False)
-        flow.redirect_uri = current_app.config['GOOGLE_REDIRECT_URI']
+        flow.redirect_uri = get_config('GOOGLE_REDIRECT_URI', '')
         auth_url, _ = flow.authorization_url(
             access_type='offline',
             include_granted_scopes='true',
@@ -116,11 +116,11 @@ def exchange_code_for_credentials(code: str, state: str, scopes: list[str] = CAL
     gauth_log = get_google_auth_logger()
     gauth_log.debug(
         'exchange_code_for_credentials: scopes=%s code_len=%s redirect_uri=%s',
-        scopes, len(code) if code else 0, current_app.config.get('GOOGLE_REDIRECT_URI'),
+        scopes, len(code) if code else 0, get_config('GOOGLE_REDIRECT_URI'),
     )
     try:
         flow = Flow.from_client_config(_client_config(), scopes=scopes, state=state, autogenerate_code_verifier=False)
-        flow.redirect_uri = current_app.config['GOOGLE_REDIRECT_URI']
+        flow.redirect_uri = get_config('GOOGLE_REDIRECT_URI', '')
         flow.fetch_token(code=code)
         creds = flow.credentials
         gauth_log.info(
@@ -147,7 +147,7 @@ def make_state_token(user_id: int | None = None, purpose: str = 'connect') -> st
         'nonce': secrets.token_hex(16),
         'exp': datetime.now(timezone.utc).timestamp() + 600,  # 10-minute window
     }
-    return jwt.encode(payload, current_app.config['SECRET_KEY'], algorithm='HS256')
+    return jwt.encode(payload, get_config('SECRET_KEY'), algorithm='HS256')
 
 
 def verify_state_token(token: str) -> dict | None:
@@ -157,7 +157,7 @@ def verify_state_token(token: str) -> dict | None:
     try:
         payload = jwt.decode(
             token,
-            current_app.config['SECRET_KEY'],
+            get_config('SECRET_KEY'),
             algorithms=['HS256'],
             options={'require': ['exp', 'nonce']},
         )
@@ -239,8 +239,8 @@ def get_credentials(user: models.User):
         token=user.google_calendar_access_token,
         refresh_token=user.google_calendar_refresh_token,
         token_uri='https://oauth2.googleapis.com/token',
-        client_id=current_app.config['GOOGLE_CLIENT_ID'],
-        client_secret=current_app.config['GOOGLE_CLIENT_SECRET'],
+        client_id=get_config('GOOGLE_CLIENT_ID', ''),
+        client_secret=get_config('GOOGLE_CLIENT_SECRET', ''),
         scopes=CALENDAR_CONTACTS_SCOPES,
         expiry=user.google_calendar_token_expiry,
     )

@@ -1,6 +1,6 @@
 """Account ownership resolution and validation."""
 
-from marshmallow import ValidationError
+from app.validation import DomainValidationError as ValidationError
 
 import models
 from app.extensions import db

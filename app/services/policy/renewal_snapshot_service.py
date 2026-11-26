@@ -3,7 +3,7 @@
 from copy import deepcopy
 
 import sqlalchemy as sa
-from marshmallow import ValidationError
+from app.validation import DomainValidationError as ValidationError
 
 import models
 from app.extensions import db

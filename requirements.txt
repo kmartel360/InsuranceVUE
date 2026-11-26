@@ -7,8 +7,8 @@ marshmallow-sqlalchemy==1.5.0
 Flask-Migrate==4.1.0
 Flask-CORS==6.0.5
 Flask-Admin==2.2.1
-flasgger==0.9.7.1
 APIFairy==1.5.1
+pydantic==2.14.3
 Flask-Session==0.8.0
 Werkzeug==3.1.9
 

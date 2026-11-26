@@ -84,6 +84,21 @@
           {{ fmtCurrency(earnings.ytd.next_payment_commission) }}
         </span>
       </div>
+
+      <!-- Unreconciled statement callout (latest prior statement month) -->
+      <RouterLink
+        v-if="commissionWatch && commissionWatch.latest_unreconciled_count > 0 && commissionWatch.latest_payment_month"
+        :to="`/rewrite-earnings/${commissionWatch.latest_payment_month}`"
+        class="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 hover:bg-amber-100/70 transition-colors"
+      >
+        <span>
+          {{ commissionWatch.latest_payment_label }} pay:
+          <strong>{{ commissionWatch.latest_unreconciled_count }}</strong> unreconciled
+        </span>
+        <span class="font-semibold tabular-nums shrink-0">
+          {{ fmtCurrency(commissionWatch.latest_unreconciled_commission) }} →
+        </span>
+      </RouterLink>
     </template>
   </section>
 </template>
@@ -93,10 +108,11 @@ import { computed } from "vue";
 import type { ApexOptions } from "apexcharts";
 import ApexChart from "vue3-apexcharts";
 import Skeleton from "primevue/skeleton";
-import type { DeskDashboardSummary } from "@/services/dashboardDeskApi";
+import type { DeskCommissionWatch, DeskDashboardSummary } from "@/services/dashboardDeskApi";
 
 const props = defineProps<{
   earnings: DeskDashboardSummary["earnings"] | null;
+  commissionWatch?: DeskCommissionWatch | null;
   monthLabel: string;
   loading: boolean;
 }>();

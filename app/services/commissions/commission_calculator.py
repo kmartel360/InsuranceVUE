@@ -95,7 +95,6 @@ class CommissionCalculator:
         Raises CommissionCalculationError on any missing agreement.
         """
         try:
-            from flask import has_request_context
             from app.auth import get_current_user
             from app.services.policy import history_service
 
@@ -112,7 +111,7 @@ class CommissionCalculator:
                 )
             user_id = writer_id
             transaction.writing_user_id = writer_id
-            operator = get_current_user() if has_request_context() else None
+            operator = get_current_user()
             actor_id = operator.id if operator else transaction.processed_by_user_id
             branch_id = transaction.branch_id or policy.branch_id
             if not branch_id:

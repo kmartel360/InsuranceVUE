@@ -55,6 +55,114 @@ export interface DeskRenewalPulse {
   total_premium: number;
   at_risk_commission: number;
   statuses: DeskRenewalPulseStatus[];
+  next_month: {
+    month: string;
+    label: string;
+    count: number;
+    total_premium: number;
+    at_risk_commission: number;
+  };
+  retention_90d: {
+    rate: number | null;
+    renewed: number;
+    lost: number;
+    non_renewed: number;
+    total_decided: number;
+  };
+}
+
+export interface DeskWipQuote {
+  id: number;
+  customer_code: string;
+  client_name: string;
+  is_prospect: boolean;
+  policy_number: string | null;
+  line_of_business: string | null;
+  insurance_company: string | null;
+  coverage_type: string | null;
+  contract_type: string | null;
+  premium: number | null;
+  start_date: string | null;
+  days_open: number;
+}
+
+export interface DeskWipDraftChange {
+  id: number;
+  quote_id: number;
+  customer_code: string;
+  client_name: string;
+  policy_number: string | null;
+  line_of_business: string | null;
+  coverage_type: string | null;
+  contract_type: string | null;
+  effective_date: string | null;
+  premium: number | null;
+  days_open: number;
+}
+
+export interface DeskWorkInProgress {
+  total_quotes: number;
+  total_draft_changes: number;
+  total_quoted_premium: number;
+  quotes: DeskWipQuote[];
+  draft_changes: DeskWipDraftChange[];
+}
+
+export interface DeskCommissionWatchMonth {
+  statement_month: string;
+  payment_month: string;
+  statement_label: string;
+  payment_label: string;
+  total_count: number;
+  reconciled_count: number;
+  unreconciled_count: number;
+  total_commission: number;
+  unreconciled_commission: number;
+}
+
+export interface DeskCommissionWatch {
+  months: DeskCommissionWatchMonth[];
+  latest_unreconciled_count: number;
+  latest_unreconciled_commission: number;
+  latest_payment_month: string | null;
+  latest_payment_label: string | null;
+  total_unreconciled_count: number;
+  total_unreconciled_commission: number;
+}
+
+export interface DeskRecentActivityItem {
+  id: string;
+  ledger: "primary" | "lifecycle";
+  transaction_type: string;
+  status: "pending" | "confirmed";
+  effective_date: string;
+  created_at: string;
+  premium: number | null;
+  agent_commission: number | null;
+  customer_code: string;
+  client_name: string;
+  policy_number: string | null;
+  quote_id: number;
+  change_id: number | null;
+  coverage_type: string | null;
+  contract_type: string | null;
+  line_of_business: string | null;
+}
+
+export interface DeskCrossSellItem {
+  customer_code: string;
+  client_name: string;
+  has_line: "Auto" | "Home";
+  missing_line: "Auto" | "Home";
+  policy_count: number;
+  total_premium: number;
+  next_expiry_date: string;
+  days_to_renewal: number;
+}
+
+export interface DeskCrossSell {
+  total_count: number;
+  items: DeskCrossSellItem[];
 }
 
 export interface DeskBookBreakdownRow {
@@ -73,6 +181,10 @@ export interface DeskDashboardSummary {
     trend: CommissionTrendPoint[];
   };
   renewal_pulse: DeskRenewalPulse;
+  work_in_progress: DeskWorkInProgress;
+  commission_watch: DeskCommissionWatch;
+  recent_activity: DeskRecentActivityItem[];
+  cross_sell: DeskCrossSell;
   book_breakdown: {
     by_lob: DeskBookBreakdownRow[];
     by_insurer: DeskBookBreakdownRow[];

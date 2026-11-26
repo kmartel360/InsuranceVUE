@@ -9,8 +9,8 @@ from urllib.parse import urlencode
 import jwt
 import requests
 from cryptography.fernet import Fernet, InvalidToken
-from flask import current_app
 
+from app.config import get_config
 from app.extensions import db
 import models
 
@@ -20,7 +20,7 @@ class CopilotIntegrationError(Exception):
 
 
 def _fernet() -> Fernet:
-    key = current_app.config.get("COPILOT_TOKEN_ENCRYPTION_KEY", "")
+    key = get_config("COPILOT_TOKEN_ENCRYPTION_KEY", "")
     if not key:
         raise CopilotIntegrationError("Copilot token encryption is not configured.")
     try:
@@ -31,9 +31,9 @@ def _fernet() -> Fernet:
 
 def is_configured() -> bool:
     if not all((
-        current_app.config.get("GITHUB_COPILOT_CLIENT_ID"),
-        current_app.config.get("GITHUB_COPILOT_CLIENT_SECRET"),
-        current_app.config.get("GITHUB_COPILOT_REDIRECT_URI"),
+        get_config("GITHUB_COPILOT_CLIENT_ID"),
+        get_config("GITHUB_COPILOT_CLIENT_SECRET"),
+        get_config("GITHUB_COPILOT_REDIRECT_URI"),
     )):
         return False
     try:
@@ -53,7 +53,7 @@ def make_state_token(user_id: int) -> str:
             "iat": now,
             "exp": now + timedelta(minutes=10),
         },
-        current_app.config["SECRET_KEY"],
+        get_config("SECRET_KEY"),
         algorithm="HS256",
     )
 
@@ -62,7 +62,7 @@ def verify_state_token(token: str) -> dict | None:
     try:
         payload = jwt.decode(
             token,
-            current_app.config["SECRET_KEY"],
+            get_config("SECRET_KEY"),
             algorithms=["HS256"],
             options={"require": ["exp", "iat", "nonce", "user_id", "purpose"]},
         )
@@ -75,8 +75,8 @@ def verify_state_token(token: str) -> dict | None:
 
 def build_authorization_url(state: str) -> str:
     params = {
-        "client_id": current_app.config["GITHUB_COPILOT_CLIENT_ID"],
-        "redirect_uri": current_app.config["GITHUB_COPILOT_REDIRECT_URI"],
+        "client_id": get_config("GITHUB_COPILOT_CLIENT_ID"),
+        "redirect_uri": get_config("GITHUB_COPILOT_REDIRECT_URI"),
         "state": state,
     }
     return f"https://github.com/login/oauth/authorize?{urlencode(params)}"
@@ -87,10 +87,10 @@ def exchange_code(code: str) -> dict:
         "https://github.com/login/oauth/access_token",
         headers={"Accept": "application/json"},
         json={
-            "client_id": current_app.config["GITHUB_COPILOT_CLIENT_ID"],
-            "client_secret": current_app.config["GITHUB_COPILOT_CLIENT_SECRET"],
+            "client_id": get_config("GITHUB_COPILOT_CLIENT_ID"),
+            "client_secret": get_config("GITHUB_COPILOT_CLIENT_SECRET"),
             "code": code,
-            "redirect_uri": current_app.config["GITHUB_COPILOT_REDIRECT_URI"],
+            "redirect_uri": get_config("GITHUB_COPILOT_REDIRECT_URI"),
         },
         timeout=(5, 15),
     )
@@ -106,8 +106,8 @@ def refresh_access_token(refresh_token: str) -> dict:
         "https://github.com/login/oauth/access_token",
         headers={"Accept": "application/json"},
         json={
-            "client_id": current_app.config["GITHUB_COPILOT_CLIENT_ID"],
-            "client_secret": current_app.config["GITHUB_COPILOT_CLIENT_SECRET"],
+            "client_id": get_config("GITHUB_COPILOT_CLIENT_ID"),
+            "client_secret": get_config("GITHUB_COPILOT_CLIENT_SECRET"),
             "grant_type": "refresh_token",
             "refresh_token": refresh_token,
         },

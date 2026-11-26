@@ -6,6 +6,14 @@ import DashboardDeskView from "@/components/dashboard/desk/DashboardDeskView.vue
 import { dashboardDeskApi, type DeskDashboardSummary } from "@/services/dashboardDeskApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
 
+vi.mock("vue-router", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  RouterLink: {
+    props: ["to"],
+    template: '<a :href="typeof to === \'string\' ? to : \'#\'"><slot /></a>',
+  },
+}));
+
 vi.mock("vue3-apexcharts", () => ({
   default: { name: "ApexChart", template: '<div data-testid="apex-sparkline" />' },
 }));
@@ -183,6 +191,112 @@ const sampleSummary: DeskDashboardSummary = {
       { status: "lost", count: 0, total_premium: 0 },
       { status: "non_renewed", count: 0, total_premium: 0 },
     ],
+    next_month: {
+      month: "2026-12",
+      label: "Dec 2026",
+      count: 14,
+      total_premium: 32000,
+      at_risk_commission: 2800,
+    },
+    retention_90d: {
+      rate: 92.5,
+      renewed: 37,
+      lost: 2,
+      non_renewed: 1,
+      total_decided: 40,
+    },
+  },
+  work_in_progress: {
+    total_quotes: 2,
+    total_draft_changes: 1,
+    total_quoted_premium: 4800,
+    quotes: [
+      {
+        id: 40,
+        customer_code: "100009",
+        client_name: "Diana Prince",
+        is_prospect: true,
+        policy_number: null,
+        line_of_business: "Personal Auto",
+        insurance_company: "Aviva",
+        coverage_type: "auto",
+        contract_type: "auto",
+        premium: 2400,
+        start_date: "2026-12-15",
+        days_open: 4,
+      },
+    ],
+    draft_changes: [
+      {
+        id: 7,
+        quote_id: 10,
+        customer_code: "100001",
+        client_name: "Alice Smith",
+        policy_number: "AUTO-1",
+        line_of_business: "Personal Auto",
+        coverage_type: "auto",
+        contract_type: "auto",
+        effective_date: "2026-11-28",
+        premium: null,
+        days_open: 1,
+      },
+    ],
+  },
+  commission_watch: {
+    months: [
+      {
+        statement_month: "2026-10",
+        payment_month: "2026-11",
+        statement_label: "Oct 2026",
+        payment_label: "Nov 2026",
+        total_count: 34,
+        reconciled_count: 12,
+        unreconciled_count: 22,
+        total_commission: 9120,
+        unreconciled_commission: 6729,
+      },
+    ],
+    latest_unreconciled_count: 22,
+    latest_unreconciled_commission: 6729,
+    latest_payment_month: "2026-11",
+    latest_payment_label: "Nov 2026",
+    total_unreconciled_count: 22,
+    total_unreconciled_commission: 6729,
+  },
+  recent_activity: [
+    {
+      id: "primary:99",
+      ledger: "primary",
+      transaction_type: "NBS",
+      status: "confirmed",
+      effective_date: "2026-11-24",
+      created_at: "2026-11-24T15:00:00Z",
+      premium: 1850,
+      agent_commission: 165,
+      customer_code: "100005",
+      client_name: "Evan Wright",
+      policy_number: "AUTO-99",
+      quote_id: 99,
+      change_id: null,
+      coverage_type: "auto",
+      contract_type: "auto",
+      line_of_business: "Personal Auto",
+    },
+  ],
+  cross_sell: {
+    total_count: 1,
+    items: [
+      {
+        customer_code: "100006",
+        client_name: "Fiona Brooks",
+        has_line: "Auto",
+        missing_line: "Home",
+        policy_count: 1,
+        total_premium: 2600,
+        next_expiry_date: "2026-12-20",
+        days_to_renewal: 24,
+      },
+    ],
   },
   book_breakdown: {
     by_lob: [{ name: "Personal Auto", policy_count: 25, total_premium: 75000 }],
@@ -247,19 +361,29 @@ describe("DashboardDeskView", () => {
     expect(wrapper.text()).toContain("Pending Financials");
     expect(wrapper.text()).toContain("42 active");
 
-    // Zone 2 Left: Action Queue + Renewal Pulse
+    // Zone 2 Left: Action Queue + Renewal Pulse (with retention & next month)
     expect(wrapper.text()).toContain("Alice Smith");
     expect(wrapper.text()).toContain("General task");
     expect(wrapper.text()).toContain("6 of 10 worked");
+    expect(wrapper.text()).toContain("92.5% 90d retention");
+    expect(wrapper.text()).toContain("Dec 2026");
 
-    // Zone 2 Right: Today schedule + Earnings
+    // Zone 2 Right: Today schedule + Earnings (with unreconciled callout)
     expect(wrapper.text()).toContain("Lunch with Aviva rep");
     expect(wrapper.text()).toContain("Call underwriter");
     expect(wrapper.text()).toContain("+14% YoY");
+    expect(wrapper.text()).toContain("22 unreconciled");
 
-    // Zone 3 Bottom: Book Breakdown
-    expect(wrapper.text()).toContain("Personal Auto");
-    expect(wrapper.text()).toContain("Aviva");
+    // Zone 3 Bottom: All 4 operational review cards
+    expect(wrapper.text()).toContain("Work in Progress");
+    expect(wrapper.text()).toContain("Diana Prince");
+    expect(wrapper.text()).toContain("Commission & Statement Watch");
+    expect(wrapper.text()).toContain("12 of 34 checked off");
+    expect(wrapper.text()).toContain("Recent Book Activity");
+    expect(wrapper.text()).toContain("Evan Wright");
+    expect(wrapper.text()).toContain("Cross-Sell Opportunities");
+    expect(wrapper.text()).toContain("Fiona Brooks");
+    expect(wrapper.text()).toContain("Pitch Home");
 
     // A/B toggle emits switch-classic
     const classicBtn = wrapper.findAll("button").find((b) => b.text().trim() === "Classic");

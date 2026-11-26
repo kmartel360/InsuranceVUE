@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import date
+from collections import defaultdict
+from datetime import date, datetime, timedelta, timezone
 
+from dateutil.relativedelta import relativedelta
+from sqlalchemy import and_, or_
+from sqlalchemy.orm import aliased
+
+import models
+from app.extensions import db
 from app.services.policy import rewrite_analytics as analytics
+from app.services.policy import rewrite_lines
 from app.services.policy.rewrite_renewal_pipeline_service import (
     RENEWAL_STATUSES,
     list_expiring_terms,
@@ -15,6 +23,27 @@ _MONTH_NAMES = (
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 )
+
+
+def _contract_type(line, quote):
+    if line is None:
+        return None
+    try:
+        return rewrite_lines.contract_type(line, quote.contract_data)
+    except Exception:
+        return line.coverage_type
+
+
+def _payment_month_from_statement(statement_month: str) -> str:
+    year, month = map(int, statement_month.split("-"))
+    if month == 12:
+        return f"{year + 1}-01"
+    return f"{year}-{month + 1:02d}"
+
+
+def _month_label(ym: str) -> str:
+    year, month = map(int, ym.split("-"))
+    return f"{_MONTH_NAMES[month - 1]} {year}"
 
 
 def _ytd_payload(writing_user_id: int, today: date):
@@ -94,6 +123,61 @@ def _ytd_payload(writing_user_id: int, today: date):
     }
 
 
+def _retention_90d(writing_user_id: int, today: date):
+    window_start = today - timedelta(days=90)
+    successor = aliased(models.PolicyRewriteQuote)
+    cancellation = aliased(models.PolicyRewriteCancellation)
+
+    rows = (
+        db.session.query(
+            models.PolicyRewriteQuote.id,
+            models.PolicyRewriteQuote.renewal_status,
+            db.session.query(successor.id)
+            .filter(
+                successor.renewal_of_id == models.PolicyRewriteQuote.id,
+                successor.status == "issued",
+            )
+            .exists()
+            .label("has_successor"),
+        )
+        .filter(
+            models.PolicyRewriteQuote.status == "issued",
+            models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+            models.PolicyRewriteQuote.is_historical_stub.is_(False),
+            models.PolicyRewriteQuote.expiry_date >= window_start,
+            models.PolicyRewriteQuote.expiry_date <= today,
+            ~db.session.query(cancellation.id)
+            .filter(
+                cancellation.quote_id == models.PolicyRewriteQuote.id,
+                cancellation.restored_at.is_(None),
+            )
+            .exists(),
+        )
+        .all()
+    )
+
+    renewed = 0
+    lost = 0
+    non_renewed = 0
+    for _qid, status, has_successor in rows:
+        if has_successor or status == "renewed":
+            renewed += 1
+        elif status == "lost":
+            lost += 1
+        elif status == "non_renewed":
+            non_renewed += 1
+
+    decided = renewed + lost + non_renewed
+    rate = round((renewed / decided) * 100, 1) if decided > 0 else None
+    return {
+        "rate": rate,
+        "renewed": renewed,
+        "lost": lost,
+        "non_renewed": non_renewed,
+        "total_decided": decided,
+    }
+
+
 def _renewal_pulse(writing_user_id: int, today: date):
     month_key = f"{today.year}-{today.month:02d}"
     pipeline = list_expiring_terms(writing_user_id, month=month_key, today=today)
@@ -108,12 +192,429 @@ def _renewal_pulse(writing_user_id: int, today: date):
             "total_premium": round(sum(float(t["premium"] or 0) for t in matching), 2),
         })
 
+    next_month_date = today.replace(day=1) + relativedelta(months=1)
+    next_month_key = f"{next_month_date.year}-{next_month_date.month:02d}"
+    next_pipeline = list_expiring_terms(writing_user_id, month=next_month_key, today=today)
+    next_terms = next_pipeline["terms"]
+
     return {
         "month": month_key,
         "total_count": len(terms),
         "total_premium": round(sum(float(t["premium"] or 0) for t in terms), 2),
         "at_risk_commission": round(sum(float(t["at_risk_commission"] or 0) for t in terms), 2),
         "statuses": statuses,
+        "next_month": {
+            "month": next_month_key,
+            "label": _month_label(next_month_key),
+            "count": len(next_terms),
+            "total_premium": round(sum(float(t["premium"] or 0) for t in next_terms), 2),
+            "at_risk_commission": round(
+                sum(float(t["at_risk_commission"] or 0) for t in next_terms), 2
+            ),
+        },
+        "retention_90d": _retention_90d(writing_user_id, today),
+    }
+
+
+def _work_in_progress(writing_user_id: int, today: date):
+    quote_rows = (
+        db.session.query(
+            models.PolicyRewriteQuote,
+            models.Account,
+            models.LineOfBusiness,
+            models.InsuranceCompany,
+        )
+        .join(
+            models.Account,
+            models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
+        )
+        .outerjoin(
+            models.LineOfBusiness,
+            models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
+        )
+        .outerjoin(
+            models.InsuranceCompany,
+            models.PolicyRewriteQuote.insurance_company_id == models.InsuranceCompany.id,
+        )
+        .filter(
+            models.PolicyRewriteQuote.status == "quote",
+            models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+            models.PolicyRewriteQuote.x_date_dismissed_at.is_(None),
+            or_(
+                models.Account.is_prospect.is_(False),
+                models.Account.lifecycle_status.is_(None),
+                models.Account.lifecycle_status.notin_(["won", "lost"]),
+            ),
+        )
+        .order_by(models.PolicyRewriteQuote.updated_at.desc(), models.PolicyRewriteQuote.id.desc())
+        .all()
+    )
+
+    total_quotes = len(quote_rows)
+    total_quoted_premium = round(
+        sum(float(q.premium or 0) for q, _, _, _ in quote_rows), 2
+    )
+    quotes = []
+    for quote, account, line, company in quote_rows[:8]:
+        created_d = quote.created_at.date() if quote.created_at else today
+        quotes.append({
+            "id": quote.id,
+            "customer_code": account.customer_code,
+            "client_name": account.name,
+            "is_prospect": bool(account.is_prospect),
+            "policy_number": quote.policy_number,
+            "line_of_business": line.name if line else None,
+            "insurance_company": company.name if company else None,
+            "coverage_type": line.coverage_type if line else None,
+            "contract_type": _contract_type(line, quote),
+            "premium": float(quote.premium) if quote.premium is not None else None,
+            "start_date": quote.start_date.isoformat() if quote.start_date else None,
+            "days_open": max(0, (today - created_d).days),
+        })
+
+    change_rows = (
+        db.session.query(
+            models.PolicyRewriteChange,
+            models.PolicyRewriteQuote,
+            models.Account,
+            models.LineOfBusiness,
+        )
+        .join(
+            models.PolicyRewriteQuote,
+            models.PolicyRewriteChange.quote_id == models.PolicyRewriteQuote.id,
+        )
+        .join(
+            models.Account,
+            models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
+        )
+        .outerjoin(
+            models.LineOfBusiness,
+            models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
+        )
+        .filter(
+            models.PolicyRewriteChange.status == "draft",
+            models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+        )
+        .order_by(models.PolicyRewriteChange.created_at.desc(), models.PolicyRewriteChange.id.desc())
+        .all()
+    )
+
+    total_draft_changes = len(change_rows)
+    draft_changes = []
+    for change, quote, account, line in change_rows[:8]:
+        created_d = change.created_at.date() if change.created_at else today
+        draft_changes.append({
+            "id": change.id,
+            "quote_id": quote.id,
+            "customer_code": account.customer_code,
+            "client_name": account.name,
+            "policy_number": quote.policy_number,
+            "line_of_business": line.name if line else None,
+            "coverage_type": line.coverage_type if line else None,
+            "contract_type": _contract_type(line, quote),
+            "effective_date": change.effective_at.date().isoformat() if change.effective_at else None,
+            "premium": float(change.premium) if change.premium is not None else None,
+            "days_open": max(0, (today - created_d).days),
+        })
+
+    return {
+        "total_quotes": total_quotes,
+        "total_draft_changes": total_draft_changes,
+        "total_quoted_premium": total_quoted_premium,
+        "quotes": quotes,
+        "draft_changes": draft_changes,
+    }
+
+
+def _commission_watch(writing_user_id: int, today: date):
+    """Track reconciliation progress across the 3 most recent prior statement months."""
+    first_of_month = today.replace(day=1)
+    prior_statement_months = [
+        (first_of_month - relativedelta(months=offset)).strftime("%Y-%m")
+        for offset in (1, 2, 3)
+    ]
+
+    buckets = {
+        sm: {
+            "statement_month": sm,
+            "payment_month": _payment_month_from_statement(sm),
+            "statement_label": _month_label(sm),
+            "payment_label": _month_label(_payment_month_from_statement(sm)),
+            "total_count": 0,
+            "reconciled_count": 0,
+            "unreconciled_count": 0,
+            "total_commission": 0.0,
+            "unreconciled_commission": 0.0,
+        }
+        for sm in prior_statement_months
+    }
+
+    for model_cls in (models.PolicyRewriteTransaction, models.PolicyRewriteLifecycleTransaction):
+        rows = (
+            db.session.query(
+                model_cls.statement_month,
+                model_cls.reconciled,
+                model_cls.agent_amount,
+            )
+            .join(
+                models.PolicyRewriteQuote,
+                model_cls.quote_id == models.PolicyRewriteQuote.id,
+            )
+            .filter(
+                models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+                model_cls.status == "confirmed",
+                model_cls.statement_month.in_(prior_statement_months),
+            )
+            .all()
+        )
+        for sm, reconciled, agent_amount in rows:
+            b = buckets.get(sm)
+            if not b:
+                continue
+            comm = float(agent_amount or 0)
+            b["total_count"] += 1
+            b["total_commission"] += comm
+            if reconciled:
+                b["reconciled_count"] += 1
+            else:
+                b["unreconciled_count"] += 1
+                b["unreconciled_commission"] += comm
+
+    months = []
+    for sm in prior_statement_months:
+        b = buckets[sm]
+        b["total_commission"] = round(b["total_commission"], 2)
+        b["unreconciled_commission"] = round(b["unreconciled_commission"], 2)
+        months.append(b)
+
+    latest = months[0] if months else None
+    return {
+        "months": months,
+        "latest_unreconciled_count": latest["unreconciled_count"] if latest else 0,
+        "latest_unreconciled_commission": latest["unreconciled_commission"] if latest else 0.0,
+        "latest_payment_month": latest["payment_month"] if latest else None,
+        "latest_payment_label": latest["payment_label"] if latest else None,
+        "total_unreconciled_count": sum(m["unreconciled_count"] for m in months),
+        "total_unreconciled_commission": round(
+            sum(m["unreconciled_commission"] for m in months), 2
+        ),
+    }
+
+
+def _recent_activity(writing_user_id: int, today: date):
+    cutoff_dt = datetime.combine(today - timedelta(days=30), datetime.min.time())
+    cutoff_dt_tz = cutoff_dt.replace(tzinfo=timezone.utc)
+
+    entries = []
+
+    primary_rows = (
+        db.session.query(
+            models.PolicyRewriteTransaction,
+            models.PolicyRewriteQuote,
+            models.Account,
+            models.LineOfBusiness,
+        )
+        .join(
+            models.PolicyRewriteQuote,
+            models.PolicyRewriteTransaction.quote_id == models.PolicyRewriteQuote.id,
+        )
+        .join(
+            models.Account,
+            models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
+        )
+        .outerjoin(
+            models.LineOfBusiness,
+            models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
+        )
+        .filter(
+            models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+            models.PolicyRewriteQuote.is_historical_stub.is_(False),
+            ~and_(
+                models.PolicyRewriteQuote.opening_premium_unrecorded.is_(True),
+                models.PolicyRewriteTransaction.transaction_type.in_(("NBS", "RWL")),
+            ),
+            models.PolicyRewriteTransaction.created_at >= cutoff_dt,
+        )
+        .order_by(models.PolicyRewriteTransaction.created_at.desc())
+        .limit(12)
+        .all()
+    )
+
+    for tx, quote, account, line in primary_rows:
+        sort_ts = (
+            tx.created_at.replace(tzinfo=timezone.utc)
+            if tx.created_at and tx.created_at.tzinfo is None
+            else (tx.created_at or cutoff_dt_tz)
+        )
+        entries.append((
+            sort_ts,
+            {
+                "id": f"primary:{tx.id}",
+                "ledger": "primary",
+                "transaction_type": tx.transaction_type,
+                "status": tx.status,
+                "effective_date": tx.effective_date.isoformat(),
+                "created_at": sort_ts.isoformat(),
+                "premium": float(tx.premium) if tx.premium is not None else None,
+                "agent_commission": float(tx.agent_amount) if tx.agent_amount is not None else None,
+                "customer_code": account.customer_code,
+                "client_name": account.name,
+                "policy_number": quote.policy_number,
+                "quote_id": quote.id,
+                "change_id": tx.change_id,
+                "coverage_type": line.coverage_type if line else None,
+                "contract_type": _contract_type(line, quote),
+                "line_of_business": line.name if line else None,
+            },
+        ))
+
+    lifecycle_rows = (
+        db.session.query(
+            models.PolicyRewriteLifecycleTransaction,
+            models.PolicyRewriteQuote,
+            models.Account,
+            models.LineOfBusiness,
+        )
+        .join(
+            models.PolicyRewriteQuote,
+            models.PolicyRewriteLifecycleTransaction.quote_id == models.PolicyRewriteQuote.id,
+        )
+        .join(
+            models.Account,
+            models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
+        )
+        .outerjoin(
+            models.LineOfBusiness,
+            models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
+        )
+        .filter(
+            models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+            models.PolicyRewriteQuote.is_historical_stub.is_(False),
+            models.PolicyRewriteLifecycleTransaction.created_at >= cutoff_dt_tz,
+        )
+        .order_by(models.PolicyRewriteLifecycleTransaction.created_at.desc())
+        .limit(12)
+        .all()
+    )
+
+    for tx, quote, account, line in lifecycle_rows:
+        sort_ts = (
+            tx.created_at.replace(tzinfo=timezone.utc)
+            if tx.created_at and tx.created_at.tzinfo is None
+            else (tx.created_at or cutoff_dt_tz)
+        )
+        entries.append((
+            sort_ts,
+            {
+                "id": f"lifecycle:{tx.id}",
+                "ledger": "lifecycle",
+                "transaction_type": tx.transaction_type,
+                "status": tx.status,
+                "effective_date": tx.effective_date.isoformat(),
+                "created_at": sort_ts.isoformat(),
+                "premium": float(tx.premium) if tx.premium is not None else None,
+                "agent_commission": float(tx.agent_amount) if tx.agent_amount is not None else None,
+                "customer_code": account.customer_code,
+                "client_name": account.name,
+                "policy_number": quote.policy_number,
+                "quote_id": quote.id,
+                "change_id": None,
+                "coverage_type": line.coverage_type if line else None,
+                "contract_type": _contract_type(line, quote),
+                "line_of_business": line.name if line else None,
+            },
+        ))
+
+    entries.sort(key=lambda pair: pair[0], reverse=True)
+    return [row for _, row in entries[:10]]
+
+
+def _cross_sell_opportunities(writing_user_id: int, today: date):
+    successor = aliased(models.PolicyRewriteQuote)
+    cancellation = aliased(models.PolicyRewriteCancellation)
+
+    rows = (
+        db.session.query(
+            models.PolicyRewriteQuote,
+            models.Account,
+            models.LineOfBusiness,
+        )
+        .join(
+            models.Account,
+            models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
+        )
+        .join(
+            models.LineOfBusiness,
+            models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
+        )
+        .filter(
+            models.PolicyRewriteQuote.status == "issued",
+            models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+            models.PolicyRewriteQuote.is_historical_stub.is_(False),
+            models.PolicyRewriteQuote.start_date <= today,
+            models.PolicyRewriteQuote.expiry_date > today,
+            models.Account.is_prospect.is_(False),
+            models.Account.active.is_(True),
+            ~db.session.query(successor.id)
+            .filter(
+                successor.renewal_of_id == models.PolicyRewriteQuote.id,
+                successor.status == "issued",
+                successor.start_date <= today,
+            )
+            .exists(),
+            ~db.session.query(cancellation.id)
+            .filter(
+                cancellation.quote_id == models.PolicyRewriteQuote.id,
+                cancellation.restored_at.is_(None),
+            )
+            .exists(),
+        )
+        .all()
+    )
+
+    by_client: dict[str, dict] = {}
+    for quote, account, line in rows:
+        entry = by_client.setdefault(
+            account.customer_code,
+            {
+                "customer_code": account.customer_code,
+                "client_name": account.name,
+                "coverage_types": set(),
+                "policy_count": 0,
+                "total_premium": 0.0,
+                "next_expiry_date": quote.expiry_date,
+            },
+        )
+        cov = (line.coverage_type or "").lower()
+        if cov:
+            entry["coverage_types"].add(cov)
+        entry["policy_count"] += 1
+        entry["total_premium"] += float(quote.premium or 0)
+        if quote.expiry_date < entry["next_expiry_date"]:
+            entry["next_expiry_date"] = quote.expiry_date
+
+    candidates = []
+    for entry in by_client.values():
+        covs = entry["coverage_types"]
+        has_auto = "auto" in covs
+        has_home = "home" in covs
+        if has_auto == has_home:
+            continue  # already bundled or commercial-only
+        candidates.append({
+            "customer_code": entry["customer_code"],
+            "client_name": entry["client_name"],
+            "has_line": "Auto" if has_auto else "Home",
+            "missing_line": "Home" if has_auto else "Auto",
+            "policy_count": entry["policy_count"],
+            "total_premium": round(entry["total_premium"], 2),
+            "next_expiry_date": entry["next_expiry_date"].isoformat(),
+            "days_to_renewal": (entry["next_expiry_date"] - today).days,
+        })
+
+    candidates.sort(key=lambda row: (row["days_to_renewal"], -row["total_premium"]))
+    return {
+        "total_count": len(candidates),
+        "items": candidates[:8],
     }
 
 
@@ -174,6 +675,10 @@ def dashboard_summary(user, *, today: date | None = None) -> dict:
     earnings_block = _ytd_payload(user.id, today)
     trend = analytics.commission_trend(user.id, 6, today=today)
     renewal_pulse = _renewal_pulse(user.id, today)
+    work_in_progress = _work_in_progress(user.id, today)
+    commission_watch = _commission_watch(user.id, today)
+    recent_activity = _recent_activity(user.id, today)
+    cross_sell = _cross_sell_opportunities(user.id, today)
 
     return {
         "as_of": today.isoformat(),
@@ -194,5 +699,9 @@ def dashboard_summary(user, *, today: date | None = None) -> dict:
             "trend": trend,
         },
         "renewal_pulse": renewal_pulse,
+        "work_in_progress": work_in_progress,
+        "commission_watch": commission_watch,
+        "recent_activity": recent_activity,
+        "cross_sell": cross_sell,
         "book_breakdown": _book_breakdown(book),
     }

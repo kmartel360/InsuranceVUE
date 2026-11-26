@@ -1,44 +1,43 @@
-"""Query validation for rewrite reporting endpoints."""
+"""Query and command contracts for rewrite reporting endpoints (Pydantic v2)."""
 
-from marshmallow import Schema, fields, pre_load, validate
+from __future__ import annotations
 
+from typing import Annotated, Any
 
-class RewriteEarningsQuerySchema(Schema):
-    fiscal_year = fields.Integer(
-        required=True,
-        validate=validate.Range(min=2000, max=2100),
-    )
+from pydantic import Field, field_validator
 
+from app.validation import StrictModel
 
-class RewriteEarningsMonthQuerySchema(Schema):
-    month = fields.String(
-        required=True,
-        validate=validate.Regexp(r"^\d{4}-(0[1-9]|1[0-2])$"),
-    )
+_MONTH_PATTERN = r"^\d{4}-(0[1-9]|1[0-2])$"
+_MonthStr = Annotated[str, Field(pattern=_MONTH_PATTERN)]
 
 
-class RewriteBookOfBusinessQuerySchema(Schema):
-    active_only = fields.Boolean(load_default=True)
+class RewriteEarningsQuerySchema(StrictModel):
+    fiscal_year: Annotated[int, Field(ge=2000, le=2100)]
 
 
-class RewriteDashboardStatsQuerySchema(Schema):
-    months = fields.List(
-        fields.String(validate=validate.Regexp(r"^\d{4}-(0[1-9]|1[0-2])$")),
-        required=True,
-        validate=validate.Length(min=1, max=36),
-    )
-
-    @pre_load
-    def split_months(self, data, **kwargs):
-        raw = data.get("months")
-        if isinstance(raw, str):
-            return {**data, "months": [month.strip() for month in raw.split(",") if month.strip()]}
-        return data
+class RewriteEarningsMonthQuerySchema(StrictModel):
+    month: _MonthStr
 
 
-class RewriteCommissionTrendQuerySchema(Schema):
-    months = fields.Integer(load_default=6, validate=validate.Range(min=1, max=24))
+class RewriteBookOfBusinessQuerySchema(StrictModel):
+    active_only: bool = True
 
 
-class RewriteReconcileSchema(Schema):
-    reconciled = fields.Boolean(required=True)
+class RewriteDashboardStatsQuerySchema(StrictModel):
+    months: Annotated[list[_MonthStr], Field(min_length=1, max_length=36)]
+
+    @field_validator("months", mode="before")
+    @classmethod
+    def split_months(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return [month.strip() for month in value.split(",") if month.strip()]
+        return value
+
+
+class RewriteCommissionTrendQuerySchema(StrictModel):
+    months: Annotated[int, Field(ge=1, le=24)] = 6
+
+
+class RewriteReconcileSchema(StrictModel):
+    reconciled: bool

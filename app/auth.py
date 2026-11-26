@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify, g, make_response, current_app
+from flask import Blueprint, request, jsonify, g, make_response, current_app, has_request_context
 from flask_httpauth import HTTPTokenAuth
 from app.utils.password import hash_password, verify_password
 from datetime import datetime, timedelta
@@ -715,6 +715,8 @@ def google_unlink():
 # Middleware to extract user from JWT token
 def get_current_user():
     """Extract user from JWT token in request cookie or header"""
+    if not has_request_context():
+        return None
     token = request.cookies.get('access_token', '')
     if not token:
         auth_header = request.headers.get('Authorization', '')

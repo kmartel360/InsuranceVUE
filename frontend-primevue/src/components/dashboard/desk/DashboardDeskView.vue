@@ -119,6 +119,7 @@
         />
         <DeskEarningsPanel
           :earnings="summary?.earnings ?? null"
+          :commission-watch="summary?.commission_watch ?? null"
           :month-label="monthLabel"
           :loading="loadingSummary"
         />
@@ -126,11 +127,25 @@
       </div>
     </div>
 
-    <!-- ── Zone 3: Quiet Bottom Section (Book Breakdown) ──────────────────── -->
-    <DeskBookBreakdown
-      :breakdown="summary?.book_breakdown ?? null"
-      :loading="loadingSummary"
-    />
+    <!-- ── Zone 3: Operational Review Cards (2x2 Grid) ───────────────────── -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+      <DeskWorkInProgress
+        :wip="summary?.work_in_progress ?? null"
+        :loading="loadingSummary"
+      />
+      <DeskCommissionWatch
+        :watch-data="summary?.commission_watch ?? null"
+        :loading="loadingSummary"
+      />
+      <DeskRecentActivity
+        :items="summary?.recent_activity ?? null"
+        :loading="loadingSummary"
+      />
+      <DeskCrossSellPanel
+        :cross-sell="summary?.cross_sell ?? null"
+        :loading="loadingSummary"
+      />
+    </div>
 
     <!-- ── Dialogs ────────────────────────────────────────────────────────── -->
     <ClientFormDialog v-model="showAddClientDialog" :initial-data="null" />
@@ -177,7 +192,10 @@ import DeskRenewalPulse from "./DeskRenewalPulse.vue";
 import DeskTodaySchedule from "./DeskTodaySchedule.vue";
 import DeskEarningsPanel from "./DeskEarningsPanel.vue";
 import DeskRecentClients from "./DeskRecentClients.vue";
-import DeskBookBreakdown from "./DeskBookBreakdown.vue";
+import DeskWorkInProgress from "./DeskWorkInProgress.vue";
+import DeskCommissionWatch from "./DeskCommissionWatch.vue";
+import DeskRecentActivity from "./DeskRecentActivity.vue";
+import DeskCrossSellPanel from "./DeskCrossSellPanel.vue";
 import { activitiesApi, type ClientActivity } from "@/services/activitiesApi";
 import { dashboardDeskApi, type DeskDashboardSummary } from "@/services/dashboardDeskApi";
 import { googleCalendarApi, type GoogleCalendarEvent } from "@/services/googleCalendarApi";

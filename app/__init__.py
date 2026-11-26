@@ -122,6 +122,7 @@ def create_app(config_object=Config):
     from werkzeug.exceptions import HTTPException
     from flask import jsonify as _jsonify
     from apifairy.exceptions import ValidationError as _ApifairyValidationError
+    from .validation import DomainValidationError as _DomainValidationError
 
     @app.errorhandler(_ApifairyValidationError)
     def handle_apifairy_validation_error(e):
@@ -130,6 +131,10 @@ def create_app(config_object=Config):
         # Exception handler below and incorrectly returns 500. See
         # design_docs/CODE_AUDIT_FINDINGS.md finding #6.
         return _jsonify({'error': 'Validation failed', 'details': e.messages}), e.status_code
+
+    @app.errorhandler(_DomainValidationError)
+    def handle_domain_validation_error(e):
+        return _jsonify({'error': 'Validation failed', 'details': e.details}), e.status_code
 
     @app.errorhandler(Exception)
     def handle_unhandled_exception(e):

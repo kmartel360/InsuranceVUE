@@ -141,59 +141,6 @@ def lock_commercial_coverage(coverage):
         raise PolicyHistoryError("Commercial coverage was relinked. Reload before continuing.")
 
 
-def guard_coverage_request(shell_model, in_scope):
-    """Cover direct asset, detail, and change-log routes as well as bind."""
-    from flask import request, jsonify, abort
-    from app.auth import get_current_user
-
-    if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
-        return None
-    # Legacy conversion's policy_id identifies a PolicyTerm, not a coverage shell.
-    if request.endpoint.endswith(".convert_legacy_policy"):
-        from app.api.utils import policy_in_scope
-        term = db.session.get(models.PolicyTerm, (request.view_args or {}).get("policy_id"))
-        if term is None or not policy_in_scope(get_current_user(), term):
-            abort(404)
-        try:
-            require_current_term(term)
-        except PolicyHistoryError as exc:
-            db.session.rollback()
-            return jsonify({"success": False, "error": str(exc)}), 400
-        return None
-    shell_id = (request.view_args or {}).get("policy_id")
-    if shell_id is None or request.path.endswith("/changes/start"):
-        return None
-    shell = db.session.get(shell_model, shell_id)
-    if shell is None or not in_scope(get_current_user(), shell):
-        abort(404)
-    try:
-        lock_coverage_policy(shell)
-        if request.path.endswith("/financials"):
-            log_model = models.AutoChangeLog if shell_model is models.AutoPolicy else models.HomePolicyChangeLog
-            log = db.session.get(log_model, request.view_args["log_id"])
-            parent_field = "auto_policy_id" if shell_model is models.AutoPolicy else "home_policy_id"
-            parent_id = getattr(log, parent_field) if log else None
-            if log is None or parent_id != shell.id:
-                abort(404)
-            if log.linked_policy_event_id:
-                require_mutable_transaction(db.session.get(models.PolicyTransaction, log.linked_policy_event_id))
-            data = request.get_json(silent=True) or {}
-            if "linked_policy_event_id" in data and data["linked_policy_event_id"] != log.linked_policy_event_id:
-                if log.linked_policy_event_id is not None:
-                    raise PolicyHistoryError("A bound coverage change cannot be detached or reassigned through financial edits.")
-                event_id = data["linked_policy_event_id"]
-                if not isinstance(event_id, int) or isinstance(event_id, bool):
-                    raise PolicyHistoryError("A linked transaction ID must be an integer.")
-                event = db.session.get(models.PolicyTransaction, event_id)
-                if event is None or event.policy_id != shell.linked_policy_id:
-                    raise PolicyHistoryError("The linked transaction must belong to this coverage policy's bound term.")
-                require_mutable_transaction(event)
-    except PolicyHistoryError as exc:
-        db.session.rollback()
-        return jsonify({"success": False, "error": str(exc)}), 400
-    return None
-
-
 def audit_history(operation, entity_type, entity_id, before, **changes):
     create_audit_log(
         db, operation, entity_type, entity_id,

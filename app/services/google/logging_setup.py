@@ -12,22 +12,21 @@ import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from flask import current_app
+from app.config import get_instance_path
 
 _LOGGER_NAME = 'google_auth'
-_configured_app_ids: set[int] = set()
+_configured_paths: set[Path] = set()
 
 
 def get_google_auth_logger() -> logging.Logger:
     """Return the 'google_auth' logger, attaching its rotating file handler
-    (instance/logs/google_auth.log) on first use per running app instance."""
+    (instance/logs/google_auth.log) on first use per instance directory."""
     logger = logging.getLogger(_LOGGER_NAME)
 
-    app = current_app._get_current_object() if current_app else None
-    if app is None or id(app) in _configured_app_ids:
+    log_dir = get_instance_path() / 'logs'
+    if log_dir in _configured_paths:
         return logger
 
-    log_dir = Path(app.instance_path) / 'logs'
     log_dir.mkdir(parents=True, exist_ok=True)
 
     formatter = logging.Formatter(
@@ -47,6 +46,6 @@ def get_google_auth_logger() -> logging.Logger:
     logger.setLevel(logging.DEBUG)
     logger.propagate = True  # also still bubbles up to the main app.log
 
-    _configured_app_ids.add(id(app))
+    _configured_paths.add(log_dir)
     logger.info('Google auth diagnostic logging initialised → %s/google_auth.log', log_dir)
     return logger

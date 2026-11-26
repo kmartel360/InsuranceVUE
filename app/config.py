@@ -74,3 +74,31 @@ class Config:
     COPILOT_TOKEN_ENCRYPTION_KEY = os.getenv('COPILOT_TOKEN_ENCRYPTION_KEY', '')
 
     FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173').rstrip('/')
+
+
+def get_config(key: str, default=None):
+    """Read a runtime config value from Flask's current_app when active, else Config/env.
+
+    Keeps domain services decoupled from ``flask.current_app`` so they work identically
+    under Flask, FastAPI, and standalone scripts/tests.
+    """
+    try:
+        from flask import current_app, has_app_context
+        if has_app_context():
+            return current_app.config.get(key, default)
+    except ImportError:
+        pass
+    if hasattr(Config, key):
+        return getattr(Config, key)
+    return os.getenv(key, default)
+
+
+def get_instance_path() -> Path:
+    """Return the runtime instance directory (Flask instance_path if active, else repo instance/)."""
+    try:
+        from flask import current_app, has_app_context
+        if has_app_context():
+            return Path(current_app.instance_path)
+    except ImportError:
+        pass
+    return Path(__file__).resolve().parents[1] / 'instance'

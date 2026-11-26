@@ -10,6 +10,7 @@ from apifairy.exceptions import ValidationError as ApifairyValidationError
 from decimal import Decimal, InvalidOperation
 from datetime import date, datetime
 from sqlalchemy.orm.exc import StaleDataError
+from app.validation import DomainValidationError
 
 
 # ============================================================================
@@ -52,6 +53,11 @@ def register_error_handlers(bp):
         design_docs/CODE_AUDIT_FINDINGS.md finding #6.
         """
         return jsonify({'error': 'Validation failed', 'details': e.messages}), e.status_code
+
+    @bp.errorhandler(DomainValidationError)
+    def handle_domain_validation_error(e):
+        """Handle app-owned validation errors that bubble out of services or Pydantic models."""
+        return jsonify({'error': 'Validation failed', 'details': e.details}), e.status_code
 
     @bp.errorhandler(400)
     def handle_bad_request(e):
@@ -901,3 +907,63 @@ class DataSerializer:
             data = {k: v for k, v in data.items() if k not in exclude_fields}
         
         return data
+
+
+def guard_coverage_request(shell_model, in_scope):
+    """Flask before_request guard covering legacy coverage asset, detail, and change-log routes."""
+    from flask import abort
+    from app.auth import get_current_user
+    from app.extensions import db
+    from app.services.policy.history_service import (
+        PolicyHistoryError,
+        lock_coverage_policy,
+        require_current_term,
+        require_mutable_transaction,
+    )
+    import models
+
+    if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
+        return None
+    # Legacy conversion's policy_id identifies a PolicyTerm, not a coverage shell.
+    if request.endpoint and request.endpoint.endswith(".convert_legacy_policy"):
+        term = db.session.get(models.PolicyTerm, (request.view_args or {}).get("policy_id"))
+        if term is None or not policy_in_scope(get_current_user(), term):
+            abort(404)
+        try:
+            require_current_term(term)
+        except PolicyHistoryError as exc:
+            db.session.rollback()
+            return jsonify({"success": False, "error": str(exc)}), 400
+        return None
+    shell_id = (request.view_args or {}).get("policy_id")
+    if shell_id is None or request.path.endswith("/changes/start"):
+        return None
+    shell = db.session.get(shell_model, shell_id)
+    if shell is None or not in_scope(get_current_user(), shell):
+        abort(404)
+    try:
+        lock_coverage_policy(shell)
+        if request.path.endswith("/financials"):
+            log_model = models.AutoChangeLog if shell_model is models.AutoPolicy else models.HomePolicyChangeLog
+            log = db.session.get(log_model, request.view_args["log_id"])
+            parent_field = "auto_policy_id" if shell_model is models.AutoPolicy else "home_policy_id"
+            parent_id = getattr(log, parent_field) if log else None
+            if log is None or parent_id != shell.id:
+                abort(404)
+            if log.linked_policy_event_id:
+                require_mutable_transaction(db.session.get(models.PolicyTransaction, log.linked_policy_event_id))
+            data = request.get_json(silent=True) or {}
+            if "linked_policy_event_id" in data and data["linked_policy_event_id"] != log.linked_policy_event_id:
+                if log.linked_policy_event_id is not None:
+                    raise PolicyHistoryError("A bound coverage change cannot be detached or reassigned through financial edits.")
+                event_id = data["linked_policy_event_id"]
+                if not isinstance(event_id, int) or isinstance(event_id, bool):
+                    raise PolicyHistoryError("A linked transaction ID must be an integer.")
+                event = db.session.get(models.PolicyTransaction, event_id)
+                if event is None or event.policy_id != shell.linked_policy_id:
+                    raise PolicyHistoryError("The linked transaction must belong to this coverage policy's bound term.")
+                require_mutable_transaction(event)
+    except PolicyHistoryError as exc:
+        db.session.rollback()
+        return jsonify({"success": False, "error": str(exc)}), 400
+    return None

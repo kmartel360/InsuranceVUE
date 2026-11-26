@@ -1,37 +1,42 @@
-"""Request contracts for the rewrite renewal pipeline."""
+"""Request contracts for the rewrite renewal pipeline (Pydantic v2)."""
+
+from __future__ import annotations
 
 from datetime import datetime
+from typing import Annotated, Literal
 
-from marshmallow import RAISE, Schema, ValidationError, fields, validate, validates_schema
+from pydantic import Field, field_validator, model_validator
 
 from app.services.policy.rewrite_renewal_pipeline_service import RENEWAL_STATUSES
+from app.validation import DomainValidationError, PositiveStrictInt, StrictModel
 
 
-class RewriteRenewalPipelineQuerySchema(Schema):
-    class Meta:
-        unknown = RAISE
+class RewriteRenewalPipelineQuerySchema(StrictModel):
+    month: Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")] | None = None
+    window: Literal["30", "60", "90"] | None = None
 
-    month = fields.String(validate=validate.Regexp(r"^\d{4}-(0[1-9]|1[0-2])$"))
-    window = fields.String(validate=validate.OneOf(["30", "60", "90"]))
-
-    @validates_schema
-    def validate_range(self, data, **kwargs):
-        month = data.get("month")
-        window = data.get("window")
-        if bool(month) == bool(window):
-            raise ValidationError("Provide exactly one of month or window.")
-        if month:
+    @model_validator(mode="after")
+    def validate_range(self) -> RewriteRenewalPipelineQuerySchema:
+        if bool(self.month) == bool(self.window):
+            raise ValueError("Provide exactly one of month or window.")
+        if self.month is not None:
             try:
-                start = datetime.strptime(month, "%Y-%m").date()
+                start = datetime.strptime(self.month, "%Y-%m").date()
             except ValueError as error:
-                raise ValidationError({"month": ["Use a valid YYYY-MM month."]}) from error
+                raise DomainValidationError({"month": ["Use a valid YYYY-MM month."]}) from error
             if start.year >= 9999:
-                raise ValidationError({"month": ["Choose a year before 9999."]})
+                raise DomainValidationError({"month": ["Choose a year before 9999."]})
+        return self
 
 
-class RewriteRenewalPipelineStatusSchema(Schema):
-    class Meta:
-        unknown = RAISE
+class RewriteRenewalPipelineStatusSchema(StrictModel):
+    version: PositiveStrictInt
+    renewal_status: str
 
-    version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
-    renewal_status = fields.String(required=True, validate=validate.OneOf(RENEWAL_STATUSES))
+    @field_validator("renewal_status")
+    @classmethod
+    def validate_renewal_status(cls, value: str) -> str:
+        if value not in RENEWAL_STATUSES:
+            allowed = ", ".join(RENEWAL_STATUSES)
+            raise ValueError(f"Must be one of: {allowed}.")
+        return value

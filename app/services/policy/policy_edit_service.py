@@ -1,6 +1,6 @@
 """Validated quote inputs and issued-policy metadata edits."""
 
-from marshmallow import ValidationError
+from app.validation import DomainValidationError as ValidationError
 
 import models
 from app.extensions import db

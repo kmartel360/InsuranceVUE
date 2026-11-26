@@ -24,7 +24,7 @@ def confirmation_status(policy, event):
 
 
 def validate_edit(event, values):
-    from marshmallow import ValidationError
+    from app.validation import DomainValidationError as ValidationError
 
     if event.status in {'confirmed', 'paid'} and event.transaction_type not in NONFINANCIAL_TYPES:
         errors = {

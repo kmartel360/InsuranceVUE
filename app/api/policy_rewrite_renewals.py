@@ -132,30 +132,37 @@ def create_renewal(customer_code, quote_id):
 
 @bp.route(PIPELINE, methods=["GET"])
 def list_pipeline_renewals():
+    from app.validation import DomainValidationError, validate_payload
+
     user = get_current_user()
     if user is None:
         return _error("Authentication required.", 401)
     try:
-        data = RewriteRenewalPipelineQuerySchema().load(request.args.to_dict())
-    except ValidationError as error:
-        return _error("Renewal pipeline query validation failed.", 422, details=error.messages)
+        data = validate_payload(RewriteRenewalPipelineQuerySchema, request.args.to_dict())
+    except DomainValidationError as error:
+        return _error("Renewal pipeline query validation failed.", 422, details=error.details)
     result = pipeline.list_expiring_terms(
         user.id,
-        month=data.get("month"),
-        window=data.get("window"),
+        month=data.month,
+        window=data.window,
     )
     return jsonify({"success": True, "data": result})
 
 
 @bp.route(PIPELINE + "/<int:quote_id>/status", methods=["PATCH"])
 def update_pipeline_status(quote_id):
+    from app.validation import DomainValidationError, validate_payload
+
     user = get_current_user()
     if user is None:
         return _error("Authentication required.", 401)
     try:
-        data = RewriteRenewalPipelineStatusSchema().load(request.get_json(silent=True) or {})
-    except ValidationError as error:
-        return _error("Renewal pipeline status validation failed.", 422, details=error.messages)
+        data = validate_payload(
+            RewriteRenewalPipelineStatusSchema,
+            request.get_json(silent=True) or {},
+        )
+    except DomainValidationError as error:
+        return _error("Renewal pipeline status validation failed.", 422, details=error.details)
 
     quote = models.PolicyRewriteQuote.query.filter_by(
         id=quote_id,
@@ -166,9 +173,9 @@ def update_pipeline_status(quote_id):
         return _error("Rewrite policy not found.", 404)
 
     try:
-        check_version(quote, data["version"])
+        check_version(quote, data.version)
         previous_status = quote.renewal_status
-        changed = pipeline.set_pipeline_status(quote, data["renewal_status"])
+        changed = pipeline.set_pipeline_status(quote, data.renewal_status)
         if changed:
             create_audit_log(
                 db,

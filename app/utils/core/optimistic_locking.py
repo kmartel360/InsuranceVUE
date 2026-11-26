@@ -1,13 +1,22 @@
 """Optimistic locking utilities for concurrent update protection."""
-from flask import jsonify
+from __future__ import annotations
+
 from functools import wraps
-from marshmallow import Schema, ValidationError, fields, validate
+from typing import Any
+
+from flask import jsonify
+from pydantic import TypeAdapter
+from pydantic import ValidationError as PydanticValidationError
+
+from app.validation import DomainValidationError, PositiveStrictInt
+
+_POSITIVE_VERSION: TypeAdapter[int] = TypeAdapter(PositiveStrictInt)
 
 
 class VersionMismatchError(Exception):
     """Raised when entity version doesn't match expected version."""
-    
-    def __init__(self, current_version, provided_version):
+
+    def __init__(self, current_version: Any, provided_version: Any) -> None:
         self.current_version = current_version
         self.provided_version = provided_version
         super().__init__(
@@ -15,18 +24,21 @@ class VersionMismatchError(Exception):
         )
 
 
-def required_version(payload, field='version'):
+def required_version(payload: Any, field: str = "version") -> int:
     """Parse a strict positive version from a command payload."""
-    schema = Schema.from_dict({
-        field: fields.Integer(
-            strict=True, required=True, validate=validate.Range(min=1),
-        ),
-    })()
-    value = payload.get(field) if isinstance(payload, dict) else None
-    return schema.load({field: value})[field]
+    if not isinstance(payload, dict) or field not in payload:
+        raise DomainValidationError({field: ["Missing data for required field."]})
+    value = payload.get(field)
+    if value is None:
+        raise DomainValidationError({field: ["Field may not be null."]})
+    try:
+        return _POSITIVE_VERSION.validate_python(value)
+    except PydanticValidationError as exc:
+        messages = [str(err.get("msg", "Not a valid integer.")) for err in exc.errors()]
+        raise DomainValidationError({field: messages}) from exc
 
 
-def require_current_version(entity, payload, field='version'):
+def require_current_version(entity: Any, payload: Any, field: str = "version") -> int:
     expected = required_version(payload, field)
     check_version(entity, expected)
     return expected
@@ -83,8 +95,6 @@ def with_version_check(func):
     """
     @wraps(func)
     def wrapper(*args, **kwargs):
-        from flask import request
-        
         try:
             return func(*args, **kwargs)
         except VersionMismatchError as e:
@@ -117,6 +127,7 @@ def add_version_to_dict(entity, data_dict):
 def database_version_conflict():
     """Handle a mapper predicate failure without committing pending mutations."""
     from flask import current_app
+
     from app.extensions import db
 
     db.session.rollback()

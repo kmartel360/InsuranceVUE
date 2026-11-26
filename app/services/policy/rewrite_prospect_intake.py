@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 
-from marshmallow import ValidationError
+from app.validation import DomainValidationError as ValidationError
 
 import models
 from app.extensions import db

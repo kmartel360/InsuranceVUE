@@ -5,7 +5,7 @@ from datetime import date
 import json
 
 import sqlalchemy as sa
-from marshmallow import ValidationError
+from app.validation import DomainValidationError as ValidationError
 
 import models
 from app.extensions import db

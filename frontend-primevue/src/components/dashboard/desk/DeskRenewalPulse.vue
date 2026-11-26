@@ -1,11 +1,20 @@
 <template>
   <section class="rounded-xl border border-surface-200 bg-surface-0 p-4 space-y-3">
-    <div class="flex items-center justify-between gap-2">
-      <div>
-        <h3 class="m-0 text-sm font-semibold uppercase tracking-wider text-surface-700">
-          Renewal Pulse
-        </h3>
-        <p class="m-0 text-xs text-surface-400">{{ monthLabel }} expiring book</p>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <div>
+          <h3 class="m-0 text-sm font-semibold uppercase tracking-wider text-surface-700">
+            Renewal Pulse
+          </h3>
+          <p class="m-0 text-xs text-surface-400">{{ monthLabel }} expiring book</p>
+        </div>
+        <span
+          v-if="pulse?.retention_90d.rate != null"
+          class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700"
+          :title="`Last 90 days: ${pulse.retention_90d.renewed} renewed, ${pulse.retention_90d.lost} lost, ${pulse.retention_90d.non_renewed} non-renewed`"
+        >
+          {{ pulse.retention_90d.rate }}% 90d retention
+        </span>
       </div>
       <RouterLink to="/rewrite-renewals" class="text-xs font-medium text-primary hover:underline">
         Pipeline →
@@ -59,6 +68,20 @@
           <span class="font-semibold text-surface-900">{{ seg.count }}</span>
         </div>
       </div>
+
+      <!-- Next month look-ahead -->
+      <RouterLink
+        v-if="pulse.next_month"
+        :to="`/rewrite-renewals?month=${pulse.next_month.month}`"
+        class="flex items-center justify-between gap-2 rounded-lg border border-surface-200 bg-surface-50 px-3 py-2 text-xs transition-colors hover:border-surface-300"
+      >
+        <span class="text-surface-600">
+          Next month (<strong class="text-surface-800">{{ pulse.next_month.label }}</strong>)
+        </span>
+        <span class="font-medium text-surface-800 tabular-nums">
+          {{ pulse.next_month.count }} expiring · {{ fmtCurrency(pulse.next_month.total_premium) }}
+        </span>
+      </RouterLink>
     </template>
   </section>
 </template>
