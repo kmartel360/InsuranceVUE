@@ -125,6 +125,17 @@ def command(customer_code, quote_id, cancellation_id=None, transaction_id=None):
     quote = _quote_for_account(customer_code, quote_id, user)
     if quote is None:
         return _error("Policy not found.", 404)
+    from app.services.auth.permissions import user_can_manage_owned
+
+    if operation == "finalize" and not user_can_manage_owned(user, "policies.confirm_financials", quote):
+        return _error("You do not have permission to confirm cancellation financials.", 403)
+    if operation in ("cancel", "restore") and data.get("financials") is not None and not user_can_manage_owned(user, "policies.confirm_financials", quote):
+        return _error(
+            "You do not have permission to confirm cancellation financials. Leave financials pending instead.",
+            403,
+        )
+    if operation == "adjust" and not user_can_manage_owned(user, "policies.edit_transactions", quote):
+        return _error("You do not have permission to adjust cancellation transactions.", 403)
     try:
         check_version(quote, data["version"])
         if operation == "preview":

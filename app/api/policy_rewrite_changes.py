@@ -140,6 +140,14 @@ def command(customer_code, quote_id, change_id=None, action=None):
     quote = _quote_for_account(customer_code, quote_id, user)
     if quote is None:
         return _error("Policy not found.", 404)
+    if operation in ("issue", "reverse") and data.get("financials") is not None:
+        from app.services.auth.permissions import user_can_manage_owned
+
+        if not user_can_manage_owned(user, "policies.confirm_financials", quote):
+            return _error(
+                "You do not have permission to confirm change financials. Leave financials pending instead.",
+                403,
+            )
     try:
         check_version(quote, data["version"])
         change = models.PolicyRewriteChange.query.filter_by(id=change_id, quote_id=quote.id).one_or_none() if change_id else None
@@ -203,6 +211,10 @@ def finalize_change_financials(customer_code, quote_id, transaction_id):
     quote = _quote_for_account(customer_code, quote_id, user)
     if quote is None:
         return _error("Policy not found.", 404)
+    from app.services.auth.permissions import user_can_manage_owned
+
+    if not user_can_manage_owned(user, "policies.confirm_financials", quote):
+        return _error("You do not have permission to confirm change financials.", 403)
     transaction = models.PolicyRewriteTransaction.query.filter(
         models.PolicyRewriteTransaction.id == transaction_id,
         models.PolicyRewriteTransaction.quote_id == quote.id,

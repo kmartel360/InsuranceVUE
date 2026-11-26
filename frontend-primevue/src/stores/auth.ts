@@ -48,6 +48,21 @@ export const useAuthStore = defineStore("auth", {
         }
         return (state.user.permissions ?? []).includes(permissionKey);
       },
+    canManageOwned:
+      (state) =>
+      (permissionKey: string, writingUserId?: number | null): boolean => {
+        if (!state.user) return false;
+        if (
+          state.user.is_admin ||
+          state.user.roles?.some((r) => r.name.toLowerCase() === "admin")
+        ) {
+          return true;
+        }
+        if (writingUserId != null && state.user.id === writingUserId) {
+          return true;
+        }
+        return (state.user.permissions ?? []).includes(permissionKey);
+      },
   },
 
   actions: {

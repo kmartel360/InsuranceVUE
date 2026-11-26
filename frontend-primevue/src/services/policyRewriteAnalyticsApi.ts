@@ -25,16 +25,8 @@ export type RewriteBookLob = ApiSchemas["RewriteBookLob"];
 export type RewriteBookCompany = ApiSchemas["RewriteBookCompany"];
 export type RewriteBookOfBusinessResponse = ApiSchemas["RewriteBookOfBusinessResponse"];
 
-/** Manual payment-month adjustment (shared `/earnings-adjustments` records — still on Flask). */
-export interface RewriteEarningsAdjustment {
-  id: number;
-  payment_month: string;
-  amount: number;
-  description: string | null;
-  created_by: string | null;
-  created_at: string | null;
-  updated_at: string | null;
-}
+/** Manual payment-month adjustment served by FastAPI `/api/earnings-adjustments`. */
+export type RewriteEarningsAdjustment = ApiSchemas["EarningsAdjustmentResponse"];
 
 export const policyRewriteAnalyticsApi = {
   async getEarnings(fiscalYear: number): Promise<RewriteEarningsResponse> {

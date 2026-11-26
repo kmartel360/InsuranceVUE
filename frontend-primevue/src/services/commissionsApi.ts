@@ -1,4 +1,7 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
+
+type ApiSchemas = components["schemas"];
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -11,42 +14,13 @@ export interface LineOfBusiness {
   coverage_type?: "auto" | "home" | "commercial" | null;
 }
 
-export interface CompanyAgreement {
-  id: number;
-  insurance_company_id: number;
-  line_of_business_id: number;
-  label?: string;
-  commission_rate: number; // stored as decimal (0.125 = 12.5%)
-  effective_date: string;
-  end_date?: string;
-  transaction_types?: string;
-  notes?: string;
-  priority?: number;
-  created_at: string;
-  updated_at: string;
+export type CompanyAgreement = ApiSchemas["CompanyAgreementResponse"] & {
   line_of_business?: LineOfBusiness;
-}
+};
 
-export interface CreateAgreementRequest {
-  insurance_company_id: number;
-  line_of_business_id: number;
-  label?: string;
-  commission_rate: number; // decimal
-  effective_date: string;
-  end_date?: string;
-  transaction_types?: string;
-  notes?: string;
-  check_conflicts?: boolean;
-}
-
-export interface ConflictCheckRequest {
-  insurance_company_id: number;
-  line_of_business_id: number;
-  effective_date: string;
-  end_date?: string;
-  transaction_types?: string;
-  exclude_agreement_id?: number;
-}
+export type CreateAgreementRequest = ApiSchemas["CompanyAgreementCreateRequest"];
+export type UpdateAgreementRequest = ApiSchemas["CompanyAgreementUpdateRequest"];
+export type ConflictCheckRequest = ApiSchemas["AgreementConflictCheckRequest"];
 
 // ─── Commission Structures ────────────────────────────────────────────────────
 
@@ -169,20 +143,20 @@ export const commissionsApi = {
 
   async createAgreement(data: CreateAgreementRequest): Promise<CompanyAgreement> {
     const res = await api.post("/commissions/agreements", data);
-    return res.data.data ?? res.data;
+    return res.data.agreement ?? res.data.data ?? res.data;
   },
 
   async updateAgreement(
     id: number,
-    data: Partial<CreateAgreementRequest>,
+    data: UpdateAgreementRequest,
   ): Promise<CompanyAgreement> {
     const res = await api.put(`/commissions/agreements/${id}`, data);
-    return res.data.data ?? res.data;
+    return res.data.agreement ?? res.data.data ?? res.data;
   },
 
   async endAgreement(id: number, end_date: string, notes?: string): Promise<CompanyAgreement> {
     const res = await api.put(`/commissions/agreements/${id}/end`, { end_date, notes });
-    return res.data.data ?? res.data;
+    return res.data.agreement ?? res.data.data ?? res.data;
   },
 
   async deleteAgreement(id: number): Promise<void> {

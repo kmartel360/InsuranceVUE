@@ -1,8 +1,9 @@
 """
-/api/earnings-adjustments — CRUD for manual earnings adjustments.
+DEPRECATED(modernization): Replaced by ``app/routers/commissions.py`` (FastAPI)
+and ``app/services/commissions/earnings_adjustment_service.py``.
 
-Each adjustment is a signed dollar amount applied to a specific payment_month
-(YYYY-MM) so the earnings totals reconcile with insurer statements.
+``adj_bp`` is no longer registered and will be deleted once legacy cleanup
+completes.
 """
 from flask import Blueprint, jsonify, request, g
 from decimal import Decimal, InvalidOperation

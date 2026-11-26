@@ -1,14 +1,19 @@
 """
-Commission Structure endpoints
-CRUD + preview calculation for CommissionStructure records.
+DEPRECATED(modernization): Legacy Commission Structure endpoints.
+
+Superseded by BrokerageBranchAgreement + UserCommissionAgreement in
+``app/routers/organizations.py``. Retained temporarily for legacy reference only
+and locked down behind ``commissions.manage`` IAM permission.
 """
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, g, request, jsonify
 from sqlalchemy import or_
 from decimal import Decimal
 from marshmallow import ValidationError
 
 from app.extensions import db
 from models import CommissionStructure
+from app.services.auth.permissions import user_has_permission
+from app.services.auth.rbac import user_is_admin
 from app.services.commission_calculator import CommissionCalculator
 from .schemas import CommissionStructureInputSchema, CommissionStructureUpdateSchema, PreviewCalculationSchema
 from .utils import register_error_handlers
@@ -19,6 +24,22 @@ _preview_schema = PreviewCalculationSchema()
 
 commission_structures_bp = Blueprint('commission_structures', __name__)
 register_error_handlers(commission_structures_bp)
+
+
+@commission_structures_bp.before_request
+def _require_commissions_manage():
+    if request.method == 'OPTIONS':
+        return None
+    user = getattr(g, 'current_user', None)
+    if user is None:
+        return jsonify({'success': False, 'error': 'Authentication required'}), 401
+    if not (user_is_admin(user) or user_has_permission(user, 'commissions.manage')):
+        return jsonify({
+            'success': False,
+            'error': 'Forbidden',
+            'required_permission': 'commissions.manage',
+        }), 403
+    return None
 
 
 @commission_structures_bp.route('/structures', methods=['POST'])

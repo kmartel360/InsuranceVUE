@@ -228,6 +228,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/commissions/agreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Company Agreements */
+        get: operations["list_company_agreements_api_commissions_agreements_get"];
+        put?: never;
+        /** Create Company Agreement */
+        post: operations["create_company_agreement_api_commissions_agreements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commissions/agreements/conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Company Agreement Conflicts */
+        post: operations["check_company_agreement_conflicts_api_commissions_agreements_conflicts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commissions/agreements/{agreement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Company Agreement */
+        get: operations["get_company_agreement_api_commissions_agreements__agreement_id__get"];
+        /** Update Company Agreement */
+        put: operations["update_company_agreement_api_commissions_agreements__agreement_id__put"];
+        post?: never;
+        /** Delete Company Agreement */
+        delete: operations["delete_company_agreement_api_commissions_agreements__agreement_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/commissions/agreements/{agreement_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** End Company Agreement */
+        put: operations["end_company_agreement_api_commissions_agreements__agreement_id__end_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/copilot/github/campaign-copy": {
         parameters: {
             query?: never;
@@ -291,6 +362,43 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/earnings-adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Earnings Adjustments */
+        get: operations["list_earnings_adjustments_api_earnings_adjustments_get"];
+        put?: never;
+        /** Create Earnings Adjustment */
+        post: operations["create_earnings_adjustment_api_earnings_adjustments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/earnings-adjustments/{adjustment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Earnings Adjustment */
+        get: operations["get_earnings_adjustment_api_earnings_adjustments__adjustment_id__get"];
+        /** Update Earnings Adjustment */
+        put: operations["update_earnings_adjustment_api_earnings_adjustments__adjustment_id__put"];
+        post?: never;
+        /** Delete Earnings Adjustment */
+        delete: operations["delete_earnings_adjustment_api_earnings_adjustments__adjustment_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1463,6 +1571,38 @@ export interface components {
             /** Username */
             username?: string | null;
         };
+        /** AgreementConflictCheckRequest */
+        AgreementConflictCheckRequest: {
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /** End Date */
+            end_date?: string | null;
+            /** Exclude Agreement Id */
+            exclude_agreement_id?: number | null;
+            /** Insurance Company Id */
+            insurance_company_id: number;
+            /** Line Of Business Id */
+            line_of_business_id: number;
+            /** Transaction Types */
+            transaction_types?: string | null;
+        };
+        /** AgreementConflictCheckResponse */
+        AgreementConflictCheckResponse: {
+            /** Conflicts */
+            conflicts: components["schemas"]["CompanyAgreementResponse"][];
+            /** Count */
+            count: number;
+            /** Has Conflicts */
+            has_conflicts: boolean;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** AgreementUserSummary */
         AgreementUserSummary: {
             /** Email */
@@ -2146,6 +2286,156 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** CompanyAgreementCreateRequest */
+        CompanyAgreementCreateRequest: {
+            /**
+             * Auto Close Previous
+             * @default false
+             */
+            auto_close_previous: boolean;
+            /**
+             * Check Conflicts
+             * @default true
+             */
+            check_conflicts: boolean;
+            /** Commission Rate */
+            commission_rate: number | string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /** End Date */
+            end_date?: string | null;
+            /** Insurance Company Id */
+            insurance_company_id: number;
+            /** Label */
+            label?: string | null;
+            /** Line Of Business Id */
+            line_of_business_id: number;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Priority
+             * @default 1
+             */
+            priority: number;
+            /** Transaction Types */
+            transaction_types?: string | null;
+        };
+        /** CompanyAgreementDeleteResponse */
+        CompanyAgreementDeleteResponse: {
+            /** Message */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** CompanyAgreementDetailResponse */
+        CompanyAgreementDetailResponse: {
+            agreement: components["schemas"]["CompanyAgreementResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** CompanyAgreementMutationResponse */
+        CompanyAgreementMutationResponse: {
+            agreement: components["schemas"]["CompanyAgreementResponse"];
+            /** Message */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** CompanyAgreementResponse */
+        CompanyAgreementResponse: {
+            /** Commission Rate */
+            commission_rate: number;
+            /** Commission Rate Percent */
+            commission_rate_percent: number;
+            /** Created At */
+            created_at: string | null;
+            /** Created By */
+            created_by: number | null;
+            /** Effective Date */
+            effective_date: string;
+            /** End Date */
+            end_date: string | null;
+            /** Id */
+            id: number;
+            /** Insurance Company Id */
+            insurance_company_id: number;
+            /** Insurance Company Name */
+            insurance_company_name: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Label */
+            label: string | null;
+            /** Line Of Business Id */
+            line_of_business_id: number;
+            /** Line Of Business Name */
+            line_of_business_name: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Priority */
+            priority: number;
+            /** Transaction Types */
+            transaction_types: string | null;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** CompanyAgreementUpdateRequest */
+        CompanyAgreementUpdateRequest: {
+            /**
+             * Check Conflicts
+             * @default true
+             */
+            check_conflicts: boolean;
+            /** Commission Rate */
+            commission_rate?: number | string | null;
+            /** Effective Date */
+            effective_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Insurance Company Id */
+            insurance_company_id?: number | null;
+            /** Label */
+            label?: string | null;
+            /** Line Of Business Id */
+            line_of_business_id?: number | null;
+            /** Notes */
+            notes?: string | null;
+            /** Priority */
+            priority?: number | null;
+            /** Transaction Types */
+            transaction_types?: string | null;
+        };
+        /** CompanyAgreementsListResponse */
+        CompanyAgreementsListResponse: {
+            /** Agreements */
+            agreements: components["schemas"]["CompanyAgreementResponse"][];
+            /** Count */
+            count: number;
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Per Page */
+            per_page: number;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /** Total */
+            total: number;
+        };
         /** CopilotCampaignBriefRequest */
         CopilotCampaignBriefRequest: {
             /**
@@ -2197,6 +2487,82 @@ export interface components {
              */
             success: boolean;
         };
+        /** EarningsAdjustmentCreateRequest */
+        EarningsAdjustmentCreateRequest: {
+            /** Amount */
+            amount: number | string;
+            /** Branch Id */
+            branch_id?: number | null;
+            /** Description */
+            description?: string | null;
+            /** Payment Month */
+            payment_month: string;
+            /** User Id */
+            user_id?: number | null;
+        };
+        /** EarningsAdjustmentDeleteResponse */
+        EarningsAdjustmentDeleteResponse: {
+            /** Deleted Id */
+            deleted_id: number;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** EarningsAdjustmentEnvelope */
+        EarningsAdjustmentEnvelope: {
+            data: components["schemas"]["EarningsAdjustmentResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** EarningsAdjustmentResponse */
+        EarningsAdjustmentResponse: {
+            /** Amount */
+            amount: number;
+            /** Branch Id */
+            branch_id: number | null;
+            /** Created At */
+            created_at: string | null;
+            /** Created By */
+            created_by: string | null;
+            /** Description */
+            description: string | null;
+            /** Id */
+            id: number;
+            /** Payment Month */
+            payment_month: string;
+            /** Updated At */
+            updated_at: string | null;
+            /** User Id */
+            user_id: number | null;
+        };
+        /** EarningsAdjustmentUpdateRequest */
+        EarningsAdjustmentUpdateRequest: {
+            /** Amount */
+            amount?: number | string | null;
+            /** Branch Id */
+            branch_id?: number | null;
+            /** Description */
+            description?: string | null;
+            /** Payment Month */
+            payment_month?: string | null;
+            /** User Id */
+            user_id?: number | null;
+        };
+        /** EarningsAdjustmentsListResponse */
+        EarningsAdjustmentsListResponse: {
+            /** Data */
+            data: components["schemas"]["EarningsAdjustmentResponse"][];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** EffectiveAccessResponse */
         EffectiveAccessResponse: {
             /** Accessible Branch Ids */
@@ -2219,6 +2585,16 @@ export interface components {
             email: string;
             /** Type */
             type: string;
+        };
+        /** EndCompanyAgreementRequest */
+        EndCompanyAgreementRequest: {
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Notes */
+            notes?: string | null;
         };
         /** ForgotPasswordRequest */
         ForgotPasswordRequest: {
@@ -4017,6 +4393,240 @@ export interface operations {
             };
         };
     };
+    list_company_agreements_api_commissions_agreements_get: {
+        parameters: {
+            query?: {
+                insurance_company_id?: number | null;
+                line_of_business_id?: number | null;
+                is_active?: string | null;
+                as_of_date?: string | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyAgreementsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_company_agreement_api_commissions_agreements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyAgreementCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyAgreementMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_company_agreement_conflicts_api_commissions_agreements_conflicts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgreementConflictCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementConflictCheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_company_agreement_api_commissions_agreements__agreement_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyAgreementDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_company_agreement_api_commissions_agreements__agreement_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyAgreementUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyAgreementMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_company_agreement_api_commissions_agreements__agreement_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyAgreementDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_company_agreement_api_commissions_agreements__agreement_id__end_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndCompanyAgreementRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyAgreementMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     copilot_github_campaign_copy_api_copilot_github_campaign_copy_post: {
         parameters: {
             query?: never;
@@ -4106,6 +4716,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitHubCopilotStatusResponse"];
+                };
+            };
+        };
+    };
+    list_earnings_adjustments_api_earnings_adjustments_get: {
+        parameters: {
+            query?: {
+                payment_month?: string | null;
+                fiscal_year?: number | null;
+                user_id?: number | null;
+                branch_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarningsAdjustmentsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_earnings_adjustment_api_earnings_adjustments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EarningsAdjustmentCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarningsAdjustmentEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_earnings_adjustment_api_earnings_adjustments__adjustment_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adjustment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarningsAdjustmentEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_earnings_adjustment_api_earnings_adjustments__adjustment_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adjustment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EarningsAdjustmentUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarningsAdjustmentEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_earnings_adjustment_api_earnings_adjustments__adjustment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                adjustment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarningsAdjustmentDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

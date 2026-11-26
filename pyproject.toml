@@ -27,6 +27,8 @@ include = [
     "app/schemas",
     "app/services/auth",
     "app/services/catalog",
+    "app/services/commissions/agreement_service.py",
+    "app/services/commissions/earnings_adjustment_service.py",
     "app/services/organizations",
     "app/services/system_settings_service.py",
     "app/validation",

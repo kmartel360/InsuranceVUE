@@ -201,6 +201,7 @@ def refresh(
     remember_me = True
     try:
         import jwt as _jwt
+
         from app.services.auth.auth_service import JWT_ALGORITHM, get_jwt_secret
 
         rt_claims = _jwt.decode(

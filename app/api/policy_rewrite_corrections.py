@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.extensions import db
+from app.services.auth.permissions import user_can_manage_owned
 from app.services.policy import rewrite_correction_service as service
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.utils.optimistic_locking import (
@@ -44,6 +45,11 @@ def correction_context(customer_code, quote_id):
     quote = _quote_for_account(customer_code, quote_id, user)
     if quote is None:
         return _error("Policy not found.", 404)
+    if not (
+        user_can_manage_owned(user, "policies.edit_policy_number", quote)
+        or user_can_manage_owned(user, "policies.edit_transactions", quote)
+    ):
+        return _error("You do not have permission to view policy corrections.", 403)
     try:
         service.require_issued(quote)
         rows = service.financial_rows(quote)
@@ -82,6 +88,9 @@ def correct_policy(customer_code, quote_id, ledger=None, transaction_id=None):
     quote = _quote_for_account(customer_code, quote_id, user)
     if quote is None:
         return _error("Policy not found.", 404)
+    required_permission = "policies.edit_transactions" if ledger else "policies.edit_policy_number"
+    if not user_can_manage_owned(user, required_permission, quote):
+        return _error("You do not have permission to perform this policy correction.", 403)
     try:
         check_version(quote, data["version"])
         if ledger:

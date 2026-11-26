@@ -203,22 +203,36 @@ onUnmounted(() => {
   window.removeEventListener(WORK_QUEUE_UPDATED_EVENT, handleWorkQueueUpdated);
 });
 
-const navItems = [
+interface NavItem {
+  label: string;
+  to: string;
+  icon: string;
+  permission?: string;
+}
+
+const allNavItems: NavItem[] = [
   { label: "Dashboard", to: "/dashboard", icon: "pi-home" },
   { label: "Prospects", to: "/prospects", icon: "pi-user" },
   { label: "To-Do & Activities", to: "/activities", icon: "pi-list-check" },
   { label: "Book of Business", to: "/rewrite-book-of-business", icon: "pi-briefcase" },
   { label: "Renewals", to: "/rewrite-renewals", icon: "pi-calendar" },
-  { label: "Social Content", to: "/social-content", icon: "pi-images" },
-  { label: "Earnings", to: "/rewrite-earnings", icon: "pi-chart-line" },
-  { label: "Budget & Tax", to: "/budget", icon: "pi-wallet" },
-  { label: "Tax Estimator", to: "/tax-estimator", icon: "pi-calculator" },
+  { label: "Social Content", to: "/social-content", icon: "pi-images", permission: "marketing.manage" },
+  { label: "Earnings", to: "/rewrite-earnings", icon: "pi-chart-line", permission: "commissions.read" },
+  { label: "Budget & Tax", to: "/budget", icon: "pi-wallet", permission: "finance.personal" },
+  { label: "Tax Estimator", to: "/tax-estimator", icon: "pi-calculator", permission: "finance.personal" },
   { label: "Additional Interests", to: "/contacts", icon: "pi-address-book" },
   { label: "Insurers", to: "/insurance-companies", icon: "pi-building" },
   { label: "Google Contacts", to: "/google-contacts", icon: "pi-google" },
   { label: "Email Templates", to: "/email-templates", icon: "pi-envelope" },
   { label: "My Profile", to: "/account-settings", icon: "pi-user" },
 ];
+
+const navItems = computed(() =>
+  allNavItems.filter((item) => {
+    if (!item.permission) return true;
+    return typeof auth.hasPermission === "function" ? auth.hasPermission(item.permission) : true;
+  }),
+);
 
 const adminItem = { label: "Admin", to: "/admin", icon: "pi-shield" };
 const adminSubItems: Array<{ label: string; to: string; icon: string }> = [];

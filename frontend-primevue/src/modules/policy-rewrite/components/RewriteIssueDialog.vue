@@ -11,19 +11,36 @@ import {
   type PolicyRewriteLineQuote,
   type RewriteContractSnapshot,
 } from "@/services/policyRewriteApi";
+import { getActivePinia } from "pinia";
 import { formatCurrency, formatDate } from "@/utils/formatters";
+import { useAuthStore } from "@/stores/auth";
 import RewriteSnapshotFields from "./RewriteSnapshotFields.vue";
 
 const props = defineProps<{
   modelValue: boolean;
   customerCode: string;
   quote: PolicyRewriteLineQuote;
+  accountOwnerId?: number | null | undefined;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   issued: [quote: PolicyRewriteLineQuote];
   reload: [];
 }>();
+const authStore = getActivePinia() ? useAuthStore() : null;
+const canConfirmFinancials = computed(() => {
+  if (!authStore) return true;
+  if (typeof authStore.canManageOwned === "function") {
+    return (
+      authStore.canManageOwned("policies.confirm_financials", props.quote.writing_user_id) ||
+      (props.accountOwnerId != null &&
+        authStore.canManageOwned("policies.confirm_financials", props.accountOwnerId))
+    );
+  }
+  return typeof authStore.hasPermission === "function"
+    ? authStore.hasPermission("policies.confirm_financials")
+    : true;
+});
 const snapshot = ref<RewriteContractSnapshot<PolicyRewriteLineQuote["contract_data"]> | null>(null);
 const choice = ref<"pending" | "finalize" | null>(null);
 const statementMonth = ref("");
@@ -49,7 +66,7 @@ watch(
     });
     if (!visible) return;
     snapshot.value = null;
-    choice.value = null;
+    choice.value = canConfirmFinancials.value ? null : "pending";
     statementMonth.value = "";
     error.value = "";
     blocked.value = false;
@@ -203,7 +220,7 @@ async function submit() {
               Issue the policy now. Add the statement month and finalize commissions later.
             </label>
           </div>
-          <div class="flex items-start gap-3">
+          <div v-if="canConfirmFinancials" class="flex items-start gap-3">
             <RadioButton
               v-model="choice"
               input-id="rewrite-finance-finalize"
@@ -215,7 +232,10 @@ async function submit() {
               Confirm the statement month and use the saved premium and agreements.
             </label>
           </div>
-          <div v-if="choice === 'finalize'" class="space-y-4 rounded-lg bg-surface-50 p-4">
+          <div
+            v-if="canConfirmFinancials && choice === 'finalize'"
+            class="space-y-4 rounded-lg bg-surface-50 p-4"
+          >
             <div>
               <label
                 for="rewrite-issue-statement-month"

@@ -429,6 +429,12 @@ class CommissionCalculator:
         brokerage_pct = bba.brokerage_percentage
         user_pct = uca.user_percentage
         branch_pct = Decimal('100') - brokerage_pct - user_pct
+        if branch_pct < Decimal('0'):
+            raise CommissionCalculationError(
+                f"Invalid commission split: brokerage_percentage ({brokerage_pct}%) + "
+                f"user_percentage ({user_pct}%) exceeds 100% (branch_percentage={branch_pct}%). "
+                "Update the brokerage/branch or user commission agreement before calculating commissions."
+            )
         return _SyntheticStructure(brokerage_pct, branch_pct, user_pct), uca
     
     @staticmethod

@@ -30,7 +30,7 @@ def allowed_cors_origins() -> list[str]:
         if os.getenv("FLASK_ENV", "production") == "development"
         else _CORS_PROD
     )
-    raw = os.getenv("CORS_ORIGINS", default)
+    raw = (os.getenv("CORS_ORIGINS") or "").strip() or default
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 

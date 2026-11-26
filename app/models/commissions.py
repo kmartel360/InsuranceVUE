@@ -827,6 +827,9 @@ class EarningsAdjustment(db.Model):
     # Signed adjustment amount in dollars (positive = add, negative = deduct)
     amount      = db.Column(db.Numeric(14, 2), nullable=False)
     description = db.Column(db.String(500), nullable=True)
+    # Optional attribution to a specific producer/user and/or branch
+    user_id     = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    branch_id   = db.Column(db.Integer, db.ForeignKey("branches.id", ondelete="SET NULL"), nullable=True, index=True)
     created_by  = db.Column(db.String(200), nullable=True)
     created_at  = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at  = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

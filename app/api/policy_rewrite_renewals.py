@@ -91,6 +91,14 @@ def create_renewal(customer_code, quote_id):
     quote = _quote_for_account(customer_code, quote_id, user)
     if quote is None:
         return _error("Policy not found.", 404)
+    if direct_issue and data.get("financials") is not None:
+        from app.services.auth.permissions import user_can_manage_owned
+
+        if not user_can_manage_owned(user, "policies.confirm_financials", quote):
+            return _error(
+                "You do not have permission to confirm renewal financials. Leave financials pending instead.",
+                403,
+            )
     try:
         check_version(quote, data["version"])
         if direct_issue:

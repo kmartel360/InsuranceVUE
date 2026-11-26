@@ -311,7 +311,7 @@
                   <template #body="{ data }: { data: CompanyAgreement }">
                     <span
                       class="text-sm text-surface-500 block overflow-hidden text-ellipsis whitespace-nowrap max-w-[200px]"
-                      :title="data.notes"
+                      :title="data.notes ?? undefined"
                       >{{ data.notes || "—" }}</span
                     >
                   </template>
@@ -1077,7 +1077,7 @@ function openEditAgreement(agreement: CompanyAgreement) {
     line_of_business_id: agreement.line_of_business_id,
     label: agreement.label ?? "",
     commission_rate_display: (agreement.commission_rate * 100).toFixed(2),
-    effective_date: agreement.effective_date,
+    effective_date: agreement.effective_date ?? "",
     end_date: agreement.end_date ?? "",
     transaction_types: agreement.transaction_types ?? "",
     notes: agreement.notes ?? "",
@@ -1144,25 +1144,33 @@ async function saveAgreement(ignoreConflicts = false) {
     conflictDialogVisible.value = false;
     savingAgreement.value = true;
 
-    const payload = {
-      insurance_company_id: editingAgreement.value.insurance_company_id,
-      line_of_business_id: editingAgreement.value.line_of_business_id!,
-      ...(editingAgreement.value.label ? { label: editingAgreement.value.label } : {}),
-      commission_rate: parseFloat(editingAgreement.value.commission_rate_display) / 100,
-      effective_date: editingAgreement.value.effective_date,
-      ...(editingAgreement.value.end_date ? { end_date: editingAgreement.value.end_date } : {}),
-      ...(editingAgreement.value.transaction_types
-        ? { transaction_types: editingAgreement.value.transaction_types }
-        : {}),
-      ...(editingAgreement.value.notes ? { notes: editingAgreement.value.notes } : {}),
-      check_conflicts: false,
-    };
-
     if (editingAgreement.value.id) {
-      await commissionsApi.updateAgreement(editingAgreement.value.id, payload);
+      await commissionsApi.updateAgreement(editingAgreement.value.id, {
+        insurance_company_id: editingAgreement.value.insurance_company_id,
+        line_of_business_id: editingAgreement.value.line_of_business_id!,
+        label: editingAgreement.value.label.trim() || null,
+        commission_rate: parseFloat(editingAgreement.value.commission_rate_display) / 100,
+        effective_date: editingAgreement.value.effective_date,
+        end_date: editingAgreement.value.end_date || null,
+        transaction_types: editingAgreement.value.transaction_types.trim() || null,
+        notes: editingAgreement.value.notes.trim() || null,
+        check_conflicts: false,
+      });
       toast.add({ severity: "success", summary: "Saved", detail: "Agreement updated", life: 3000 });
     } else {
-      await commissionsApi.createAgreement(payload);
+      await commissionsApi.createAgreement({
+        insurance_company_id: editingAgreement.value.insurance_company_id,
+        line_of_business_id: editingAgreement.value.line_of_business_id!,
+        label: editingAgreement.value.label.trim() || null,
+        commission_rate: parseFloat(editingAgreement.value.commission_rate_display) / 100,
+        effective_date: editingAgreement.value.effective_date,
+        end_date: editingAgreement.value.end_date || null,
+        transaction_types: editingAgreement.value.transaction_types.trim() || null,
+        notes: editingAgreement.value.notes.trim() || null,
+        priority: 1,
+        check_conflicts: false,
+        auto_close_previous: false,
+      });
       toast.add({
         severity: "success",
         summary: "Created",

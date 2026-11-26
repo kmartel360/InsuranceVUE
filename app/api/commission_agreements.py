@@ -1,6 +1,9 @@
 """
-Commission Agreement endpoints
-CRUD, conflict checking, and end-dating for CommissionCompanyAgreement records.
+DEPRECATED(modernization): Replaced by ``app/routers/commissions.py`` (FastAPI)
+and ``app/services/commissions/agreement_service.py``.
+
+``commission_agreements_bp`` is no longer registered and will be deleted once
+all legacy commission cleanup completes.
 """
 from flask import Blueprint, request, jsonify
 from sqlalchemy import or_

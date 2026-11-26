@@ -32,6 +32,7 @@ import { documentContextForQuote } from "../services/documentGeneration";
 const props = defineProps<{
   policies: PolicyRewriteLineQuote[];
   customerCode: string;
+  accountOwnerId?: number | null;
   loading: boolean;
   error: string;
   focusPolicyId?: number | null;
@@ -42,12 +43,23 @@ const router = useRouter();
 const tabs = useTabStore();
 const authStore = useAuthStore();
 
-const can = (key: string) =>
-  typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
-const canWritePolicies = computed(() => can("policies.write"));
-const canCancelPolicies = computed(() => can("policies.cancel"));
-const canCorrectPolicies = computed(() => can("policies.correct"));
-const canGenerateDocuments = computed(() => can("documents.generate"));
+function canForOwner(key: string, ownerId?: number | null): boolean {
+  const effectiveOwner = ownerId ?? props.accountOwnerId ?? null;
+  if (typeof authStore.canManageOwned === "function") {
+    return authStore.canManageOwned(key, effectiveOwner);
+  }
+  if (effectiveOwner != null && authStore.user?.id === effectiveOwner) return true;
+  return typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
+}
+
+function canForPolicy(key: string, policy: PolicyRewriteLineQuote): boolean {
+  return (
+    canForOwner(key, policy.writing_user_id) ||
+    (props.accountOwnerId != null && authStore.user?.id === props.accountOwnerId)
+  );
+}
+
+const canWriteAccountPolicies = computed(() => canForOwner("policies.write"));
 
 const expanded = ref<Record<number, boolean>>({});
 const historical = ref(false);
@@ -183,23 +195,37 @@ function displayPremium(policy: PolicyRewriteLineQuote): string {
 
 function moreActions(policy: PolicyRewriteLineQuote, event: MouseEvent) {
   const cancelled = policy.recorded_status === "cancelled";
-  const correctionItems: MenuItem[] = canCorrectPolicies.value
-    ? [
-        { separator: true },
-        {
-          label: "Edit Policy Number",
-          icon: "pi pi-pencil",
-          command: () => openServicing(policy, "number"),
-        },
-        {
-          label: "Edit Transactions",
-          icon: "pi pi-file-edit",
-          command: () => openServicing(policy, "transaction"),
-        },
-      ]
-    : [];
+  const allowEditNumber = canForPolicy("policies.edit_policy_number", policy);
+  const allowEditTx = canForPolicy("policies.edit_transactions", policy);
+  const allowCancel = canForPolicy("policies.cancel", policy);
+  const allowWrite = canForPolicy("policies.write", policy);
 
-  const cancelItems: MenuItem[] = canCancelPolicies.value
+  const correctionItems: MenuItem[] =
+    allowEditNumber || allowEditTx
+      ? [
+          { separator: true },
+          ...(allowEditNumber
+            ? [
+                {
+                  label: "Edit Policy Number",
+                  icon: "pi pi-pencil",
+                  command: () => openServicing(policy, "number"),
+                },
+              ]
+            : []),
+          ...(allowEditTx
+            ? [
+                {
+                  label: "Edit Transactions",
+                  icon: "pi pi-file-edit",
+                  command: () => openServicing(policy, "transaction"),
+                },
+              ]
+            : []),
+        ]
+      : [];
+
+  const cancelItems: MenuItem[] = allowCancel
     ? [
         { separator: true },
         {
@@ -239,7 +265,7 @@ function moreActions(policy: PolicyRewriteLineQuote, event: MouseEvent) {
         void loadHistory(policy);
       },
     },
-    ...(canWritePolicies.value && canRenew(policy) && !isRenewalDue(policy)
+    ...(allowWrite && canRenew(policy) && !isRenewalDue(policy)
       ? [
           {
             label: "Renew Policy",
@@ -403,7 +429,7 @@ watch(
         </span>
       </div>
       <Button
-        v-if="canWritePolicies"
+        v-if="canWriteAccountPolicies"
         label="New Policy Quote"
         icon="pi pi-plus"
         text
@@ -555,7 +581,7 @@ watch(
                   @click="open(p)"
                 />
                 <Button
-                  v-if="canWritePolicies && canPolicyChange(p)"
+                  v-if="canForPolicy('policies.write', p) && canPolicyChange(p)"
                   label="Change"
                   size="small"
                   severity="secondary"
@@ -564,14 +590,14 @@ watch(
                   @click="open(p, true)"
                 />
                 <Button
-                  v-if="canWritePolicies && isRenewalDue(p) && canRenew(p)"
+                  v-if="canForPolicy('policies.write', p) && isRenewalDue(p) && canRenew(p)"
                   label="Renew"
                   size="small"
                   class="h-8! px-2.5! text-xs!"
                   @click="selectAction(p, 'renew')"
                 />
                 <RewriteDocumentActions
-                  v-if="canGenerateDocuments"
+                  v-if="canForPolicy('documents.generate', p)"
                   :customer-code="customerCode"
                   :quote-id="p.id"
                   :context="documentContextForQuote(p)"
@@ -719,7 +745,10 @@ watch(
               <template #body="{ data: row }">
                 <div class="flex items-center gap-1">
                   <Button
-                    v-if="row.transaction.status === 'pending'"
+                    v-if="
+                      row.transaction.status === 'pending' &&
+                      canForPolicy('policies.confirm_financials', p)
+                    "
                     :label="sourceBlocked(p, row) ? 'Original first' : 'Confirm'"
                     icon="pi pi-check"
                     size="small"
@@ -728,7 +757,9 @@ watch(
                     @click="selectAction(p, 'finance', row)"
                   />
                   <Button
-                    v-else-if="canAdjust(row)"
+                    v-else-if="
+                      canAdjust(row) && canForPolicy('policies.edit_transactions', p)
+                    "
                     label="Adjust"
                     icon="pi pi-pencil"
                     size="small"
@@ -736,7 +767,7 @@ watch(
                     @click="selectAction(p, 'adjust', row)"
                   />
                   <RewritePolicyServicing
-                    v-if="canCorrectPolicies"
+                    v-if="canForPolicy('policies.edit_transactions', p)"
                     :customer-code="customerCode"
                     :quote-id="p.id"
                     :version="p.version"

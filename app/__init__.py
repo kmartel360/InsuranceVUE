@@ -50,10 +50,8 @@ def create_app(config_object=Config):
     import os as _os
     _cors_prod = "https://insure.kmartel.com,https://insurance.kmartel.com,https://api.kmartel.com,https://localhost,capacitor://localhost"
     _cors_dev  = "http://localhost:5173,http://localhost:3000,http://localhost:3001,http://localhost:8080"
-    _cors_raw  = _os.getenv(
-        "CORS_ORIGINS",
-        f"{_cors_prod},{_cors_dev}" if _os.getenv("FLASK_ENV", "production") == "development" else _cors_prod,
-    )
+    _cors_default = f"{_cors_prod},{_cors_dev}" if _os.getenv("FLASK_ENV", "production") == "development" else _cors_prod
+    _cors_raw = (_os.getenv("CORS_ORIGINS") or "").strip() or _cors_default
     _cors_allowed = [o.strip() for o in _cors_raw.split(",") if o.strip()]
     _cors_opts = dict(
         origins=_cors_allowed,

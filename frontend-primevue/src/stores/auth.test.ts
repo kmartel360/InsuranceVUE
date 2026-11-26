@@ -67,3 +67,72 @@ describe("useAuthStore.init session restoration", () => {
     expect(auth.user).toBeNull();
   });
 });
+
+describe("useAuthStore permissions & ownership", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it("blocks CSR from editing transactions or confirming financials on another broker's policy", () => {
+    const store = useAuthStore();
+    store.user = {
+      id: 20,
+      email: "csr@brokerage.test",
+      username: "csr1",
+      roles: [{ id: 2, name: "csr" }],
+      permissions: [
+        "clients.read",
+        "clients.write",
+        "policies.read",
+        "policies.write",
+        "policies.issue",
+        "policies.cancel",
+        "policies.edit_policy_number",
+      ],
+      is_admin: false,
+      brokerage_id: 1,
+      branch_id: 1,
+    };
+
+    expect(store.canManageOwned("policies.edit_policy_number", 99)).toBe(true);
+    expect(store.canManageOwned("policies.edit_transactions", 99)).toBe(false);
+    expect(store.canManageOwned("policies.confirm_financials", 99)).toBe(false);
+    expect(store.hasPermission("commissions.read")).toBe(false);
+  });
+
+  it("grants owning broker unrestricted control over their own accounts and policies", () => {
+    const store = useAuthStore();
+    store.user = {
+      id: 42,
+      email: "broker@brokerage.test",
+      username: "broker1",
+      roles: [{ id: 2, name: "csr" }],
+      permissions: ["clients.read", "policies.read"],
+      is_admin: false,
+      brokerage_id: 1,
+      branch_id: 1,
+    };
+
+    expect(store.canManageOwned("policies.edit_transactions", 42)).toBe(true);
+    expect(store.canManageOwned("policies.confirm_financials", 42)).toBe(true);
+    expect(store.canManageOwned("clients.write", 42)).toBe(true);
+    expect(store.canManageOwned("policies.edit_transactions", 99)).toBe(false);
+  });
+
+  it("allows CSR to edit transactions when explicitly granted via IAM role permissions", () => {
+    const store = useAuthStore();
+    store.user = {
+      id: 21,
+      email: "senior-csr@brokerage.test",
+      username: "csr2",
+      roles: [{ id: 2, name: "csr" }],
+      permissions: ["policies.edit_policy_number", "policies.edit_transactions"],
+      is_admin: false,
+      brokerage_id: 1,
+      branch_id: 1,
+    };
+
+    expect(store.canManageOwned("policies.edit_transactions", 99)).toBe(true);
+    expect(store.canManageOwned("policies.confirm_financials", 99)).toBe(false);
+  });
+});

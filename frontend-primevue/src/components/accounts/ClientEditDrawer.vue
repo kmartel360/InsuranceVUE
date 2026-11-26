@@ -29,8 +29,15 @@ const toast = useToast();
 const authStore = useAuthStore();
 const saving = ref(false);
 
-const canPermission = (key: string) =>
-  typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
+const canPermission = (key: string) => {
+  const ownerId = props.client?.writing_user_id ?? null;
+  if (typeof authStore.canManageOwned === "function") {
+    return authStore.canManageOwned(key, ownerId);
+  }
+  if (ownerId != null && authStore.user?.id === ownerId) return true;
+  return typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
+};
+const canAssignOwner = computed(() => canPermission("clients.assign_owner"));
 const canMergeClient = computed(() => canPermission("clients.merge"));
 const canDeleteClient = computed(() => canPermission("clients.delete"));
 const canChangeCode = computed(() => canPermission("clients.write"));
@@ -346,6 +353,7 @@ async function save() {
               placeholder="Select brokerage…"
               class="w-full"
               showClear
+              :disabled="!canAssignOwner"
             />
           </div>
 
@@ -361,7 +369,7 @@ async function save() {
               placeholder="Select branch…"
               class="w-full"
               showClear
-              :disabled="!form.brokerage_id && branchOptions.length === 0"
+              :disabled="!canAssignOwner || (!form.brokerage_id && branchOptions.length === 0)"
             />
           </div>
 
@@ -378,6 +386,7 @@ async function save() {
               class="w-full"
               showClear
               filter
+              :disabled="!canAssignOwner"
             />
           </div>
         </div>

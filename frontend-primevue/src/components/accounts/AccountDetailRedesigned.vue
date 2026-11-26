@@ -70,8 +70,14 @@ const tabStore = useTabStore();
 const authStore = useAuthStore();
 const toast = useToast();
 
-const can = (key: string) =>
-  typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
+const can = (key: string) => {
+  const ownerId = props.client.writing_user_id ?? null;
+  if (typeof authStore.canManageOwned === "function") {
+    return authStore.canManageOwned(key, ownerId);
+  }
+  if (ownerId != null && authStore.user?.id === ownerId) return true;
+  return typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
+};
 const canWriteClient = computed(() => can("clients.write"));
 const canWritePolicies = computed(() => can("policies.write"));
 
@@ -741,6 +747,7 @@ defineExpose({
               <RewriteAccountPoliciesCards
                 :policies="issuedRewritePolicies"
                 :customer-code="customerCode"
+                :account-owner-id="client.writing_user_id"
                 :loading="rewriteLoading"
                 :error="rewriteLoadError"
                 :focus-policy-id="focusPolicyId"
@@ -776,6 +783,7 @@ defineExpose({
                 ref="documentsTabRef"
                 :key="customerCode"
                 :customer-code="customerCode"
+                :account-owner-id="client.writing_user_id"
                 @send-email="emit('document-send-email', $event)"
               />
             </TabPanel>
@@ -791,6 +799,7 @@ defineExpose({
           :key="customerCode"
           :customer-code="customerCode"
           :customer-type="client.customer_type"
+          :account-owner-id="client.writing_user_id"
           @add-member="emit('add-member')"
           @edit-member="emit('edit-member', $event)"
           @edit-link="emit('edit-link', $event)"

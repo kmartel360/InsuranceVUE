@@ -38,19 +38,18 @@ api_bp.register_blueprint(coverage_builder_rewrite_pages_bp)
 api_bp.register_blueprint(coverage_builder_rewrite_forms_bp)
 api_bp.register_blueprint(coverage_builder_rewrite_source_bp)
 
-# Import and register commission system blueprints
+# Import and register legacy commission/statement blueprints (locked & deprecated)
 # organizations_bp is now served natively by FastAPI (app/routers/organizations.py)
+# commission_agreements_bp & adj_bp are now served natively by FastAPI (app/routers/commissions.py)
 from .commissions import commissions_bp
 # users_extended_bp is now served natively by FastAPI (app/routers/iam.py)
 from .statements import statements_bp
 from .migration import migration_bp
 # short_rate_bp is now served natively by FastAPI (app/routers/catalog.py)
-from .earnings_adjustments import adj_bp
 
 api_bp.register_blueprint(commissions_bp)
 api_bp.register_blueprint(statements_bp)
 api_bp.register_blueprint(migration_bp)
-api_bp.register_blueprint(adj_bp)
 
 # Google Calendar integration
 from .google_calendar import google_calendar_api_bp

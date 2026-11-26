@@ -581,8 +581,14 @@ const isAdmin = computed(
     authStore.isAdmin ||
     (authStore.user?.roles ?? []).some((role) => role.name.toLowerCase() === "admin"),
 );
-const canPermission = (key: string) =>
-  typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
+const canPermission = (key: string) => {
+  const ownerId = client.value?.writing_user_id ?? null;
+  if (typeof authStore.canManageOwned === "function") {
+    return authStore.canManageOwned(key, ownerId);
+  }
+  if (ownerId != null && authStore.user?.id === ownerId) return true;
+  return typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
+};
 
 // Stable ref — only updated when on account-detail to prevent mid-navigation remounts of child components
 const customerCode = ref(route.params["id"] as string);
@@ -799,6 +805,10 @@ const overflowActionItems = computed(() => {
               redesignedRef.value?.openGenerateDocument();
             },
           },
+        ]
+      : []),
+    ...(canPermission("documents.upload")
+      ? [
           {
             label: "Upload Document",
             icon: "pi pi-upload",

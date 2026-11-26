@@ -316,6 +316,7 @@ function reloadRewriteIssue() {
       v-model="showRewriteIssueDialog"
       :quote="issuingRewriteQuote"
       :customer-code="customerCode"
+      :account-owner-id="client?.writing_user_id ?? null"
       @issued="onRewriteIssued"
       @reload="reloadRewriteIssue"
     />

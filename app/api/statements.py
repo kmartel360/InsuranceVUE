@@ -1,6 +1,9 @@
 """
-Insurer Statement API
-=====================
+DEPRECATED(modernization): Legacy Insurer Statement API.
+
+Retained temporarily for historical legacy statement workflows and locked down
+behind ``statements.manage`` IAM permission.
+
 Endpoints for creating, managing, and reconciling insurer statements.
 
 Blueprint prefix: /api/statements   (registered on commissions_bp or api_bp)
@@ -22,18 +25,36 @@ POST   /api/statements/<id>/items/<item_id>/unmatch  unmatch
 POST   /api/statements/<id>/reconcile       finalise & write ledger entries
 GET    /api/statements/<id>/summary         stats for display
 """
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, g, request, jsonify
 from datetime import date, datetime
 from marshmallow import ValidationError
 
 from app.extensions import db
 from app.services import statement_service
+from app.services.auth.permissions import user_has_permission
+from app.services.auth.rbac import user_is_admin
 from .schemas import (
     InsurerStatementInputSchema, StatementItemInputSchema,
     StatementItemUpdateSchema, ManualMatchSchema, ReconcileSchema,
 )
 
 statements_bp = Blueprint('statements', __name__, url_prefix='/statements')
+
+
+@statements_bp.before_request
+def _require_statements_manage():
+    if request.method == 'OPTIONS':
+        return None
+    user = getattr(g, 'current_user', None)
+    if user is None:
+        return jsonify({'success': False, 'error': 'Authentication required'}), 401
+    if not (user_is_admin(user) or user_has_permission(user, 'statements.manage')):
+        return jsonify({
+            'success': False,
+            'error': 'Forbidden',
+            'required_permission': 'statements.manage',
+        }), 403
+    return None
 
 _create_stmt_schema  = InsurerStatementInputSchema()
 _item_schema         = StatementItemInputSchema()

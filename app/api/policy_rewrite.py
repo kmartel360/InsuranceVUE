@@ -1079,6 +1079,15 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
         statement_month = quote.statement_month
         if "financials" in data:
             statement_month = data["financials"]["statement_month"] if data["financials"] is not None else None
+        if statement_month is not None:
+            from app.services.auth.permissions import user_can_manage_owned
+
+            if not user_can_manage_owned(user, "policies.confirm_financials", quote):
+                db.session.rollback()
+                return _error(
+                    "You do not have permission to confirm policy financials. Issue with financials pending instead.",
+                    403,
+                )
         from app.services.policy.rewrite_auto_quote_service import issue_reviewed_quote
         transaction = issue_reviewed_quote(quote, review.contract_snapshot, user, statement_month, datetime.now(timezone.utc).replace(tzinfo=None))
         create_audit_log(
@@ -1142,6 +1151,10 @@ def finalize_policy_rewrite_financials(customer_code, quote_id):
     quote = _quote_for_account(customer_code, quote_id, user)
     if not quote:
         return _error("Policy-rewrite quote not found.", 404)
+    from app.services.auth.permissions import user_can_manage_owned
+
+    if not user_can_manage_owned(user, "policies.confirm_financials", quote):
+        return _error("You do not have permission to confirm policy financials.", 403)
     try:
         check_version(quote, data["version"])
         transaction = finalize_financials(quote, data["statement_month"])

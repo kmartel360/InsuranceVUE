@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from .auth import router as auth_router
 from .catalog import router as catalog_router
+from .commissions import router as commissions_router
 from .iam import router as iam_router
 from .oauth import router as oauth_router
 from .organizations import router as organizations_router
@@ -14,6 +15,7 @@ __all__ = [
     "all_routers",
     "auth_router",
     "catalog_router",
+    "commissions_router",
     "iam_router",
     "oauth_router",
     "organizations_router",
@@ -28,6 +30,7 @@ def all_routers() -> list[APIRouter]:
         auth_router,
         oauth_router,
         catalog_router,
+        commissions_router,
         iam_router,
         organizations_router,
         policy_rewrite_analytics_router,

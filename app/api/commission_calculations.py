@@ -1,14 +1,19 @@
 """
-Commission Calculation endpoints
-Calculate, recalculate, and report on CommissionAllocation records.
+DEPRECATED(modernization): Legacy Commission Calculation endpoints.
+
+Calculates/recalculates legacy ``PolicyTransaction`` / ``CommissionAllocation``
+records (superseded by policy rewrite ledgers). Retained temporarily and locked
+down behind ``commissions.manage`` IAM permission.
 """
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, g, request, jsonify
 from datetime import datetime, date
 from marshmallow import ValidationError
 from sqlalchemy import or_
 
 from app.extensions import db
 from models import CommissionAllocation, PolicyTransaction, PolicyTerm, User, Branch
+from app.services.auth.permissions import user_has_permission
+from app.services.auth.rbac import user_is_admin
 from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
 from .schemas import CalculationRequestSchema, RecalculationRequestSchema
 from .utils import register_error_handlers
@@ -18,6 +23,22 @@ _recalc_schema = RecalculationRequestSchema()
 
 commission_calculations_bp = Blueprint('commission_calculations', __name__)
 register_error_handlers(commission_calculations_bp)
+
+
+@commission_calculations_bp.before_request
+def _require_commissions_manage():
+    if request.method == 'OPTIONS':
+        return None
+    user = getattr(g, 'current_user', None)
+    if user is None:
+        return jsonify({'success': False, 'error': 'Authentication required'}), 401
+    if not (user_is_admin(user) or user_has_permission(user, 'commissions.manage')):
+        return jsonify({
+            'success': False,
+            'error': 'Forbidden',
+            'required_permission': 'commissions.manage',
+        }), 403
+    return None
 
 
 def _alloc_to_dict(alloc: CommissionAllocation) -> dict:

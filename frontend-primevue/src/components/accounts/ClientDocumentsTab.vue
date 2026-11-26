@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { computed, ref, onMounted } from "vue";
+import { getActivePinia } from "pinia";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import { documentsApi, type ClientDocument } from "@/services/documentsApi";
+import { useAuthStore } from "@/stores/auth";
 import { viewNative, downloadNative } from "@/utils/native";
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 import UploadDocumentDialog from "@/components/documents/UploadDocumentDialog.vue";
@@ -10,9 +12,24 @@ import ImportDocumentsDialog from "@/components/documents/ImportDocumentsDialog.
 import MergeDocumentsDialog from "@/components/documents/MergeDocumentsDialog.vue";
 import { formatDate } from "@/utils/formatters";
 
-const props = defineProps<{ customerCode: string }>();
+const props = defineProps<{ customerCode: string; accountOwnerId?: number | null }>();
 const toast = useToast();
 const confirm = useConfirm();
+const authStore = getActivePinia() ? useAuthStore() : null;
+
+function canDoc(permissionKey: string): boolean {
+  if (!authStore) return true;
+  if (typeof authStore.canManageOwned === "function") {
+    return authStore.canManageOwned(permissionKey, props.accountOwnerId);
+  }
+  return typeof authStore.hasPermission === "function"
+    ? authStore.hasPermission(permissionKey)
+    : true;
+}
+
+const canUploadDocuments = computed(() => canDoc("documents.upload"));
+const canGenerateDocuments = computed(() => canDoc("documents.generate"));
+const canDeleteDocuments = computed(() => canDoc("documents.delete"));
 
 // ClientDocument is imported from documentsApi
 
@@ -118,6 +135,7 @@ const emit = defineEmits<{
       </p>
       <div class="flex gap-2">
         <Button
+          v-if="canUploadDocuments"
           label="Upload"
           icon="pi pi-upload"
           size="small"
@@ -126,6 +144,7 @@ const emit = defineEmits<{
           @click="showUploadDialog = true"
         />
         <Button
+          v-if="canUploadDocuments"
           label="Import"
           icon="pi pi-folder-open"
           size="small"
@@ -134,6 +153,7 @@ const emit = defineEmits<{
           @click="showImportDialog = true"
         />
         <Button
+          v-if="canUploadDocuments"
           label="Merge"
           icon="pi pi-clone"
           size="small"
@@ -142,6 +162,7 @@ const emit = defineEmits<{
           @click="showMergeDialog = true"
         />
         <Button
+          v-if="canGenerateDocuments"
           label="Generate"
           icon="pi pi-file-export"
           size="small"
@@ -221,6 +242,7 @@ const emit = defineEmits<{
               @click="emit('send-email', { id: d.id, filename: d.filename })"
             />
             <Button
+              v-if="canDeleteDocuments"
               icon="pi pi-trash"
               text
               rounded

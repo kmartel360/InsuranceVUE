@@ -1,4 +1,7 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
+
+type ApiSchemas = components["schemas"];
 
 // ─── Earnings ─────────────────────────────────────────────────────────────────
 
@@ -23,15 +26,7 @@ export interface EarningsMonthly {
 
 // ─── Earnings Adjustments ─────────────────────────────────────────────────────
 
-export interface EarningsAdjustment {
-  id: number;
-  payment_month: string; // YYYY-MM
-  amount: number;
-  description: string | null;
-  created_by: string | null;
-  created_at: string | null;
-  updated_at: string | null;
-}
+export type EarningsAdjustment = ApiSchemas["EarningsAdjustmentResponse"];
 
 export interface EarningsBreakdown {
   name: string;

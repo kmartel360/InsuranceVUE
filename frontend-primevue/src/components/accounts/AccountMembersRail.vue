@@ -7,7 +7,11 @@ import { googleContactsApi, type GoogleContact } from "@/services/googleContacts
 import { useAuthStore } from "@/stores/auth";
 import { formatDate } from "@/utils/formatters";
 
-const props = defineProps<{ customerCode: string; customerType: string | null }>();
+const props = defineProps<{
+  customerCode: string;
+  customerType: string | null;
+  accountOwnerId?: number | null;
+}>();
 const emit = defineEmits<{
   (e: "client-changed"): void;
   (e: "edit-member", member: AccountMember): void;
@@ -18,9 +22,16 @@ const emit = defineEmits<{
 const confirm = useConfirm();
 const toast = useToast();
 const authStore = useAuthStore();
-const canWriteClient = computed(() =>
-  typeof authStore.hasPermission === "function" ? authStore.hasPermission("clients.write") : true,
-);
+const canWriteClient = computed(() => {
+  const ownerId = props.accountOwnerId ?? null;
+  if (typeof authStore.canManageOwned === "function") {
+    return authStore.canManageOwned("clients.write", ownerId);
+  }
+  if (ownerId != null && authStore.user?.id === ownerId) return true;
+  return typeof authStore.hasPermission === "function"
+    ? authStore.hasPermission("clients.write")
+    : true;
+});
 
 const accountMembers = ref<AccountMember[]>([]);
 const membersLoading = ref(false);

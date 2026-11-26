@@ -104,6 +104,7 @@ def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
     @fastapi_app.middleware("http")
     async def gateway_guards(request: Request, call_next: Callable[..., Any]) -> Response:
         req_id = sanitize_request_id(request.headers.get("x-request-id"))
+        request.state.request_id = req_id
         bind_request_context(req_id, method=request.method, path=request.url.path)
         started = time.perf_counter()
 
@@ -235,6 +236,27 @@ def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
         else:
             body = {"success": False, "error": str(exc.detail), "message": str(exc.detail)}
         response = JSONResponse(body, status_code=exc.status_code, headers=exc.headers)
+        apply_security_headers(request, response)
+        apply_cors_headers(request, response, fastapi_app.state.cors_origins)
+        return response
+
+    @fastapi_app.exception_handler(Exception)
+    async def handle_unhandled_exception(
+        request: Request, _exc: Exception,
+    ) -> JSONResponse:
+        with flask_app.app_context():
+            db.session.rollback()
+        response = JSONResponse(
+            {
+                "success": False,
+                "error": "Internal Server Error",
+                "message": "An unexpected server error occurred.",
+            },
+            status_code=500,
+        )
+        req_id = getattr(request.state, "request_id", None)
+        if req_id:
+            response.headers["X-Request-ID"] = req_id
         apply_security_headers(request, response)
         apply_cors_headers(request, response, fastapi_app.state.cors_origins)
         return response

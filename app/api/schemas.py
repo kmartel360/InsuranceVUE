@@ -2289,7 +2289,7 @@ class CommissionCalculationSchema(ma.SQLAlchemySchema):
 
 
 class CommissionCompanyAgreementSchema(ma.SQLAlchemySchema):
-    """Schema for CommissionCompanyAgreement model - insurer-specific commission rates"""
+    """DEPRECATED(modernization): Superseded by ``app/schemas/commissions.py``."""
     class Meta:
         model = models.CommissionCompanyAgreement
         load_instance = True
@@ -2504,6 +2504,7 @@ class TaxBracketSchema(ma.SQLAlchemySchema):
 # ---------------------------------------------------------------------------
 
 class CommissionAgreementInputSchema(Schema):
+    """DEPRECATED(modernization): Superseded by ``CompanyAgreementCreateRequest`` in ``app/schemas/commissions.py``."""
     insurance_company_id = fields.Int(required=True)
     line_of_business_id  = fields.Int(required=True)
     commission_rate      = fields.Decimal(
@@ -2536,7 +2537,7 @@ class CommissionAgreementInputSchema(Schema):
 
 
 class CommissionAgreementUpdateSchema(Schema):
-    """All fields optional — only provided fields are updated."""
+    """DEPRECATED(modernization): Superseded by ``CompanyAgreementUpdateRequest`` in ``app/schemas/commissions.py``."""
     commission_rate   = fields.Decimal(
         validate=[_validate_finite_decimal, validate.Range(min=0, max=1)]
     )
@@ -2571,11 +2572,13 @@ class CommissionAgreementUpdateSchema(Schema):
 
 
 class EndAgreementSchema(Schema):
+    """DEPRECATED(modernization): Superseded by ``EndCompanyAgreementRequest`` in ``app/schemas/commissions.py``."""
     end_date = fields.Date(required=True)
     notes    = fields.Str(load_default=None)
 
 
 class ConflictCheckSchema(Schema):
+    """DEPRECATED(modernization): Superseded by ``AgreementConflictCheckRequest`` in ``app/schemas/commissions.py``."""
     insurance_company_id = fields.Int(required=True)
     line_of_business_id  = fields.Int(required=True)
     effective_date        = fields.Date(required=True)
