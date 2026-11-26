@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// DEPRECATED(modernization): Used only by the deprecated Classic Account Detail layout.
+// Replaced by AccountMembersRail.vue in AccountDetailRedesigned.vue; remove once Classic is retired.
 import { ref, computed, onMounted } from "vue";
 import { useConfirm } from "primevue/useconfirm";
 import { useToast } from "primevue/usetoast";

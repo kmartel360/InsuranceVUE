@@ -26,13 +26,13 @@ def test_account_detail_reports_rewrite_enrollment_and_global_availability(
 
     assert response.status_code == 200
     assert response.json["policy_rewrite_enabled"] is False
-    assert response.json["policy_rewrite_available"] is False
+    assert response.json["policy_rewrite_available"] is True
 
-    _set_global_rewrite_switch(db, True)
+    _set_global_rewrite_switch(db, False)
     response = client.get(f"/api/accounts/{account.customer_code}", headers=admin_headers)
 
     assert response.status_code == 200
-    assert response.json["policy_rewrite_available"] is True
+    assert response.json["policy_rewrite_available"] is False
 
 
 def test_only_admin_can_change_account_rewrite_enrollment(
@@ -99,6 +99,7 @@ def test_global_switch_blocks_new_enrollment_without_audit(
     app, db, admin_headers
 ):
     account = make_account(db)
+    _set_global_rewrite_switch(db, False)
     client = app.test_client()
 
     response = client.put(

@@ -1,466 +1,349 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
-import { api } from "@/services/api";
 
 import Button from "primevue/button";
 import Card from "primevue/card";
-import InputText from "primevue/inputtext";
-import InputNumber from "primevue/inputnumber";
-import ToggleSwitch from "primevue/toggleswitch";
-import Skeleton from "primevue/skeleton";
-import Tab from "primevue/tab";
-import TabList from "primevue/tablist";
-import TabPanel from "primevue/tabpanel";
-import TabPanels from "primevue/tabpanels";
-import Tabs from "primevue/tabs";
-import Tag from "primevue/tag";
 import Message from "primevue/message";
+import Select from "primevue/select";
+import Skeleton from "primevue/skeleton";
+import Tag from "primevue/tag";
 import Toast from "primevue/toast";
+import ToggleSwitch from "primevue/toggleswitch";
 
 import {
   systemSettingsApi,
+  type SystemOperationalStatus,
   type SystemSetting,
-  type SettingsByCategory,
 } from "@/services/systemSettingsApi";
 
+const router = useRouter();
 const toast = useToast();
 
-// ─── State ────────────────────────────────────────────────────────────────────
-
 const loading = ref(true);
-const saving = ref<number | null>(null); // id of setting being saved
-const clearing = ref(false);
-const migratingDirs = ref(false);
-const activeTab = ref("documents");
+const settings = ref<SystemSetting[]>([]);
+const status = ref<SystemOperationalStatus | null>(null);
 
-/** All settings grouped by category as returned by the API. */
-const settingsByCategory = ref<SettingsByCategory>({});
+const selectedTimezone = ref("America/Toronto");
+const savingTimezone = ref(false);
+const savingTestReset = ref(false);
 
-/** Local edit buffer: id → stringified working value */
-const editBuffer = ref<Record<number, string>>({});
-
-/** Track which rows have unsaved changes */
-const dirty = ref<Set<number>>(new Set());
-
-// ─── Tab definitions ─────────────────────────────────────────────────────────
-
-interface TabDef {
-  key: string;
-  label: string;
-  icon: string;
-  description: string;
-}
-
-const tabs: TabDef[] = [
-  {
-    key: "documents",
-    label: "Documents",
-    icon: "pi-folder-open",
-    description: "File storage paths and upload limits",
-  },
-  {
-    key: "pagination",
-    label: "Pagination",
-    icon: "pi-list",
-    description: "Default and maximum page sizes across all list endpoints",
-  },
-  {
-    key: "auth",
-    label: "Auth",
-    icon: "pi-lock",
-    description: "Token lifetimes for login sessions and password resets",
-  },
-  {
-    key: "renewals",
-    label: "Renewals",
-    icon: "pi-calendar",
-    description: "Policy renewal reminder windows and grace periods",
-  },
-  {
-    key: "commissions",
-    label: "Commissions",
-    icon: "pi-percentage",
-    description: "Commission rate validation rules",
-  },
-  {
-    key: "branding",
-    label: "Branding",
-    icon: "pi-id-card",
-    description: "Brokerage identity used in documents and emails",
-  },
-  {
-    key: "system",
-    label: "System",
-    icon: "pi-globe",
-    description: "App-wide timezone, new-quote pause switch and guarded fake-test-account reset",
-  },
+const timezoneOptions = [
+  { label: "Newfoundland — America/St_Johns", value: "America/St_Johns" },
+  { label: "Atlantic — America/Halifax", value: "America/Halifax" },
+  { label: "Eastern — America/Toronto", value: "America/Toronto" },
+  { label: "Central — America/Winnipeg", value: "America/Winnipeg" },
+  { label: "Central (No DST) — America/Regina", value: "America/Regina" },
+  { label: "Mountain — America/Edmonton", value: "America/Edmonton" },
+  { label: "Pacific — America/Vancouver", value: "America/Vancouver" },
+  { label: "UTC", value: "UTC" },
 ];
 
-// ─── Computed helpers ─────────────────────────────────────────────────────────
-
-/** Settings for the currently visible tab, with a stable order. */
-const currentSettings = computed<SystemSetting[]>(() => {
-  const raw = settingsByCategory.value[activeTab.value];
-  if (!Array.isArray(raw)) return [];
-  return [...raw].sort((a, b) => a.key.localeCompare(b.key));
+const byKey = computed(() => {
+  const map = new Map<string, SystemSetting>();
+  for (const s of settings.value) map.set(s.key, s);
+  return map;
 });
 
-/** Derive a human-readable label from the dotted key, e.g. "documents.max_upload_size_mb" → "Max Upload Size Mb" */
-function labelFromKey(key: string): string {
-  const suffix = key.split(".").slice(1).join(" ");
-  return suffix.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
+const timezoneSetting = computed(() => byKey.value.get("system.timezone") ?? null);
+const testResetSetting = computed(() => byKey.value.get("testing.account_reset_enabled") ?? null);
 
-// ─── Edit buffer helpers ───────────────────────────────────────────────────────
+const testResetEnabled = computed(() => Boolean(testResetSetting.value?.value));
 
-function bufferValue(setting: SystemSetting): string {
-  if (setting.id in editBuffer.value) return editBuffer.value[setting.id];
-  return String(setting.value ?? "");
-}
+const timezoneDirty = computed(
+  () => !!timezoneSetting.value && String(timezoneSetting.value.value ?? "") !== selectedTimezone.value,
+);
 
-function onInput(setting: SystemSetting, raw: string) {
-  editBuffer.value[setting.id] = raw;
-  dirty.value = new Set(dirty.value).add(setting.id);
-}
-
-function onBoolChange(setting: SystemSetting, val: boolean) {
-  editBuffer.value[setting.id] = val ? "true" : "false";
-  dirty.value = new Set(dirty.value).add(setting.id);
-}
-
-function boolValue(setting: SystemSetting): boolean {
-  const v = bufferValue(setting);
-  return v === "true" || v === "1" || v === "yes";
-}
-
-function numericValue(setting: SystemSetting): number | null {
-  const v = bufferValue(setting);
-  const n = Number(v);
-  return isNaN(n) ? null : n;
-}
-
-function onNumericChange(setting: SystemSetting, val: number | null) {
-  editBuffer.value[setting.id] = val !== null ? String(val) : "";
-  dirty.value = new Set(dirty.value).add(setting.id);
-}
-
-// ─── Data loading ─────────────────────────────────────────────────────────────
-
-async function load() {
-  loading.value = true;
-  editBuffer.value = {};
-  dirty.value = new Set();
+const timezonePreview = computed(() => {
   try {
-    settingsByCategory.value = await systemSettingsApi.getAll();
+    return new Date().toLocaleString("en-CA", {
+      timeZone: selectedTimezone.value,
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+  } catch {
+    return "Invalid timezone";
+  }
+});
+
+const extractError = (err: unknown, fallback: string): string => {
+  const e = err as { response?: { data?: { error?: string; message?: string } }; message?: string };
+  return e?.response?.data?.error || e?.response?.data?.message || e?.message || fallback;
+};
+
+const load = async () => {
+  loading.value = true;
+  try {
+    const [systemSettings, opStatus] = await Promise.all([
+      systemSettingsApi.getCategory("system"),
+      systemSettingsApi.getStatus(),
+    ]);
+    settings.value = systemSettings;
+    status.value = opStatus;
+    selectedTimezone.value = String(
+      systemSettings.find((s) => s.key === "system.timezone")?.value ?? opStatus.timezone ?? "America/Toronto",
+    );
   } catch {
     toast.add({
       severity: "error",
-      summary: "Error",
-      detail: "Failed to load system settings",
+      summary: "Load failed",
+      detail: "Could not load system settings.",
       life: 4000,
     });
   } finally {
     loading.value = false;
   }
-}
+};
 
-onMounted(load);
-
-// ─── Save ─────────────────────────────────────────────────────────────────────
-
-async function saveSetting(setting: SystemSetting) {
-  const raw = editBuffer.value[setting.id] ?? String(setting.value ?? "");
-  saving.value = setting.id;
-
-  let payload: SystemSetting["value"];
+const saveTimezone = async () => {
+  if (!timezoneSetting.value) return;
+  savingTimezone.value = true;
   try {
-    if (setting.value_type === "int") {
-      payload = parseInt(raw, 10);
-      if (isNaN(payload as number)) throw new Error("Not a valid integer");
-    } else if (setting.value_type === "float") {
-      payload = parseFloat(raw);
-      if (isNaN(payload as number)) throw new Error("Not a valid number");
-    } else if (setting.value_type === "bool") {
-      payload = raw === "true" || raw === "1" || raw === "yes";
-    } else {
-      payload = raw;
-    }
-
-    const updated = await systemSettingsApi.update(setting.id, payload);
-
-    // Update local cache
-    const list = settingsByCategory.value[setting.category];
-    if (list) {
-      const idx = list.findIndex((s) => s.id === setting.id);
-      if (idx !== -1) list[idx] = updated;
-    }
-    delete editBuffer.value[setting.id];
-    const next = new Set(dirty.value);
-    next.delete(setting.id);
-    dirty.value = next;
-
+    const updated = await systemSettingsApi.update(timezoneSetting.value.id, selectedTimezone.value);
+    const idx = settings.value.findIndex((s) => s.id === updated.id);
+    if (idx !== -1) settings.value[idx] = updated;
+    if (status.value) status.value.timezone = String(updated.value ?? selectedTimezone.value);
     toast.add({
       severity: "success",
-      summary: "Saved",
-      detail: `${labelFromKey(setting.key)} updated`,
-      life: 2500,
-    });
-  } catch (err: any) {
-    const msg = err?.response?.data?.message ?? err?.message ?? "Save failed";
-    toast.add({ severity: "error", summary: "Error", detail: msg, life: 5000 });
-  } finally {
-    saving.value = null;
-  }
-}
-
-async function saveAll() {
-  const toSave = currentSettings.value.filter((s) => dirty.value.has(s.id));
-  for (const s of toSave) await saveSetting(s);
-}
-
-// ─── Cache clear ──────────────────────────────────────────────────────────────
-
-async function clearCache() {
-  clearing.value = true;
-  try {
-    await systemSettingsApi.clearCache();
-    toast.add({
-      severity: "success",
-      summary: "Cache cleared",
-      detail: "Server-side settings cache has been invalidated",
+      summary: "Timezone Saved",
+      detail: `Brokerage display timezone set to ${selectedTimezone.value}.`,
       life: 3000,
     });
-  } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Failed to clear cache", life: 4000 });
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Save failed",
+      detail: extractError(err, "Could not update timezone."),
+      life: 4500,
+    });
   } finally {
-    clearing.value = false;
+    savingTimezone.value = false;
   }
-}
+};
 
-async function migrateClientDirs(force = false) {
-  migratingDirs.value = true;
+const toggleTestReset = async (nextVal: boolean) => {
+  if (!testResetSetting.value) return;
+  savingTestReset.value = true;
   try {
-    const { data } = await api.post("/system-settings/migrate-client-dirs", { force });
-    const r = data.data;
-    if (r.already_done && !force) {
-      toast.add({
-        severity: "info",
-        summary: "Already done",
-        detail: "Directory migration was already completed.",
-        life: 4000,
-      });
-    } else {
-      toast.add({
-        severity: "success",
-        summary: "Migration complete",
-        detail: `Renamed ${r.renamed} director${r.renamed === 1 ? "y" : "ies"}, updated ${r.db_rows} DB record${r.db_rows === 1 ? "" : "s"}.`,
-        life: 5000,
-      });
-    }
-  } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Migration failed", life: 4000 });
+    const updated = await systemSettingsApi.update(testResetSetting.value.id, nextVal);
+    const idx = settings.value.findIndex((s) => s.id === updated.id);
+    if (idx !== -1) settings.value[idx] = updated;
+    toast.add({
+      severity: nextVal ? "warn" : "success",
+      summary: nextVal ? "Test Account Reset Enabled" : "Test Account Reset Disabled",
+      detail: nextVal
+        ? "Administrators can now mark and reset fake test accounts."
+        : "Test account reset protection restored.",
+      life: 3500,
+    });
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Update failed",
+      detail: extractError(err, "Could not update setting."),
+      life: 4500,
+    });
   } finally {
-    migratingDirs.value = false;
+    savingTestReset.value = false;
   }
-}
+};
 
-// ─── Tab change resets unsaved dirty state warning ───────────────────────────
-const unsavedOnCurrentTab = computed(() =>
-  currentSettings.value.some((s) => dirty.value.has(s.id)),
-);
+onMounted(load);
 </script>
 
 <template>
   <Toast />
-
   <div class="space-y-5">
-    <!-- ── Page header ──────────────────────────────────────────────────── -->
-    <div class="flex items-start justify-between gap-4">
+    <!-- Header -->
+    <div class="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">System Settings</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Runtime configuration — changes take effect immediately after saving
+        <div class="flex items-center gap-2">
+          <Button
+            icon="pi pi-arrow-left"
+            severity="secondary"
+            text
+            rounded
+            size="small"
+            @click="router.push('/admin')"
+          />
+          <h2 class="text-2xl font-bold text-surface-900 m-0">System Settings</h2>
+        </div>
+        <p class="text-sm text-surface-500 m-0 mt-1 ml-10">
+          Application-wide defaults, safety controls, and runtime environment status
         </p>
       </div>
-
-      <div class="flex items-center gap-2 shrink-0">
-        <Button
-          label="Rename Client Dirs"
-          icon="pi pi-folder"
-          severity="secondary"
-          size="small"
-          :loading="migratingDirs"
-          v-tooltip.left="
-            'Rename client doc directories from {code}_{name} to {name}_{code} format'
-          "
-          @click="migrateClientDirs()"
-        />
-        <Button
-          label="Clear Cache"
-          icon="pi pi-refresh"
-          severity="secondary"
-          size="small"
-          :loading="clearing"
-          v-tooltip.left="
-            'Invalidate the server-side settings cache so new values are picked up immediately'
-          "
-          @click="clearCache"
-        />
-        <Button
-          v-if="unsavedOnCurrentTab"
-          label="Save All"
-          icon="pi pi-check"
-          size="small"
-          @click="saveAll"
-        />
-      </div>
+      <Button
+        label="Document Settings"
+        icon="pi pi-folder-open"
+        severity="secondary"
+        outlined
+        size="small"
+        @click="router.push('/admin/document-settings')"
+      />
     </div>
 
-    <!-- ── Unsaved changes warning ──────────────────────────────────────── -->
-    <Message v-if="unsavedOnCurrentTab" severity="warn" :closable="false">
-      <div class="flex items-center gap-2 text-sm">
-        <i class="pi pi-exclamation-triangle" />
-        You have unsaved changes on this tab — click <strong>Save</strong> next to each field or
-        <strong>Save All</strong> above.
-      </div>
-    </Message>
+    <div v-if="loading" class="space-y-4">
+      <Skeleton height="150px" />
+      <Skeleton height="150px" />
+      <Skeleton height="200px" />
+    </div>
 
-    <!-- ── Loading skeleton ─────────────────────────────────────────────── -->
-    <div v-if="loading" class="space-y-3">
-      <Skeleton height="40px" border-radius="8px" />
+    <template v-else>
+      <!-- General Settings -->
       <Card class="!shadow-sm">
         <template #content>
-          <div class="space-y-4">
-            <Skeleton v-for="n in 5" :key="n" height="52px" border-radius="6px" />
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-sm font-semibold text-surface-900 m-0">General</h3>
+              <p class="text-xs text-surface-500 m-0 mt-0.5">
+                Brokerage-wide display timezone used across all users and generated documents
+              </p>
+            </div>
+            <Button
+              label="Save Timezone"
+              icon="pi pi-check"
+              size="small"
+              :disabled="!timezoneDirty"
+              :loading="savingTimezone"
+              @click="saveTimezone"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+            <div>
+              <label
+                class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+              >
+                Display Timezone
+              </label>
+              <Select
+                v-model="selectedTimezone"
+                :options="timezoneOptions"
+                option-label="label"
+                option-value="value"
+                filter
+                class="w-full"
+              />
+            </div>
+            <div class="p-3 rounded-lg border border-surface-200 bg-surface-50/70">
+              <span class="text-xs text-surface-500 uppercase tracking-wider block">
+                Current Time Preview
+              </span>
+              <span class="text-sm font-semibold text-surface-900">{{ timezonePreview }}</span>
+            </div>
           </div>
         </template>
       </Card>
-    </div>
 
-    <!-- ── Tabs ─────────────────────────────────────────────────────────── -->
-    <Tabs v-else v-model:value="activeTab">
-      <TabList>
-        <Tab v-for="tab in tabs" :key="tab.key" :value="tab.key">
-          <i :class="['pi mr-2', tab.icon]" />
-          {{ tab.label }}
-        </Tab>
-      </TabList>
+      <!-- Testing & Safety -->
+      <Card v-if="testResetSetting" class="!shadow-sm">
+        <template #content>
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="flex-1 min-w-[240px]">
+              <div class="flex items-center gap-2 mb-1">
+                <i class="pi pi-exclamation-triangle text-amber-600 text-sm" />
+                <h3 class="text-sm font-semibold text-surface-900 m-0">
+                  Allow Test Account Reset
+                </h3>
+                <Tag
+                  :value="testResetEnabled ? 'Enabled' : 'Disabled'"
+                  :severity="testResetEnabled ? 'danger' : 'secondary'"
+                />
+              </div>
+              <p class="text-xs text-surface-600 m-0">
+                Allows administrators to mark fake test accounts and permanently wipe them via the
+                <strong>Reset test account</strong> action inside an Account's header menu (<code
+                  class="text-[11px]"
+                  >...</code
+                >). Keep disabled outside testing.
+              </p>
+            </div>
+            <ToggleSwitch
+              :model-value="testResetEnabled"
+              :disabled="savingTestReset"
+              @update:model-value="toggleTestReset"
+            />
+          </div>
 
-      <TabPanels>
-        <TabPanel v-for="tab in tabs" :key="tab.key" :value="tab.key">
-          <div class="space-y-4 pt-2">
-            <!-- Tab description -->
-            <p class="text-sm text-surface-500 m-0">{{ tab.description }}</p>
+          <Message v-if="testResetEnabled" severity="warn" :closable="false" class="mt-3 text-xs">
+            Test account deletion is currently enabled. Remember to switch this back off after
+            finishing QA cleanup.
+          </Message>
+        </template>
+      </Card>
 
-            <!-- Empty state -->
-            <div
-              v-if="currentSettings.length === 0"
-              class="flex flex-col items-center justify-center py-12 text-center"
-            >
-              <i class="pi pi-database text-3xl text-surface-300 mb-3" />
-              <p class="text-sm text-surface-500 m-0">
-                No settings found for this category.<br />
-                Run
-                <code class="text-xs bg-surface-100 px-1.5 py-0.5 rounded">flask db upgrade</code>
-                to seed the default values.
+      <!-- System & Integration Status (Read-Only) -->
+      <Card v-if="status" class="!shadow-sm">
+        <template #content>
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-sm font-semibold text-surface-900 m-0">
+                System &amp; Integration Status
+              </h3>
+              <p class="text-xs text-surface-500 m-0 mt-0.5">
+                Read-only operational overview of hardcoded security limits and connected services
+              </p>
+            </div>
+            <Tag :value="status.environment" severity="secondary" />
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <div class="p-3.5 rounded-lg border border-surface-200 bg-surface-50/50 space-y-2">
+              <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+                Authentication &amp; Token Policy
+              </p>
+              <div class="flex flex-wrap gap-1.5">
+                <Tag
+                  v-for="provider in status.auth_providers"
+                  :key="provider.id"
+                  :value="provider.name"
+                  :severity="provider.enabled ? 'success' : 'secondary'"
+                />
+              </div>
+              <p class="text-xs text-surface-600 m-0 pt-1">
+                Access token: <strong>{{ status.token_policy.access_token_hours }}h</strong> ·
+                Refresh rotation: <strong>{{ status.token_policy.refresh_token_days }}d</strong> ·
+                Password reset: <strong>{{ status.token_policy.password_reset_hours }}h</strong>
               </p>
             </div>
 
-            <!-- Settings table -->
-            <Card v-else class="!shadow-sm">
-              <template #content>
-                <div class="divide-y divide-surface-100">
-                  <div
-                    v-for="setting in currentSettings"
-                    :key="setting.id"
-                    class="flex flex-wrap items-start gap-x-4 gap-y-2 py-4 first:pt-1 last:pb-1"
-                  >
-                    <!-- Left: label + description -->
-                    <div class="flex-1 min-w-0 min-w-[180px]">
-                      <div class="flex items-center gap-2 mb-0.5">
-                        <span class="text-sm font-semibold text-surface-900">
-                          {{ labelFromKey(setting.key) }}
-                        </span>
-                        <Tag
-                          v-if="!setting.is_editable"
-                          value="Read-only"
-                          severity="secondary"
-                          class="!text-[10px] !py-0"
-                        />
-                        <Tag
-                          v-if="dirty.has(setting.id)"
-                          value="Unsaved"
-                          severity="warn"
-                          class="!text-[10px] !py-0"
-                        />
-                      </div>
-                      <p v-if="setting.description" class="text-xs text-surface-500 m-0">
-                        {{ setting.description }}
-                      </p>
-                      <p class="text-xs text-surface-400 m-0 mt-0.5 font-mono">
-                        {{ setting.key }}
-                      </p>
-                    </div>
-
-                    <!-- Right: input + save button -->
-                    <div class="flex items-center gap-2 min-w-0 max-w-full">
-                      <!-- bool -->
-                      <template v-if="setting.value_type === 'bool'">
-                        <ToggleSwitch
-                          :model-value="boolValue(setting)"
-                          :disabled="!setting.is_editable"
-                          @update:model-value="(v: boolean) => onBoolChange(setting, v)"
-                        />
-                      </template>
-
-                      <!-- int / float -->
-                      <template
-                        v-else-if="setting.value_type === 'int' || setting.value_type === 'float'"
-                      >
-                        <InputNumber
-                          :model-value="numericValue(setting)"
-                          :disabled="!setting.is_editable"
-                          :min-fraction-digits="setting.value_type === 'float' ? 0 : undefined"
-                          :max-fraction-digits="setting.value_type === 'float' ? 4 : 0"
-                          :use-grouping="false"
-                          class="w-36 max-w-full"
-                          input-class="text-right"
-                          @update:model-value="(v: number | null) => onNumericChange(setting, v)"
-                        />
-                      </template>
-
-                      <!-- string -->
-                      <template v-else>
-                        <InputText
-                          :model-value="bufferValue(setting)"
-                          :disabled="!setting.is_editable"
-                          class="w-72 max-w-full min-w-0"
-                          @update:model-value="(v: string | undefined) => onInput(setting, v ?? '')"
-                        />
-                      </template>
-
-                      <!-- Save button (only shown for editable, dirty or to confirm) -->
-                      <Button
-                        v-if="setting.is_editable"
-                        icon="pi pi-check"
-                        text
-                        rounded
-                        size="small"
-                        :loading="saving === setting.id"
-                        :severity="dirty.has(setting.id) ? 'success' : 'secondary'"
-                        v-tooltip.top="'Save this value'"
-                        @click="saveSetting(setting)"
-                      />
-                      <div v-else class="w-8" />
-                    </div>
-                  </div>
-                </div>
-              </template>
-            </Card>
+            <div class="p-3.5 rounded-lg border border-surface-200 bg-surface-50/50 space-y-2">
+              <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+                External Integrations
+              </p>
+              <div class="flex flex-wrap gap-1.5">
+                <Tag
+                  :value="status.google_oauth_configured ? 'Google OAuth: Configured' : 'Google OAuth: Not Set'"
+                  :severity="status.google_oauth_configured ? 'success' : 'secondary'"
+                />
+                <Tag
+                  :value="
+                    status.github_copilot_configured
+                      ? 'GitHub Copilot: Configured'
+                      : 'GitHub Copilot: Not Set'
+                  "
+                  :severity="status.github_copilot_configured ? 'success' : 'secondary'"
+                />
+                <Tag
+                  :value="status.smtp_configured ? 'SMTP Email: Configured' : 'SMTP Email: Not Set'"
+                  :severity="status.smtp_configured ? 'success' : 'warn'"
+                />
+              </div>
+              <p class="text-xs text-surface-500 m-0 pt-1">
+                Document upload limits and storage paths are managed under
+                <button
+                  type="button"
+                  class="text-primary underline bg-transparent border-none p-0 cursor-pointer text-xs"
+                  @click="router.push('/admin/document-settings')"
+                >
+                  Templates &amp; Documents → Document Settings</button
+                >.
+              </p>
+            </div>
           </div>
-        </TabPanel>
-      </TabPanels>
-    </Tabs>
+        </template>
+      </Card>
+    </template>
   </div>
 </template>

@@ -15,6 +15,7 @@ import {
   type RewriteCancellationHistory,
 } from "@/services/policyRewriteApi";
 import { useTabStore } from "@/stores/tabs";
+import { useAuthStore } from "@/stores/auth";
 import { formatCurrency, formatDate } from "@/utils/formatters";
 import { rewritePolicyRoute } from "../services/navigation";
 import {
@@ -39,6 +40,14 @@ const props = defineProps<{
 const emit = defineEmits<{ reload: []; "new-quote": [] }>();
 const router = useRouter();
 const tabs = useTabStore();
+const authStore = useAuthStore();
+
+const can = (key: string) =>
+  typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
+const canWritePolicies = computed(() => can("policies.write"));
+const canCancelPolicies = computed(() => can("policies.cancel"));
+const canCorrectPolicies = computed(() => can("policies.correct"));
+const canGenerateDocuments = computed(() => can("documents.generate"));
 
 const expanded = ref<Record<number, boolean>>({});
 const historical = ref(false);
@@ -174,6 +183,53 @@ function displayPremium(policy: PolicyRewriteLineQuote): string {
 
 function moreActions(policy: PolicyRewriteLineQuote, event: MouseEvent) {
   const cancelled = policy.recorded_status === "cancelled";
+  const correctionItems: MenuItem[] = canCorrectPolicies.value
+    ? [
+        { separator: true },
+        {
+          label: "Edit Policy Number",
+          icon: "pi pi-pencil",
+          command: () => openServicing(policy, "number"),
+        },
+        {
+          label: "Edit Transactions",
+          icon: "pi pi-file-edit",
+          command: () => openServicing(policy, "transaction"),
+        },
+      ]
+    : [];
+
+  const cancelItems: MenuItem[] = canCancelPolicies.value
+    ? [
+        { separator: true },
+        {
+          label: "Cancel Policy",
+          icon: "pi pi-times-circle",
+          disabled: cancelled,
+          command: () => selectAction(policy, "cancel"),
+        },
+        ...(policy.renewal_of_id || policy.opening_type === "RWL"
+          ? [
+              {
+                label: "Cancel Renewal from Start",
+                icon: "pi pi-ban",
+                disabled: cancelled,
+                command: () => selectAction(policy, "renewal-cancel"),
+              },
+            ]
+          : []),
+        ...(cancelled
+          ? [
+              {
+                label: "Withdraw Cancellation",
+                icon: "pi pi-undo",
+                command: () => selectAction(policy, "restore"),
+              },
+            ]
+          : []),
+      ]
+    : [];
+
   menuItems.value = [
     {
       label: "Transactions & Financials",
@@ -183,7 +239,7 @@ function moreActions(policy: PolicyRewriteLineQuote, event: MouseEvent) {
         void loadHistory(policy);
       },
     },
-    ...(canRenew(policy) && !isRenewalDue(policy)
+    ...(canWritePolicies.value && canRenew(policy) && !isRenewalDue(policy)
       ? [
           {
             label: "Renew Policy",
@@ -192,43 +248,8 @@ function moreActions(policy: PolicyRewriteLineQuote, event: MouseEvent) {
           },
         ]
       : []),
-    { separator: true },
-    {
-      label: "Edit Policy Number",
-      icon: "pi pi-pencil",
-      command: () => openServicing(policy, "number"),
-    },
-    {
-      label: "Edit Transactions",
-      icon: "pi pi-file-edit",
-      command: () => openServicing(policy, "transaction"),
-    },
-    { separator: true },
-    {
-      label: "Cancel Policy",
-      icon: "pi pi-times-circle",
-      disabled: cancelled,
-      command: () => selectAction(policy, "cancel"),
-    },
-    ...(policy.renewal_of_id || policy.opening_type === "RWL"
-      ? [
-          {
-            label: "Cancel Renewal from Start",
-            icon: "pi pi-ban",
-            disabled: cancelled,
-            command: () => selectAction(policy, "renewal-cancel"),
-          },
-        ]
-      : []),
-    ...(cancelled
-      ? [
-          {
-            label: "Withdraw Cancellation",
-            icon: "pi pi-undo",
-            command: () => selectAction(policy, "restore"),
-          },
-        ]
-      : []),
+    ...correctionItems,
+    ...cancelItems,
   ];
   menu.value?.show(event);
 }
@@ -382,6 +403,7 @@ watch(
         </span>
       </div>
       <Button
+        v-if="canWritePolicies"
         label="New Policy Quote"
         icon="pi pi-plus"
         text
@@ -533,7 +555,7 @@ watch(
                   @click="open(p)"
                 />
                 <Button
-                  v-if="canPolicyChange(p)"
+                  v-if="canWritePolicies && canPolicyChange(p)"
                   label="Change"
                   size="small"
                   severity="secondary"
@@ -542,13 +564,14 @@ watch(
                   @click="open(p, true)"
                 />
                 <Button
-                  v-if="isRenewalDue(p) && canRenew(p)"
+                  v-if="canWritePolicies && isRenewalDue(p) && canRenew(p)"
                   label="Renew"
                   size="small"
                   class="h-8! px-2.5! text-xs!"
                   @click="selectAction(p, 'renew')"
                 />
                 <RewriteDocumentActions
+                  v-if="canGenerateDocuments"
                   :customer-code="customerCode"
                   :quote-id="p.id"
                   :context="documentContextForQuote(p)"
@@ -713,6 +736,7 @@ watch(
                     @click="selectAction(p, 'adjust', row)"
                   />
                   <RewritePolicyServicing
+                    v-if="canCorrectPolicies"
                     :customer-code="customerCode"
                     :quote-id="p.id"
                     :version="p.version"

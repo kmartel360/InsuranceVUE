@@ -1,11 +1,9 @@
-"""
-Organization Management APIs
+"""DEPRECATED(modernization): Legacy Flask Organization Management APIs.
 
-Endpoints for managing brokerages and branches:
-- Brokerage CRUD operations
-- Branch CRUD operations
-- Branch performance metrics
-- Organizational hierarchy queries
+Unregistered from ``app/api/__init__.py`` and superseded by FastAPI
+``app/routers/organizations.py`` + ``app/services/organizations/``
++ ``app/schemas/organizations.py``.
+Safe to delete during final legacy Flask cleanup.
 """
 from flask import Blueprint, request, jsonify
 from sqlalchemy import func, or_

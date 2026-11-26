@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, computed, onMounted } from "vue";
+import { ref, watch, computed } from "vue";
 import { useToast } from "primevue/usetoast";
 import Drawer from "primevue/drawer";
 import { clientsApi, type Client } from "@/services/clientsApi";
@@ -10,7 +10,8 @@ import {
   type Brokerage,
   type Branch,
 } from "@/services/organizationsApi";
-import userManagementApi, { type User } from "@/services/userManagementApi";
+import iamApi, { type IamUser } from "@/services/iamApi";
+import { useAuthStore } from "@/stores/auth";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -25,7 +26,14 @@ const emit = defineEmits<{
 }>();
 
 const toast = useToast();
+const authStore = useAuthStore();
 const saving = ref(false);
+
+const canPermission = (key: string) =>
+  typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
+const canMergeClient = computed(() => canPermission("clients.merge"));
+const canDeleteClient = computed(() => canPermission("clients.delete"));
+const canChangeCode = computed(() => canPermission("clients.write"));
 
 // ── Form state ───────────────────────────────────────────────────────────────
 
@@ -82,6 +90,12 @@ function fromClient(c: Client): FormData {
   };
 }
 
+const brokerages = ref<Brokerage[]>([]);
+const branches = ref<Branch[]>([]);
+const users = ref<IamUser[]>([]);
+const orgDataLoaded = ref(false);
+let branchUsersRequest = 0;
+
 // ── Drawer v-model passthrough ───────────────────────────────────────────────
 
 const visible = ref(props.modelValue);
@@ -91,8 +105,10 @@ watch(
     visible.value = v;
     if (v && props.client) {
       form.value = fromClient(props.client);
+      void loadBrokerData();
     }
   },
+  { immediate: true },
 );
 watch(visible, (v) => emit("update:modelValue", v));
 watch(
@@ -106,10 +122,6 @@ watch(
 
 // ── Broker assignment data ───────────────────────────────────────────────────
 
-const brokerages = ref<Brokerage[]>([]);
-const branches = ref<Branch[]>([]);
-const users = ref<User[]>([]);
-
 const brokerageOptions = computed(() =>
   brokerages.value.map((b) => ({ label: b.name, value: b.id })),
 );
@@ -119,22 +131,55 @@ const branchOptions = computed(() => {
     : branches.value;
   return filtered.map((b) => ({ label: b.name, value: b.id }));
 });
+
+function formatUserLabel(u: IamUser): string {
+  const fullName =
+    u.personal_info?.full_name?.trim() ||
+    `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim();
+  return fullName || u.username || u.email || String(u.id);
+}
+
 const userOptions = computed(() =>
   users.value.map((u) => ({
-    label: `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() || u.username || String(u.id),
+    label: formatUserLabel(u),
     value: u.id,
   })),
 );
 
+async function loadUsersForCurrentScope(branchId: number | null) {
+  const reqId = ++branchUsersRequest;
+  try {
+    if (authStore.isAdmin) {
+      const res = await iamApi.getUsers({ active: true, per_page: 500 });
+      if (reqId === branchUsersRequest) users.value = res.data;
+      return;
+    }
+    if (branchId) {
+      const branchUsers = await iamApi.getUsersByBranch(branchId, { is_active: true });
+      if (reqId === branchUsersRequest) users.value = branchUsers;
+      return;
+    }
+    if (reqId === branchUsersRequest) users.value = [];
+  } catch {
+    if (reqId === branchUsersRequest) users.value = [];
+  }
+}
+
 async function loadBrokerData() {
-  const [bRes, brRes, uRes] = await Promise.allSettled([
-    brokeragesApi.list({ is_active: true }),
-    branchesApi.list({ is_active: true }),
-    userManagementApi.getUsers({ active: true }),
-  ]);
-  if (bRes.status === "fulfilled") brokerages.value = bRes.value.brokerages;
-  if (brRes.status === "fulfilled") branches.value = brRes.value.branches;
-  if (uRes.status === "fulfilled") users.value = uRes.value.data;
+  const promises: Promise<unknown>[] = [loadUsersForCurrentScope(form.value.branch_id)];
+  if (!orgDataLoaded.value) {
+    promises.push(
+      Promise.allSettled([
+        brokeragesApi.list({ is_active: true }),
+        branchesApi.list({ is_active: true }),
+      ]).then(([bRes, brRes]) => {
+        if (bRes.status === "fulfilled") brokerages.value = bRes.value.brokerages;
+        if (brRes.status === "fulfilled") branches.value = brRes.value.branches;
+        orgDataLoaded.value = true;
+      }),
+    );
+  }
+  await Promise.all(promises);
 }
 
 // Clear branch/user when brokerage changes
@@ -148,6 +193,16 @@ watch(
         form.value.branch_id = null;
         form.value.writing_user_id = null;
       }
+    }
+  },
+);
+
+// For non-admins, reload branch-scoped users whenever the selected branch changes
+watch(
+  () => form.value.branch_id,
+  (newBranchId, oldBranchId) => {
+    if (visible.value && !authStore.isAdmin && newBranchId !== oldBranchId) {
+      void loadUsersForCurrentScope(newBranchId);
     }
   },
 );
@@ -205,8 +260,6 @@ async function save() {
     saving.value = false;
   }
 }
-
-onMounted(loadBrokerData);
 </script>
 
 <template>
@@ -397,13 +450,14 @@ onMounted(loadBrokerData);
           </template>
         </div>
 
-        <div class="flex flex-col gap-3">
+        <div v-if="canChangeCode || canMergeClient || canDeleteClient" class="flex flex-col gap-3">
           <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
             >Advanced</span
           >
 
           <div class="grid grid-cols-1 gap-2">
             <Button
+              v-if="canChangeCode"
               label="Change Customer Code"
               icon="pi pi-hashtag"
               severity="secondary"
@@ -412,6 +466,7 @@ onMounted(loadBrokerData);
               @click="emit('request-change-code')"
             />
             <Button
+              v-if="canMergeClient"
               label="Merge Client"
               icon="pi pi-sitemap"
               severity="secondary"
@@ -420,6 +475,7 @@ onMounted(loadBrokerData);
               @click="emit('request-merge')"
             />
             <Button
+              v-if="canDeleteClient"
               :label="form.active ? 'Deactivate Client' : 'Reactivate Client'"
               :icon="form.active ? 'pi pi-user-minus' : 'pi pi-user-plus'"
               :severity="form.active ? 'danger' : 'success'"

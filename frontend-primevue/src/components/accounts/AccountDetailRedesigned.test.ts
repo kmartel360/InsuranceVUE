@@ -38,6 +38,12 @@ vi.mock("@/services/googleContactsApi", () => ({
 vi.mock("@/stores/tabs", () => ({
   useTabStore: () => ({ pendingNewTab: false }),
 }));
+vi.mock("@/stores/auth", () => ({
+  useAuthStore: () => ({
+    isAdmin: true,
+    hasPermission: () => true,
+  }),
+}));
 vi.mock("primevue/usetoast", () => ({
   useToast: () => ({ add: mocks.toast }),
 }));

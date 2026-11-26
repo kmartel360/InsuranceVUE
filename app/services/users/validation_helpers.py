@@ -55,29 +55,11 @@ def validate_commission_percentages(
 
 
 def validate_commission_rate(rate: Decimal) -> None:
-    """
-    Validate commission rate is within acceptable range.
-
-    The upper bound is read from ``commissions.max_rate_percent`` in SystemSettings
-    (default 100, stored as a percentage integer). The rate argument is a decimal
-    fraction (0.0–1.0), so a setting of 100 maps to a max of 1.0.
-
-    Args:
-        rate: Commission rate (0.0 to 1.0, e.g., 0.125 for 12.5%)
-
-    Raises:
-        ValidationError: If rate is outside the allowed range
-    """
-    try:
-        from app.utils.settings_service import SettingsService
-        max_pct = int(SettingsService.get('commissions.max_rate_percent', default=100))
-    except Exception:
-        max_pct = 100
-
-    max_rate = Decimal(max_pct) / 100
+    """Validate commission rate is within the domain range 0.0 to 1.0 (0% to 100%)."""
+    max_rate = Decimal("1.0")
     if rate < 0 or rate > max_rate:
         raise ValidationError(
-            f"Commission rate must be between 0 and {max_rate} (0% to {max_pct}%), got {rate}"
+            f"Commission rate must be between 0 and {max_rate} (0% to 100%), got {rate}"
         )
 
 

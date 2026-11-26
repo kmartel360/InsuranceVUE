@@ -221,9 +221,7 @@ const navItems = [
 ];
 
 const adminItem = { label: "Admin", to: "/admin", icon: "pi-shield" };
-const adminSubItems: Array<{ label: string; to: string; icon: string }> = [
-  { label: "System Settings", to: "/admin/system-settings", icon: "pi-sliders-h" },
-];
+const adminSubItems: Array<{ label: string; to: string; icon: string }> = [];
 
 async function handleLogout() {
   await auth.logout();

@@ -16,6 +16,9 @@ const mocks = vi.hoisted(() => ({
   brokerages: vi.fn(),
   branches: vi.fn(),
   users: vi.fn(),
+  usersByBranch: vi.fn(),
+  isAdmin: true,
+  hasPermission: vi.fn(() => true),
 }));
 
 vi.mock("@/services/clientsApi", () => ({
@@ -28,8 +31,16 @@ vi.mock("@/services/organizationsApi", () => ({
   brokeragesApi: { list: mocks.brokerages },
   branchesApi: { list: mocks.branches },
 }));
-vi.mock("@/services/userManagementApi", () => ({
-  default: { getUsers: mocks.users },
+vi.mock("@/services/iamApi", () => ({
+  default: { getUsers: mocks.users, getUsersByBranch: mocks.usersByBranch },
+}));
+vi.mock("@/stores/auth", () => ({
+  useAuthStore: () => ({
+    get isAdmin() {
+      return mocks.isAdmin;
+    },
+    hasPermission: mocks.hasPermission,
+  }),
 }));
 vi.mock("primevue/usetoast", () => ({
   useToast: () => ({ add: mocks.toast }),
@@ -73,6 +84,8 @@ const prospect: Client = {
 };
 
 beforeEach(() => {
+  mocks.isAdmin = true;
+  mocks.hasPermission.mockReturnValue(true);
   vi.stubGlobal(
     "matchMedia",
     vi.fn().mockReturnValue({
@@ -165,5 +178,39 @@ describe("ClientEditDrawer concurrency versions", () => {
     expect(mocks.toast).toHaveBeenCalledWith(
       expect.objectContaining({ severity: "error", detail: "Failed to save changes" }),
     );
+  });
+
+  it("lazy-loads branch-scoped users via IAM API for non-admins only when opened", async () => {
+    mocks.isAdmin = false;
+    mocks.brokerages.mockResolvedValue({ brokerages: [] });
+    mocks.branches.mockResolvedValue({ branches: [] });
+    mocks.usersByBranch.mockResolvedValue([
+      {
+        id: 12,
+        email: "agent@example.ca",
+        username: "agent1",
+        first_name: "Alex",
+        last_name: "Broker",
+        personal_info: { full_name: "Alex Broker" },
+      },
+    ]);
+
+    wrapper = mount(ClientEditDrawer, {
+      props: { modelValue: false, client: { ...prospect, branch_id: 7 } },
+      global: {
+        plugins: [PrimeVue],
+        components: { Button, DatePicker, Select, Textarea, ToggleSwitch },
+        stubs: { teleport: true },
+      },
+    });
+    await flushPromises();
+    expect(mocks.users).not.toHaveBeenCalled();
+    expect(mocks.usersByBranch).not.toHaveBeenCalled();
+
+    await wrapper.setProps({ modelValue: true });
+    await flushPromises();
+
+    expect(mocks.users).not.toHaveBeenCalled();
+    expect(mocks.usersByBranch).toHaveBeenCalledWith(7, { is_active: true });
   });
 });

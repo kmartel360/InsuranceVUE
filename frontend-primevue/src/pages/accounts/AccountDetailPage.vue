@@ -99,7 +99,9 @@
           @client-changed="refreshClientAndMembers"
         />
 
-        <!-- CLASSIC VIEW (A/B Variant A) -->
+        <!-- DEPRECATED(modernization): Classic Account Detail layout — kept behind A/B
+             switcher during New (Beta) soak; remove this template block, Classic actionItems,
+             ClientMembersCard.vue, and RewriteAccountPolicies.vue once Beta is promoted. -->
         <template v-else>
         <!-- Page header — name + inline identity + actions in one block -->
         <div class="flex items-start gap-3">
@@ -579,6 +581,8 @@ const isAdmin = computed(
     authStore.isAdmin ||
     (authStore.user?.roles ?? []).some((role) => role.name.toLowerCase() === "admin"),
 );
+const canPermission = (key: string) =>
+  typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
 
 // Stable ref — only updated when on account-detail to prevent mid-navigation remounts of child components
 const customerCode = ref(route.params["id"] as string);
@@ -775,66 +779,81 @@ const actionItems = computed(() => {
   ];
 });
 
-// Focused overflow menu for New layout (frequent actions are promoted to header buttons)
-const overflowActionItems = computed(() => [
-  {
-    label: "Tools & Documents",
-    items: [
-      {
-        label: "Calculate Short Rate",
-        icon: "pi pi-calculator",
-        command: () => {
-          showShortRateCalculator.value = true;
-        },
+// Focused overflow menu for New (Beta) layout — gated by IAM permissions
+const overflowActionItems = computed(() => {
+  const toolItems = [
+    {
+      label: "Calculate Short Rate",
+      icon: "pi pi-calculator",
+      command: () => {
+        showShortRateCalculator.value = true;
       },
-      {
-        label: "Generate Document",
-        icon: "pi pi-file-export",
-        command: () => {
-          activeTab.value = "documents";
-          redesignedRef.value?.openGenerateDocument();
-        },
-      },
-      {
-        label: "Upload Document",
-        icon: "pi pi-upload",
-        command: () => {
-          activeTab.value = "documents";
-          redesignedRef.value?.openUploadDocument();
-        },
-      },
-    ],
-  },
-  { separator: true },
-  {
-    label: "Account Admin",
-    items: [
-      {
-        label: client.value?.is_prospect ? "Convert to Client" : "Mark as Prospect",
-        icon: client.value?.is_prospect ? "pi pi-arrow-right-arrow-left" : "pi pi-user-plus",
-        command: () => toggleProspectStatus(),
-      },
-      {
-        label: "Change Customer Code",
-        icon: "pi pi-hashtag",
-        command: () => openChangeCodeDialog(),
-      },
-      {
-        label: "Merge Client",
-        icon: "pi pi-sitemap",
-        command: () => {
-          showMergeDialog.value = true;
-        },
-      },
-      {
-        label: client.value?.active ? "Deactivate Client" : "Activate Client",
-        icon: client.value?.active ? "pi pi-user-minus" : "pi pi-user-plus",
-        command: () =>
-          client.value?.active ? (showDeactivateDialog.value = true) : toggleClientActive(),
-      },
-    ],
-  },
-]);
+    },
+    ...(canPermission("documents.generate")
+      ? [
+          {
+            label: "Generate Document",
+            icon: "pi pi-file-export",
+            command: () => {
+              activeTab.value = "documents";
+              redesignedRef.value?.openGenerateDocument();
+            },
+          },
+          {
+            label: "Upload Document",
+            icon: "pi pi-upload",
+            command: () => {
+              activeTab.value = "documents";
+              redesignedRef.value?.openUploadDocument();
+            },
+          },
+        ]
+      : []),
+  ];
+
+  const adminItems = [
+    ...(canPermission("clients.write")
+      ? [
+          {
+            label: client.value?.is_prospect ? "Convert to Client" : "Mark as Prospect",
+            icon: client.value?.is_prospect ? "pi pi-arrow-right-arrow-left" : "pi pi-user-plus",
+            command: () => toggleProspectStatus(),
+          },
+          {
+            label: "Change Customer Code",
+            icon: "pi pi-hashtag",
+            command: () => openChangeCodeDialog(),
+          },
+        ]
+      : []),
+    ...(canPermission("clients.merge")
+      ? [
+          {
+            label: "Merge Client",
+            icon: "pi pi-sitemap",
+            command: () => {
+              showMergeDialog.value = true;
+            },
+          },
+        ]
+      : []),
+    ...(canPermission("clients.delete")
+      ? [
+          {
+            label: client.value?.active ? "Deactivate Client" : "Activate Client",
+            icon: client.value?.active ? "pi pi-user-minus" : "pi pi-user-plus",
+            command: () =>
+              client.value?.active ? (showDeactivateDialog.value = true) : toggleClientActive(),
+          },
+        ]
+      : []),
+  ];
+
+  return [
+    { label: "Tools & Documents", items: toolItems },
+    ...(adminItems.length ? [{ separator: true }, { label: "Account Admin", items: adminItems }] : []),
+  ];
+});
 
 // Handlers
 const tabStore = useTabStore();
@@ -1047,8 +1066,8 @@ function onMerged() {
     detail: "The source client has been merged and deleted.",
     life: 4000,
   });
-  // Navigate back to clients list since the current client is now the merged target
-  router.push({ name: "clients" });
+  // Navigate to dashboard (AccountsPage was retired in favor of GlobalSearch)
+  void router.push("/dashboard");
 }
 
 async function submitChangeCode() {
@@ -1076,7 +1095,7 @@ async function submitChangeCode() {
       detail: `Customer code changed from ${data.old_code} to ${data.new_code}.`,
       life: 4000,
     });
-    await router.replace({ name: "client-detail", params: { id: trimmed } });
+    await router.replace({ name: "account-detail", params: { id: trimmed } });
     await load();
   } catch (err: unknown) {
     const resp = (err as { response?: { data?: { error?: string }; status?: number } })?.response;

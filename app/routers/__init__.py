@@ -6,7 +6,9 @@ from .auth import router as auth_router
 from .catalog import router as catalog_router
 from .iam import router as iam_router
 from .oauth import router as oauth_router
+from .organizations import router as organizations_router
 from .policy_rewrite_analytics import router as policy_rewrite_analytics_router
+from .system_settings import router as system_settings_router
 
 __all__ = [
     "all_routers",
@@ -14,7 +16,9 @@ __all__ = [
     "catalog_router",
     "iam_router",
     "oauth_router",
+    "organizations_router",
     "policy_rewrite_analytics_router",
+    "system_settings_router",
 ]
 
 
@@ -25,5 +29,7 @@ def all_routers() -> list[APIRouter]:
         oauth_router,
         catalog_router,
         iam_router,
+        organizations_router,
         policy_rewrite_analytics_router,
+        system_settings_router,
     ]

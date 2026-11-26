@@ -329,6 +329,12 @@ const router = createRouter({
           meta: { title: "System Settings", requiresAdmin: true },
         },
         {
+          path: "admin/document-settings",
+          name: "admin-document-settings",
+          component: () => import("@/pages/admin/DocumentSettingsPage.vue"),
+          meta: { title: "Document Settings", requiresAdmin: true },
+        },
+        {
           path: "admin/data-cleanup",
           name: "admin-data-cleanup",
           redirect: "/admin",

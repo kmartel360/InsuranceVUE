@@ -1,24 +1,18 @@
 """Pagination utilities for API endpoints."""
-from flask import request
 from math import ceil
+
+from flask import request
+
+DEFAULT_PAGE_SIZE = 50
+MAX_PAGE_SIZE = 100
 
 
 def _get_default_page_size() -> int:
-    """Read pagination.default_page_size from SystemSettings (fallback: 50)."""
-    try:
-        from app.utils.settings_service import SettingsService
-        return int(SettingsService.get('pagination.default_page_size', default=50))
-    except Exception:
-        return 50
+    return DEFAULT_PAGE_SIZE
 
 
 def _get_max_page_size() -> int:
-    """Read pagination.max_page_size from SystemSettings (fallback: 100)."""
-    try:
-        from app.utils.settings_service import SettingsService
-        return int(SettingsService.get('pagination.max_page_size', default=100))
-    except Exception:
-        return 100
+    return MAX_PAGE_SIZE
 
 
 class PaginationResult:

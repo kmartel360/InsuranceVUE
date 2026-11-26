@@ -47,7 +47,7 @@ const pageTitle = computed(() => (isEditMode.value ? "Edit User" : "Create New U
 
 const backRoute = computed(() => {
   if (route.query.back === "branch" && route.query.branchId) {
-    return `/admin/organizations/branches/${route.query.branchId}`;
+    return `/admin/branches/${route.query.branchId}`;
   }
   return "/admin/iam";
 });
@@ -275,6 +275,7 @@ const agrForm = ref({
   end_date: "",
   notes: "",
   allow_chargeback: true,
+  auto_close_previous: true,
 });
 
 // ─── Data loaders ─────────────────────────────────────────────────────────────
@@ -496,6 +497,7 @@ const openAddAgreement = () => {
     end_date: "",
     notes: "",
     allow_chargeback: true,
+    auto_close_previous: true,
   });
   agrDialog.value = true;
 };
@@ -1442,6 +1444,12 @@ onMounted(async () => {
         <Checkbox v-model="agrForm.allow_chargeback" binary input-id="agr-chargeback" />
         <label for="agr-chargeback" class="text-sm text-surface-700 cursor-pointer">
           Allow chargeback
+        </label>
+      </div>
+      <div v-if="!editingAgr" class="flex items-center gap-2">
+        <Checkbox v-model="agrForm.auto_close_previous" binary input-id="agr-auto-close" />
+        <label for="agr-auto-close" class="text-sm text-surface-700 cursor-pointer">
+          Auto-close previous open-ended agreement on the day before this effective date
         </label>
       </div>
     </div>

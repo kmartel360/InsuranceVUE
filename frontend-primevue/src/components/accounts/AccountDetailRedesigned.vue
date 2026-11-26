@@ -23,6 +23,7 @@ import {
 import type { PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 import { activitiesApi, type ClientActivity } from "@/services/activitiesApi";
 import { useTabStore } from "@/stores/tabs";
+import { useAuthStore } from "@/stores/auth";
 import { formatCurrency, formatDate } from "@/utils/formatters";
 import AccountMembersRail from "@/components/accounts/AccountMembersRail.vue";
 import ClientQuotesTab from "@/components/accounts/ClientQuotesTab.vue";
@@ -66,7 +67,13 @@ const emit = defineEmits<{
 const router = useRouter();
 const route = useRoute();
 const tabStore = useTabStore();
+const authStore = useAuthStore();
 const toast = useToast();
+
+const can = (key: string) =>
+  typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
+const canWriteClient = computed(() => can("clients.write"));
+const canWritePolicies = computed(() => can("policies.write"));
 
 const membersRailRef = ref<InstanceType<typeof AccountMembersRail>>();
 const documentsTabRef = ref<InstanceType<typeof ClientDocumentsTab>>();
@@ -451,6 +458,7 @@ defineExpose({
               />
               <Tag v-if="client.is_prospect" value="Prospect" severity="warn" class="text-xs!" />
               <button
+                v-if="canWriteClient"
                 type="button"
                 class="rounded border border-transparent bg-transparent px-1.5 py-0.5 font-mono text-xs text-surface-500 hover:border-surface-200 hover:text-surface-900 transition-colors cursor-pointer"
                 v-tooltip.top="'Change customer code'"
@@ -458,6 +466,9 @@ defineExpose({
               >
                 #{{ client.customer_code }}
               </button>
+              <span v-else class="px-1.5 py-0.5 font-mono text-xs text-surface-500">
+                #{{ client.customer_code }}
+              </span>
             </div>
 
             <!-- Inline primary address, phone, client since -->
@@ -494,16 +505,19 @@ defineExpose({
 
         <!-- Right promoted actions -->
         <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <Button
-            label="New Quote"
-            icon="pi pi-plus"
-            size="small"
-            class="h-9"
-            @click="newQuoteMenuRef?.toggle($event)"
-          />
-          <Menu ref="newQuoteMenuRef" :model="newQuoteMenuItems" popup />
+          <template v-if="canWritePolicies">
+            <Button
+              label="New Quote"
+              icon="pi pi-plus"
+              size="small"
+              class="h-9"
+              @click="newQuoteMenuRef?.toggle($event)"
+            />
+            <Menu ref="newQuoteMenuRef" :model="newQuoteMenuItems" popup />
+          </template>
 
           <Button
+            v-if="canWriteClient"
             label="Log Activity"
             icon="pi pi-list-check"
             severity="secondary"
@@ -522,6 +536,7 @@ defineExpose({
             @click="emit('send-email')"
           />
           <Button
+            v-if="canWriteClient"
             label="Edit"
             icon="pi pi-pencil"
             severity="secondary"
@@ -530,17 +545,19 @@ defineExpose({
             class="h-9"
             @click="emit('edit-account')"
           />
-          <Button
-            icon="pi pi-ellipsis-v"
-            severity="secondary"
-            outlined
-            size="small"
-            class="h-9 w-9"
-            aria-label="More actions"
-            v-tooltip.top="'More actions'"
-            @click="overflowMenuRef?.toggle($event)"
-          />
-          <Menu ref="overflowMenuRef" :model="overflowActionItems" popup />
+          <template v-if="overflowActionItems.length">
+            <Button
+              icon="pi pi-ellipsis-v"
+              severity="secondary"
+              outlined
+              size="small"
+              class="h-9 w-9"
+              aria-label="More actions"
+              v-tooltip.top="'More actions'"
+              @click="overflowMenuRef?.toggle($event)"
+            />
+            <Menu ref="overflowMenuRef" :model="overflowActionItems" popup />
+          </template>
         </div>
       </div>
     </header>
@@ -832,6 +849,7 @@ defineExpose({
                 </div>
               </div>
               <Button
+                v-if="canWriteClient"
                 label="Close"
                 size="small"
                 severity="secondary"
@@ -845,6 +863,7 @@ defineExpose({
           <div v-else class="flex items-center justify-between gap-2 p-4">
             <p class="m-0 text-xs text-surface-500">No open follow-ups.</p>
             <Button
+              v-if="canWriteClient"
               label="Log Activity"
               icon="pi pi-plus"
               size="small"
@@ -866,7 +885,7 @@ defineExpose({
               </span>
             </div>
             <button
-              v-if="!editingNotes"
+              v-if="canWriteClient && !editingNotes"
               type="button"
               class="border-none bg-transparent p-0 text-xs font-medium text-primary hover:underline cursor-pointer"
               @click="startEditingNotes"

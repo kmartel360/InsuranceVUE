@@ -4,6 +4,7 @@ import { useConfirm } from "primevue/useconfirm";
 import { useToast } from "primevue/usetoast";
 import { membersApi, type AccountMember } from "@/services/membersApi";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
+import { useAuthStore } from "@/stores/auth";
 import { formatDate } from "@/utils/formatters";
 
 const props = defineProps<{ customerCode: string; customerType: string | null }>();
@@ -16,6 +17,10 @@ const emit = defineEmits<{
 
 const confirm = useConfirm();
 const toast = useToast();
+const authStore = useAuthStore();
+const canWriteClient = computed(() =>
+  typeof authStore.hasPermission === "function" ? authStore.hasPermission("clients.write") : true,
+);
 
 const accountMembers = ref<AccountMember[]>([]);
 const membersLoading = ref(false);
@@ -156,6 +161,7 @@ defineExpose({ accountMembers, loadMembers });
         </span>
       </div>
       <Button
+        v-if="canWriteClient"
         label="Add"
         icon="pi pi-plus"
         size="small"
@@ -329,6 +335,7 @@ defineExpose({ accountMembers, loadMembers });
 
           <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-surface-200">
             <button
+              v-if="canWriteClient"
               type="button"
               class="border-none bg-transparent p-0 text-xs font-medium text-primary hover:underline cursor-pointer"
               @click="emit('edit-link', m)"
@@ -343,6 +350,7 @@ defineExpose({ accountMembers, loadMembers });
               Full Profile
             </button>
             <button
+              v-if="canWriteClient"
               type="button"
               class="border-none bg-transparent p-0 text-xs font-medium text-red-600 hover:underline cursor-pointer"
               @click="confirmRemoveMember(m)"
@@ -359,6 +367,7 @@ defineExpose({ accountMembers, loadMembers });
         No {{ customerType === "commercial" ? "contacts" : "household members" }} linked yet.
       </p>
       <Button
+        v-if="canWriteClient"
         :label="customerType === 'commercial' ? 'Add Contact' : 'Add Member'"
         icon="pi pi-plus"
         size="small"

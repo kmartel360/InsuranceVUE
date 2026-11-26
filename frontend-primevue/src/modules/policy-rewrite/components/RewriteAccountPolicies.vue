@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// DEPRECATED(modernization): Used only by the deprecated Classic Account Detail layout.
+// Replaced by RewriteAccountPoliciesCards.vue in AccountDetailRedesigned.vue; remove once Classic is retired.
 import { rewritePolicyRoute } from "../services/navigation";
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";

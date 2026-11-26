@@ -82,16 +82,27 @@ def serialize_user(user: models.User) -> dict[str, Any]:
     }
 
 
+PASSWORD_RESET_EXPIRATION_HOURS = 1
+
+
+def _clamped_env_hours(env_var: str, default: int, *, minimum: int = 1, maximum: int = 24) -> int:
+    raw = os.environ.get(env_var, "").strip()
+    if not raw:
+        return default
+    try:
+        return max(minimum, min(maximum, int(raw)))
+    except ValueError:
+        return default
+
+
 def _access_token_expiry_hours(override: int | None = None) -> int:
     if override is not None:
         return override
-    try:
-        from app.utils.settings_service import SettingsService
+    return _clamped_env_hours("JWT_ACCESS_EXPIRATION_HOURS", JWT_EXPIRATION_HOURS)
 
-        raw = SettingsService.get("auth.access_token_expiry_hours", default=JWT_EXPIRATION_HOURS)
-        return int(raw) if raw is not None else JWT_EXPIRATION_HOURS
-    except Exception:
-        return JWT_EXPIRATION_HOURS
+
+def password_reset_expiry_hours() -> int:
+    return _clamped_env_hours("PASSWORD_RESET_EXPIRATION_HOURS", PASSWORD_RESET_EXPIRATION_HOURS)
 
 
 def generate_access_token(
@@ -418,13 +429,7 @@ def request_password_reset(session: Session, *, email: str) -> str:
         logger.info("auth.password_reset.requested", matched=False)
         return generic_message
 
-    try:
-        from app.utils.settings_service import SettingsService
-
-        raw_hours = SettingsService.get("auth.password_reset_expiry_hours", default=1)
-        reset_hours = int(raw_hours) if raw_hours is not None else 1
-    except Exception:
-        reset_hours = 1
+    reset_hours = password_reset_expiry_hours()
 
     reset_token = generate_access_token(
         user,

@@ -81,7 +81,6 @@
           <Column field="name" header="Branch" sortable>
             <template #body="{ data }">
               <span class="text-sm font-semibold text-surface-900">{{ data.name }}</span>
-              <div class="text-xs text-surface-500">Code: {{ data.code }}</div>
             </template>
           </Column>
 
@@ -199,18 +198,16 @@
           <small v-if="nameError" class="text-red-500">{{ nameError }}</small>
         </div>
 
-        <div class="flex flex-col gap-1">
+        <div class="col-span-2 flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-            >Code</label
+            >Office Code *</label
           >
-          <InputText v-model="form.code" placeholder="Internal code" />
-        </div>
-
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-            >Office Code</label
-          >
-          <InputText v-model="form.office_code" placeholder="e.g. BRC001" />
+          <InputText
+            v-model="form.office_code"
+            placeholder="e.g. TOR01"
+            :class="{ 'p-invalid': officeCodeError }"
+          />
+          <small v-if="officeCodeError" class="text-red-500">{{ officeCodeError }}</small>
         </div>
 
         <div class="col-span-2 flex flex-col gap-1">
@@ -238,7 +235,14 @@
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
             >Province</label
           >
-          <InputText v-model="form.province" maxlength="2" placeholder="AB" />
+          <Select
+            v-model="form.province"
+            :options="provinceOptions"
+            option-label="label"
+            option-value="value"
+            placeholder="Select province"
+            show-clear
+          />
         </div>
 
         <div class="flex flex-col gap-1">
@@ -346,10 +350,27 @@ const editingId = ref<number | null>(null);
 const deleteTarget = ref<Branch | null>(null);
 const nameError = ref("");
 const brokerageError = ref("");
+const officeCodeError = ref("");
 
 const statusOptions = [
   { label: "Active", value: true },
   { label: "Inactive", value: false },
+];
+
+const provinceOptions = [
+  { label: "Alberta (AB)", value: "AB" },
+  { label: "British Columbia (BC)", value: "BC" },
+  { label: "Manitoba (MB)", value: "MB" },
+  { label: "New Brunswick (NB)", value: "NB" },
+  { label: "Newfoundland & Labrador (NL)", value: "NL" },
+  { label: "Northwest Territories (NT)", value: "NT" },
+  { label: "Nova Scotia (NS)", value: "NS" },
+  { label: "Nunavut (NU)", value: "NU" },
+  { label: "Ontario (ON)", value: "ON" },
+  { label: "Prince Edward Island (PE)", value: "PE" },
+  { label: "Quebec (QC)", value: "QC" },
+  { label: "Saskatchewan (SK)", value: "SK" },
+  { label: "Yukon (YT)", value: "YT" },
 ];
 
 const brokerageOptions = computed(() =>
@@ -361,11 +382,24 @@ const filteredBrokerageName = computed(() => {
   return brokeries.value.find((b) => b.id === brokerageFilter.value)?.name ?? null;
 });
 
-const defaultBranchForm = (): Omit<Branch, "id"> => ({
+interface BranchFormState {
+  name: string;
+  office_code: string;
+  brokerage_id: number;
+  address1: string | null;
+  address2: string | null;
+  city: string | null;
+  province: string | null;
+  postal_code: string | null;
+  phone: string | null;
+  email: string | null;
+  is_active: boolean;
+}
+
+const defaultBranchForm = (): BranchFormState => ({
   name: "",
-  code: "",
   office_code: "",
-  brokerage_id: 0,
+  brokerage_id: brokerageFilter.value ?? 0,
   address1: null,
   address2: null,
   city: null,
@@ -376,7 +410,7 @@ const defaultBranchForm = (): Omit<Branch, "id"> => ({
   is_active: true,
 });
 
-const form = ref(defaultBranchForm());
+const form = ref<BranchFormState>(defaultBranchForm());
 
 // ─── Data loading ─────────────────────────────────────────────────────────────
 
@@ -426,14 +460,28 @@ function openCreate() {
   form.value = defaultBranchForm();
   nameError.value = "";
   brokerageError.value = "";
+  officeCodeError.value = "";
   dialog.value = true;
 }
 
 function openEdit(item: Branch) {
   editingId.value = item.id;
-  form.value = { ...item };
+  form.value = {
+    name: item.name,
+    office_code: item.office_code,
+    brokerage_id: item.brokerage_id,
+    address1: item.address1,
+    address2: item.address2,
+    city: item.city,
+    province: item.province,
+    postal_code: item.postal_code,
+    phone: item.phone,
+    email: item.email,
+    is_active: item.is_active,
+  };
   nameError.value = "";
   brokerageError.value = "";
+  officeCodeError.value = "";
   dialog.value = true;
 }
 
@@ -447,6 +495,7 @@ function openDelete(item: Branch) {
 async function save() {
   nameError.value = "";
   brokerageError.value = "";
+  officeCodeError.value = "";
 
   if (!form.value.name.trim()) {
     nameError.value = "Name is required.";
@@ -456,6 +505,10 @@ async function save() {
     brokerageError.value = "Brokerage is required.";
     return;
   }
+  if (!form.value.office_code.trim()) {
+    officeCodeError.value = "Office code is required.";
+    return;
+  }
 
   saving.value = true;
   try {
@@ -463,7 +516,11 @@ async function save() {
       await branchesApi.update(editingId.value, form.value);
       toast.add({ severity: "success", summary: "Saved", detail: "Branch updated.", life: 3000 });
     } else {
-      await branchesApi.create(form.value);
+      await branchesApi.create({
+        ...form.value,
+        branch_type: "standard",
+        separate_accounting: false,
+      });
       toast.add({ severity: "success", summary: "Created", detail: "Branch created.", life: 3000 });
     }
     dialog.value = false;

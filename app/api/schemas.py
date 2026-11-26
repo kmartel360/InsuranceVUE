@@ -2156,7 +2156,7 @@ class CoverageTemplateListSchema(Schema):
 # ============================================================================
 
 class BrokerageSchema(ma.SQLAlchemySchema):
-    """Schema for Brokerage model - top-level organization entity"""
+    """DEPRECATED(modernization): Superseded by app/schemas/organizations.py."""
     class Meta:
         model = models.Brokerage
         load_instance = True
@@ -2184,7 +2184,7 @@ class BrokerageSchema(ma.SQLAlchemySchema):
 
 
 class BranchSchema(ma.SQLAlchemySchema):
-    """Schema for Branch model - branch/office entity"""
+    """DEPRECATED(modernization): Superseded by app/schemas/organizations.py."""
     class Meta:
         model = models.Branch
         load_instance = True
@@ -2323,7 +2323,7 @@ class CommissionCompanyAgreementSchema(ma.SQLAlchemySchema):
 
 
 class BrokerageBranchAgreementSchema(ma.SQLAlchemySchema):
-    """Schema for BrokerageBranchAgreement model - brokerage/branch commission split"""
+    """DEPRECATED(modernization): Superseded by app/schemas/organizations.py."""
     class Meta:
         model = models.BrokerageBranchAgreement
         load_instance = True
@@ -2357,7 +2357,7 @@ class BrokerageBranchAgreementSchema(ma.SQLAlchemySchema):
 
 
 class UserCommissionAgreementSchema(ma.SQLAlchemySchema):
-    """Schema for UserCommissionAgreement model - user commission percentage"""
+    """DEPRECATED(modernization): Superseded by app/schemas/organizations.py."""
     class Meta:
         model = models.UserCommissionAgreement
         load_instance = True

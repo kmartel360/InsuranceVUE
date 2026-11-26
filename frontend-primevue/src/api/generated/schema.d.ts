@@ -491,6 +491,237 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/organizations/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Branches Endpoint */
+        get: operations["list_branches_endpoint_api_organizations_branches_get"];
+        put?: never;
+        /** Create Branch Endpoint */
+        post: operations["create_branch_endpoint_api_organizations_branches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/branches/{branch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Branch Endpoint */
+        get: operations["get_branch_endpoint_api_organizations_branches__branch_id__get"];
+        /** Update Branch Endpoint */
+        put: operations["update_branch_endpoint_api_organizations_branches__branch_id__put"];
+        post?: never;
+        /** Delete Branch Endpoint */
+        delete: operations["delete_branch_endpoint_api_organizations_branches__branch_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/branches/{branch_id}/agreements/brokerage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Brokerage Agreements Endpoint */
+        get: operations["list_brokerage_agreements_endpoint_api_organizations_branches__branch_id__agreements_brokerage_get"];
+        put?: never;
+        /** Create Brokerage Agreement Endpoint */
+        post: operations["create_brokerage_agreement_endpoint_api_organizations_branches__branch_id__agreements_brokerage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/branches/{branch_id}/agreements/brokerage/{agr_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Brokerage Agreement Endpoint */
+        put: operations["update_brokerage_agreement_endpoint_api_organizations_branches__branch_id__agreements_brokerage__agr_id__put"];
+        post?: never;
+        /** Delete Brokerage Agreement Endpoint */
+        delete: operations["delete_brokerage_agreement_endpoint_api_organizations_branches__branch_id__agreements_brokerage__agr_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/branches/{branch_id}/agreements/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List User Agreements Endpoint */
+        get: operations["list_user_agreements_endpoint_api_organizations_branches__branch_id__agreements_users_get"];
+        put?: never;
+        /** Create User Agreement Endpoint */
+        post: operations["create_user_agreement_endpoint_api_organizations_branches__branch_id__agreements_users_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/branches/{branch_id}/agreements/users/{agr_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update User Agreement Endpoint */
+        put: operations["update_user_agreement_endpoint_api_organizations_branches__branch_id__agreements_users__agr_id__put"];
+        post?: never;
+        /** Delete User Agreement Endpoint */
+        delete: operations["delete_user_agreement_endpoint_api_organizations_branches__branch_id__agreements_users__agr_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/branches/{branch_id}/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Branch Performance Endpoint */
+        get: operations["get_branch_performance_endpoint_api_organizations_branches__branch_id__performance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/branches/{branch_id}/users/{user_id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign User Endpoint */
+        post: operations["assign_user_endpoint_api_organizations_branches__branch_id__users__user_id__assign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/branches/{branch_id}/users/{user_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove User Endpoint */
+        delete: operations["remove_user_endpoint_api_organizations_branches__branch_id__users__user_id__remove_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/brokerages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Brokerages Endpoint */
+        get: operations["list_brokerages_endpoint_api_organizations_brokerages_get"];
+        put?: never;
+        /** Create Brokerage Endpoint */
+        post: operations["create_brokerage_endpoint_api_organizations_brokerages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/brokerages/{brokerage_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Brokerage Endpoint */
+        get: operations["get_brokerage_endpoint_api_organizations_brokerages__brokerage_id__get"];
+        /** Update Brokerage Endpoint */
+        put: operations["update_brokerage_endpoint_api_organizations_brokerages__brokerage_id__put"];
+        post?: never;
+        /** Delete Brokerage Endpoint */
+        delete: operations["delete_brokerage_endpoint_api_organizations_brokerages__brokerage_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/users/unassigned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Unassigned Users Endpoint */
+        get: operations["get_unassigned_users_endpoint_api_organizations_users_unassigned_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/users/{user_id}/commission-agreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get User Commission Agreements Endpoint */
+        get: operations["get_user_commission_agreements_endpoint_api_organizations_users__user_id__commission_agreements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/policy-rewrite/analytics/book-of-business": {
         parameters: {
             query?: never;
@@ -728,6 +959,92 @@ export interface paths {
         post?: never;
         /** Deactivate Short Rate Table Endpoint */
         delete: operations["deactivate_short_rate_table_endpoint_api_short_rate_tables__table_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get System Settings */
+        get: operations["get_system_settings_api_system_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system-settings/cache/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear Cache Endpoint */
+        post: operations["clear_cache_endpoint_api_system_settings_cache_clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system-settings/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get System Status */
+        get: operations["get_system_status_api_system_settings_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system-settings/timezone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get App Timezone */
+        get: operations["get_app_timezone_api_system_settings_timezone_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system-settings/{setting_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get System Setting */
+        get: operations["get_system_setting_api_system_settings__setting_id__get"];
+        /** Update System Setting */
+        put: operations["update_system_setting_api_system_settings__setting_id__put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1146,6 +1463,42 @@ export interface components {
             /** Username */
             username?: string | null;
         };
+        /** AgreementUserSummary */
+        AgreementUserSummary: {
+            /** Email */
+            email: string;
+            /** First Name */
+            first_name: string | null;
+            /** Full Name */
+            full_name: string;
+            /** Id */
+            id: number;
+            /** Last Name */
+            last_name: string | null;
+            /** Username */
+            username: string | null;
+        };
+        /** AppTimezoneResponse */
+        AppTimezoneResponse: {
+            /** Timezone */
+            timezone: string;
+        };
+        /** AssignUserResponse */
+        AssignUserResponse: {
+            /** Branch Id */
+            branch_id: number;
+            /** Brokerage Id */
+            brokerage_id: number;
+            /** Message */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /** User Id */
+            user_id: number;
+        };
         /** AuthProviderInfo */
         AuthProviderInfo: {
             /** Enabled */
@@ -1252,12 +1605,537 @@ export interface components {
             /** User Id */
             user_id: number;
         };
+        /** BranchCreateRequest */
+        BranchCreateRequest: {
+            /** Address1 */
+            address1?: string | null;
+            /** Address2 */
+            address2?: string | null;
+            /**
+             * Branch Type
+             * @default standard
+             */
+            branch_type: string;
+            /** Brokerage Id */
+            brokerage_id: number;
+            /** City */
+            city?: string | null;
+            /** Commission Structure Id */
+            commission_structure_id?: number | null;
+            /** Cost Center Code */
+            cost_center_code?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Manager User Id */
+            manager_user_id?: number | null;
+            /** Name */
+            name: string;
+            /** Office Code */
+            office_code: string;
+            /** Parent Branch Id */
+            parent_branch_id?: number | null;
+            /** Phone */
+            phone?: string | null;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Province */
+            province?: string | null;
+            /** Region */
+            region?: string | null;
+            /**
+             * Separate Accounting
+             * @default false
+             */
+            separate_accounting: boolean;
+            /** Target Monthly Policies */
+            target_monthly_policies?: number | null;
+            /** Target Monthly Revenue */
+            target_monthly_revenue?: number | string | null;
+        };
+        /** BranchDetailResponse */
+        BranchDetailResponse: {
+            branch: components["schemas"]["BranchResponse"];
+            brokerage: components["schemas"]["BrokerageResponse"];
+            /** Brokerage Agreements */
+            brokerage_agreements: components["schemas"]["BrokerageAgreementResponse"][];
+            stats: components["schemas"]["BranchStatsResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /** User Agreements */
+            user_agreements: components["schemas"]["UserAgreementResponse"][];
+            /** Users */
+            users: components["schemas"]["BranchUserSummary"][];
+        };
+        /** BranchMutationResponse */
+        BranchMutationResponse: {
+            branch: components["schemas"]["BranchResponse"];
+            /** Message */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** BranchPerformanceMetrics */
+        BranchPerformanceMetrics: {
+            /** Agents Share */
+            agents_share: number;
+            /** Branch Share */
+            branch_share: number;
+            /** Brokerage Share */
+            brokerage_share: number;
+            /** Cancellations */
+            cancellations: number;
+            /** New Business */
+            new_business: number;
+            /** Renewals */
+            renewals: number;
+            /** Total Commission */
+            total_commission: number;
+            /** Total Policies */
+            total_policies: number;
+            /** Total Premium */
+            total_premium: number;
+        };
+        /** BranchPerformanceResponse */
+        BranchPerformanceResponse: {
+            /** Branch Id */
+            branch_id: number;
+            metrics: components["schemas"]["BranchPerformanceMetrics"];
+            /** Period */
+            period: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /** Top Agents */
+            top_agents: components["schemas"]["TopAgentMetric"][];
+        };
         /** BranchRefResponse */
         BranchRefResponse: {
             /** Id */
             id: number;
             /** Name */
             name: string;
+        };
+        /** BranchResponse */
+        BranchResponse: {
+            /** Address1 */
+            address1: string | null;
+            /** Address2 */
+            address2: string | null;
+            /** Branch Type */
+            branch_type: string;
+            /** Brokerage Id */
+            brokerage_id: number;
+            /** Brokerage Name */
+            brokerage_name: string | null;
+            /** City */
+            city: string | null;
+            /** Commission Structure Id */
+            commission_structure_id: number | null;
+            /** Cost Center Code */
+            cost_center_code: string | null;
+            /** Created At */
+            created_at: string | null;
+            /** Email */
+            email: string | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Manager User Id */
+            manager_user_id: number | null;
+            /** Name */
+            name: string;
+            /** Office Code */
+            office_code: string;
+            /** Parent Branch Id */
+            parent_branch_id: number | null;
+            /** Phone */
+            phone: string | null;
+            /** Postal Code */
+            postal_code: string | null;
+            /** Province */
+            province: string | null;
+            /** Region */
+            region: string | null;
+            /** Separate Accounting */
+            separate_accounting: boolean;
+            /** Target Monthly Policies */
+            target_monthly_policies: number | null;
+            /** Target Monthly Revenue */
+            target_monthly_revenue: number | null;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** BranchStatsResponse */
+        BranchStatsResponse: {
+            /** Active Users */
+            active_users: number;
+            /** Monthly Premium */
+            monthly_premium: number;
+            /** Total Policies */
+            total_policies: number;
+            /** Total Users */
+            total_users: number;
+        };
+        /** BranchUpdateRequest */
+        BranchUpdateRequest: {
+            /** Address1 */
+            address1?: string | null;
+            /** Address2 */
+            address2?: string | null;
+            /** Branch Type */
+            branch_type?: string | null;
+            /** Brokerage Id */
+            brokerage_id?: number | null;
+            /** City */
+            city?: string | null;
+            /** Commission Structure Id */
+            commission_structure_id?: number | null;
+            /** Cost Center Code */
+            cost_center_code?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Manager User Id */
+            manager_user_id?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Office Code */
+            office_code?: string | null;
+            /** Parent Branch Id */
+            parent_branch_id?: number | null;
+            /** Phone */
+            phone?: string | null;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Province */
+            province?: string | null;
+            /** Region */
+            region?: string | null;
+            /** Separate Accounting */
+            separate_accounting?: boolean | null;
+            /** Target Monthly Policies */
+            target_monthly_policies?: number | null;
+            /** Target Monthly Revenue */
+            target_monthly_revenue?: number | string | null;
+        };
+        /** BranchUserSummary */
+        BranchUserSummary: {
+            /** Email */
+            email: string;
+            /** Employee Number */
+            employee_number: string | null;
+            /** First Name */
+            first_name: string | null;
+            /** Full Name */
+            full_name: string;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Last Name */
+            last_name: string | null;
+            /** License Expiry */
+            license_expiry: string | null;
+            /** License Number */
+            license_number: string | null;
+            /** Role */
+            role: string;
+            /** Username */
+            username: string | null;
+        };
+        /** BranchesListResponse */
+        BranchesListResponse: {
+            /** Branches */
+            branches: components["schemas"]["BranchResponse"][];
+            /** Count */
+            count: number;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** BrokerageAgreementCreateRequest */
+        BrokerageAgreementCreateRequest: {
+            /**
+             * Auto Close Previous
+             * @default false
+             */
+            auto_close_previous: boolean;
+            /** Brokerage Percentage */
+            brokerage_percentage: number | string;
+            /** Effective Date */
+            effective_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Transaction Type
+             * @enum {string}
+             */
+            transaction_type: "NBS" | "RWL";
+        };
+        /** BrokerageAgreementMutationResponse */
+        BrokerageAgreementMutationResponse: {
+            agreement: components["schemas"]["BrokerageAgreementResponse"];
+            /** Auto Closed Agreement Id */
+            auto_closed_agreement_id?: number | null;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** BrokerageAgreementResponse */
+        BrokerageAgreementResponse: {
+            /** Branch Id */
+            branch_id: number;
+            /** Branch Percentage */
+            branch_percentage: number;
+            /** Brokerage Id */
+            brokerage_id: number;
+            /** Brokerage Percentage */
+            brokerage_percentage: number;
+            /** Created At */
+            created_at: string | null;
+            /** Effective Date */
+            effective_date: string | null;
+            /** End Date */
+            end_date: string | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Transaction Type
+             * @enum {string}
+             */
+            transaction_type: "NBS" | "RWL";
+        };
+        /** BrokerageAgreementUpdateRequest */
+        BrokerageAgreementUpdateRequest: {
+            /** Brokerage Percentage */
+            brokerage_percentage?: number | string | null;
+            /** Effective Date */
+            effective_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Notes */
+            notes?: string | null;
+            /** Transaction Type */
+            transaction_type?: ("NBS" | "RWL") | null;
+        };
+        /** BrokerageAgreementsListResponse */
+        BrokerageAgreementsListResponse: {
+            /** Agreements */
+            agreements: components["schemas"]["BrokerageAgreementResponse"][];
+            /** Branch Id */
+            branch_id: number;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** BrokerageCreateRequest */
+        BrokerageCreateRequest: {
+            /** Address */
+            address?: string | null;
+            /** Address Line1 */
+            address_line1?: string | null;
+            /** Address Line2 */
+            address_line2?: string | null;
+            /** City */
+            city?: string | null;
+            /**
+             * Country
+             * @default CA
+             */
+            country: string;
+            /** Default Commission Structure Id */
+            default_commission_structure_id?: number | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Legal Name */
+            legal_name?: string | null;
+            /** Logo Url */
+            logo_url?: string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Primary Color */
+            primary_color?: string | null;
+            /** Province */
+            province?: string | null;
+            /** Tax Id */
+            tax_id?: string | null;
+            /** Website */
+            website?: string | null;
+        };
+        /** BrokerageDetailResponse */
+        BrokerageDetailResponse: {
+            brokerage: components["schemas"]["BrokerageResponse"];
+            stats: components["schemas"]["BrokerageStatsResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** BrokerageMutationResponse */
+        BrokerageMutationResponse: {
+            brokerage: components["schemas"]["BrokerageResponse"];
+            /** Message */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** BrokerageResponse */
+        BrokerageResponse: {
+            /**
+             * Active Users
+             * @default 0
+             */
+            active_users: number;
+            /** Address Line1 */
+            address_line1: string | null;
+            /** Address Line2 */
+            address_line2: string | null;
+            /** City */
+            city: string | null;
+            /** Country */
+            country: string;
+            /** Created At */
+            created_at: string | null;
+            /** Default Commission Structure Id */
+            default_commission_structure_id: number | null;
+            /** Email */
+            email: string | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Legal Name */
+            legal_name: string | null;
+            /** Logo Url */
+            logo_url: string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+            /** Postal Code */
+            postal_code: string | null;
+            /** Primary Color */
+            primary_color: string | null;
+            /** Province */
+            province: string | null;
+            /** Tax Id */
+            tax_id: string | null;
+            /**
+             * Total Branches
+             * @default 0
+             */
+            total_branches: number;
+            /** Updated At */
+            updated_at: string | null;
+            /** Website */
+            website: string | null;
+        };
+        /** BrokerageStatsResponse */
+        BrokerageStatsResponse: {
+            /** Active Branches */
+            active_branches: number;
+            /** Active Users */
+            active_users: number;
+            /** Total Branches */
+            total_branches: number;
+            /** Total Users */
+            total_users: number;
+        };
+        /** BrokerageUpdateRequest */
+        BrokerageUpdateRequest: {
+            /** Address */
+            address?: string | null;
+            /** Address Line1 */
+            address_line1?: string | null;
+            /** Address Line2 */
+            address_line2?: string | null;
+            /** City */
+            city?: string | null;
+            /** Country */
+            country?: string | null;
+            /** Default Commission Structure Id */
+            default_commission_structure_id?: number | null;
+            /** Email */
+            email?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Legal Name */
+            legal_name?: string | null;
+            /** Logo Url */
+            logo_url?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Primary Color */
+            primary_color?: string | null;
+            /** Province */
+            province?: string | null;
+            /** Tax Id */
+            tax_id?: string | null;
+            /** Website */
+            website?: string | null;
+        };
+        /** BrokeragesListResponse */
+        BrokeragesListResponse: {
+            /** Brokerages */
+            brokerages: components["schemas"]["BrokerageResponse"][];
+            /** Count */
+            count: number;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
         };
         /** ChangeSelfPasswordRequest */
         ChangeSelfPasswordRequest: {
@@ -1746,6 +2624,16 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** OrganizationDeleteResponse */
+        OrganizationDeleteResponse: {
+            /** Message */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** PasswordResetResponse */
         PasswordResetResponse: {
             /** Message */
@@ -1843,6 +2731,18 @@ export interface components {
             message: string;
             /** Refresh Token */
             refresh_token: string;
+        };
+        /** RemoveUserResponse */
+        RemoveUserResponse: {
+            /** Message */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /** User Id */
+            user_id: number;
         };
         /** ResetPasswordRequest */
         ResetPasswordRequest: {
@@ -2123,6 +3023,8 @@ export interface components {
             client_customer_code: string;
             /** Client Name */
             client_name: string | null;
+            /** Client Sort Name */
+            client_sort_name?: string | null;
             /** Commission */
             commission: number;
             /** Commission Rate */
@@ -2372,6 +3274,129 @@ export interface components {
             /** Data */
             data: components["schemas"]["ShortRateTableResponse"][];
         };
+        /** SystemOperationalStatusResponse */
+        SystemOperationalStatusResponse: {
+            /** Auth Providers */
+            auth_providers: components["schemas"]["AuthProviderInfo"][];
+            /** Environment */
+            environment: string;
+            /** Github Copilot Configured */
+            github_copilot_configured: boolean;
+            /** Google Oauth Configured */
+            google_oauth_configured: boolean;
+            /** Smtp Configured */
+            smtp_configured: boolean;
+            /** Timezone */
+            timezone: string;
+            token_policy: components["schemas"]["TokenPolicyResponse"];
+        };
+        /** SystemSettingEnvelope */
+        SystemSettingEnvelope: {
+            data: components["schemas"]["SystemSettingResponse"];
+        };
+        /** SystemSettingResponse */
+        SystemSettingResponse: {
+            /** Category */
+            category: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id: number;
+            /** Is Editable */
+            is_editable: boolean;
+            /** Key */
+            key: string;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Value */
+            value: unknown;
+            /** Value Type */
+            value_type: string;
+        };
+        /** SystemSettingUpdateResponse */
+        SystemSettingUpdateResponse: {
+            data: components["schemas"]["SystemSettingResponse"];
+            /** Message */
+            message: string;
+        };
+        /** SystemSettingValueRequest */
+        SystemSettingValueRequest: {
+            /** Value */
+            value: unknown;
+        };
+        /** SystemSettingsCategoryResponse */
+        SystemSettingsCategoryResponse: {
+            /** Category */
+            category: string;
+            /** Data */
+            data: components["schemas"]["SystemSettingResponse"][];
+            /** Page */
+            page: number;
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
+        };
+        /** SystemSettingsGroupedResponse */
+        SystemSettingsGroupedResponse: {
+            /** Data */
+            data: {
+                [key: string]: components["schemas"]["SystemSettingResponse"][];
+            };
+            /** Page */
+            page: number;
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
+        };
+        /** TokenPolicyResponse */
+        TokenPolicyResponse: {
+            /** Access Token Hours */
+            access_token_hours: number;
+            /** Password Reset Hours */
+            password_reset_hours: number;
+            /** Refresh Token Days */
+            refresh_token_days: number;
+        };
+        /** TopAgentMetric */
+        TopAgentMetric: {
+            /** Commission */
+            commission: number;
+            /** Full Name */
+            full_name: string;
+            /** Policies */
+            policies: number;
+            /** Premium */
+            premium: number;
+            /** User Id */
+            user_id: number;
+            /** Username */
+            username: string | null;
+        };
+        /** UnassignedUserSummary */
+        UnassignedUserSummary: {
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string;
+            /** Id */
+            id: number;
+            /** Username */
+            username: string | null;
+        };
+        /** UnassignedUsersResponse */
+        UnassignedUsersResponse: {
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /** Users */
+            users: components["schemas"]["UnassignedUserSummary"][];
+        };
         /** UnscopedUserAlert */
         UnscopedUserAlert: {
             /** Email */
@@ -2456,6 +3481,110 @@ export interface components {
             termination_date?: string | null;
             /** User Level */
             user_level?: ("agent" | "branch_manager" | "regional_manager" | "corporate") | null;
+        };
+        /** UserAgreementCreateRequest */
+        UserAgreementCreateRequest: {
+            /**
+             * Allow Chargeback
+             * @default true
+             */
+            allow_chargeback: boolean;
+            /**
+             * Auto Close Previous
+             * @default false
+             */
+            auto_close_previous: boolean;
+            /** Effective Date */
+            effective_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Transaction Type
+             * @enum {string}
+             */
+            transaction_type: "NBS" | "RWL";
+            /** User Id */
+            user_id: number;
+            /** User Percentage */
+            user_percentage: number | string;
+        };
+        /** UserAgreementMutationResponse */
+        UserAgreementMutationResponse: {
+            agreement: components["schemas"]["UserAgreementResponse"];
+            /** Auto Closed Agreement Id */
+            auto_closed_agreement_id?: number | null;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** UserAgreementResponse */
+        UserAgreementResponse: {
+            /** Allow Chargeback */
+            allow_chargeback: boolean;
+            /** Branch Id */
+            branch_id: number;
+            /** Branch Name */
+            branch_name: string | null;
+            /** Created At */
+            created_at: string | null;
+            /** Effective Date */
+            effective_date: string | null;
+            /** End Date */
+            end_date: string | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Transaction Type
+             * @enum {string}
+             */
+            transaction_type: "NBS" | "RWL";
+            user?: components["schemas"]["AgreementUserSummary"] | null;
+            /** User Id */
+            user_id: number;
+            /** User Percentage */
+            user_percentage: number;
+        };
+        /** UserAgreementUpdateRequest */
+        UserAgreementUpdateRequest: {
+            /** Allow Chargeback */
+            allow_chargeback?: boolean | null;
+            /** Effective Date */
+            effective_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Notes */
+            notes?: string | null;
+            /** Transaction Type */
+            transaction_type?: ("NBS" | "RWL") | null;
+            /** User Percentage */
+            user_percentage?: number | string | null;
+        };
+        /** UserAgreementsListResponse */
+        UserAgreementsListResponse: {
+            /** Agreements */
+            agreements: components["schemas"]["UserAgreementResponse"][];
+            /** Branch Id */
+            branch_id?: number | null;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
         };
         /** UserDetailEnvelope */
         UserDetailEnvelope: {
@@ -3556,6 +4685,755 @@ export interface operations {
             };
         };
     };
+    list_branches_endpoint_api_organizations_branches_get: {
+        parameters: {
+            query?: {
+                brokerage_id?: number | null;
+                is_active?: string | null;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchesListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_branch_endpoint_api_organizations_branches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_branch_endpoint_api_organizations_branches__branch_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_branch_endpoint_api_organizations_branches__branch_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_branch_endpoint_api_organizations_branches__branch_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_brokerage_agreements_endpoint_api_organizations_branches__branch_id__agreements_brokerage_get: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path: {
+                branch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerageAgreementsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_brokerage_agreement_endpoint_api_organizations_branches__branch_id__agreements_brokerage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrokerageAgreementCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerageAgreementMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_brokerage_agreement_endpoint_api_organizations_branches__branch_id__agreements_brokerage__agr_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: number;
+                agr_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrokerageAgreementUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerageAgreementMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_brokerage_agreement_endpoint_api_organizations_branches__branch_id__agreements_brokerage__agr_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: number;
+                agr_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_user_agreements_endpoint_api_organizations_branches__branch_id__agreements_users_get: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path: {
+                branch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAgreementsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_user_agreement_endpoint_api_organizations_branches__branch_id__agreements_users_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserAgreementCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAgreementMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_user_agreement_endpoint_api_organizations_branches__branch_id__agreements_users__agr_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: number;
+                agr_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserAgreementUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAgreementMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_user_agreement_endpoint_api_organizations_branches__branch_id__agreements_users__agr_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: number;
+                agr_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_branch_performance_endpoint_api_organizations_branches__branch_id__performance_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+            };
+            header?: never;
+            path: {
+                branch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchPerformanceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_user_endpoint_api_organizations_branches__branch_id__users__user_id__assign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: number;
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignUserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_user_endpoint_api_organizations_branches__branch_id__users__user_id__remove_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch_id: number;
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoveUserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_brokerages_endpoint_api_organizations_brokerages_get: {
+        parameters: {
+            query?: {
+                is_active?: string | null;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokeragesListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_brokerage_endpoint_api_organizations_brokerages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrokerageCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerageMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_brokerage_endpoint_api_organizations_brokerages__brokerage_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brokerage_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerageDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_brokerage_endpoint_api_organizations_brokerages__brokerage_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brokerage_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrokerageUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerageMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_brokerage_endpoint_api_organizations_brokerages__brokerage_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brokerage_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_unassigned_users_endpoint_api_organizations_users_unassigned_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnassignedUsersResponse"];
+                };
+            };
+        };
+    };
+    get_user_commission_agreements_endpoint_api_organizations_users__user_id__commission_agreements_get: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+                all_branches?: boolean;
+            };
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAgreementsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_rewrite_book_of_business_api_policy_rewrite_analytics_book_of_business_get: {
         parameters: {
             query?: {
@@ -4129,6 +6007,167 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_system_settings_api_system_settings_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+                include_non_editable?: boolean;
+                search?: string;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemSettingsGroupedResponse"] | components["schemas"]["SystemSettingsCategoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_cache_endpoint_api_system_settings_cache_clear_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+        };
+    };
+    get_system_status_api_system_settings_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOperationalStatusResponse"];
+                };
+            };
+        };
+    };
+    get_app_timezone_api_system_settings_timezone_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppTimezoneResponse"];
+                };
+            };
+        };
+    };
+    get_system_setting_api_system_settings__setting_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                setting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemSettingEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_system_setting_api_system_settings__setting_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                setting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemSettingValueRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemSettingUpdateResponse"];
                 };
             };
             /** @description Validation Error */

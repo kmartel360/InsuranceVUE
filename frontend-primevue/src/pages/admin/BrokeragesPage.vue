@@ -155,7 +155,7 @@
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
             >Address</label
           >
-          <InputText v-model="form.address" placeholder="Street address" />
+          <InputText v-model="form.address_line1" placeholder="Street address" />
         </div>
 
         <div class="flex flex-col gap-1">
@@ -169,7 +169,14 @@
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
             >Province</label
           >
-          <InputText v-model="form.province" maxlength="2" placeholder="AB" />
+          <Select
+            v-model="form.province"
+            :options="provinceOptions"
+            option-label="label"
+            option-value="value"
+            placeholder="Select province"
+            show-clear
+          />
         </div>
 
         <div class="flex flex-col gap-1">
@@ -280,11 +287,39 @@ const statusOptions = [
   { label: "Inactive", value: false },
 ];
 
-const defaultForm = (): Omit<Brokerage, "id"> => ({
+const provinceOptions = [
+  { label: "Alberta (AB)", value: "AB" },
+  { label: "British Columbia (BC)", value: "BC" },
+  { label: "Manitoba (MB)", value: "MB" },
+  { label: "New Brunswick (NB)", value: "NB" },
+  { label: "Newfoundland & Labrador (NL)", value: "NL" },
+  { label: "Northwest Territories (NT)", value: "NT" },
+  { label: "Nova Scotia (NS)", value: "NS" },
+  { label: "Nunavut (NU)", value: "NU" },
+  { label: "Ontario (ON)", value: "ON" },
+  { label: "Prince Edward Island (PE)", value: "PE" },
+  { label: "Quebec (QC)", value: "QC" },
+  { label: "Saskatchewan (SK)", value: "SK" },
+  { label: "Yukon (YT)", value: "YT" },
+];
+
+interface BrokerageFormState {
+  name: string;
+  legal_name: string | null;
+  address_line1: string | null;
+  city: string | null;
+  province: string | null;
+  postal_code: string | null;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+  is_active: boolean;
+}
+
+const defaultForm = (): BrokerageFormState => ({
   name: "",
-  code: "",
   legal_name: null,
-  address: null,
+  address_line1: null,
   city: null,
   province: null,
   postal_code: null,
@@ -294,7 +329,7 @@ const defaultForm = (): Omit<Brokerage, "id"> => ({
   is_active: true,
 });
 
-const form = ref(defaultForm());
+const form = ref<BrokerageFormState>(defaultForm());
 
 // ─── Data loading ─────────────────────────────────────────────────────────────
 
@@ -328,7 +363,18 @@ function openCreate() {
 
 function openEdit(item: Brokerage) {
   editingId.value = item.id;
-  form.value = { ...item };
+  form.value = {
+    name: item.name,
+    legal_name: item.legal_name,
+    address_line1: item.address_line1,
+    city: item.city,
+    province: item.province,
+    postal_code: item.postal_code,
+    phone: item.phone,
+    email: item.email,
+    website: item.website,
+    is_active: item.is_active,
+  };
   nameError.value = "";
   dialog.value = true;
 }
@@ -358,7 +404,10 @@ async function save() {
         life: 3000,
       });
     } else {
-      await brokeragesApi.create(form.value);
+      await brokeragesApi.create({
+        ...form.value,
+        country: "CA",
+      });
       toast.add({
         severity: "success",
         summary: "Created",

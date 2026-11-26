@@ -98,6 +98,17 @@ const iamApi = {
     return data;
   },
 
+  async getUsersByBranch(
+    branchId: number,
+    params?: { is_active?: string | boolean; user_level?: string },
+  ): Promise<IamUser[]> {
+    const { data } = await api.get<components["schemas"]["UsersByBranchResponse"]>(
+      `/users/by-branch/${branchId}`,
+      { params },
+    );
+    return data.users;
+  },
+
   async updateUser(
     userId: number,
     payload: AdminUpdateUserPayload,

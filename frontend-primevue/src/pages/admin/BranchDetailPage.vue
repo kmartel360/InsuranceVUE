@@ -190,7 +190,7 @@
                 <div
                   class="w-8 h-8 rounded-full bg-surface-200 flex items-center justify-center text-xs font-semibold text-surface-700"
                 >
-                  {{ (u.first_name?.[0] ?? u.username[0]).toUpperCase() }}
+                  {{ (userName(u)[0] ?? "?").toUpperCase() }}
                 </div>
                 <div>
                   <div class="text-sm font-semibold text-surface-900 flex items-center gap-2">
@@ -228,11 +228,17 @@
       persistent
     >
       <div class="grid grid-cols-2 gap-4">
-        <div class="col-span-2 flex flex-col gap-1">
+        <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
             >Branch Name</label
           >
           <InputText v-model="editForm.name" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Office Code</label
+          >
+          <InputText v-model="editForm.office_code" />
         </div>
         <div class="col-span-2 flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
@@ -256,7 +262,14 @@
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
             >Province</label
           >
-          <InputText v-model="editForm.province" maxlength="2" />
+          <Select
+            v-model="editForm.province"
+            :options="provinceOptions"
+            option-label="label"
+            option-value="value"
+            placeholder="Select province"
+            show-clear
+          />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
@@ -342,6 +355,16 @@
           >
           <Textarea v-model="brokerageForm.notes" rows="2" auto-resize />
         </div>
+        <div v-if="!editingBrokerageAgreement" class="flex items-center gap-2 pt-1">
+          <Checkbox
+            v-model="brokerageForm.auto_close_previous"
+            binary
+            input-id="brok-auto-close"
+          />
+          <label for="brok-auto-close" class="text-xs text-surface-600 cursor-pointer">
+            Auto-close previous open-ended agreement on the day before this effective date
+          </label>
+        </div>
       </div>
       <template #footer>
         <Button label="Cancel" text @click="brokerageDialog = false" :disabled="savingBrokerage" />
@@ -426,6 +449,7 @@ import {
 
 import Button from "primevue/button";
 import Card from "primevue/card";
+import Checkbox from "primevue/checkbox";
 import Column from "primevue/column";
 import DataTable from "primevue/datatable";
 import Dialog from "primevue/dialog";
@@ -455,11 +479,28 @@ const stats = ref<BranchStats | null>(null);
 const brokerageAgreements = ref<BrokerageAgreement[]>([]);
 const userAgreements = ref<UserAgreement[]>([]);
 
+const provinceOptions = [
+  { label: "Alberta (AB)", value: "AB" },
+  { label: "British Columbia (BC)", value: "BC" },
+  { label: "Manitoba (MB)", value: "MB" },
+  { label: "New Brunswick (NB)", value: "NB" },
+  { label: "Newfoundland & Labrador (NL)", value: "NL" },
+  { label: "Northwest Territories (NT)", value: "NT" },
+  { label: "Nova Scotia (NS)", value: "NS" },
+  { label: "Nunavut (NU)", value: "NU" },
+  { label: "Ontario (ON)", value: "ON" },
+  { label: "Prince Edward Island (PE)", value: "PE" },
+  { label: "Quebec (QC)", value: "QC" },
+  { label: "Saskatchewan (SK)", value: "SK" },
+  { label: "Yukon (YT)", value: "YT" },
+];
+
 // Edit branch
 const editDialog = ref(false);
 const saving = ref(false);
 const editForm = ref({
   name: "",
+  office_code: "",
   address1: null as string | null,
   address2: null as string | null,
   city: null as string | null,
@@ -484,6 +525,7 @@ const brokerageForm = ref({
   effective_date: new Date().toISOString().slice(0, 10),
   end_date: "",
   notes: "",
+  auto_close_previous: true,
 });
 
 // Assign user
@@ -499,7 +541,12 @@ function formatPct(v: number) {
 }
 
 function userName(u: BranchUser) {
-  return `${u.first_name || ""} ${u.last_name || ""}`.trim() || u.username;
+  return (
+    u.full_name ||
+    `${u.first_name || ""} ${u.last_name || ""}`.trim() ||
+    u.username ||
+    u.email
+  );
 }
 
 function roleTagSeverity(role: string): "danger" | "warn" | undefined {
@@ -549,6 +596,7 @@ function openEditDialog() {
   const b = branch.value;
   editForm.value = {
     name: b.name,
+    office_code: b.office_code,
     address1: b.address1,
     address2: b.address2,
     city: b.city,
@@ -608,6 +656,7 @@ function openAddBrokerageAgreement() {
     effective_date: new Date().toISOString().slice(0, 10),
     end_date: "",
     notes: "",
+    auto_close_previous: true,
   });
   brokerageDialog.value = true;
 }
@@ -617,9 +666,10 @@ function openEditBrokerageAgreement(agr: BrokerageAgreement) {
   Object.assign(brokerageForm.value, {
     transaction_type: agr.transaction_type,
     brokerage_percentage: String(agr.brokerage_percentage),
-    effective_date: agr.effective_date,
+    effective_date: agr.effective_date ?? "",
     end_date: agr.end_date ?? "",
     notes: agr.notes ?? "",
+    auto_close_previous: false,
   });
   brokerageDialog.value = true;
 }
@@ -627,20 +677,26 @@ function openEditBrokerageAgreement(agr: BrokerageAgreement) {
 async function saveBrokerageAgreement() {
   savingBrokerage.value = true;
   try {
-    const payload = {
-      ...brokerageForm.value,
+    const basePayload = {
+      transaction_type: brokerageForm.value.transaction_type,
       brokerage_percentage: Number(brokerageForm.value.brokerage_percentage) || 0,
+      effective_date: brokerageForm.value.effective_date || null,
       end_date: brokerageForm.value.end_date || null,
+      notes: brokerageForm.value.notes || null,
     };
-    let res: { success: boolean };
+    let res: { success?: boolean };
     if (editingBrokerageAgreement.value) {
       res = await branchesApi.updateBrokerageAgreement(
         branchId.value,
         editingBrokerageAgreement.value.id,
-        payload,
+        basePayload,
       );
     } else {
-      res = await branchesApi.createBrokerageAgreement(branchId.value, payload);
+      res = await branchesApi.createBrokerageAgreement(branchId.value, {
+        ...basePayload,
+        is_active: true,
+        auto_close_previous: brokerageForm.value.auto_close_previous,
+      });
     }
     if (res.success) {
       brokerageDialog.value = false;
@@ -704,7 +760,7 @@ async function assignUser() {
 }
 
 async function removeUser(user: BranchUser) {
-  if (!confirm(`Remove ${user.username} from this branch?`)) return;
+  if (!confirm(`Remove ${userName(user)} from this branch?`)) return;
   try {
     const res = await branchesApi.removeUser(branchId.value, user.id);
     if (res.success) {

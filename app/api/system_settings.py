@@ -1,4 +1,10 @@
-"""System Settings API endpoints."""
+"""DEPRECATED(modernization): Legacy Flask System Settings API endpoints.
+
+Unregistered from ``app/api/__init__.py`` and superseded by FastAPI
+``app/routers/system_settings.py`` + ``app/services/system_settings_service.py``
++ ``app/schemas/system_settings.py``.
+Safe to delete during final legacy Flask cleanup.
+"""
 import json
 import logging
 

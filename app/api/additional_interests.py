@@ -21,10 +21,7 @@ def get_additional_interests():
         return auth_error
 
     page = request.args.get('page', 1, type=int)
-    _default = SettingsService.get('pagination.default_page_size', default=50)
-    _max = SettingsService.get('pagination.max_page_size', default=100)
-    per_page = request.args.get('per_page', _default, type=int)
-    per_page = min(per_page, _max)
+    per_page = min(request.args.get('per_page', 50, type=int), 100)
 
     search = request.args.get('search', '').strip()
 
