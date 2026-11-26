@@ -644,6 +644,14 @@ def book_of_business(writing_user_id, *, active_only=True):
     }
     personal = {"count": 0, "premium": Decimal("0"), "commission": Decimal("0")}
     commercial = {"count": 0, "premium": Decimal("0"), "commission": Decimal("0")}
+    all_accounts: set[str] = set()
+    personal_accounts: set[str] = set()
+    commercial_accounts: set[str] = set()
+    renewal_exposure = {
+        "days_0_30": {"policy_count": 0, "premium": Decimal("0")},
+        "days_31_60": {"policy_count": 0, "premium": Decimal("0")},
+        "days_61_90": {"policy_count": 0, "premium": Decimal("0")},
+    }
     for quote in quotes:
         company = company_by_id.get(quote.insurance_company_id)
         lob = line_by_id.get(quote.line_of_business_id)
@@ -674,8 +682,10 @@ def book_of_business(writing_user_id, *, active_only=True):
         bucket["total_premium"] += premium
         bucket["total_commission"] += commission
         lob_name = lob.name if lob else "Unassigned"
+        segment = lob.business_segment if lob else None
         lob_bucket = bucket["lines_of_business"].setdefault(lob_name, {
             "name": lob_name,
+            "business_segment": segment,
             "policy_count": 0,
             "total_premium": Decimal("0"),
             "total_commission": Decimal("0"),
@@ -683,12 +693,29 @@ def book_of_business(writing_user_id, *, active_only=True):
         lob_bucket["policy_count"] += 1
         lob_bucket["total_premium"] += premium
         lob_bucket["total_commission"] += commission
-        segment = lob.business_segment if lob else None
+        if quote.client_customer_code:
+            all_accounts.add(quote.client_customer_code)
         segment_totals = personal if segment == "personal" else commercial if segment == "commercial" else None
         if segment_totals is not None:
             segment_totals["count"] += 1
             segment_totals["premium"] += premium
             segment_totals["commission"] += commission
+            if quote.client_customer_code:
+                if segment == "personal":
+                    personal_accounts.add(quote.client_customer_code)
+                else:
+                    commercial_accounts.add(quote.client_customer_code)
+        if quote.expiry_date is not None:
+            days_until_expiry = (quote.expiry_date - today).days
+            if 0 <= days_until_expiry <= 30:
+                renewal_exposure["days_0_30"]["policy_count"] += 1
+                renewal_exposure["days_0_30"]["premium"] += premium
+            elif 31 <= days_until_expiry <= 60:
+                renewal_exposure["days_31_60"]["policy_count"] += 1
+                renewal_exposure["days_31_60"]["premium"] += premium
+            elif 61 <= days_until_expiry <= 90:
+                renewal_exposure["days_61_90"]["policy_count"] += 1
+                renewal_exposure["days_61_90"]["premium"] += premium
 
     company_rows = []
     for bucket in companies.values():
@@ -724,14 +751,28 @@ def book_of_business(writing_user_id, *, active_only=True):
                 2,
             ),
             "company_count": len(company_rows),
+            "unique_accounts": len(all_accounts),
             "personal": {
-                key: round(float(value), 2) if key != "count" else value
-                for key, value in personal.items()
+                **{
+                    key: round(float(value), 2) if key != "count" else value
+                    for key, value in personal.items()
+                },
+                "unique_accounts": len(personal_accounts),
             },
             "commercial": {
-                key: round(float(value), 2) if key != "count" else value
-                for key, value in commercial.items()
+                **{
+                    key: round(float(value), 2) if key != "count" else value
+                    for key, value in commercial.items()
+                },
+                "unique_accounts": len(commercial_accounts),
             },
+        },
+        "renewal_exposure": {
+            window: {
+                "policy_count": stats["policy_count"],
+                "premium": round(float(stats["premium"]), 2),
+            }
+            for window, stats in renewal_exposure.items()
         },
         "companies": company_rows,
     }
@@ -751,8 +792,14 @@ def _empty_book(today, writing_user_id):
             "total_premium": 0.0,
             "total_commission": 0.0,
             "company_count": 0,
-            "personal": {"count": 0, "premium": 0.0, "commission": 0.0},
-            "commercial": {"count": 0, "premium": 0.0, "commission": 0.0},
+            "unique_accounts": 0,
+            "personal": {"count": 0, "premium": 0.0, "commission": 0.0, "unique_accounts": 0},
+            "commercial": {"count": 0, "premium": 0.0, "commission": 0.0, "unique_accounts": 0},
+        },
+        "renewal_exposure": {
+            "days_0_30": {"policy_count": 0, "premium": 0.0},
+            "days_31_60": {"policy_count": 0, "premium": 0.0},
+            "days_61_90": {"policy_count": 0, "premium": 0.0},
         },
         "companies": [],
     }

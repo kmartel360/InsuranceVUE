@@ -211,7 +211,7 @@
                   />
                 </template>
 
-                <!-- Renewal inline status + link -->
+                <!-- Renewal inline status + actions -->
                 <template v-else-if="item.kind === 'renewal'">
                   <Select
                     :model-value="item.meta.renewal_status"
@@ -225,6 +225,15 @@
                       (event: { value: RewriteRenewalStatus }) =>
                         updateRenewalStatus(item, event.value)
                     "
+                  />
+                  <Button
+                    v-if="canRenewQueueItem(item)"
+                    label="Renew"
+                    icon="pi pi-refresh"
+                    size="small"
+                    :loading="loadingRenewalId === item.meta.quote_id"
+                    :disabled="loadingRenewalId !== null"
+                    @click="openRenewalDialog(item)"
                   />
                   <Button
                     icon="pi pi-arrow-right"
@@ -294,6 +303,16 @@
       @update:visible="showCloseDialog = $event"
       @closed="onActivityClosed"
     />
+
+    <RewritePolicyActionDialog
+      v-if="showRenewalDialog && selectedRenewalPolicy"
+      :policy="selectedRenewalPolicy"
+      :customer-code="selectedRenewalCustomerCode"
+      action="renew"
+      @renewed="onPolicyRenewed"
+      @saved="onRenewalSaved"
+      @close="closeRenewalDialog"
+    />
   </div>
 </template>
 
@@ -311,10 +330,19 @@ import InputIcon from "primevue/inputicon";
 import Message from "primevue/message";
 import Skeleton from "primevue/skeleton";
 import CloseActivityDialog, { type CloseActivityTarget } from "@/components/CloseActivityDialog.vue";
+import RewritePolicyActionDialog from "@/modules/policy-rewrite/components/RewritePolicyActionDialog.vue";
+import { policyUiError } from "@/modules/policy-rewrite/services/policyPresentation";
+import { canRenewPolicy, canWritePolicy } from "@/modules/policy-rewrite/services/renewalEligibility";
+import {
+  policyRewriteApi,
+  type PolicyRewriteLineQuote,
+  type RewriteAutoContract,
+} from "@/services/policyRewriteApi";
 import {
   policyRewriteRenewalsApi,
   type RewriteRenewalStatus,
 } from "@/services/policyRewriteRenewalsApi";
+import { useAuthStore } from "@/stores/auth";
 import { prospectsApi, type XDateAction } from "@/services/prospectsApi";
 import {
   WORK_QUEUE_KIND_META,
@@ -347,6 +375,7 @@ const emit = defineEmits<{
 
 const router = useRouter();
 const toast = useToast();
+const auth = useAuthStore();
 
 const kindMeta = WORK_QUEUE_KIND_META;
 const activeFilter = ref<WorkQueueFilter>(props.initialFilter);
@@ -370,6 +399,10 @@ const counts = ref<WorkQueueCounts>({
 
 const savingRenewalIds = ref(new Set<number>());
 const savingXDateIds = ref(new Set<number>());
+const loadingRenewalId = ref<number | null>(null);
+const showRenewalDialog = ref(false);
+const selectedRenewalPolicy = ref<PolicyRewriteLineQuote | null>(null);
+const selectedRenewalCustomerCode = ref("");
 const showCloseDialog = ref(false);
 const closingTarget = ref<CloseActivityTarget | null>(null);
 
@@ -496,6 +529,64 @@ function openCloseDialog(item: Extract<WorkQueueItem, { kind: "activity" }>) {
 }
 
 async function onActivityClosed() {
+  await refresh();
+}
+
+function canRenewQueueItem(item: Extract<WorkQueueItem, { kind: "renewal" }>): boolean {
+  return Boolean(item.customer_code && canWritePolicy(auth));
+}
+
+async function openRenewalDialog(item: Extract<WorkQueueItem, { kind: "renewal" }>) {
+  if (!item.customer_code || loadingRenewalId.value !== null) return;
+  const quoteId = item.meta.quote_id;
+  loadingRenewalId.value = quoteId;
+  try {
+    const loaded = await policyRewriteApi.getQuote<RewriteAutoContract | Record<string, unknown>>(
+      item.customer_code,
+      quoteId,
+    );
+    if (!canRenewPolicy(loaded)) {
+      toast.add({
+        severity: "warn",
+        summary: "Cannot renew policy",
+        detail: "This policy cannot be renewed in its current state. Reloading queue.",
+        life: 3500,
+      });
+      await refresh();
+      return;
+    }
+    selectedRenewalPolicy.value = loaded;
+    selectedRenewalCustomerCode.value = item.customer_code;
+    showRenewalDialog.value = true;
+  } catch (cause: unknown) {
+    toast.add({
+      severity: "error",
+      summary: "Could not load policy",
+      detail: policyUiError(cause),
+      life: 4500,
+    });
+  } finally {
+    loadingRenewalId.value = null;
+  }
+}
+
+function closeRenewalDialog() {
+  showRenewalDialog.value = false;
+  selectedRenewalPolicy.value = null;
+}
+
+function onPolicyRenewed(renewal: PolicyRewriteLineQuote) {
+  toast.add({
+    severity: "success",
+    summary: "Policy renewed",
+    detail: renewal.policy_number
+      ? `${renewal.policy_number} renewal term issued.`
+      : "Renewal term issued.",
+    life: 3000,
+  });
+}
+
+async function onRenewalSaved() {
   await refresh();
 }
 

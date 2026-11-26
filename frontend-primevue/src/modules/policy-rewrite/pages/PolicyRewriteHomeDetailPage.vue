@@ -23,6 +23,7 @@ import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapsh
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
 import RewritePolicyServicing from "../components/RewritePolicyServicing.vue";
+import RewritePolicyRenewButton from "../components/RewritePolicyRenewButton.vue";
 import { documentContextForQuote } from "../services/documentGeneration";
 import {
   normalizeRewriteHomeContract,
@@ -165,6 +166,13 @@ onActivated(() => {
                 params: { customerCode, quoteId },
               })
             "
+          />
+          <RewritePolicyRenewButton
+            v-if="quote.status === 'issued'"
+            :customer-code="customerCode"
+            :quote-id="quote.id"
+            :policy="quote"
+            @saved="load"
           />
           <RewriteDocumentActions
             :customer-code="customerCode"

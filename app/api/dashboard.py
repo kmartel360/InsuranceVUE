@@ -1,6 +1,13 @@
 """
-Dashboard statistics API endpoints
+DEPRECATED(modernization): Legacy Dashboard statistics API endpoints.
+
+``GET /api/dashboard/card-stats`` is now served natively by FastAPI
+(``app/routers/crm.py`` + ``app/services/crm/dashboard_service.py``).
+The remaining legacy endpoints (``/dashboard/stats``, ``/cross-sell-opportunities``,
+``/vip-clients``) read legacy ``PolicyTerm`` / ``PolicyTransaction`` tables and are
+retained temporarily until legacy policy retirement completes.
 """
+import logging
 from flask import Blueprint, request, jsonify
 from sqlalchemy import func, extract
 from datetime import datetime, date
@@ -12,6 +19,8 @@ from .utils import apply_account_visibility
 from . import api_bp
 from dateutil.relativedelta import relativedelta
 from app.services.earnings_reporting import adjustment_totals
+
+logger = logging.getLogger(__name__)
 
 
 @api_bp.route('/dashboard/stats', methods=['GET'])
@@ -161,50 +170,7 @@ def calculate_stats_from_rows(rows):
 # Keep old name as alias so any other callers don't break
 calculate_stats_from_events = calculate_stats_from_rows
 
-
-@api_bp.route('/dashboard/card-stats', methods=['GET'])
-def get_card_stats():
-    """
-    Get statistics for dashboard stat cards.
-
-    Returns:
-    - totalClients: Total number of clients
-    - activeClients: Number of active clients
-    - totalPolicies: Total number of policies
-    - activePolicies: Number of active policies
-    - openActivities: Number of open activities
-    - overdueFollowups: Open activities with a past follow_up_date
-    """
-    from datetime import date
-    try:
-        # Client counts
-        total_clients = apply_account_visibility(db.session.query(models.Account), get_current_user()).count()
-        active_clients = apply_account_visibility(db.session.query(models.Account), get_current_user()).filter_by(active=True).count()
-
-        # Policy counts
-        total_policies = db.session.query(models.PolicyTerm).count()
-        active_policies = db.session.query(models.PolicyTerm).filter_by(is_active=True).count()
-
-        # Activity counts
-        open_activities = db.session.query(models.ClientActivity).filter_by(status='open').count()
-        overdue_followups = db.session.query(models.ClientActivity).filter(
-            models.ClientActivity.status == 'open',
-            models.ClientActivity.follow_up_date < date.today()
-        ).count()
-
-        return jsonify({
-            'totalClients': total_clients,
-            'activeClients': active_clients,
-            'totalPolicies': total_policies,
-            'activePolicies': active_policies,
-            'openActivities': open_activities,
-            'overdueFollowups': overdue_followups,
-        })
-
-    except Exception as e:
-        import logging as _log
-        _log.getLogger(__name__).exception('card-stats failed')
-        return jsonify({'error': 'An unexpected error occurred'}), 500
+# Note: GET /api/dashboard/card-stats is now served natively by FastAPI (app/routers/crm.py).
 
 
 @api_bp.route('/dashboard/cross-sell-opportunities', methods=['GET'])

@@ -1,6 +1,8 @@
 """
-Client Activity API endpoints.
-Provides CRUD operations for tracking client interactions and activities.
+DEPRECATED(modernization): Replaced by ``app/routers/activities.py`` (FastAPI)
+and ``app/services/crm/activity_service.py``.
+
+No longer imported by ``app/api/__init__.py`` and will be deleted during cleanup.
 """
 from flask import jsonify, request, make_response, abort
 from apifairy import authenticate, body, response, other_responses

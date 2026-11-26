@@ -1,5 +1,8 @@
 """
-API endpoints for referral tracking.
+DEPRECATED(modernization): Replaced by ``app/routers/crm.py`` (FastAPI)
+and ``app/services/crm/referral_service.py``.
+
+``referral_bp`` is no longer registered and will be deleted during legacy cleanup.
 """
 from flask import Blueprint, jsonify, request
 import logging

@@ -2,6 +2,7 @@
 // DEPRECATED(modernization): Used only by the deprecated Classic Account Detail layout.
 // Replaced by RewriteAccountPoliciesCards.vue in AccountDetailRedesigned.vue; remove once Classic is retired.
 import { rewritePolicyRoute } from "../services/navigation";
+import { canRenewPolicy } from "../services/renewalEligibility";
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
@@ -370,15 +371,7 @@ watch(
               rounded
               size="small"
               severity="secondary"
-              :disabled="
-                data.recorded_status === 'cancelled' ||
-                policies.some((p) => p.renewal_of_id === data.id)
-              "
-              :title="
-                data.coverage_type === 'home'
-                  ? 'Home renewals are not available in this workspace yet'
-                  : undefined
-              "
+              :disabled="!canRenewPolicy(data, { policies })"
               @click.stop="selectAction(data, 'renew')"
             />
             <RewriteDocumentActions

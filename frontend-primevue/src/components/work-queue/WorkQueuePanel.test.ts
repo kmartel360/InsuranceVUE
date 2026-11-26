@@ -3,11 +3,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import PrimeVue from "primevue/config";
 import ToastService from "primevue/toastservice";
 import WorkQueuePanel from "@/components/work-queue/WorkQueuePanel.vue";
+import { policyRewriteApi } from "@/services/policyRewriteApi";
 import { workQueueApi, type WorkQueueResponse } from "@/services/workQueueApi";
 import { policyRewriteRenewalsApi } from "@/services/policyRewriteRenewalsApi";
 import { prospectsApi } from "@/services/prospectsApi";
 
 const pushMock = vi.fn();
+
+vi.mock("@/stores/auth", () => ({
+  useAuthStore: () => ({
+    user: { id: 1 },
+    canManageOwned: () => true,
+  }),
+}));
 
 vi.mock("vue-router", () => ({
   useRouter: () => ({ push: pushMock }),
@@ -23,6 +31,18 @@ vi.mock("@/components/CloseActivityDialog.vue", () => ({
     props: ["visible", "activity"],
     emits: ["update:visible", "closed"],
     template: '<div data-testid="close-activity-dialog" :data-visible="visible" />',
+  },
+}));
+
+vi.mock("@/modules/policy-rewrite/components/RewritePolicyActionDialog.vue", () => ({
+  default: {
+    name: "RewritePolicyActionDialog",
+    props: ["policy", "customerCode", "action"],
+    emits: ["close", "saved", "renewed"],
+    template:
+      '<div data-testid="work-queue-renew-dialog" :data-policy-id="policy.id" :data-action="action">' +
+      '<button type="button" data-testid="complete-queue-renewal" @click="$emit(\'renewed\', { ...policy, id: 77 }); $emit(\'saved\'); $emit(\'close\')">Complete</button>' +
+      "</div>",
   },
 }));
 
@@ -266,5 +286,39 @@ describe("WorkQueuePanel", () => {
 
     expect(actSpy).toHaveBeenCalledWith(30, { version: 1, action: "ignore" });
     expect(getSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it("opens the inline renewal dialog from the queue and refreshes after renewing", async () => {
+    const getSpy = vi.spyOn(workQueueApi, "get").mockResolvedValue(sampleResponse);
+    const quoteSpy = vi.spyOn(policyRewriteApi, "getQuote").mockResolvedValue({
+      id: 22,
+      version: 3,
+      client_customer_code: "100003",
+      status: "issued",
+      recorded_status: "issued",
+      policy_number: "POL-200",
+      coverage_type: "home",
+      contract_type: "home",
+      start_date: "2025-12-08",
+      expiry_date: "2026-12-08",
+      premium: 1800,
+    } as never);
+
+    const wrapper = mountPanel();
+    await flushPromises();
+
+    const renewBtn = wrapper.findAll("button").find((b) => b.text().trim() === "Renew");
+    expect(renewBtn).toBeDefined();
+    await renewBtn!.trigger("click");
+    await flushPromises();
+
+    expect(quoteSpy).toHaveBeenCalledWith("100003", 22);
+    expect(wrapper.find('[data-testid="work-queue-renew-dialog"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="complete-queue-renewal"]').trigger("click");
+    await flushPromises();
+
+    expect(getSpy).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[data-testid="work-queue-renew-dialog"]').exists()).toBe(false);
   });
 });

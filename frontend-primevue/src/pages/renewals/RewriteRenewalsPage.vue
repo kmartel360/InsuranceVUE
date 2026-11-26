@@ -138,28 +138,11 @@
         <Column header="Policy #" sortable sort-field="policy_number" style="min-width: 130px">
           <template #body="{ data }: { data: RewriteRenewalTerm }">
             <RouterLink
-              v-if="data.coverage_type === 'auto'"
-              :to="{
-                name: 'policy-rewrite-auto-detail',
-                params: { customerCode: data.customer_code, quoteId: data.id },
-              }"
+              :to="policyDetailRoute(data)"
               class="text-sm font-semibold text-primary hover:underline"
             >
               {{ data.policy_number || `Policy ${data.id}` }}
             </RouterLink>
-            <RouterLink
-              v-else-if="data.coverage_type === 'home'"
-              :to="{
-                name: 'policy-rewrite-home-detail',
-                params: { customerCode: data.customer_code, quoteId: data.id },
-              }"
-              class="text-sm font-semibold text-primary hover:underline"
-            >
-              {{ data.policy_number || `Policy ${data.id}` }}
-            </RouterLink>
-            <span v-else class="text-sm font-semibold text-surface-900">
-              {{ data.policy_number || `Policy ${data.id}` }}
-            </span>
           </template>
         </Column>
         <Column header="Client" sortable sort-field="client_name" style="min-width: 160px">
@@ -231,16 +214,12 @@
           <template #body="{ data }: { data: RewriteRenewalTerm }">
             <div class="flex gap-2">
               <Button
+                v-if="canWriteRenewals"
                 label="Renew"
                 icon="pi pi-refresh"
                 size="small"
                 :loading="loadingRenewalId === data.id"
-                :disabled="data.coverage_type !== 'auto'"
-                :title="
-                  data.coverage_type !== 'auto'
-                    ? 'Rewrite renewal actions are currently available for Auto only'
-                    : undefined
-                "
+                :disabled="loadingRenewalId !== null"
                 @click="openRenewalDialog(data)"
               />
               <Button
@@ -288,6 +267,8 @@ import Select from "primevue/select";
 import SelectButton from "primevue/selectbutton";
 import Skeleton from "primevue/skeleton";
 import RewritePolicyActionDialog from "@/modules/policy-rewrite/components/RewritePolicyActionDialog.vue";
+import { rewritePolicyRoute } from "@/modules/policy-rewrite/services/navigation";
+import { canRenewPolicy, canWritePolicy } from "@/modules/policy-rewrite/services/renewalEligibility";
 import {
   policyRewriteApi,
   type PolicyRewriteLineQuote,
@@ -298,10 +279,14 @@ import {
   type RewriteRenewalStatus,
   type RewriteRenewalTerm,
 } from "@/services/policyRewriteRenewalsApi";
+import { notifyWorkQueueUpdated } from "@/services/workQueueApi";
+import { useAuthStore } from "@/stores/auth";
 import { fmtDateShort } from "@/utils/datetime";
 
 const toast = useToast();
 const route = useRoute();
+const auth = useAuthStore();
+const canWriteRenewals = computed(() => canWritePolicy(auth));
 
 const filterOptions = [
   { label: "This Month", value: "month" },
@@ -433,6 +418,7 @@ async function updateStatus(term: RewriteRenewalTerm, value: string) {
     });
     term.version = updated.version;
     term.renewal_status = updated.renewal_status;
+    notifyWorkQueueUpdated();
     toast.add({
       severity: "success",
       summary: "Updated",
@@ -465,13 +451,38 @@ async function updateStatus(term: RewriteRenewalTerm, value: string) {
   }
 }
 
+function policyDetailRoute(term: RewriteRenewalTerm) {
+  return {
+    name: rewritePolicyRoute(
+      {
+        coverage_type: term.coverage_type ?? "auto",
+        ...(term.contract_type ? { contract_type: term.contract_type } : {}),
+      },
+      "detail",
+    ),
+    params: { customerCode: term.customer_code, quoteId: term.id },
+  };
+}
+
 async function openRenewalDialog(term: RewriteRenewalTerm) {
-  if (term.coverage_type !== "auto" || loadingRenewalId.value !== null) return;
+  if (loadingRenewalId.value !== null) return;
   loadingRenewalId.value = term.id;
   try {
-    selectedPolicy.value = await policyRewriteApi.getQuote<
-      RewriteAutoContract | Record<string, unknown>
-    >(term.customer_code, term.id);
+    const loaded = await policyRewriteApi.getQuote<RewriteAutoContract | Record<string, unknown>>(
+      term.customer_code,
+      term.id,
+    );
+    if (!canRenewPolicy(loaded)) {
+      toast.add({
+        severity: "warn",
+        summary: "Cannot renew policy",
+        detail: "This policy cannot be renewed in its current state. Reloading renewals.",
+        life: 4000,
+      });
+      await loadRenewals();
+      return;
+    }
+    selectedPolicy.value = loaded;
     selectedCustomerCode.value = term.customer_code;
     showRenewalDialog.value = true;
   } catch (cause: unknown) {
@@ -490,6 +501,7 @@ function closeRenewalDialog() {
   selectedPolicy.value = null;
 }
 async function onRenewalSaved() {
+  notifyWorkQueueUpdated();
   await loadRenewals();
 }
 

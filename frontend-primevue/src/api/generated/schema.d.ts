@@ -4,6 +4,148 @@
  */
 
 export interface paths {
+    "/api/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Activities Route */
+        get: operations["list_activities_route_api_activities_get"];
+        put?: never;
+        /** Create Activity Route */
+        post: operations["create_activity_route_api_activities_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/activities/bulk-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bulk Close Activities Route */
+        post: operations["bulk_close_activities_route_api_activities_bulk_close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/activities/bulk-open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bulk Open Activities Route */
+        post: operations["bulk_open_activities_route_api_activities_bulk_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/activities/export.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Activities Ics Route */
+        get: operations["export_activities_ics_route_api_activities_export_ics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/activities/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Activity Statistics Route */
+        get: operations["get_activity_statistics_route_api_activities_statistics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/activities/{activity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Activity Route */
+        get: operations["get_activity_route_api_activities__activity_id__get"];
+        /** Update Activity Route */
+        put: operations["update_activity_route_api_activities__activity_id__put"];
+        post?: never;
+        /** Delete Activity Route */
+        delete: operations["delete_activity_route_api_activities__activity_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/additional-interests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Additional Interests */
+        get: operations["get_additional_interests_api_additional_interests_get"];
+        put?: never;
+        /** Create Additional Interest Route */
+        post: operations["create_additional_interest_route_api_additional_interests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/additional-interests/{interest_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Additional Interest Detail */
+        get: operations["get_additional_interest_detail_api_additional_interests__interest_id__get"];
+        /** Update Additional Interest Route */
+        put: operations["update_additional_interest_route_api_additional_interests__interest_id__put"];
+        post?: never;
+        /** Delete Additional Interest Route */
+        delete: operations["delete_additional_interest_route_api_additional_interests__interest_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/forgot-password": {
         parameters: {
             query?: never;
@@ -359,6 +501,23 @@ export interface paths {
         };
         /** Copilot Github Status */
         get: operations["copilot_github_status_api_copilot_github_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard/card-stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard Card Stats */
+        get: operations["dashboard_card_stats_api_dashboard_card_stats_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1018,6 +1177,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/referrals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Referrals Route */
+        get: operations["get_referrals_route_api_referrals_get"];
+        put?: never;
+        /** Create Referral Route */
+        post: operations["create_referral_route_api_referrals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/referrals/{referral_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Referral Route */
+        get: operations["get_referral_route_api_referrals__referral_id__get"];
+        /** Update Referral Route */
+        put: operations["update_referral_route_api_referrals__referral_id__put"];
+        post?: never;
+        /** Delete Referral Route */
+        delete: operations["delete_referral_route_api_referrals__referral_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Global Search */
+        get: operations["global_search_api_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/short-rate/calculate": {
         parameters: {
             query?: never;
@@ -1405,6 +1618,294 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivitiesPaginatedResponse */
+        ActivitiesPaginatedResponse: {
+            /** Data */
+            data: components["schemas"]["ActivityResponse"][];
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            pagination: components["schemas"]["ActivityPaginationMeta"];
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
+        };
+        /** ActivityBulkCloseResponse */
+        ActivityBulkCloseResponse: {
+            /** Closed Count */
+            closed_count: number;
+            /** Message */
+            message: string;
+        };
+        /** ActivityBulkIdsRequest */
+        ActivityBulkIdsRequest: {
+            /** Activity Ids */
+            activity_ids: number[];
+        };
+        /** ActivityBulkOpenResponse */
+        ActivityBulkOpenResponse: {
+            /** Message */
+            message: string;
+            /** Opened Count */
+            opened_count: number;
+        };
+        /** ActivityCreateRequest */
+        ActivityCreateRequest: {
+            /**
+             * Activity Type
+             * @enum {string}
+             */
+            activity_type: "manual" | "policy_change" | "policy_renewal" | "policy_cancellation" | "document_generated" | "document_uploaded" | "email_sent" | "certificate_issued" | "follow_up" | "call" | "meeting" | "note";
+            /** Assigned To User Id */
+            assigned_to_user_id?: number | null;
+            /** Client Customer Code */
+            client_customer_code?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Follow Up Date */
+            follow_up_date?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Priority
+             * @default medium
+             * @enum {string}
+             */
+            priority: "low" | "medium" | "high" | "urgent";
+            /** Related Document Id */
+            related_document_id?: number | null;
+            /** Related Policy Id */
+            related_policy_id?: number | null;
+            /**
+             * Reminder Sent
+             * @default false
+             */
+            reminder_sent: boolean;
+            /**
+             * Source
+             * @default manual
+             * @enum {string}
+             */
+            source: "manual" | "system";
+            /**
+             * Status
+             * @default open
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /** Sync To Google */
+            sync_to_google?: boolean | null;
+            /** Title */
+            title: string;
+        };
+        /** ActivityPaginationMeta */
+        ActivityPaginationMeta: {
+            /** Limit */
+            limit: number;
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Total */
+            total: number;
+        };
+        /** ActivityPriorityStat */
+        ActivityPriorityStat: {
+            /** Count */
+            count: number;
+            /** Priority */
+            priority: string;
+        };
+        /** ActivityResponse */
+        ActivityResponse: {
+            /**
+             * Activity Type
+             * @enum {string}
+             */
+            activity_type: "manual" | "policy_change" | "policy_renewal" | "policy_cancellation" | "document_generated" | "document_uploaded" | "email_sent" | "certificate_issued" | "follow_up" | "call" | "meeting" | "note";
+            /** Assigned To User Id */
+            assigned_to_user_id: number | null;
+            /** Client Customer Code */
+            client_customer_code: string | null;
+            /** Client Name */
+            client_name: string | null;
+            /** Closed At */
+            closed_at: string | null;
+            /** Closed By User Id */
+            closed_by_user_id: number | null;
+            /** Closed By Username */
+            closed_by_username: string | null;
+            /** Created At */
+            created_at: string;
+            /** Created By User Id */
+            created_by_user_id: number | null;
+            /** Created By Username */
+            created_by_username: string | null;
+            /** Description */
+            description: string | null;
+            /** Follow Up Date */
+            follow_up_date: string | null;
+            /** Google Event Id */
+            google_event_id: string | null;
+            /** Id */
+            id: number;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "low" | "medium" | "high" | "urgent";
+            /** Related Document Category */
+            related_document_category: string | null;
+            /** Related Document Id */
+            related_document_id: number | null;
+            /** Related Document Name */
+            related_document_name: string | null;
+            /** Related Policy Id */
+            related_policy_id: number | null;
+            /** Related Policy Number */
+            related_policy_number: string | null;
+            /** Reminder Sent */
+            reminder_sent: boolean;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "system";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** ActivityStatisticsResponse */
+        ActivityStatisticsResponse: {
+            /** By Priority */
+            by_priority: components["schemas"]["ActivityPriorityStat"][];
+            /** By Type */
+            by_type: components["schemas"]["ActivityTypeStat"][];
+            /** Closed Activities */
+            closed_activities: number;
+            /** Open Activities */
+            open_activities: number;
+            /** Overdue Followups */
+            overdue_followups: number;
+            /** Total Activities */
+            total_activities: number;
+            /** Upcoming Followups */
+            upcoming_followups: number;
+        };
+        /** ActivityTypeStat */
+        ActivityTypeStat: {
+            /** Activity Type */
+            activity_type: string;
+            /** Count */
+            count: number;
+        };
+        /** ActivityUpdateRequest */
+        ActivityUpdateRequest: {
+            /** Activity Type */
+            activity_type?: ("manual" | "policy_change" | "policy_renewal" | "policy_cancellation" | "document_generated" | "document_uploaded" | "email_sent" | "certificate_issued" | "follow_up" | "call" | "meeting" | "note") | null;
+            /** Assigned To User Id */
+            assigned_to_user_id?: number | null;
+            /** Client Customer Code */
+            client_customer_code?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Follow Up Date */
+            follow_up_date?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Priority */
+            priority?: ("low" | "medium" | "high" | "urgent") | null;
+            /** Related Document Id */
+            related_document_id?: number | null;
+            /** Related Policy Id */
+            related_policy_id?: number | null;
+            /** Reminder Sent */
+            reminder_sent?: boolean | null;
+            /** Source */
+            source?: ("manual" | "system") | null;
+            /** Status */
+            status?: ("open" | "closed") | null;
+            /** Sync To Google */
+            sync_to_google?: boolean | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** AdditionalInterestCreateRequest */
+        AdditionalInterestCreateRequest: {
+            /** Address1 */
+            address1?: string | null;
+            /** Address2 */
+            address2?: string | null;
+            /** City */
+            city?: string | null;
+            /** Name */
+            name: string;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Province */
+            province?: string | null;
+        };
+        /** AdditionalInterestPagination */
+        AdditionalInterestPagination: {
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
+        };
+        /** AdditionalInterestResponse */
+        AdditionalInterestResponse: {
+            /** Address1 */
+            address1: string | null;
+            /** Address2 */
+            address2: string | null;
+            /** City */
+            city: string | null;
+            /** Created At */
+            created_at: string | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Postal Code */
+            postal_code: string | null;
+            /** Province */
+            province: string | null;
+        };
+        /** AdditionalInterestUpdateRequest */
+        AdditionalInterestUpdateRequest: {
+            /** Address1 */
+            address1?: string | null;
+            /** Address2 */
+            address2?: string | null;
+            /** City */
+            city?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Province */
+            province?: string | null;
+        };
+        /** AdditionalInterestsListResponse */
+        AdditionalInterestsListResponse: {
+            /** Data */
+            data: components["schemas"]["AdditionalInterestResponse"][];
+            pagination: components["schemas"]["AdditionalInterestPagination"];
+        };
         /** AdminCreateUserRequest */
         AdminCreateUserRequest: {
             /** Accessible Branch Ids */
@@ -2475,6 +2976,21 @@ export interface components {
             /** Permissions */
             permissions?: string[];
         };
+        /** DashboardCardStatsResponse */
+        DashboardCardStatsResponse: {
+            /** Activeclients */
+            activeClients: number;
+            /** Activepolicies */
+            activePolicies: number;
+            /** Openactivities */
+            openActivities: number;
+            /** Overduefollowups */
+            overdueFollowups: number;
+            /** Totalclients */
+            totalClients: number;
+            /** Totalpolicies */
+            totalPolicies: number;
+        };
         /** DeactivateUserResponse */
         DeactivateUserResponse: {
             /** Message */
@@ -2616,6 +3132,15 @@ export interface components {
             connected_at: string | null;
             /** Username */
             username: string | null;
+        };
+        /** GlobalSearchResponse */
+        GlobalSearchResponse: {
+            /** Clients */
+            clients: components["schemas"]["SearchClientHit"][];
+            /** Members */
+            members: components["schemas"]["SearchMemberHit"][];
+            /** Policies */
+            policies: components["schemas"]["SearchPolicyHit"][];
         };
         /** GoogleAuthUrlResponse */
         GoogleAuthUrlResponse: {
@@ -3089,6 +3614,85 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** ReferralCreateRequest */
+        ReferralCreateRequest: {
+            /** Converted Customer Code */
+            converted_customer_code?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Prospect Email */
+            prospect_email?: string | null;
+            /** Prospect Name */
+            prospect_name: string;
+            /** Prospect Phone */
+            prospect_phone?: string | null;
+            /** Referrer Customer Code */
+            referrer_customer_code?: string | null;
+            /**
+             * Status
+             * @default new
+             * @enum {string}
+             */
+            status: "new" | "contacted" | "scheduled" | "quoted" | "converted" | "lost";
+        };
+        /** ReferralDeleteResponse */
+        ReferralDeleteResponse: {
+            /** Message */
+            message: string;
+        };
+        /** ReferralResponse */
+        ReferralResponse: {
+            /** Converted Customer Code */
+            converted_customer_code: string | null;
+            /** Created At */
+            created_at: string | null;
+            /** Id */
+            id: number;
+            /** Notes */
+            notes: string | null;
+            /** Prospect Email */
+            prospect_email: string | null;
+            /** Prospect Name */
+            prospect_name: string;
+            /** Prospect Phone */
+            prospect_phone: string | null;
+            /** Referrer Customer Code */
+            referrer_customer_code: string | null;
+            /** Referrer Name */
+            referrer_name: string | null;
+            /** Status */
+            status: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** ReferralUpdateRequest */
+        ReferralUpdateRequest: {
+            /** Converted Customer Code */
+            converted_customer_code?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Prospect Email */
+            prospect_email?: string | null;
+            /** Prospect Name */
+            prospect_name?: string | null;
+            /** Prospect Phone */
+            prospect_phone?: string | null;
+            /** Referrer Customer Code */
+            referrer_customer_code?: string | null;
+            /** Status */
+            status?: ("new" | "contacted" | "scheduled" | "quoted" | "converted" | "lost") | null;
+        };
+        /** ReferralsListResponse */
+        ReferralsListResponse: {
+            /** Data */
+            data: components["schemas"]["ReferralResponse"][];
+            /** Page */
+            page: number;
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
+        };
         /** RefreshRequest */
         RefreshRequest: {
             /**
@@ -3172,6 +3776,8 @@ export interface components {
         };
         /** RewriteBookLob */
         RewriteBookLob: {
+            /** Business Segment */
+            business_segment?: string | null;
             /** Name */
             name: string;
             /** Policy Count */
@@ -3197,7 +3803,27 @@ export interface components {
             /** Companies */
             companies: components["schemas"]["RewriteBookCompany"][];
             date_range: components["schemas"]["RewriteBookDateRange"];
+            renewal_exposure?: components["schemas"]["RewriteBookRenewalExposure"] | null;
             summary: components["schemas"]["RewriteBookSummary"];
+        };
+        /** RewriteBookRenewalExposure */
+        RewriteBookRenewalExposure: {
+            days_0_30?: components["schemas"]["RewriteBookRenewalWindow"];
+            days_31_60?: components["schemas"]["RewriteBookRenewalWindow"];
+            days_61_90?: components["schemas"]["RewriteBookRenewalWindow"];
+        };
+        /** RewriteBookRenewalWindow */
+        RewriteBookRenewalWindow: {
+            /**
+             * Policy Count
+             * @default 0
+             */
+            policy_count: number;
+            /**
+             * Premium
+             * @default 0
+             */
+            premium: number;
         };
         /** RewriteBookSegment */
         RewriteBookSegment: {
@@ -3207,6 +3833,11 @@ export interface components {
             count: number;
             /** Premium */
             premium: number;
+            /**
+             * Unique Accounts
+             * @default 0
+             */
+            unique_accounts: number;
         };
         /** RewriteBookSummary */
         RewriteBookSummary: {
@@ -3220,6 +3851,11 @@ export interface components {
             total_policies: number;
             /** Total Premium */
             total_premium: number;
+            /**
+             * Unique Accounts
+             * @default 0
+             */
+            unique_accounts: number;
         };
         /** RewriteCommissionTrendEnvelope */
         RewriteCommissionTrendEnvelope: {
@@ -3493,6 +4129,69 @@ export interface components {
         RolesListResponse: {
             /** Data */
             data: components["schemas"]["IamRoleResponse"][];
+        };
+        /** SearchClientHit */
+        SearchClientHit: {
+            /** City */
+            city: string | null;
+            /** Customer Code */
+            customer_code: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+            /** Province */
+            province: string | null;
+            /**
+             * Type
+             * @default client
+             * @constant
+             */
+            type: "client";
+        };
+        /** SearchMemberHit */
+        SearchMemberHit: {
+            /** Account Names */
+            account_names: string[];
+            /** Email */
+            email: string | null;
+            /** Id */
+            id: number;
+            /** Member Type */
+            member_type: string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+            /**
+             * Type
+             * @default member
+             * @constant
+             */
+            type: "member";
+        };
+        /** SearchPolicyHit */
+        SearchPolicyHit: {
+            /** Client Name */
+            client_name: string | null;
+            /** Customer Code */
+            customer_code: string;
+            /** Id */
+            id: number;
+            /** Insurance Company */
+            insurance_company: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Line Of Business */
+            line_of_business: string | null;
+            /** Policy Number */
+            policy_number: string;
+            /**
+             * Type
+             * @default policy
+             * @constant
+             */
+            type: "policy";
         };
         /** ShortRateCalculateEnvelope */
         ShortRateCalculateEnvelope: {
@@ -4066,6 +4765,435 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_activities_route_api_activities_get: {
+        parameters: {
+            query?: {
+                page?: number | null;
+                limit?: number | null;
+                per_page?: number | null;
+                sort?: string;
+                order?: string;
+                include?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitiesPaginatedResponse"] | components["schemas"]["ActivityResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_activity_route_api_activities_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bulk_close_activities_route_api_activities_bulk_close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityBulkIdsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityBulkCloseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bulk_open_activities_route_api_activities_bulk_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityBulkIdsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityBulkOpenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_activities_ics_route_api_activities_export_ics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_activity_statistics_route_api_activities_statistics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityStatisticsResponse"];
+                };
+            };
+        };
+    };
+    get_activity_route_api_activities__activity_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_activity_route_api_activities__activity_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_activity_route_api_activities__activity_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_additional_interests_api_additional_interests_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+                search?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdditionalInterestsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_additional_interest_route_api_additional_interests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdditionalInterestCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdditionalInterestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_additional_interest_detail_api_additional_interests__interest_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interest_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdditionalInterestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_additional_interest_route_api_additional_interests__interest_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interest_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdditionalInterestUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdditionalInterestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_additional_interest_route_api_additional_interests__interest_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interest_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     forgot_password_api_auth_forgot_password_post: {
         parameters: {
             query?: never;
@@ -4716,6 +5844,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitHubCopilotStatusResponse"];
+                };
+            };
+        };
+    };
+    dashboard_card_stats_api_dashboard_card_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardCardStatsResponse"];
                 };
             };
         };
@@ -6586,6 +7734,203 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_referrals_route_api_referrals_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+                "filter[status_eq]"?: string | null;
+                "filter[referrer_customer_code_eq]"?: string | null;
+                status?: string | null;
+                referrer_customer_code?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferralsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_referral_route_api_referrals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferralCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferralResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_referral_route_api_referrals__referral_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referral_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferralResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_referral_route_api_referrals__referral_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referral_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferralUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferralResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_referral_route_api_referrals__referral_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referral_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferralDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    global_search_api_search_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlobalSearchResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -27,6 +27,7 @@ import RewritePolicyInformationSnapshot from "../components/RewritePolicyInforma
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
 import RewritePolicyServicing from "../components/RewritePolicyServicing.vue";
+import RewritePolicyRenewButton from "../components/RewritePolicyRenewButton.vue";
 import { documentContextForQuote } from "../services/documentGeneration";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
 import RewriteCommercialCustomerInformation from "../components/RewriteCommercialCustomerInformation.vue";
@@ -181,6 +182,13 @@ onActivated(() => {
             icon="pi pi-file-edit"
             severity="secondary"
             @click="openChanges"
+          />
+          <RewritePolicyRenewButton
+            v-if="quote.status === 'issued'"
+            :customer-code="customerCode"
+            :quote-id="quote.id"
+            :policy="quote"
+            @saved="load"
           />
           <Button
             v-if="auth.isAdmin"

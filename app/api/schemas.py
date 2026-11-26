@@ -1105,6 +1105,7 @@ PolicyTypeSchema = LineOfBusinessSchema
 
 
 class AdditionalInterestSchema(ma.SQLAlchemySchema):
+    """DEPRECATED(modernization): Superseded by ``app/schemas/crm.py``."""
     class Meta:
         model = models.AdditionalInterest
         load_instance = True
@@ -1120,9 +1121,7 @@ class AdditionalInterestSchema(ma.SQLAlchemySchema):
 
 
 class ClientActivitySchema(ma.SQLAlchemySchema):
-    """
-    Schema for ClientActivity model with validation and computed fields.
-    """
+    """DEPRECATED(modernization): Superseded by ``app/schemas/activities.py``."""
     class Meta:
         model = models.ClientActivity
         load_instance = True
@@ -1423,7 +1422,7 @@ class DocumentGenerationLogSchema(ma.SQLAlchemySchema):
 
 
 class ReferralSchema(ma.SQLAlchemySchema):
-    """Schema for Referral model - tracks client referrals"""
+    """DEPRECATED(modernization): Superseded by ``app/schemas/crm.py``."""
     class Meta:
         model = models.Referral
         load_instance = True

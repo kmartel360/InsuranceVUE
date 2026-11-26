@@ -1212,18 +1212,18 @@ def test_word_templates_render_missing_optional_values_as_blank(
     assert rendered == ["Note=[] Alias=[] Zero=[0]"]
 
 
-def test_pdf_form_renders_separate_inline_created_contact_roles(backend, db, admin_headers):
+def test_pdf_form_renders_separate_inline_created_contact_roles(backend, asgi_client, db, admin_headers):
     if shutil.which("pdftk") is None:
         pytest.skip("pdftk is required for the fillable PDF integration test.")
     from reportlab.pdfgen import canvas
 
     holders = []
     for name in ("Certificate Holder Limited", "Additional Insured Limited"):
-        contact = backend.client.post(
+        contact = asgi_client.post(
             "/api/additional-interests", json={"name": name, "city": "Toronto"}, headers=admin_headers,
         )
-        assert contact.status_code == 201, contact.json
-        holders.append(contact.json["id"])
+        assert contact.status_code == 201, contact.text
+        holders.append(contact.json()["id"])
     stream = io.BytesIO()
     pdf = canvas.Canvas(stream)
     for offset, key in enumerate(("bank", "holder", "additional", "policy", "certificate_description_line2")):

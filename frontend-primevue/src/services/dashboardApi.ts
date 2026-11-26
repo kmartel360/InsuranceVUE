@@ -1,3 +1,4 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
 import {
   policyRewriteAnalyticsApi,
@@ -8,17 +9,12 @@ import {
   type RewriteRenewalStatus,
 } from "@/services/policyRewriteRenewalsApi";
 
+type ApiSchemas = components["schemas"];
+
 // Policy, earnings, book and renewal figures come from the rewrite ledgers for the
 // signed-in writing agent (the same scope as Rewrite Earnings / Book of Business).
 
-export interface CardStats {
-  totalClients: number;
-  activeClients: number;
-  totalPolicies: number;
-  activePolicies: number;
-  openActivities: number;
-  overdueFollowups: number;
-}
+export type CardStats = ApiSchemas["DashboardCardStatsResponse"];
 
 export type MonthStats = RewriteDashboardMonthStats;
 

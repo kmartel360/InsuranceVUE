@@ -29,6 +29,11 @@ class RewriteBookOfBusinessQuerySchema(StrictModel):
     active_only: bool = True
 
 
+class RewriteBookOfBusinessPdfQuerySchema(StrictModel):
+    active_only: bool = True
+    segment: Literal["all", "personal", "commercial"] = "all"
+
+
 class RewriteDashboardStatsQuerySchema(StrictModel):
     months: Annotated[list[_MonthStr], Field(min_length=1, max_length=36)]
 
@@ -181,6 +186,7 @@ class RewriteBookSegment(LenientModel):
     count: int
     premium: float
     commission: float
+    unique_accounts: int = 0
 
 
 class RewriteBookSummary(LenientModel):
@@ -188,12 +194,25 @@ class RewriteBookSummary(LenientModel):
     total_premium: float
     total_commission: float
     company_count: int
+    unique_accounts: int = 0
     personal: RewriteBookSegment
     commercial: RewriteBookSegment
 
 
+class RewriteBookRenewalWindow(LenientModel):
+    policy_count: int = 0
+    premium: float = 0.0
+
+
+class RewriteBookRenewalExposure(LenientModel):
+    days_0_30: RewriteBookRenewalWindow = Field(default_factory=RewriteBookRenewalWindow)
+    days_31_60: RewriteBookRenewalWindow = Field(default_factory=RewriteBookRenewalWindow)
+    days_61_90: RewriteBookRenewalWindow = Field(default_factory=RewriteBookRenewalWindow)
+
+
 class RewriteBookLob(LenientModel):
     name: str
+    business_segment: str | None = None
     policy_count: int
     total_premium: float
     total_commission: float
@@ -212,6 +231,7 @@ class RewriteBookOfBusinessResponse(LenientModel):
     date_range: RewriteBookDateRange
     agent: RewriteBookAgent | None
     summary: RewriteBookSummary
+    renewal_exposure: RewriteBookRenewalExposure | None = None
     companies: list[RewriteBookCompany]
 
 

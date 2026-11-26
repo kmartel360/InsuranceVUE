@@ -1,3 +1,4 @@
+"""DEPRECATED(modernization): Replaced by ``app/routers/crm.py`` (FastAPI) and ``app/services/crm/search_service.py``."""
 from flask import jsonify, request
 from sqlalchemy.orm import selectinload
 from app.extensions import db, limiter

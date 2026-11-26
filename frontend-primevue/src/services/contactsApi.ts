@@ -1,27 +1,12 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
+
+type ApiSchemas = components["schemas"];
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-export interface AdditionalInterest {
-  id: number;
-  name: string;
-  address1: string | null;
-  address2: string | null;
-  city: string | null;
-  province: string | null; // max 2 chars (e.g. "ON")
-  postal_code: string | null;
-  created_at: string | null;
-}
-
-export interface AdditionalInterestsPage {
-  data: AdditionalInterest[];
-  pagination: {
-    page: number;
-    per_page: number;
-    total: number;
-    pages: number;
-  };
-}
+export type AdditionalInterest = ApiSchemas["AdditionalInterestResponse"];
+export type AdditionalInterestsPage = ApiSchemas["AdditionalInterestsListResponse"];
 
 export type AdditionalInterestPayload = Omit<AdditionalInterest, "id" | "created_at">;
 

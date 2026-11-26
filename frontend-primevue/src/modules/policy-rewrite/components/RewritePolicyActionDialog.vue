@@ -32,7 +32,11 @@ const props = defineProps<{
   action: "renew" | "cancel" | "renewal-cancel" | "restore" | "finance" | "adjust";
   target?: TransactionRow | undefined;
 }>();
-const emit = defineEmits<{ close: []; saved: [] }>();
+const emit = defineEmits<{
+  close: [];
+  saved: [];
+  renewed: [renewal: PolicyRewriteLineQuote];
+}>();
 const router = useRouter();
 const busy = ref(false);
 const error = ref("");
@@ -44,7 +48,7 @@ const effectiveAt = ref(
     : `${today < props.policy.start_date ? props.policy.start_date : today}T00:01`,
 );
 const expiry = ref(
-  props.policy.coverage_type === "home" ? termEnd(props.policy.expiry_date, 12) : "",
+  personalAutoTerm(props.policy) ? "" : termEnd(props.policy.expiry_date, 12),
 );
 const restrictedTerm = computed(() => personalAutoTerm(props.policy));
 const termMonths = ref<6 | 12>(
@@ -263,7 +267,7 @@ async function submit() {
         options.value.can_issue === false
       )
         return;
-      await policyRewriteApi.issueRenewal<Record<string, unknown>>(
+      const result = await policyRewriteApi.issueRenewal<Record<string, unknown>>(
         props.customerCode,
         props.policy.id,
         {
@@ -274,6 +278,7 @@ async function submit() {
           financials,
         },
       );
+      emit("renewed", result.renewal);
     } else if (props.action === "restore") {
       if (!activeCancellation.value || !validFinance.value) return;
       await policyRewriteApi.restoreAutoCancellation(
@@ -403,7 +408,9 @@ async function submit() {
           {{
             policy.coverage_type === "home"
               ? "The property, coverages and addresses carry forward."
-              : "Current drivers, vehicles, coverages and addresses carry forward."
+              : policy.coverage_type === "auto" || policy.contract_type === "auto"
+                ? "Current drivers, vehicles, coverages and addresses carry forward."
+                : "Current coverages, schedules and addresses carry forward."
           }}
         </p>
         <p class="m-0 text-xs font-semibold uppercase text-surface-500">Renewal agreement</p>

@@ -8,6 +8,7 @@ from sqlalchemy.orm import aliased
 
 import models
 from app.extensions import db
+from app.services.policy import rewrite_lines
 from app.services.policy.rewrite_auto_quote_service import commission_amounts
 from app.utils.optimistic_locking import increment_version
 
@@ -100,6 +101,13 @@ def list_expiring_terms(writing_user_id, *, month=None, window=None, today=None)
         except (KeyError, TypeError, ValueError):
             commission_rate = None
 
+        try:
+            resolved_contract_type = (
+                rewrite_lines.contract_type(line, quote.contract_data) if line else None
+            )
+        except Exception:
+            resolved_contract_type = line.coverage_type if line else None
+
         terms.append({
             "id": quote.id,
             "version": quote.version,
@@ -110,6 +118,7 @@ def list_expiring_terms(writing_user_id, *, month=None, window=None, today=None)
             "expiry_date": quote.expiry_date.isoformat(),
             "line_of_business": line.name if line else None,
             "coverage_type": line.coverage_type if line else None,
+            "contract_type": resolved_contract_type,
             "insurance_company": company.name if company else None,
             "premium": float(premium) if premium is not None else None,
             "commission_rate": commission_rate,

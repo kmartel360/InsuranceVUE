@@ -19,11 +19,40 @@ export type RewriteDashboardMonthStats = ApiSchemas["RewriteDashboardMonthStats"
 export type RewritePolicyCounts = ApiSchemas["RewritePolicyCounts"];
 export type RewriteCommissionTrendPoint = ApiSchemas["RewriteCommissionTrendPoint"];
 export type RewriteEarningsMonthDetail = ApiSchemas["RewriteEarningsMonthDetail"];
-export type RewriteBookSegment = ApiSchemas["RewriteBookSegment"];
-export type RewriteBookSummary = ApiSchemas["RewriteBookSummary"];
-export type RewriteBookLob = ApiSchemas["RewriteBookLob"];
-export type RewriteBookCompany = ApiSchemas["RewriteBookCompany"];
-export type RewriteBookOfBusinessResponse = ApiSchemas["RewriteBookOfBusinessResponse"];
+export type RewriteBookSegment = ApiSchemas["RewriteBookSegment"] & {
+  unique_accounts?: number;
+};
+export type RewriteBookSummary = Omit<
+  ApiSchemas["RewriteBookSummary"],
+  "personal" | "commercial"
+> & {
+  unique_accounts?: number;
+  personal: RewriteBookSegment;
+  commercial: RewriteBookSegment;
+};
+export type RewriteBookRenewalWindow = {
+  policy_count: number;
+  premium: number;
+};
+export type RewriteBookRenewalExposure = {
+  days_0_30: RewriteBookRenewalWindow;
+  days_31_60: RewriteBookRenewalWindow;
+  days_61_90: RewriteBookRenewalWindow;
+};
+export type RewriteBookLob = ApiSchemas["RewriteBookLob"] & {
+  business_segment?: string | null;
+};
+export type RewriteBookCompany = Omit<ApiSchemas["RewriteBookCompany"], "lines_of_business"> & {
+  lines_of_business: RewriteBookLob[];
+};
+export type RewriteBookOfBusinessResponse = Omit<
+  ApiSchemas["RewriteBookOfBusinessResponse"],
+  "summary" | "companies"
+> & {
+  summary: RewriteBookSummary;
+  renewal_exposure?: RewriteBookRenewalExposure | null;
+  companies: RewriteBookCompany[];
+};
 
 /** Manual payment-month adjustment served by FastAPI `/api/earnings-adjustments`. */
 export type RewriteEarningsAdjustment = ApiSchemas["EarningsAdjustmentResponse"];
@@ -48,6 +77,23 @@ export const policyRewriteAnalyticsApi = {
   ): Promise<RewriteBookOfBusinessResponse> {
     const response = await api.get("/policy-rewrite/analytics/book-of-business", { params });
     return response.data.data as RewriteBookOfBusinessResponse;
+  },
+
+  async downloadBookOfBusinessPdf(
+    params: { active_only?: boolean; segment?: "all" | "personal" | "commercial" } = {},
+  ): Promise<{ blob: Blob; filename: string }> {
+    const response = await api.get("/policy-rewrite/analytics/book-of-business/pdf", {
+      params,
+      responseType: "blob",
+    });
+    const disposition = String(response.headers?.["content-disposition"] ?? "");
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    const fallbackDate = new Date().toISOString().slice(0, 10);
+    const filename = match?.[1] ?? `Book_of_Business_Report_${fallbackDate}.pdf`;
+    return {
+      blob: response.data as Blob,
+      filename,
+    };
   },
 
   async setTransactionReconciled(

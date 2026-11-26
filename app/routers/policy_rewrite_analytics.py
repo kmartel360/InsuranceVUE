@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import Depends, HTTPException, Query, status
+from fastapi import Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 import models
 from app.api.policy_rewrite_analytics_schemas import (
     RewriteBookOfBusinessEnvelope,
+    RewriteBookOfBusinessPdfQuerySchema,
     RewriteBookOfBusinessQuerySchema,
     RewriteCommissionTrendEnvelope,
     RewriteCommissionTrendQuerySchema,
@@ -69,6 +70,36 @@ def get_rewrite_book_of_business(
 ) -> dict[str, Any]:
     report = reporting.book_of_business(user.id, active_only=query.active_only)
     return {"success": True, "data": report}
+
+
+@router.get(
+    "/book-of-business/pdf",
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def get_rewrite_book_of_business_pdf(
+    query: Annotated[RewriteBookOfBusinessPdfQuerySchema, Query()],
+    user: models.User = Depends(get_current_user),
+    _session: Session = Depends(get_db),
+) -> Response:
+    from app.services.policy.book_of_business_report import (
+        build_book_of_business_report_data,
+        render_book_of_business_pdf,
+    )
+
+    report_data = build_book_of_business_report_data(
+        user.id,
+        active_only=query.active_only,
+        segment=query.segment,
+    )
+    pdf_stream, filename = render_book_of_business_pdf(report_data)
+    return Response(
+        content=pdf_stream.getvalue(),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        },
+    )
 
 
 @router.patch(

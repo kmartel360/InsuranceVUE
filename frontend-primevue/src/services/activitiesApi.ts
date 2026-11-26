@@ -1,23 +1,17 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
+
+type ApiSchemas = components["schemas"];
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-export type ActivityType =
-  | "manual"
-  | "follow_up"
-  | "call"
-  | "meeting"
-  | "note"
-  | "email_sent"
-  | "policy_change"
-  | "policy_renewal"
-  | "policy_cancellation"
-  | "document_generated"
-  | "document_uploaded"
-  | "certificate_issued";
-
-export type ActivityStatus = "open" | "closed";
-export type ActivityPriority = "low" | "medium" | "high" | "urgent";
+export type ActivityType = ApiSchemas["ActivityResponse"]["activity_type"];
+export type ActivityStatus = ApiSchemas["ActivityResponse"]["status"];
+export type ActivityPriority = ApiSchemas["ActivityResponse"]["priority"];
+export type ActivityResponse = ApiSchemas["ActivityResponse"];
+export type ActivityStatistics = ApiSchemas["ActivityStatisticsResponse"];
+export type ActivityBulkCloseResult = ApiSchemas["ActivityBulkCloseResponse"];
+export type ActivityBulkOpenResult = ApiSchemas["ActivityBulkOpenResponse"];
 
 export interface ClientActivity {
   id: number;
@@ -33,12 +27,16 @@ export interface ClientActivity {
   related_policy_id?: number | null;
   related_policy_number?: string | null;
   related_document_id?: number | null;
+  related_document_name?: string | null;
   related_document_category?: string | null;
   source: "manual" | "system";
   metadata?: Record<string, unknown>;
   notes?: string | null;
   created_at: string;
   created_by?: string | null;
+  created_by_username?: string | null;
+  closed_by_username?: string | null;
+  closed_at?: string | null;
   updated_at?: string | null;
 }
 
@@ -48,6 +46,7 @@ export interface ActivitiesPage {
   page: number;
   per_page: number;
   pages: number;
+  pagination?: ApiSchemas["ActivityPaginationMeta"];
 }
 
 export interface ActivityListParams {

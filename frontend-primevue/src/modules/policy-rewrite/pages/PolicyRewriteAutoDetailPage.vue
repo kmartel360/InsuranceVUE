@@ -31,6 +31,7 @@ import RewritePolicyInformationSnapshot from "../components/RewritePolicyInforma
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
 import RewritePolicyServicing from "../components/RewritePolicyServicing.vue";
+import RewritePolicyRenewButton from "../components/RewritePolicyRenewButton.vue";
 import type { RewriteDocumentContext } from "../services/documentGeneration";
 import { historyAmount, historyEffectiveDate } from "../services/transactionHistory";
 import {
@@ -65,6 +66,9 @@ const withdrawing = ref(false);
 const draftError = ref("");
 const draftConflict = ref(false);
 const drafts = computed(() => historyChanges.value.filter((row) => row.status === "draft"));
+const isCancelled = computed(() =>
+  Boolean(lifecycleHistory.value?.cancellations.some((row) => !row.restored_at)),
+);
 const selectedId = ref<number | null>(null);
 const loading = ref(true);
 const error = ref("");
@@ -396,6 +400,13 @@ onActivated(() => {
               query: { action: 'new' },
             })
           "
+        />
+        <RewritePolicyRenewButton
+          v-if="detail.status === 'issued'"
+          :customer-code="customerCode"
+          :quote-id="detail.quote_id"
+          :cancelled="isCancelled"
+          @saved="load"
         />
         <Button
           v-if="detail.status === 'issued' && snapshot"

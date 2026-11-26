@@ -18,6 +18,7 @@ import { useTabStore } from "@/stores/tabs";
 import { useAuthStore } from "@/stores/auth";
 import { formatCurrency, formatDate } from "@/utils/formatters";
 import { rewritePolicyRoute } from "../services/navigation";
+import { canRenewPolicy } from "../services/renewalEligibility";
 import {
   transactionLabels,
   buildTransactionRows,
@@ -166,11 +167,7 @@ function canPolicyChange(policy: PolicyRewriteLineQuote): boolean {
 }
 
 function canRenew(policy: PolicyRewriteLineQuote): boolean {
-  return (
-    policy.recorded_status !== "cancelled" &&
-    !props.policies.some((p) => p.renewal_of_id === policy.id) &&
-    policy.coverage_type !== "home"
-  );
+  return canRenewPolicy(policy, { policies: props.policies });
 }
 
 function isRenewalDue(policy: PolicyRewriteLineQuote): boolean {

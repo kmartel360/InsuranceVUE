@@ -8,9 +8,9 @@ register_error_handlers(api_bp)
 
 # Import all API modules to register routes
 # Note: user, user_management, users_extended, insurance_company, line_of_business,
-# short_rate, and system_settings are now served natively by FastAPI
-# (app/routers/iam.py, app/routers/catalog.py, app/routers/system_settings.py)
-from . import account, policy, policy_rewrite, policy_event, additional_interests, budget, debt, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document, activities, prospects, search
+# short_rate, system_settings, search, additional_interests, referral, and activities
+# are now served natively by FastAPI (app/routers/*)
+from . import account, policy, policy_rewrite, policy_event, budget, debt, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document, prospects
 from . import test_account_reset
 from .policy_rewrite_changes import bp as policy_rewrite_changes_bp
 api_bp.register_blueprint(policy_rewrite_changes_bp)
@@ -77,9 +77,7 @@ api_bp.register_blueprint(social_content_bp)
 from .renewals import renewals_bp
 api_bp.register_blueprint(renewals_bp)
 
-# Referral tracking
-from .referral import referral_bp
-api_bp.register_blueprint(referral_bp)
+# Referral tracking is now served natively by FastAPI (app/routers/crm.py)
 
 # Email templates
 from .email_template import bp as email_template_bp

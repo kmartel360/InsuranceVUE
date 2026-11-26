@@ -1,3 +1,4 @@
+"""DEPRECATED(modernization): Replaced by ``app/routers/crm.py`` (FastAPI) and ``app/services/crm/additional_interest_service.py``."""
 from flask import jsonify, request
 import logging
 logger = logging.getLogger(__name__)

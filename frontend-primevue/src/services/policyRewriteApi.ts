@@ -1952,6 +1952,21 @@ export const policyRewriteApi = {
     );
     return response.data.data;
   },
+  async listRenewals<TContract = RewriteAutoContract | Record<string, unknown>>(
+    customerCode: string,
+    quoteId: number,
+  ): Promise<{
+    version: number;
+    renewals: Array<PolicyRewriteQuote<TContract> & { source_stale?: boolean }>;
+  }> {
+    const response = await api.get<
+      ApiEnvelope<{
+        version: number;
+        renewals: Array<PolicyRewriteQuote<TContract> & { source_stale?: boolean }>;
+      }>
+    >(`/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/renewals`);
+    return response.data.data;
+  },
   async renewalOptions(
     customerCode: string,
     quoteId: number,

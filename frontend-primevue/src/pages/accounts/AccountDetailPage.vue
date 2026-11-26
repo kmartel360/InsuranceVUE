@@ -23,54 +23,7 @@
       </template>
 
       <div v-if="client" class="space-y-5">
-        <!-- A/B Layout Switcher Bar -->
-        <div
-          class="flex flex-wrap items-center justify-end gap-2"
-          data-testid="account-detail-layout-switcher"
-        >
-          <span class="text-xs font-medium text-surface-500">Layout:</span>
-          <div
-            class="inline-flex items-center rounded-lg border border-surface-200 bg-surface-50 p-0.5 text-xs"
-            role="group"
-            aria-label="Account detail layout"
-          >
-            <button
-              type="button"
-              class="rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
-              :class="
-                !isNewLayout
-                  ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
-                  : 'bg-transparent text-surface-500 hover:text-surface-900'
-              "
-              :aria-pressed="!isNewLayout"
-              @click="setLayoutMode('classic')"
-            >
-              Classic
-            </button>
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
-              :class="
-                isNewLayout
-                  ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
-                  : 'bg-transparent text-surface-500 hover:text-surface-900'
-              "
-              :aria-pressed="isNewLayout"
-              @click="setLayoutMode('new')"
-            >
-              New
-              <span
-                class="rounded bg-amber-100 px-1 py-0.2 text-[10px] font-semibold uppercase tracking-wide text-amber-800"
-              >
-                Beta
-              </span>
-            </button>
-          </div>
-        </div>
-
-        <!-- NEW REDESIGNED VIEW (A/B Variant B) -->
         <AccountDetailRedesigned
-          v-if="isNewLayout"
           ref="redesignedRef"
           :client="client"
           :customer-code="customerCode"
@@ -98,217 +51,6 @@
           @document-send-email="onDocumentSendEmail"
           @client-changed="refreshClientAndMembers"
         />
-
-        <!-- DEPRECATED(modernization): Classic Account Detail layout — kept behind A/B
-             switcher during New (Beta) soak; remove this template block, Classic actionItems,
-             ClientMembersCard.vue, and RewriteAccountPolicies.vue once Beta is promoted. -->
-        <template v-else>
-        <!-- Page header — name + inline identity + actions in one block -->
-        <div class="flex items-start gap-3">
-          <Button
-            icon="pi pi-arrow-left"
-            text
-            rounded
-            severity="secondary"
-            class="h-9 w-9 shrink-0 mt-0.5"
-            aria-label="Back"
-            @click="router.back()"
-          />
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-              <div class="min-w-0">
-                <h2 class="text-2xl font-bold leading-tight text-balance text-surface-900 m-0">
-                  {{ client.name }}
-                </h2>
-                <!-- Inline identity chips -->
-                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
-                  <!-- Active / Inactive -->
-                  <span class="inline-flex items-center gap-1.5">
-                    <span
-                      class="h-2 w-2 rounded-full shrink-0"
-                      :class="client.active ? 'bg-emerald-500' : 'bg-red-400'"
-                    />
-                    <span
-                      class="text-xs font-semibold"
-                      :class="client.active ? 'text-emerald-700' : 'text-red-600'"
-                      >{{ client.active ? "Active" : "Inactive" }}</span
-                    >
-                  </span>
-                  <span class="text-surface-300 select-none">·</span>
-                  <!-- Type -->
-                  <span class="text-xs font-medium text-surface-500">
-                    {{ client.customer_type === "commercial" ? "Commercial" : "Personal" }}
-                  </span>
-                  <template v-if="client.is_prospect">
-                    <span class="text-surface-300 select-none">·</span>
-                    <Tag value="Prospect" severity="warn" class="!text-[10px] !py-0.5" />
-                  </template>
-                  <span class="text-surface-300 select-none">·</span>
-                  <!-- Customer code -->
-                  <button
-                    class="text-xs font-mono text-surface-400 hover:text-surface-600 transition-colors cursor-pointer border-none bg-transparent p-0"
-                    v-tooltip.top="'Change customer code'"
-                    @click="showChangeCodeDialog = true"
-                  >
-                    {{ client.customer_code }}
-                  </button>
-                </div>
-              </div>
-              <!-- Actions -->
-              <div class="shrink-0">
-                <Button
-                  label="Actions"
-                  icon="pi pi-chevron-down"
-                  icon-pos="right"
-                  severity="secondary"
-                  outlined
-                  class="h-9"
-                  @click="actionsMenu.toggle($event)"
-                />
-                <Menu ref="actionsMenu" :model="actionItems" popup />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <Message v-if="supportingDataWarning" severity="warn" :closable="false">
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <span class="text-sm leading-6 text-surface-700">{{ supportingDataWarning }}</span>
-            <Button
-              label="Retry supporting data"
-              severity="secondary"
-              outlined
-              class="h-11 w-full sm:w-auto"
-              @click="loadSupportingData"
-            />
-          </div>
-        </Message>
-
-        <!-- Info grid -->
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <!-- Members / Contacts card -->
-          <Card class="detail-card order-2 lg:order-1 lg:col-span-2">
-            <template #content>
-              <ClientMembersCard
-                ref="membersCardRef"
-                :key="customerCode"
-                :customer-code="customerCode"
-                :customer-type="client.customer_type"
-                @add-member="openAddMember"
-                @edit-member="openEditMember"
-                @edit-link="openLinkEdit"
-                @client-changed="load"
-              />
-            </template>
-          </Card>
-
-          <!-- Address + meta sidebar -->
-          <div class="order-1 space-y-4 lg:order-2">
-            <Card class="detail-card">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                  >Address</span
-                >
-              </template>
-              <template #content>
-                <div class="space-y-3">
-                  <InfoField label="Street" :value="addressStreet" />
-                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <InfoField label="City" :value="clientAddress?.city ?? client.city" />
-                    <InfoField
-                      label="Province"
-                      :value="clientAddress?.province ?? client.province"
-                    />
-                  </div>
-                  <InfoField
-                    label="Postal Code"
-                    :value="clientAddress?.postal_code ?? client.postal_code"
-                  />
-                </div>
-              </template>
-            </Card>
-
-            <Card v-if="clientNotes" class="detail-card">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                  >Notes</span
-                >
-              </template>
-              <template #content>
-                <p
-                  class="max-w-[68ch] text-sm leading-6 text-pretty text-surface-700 m-0 whitespace-pre-wrap"
-                >
-                  {{ clientNotes }}
-                </p>
-              </template>
-            </Card>
-          </div>
-        </div>
-
-        <!-- Tabbed content -->
-        <Card class="detail-card">
-          <template #content>
-            <Tabs v-model:value="activeTab" class="client-detail-tabs">
-              <TabList class="client-detail-tablist">
-                <Tab value="policies">
-                  <i class="pi pi-file-edit mr-1.5" />Policies
-                  <span
-                    class="ml-1.5 rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-500"
-                    >{{ issuedRewritePolicies.length }}</span
-                  >
-                </Tab>
-                <Tab value="quotes">
-                  <i class="pi pi-clock mr-1.5" />Quotes
-                  <span
-                    v-if="unissuedRewriteQuotes.length"
-                    class="ml-1.5 rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-500"
-                    >{{ unissuedRewriteQuotes.length }}</span
-                  >
-                </Tab>
-                <Tab value="activities"><i class="pi pi-list-check mr-1.5" />Activities</Tab>
-                <Tab value="documents"><i class="pi pi-folder mr-1.5" />Documents</Tab>
-              </TabList>
-
-              <TabPanels>
-                <TabPanel value="policies">
-                  <RewriteAccountPolicies
-                    :policies="issuedRewritePolicies"
-                    :customer-code="customerCode"
-                    :loading="rewriteLoading"
-                    :error="rewriteLoadError"
-                    @reload="load"
-                  />
-                </TabPanel>
-                <TabPanel value="quotes">
-                  <ClientQuotesTab
-                    :customer-code="customerCode"
-                    :client="client"
-                    :rewrite-quotes="unissuedRewriteQuotes"
-                    :rewrite-loading="rewriteLoading"
-                    :rewrite-load-error="rewriteLoadError"
-                    @reload="onQuotesReload"
-                  />
-                </TabPanel>
-                <TabPanel value="activities">
-                  <ClientActivitiesTab
-                    :key="customerCode"
-                    :customer-code="customerCode"
-                    :client-name="client.name"
-                  />
-                </TabPanel>
-                <TabPanel value="documents">
-                  <ClientDocumentsTab
-                    ref="documentsTabRef"
-                    :key="customerCode"
-                    :customer-code="customerCode"
-                    @send-email="onDocumentSendEmail"
-                  />
-                </TabPanel>
-              </TabPanels>
-            </Tabs>
-          </template>
-        </Card>
-        </template>
 
         <ClientEditDrawer
           v-model="showClientDrawer"
@@ -475,8 +217,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onActivated, watch, defineComponent, h } from "vue";
-import { type PropType } from "vue";
+import { ref, computed, onMounted, onActivated, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import PageLoadState from "@/components/ui/PageLoadState.vue";
@@ -494,15 +235,9 @@ import MemberEditDrawer from "@/components/accounts/MemberEditDrawer.vue";
 import MemberLinkEditDialog from "@/components/accounts/MemberLinkEditDialog.vue";
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import SendEmailDialog from "@/components/client/SendEmailDialog.vue";
-import ClientMembersCard from "@/components/accounts/ClientMembersCard.vue";
 import AccountDetailRedesigned from "@/components/accounts/AccountDetailRedesigned.vue";
-import { useAccountDetailLayout } from "@/composables/useAccountDetailLayout";
 import ShortRateCalculatorDialog from "@/components/insurance/ShortRateCalculatorDialog.vue";
-import ClientQuotesTab from "@/components/accounts/ClientQuotesTab.vue";
-import RewriteAccountPolicies from "@/modules/policy-rewrite/components/RewriteAccountPolicies.vue";
 import { policyRewriteApi, type PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
-import ClientActivitiesTab from "@/components/accounts/ClientActivitiesTab.vue";
-import ClientDocumentsTab from "@/components/accounts/ClientDocumentsTab.vue";
 import MergeClientDialog from "@/components/accounts/MergeClientDialog.vue";
 import TestAccountResetDialog from "@/components/accounts/TestAccountResetDialog.vue";
 import {
@@ -510,47 +245,9 @@ import {
   type TestAccountResetState,
 } from "@/services/testAccountResetApi";
 import { useTabStore } from "@/stores/tabs";
-import Tabs from "primevue/tabs";
-import TabList from "primevue/tablist";
-import Tab from "primevue/tab";
-import TabPanels from "primevue/tabpanels";
-import TabPanel from "primevue/tabpanel";
 import { saveRecentClient, removeRecentClient } from "@/utils/recentClients";
 import { usePageTab } from "@/composables/usePageTab";
 import { useAuthStore } from "@/stores/auth";
-
-// Internal labelled field component
-const InfoField = defineComponent({
-  props: {
-    label: { type: String, required: true },
-    value: { type: String as PropType<string | null | undefined>, default: null },
-    mono: { type: Boolean, default: false },
-  },
-  setup(props) {
-    return () =>
-      h("div", [
-        h(
-          "p",
-          { class: "text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0" },
-          props.label,
-        ),
-        h(
-          "p",
-          {
-            class: [
-              "mt-1 text-sm leading-6 m-0",
-              props.value
-                ? props.mono
-                  ? "font-semibold tabular-nums text-surface-900"
-                  : "text-surface-700"
-                : "text-surface-300",
-            ],
-          },
-          props.value ?? "—",
-        ),
-      ]);
-  },
-});
 
 // Page state
 const route = useRoute();
@@ -558,7 +255,6 @@ const router = useRouter();
 const toast = useToast();
 const authStore = useAuthStore();
 const { setTabTitle } = usePageTab();
-const { isNewLayout, setLayoutMode } = useAccountDetailLayout();
 
 const client = ref<Client | null>(null);
 const loading = ref(false);
@@ -595,16 +291,11 @@ const customerCode = ref(route.params["id"] as string);
 const dialogWidth = "min(420px, calc(100vw - 2rem))";
 
 // Template refs
-const actionsMenu = ref();
-const membersCardRef = ref<InstanceType<typeof ClientMembersCard>>();
-const documentsTabRef = ref<InstanceType<typeof ClientDocumentsTab>>();
 const redesignedRef = ref<InstanceType<typeof AccountDetailRedesigned>>();
 
-// Derived from members card (classic) or members rail (new)
-const accountMembers = computed<AccountMember[]>(() =>
-  isNewLayout.value
-    ? (redesignedRef.value?.accountMembers ?? [])
-    : (membersCardRef.value?.accountMembers ?? []),
+// Derived from members rail
+const accountMembers = computed<AccountMember[]>(
+  () => redesignedRef.value?.accountMembers ?? [],
 );
 const entityMember = computed(
   () => accountMembers.value.find((m) => m.member_type === "entity") ?? null,
@@ -682,110 +373,7 @@ const supportingDataWarning = computed(() => {
   return relationshipTypesError.value;
 });
 
-// Actions menu (Classic)
-const actionItems = computed(() => {
-  const documentItems = [
-    {
-      label: "Generate Document",
-      icon: "pi pi-file-export",
-      command: () => {
-        activeTab.value = "documents";
-        if (isNewLayout.value) redesignedRef.value?.openGenerateDocument();
-        else documentsTabRef.value?.openGenerate();
-      },
-    },
-    {
-      label: "Upload Document",
-      icon: "pi pi-upload",
-      command: () => {
-        activeTab.value = "documents";
-        if (isNewLayout.value) redesignedRef.value?.openUploadDocument();
-        else documentsTabRef.value?.openUpload();
-      },
-    },
-  ];
-
-  return [
-    {
-      label: "Client",
-      items: [
-        {
-          label: "Edit Account",
-          icon: "pi pi-pencil",
-          command: () => {
-            showClientDrawer.value = true;
-          },
-        },
-        {
-          label: client.value?.is_prospect ? "Convert to Client" : "Mark as Prospect",
-          icon: client.value?.is_prospect ? "pi pi-arrow-right-arrow-left" : "pi pi-user-plus",
-          command: () => toggleProspectStatus(),
-        },
-        { label: "Send Email", icon: "pi pi-envelope", command: () => sendEmail() },
-      ],
-    },
-    {
-      label: "Policies",
-      items: [
-        {
-          label: "New Policy",
-          icon: "pi pi-file-plus",
-          command: () => {
-            activeTab.value = "quotes";
-          },
-        },
-        {
-          label: "Calculate Short Rate",
-          icon: "pi pi-calculator",
-          command: () => {
-            showShortRateCalculator.value = true;
-          },
-        },
-      ],
-    },
-    {
-      label: "Documents",
-      items: documentItems,
-    },
-    { separator: true },
-    {
-      label: "Advanced",
-      items: [
-        {
-          label: "Change Customer Code",
-          icon: "pi pi-hashtag",
-          command: () => openChangeCodeDialog(),
-        },
-        {
-          label: "Merge Client",
-          icon: "pi pi-sitemap",
-          command: () => {
-            showMergeDialog.value = true;
-          },
-        },
-        {
-          label: client.value?.active ? "Deactivate Client" : "Activate Client",
-          icon: client.value?.active ? "pi pi-user-minus" : "pi pi-user-plus",
-          command: () =>
-            client.value?.active ? (showDeactivateDialog.value = true) : toggleClientActive(),
-        },
-        ...(isAdmin.value
-          ? [
-              {
-                label: "Reset test account",
-                icon: "pi pi-trash",
-                command: () => {
-                  showTestResetDialog.value = true;
-                },
-              },
-            ]
-          : []),
-      ],
-    },
-  ];
-});
-
-// Focused overflow menu for New (Beta) layout — gated by IAM permissions
+// Focused overflow menu — gated by IAM permissions
 const overflowActionItems = computed(() => {
   const toolItems = [
     {
@@ -909,10 +497,7 @@ async function onTestAccountReset(result: TestAccountResetResult) {
 }
 
 async function refreshClientAndMembers() {
-  await Promise.all([
-    load(),
-    isNewLayout.value ? redesignedRef.value?.loadMembers?.() : membersCardRef.value?.loadMembers?.(),
-  ]);
+  await Promise.all([load(), redesignedRef.value?.loadMembers?.()]);
 }
 
 function openAddMember() {
@@ -1218,28 +803,3 @@ watch(
   },
 );
 </script>
-
-<style scoped>
-.detail-card :deep(.p-card) {
-  border: 1px solid var(--p-surface-200);
-  box-shadow: none;
-}
-
-.client-detail-tabs :deep(.p-tablist-content) {
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.client-detail-tabs :deep(.p-tablist-content::-webkit-scrollbar) {
-  display: none;
-}
-
-.client-detail-tabs :deep(.p-tablist-tab-list) {
-  min-width: max-content;
-}
-
-.client-detail-tabs :deep(.p-tab) {
-  min-height: 2.75rem;
-  white-space: nowrap;
-}
-</style>
