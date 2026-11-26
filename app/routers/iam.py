@@ -12,12 +12,14 @@ from __future__ import annotations
 
 from typing import Any
 
+import jwt
 import sqlalchemy as sa
-from fastapi import Depends, HTTPException, Query, status
+from fastapi import Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 import models
+from app.config import get_config
 from app.fastapi_deps import get_current_user, get_db, require_admin
 from app.routers.base import create_router
 from app.schemas.auth import MessageResponse
@@ -63,6 +65,7 @@ from app.services.auth.iam_service import (
     list_roles,
     list_user_sessions,
     list_users,
+    revoke_single_user_session,
     revoke_user_sessions,
     serialize_iam_user,
     update_branch_access,
@@ -142,6 +145,37 @@ def update_me(
         return _handle_iam_error(exc)
 
 
+def _extract_refresh_jti(request: Request) -> str | None:
+    """Resolve the current session's refresh-token JTI from access_token ``sid`` or refresh cookie."""
+    secret = str(get_config("SECRET_KEY", "change-me") or "change-me")
+
+    access_token = request.cookies.get("access_token", "")
+    if not access_token:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            access_token = auth_header.split(" ", 1)[1]
+    if access_token:
+        try:
+            payload = jwt.decode(access_token, secret, algorithms=["HS256"])
+            sid = payload.get("sid")
+            if sid:
+                return str(sid)
+        except jwt.InvalidTokenError:
+            pass
+
+    raw_refresh = request.cookies.get("refresh_token", "")
+    if not raw_refresh:
+        return None
+    try:
+        payload = jwt.decode(raw_refresh, secret, algorithms=["HS256"])
+    except jwt.InvalidTokenError:
+        return None
+    if payload.get("type") != "refresh":
+        return None
+    jti = payload.get("jti")
+    return str(jti) if jti else None
+
+
 @router.post(
     "/users/me/change-password",
     response_model=MessageResponse,
@@ -149,19 +183,73 @@ def update_me(
 )
 def change_my_password(
     payload: ChangeSelfPasswordRequest,
+    request: Request,
     current_user: models.User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> Any:
     try:
-        change_self_password(
+        revoked = change_self_password(
             session,
             current_user,
             current_password=payload.current_password,
             new_password=payload.new_password,
+            keep_refresh_jti=_extract_refresh_jti(request),
         )
     except IamError as exc:
         return _handle_iam_error(exc)
-    return {"message": "Password changed successfully"}
+    suffix = f" Signed out {revoked} other session(s)." if revoked else ""
+    return {"message": f"Password changed successfully.{suffix}"}
+
+
+@router.get("/users/me/sessions", response_model=UserSessionsEnvelope)
+def list_my_sessions(
+    request: Request,
+    current_user: models.User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> Any:
+    sessions = list_user_sessions(
+        session,
+        current_user.id,
+        current_refresh_jti=_extract_refresh_jti(request),
+    )
+    return {"user_id": current_user.id, "data": sessions}
+
+
+@router.post("/users/me/sessions/revoke-others", response_model=RevokeSessionsResponse)
+def revoke_my_other_sessions(
+    request: Request,
+    current_user: models.User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> Any:
+    revoked = revoke_user_sessions(
+        session,
+        current_user.id,
+        actor=current_user,
+        exclude_jti=_extract_refresh_jti(request),
+    )
+    return {
+        "success": True,
+        "user_id": current_user.id,
+        "revoked_count": revoked,
+        "message": (
+            f"Signed out {revoked} other active session(s)."
+            if revoked
+            else "No other active sessions to sign out."
+        ),
+    }
+
+
+@router.delete("/users/me/sessions/{session_id}", response_model=MessageResponse)
+def revoke_my_single_session(
+    session_id: int,
+    current_user: models.User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> Any:
+    try:
+        revoke_single_user_session(session, current_user.id, session_id, actor=current_user)
+    except IamError as exc:
+        return _handle_iam_error(exc)
+    return {"message": "Session revoked."}
 
 
 # ===========================================================================

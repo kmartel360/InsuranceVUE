@@ -15,6 +15,18 @@
             "title": "Active",
             "type": "boolean"
           },
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
           "branch_id": {
             "anyOf": [
               {
@@ -37,6 +49,18 @@
             ],
             "title": "Brokerage Id"
           },
+          "business_name": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Name"
+          },
           "can_manage_branches": {
             "default": false,
             "title": "Can Manage Branches",
@@ -47,10 +71,34 @@
             "title": "Can View All Clients",
             "type": "boolean"
           },
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
           "confirmed": {
             "default": true,
             "title": "Confirmed",
             "type": "boolean"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
           },
           "department": {
             "anyOf": [
@@ -183,11 +231,86 @@
             ],
             "title": "Middle Name"
           },
+          "mobile_phone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mobile Phone"
+          },
+          "office_phone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Office Phone"
+          },
           "password": {
             "maxLength": 256,
             "minLength": 12,
             "title": "Password",
             "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "primary_phone_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "office",
+                  "mobile"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Phone Type"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
           },
           "role_ids": {
             "items": {
@@ -275,6 +398,18 @@
             ],
             "title": "Active"
           },
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
           "base_salary": {
             "anyOf": [
               {
@@ -311,6 +446,18 @@
             ],
             "title": "Brokerage Id"
           },
+          "business_name": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Name"
+          },
           "can_manage_branches": {
             "anyOf": [
               {
@@ -332,6 +479,30 @@
               }
             ],
             "title": "Can View All Clients"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
           },
           "default_commission_structure_id": {
             "anyOf": [
@@ -487,6 +658,18 @@
             ],
             "title": "Middle Name"
           },
+          "mobile_phone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mobile Phone"
+          },
           "monthly_target_policies": {
             "anyOf": [
               {
@@ -511,6 +694,69 @@
               }
             ],
             "title": "Monthly Target Revenue"
+          },
+          "office_phone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Office Phone"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "primary_phone_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "office",
+                  "mobile"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Phone Type"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
           },
           "reports_to_user_id": {
             "anyOf": [
@@ -846,6 +1092,24 @@
           "message"
         ],
         "title": "BranchAccessUpdateResponse",
+        "type": "object"
+      },
+      "BranchRefResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "BranchRefResponse",
         "type": "object"
       },
       "ChangeSelfPasswordRequest": {
@@ -1459,6 +1723,13 @@
             "title": "Accessible Branch Ids",
             "type": "array"
           },
+          "accessible_branches": {
+            "items": {
+              "$ref": "#/components/schemas/BranchRefResponse"
+            },
+            "title": "Accessible Branches",
+            "type": "array"
+          },
           "active": {
             "title": "Active",
             "type": "boolean"
@@ -1490,6 +1761,17 @@
             ],
             "title": "Branch Id"
           },
+          "branch_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Name"
+          },
           "brokerage_id": {
             "anyOf": [
               {
@@ -1500,6 +1782,17 @@
               }
             ],
             "title": "Brokerage Id"
+          },
+          "brokerage_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brokerage Name"
           },
           "can_manage_branches": {
             "default": false,
@@ -2720,6 +3013,17 @@
             ],
             "title": "First Name"
           },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
           "has_spouse": {
             "default": false,
             "title": "Has Spouse",
@@ -2751,6 +3055,17 @@
             ],
             "title": "Middle Name"
           },
+          "mobile_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mobile Phone"
+          },
           "num_dependent_children": {
             "anyOf": [
               {
@@ -2761,6 +3076,17 @@
               }
             ],
             "title": "Num Dependent Children"
+          },
+          "office_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Office Phone"
           },
           "phone": {
             "anyOf": [
@@ -2783,6 +3109,21 @@
               }
             ],
             "title": "Postal Code"
+          },
+          "primary_phone_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "office",
+                  "mobile"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Phone Type"
           },
           "province": {
             "anyOf": [
@@ -3482,6 +3823,13 @@
       },
       "RewriteEarningsResponse": {
         "properties": {
+          "available_fiscal_years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Available Fiscal Years",
+            "type": "array"
+          },
           "by_company": {
             "items": {
               "$ref": "#/components/schemas/RewriteEarningsBreakdown"
@@ -4489,163 +4837,10 @@
         "type": "object"
       },
       "UpdateSelfProfileRequest": {
-        "description": "Self-service profile fields only \u2014 never accepts privilege or status fields.",
+        "additionalProperties": false,
+        "description": "Self-service profile updates are restricted strictly to broker phone numbers.\n\nIdentity (email, username, legal name), address, organization, licensing, and\naccess controls are strictly administrator-managed and rejected if submitted here.",
         "properties": {
-          "address": {
-            "anyOf": [
-              {
-                "maxLength": 255,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Address"
-          },
-          "business_name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Business Name"
-          },
-          "city": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "City"
-          },
-          "country": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Country"
-          },
-          "email": {
-            "anyOf": [
-              {
-                "maxLength": 255,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
-          },
-          "first_name": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "First Name"
-          },
-          "has_spouse": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Has Spouse"
-          },
-          "last_name": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Name"
-          },
-          "middle_name": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Middle Name"
-          },
-          "num_dependent_children": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Num Dependent Children"
-          },
-          "phone": {
-            "anyOf": [
-              {
-                "maxLength": 50,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Phone"
-          },
-          "postal_code": {
-            "anyOf": [
-              {
-                "maxLength": 20,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Postal Code"
-          },
-          "province": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Province"
-          },
-          "timezone": {
+          "mobile_phone": {
             "anyOf": [
               {
                 "maxLength": 64,
@@ -4655,19 +4850,34 @@
                 "type": "null"
               }
             ],
-            "title": "Timezone"
+            "title": "Mobile Phone"
           },
-          "username": {
+          "office_phone": {
             "anyOf": [
               {
-                "maxLength": 255,
+                "maxLength": 64,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Username"
+            "title": "Office Phone"
+          },
+          "primary_phone_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "office",
+                  "mobile"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Phone Type"
           }
         },
         "title": "UpdateSelfProfileRequest",
@@ -4983,6 +5193,11 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "is_current": {
+            "default": false,
+            "title": "Is Current",
+            "type": "boolean"
           },
           "issued_at": {
             "anyOf": [
@@ -7607,6 +7822,90 @@
           }
         },
         "summary": "Change My Password",
+        "tags": [
+          "IAM & Users"
+        ]
+      }
+    },
+    "/api/users/me/sessions": {
+      "get": {
+        "operationId": "list_my_sessions_api_users_me_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSessionsEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List My Sessions",
+        "tags": [
+          "IAM & Users"
+        ]
+      }
+    },
+    "/api/users/me/sessions/revoke-others": {
+      "post": {
+        "operationId": "revoke_my_other_sessions_api_users_me_sessions_revoke_others_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeSessionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Revoke My Other Sessions",
+        "tags": [
+          "IAM & Users"
+        ]
+      }
+    },
+    "/api/users/me/sessions/{session_id}": {
+      "delete": {
+        "operationId": "revoke_my_single_session_api_users_me_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke My Single Session",
         "tags": [
           "IAM & Users"
         ]

@@ -13,10 +13,14 @@ export type UserSession = components["schemas"]["UserSessionResponse"];
 export type UsersListResponse = components["schemas"]["UsersListResponse"];
 export type AdminCreateUserPayload = components["schemas"]["AdminCreateUserRequest"];
 export type AdminUpdateUserPayload = components["schemas"]["AdminUpdateUserRequest"];
+export type UpdateSelfProfilePayload = components["schemas"]["UpdateSelfProfileRequest"];
+export type ChangeSelfPasswordPayload = components["schemas"]["ChangeSelfPasswordRequest"];
 export type UpdateBranchAccessPayload = components["schemas"]["UpdateBranchAccessRequest"];
 export type CreateRolePayload = components["schemas"]["CreateRoleRequest"];
 export type UpdateRolePayload = components["schemas"]["UpdateRoleRequest"];
 export type AuthProviderInfo = components["schemas"]["AuthProviderInfo"];
+export type PersonalInfo = components["schemas"]["PersonalInfoResponse"];
+export type BranchRef = components["schemas"]["BranchRefResponse"];
 
 export interface IamUsersFilterParams {
   page?: number;
@@ -36,6 +40,47 @@ export interface IamAuditLogsParams {
 }
 
 const iamApi = {
+  async getMe(): Promise<IamUser> {
+    const { data } = await api.get<IamUser>("/users/me");
+    return data;
+  },
+
+  async updateMe(payload: UpdateSelfProfilePayload): Promise<IamUser> {
+    const { data } = await api.put<IamUser>("/users/me", payload);
+    return data;
+  },
+
+  async changeMyPassword(
+    payload: ChangeSelfPasswordPayload,
+  ): Promise<components["schemas"]["MessageResponse"]> {
+    const { data } = await api.post<components["schemas"]["MessageResponse"]>(
+      "/users/me/change-password",
+      payload,
+    );
+    return data;
+  },
+
+  async getMySessions(): Promise<UserSession[]> {
+    const { data } = await api.get<components["schemas"]["UserSessionsEnvelope"]>(
+      "/users/me/sessions",
+    );
+    return data.data;
+  },
+
+  async revokeMyOtherSessions(): Promise<components["schemas"]["RevokeSessionsResponse"]> {
+    const { data } = await api.post<components["schemas"]["RevokeSessionsResponse"]>(
+      "/users/me/sessions/revoke-others",
+    );
+    return data;
+  },
+
+  async revokeMySession(sessionId: number): Promise<components["schemas"]["MessageResponse"]> {
+    const { data } = await api.delete<components["schemas"]["MessageResponse"]>(
+      `/users/me/sessions/${sessionId}`,
+    );
+    return data;
+  },
+
   async getOverview(): Promise<IamOverview> {
     const { data } = await api.get<IamOverview>("/iam/overview");
     return data;

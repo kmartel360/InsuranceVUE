@@ -803,6 +803,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List My Sessions */
+        get: operations["list_my_sessions_api_users_me_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/me/sessions/revoke-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke My Other Sessions */
+        post: operations["revoke_my_other_sessions_api_users_me_sessions_revoke_others_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/me/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke My Single Session */
+        delete: operations["revoke_my_single_session_api_users_me_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/roles": {
         parameters: {
             query?: never;
@@ -938,10 +989,14 @@ export interface components {
              * @default true
              */
             active: boolean;
+            /** Address */
+            address?: string | null;
             /** Branch Id */
             branch_id?: number | null;
             /** Brokerage Id */
             brokerage_id?: number | null;
+            /** Business Name */
+            business_name?: string | null;
             /**
              * Can Manage Branches
              * @default false
@@ -952,11 +1007,15 @@ export interface components {
              * @default false
              */
             can_view_all_clients: boolean;
+            /** City */
+            city?: string | null;
             /**
              * Confirmed
              * @default true
              */
             confirmed: boolean;
+            /** Country */
+            country?: string | null;
             /** Department */
             department?: string | null;
             /** Email */
@@ -984,8 +1043,20 @@ export interface components {
             license_province?: string | null;
             /** Middle Name */
             middle_name?: string | null;
+            /** Mobile Phone */
+            mobile_phone?: string | null;
+            /** Office Phone */
+            office_phone?: string | null;
             /** Password */
             password: string;
+            /** Phone */
+            phone?: string | null;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Primary Phone Type */
+            primary_phone_type?: ("office" | "mobile") | null;
+            /** Province */
+            province?: string | null;
             /** Role Ids */
             role_ids?: number[];
             /** User Level */
@@ -1004,16 +1075,24 @@ export interface components {
             accessible_branch_ids?: number[] | null;
             /** Active */
             active?: boolean | null;
+            /** Address */
+            address?: string | null;
             /** Base Salary */
             base_salary?: number | string | null;
             /** Branch Id */
             branch_id?: number | null;
             /** Brokerage Id */
             brokerage_id?: number | null;
+            /** Business Name */
+            business_name?: string | null;
             /** Can Manage Branches */
             can_manage_branches?: boolean | null;
             /** Can View All Clients */
             can_view_all_clients?: boolean | null;
+            /** City */
+            city?: string | null;
+            /** Country */
+            country?: string | null;
             /** Default Commission Structure Id */
             default_commission_structure_id?: number | null;
             /** Department */
@@ -1040,10 +1119,22 @@ export interface components {
             license_province?: string | null;
             /** Middle Name */
             middle_name?: string | null;
+            /** Mobile Phone */
+            mobile_phone?: string | null;
             /** Monthly Target Policies */
             monthly_target_policies?: number | null;
             /** Monthly Target Revenue */
             monthly_target_revenue?: number | string | null;
+            /** Office Phone */
+            office_phone?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Primary Phone Type */
+            primary_phone_type?: ("office" | "mobile") | null;
+            /** Province */
+            province?: string | null;
             /** Reports To User Id */
             reports_to_user_id?: number | null;
             /** Role Ids */
@@ -1160,6 +1251,13 @@ export interface components {
             success: boolean;
             /** User Id */
             user_id: number;
+        };
+        /** BranchRefResponse */
+        BranchRefResponse: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
         };
         /** ChangeSelfPasswordRequest */
         ChangeSelfPasswordRequest: {
@@ -1375,6 +1473,8 @@ export interface components {
         IamUserResponse: {
             /** Accessible Branch Ids */
             accessible_branch_ids?: number[];
+            /** Accessible Branches */
+            accessible_branches?: components["schemas"]["BranchRefResponse"][];
             /** Active */
             active: boolean;
             /**
@@ -1386,8 +1486,12 @@ export interface components {
             base_salary?: number | null;
             /** Branch Id */
             branch_id?: number | null;
+            /** Branch Name */
+            branch_name?: string | null;
             /** Brokerage Id */
             brokerage_id?: number | null;
+            /** Brokerage Name */
+            brokerage_name?: string | null;
             /**
              * Can Manage Branches
              * @default false
@@ -1684,6 +1788,8 @@ export interface components {
             email?: string | null;
             /** First Name */
             first_name?: string | null;
+            /** Full Name */
+            full_name?: string | null;
             /**
              * Has Spouse
              * @default false
@@ -1695,12 +1801,18 @@ export interface components {
             last_name?: string | null;
             /** Middle Name */
             middle_name?: string | null;
+            /** Mobile Phone */
+            mobile_phone?: string | null;
             /** Num Dependent Children */
             num_dependent_children?: number | null;
+            /** Office Phone */
+            office_phone?: string | null;
             /** Phone */
             phone?: string | null;
             /** Postal Code */
             postal_code?: string | null;
+            /** Primary Phone Type */
+            primary_phone_type?: ("office" | "mobile") | null;
             /** Province */
             province?: string | null;
             /** Timezone */
@@ -1976,6 +2088,8 @@ export interface components {
         };
         /** RewriteEarningsResponse */
         RewriteEarningsResponse: {
+            /** Available Fiscal Years */
+            available_fiscal_years?: number[];
             /** By Company */
             by_company: components["schemas"]["RewriteEarningsBreakdown"][];
             /** By Line Of Business */
@@ -2289,39 +2403,18 @@ export interface components {
         };
         /**
          * UpdateSelfProfileRequest
-         * @description Self-service profile fields only — never accepts privilege or status fields.
+         * @description Self-service profile updates are restricted strictly to broker phone numbers.
+         *
+         *     Identity (email, username, legal name), address, organization, licensing, and
+         *     access controls are strictly administrator-managed and rejected if submitted here.
          */
         UpdateSelfProfileRequest: {
-            /** Address */
-            address?: string | null;
-            /** Business Name */
-            business_name?: string | null;
-            /** City */
-            city?: string | null;
-            /** Country */
-            country?: string | null;
-            /** Email */
-            email?: string | null;
-            /** First Name */
-            first_name?: string | null;
-            /** Has Spouse */
-            has_spouse?: boolean | null;
-            /** Last Name */
-            last_name?: string | null;
-            /** Middle Name */
-            middle_name?: string | null;
-            /** Num Dependent Children */
-            num_dependent_children?: number | null;
-            /** Phone */
-            phone?: string | null;
-            /** Postal Code */
-            postal_code?: string | null;
-            /** Province */
-            province?: string | null;
-            /** Timezone */
-            timezone?: string | null;
-            /** Username */
-            username?: string | null;
+            /** Mobile Phone */
+            mobile_phone?: string | null;
+            /** Office Phone */
+            office_phone?: string | null;
+            /** Primary Phone Type */
+            primary_phone_type?: ("office" | "mobile") | null;
         };
         /** UpdateUserOrganizationalRequest */
         UpdateUserOrganizationalRequest: {
@@ -2396,6 +2489,11 @@ export interface components {
             expires_at?: string | null;
             /** Id */
             id: number;
+            /**
+             * Is Current
+             * @default false
+             */
+            is_current: boolean;
             /** Issued At */
             issued_at?: string | null;
             /** Jti Prefix */
@@ -4213,6 +4311,77 @@ export interface operations {
                 "application/json": components["schemas"]["ChangeSelfPasswordRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_my_sessions_api_users_me_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSessionsEnvelope"];
+                };
+            };
+        };
+    };
+    revoke_my_other_sessions_api_users_me_sessions_revoke_others_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeSessionsResponse"];
+                };
+            };
+        };
+    };
+    revoke_my_single_session_api_users_me_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

@@ -291,8 +291,11 @@ def _handle_google_login(
             status_code=status.HTTP_302_FOUND,
         )
 
-    access_token = generate_access_token(user)
-    refresh_token = generate_refresh_token(session, user)
+    import uuid as _uuid
+
+    session_jti = str(_uuid.uuid4())
+    access_token = generate_access_token(user, session_jti=session_jti)
+    refresh_token = generate_refresh_token(session, user, jti=session_jti)
 
     resp = RedirectResponse(
         url=f"{frontend_base}/accounts?google_login=1",

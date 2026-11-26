@@ -103,6 +103,7 @@ class RewriteEarningsTransaction(LenientModel):
     policy_number: str | None
     client_customer_code: str
     client_name: str | None
+    client_sort_name: str | None = None
     company_name: str | None
     lob_name: str | None
     transaction_type: str

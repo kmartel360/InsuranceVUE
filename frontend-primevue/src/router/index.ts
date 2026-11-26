@@ -223,7 +223,7 @@ const router = createRouter({
           path: "account-settings",
           name: "account-settings",
           component: () => import("@/pages/account/AccountSettingsPage.vue"),
-          meta: { title: "Account Settings", icon: "pi-cog" },
+          meta: { title: "My Profile", icon: "pi-user" },
         },
         {
           path: "insurance-companies",
@@ -302,13 +302,13 @@ const router = createRouter({
           path: "admin/iam",
           name: "admin-iam",
           component: () => import("@/pages/admin/IamAccessPage.vue"),
-          meta: { title: "Access Control & IAM", requiresAdmin: true },
+          meta: { title: "Users & Access Control", requiresAdmin: true },
         },
         {
           path: "admin/users",
           name: "admin-users",
-          component: () => import("@/pages/admin/UserManagementPage.vue"),
-          meta: { title: "User Management", requiresAdmin: true },
+          redirect: "/admin/iam",
+          meta: { title: "Users & Access Control", requiresAdmin: true },
         },
         {
           path: "admin/users/new",

@@ -10,11 +10,12 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, field_validator, model_validator
 
 from app.schemas.auth import AuthProviderInfo
-from app.validation import LenientModel
+from app.validation import LenientModel, StrictModel
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 UserLevelLiteral = Literal["agent", "branch_manager", "regional_manager", "corporate"]
 AccessScopeLiteral = Literal["unrestricted", "brokerage", "branch", "none"]
+PrimaryPhoneTypeLiteral = Literal["office", "mobile"]
 
 
 def _validate_email_value(value: str) -> str:
@@ -59,6 +60,16 @@ class AdminCreateUserRequest(LenientModel):
     first_name: Annotated[str | None, Field(default=None, max_length=100)] = None
     middle_name: Annotated[str | None, Field(default=None, max_length=100)] = None
     last_name: Annotated[str | None, Field(default=None, max_length=100)] = None
+    business_name: Annotated[str | None, Field(default=None, max_length=256)] = None
+    phone: Annotated[str | None, Field(default=None, max_length=64)] = None
+    office_phone: Annotated[str | None, Field(default=None, max_length=64)] = None
+    mobile_phone: Annotated[str | None, Field(default=None, max_length=64)] = None
+    primary_phone_type: PrimaryPhoneTypeLiteral | None = None
+    address: Annotated[str | None, Field(default=None, max_length=512)] = None
+    city: Annotated[str | None, Field(default=None, max_length=128)] = None
+    province: Annotated[str | None, Field(default=None, max_length=64)] = None
+    postal_code: Annotated[str | None, Field(default=None, max_length=16)] = None
+    country: Annotated[str | None, Field(default=None, max_length=64)] = None
 
     brokerage_id: int | None = None
     branch_id: int | None = None
@@ -87,6 +98,16 @@ class AdminCreateUserRequest(LenientModel):
 
     @field_validator(
         "username",
+        "business_name",
+        "phone",
+        "office_phone",
+        "mobile_phone",
+        "primary_phone_type",
+        "address",
+        "city",
+        "province",
+        "postal_code",
+        "country",
         "user_level",
         "department",
         "employment_type",
@@ -112,6 +133,16 @@ class AdminUpdateUserRequest(LenientModel):
     first_name: Annotated[str | None, Field(default=None, max_length=100)] = None
     middle_name: Annotated[str | None, Field(default=None, max_length=100)] = None
     last_name: Annotated[str | None, Field(default=None, max_length=100)] = None
+    business_name: Annotated[str | None, Field(default=None, max_length=256)] = None
+    phone: Annotated[str | None, Field(default=None, max_length=64)] = None
+    office_phone: Annotated[str | None, Field(default=None, max_length=64)] = None
+    mobile_phone: Annotated[str | None, Field(default=None, max_length=64)] = None
+    primary_phone_type: PrimaryPhoneTypeLiteral | None = None
+    address: Annotated[str | None, Field(default=None, max_length=512)] = None
+    city: Annotated[str | None, Field(default=None, max_length=128)] = None
+    province: Annotated[str | None, Field(default=None, max_length=64)] = None
+    postal_code: Annotated[str | None, Field(default=None, max_length=16)] = None
+    country: Annotated[str | None, Field(default=None, max_length=64)] = None
 
     brokerage_id: int | None = None
     branch_id: int | None = None
@@ -142,6 +173,16 @@ class AdminUpdateUserRequest(LenientModel):
         return _validate_email_value(value)
 
     @field_validator(
+        "business_name",
+        "phone",
+        "office_phone",
+        "mobile_phone",
+        "primary_phone_type",
+        "address",
+        "city",
+        "province",
+        "postal_code",
+        "country",
         "user_level",
         "hire_date",
         "termination_date",
@@ -205,31 +246,21 @@ class AdminResetPasswordRequest(LenientModel):
         return _validate_strong_password(value)
 
 
-class UpdateSelfProfileRequest(LenientModel):
-    """Self-service profile fields only — never accepts privilege or status fields."""
+class UpdateSelfProfileRequest(StrictModel):
+    """Self-service profile updates are restricted strictly to broker phone numbers.
 
-    email: Annotated[str | None, Field(default=None, max_length=255)] = None
-    username: Annotated[str | None, Field(default=None, max_length=255)] = None
-    first_name: Annotated[str | None, Field(default=None, max_length=100)] = None
-    middle_name: Annotated[str | None, Field(default=None, max_length=100)] = None
-    last_name: Annotated[str | None, Field(default=None, max_length=100)] = None
-    business_name: Annotated[str | None, Field(default=None, max_length=200)] = None
-    phone: Annotated[str | None, Field(default=None, max_length=50)] = None
-    address: Annotated[str | None, Field(default=None, max_length=255)] = None
-    city: Annotated[str | None, Field(default=None, max_length=100)] = None
-    province: Annotated[str | None, Field(default=None, max_length=100)] = None
-    postal_code: Annotated[str | None, Field(default=None, max_length=20)] = None
-    country: Annotated[str | None, Field(default=None, max_length=100)] = None
-    timezone: Annotated[str | None, Field(default=None, max_length=64)] = None
-    has_spouse: bool | None = None
-    num_dependent_children: int | None = None
+    Identity (email, username, legal name), address, organization, licensing, and
+    access controls are strictly administrator-managed and rejected if submitted here.
+    """
 
-    @field_validator("email")
+    office_phone: Annotated[str | None, Field(default=None, max_length=64)] = None
+    mobile_phone: Annotated[str | None, Field(default=None, max_length=64)] = None
+    primary_phone_type: PrimaryPhoneTypeLiteral | None = None
+
+    @field_validator("office_phone", "mobile_phone", "primary_phone_type", mode="before")
     @classmethod
-    def validate_email(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        return _validate_email_value(value)
+    def coerce_empty_to_none(cls, value: Any) -> Any:
+        return _empty_str_to_none(value)
 
 
 class ChangeSelfPasswordRequest(LenientModel):
@@ -306,14 +337,23 @@ class RoleEnvelope(LenientModel):
     data: IamRoleResponse
 
 
+class BranchRefResponse(LenientModel):
+    id: int
+    name: str
+
+
 class PersonalInfoResponse(LenientModel):
     id: int
     first_name: str | None = None
     middle_name: str | None = None
     last_name: str | None = None
+    full_name: str | None = None
     business_name: str | None = None
     email: str | None = None
     phone: str | None = None
+    office_phone: str | None = None
+    mobile_phone: str | None = None
+    primary_phone_type: PrimaryPhoneTypeLiteral | None = None
     address: str | None = None
     city: str | None = None
     province: str | None = None
@@ -333,7 +373,9 @@ class IamUserResponse(LenientModel):
     confirmed_at: str | None = None
     created_at: str | None = None
     brokerage_id: int | None = None
+    brokerage_name: str | None = None
     branch_id: int | None = None
+    branch_name: str | None = None
     user_level: str | None = None
     department: str | None = None
     employment_type: str | None = None
@@ -349,6 +391,7 @@ class IamUserResponse(LenientModel):
     can_manage_branches: bool = False
     can_view_all_clients: bool = False
     accessible_branch_ids: list[int] = Field(default_factory=list)
+    accessible_branches: list[BranchRefResponse] = Field(default_factory=list)
     monthly_target_policies: int | None = None
     monthly_target_revenue: float | None = None
     first_name: str | None = None
@@ -425,6 +468,7 @@ class UserSessionResponse(LenientModel):
     jti_prefix: str
     issued_at: str | None = None
     expires_at: str | None = None
+    is_current: bool = False
 
 
 class UserSessionsEnvelope(LenientModel):

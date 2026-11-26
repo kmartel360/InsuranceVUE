@@ -530,7 +530,10 @@
           <div
             class="flex items-center justify-between border-b border-surface-100 bg-surface-50 px-4 py-2 text-xs text-surface-500"
           >
-            <span>Transaction commission only</span>
+            <span>
+              {{ mixItems.length }}
+              {{ mixTab === "company" ? "insurers" : "lines" }} &middot; txn commission only
+            </span>
             <span class="inline-flex items-center gap-2.5">
               <span class="inline-flex items-center gap-1">
                 <span class="h-2 w-2 rounded-full bg-emerald-500" />NB
@@ -541,31 +544,51 @@
             </span>
           </div>
 
-          <div v-if="mixItems.length" class="divide-y divide-surface-100">
-            <div v-for="item in mixItems" :key="item.name" class="space-y-2 p-3.5">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="truncate text-sm font-semibold text-surface-900">
-                    {{ item.name }}
-                  </div>
-                  <div class="text-xs tabular-nums text-surface-500">
-                    {{ item.count }} txn{{ item.count === 1 ? "" : "s" }} &middot;
-                    {{ pct(item.total, mixGrandTotal) }} share
-                  </div>
+          <!-- Compact filter bar when there are many insurers/LOBs -->
+          <div
+            v-if="mixItems.length > MIX_TOP_COUNT"
+            class="border-b border-surface-100 px-3.5 py-2"
+          >
+            <span class="relative block">
+              <i
+                class="pi pi-search pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-surface-400"
+              />
+              <input
+                v-model="mixQuery"
+                type="search"
+                :placeholder="`Filter ${mixItems.length} ${mixTab === 'company' ? 'insurers' : 'lines'}...`"
+                class="w-full rounded-lg border border-surface-200 bg-surface-50 py-1.5 pl-8 pr-3 text-xs text-surface-900 placeholder:text-surface-400 focus:border-primary focus:bg-surface-0 focus:outline-none"
+              />
+            </span>
+          </div>
+
+          <div
+            v-if="displayedMixItems.length"
+            class="divide-y divide-surface-100"
+            :class="{ 'max-h-[34rem] overflow-y-auto': showAllMix || mixQuery.trim().length > 0 }"
+          >
+            <div
+              v-for="item in displayedMixItems"
+              :key="item.name"
+              class="space-y-1.5 px-3.5 py-2.5"
+            >
+              <div class="flex items-baseline justify-between gap-2">
+                <div class="min-w-0 truncate text-sm font-semibold text-surface-900">
+                  {{ item.name }}
                 </div>
-                <div class="shrink-0 text-right tabular-nums">
-                  <div class="text-sm font-bold text-surface-900">{{ fmt(item.total) }}</div>
-                  <div
+                <div class="flex shrink-0 items-baseline gap-2 tabular-nums">
+                  <span
                     v-if="item.prevTotal > 0"
                     class="text-xs font-semibold"
                     :class="deltaClass(item.total, item.prevTotal)"
                   >
-                    {{ fmtPctDelta(item.total, item.prevTotal) }} YoY
-                  </div>
+                    {{ fmtPctDelta(item.total, item.prevTotal) }}
+                  </span>
+                  <span class="text-sm font-bold text-surface-900">{{ fmt(item.total) }}</span>
                 </div>
               </div>
 
-              <div class="flex h-2 w-full overflow-hidden rounded-full bg-surface-100">
+              <div class="flex h-1.5 w-full overflow-hidden rounded-full bg-surface-100">
                 <div
                   class="h-full bg-emerald-500"
                   :style="{ width: `${item.nbBarPct}%` }"
@@ -578,16 +601,83 @@
                 />
               </div>
 
-              <div class="flex items-center justify-between text-xs tabular-nums text-surface-500">
-                <span>NB: {{ fmt(item.new_business) }}</span>
-                <span>Renewals: {{ fmt(item.renewal) }}</span>
+              <div class="flex items-center justify-between gap-2 text-xs tabular-nums text-surface-500">
+                <span>
+                  {{ pct(item.total, mixGrandTotal) }} &middot; {{ item.count }} txn{{
+                    item.count === 1 ? "" : "s"
+                  }}
+                </span>
+                <span class="truncate">
+                  NB {{ fmt(item.new_business) }} &middot; Ren {{ fmt(item.renewal) }}
+                </span>
               </div>
             </div>
+
+            <!-- Rolled-up "Other" row when truncated to top 8 -->
+            <div
+              v-if="otherMixSummary"
+              class="space-y-1.5 bg-surface-50/70 px-3.5 py-2.5"
+            >
+              <div class="flex items-baseline justify-between gap-2">
+                <div class="min-w-0 truncate text-sm font-medium text-surface-700">
+                  Other ({{ otherMixSummary.groupCount }}
+                  {{ mixTab === "company" ? "insurers" : "lines" }})
+                </div>
+                <span class="shrink-0 text-sm font-bold tabular-nums text-surface-700">
+                  {{ fmt(otherMixSummary.total) }}
+                </span>
+              </div>
+              <div class="flex h-1.5 w-full overflow-hidden rounded-full bg-surface-200/70">
+                <div
+                  class="h-full bg-emerald-500/70"
+                  :style="{ width: `${otherMixSummary.nbBarPct}%` }"
+                />
+                <div
+                  class="h-full bg-sky-600/70"
+                  :style="{ width: `${otherMixSummary.renBarPct}%` }"
+                />
+              </div>
+              <div class="flex items-center justify-between gap-2 text-xs tabular-nums text-surface-500">
+                <span>
+                  {{ pct(otherMixSummary.total, mixGrandTotal) }} &middot;
+                  {{ otherMixSummary.count }} txns
+                </span>
+                <span>
+                  NB {{ fmt(otherMixSummary.new_business) }} &middot; Ren
+                  {{ fmt(otherMixSummary.renewal) }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div
+            v-else-if="mixItems.length && mixQuery.trim()"
+            class="p-6 text-center text-xs text-surface-400"
+          >
+            No matches for &ldquo;{{ mixQuery.trim() }}&rdquo;.
           </div>
 
           <div v-else class="p-8 text-center text-sm text-surface-400">
             No {{ mixTab === "company" ? "insurer" : "line-of-business" }} commission data for FY
             {{ selectedYear }}.
+          </div>
+
+          <!-- Footer toggle to expand / collapse full list -->
+          <div
+            v-if="mixItems.length > MIX_TOP_COUNT && !mixQuery.trim()"
+            class="border-t border-surface-200 bg-surface-50 px-4 py-2 text-center"
+          >
+            <button
+              type="button"
+              class="border-none bg-transparent p-0 text-xs font-semibold text-primary hover:underline cursor-pointer"
+              @click="showAllMix = !showAllMix"
+            >
+              {{
+                showAllMix
+                  ? `Show top ${MIX_TOP_COUNT}`
+                  : `Show all ${mixItems.length} ${mixTab === "company" ? "insurers" : "lines"}`
+              }}
+            </button>
           </div>
         </aside>
       </div>
@@ -659,7 +749,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, reactive } from "vue";
+import { ref, computed, onMounted, reactive, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Button from "primevue/button";
 import Select from "primevue/select";
@@ -714,7 +804,15 @@ const fiscalYears = computed(() => {
 
 const chartMode = ref<"stacked" | "yoy">("stacked");
 const mixTab = ref<"company" | "lob">("company");
+const MIX_TOP_COUNT = 8;
+const showAllMix = ref(false);
+const mixQuery = ref("");
 const monthlySortField = ref<"month" | "total">("month");
+
+watch([mixTab, selectedYear], () => {
+  showAllMix.value = false;
+  mixQuery.value = "";
+});
 
 function setMonthlySort(field: "month" | "total") {
   monthlySortField.value = field;
@@ -1014,6 +1112,37 @@ const mixItems = computed(() => {
 const mixGrandTotal = computed(() =>
   mixItems.value.reduce((sum, item) => sum + item.total, 0),
 );
+
+const displayedMixItems = computed(() => {
+  const q = mixQuery.value.trim().toLowerCase();
+  if (q) {
+    return mixItems.value.filter((item) => item.name.toLowerCase().includes(q));
+  }
+  return showAllMix.value ? mixItems.value : mixItems.value.slice(0, MIX_TOP_COUNT);
+});
+
+const otherMixSummary = computed(() => {
+  if (showAllMix.value || mixQuery.value.trim() || mixItems.value.length <= MIX_TOP_COUNT) {
+    return null;
+  }
+  const rest = mixItems.value.slice(MIX_TOP_COUNT);
+  const new_business = rest.reduce((s, r) => s + r.new_business, 0);
+  const renewal = rest.reduce((s, r) => s + r.renewal, 0);
+  const total = rest.reduce((s, r) => s + r.total, 0);
+  const count = rest.reduce((s, r) => s + r.count, 0);
+  const maxVal = Math.max(...mixItems.value.map((r) => Math.max(r.total, 0)), 1);
+  const scale = Math.min(1, Math.max(total, 0) / maxVal);
+  const positiveSum = Math.max(new_business, 0) + Math.max(renewal, 0);
+  return {
+    groupCount: rest.length,
+    new_business,
+    renewal,
+    total,
+    count,
+    nbBarPct: positiveSum > 0 ? (Math.max(new_business, 0) / positiveSum) * scale * 100 : 0,
+    renBarPct: positiveSum > 0 ? (Math.max(renewal, 0) / positiveSum) * scale * 100 : 0,
+  };
+});
 
 // ─── Charts (Unified Stacked Mix / YoY Trend) ────────────────────────────────
 

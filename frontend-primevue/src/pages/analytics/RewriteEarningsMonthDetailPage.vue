@@ -95,32 +95,34 @@
           <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
             >Transactions</span
           >
-          <span class="text-xs text-surface-400 font-normal ml-2">sorted by client name</span>
+          <span class="text-xs text-surface-400 font-normal ml-2"
+            >sorted by last name, first name (entity name for commercial)</span
+          >
         </template>
         <template #content>
           <DataTable
-            :value="detail.transactions"
+            :value="sortedTransactions"
             size="small"
             striped-rows
             paginator
             :rows="50"
             :rows-per-page-options="[25, 50, 100]"
-            sort-field="client_name"
+            sort-field="sort_label"
             :sort-order="1"
             :data-key="rowKey"
           >
             <template #empty>No transactions for this month.</template>
 
-            <Column field="client_name" header="Client" sortable>
-              <template #body="{ data: tx }: { data: EarningsTransaction }">
+            <Column field="sort_label" header="Client" sortable>
+              <template #body="{ data: tx }">
                 <RouterLink
                   v-if="tx.client_customer_code"
                   :to="`/accounts/${tx.client_customer_code}`"
                   class="text-primary hover:underline text-sm font-semibold"
-                  >{{ tx.client_name }}</RouterLink
+                  >{{ tx.sort_label }}</RouterLink
                 >
                 <span v-else class="text-sm font-semibold text-surface-900">{{
-                  tx.client_name
+                  tx.sort_label
                 }}</span>
               </template>
             </Column>
@@ -262,6 +264,14 @@ const reconciledCount = computed(() => {
   return detail.value.transactions.filter((tx: EarningsTransaction) => tx.reconciled).length;
 });
 
+const sortedTransactions = computed(() => {
+  if (!detail.value) return [];
+  return detail.value.transactions.map((tx: EarningsTransaction) => ({
+    ...tx,
+    sort_label: tx.client_sort_name || tx.client_name || "",
+  }));
+});
+
 // ─── Reconciliation ───────────────────────────────────────────────────────────
 
 const toast = useToast();
@@ -272,19 +282,20 @@ const reconcilingKeys = ref<Set<string>>(new Set());
 async function toggleReconciled(tx: EarningsTransaction, value: boolean) {
   const key = rowKey(tx);
   reconcilingKeys.value.add(key);
-  const previous = tx.reconciled;
-  tx.reconciled = value;
+  const sourceTx = detail.value?.transactions.find((row) => rowKey(row) === key) ?? tx;
+  const previous = sourceTx.reconciled;
+  sourceTx.reconciled = value;
   try {
     const result = await policyRewriteAnalyticsApi.setTransactionReconciled(
-      tx.ledger,
-      tx.id,
+      sourceTx.ledger,
+      sourceTx.id,
       value,
     );
-    tx.reconciled = result.reconciled;
-    tx.reconciled_at = result.reconciled_at;
-    tx.reconciled_by = result.reconciled_by;
+    sourceTx.reconciled = result.reconciled;
+    sourceTx.reconciled_at = result.reconciled_at;
+    sourceTx.reconciled_by = result.reconciled_by;
   } catch {
-    tx.reconciled = previous;
+    sourceTx.reconciled = previous;
     toast.add({ severity: "error", summary: "Could not update reconciliation", life: 4000 });
   } finally {
     reconcilingKeys.value.delete(key);

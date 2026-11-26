@@ -9,7 +9,9 @@ export type RewriteEarningsBreakdown = ApiSchemas["RewriteEarningsBreakdown"];
 export type RewriteEarningsResponse = ApiSchemas["RewriteEarningsResponse"] & {
   available_fiscal_years?: number[];
 };
-export type RewriteEarningsTransaction = ApiSchemas["RewriteEarningsTransaction"];
+export type RewriteEarningsTransaction = ApiSchemas["RewriteEarningsTransaction"] & {
+  client_sort_name?: string | null;
+};
 export type RewriteEarningsAdjustmentLine = ApiSchemas["RewriteEarningsAdjustmentLine"];
 export type RewriteReconciliationResult = ApiSchemas["RewriteReconciliationResult"];
 /** Dashboard totals for one statement month (payment arrives the following month). */

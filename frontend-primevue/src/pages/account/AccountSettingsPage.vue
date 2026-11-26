@@ -1,128 +1,223 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
+
+import Button from "primevue/button";
+import Card from "primevue/card";
+import Column from "primevue/column";
+import DataTable from "primevue/datatable";
+import Divider from "primevue/divider";
+import IconField from "primevue/iconfield";
+import InputIcon from "primevue/inputicon";
+import InputText from "primevue/inputtext";
+import Message from "primevue/message";
+import SelectButton from "primevue/selectbutton";
+import Skeleton from "primevue/skeleton";
+import Tab from "primevue/tab";
+import TabList from "primevue/tablist";
+import TabPanel from "primevue/tabpanel";
+import TabPanels from "primevue/tabpanels";
+import Tabs from "primevue/tabs";
+import Tag from "primevue/tag";
+
 import { api } from "@/services/api";
+import iamApi, { type IamUser, type UserSession } from "@/services/iamApi";
 import { googleAuthApi, type GoogleSignInStatus } from "@/services/googleAuthApi";
 import { githubCopilotApi, type GitHubCopilotStatus } from "@/services/githubCopilotApi";
+import { useAuthStore } from "@/stores/auth";
+import { fmtDate, fmtDateTime } from "@/utils/datetime";
 
+const route = useRoute();
+const router = useRouter();
 const toast = useToast();
+const authStore = useAuthStore();
 
-// ─── Tab ──────────────────────────────────────────────────────────────────────
+// ─── Tab state ────────────────────────────────────────────────────────────────
 
-const activeTab = ref("account");
+const activeTab = ref("profile");
 
-// ─── Account tab ──────────────────────────────────────────────────────────────
+// ─── Profile & Phone Numbers state ────────────────────────────────────────────
 
-interface PersonalInfo {
-  id: number | null;
-  user_id: number | null;
-  full_name: string;
-  business_name: string;
-  email: string;
-  phone: string;
-  address: string;
-  city: string;
-  province: string;
-  postal_code: string;
-  country: string;
-  timezone: string;
-  has_spouse: boolean;
-  num_dependent_children: number;
-}
+const profile = ref<IamUser | null>(null);
+const profileLoading = ref(false);
 
-interface AccountData {
-  id: number | null;
-  email: string;
-  username: string;
-  active: boolean;
-  is_admin: boolean;
-  roles: { id: number; name: string }[] | string[];
-  created_at: string;
-  personal_info: PersonalInfo;
-}
-
-const emptyPersonalInfo = (): PersonalInfo => ({
-  id: null,
-  user_id: null,
-  full_name: "",
-  business_name: "",
-  email: "",
-  phone: "",
-  address: "",
-  city: "",
-  province: "",
-  postal_code: "",
-  country: "Canada",
-  timezone: "",
-  has_spouse: false,
-  num_dependent_children: 0,
+const editingPhones = ref(false);
+const savingPhones = ref(false);
+const phoneForm = ref({
+  office_phone: "",
+  mobile_phone: "",
+  primary_phone_type: "office" as "office" | "mobile",
 });
 
-const emptyAccount = (): AccountData => ({
-  id: null,
-  email: "",
-  username: "",
-  active: true,
-  is_admin: false,
-  roles: [],
-  created_at: "",
-  personal_info: emptyPersonalInfo(),
+const primaryPhoneOptions = computed(() => [
+  { label: "Office Phone", value: "office", disabled: !phoneForm.value.office_phone.trim() },
+  { label: "Mobile / Cell", value: "mobile", disabled: !phoneForm.value.mobile_phone.trim() },
+]);
+
+const displayName = computed(() => {
+  const u = profile.value;
+  if (!u) return "";
+  if (u.personal_info?.full_name) return u.personal_info.full_name;
+  const parts = [u.first_name, u.middle_name, u.last_name].filter(Boolean);
+  if (parts.length) return parts.join(" ");
+  return u.username || u.email;
 });
 
-const accountData = ref<AccountData>(emptyAccount());
-const accountLocal = ref<AccountData>(emptyAccount());
-const accountLoading = ref(false);
-const accountSaving = ref(false);
-
-const rolesDisplay = computed(() => {
-  const roles = accountData.value.roles;
-  if (!roles || roles.length === 0) return "User";
-  if (typeof roles[0] === "string") return (roles as string[]).join(", ");
-  return (roles as { id: number; name: string }[]).map((r) => r.name).join(", ");
+const avatarInitials = computed(() => {
+  const name = displayName.value.trim();
+  if (!name) return "?";
+  const parts = name.split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0]?.[0] ?? ""}${parts[parts.length - 1]?.[0] ?? ""}`.toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
 });
 
-const loadUserData = async () => {
-  accountLoading.value = true;
+const userLevelLabel = computed(() => {
+  const map: Record<string, string> = {
+    agent: "Agent / Broker",
+    branch_manager: "Branch Manager",
+    regional_manager: "Regional Manager",
+    corporate: "Corporate",
+  };
+  const lvl = profile.value?.user_level;
+  return lvl ? map[lvl] ?? lvl : "Not assigned";
+});
+
+const employmentTypeLabel = computed(() => {
+  const map: Record<string, string> = {
+    full_time: "Full Time",
+    part_time: "Part Time",
+    contractor: "Contractor",
+    commission_only: "Commission Only",
+  };
+  const emp = profile.value?.employment_type;
+  return emp ? map[emp] ?? emp : "—";
+});
+
+const scopeSeverity = computed<"info" | "success" | "secondary" | "danger">(() => {
+  const scope = profile.value?.effective_access?.scope;
+  if (scope === "unrestricted") return "info";
+  if (scope === "brokerage") return "success";
+  if (scope === "branch") return "secondary";
+  return "danger";
+});
+
+const licenseStatus = computed<{
+  label: string;
+  severity: "success" | "warn" | "danger" | "secondary";
+} | null>(() => {
+  const expiry = profile.value?.license_expiry;
+  if (!expiry) return null;
+  const expiryDate = new Date(`${expiry}T00:00:00`);
+  if (isNaN(expiryDate.getTime())) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const diffDays = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (diffDays < 0) return { label: "Expired", severity: "danger" };
+  if (diffDays <= 60) return { label: `Expires in ${diffDays}d`, severity: "warn" };
+  return { label: "Active", severity: "success" };
+});
+
+const resolvedOfficePhone = computed(() => {
+  const pi = profile.value?.personal_info;
+  if (!pi) return "";
+  return pi.office_phone || (!pi.mobile_phone ? pi.phone || "" : "");
+});
+
+const resolvedMobilePhone = computed(() => profile.value?.personal_info?.mobile_phone || "");
+
+const resolvedPrimaryType = computed<"office" | "mobile" | null>(() => {
+  const pi = profile.value?.personal_info;
+  if (!pi) return null;
+  if (pi.primary_phone_type === "mobile" && resolvedMobilePhone.value) return "mobile";
+  if (pi.primary_phone_type === "office" && resolvedOfficePhone.value) return "office";
+  if (resolvedMobilePhone.value && !resolvedOfficePhone.value) return "mobile";
+  if (resolvedOfficePhone.value) return "office";
+  return null;
+});
+
+const formattedAddress = computed(() => {
+  const pi = profile.value?.personal_info;
+  if (!pi) return "";
+  const cityProv = [pi.city, pi.province].filter(Boolean).join(", ");
+  return [pi.address, cityProv, pi.postal_code].filter(Boolean).join(" · ");
+});
+
+const syncPhoneFormFromProfile = () => {
+  phoneForm.value = {
+    office_phone: resolvedOfficePhone.value,
+    mobile_phone: resolvedMobilePhone.value,
+    primary_phone_type: resolvedPrimaryType.value ?? "office",
+  };
+};
+
+const loadProfile = async () => {
+  profileLoading.value = true;
   try {
-    const { data } = await api.get("/users/me");
-    if (!data.personal_info) data.personal_info = emptyPersonalInfo();
-    accountData.value = { ...data };
-    accountLocal.value = JSON.parse(JSON.stringify(data));
+    profile.value = await iamApi.getMe();
+    syncPhoneFormFromProfile();
   } catch (err) {
-    console.error("Failed to load user data", err);
+    console.error("Failed to load profile", err);
     toast.add({
       severity: "error",
       summary: "Load failed",
-      detail: "Could not load user data.",
+      detail: "Could not load your profile.",
       life: 4000,
     });
   } finally {
-    accountLoading.value = false;
+    profileLoading.value = false;
   }
 };
 
-const resetAccountForm = () => {
-  accountLocal.value = JSON.parse(JSON.stringify(accountData.value));
+const startEditPhones = () => {
+  syncPhoneFormFromProfile();
+  editingPhones.value = true;
 };
 
-const saveAccountChanges = async () => {
-  accountSaving.value = true;
+const cancelEditPhones = () => {
+  syncPhoneFormFromProfile();
+  editingPhones.value = false;
+};
+
+const onPhoneInputChange = () => {
+  const hasOffice = !!phoneForm.value.office_phone.trim();
+  const hasMobile = !!phoneForm.value.mobile_phone.trim();
+  if (phoneForm.value.primary_phone_type === "mobile" && !hasMobile && hasOffice) {
+    phoneForm.value.primary_phone_type = "office";
+  } else if (phoneForm.value.primary_phone_type === "office" && !hasOffice && hasMobile) {
+    phoneForm.value.primary_phone_type = "mobile";
+  }
+};
+
+const savePhones = async () => {
+  const office = phoneForm.value.office_phone.trim();
+  const mobile = phoneForm.value.mobile_phone.trim();
+  let primaryType: "office" | "mobile" | null = null;
+  if (office || mobile) {
+    if (phoneForm.value.primary_phone_type === "mobile" && mobile) {
+      primaryType = "mobile";
+    } else if (office) {
+      primaryType = "office";
+    } else {
+      primaryType = "mobile";
+    }
+  }
+
+  savingPhones.value = true;
   try {
-    const payload = {
-      ...accountLocal.value.personal_info,
-      email: accountLocal.value.email,
-      username: accountLocal.value.username,
-      active: accountLocal.value.active,
-    };
-    const { data } = await api.put("/users/me", payload);
-    if (!data.personal_info) data.personal_info = emptyPersonalInfo();
-    accountData.value = { ...data };
-    accountLocal.value = JSON.parse(JSON.stringify(data));
+    profile.value = await iamApi.updateMe({
+      office_phone: office || null,
+      mobile_phone: mobile || null,
+      primary_phone_type: primaryType,
+    });
+    syncPhoneFormFromProfile();
+    editingPhones.value = false;
     toast.add({
       severity: "success",
       summary: "Saved",
-      detail: "Account updated successfully.",
+      detail: "Your phone numbers have been updated.",
       life: 3000,
     });
   } catch (err) {
@@ -130,41 +225,15 @@ const saveAccountChanges = async () => {
     toast.add({
       severity: "error",
       summary: "Save failed",
-      detail: e.response?.data?.error ?? e.message ?? "Unknown error",
+      detail: e.response?.data?.error ?? e.message ?? "Could not update phone numbers.",
       life: 5000,
     });
   } finally {
-    accountSaving.value = false;
+    savingPhones.value = false;
   }
 };
 
-const provinces = [
-  "Alberta",
-  "British Columbia",
-  "Manitoba",
-  "New Brunswick",
-  "Newfoundland and Labrador",
-  "Northwest Territories",
-  "Nova Scotia",
-  "Nunavut",
-  "Ontario",
-  "Prince Edward Island",
-  "Quebec",
-  "Saskatchewan",
-  "Yukon",
-];
-
-const timezones = [
-  "America/St_Johns",
-  "America/Halifax",
-  "America/Toronto",
-  "America/Winnipeg",
-  "America/Regina",
-  "America/Edmonton",
-  "America/Vancouver",
-];
-
-// ─── Security tab ─────────────────────────────────────────────────────────────
+// ─── Security tab: Password & Active Sessions ─────────────────────────────────
 
 const showCurrentPw = ref(false);
 const showNewPw = ref(false);
@@ -174,11 +243,14 @@ const newPassword = ref("");
 const confirmPassword = ref("");
 const securityLoading = ref(false);
 
-const passwordRequirements = [
-  "Minimum 12 characters long",
-  "At least one uppercase letter and one lowercase letter",
-  "At least one number",
-];
+const pwChecks = computed(() => [
+  { label: "Minimum 12 characters long", met: newPassword.value.length >= 12 },
+  {
+    label: "At least one uppercase letter and one lowercase letter",
+    met: /[A-Z]/.test(newPassword.value) && /[a-z]/.test(newPassword.value),
+  },
+  { label: "At least one number", met: /[0-9]/.test(newPassword.value) },
+]);
 
 const pwMatch = computed(
   () => !confirmPassword.value || newPassword.value === confirmPassword.value,
@@ -186,10 +258,7 @@ const pwMatch = computed(
 const pwValid = computed(
   () =>
     !!currentPassword.value &&
-    newPassword.value.length >= 12 &&
-    /[A-Z]/.test(newPassword.value) &&
-    /[a-z]/.test(newPassword.value) &&
-    /[0-9]/.test(newPassword.value) &&
+    pwChecks.value.every((c) => c.met) &&
     newPassword.value === confirmPassword.value,
 );
 
@@ -214,7 +283,7 @@ const savePassword = async () => {
   }
   securityLoading.value = true;
   try {
-    await api.post("/users/me/change-password", {
+    const res = await iamApi.changeMyPassword({
       current_password: currentPassword.value,
       new_password: newPassword.value,
       confirm_password: confirmPassword.value,
@@ -222,10 +291,11 @@ const savePassword = async () => {
     toast.add({
       severity: "success",
       summary: "Password changed",
-      detail: "Your password has been updated successfully.",
+      detail: res.message || "Your password has been updated successfully.",
       life: 5000,
     });
     resetSecurityForm();
+    await loadMySessions();
   } catch (err) {
     const e = err as { response?: { data?: { error?: string } }; message?: string };
     toast.add({
@@ -239,32 +309,70 @@ const savePassword = async () => {
   }
 };
 
-// ─── Notifications tab ────────────────────────────────────────────────────────
+const mySessions = ref<UserSession[]>([]);
+const sessionsLoading = ref(false);
+const revokingOthers = ref(false);
+const revokingSessionId = ref<number | null>(null);
 
-interface NotificationRow {
-  type: string;
-  email: boolean;
-  browser: boolean;
-  app: boolean;
-}
+const otherSessionsCount = computed(() => mySessions.value.filter((s) => !s.is_current).length);
 
-const notificationRows = ref<NotificationRow[]>([
-  { type: "New for you", email: true, browser: true, app: true },
-  { type: "Account activity", email: true, browser: true, app: true },
-  { type: "A new browser used to sign in", email: true, browser: true, app: false },
-  { type: "A new device is linked", email: true, browser: false, app: false },
-]);
+const loadMySessions = async () => {
+  sessionsLoading.value = true;
+  try {
+    mySessions.value = await iamApi.getMySessions();
+  } catch {
+    mySessions.value = [];
+  } finally {
+    sessionsLoading.value = false;
+  }
+};
 
-const notificationFrequency = ref("Only when I'm online");
-const frequencyOptions = ["Only when I'm online", "Anytime"];
+const revokeOtherSessions = async () => {
+  revokingOthers.value = true;
+  try {
+    const res = await iamApi.revokeMyOtherSessions();
+    toast.add({
+      severity: "success",
+      summary: "Sessions Signed Out",
+      detail: res.message,
+      life: 3500,
+    });
+    await loadMySessions();
+  } catch (err) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: e.response?.data?.error ?? e.message ?? "Could not sign out other sessions.",
+      life: 4500,
+    });
+  } finally {
+    revokingOthers.value = false;
+  }
+};
 
-const saveNotifications = () => {
-  toast.add({
-    severity: "success",
-    summary: "Saved",
-    detail: "Notification preferences saved.",
-    life: 3000,
-  });
+const revokeSingleSession = async (sessionId: number) => {
+  revokingSessionId.value = sessionId;
+  try {
+    await iamApi.revokeMySession(sessionId);
+    toast.add({
+      severity: "success",
+      summary: "Session Revoked",
+      detail: "That session has been signed out.",
+      life: 3000,
+    });
+    await loadMySessions();
+  } catch (err) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: e.response?.data?.error ?? e.message ?? "Could not revoke session.",
+      life: 4500,
+    });
+  } finally {
+    revokingSessionId.value = null;
+  }
 };
 
 // ─── Integrations tab ─────────────────────────────────────────────────────────
@@ -283,6 +391,7 @@ const signInStatus = ref<GoogleSignInStatus>({ linked: false, email: null });
 const signInLoading = ref(false);
 const signInLinking = ref(false);
 const signInUnlinking = ref(false);
+
 const copilotStatus = ref<GitHubCopilotStatus>({
   configured: false,
   connected: false,
@@ -432,7 +541,12 @@ const disconnectCopilot = async () => {
   copilotDisconnecting.value = true;
   try {
     await githubCopilotApi.disconnect();
-    copilotStatus.value = { ...copilotStatus.value, connected: false, username: null, connected_at: null };
+    copilotStatus.value = {
+      ...copilotStatus.value,
+      connected: false,
+      username: null,
+      connected_at: null,
+    };
     toast.add({
       severity: "success",
       summary: "Disconnected",
@@ -452,12 +566,10 @@ const disconnectCopilot = async () => {
   }
 };
 
-// Handle redirect back from Google OAuth
-const route = useRoute();
 const handleOAuthRedirect = () => {
   const tab = route.query.tab as string | undefined;
-  if (tab === "integrations") {
-    activeTab.value = "integrations";
+  if (tab === "integrations" || tab === "security" || tab === "profile") {
+    activeTab.value = tab;
   }
 
   const connected = route.query.google_connected;
@@ -532,7 +644,8 @@ const handleOAuthRedirect = () => {
       access_denied: "GitHub authorization was denied.",
       state_invalid: "The authorization session expired. Please try again.",
       user_not_found: "Your InsureManager account could not be found.",
-      account_already_linked: "That GitHub account is already connected to another InsureManager user.",
+      account_already_linked:
+        "That GitHub account is already connected to another InsureManager user.",
       connection_failed: "GitHub authorization could not be completed. Please try again.",
     };
     toast.add({
@@ -545,7 +658,8 @@ const handleOAuthRedirect = () => {
 };
 
 onMounted(() => {
-  loadUserData();
+  loadProfile();
+  loadMySessions();
   loadGoogleStatus();
   loadSignInStatus();
   loadCopilotStatus();
@@ -556,26 +670,33 @@ onMounted(() => {
 <template>
   <div>
     <!-- Page Header -->
-    <div class="mb-6">
-      <h2 class="text-xl font-semibold text-surface-900 m-0">Account Settings</h2>
-      <p class="text-sm text-surface-500 m-0 mt-0.5">
-        Manage your profile, password, and notification preferences
-      </p>
+    <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+      <div>
+        <h2 class="text-2xl font-bold text-surface-900 m-0">My Profile</h2>
+        <p class="text-sm text-surface-500 m-0 mt-0.5">
+          View your brokerage profile, manage your phone numbers, security, and connected accounts
+        </p>
+      </div>
+      <Button
+        v-if="authStore.isAdmin && profile?.id"
+        label="Edit Full User in Admin"
+        icon="pi pi-sliders-h"
+        severity="secondary"
+        outlined
+        size="small"
+        @click="router.push(`/admin/users/${profile.id}/edit`)"
+      />
     </div>
 
     <Tabs v-model:value="activeTab">
       <TabList>
-        <Tab value="account">
+        <Tab value="profile">
           <i class="pi pi-user mr-2" />
-          Account
+          Profile
         </Tab>
         <Tab value="security">
           <i class="pi pi-lock mr-2" />
           Security
-        </Tab>
-        <Tab value="notifications">
-          <i class="pi pi-bell mr-2" />
-          Notifications
         </Tab>
         <Tab value="integrations">
           <i class="pi pi-share-alt mr-2" />
@@ -584,237 +705,430 @@ onMounted(() => {
       </TabList>
 
       <TabPanels>
-        <!-- ── Account Tab ─────────────────────────────────────────────────── -->
-        <TabPanel value="account">
-          <div class="pt-4">
-            <!-- Loading skeleton -->
-            <div v-if="accountLoading" class="space-y-4">
-              <Skeleton height="200px" />
+        <!-- ── Profile Tab ─────────────────────────────────────────────────── -->
+        <TabPanel value="profile">
+          <div class="pt-4 space-y-4">
+            <div v-if="profileLoading" class="space-y-4">
+              <Skeleton height="110px" />
+              <Skeleton height="160px" />
+              <Skeleton height="240px" />
             </div>
 
-            <Card v-else>
-              <template #content>
-                <!-- User Information -->
-                <p class="text-sm font-semibold text-surface-900 mb-4">User Information</p>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                    >
-                      Email <span class="text-red-500">*</span>
-                    </label>
-                    <InputText
-                      v-model="accountLocal.email"
-                      type="email"
-                      placeholder="email@example.com"
-                      class="w-full"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                    >
-                      Username
-                    </label>
-                    <InputText
-                      v-model="accountLocal.username"
-                      placeholder="username"
-                      class="w-full"
-                    />
-                  </div>
-                </div>
-
-                <Divider class="my-4" />
-
-                <!-- Personal Information -->
-                <p class="text-sm font-semibold text-surface-900 mb-4">Personal Information</p>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                      >Full Name</label
-                    >
-                    <InputText
-                      v-model="accountLocal.personal_info.full_name"
-                      placeholder="John Doe"
-                      class="w-full"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                      >Business Name</label
-                    >
-                    <InputText
-                      v-model="accountLocal.personal_info.business_name"
-                      placeholder="Insurance Agency Inc."
-                      class="w-full"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                      >Phone</label
-                    >
-                    <InputText
-                      v-model="accountLocal.personal_info.phone"
-                      placeholder="+1 (555) 123-4567"
-                      class="w-full"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                      >Timezone</label
-                    >
-                    <Select
-                      v-model="accountLocal.personal_info.timezone"
-                      :options="timezones"
-                      placeholder="Select timezone"
-                      class="w-full"
-                    />
-                  </div>
-                </div>
-
-                <Divider class="my-4" />
-
-                <!-- Address -->
-                <p class="text-sm font-semibold text-surface-900 mb-4">Address</p>
-                <div class="grid grid-cols-1 gap-4 mb-6">
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                      >Street Address</label
-                    >
-                    <InputText
-                      v-model="accountLocal.personal_info.address"
-                      placeholder="123 Main Street"
-                      class="w-full"
-                    />
-                  </div>
-                </div>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                      >City</label
-                    >
-                    <InputText
-                      v-model="accountLocal.personal_info.city"
-                      placeholder="Toronto"
-                      class="w-full"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                      >Province</label
-                    >
-                    <Select
-                      v-model="accountLocal.personal_info.province"
-                      :options="provinces"
-                      placeholder="Select province"
-                      class="w-full"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                      >Postal Code</label
-                    >
-                    <InputText
-                      v-model="accountLocal.personal_info.postal_code"
-                      placeholder="M5V 3A8"
-                      class="w-full"
-                    />
-                  </div>
-                </div>
-
-                <Divider class="my-4" />
-
-                <!-- Family Information -->
-                <p class="text-sm font-semibold text-surface-900 mb-4">
-                  Family Information
-                  <span class="text-xs font-normal text-surface-400 ml-1">for tax purposes</span>
-                </p>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                  <div class="flex items-center gap-3">
-                    <ToggleSwitch v-model="accountLocal.personal_info.has_spouse" />
-                    <span class="text-sm text-surface-700">Has Spouse / Partner</span>
-                  </div>
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                      >Number of Dependent Children</label
-                    >
-                    <InputNumber
-                      v-model="accountLocal.personal_info.num_dependent_children"
-                      :min="0"
-                      :max="20"
-                      show-buttons
-                      class="w-full"
-                    />
-                  </div>
-                </div>
-
-                <Divider class="my-4" />
-
-                <!-- Account Status -->
-                <p class="text-sm font-semibold text-surface-900 mb-4">Account Status</p>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-2">
-                  <div>
-                    <div class="flex items-center gap-3 mb-1">
-                      <ToggleSwitch v-model="accountLocal.active" :disabled="true" />
-                      <span class="text-sm text-surface-700">Account Active</span>
+            <template v-else-if="profile">
+              <!-- Identity Summary Card -->
+              <Card>
+                <template #content>
+                  <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                      <div
+                        class="w-14 h-14 rounded-full bg-primary/10 text-primary flex items-center justify-center text-lg font-bold shrink-0"
+                      >
+                        {{ avatarInitials }}
+                      </div>
+                      <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                          <h3 class="text-lg font-semibold text-surface-900 m-0">
+                            {{ displayName }}
+                          </h3>
+                          <Tag
+                            :value="profile.active ? 'Active' : 'Inactive'"
+                            :severity="profile.active ? 'success' : 'danger'"
+                          />
+                          <Tag
+                            v-if="profile.is_admin"
+                            value="Administrator"
+                            severity="info"
+                            icon="pi pi-shield"
+                          />
+                        </div>
+                        <p class="text-sm text-surface-600 m-0 mt-1">
+                          {{ profile.email }}
+                          <span v-if="profile.username" class="text-surface-400">
+                            · @{{ profile.username }}
+                          </span>
+                        </p>
+                        <p class="text-xs text-surface-500 m-0 mt-1">
+                          {{ profile.brokerage_name || "No brokerage assigned" }}
+                          <span v-if="profile.branch_name"> · {{ profile.branch_name }}</span>
+                          <span v-if="profile.department"> · {{ profile.department }}</span>
+                        </p>
+                      </div>
                     </div>
-                    <p class="text-xs text-surface-400 ml-12">
-                      Contact administrator to change account status
-                    </p>
-                  </div>
-                  <div>
-                    <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                      >Roles</label
-                    >
-                    <InputText :model-value="rolesDisplay" readonly class="w-full bg-surface-50" />
-                  </div>
-                </div>
-              </template>
 
-              <template #footer>
-                <div class="flex items-center gap-3 pt-2">
-                  <Button
-                    label="Save Changes"
-                    icon="pi pi-save"
-                    :loading="accountSaving"
-                    @click="saveAccountChanges"
-                  />
-                  <Button
-                    label="Reset"
-                    icon="pi pi-refresh"
-                    severity="secondary"
-                    outlined
-                    :disabled="accountSaving"
-                    @click="resetAccountForm"
-                  />
-                </div>
-              </template>
-            </Card>
+                    <div class="flex items-center gap-2 text-xs text-surface-500">
+                      <i class="pi pi-lock text-surface-400" />
+                      <span>Identity managed by administrator</span>
+                    </div>
+                  </div>
+                </template>
+              </Card>
+
+              <!-- Phone Numbers Card (Self-Service, Locked by Default) -->
+              <Card>
+                <template #content>
+                  <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <div class="flex items-center gap-2">
+                      <i class="pi pi-phone text-primary text-sm" />
+                      <span class="text-sm font-semibold text-surface-900">Phone Numbers</span>
+                      <Tag value="Self-Service" severity="secondary" />
+                    </div>
+                    <div v-if="!editingPhones">
+                      <Button
+                        label="Edit Phone Numbers"
+                        icon="pi pi-pencil"
+                        severity="secondary"
+                        outlined
+                        size="small"
+                        @click="startEditPhones"
+                      />
+                    </div>
+                    <div v-else class="flex items-center gap-2">
+                      <Button
+                        label="Cancel"
+                        severity="secondary"
+                        outlined
+                        size="small"
+                        :disabled="savingPhones"
+                        @click="cancelEditPhones"
+                      />
+                      <Button
+                        label="Save"
+                        icon="pi pi-check"
+                        size="small"
+                        :loading="savingPhones"
+                        @click="savePhones"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Read-Only Locked Display -->
+                  <template v-if="!editingPhones">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div class="p-3.5 rounded-lg border border-surface-200 bg-surface-50/60">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                          <span
+                            class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                          >
+                            Office Phone
+                          </span>
+                          <Tag
+                            v-if="resolvedPrimaryType === 'office' && resolvedOfficePhone"
+                            value="Primary"
+                            severity="success"
+                          />
+                        </div>
+                        <p class="text-sm font-medium text-surface-900 m-0">
+                          {{ resolvedOfficePhone || "Not set" }}
+                        </p>
+                      </div>
+
+                      <div class="p-3.5 rounded-lg border border-surface-200 bg-surface-50/60">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                          <span
+                            class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                          >
+                            Mobile / Cell Phone
+                          </span>
+                          <Tag
+                            v-if="resolvedPrimaryType === 'mobile' && resolvedMobilePhone"
+                            value="Primary"
+                            severity="success"
+                          />
+                        </div>
+                        <p class="text-sm font-medium text-surface-900 m-0">
+                          {{ resolvedMobilePhone || "Not set" }}
+                        </p>
+                      </div>
+                    </div>
+                    <p class="text-xs text-surface-500 m-0 mt-3">
+                      Your primary phone number is used as your default broker contact number.
+                    </p>
+                  </template>
+
+                  <!-- Unlocked Edit Mode -->
+                  <template v-else>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                      <div>
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >
+                          Office Phone
+                        </label>
+                        <InputText
+                          v-model="phoneForm.office_phone"
+                          placeholder="e.g. (416) 555-0100"
+                          class="w-full"
+                          @input="onPhoneInputChange"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >
+                          Mobile / Cell Phone
+                        </label>
+                        <InputText
+                          v-model="phoneForm.mobile_phone"
+                          placeholder="e.g. (416) 555-0199"
+                          class="w-full"
+                          @input="onPhoneInputChange"
+                        />
+                      </div>
+                    </div>
+
+                    <div
+                      v-if="phoneForm.office_phone.trim() || phoneForm.mobile_phone.trim()"
+                      class="mb-2"
+                    >
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1.5 block"
+                      >
+                        Primary Contact Phone
+                      </label>
+                      <SelectButton
+                        v-model="phoneForm.primary_phone_type"
+                        :options="primaryPhoneOptions"
+                        option-label="label"
+                        option-value="value"
+                        option-disabled="disabled"
+                        :allow-empty="false"
+                      />
+                    </div>
+                  </template>
+                </template>
+              </Card>
+
+              <!-- Admin-Managed Read-Only Details Grid -->
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- Organization & Licensing -->
+                <Card>
+                  <template #content>
+                    <div class="flex items-center justify-between gap-2 mb-4">
+                      <span class="text-sm font-semibold text-surface-900">
+                        Organization &amp; Licensing
+                      </span>
+                      <Tag value="Admin-Managed" severity="secondary" icon="pi pi-lock" />
+                    </div>
+
+                    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm m-0">
+                      <div>
+                        <dt class="text-xs text-surface-500 uppercase tracking-wider">Brokerage</dt>
+                        <dd class="m-0 mt-0.5 font-medium text-surface-900">
+                          {{ profile.brokerage_name || "—" }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                          Primary Branch
+                        </dt>
+                        <dd class="m-0 mt-0.5 font-medium text-surface-900">
+                          {{ profile.branch_name || "—" }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                          User Level
+                        </dt>
+                        <dd class="m-0 mt-0.5 font-medium text-surface-900">
+                          {{ userLevelLabel }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                          Department
+                        </dt>
+                        <dd class="m-0 mt-0.5 font-medium text-surface-900">
+                          {{ profile.department || "—" }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                          Employment Type
+                        </dt>
+                        <dd class="m-0 mt-0.5 font-medium text-surface-900">
+                          {{ employmentTypeLabel }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                          Employee #
+                        </dt>
+                        <dd class="m-0 mt-0.5 font-medium text-surface-900">
+                          {{ profile.employee_number || "—" }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="text-xs text-surface-500 uppercase tracking-wider">Hire Date</dt>
+                        <dd class="m-0 mt-0.5 font-medium text-surface-900">
+                          {{ profile.hire_date ? fmtDate(profile.hire_date) : "—" }}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    <Divider class="my-4" />
+
+                    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm m-0">
+                      <div>
+                        <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                          License Number
+                        </dt>
+                        <dd class="m-0 mt-0.5 font-medium text-surface-900">
+                          {{ profile.license_number || "—" }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt class="text-xs text-surface-500 uppercase tracking-wider">Province</dt>
+                        <dd class="m-0 mt-0.5 font-medium text-surface-900">
+                          {{ profile.license_province || "—" }}
+                        </dd>
+                      </div>
+                      <div class="col-span-2">
+                        <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                          License Expiry
+                        </dt>
+                        <dd class="m-0 mt-0.5 flex items-center gap-2 font-medium text-surface-900">
+                          <span>{{
+                            profile.license_expiry ? fmtDate(profile.license_expiry) : "—"
+                          }}</span>
+                          <Tag
+                            v-if="licenseStatus"
+                            :value="licenseStatus.label"
+                            :severity="licenseStatus.severity"
+                          />
+                        </dd>
+                      </div>
+                    </dl>
+
+                    <template
+                      v-if="profile.personal_info?.business_name || formattedAddress"
+                    >
+                      <Divider class="my-4" />
+                      <dl class="space-y-2 text-sm m-0">
+                        <div v-if="profile.personal_info?.business_name">
+                          <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                            Business / Producer Name
+                          </dt>
+                          <dd class="m-0 mt-0.5 font-medium text-surface-900">
+                            {{ profile.personal_info.business_name }}
+                          </dd>
+                        </div>
+                        <div v-if="formattedAddress">
+                          <dt class="text-xs text-surface-500 uppercase tracking-wider">Address</dt>
+                          <dd class="m-0 mt-0.5 font-medium text-surface-900">
+                            {{ formattedAddress }}
+                          </dd>
+                        </div>
+                      </dl>
+                    </template>
+                  </template>
+                </Card>
+
+                <!-- Access & Permissions -->
+                <Card>
+                  <template #content>
+                    <div class="flex items-center justify-between gap-2 mb-4">
+                      <span class="text-sm font-semibold text-surface-900">
+                        Access &amp; Permissions
+                      </span>
+                      <Tag value="Admin-Managed" severity="secondary" icon="pi pi-lock" />
+                    </div>
+
+                    <div class="space-y-4 text-sm">
+                      <div>
+                        <p class="text-xs text-surface-500 uppercase tracking-wider m-0 mb-1.5">
+                          Effective Client Scope
+                        </p>
+                        <Tag
+                          :value="profile.effective_access.scope_label"
+                          :severity="scopeSeverity"
+                        />
+                        <Message
+                          v-for="warning in profile.effective_access.warnings"
+                          :key="warning"
+                          severity="warn"
+                          :closable="false"
+                          class="mt-2 text-xs"
+                        >
+                          {{ warning }}
+                        </Message>
+                      </div>
+
+                      <div>
+                        <p class="text-xs text-surface-500 uppercase tracking-wider m-0 mb-1.5">
+                          Assigned Roles
+                        </p>
+                        <div class="flex flex-wrap gap-1.5">
+                          <Tag
+                            v-for="role in profile.roles"
+                            :key="role.id"
+                            :value="role.name"
+                            severity="info"
+                          />
+                          <span v-if="!profile.roles?.length" class="text-surface-400">
+                            No roles assigned
+                          </span>
+                        </div>
+                      </div>
+
+                      <div v-if="profile.accessible_branches?.length">
+                        <p class="text-xs text-surface-500 uppercase tracking-wider m-0 mb-1.5">
+                          Additional Accessible Branches
+                        </p>
+                        <div class="flex flex-wrap gap-1.5">
+                          <Tag
+                            v-for="branch in profile.accessible_branches"
+                            :key="branch.id"
+                            :value="branch.name"
+                            severity="secondary"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <p class="text-xs text-surface-500 uppercase tracking-wider m-0 mb-1.5">
+                          Effective Permissions
+                        </p>
+                        <p v-if="profile.is_admin" class="text-surface-700 m-0">
+                          Full administrative permissions across all modules.
+                        </p>
+                        <div
+                          v-else-if="profile.effective_access.permissions.length"
+                          class="flex flex-wrap gap-1.5"
+                        >
+                          <Tag
+                            v-for="perm in profile.effective_access.permissions"
+                            :key="perm"
+                            :value="perm"
+                            severity="secondary"
+                          />
+                        </div>
+                        <span v-else class="text-surface-400">Standard broker access</span>
+                      </div>
+                    </div>
+
+                    <Divider class="my-4" />
+                    <p class="text-xs text-surface-500 m-0">
+                      Need to update your name, email, branch, license, or permissions? Contact your
+                      administrator.
+                    </p>
+                  </template>
+                </Card>
+              </div>
+            </template>
           </div>
         </TabPanel>
 
         <!-- ── Security Tab ────────────────────────────────────────────────── -->
         <TabPanel value="security">
-          <div class="pt-4">
+          <div class="pt-4 space-y-4">
             <Card>
               <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                  >Change Password</span
-                >
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+                  Change Password
+                </span>
               </template>
               <template #content>
-                <!-- Current Password -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
                   <div>
                     <label
                       class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
@@ -840,8 +1154,7 @@ onMounted(() => {
                   </div>
                 </div>
 
-                <!-- New / Confirm Password -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
                   <div>
                     <label
                       class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
@@ -891,26 +1204,37 @@ onMounted(() => {
                   </div>
                 </div>
 
-                <!-- Password Requirements -->
                 <div>
-                  <p class="text-sm font-semibold text-surface-900 mb-3">Password Requirements</p>
-                  <ul class="list-none m-0 p-0 flex flex-col gap-2">
+                  <p class="text-sm font-semibold text-surface-900 mb-2">Password Requirements</p>
+                  <ul class="list-none m-0 p-0 flex flex-col gap-1.5">
                     <li
-                      v-for="req in passwordRequirements"
-                      :key="req"
-                      class="flex items-center gap-2 text-sm text-surface-700"
+                      v-for="check in pwChecks"
+                      :key="check.label"
+                      class="flex items-center gap-2 text-sm"
+                      :class="check.met ? 'text-emerald-700' : 'text-surface-600'"
                     >
-                      <i class="pi pi-circle-fill text-surface-300" style="font-size: 0.4rem" />
-                      {{ req }}
+                      <i
+                        :class="
+                          check.met
+                            ? 'pi pi-check-circle text-emerald-600'
+                            : 'pi pi-circle text-surface-300'
+                        "
+                        style="font-size: 0.8rem"
+                      />
+                      {{ check.label }}
                     </li>
                   </ul>
+                  <p class="text-xs text-surface-500 mt-3 mb-0">
+                    Changing your password keeps this device signed in and signs out all other
+                    devices.
+                  </p>
                 </div>
               </template>
 
               <template #footer>
                 <div class="flex items-center gap-3 pt-2">
                   <Button
-                    label="Save Changes"
+                    label="Update Password"
                     icon="pi pi-key"
                     :loading="securityLoading"
                     :disabled="!pwValid"
@@ -927,59 +1251,81 @@ onMounted(() => {
                 </div>
               </template>
             </Card>
-          </div>
-        </TabPanel>
 
-        <!-- ── Notifications Tab ───────────────────────────────────────── -->
-        <TabPanel value="notifications">
-          <div class="pt-4">
+            <!-- Active Sessions Card -->
             <Card>
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                  >Notification Preferences</span
-                >
-              </template>
               <template #content>
-                <DataTable :value="notificationRows" size="small" class="mb-6">
-                  <Column field="type" header="Notification Type">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <div>
+                    <h3 class="text-sm font-semibold text-surface-900 m-0">Active Sessions</h3>
+                    <p class="text-xs text-surface-500 m-0 mt-0.5">
+                      Devices currently signed in to your account
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <Button
+                      icon="pi pi-refresh"
+                      severity="secondary"
+                      outlined
+                      size="small"
+                      :loading="sessionsLoading"
+                      @click="loadMySessions"
+                    />
+                    <Button
+                      label="Sign Out Other Devices"
+                      icon="pi pi-sign-out"
+                      severity="danger"
+                      outlined
+                      size="small"
+                      :disabled="otherSessionsCount === 0"
+                      :loading="revokingOthers"
+                      @click="revokeOtherSessions"
+                    />
+                  </div>
+                </div>
+
+                <DataTable
+                  :value="mySessions"
+                  :loading="sessionsLoading"
+                  size="small"
+                  striped-rows
+                  class="w-full"
+                >
+                  <template #empty>
+                    <div class="text-center py-4 text-surface-400 text-sm">
+                      No active refresh sessions found
+                    </div>
+                  </template>
+                  <Column header="Session">
                     <template #body="{ data }">
-                      <span class="text-sm font-semibold text-surface-900">{{ data.type }}</span>
+                      <div class="flex items-center gap-2">
+                        <span class="font-mono text-xs text-surface-700">{{
+                          data.jti_prefix
+                        }}</span>
+                        <Tag v-if="data.is_current" value="Current Device" severity="success" />
+                      </div>
                     </template>
                   </Column>
-                  <Column field="email" header="Email" style="width: 100px">
-                    <template #body="{ data }">
-                      <Checkbox v-model="data.email" :binary="true" />
-                    </template>
+                  <Column header="Signed In">
+                    <template #body="{ data }">{{ fmtDateTime(data.issued_at) }}</template>
                   </Column>
-                  <Column field="browser" header="Browser" style="width: 100px">
-                    <template #body="{ data }">
-                      <Checkbox v-model="data.browser" :binary="true" />
-                    </template>
+                  <Column header="Expires">
+                    <template #body="{ data }">{{ fmtDateTime(data.expires_at) }}</template>
                   </Column>
-                  <Column field="app" header="App" style="width: 100px">
+                  <Column header="" class="w-28 text-right">
                     <template #body="{ data }">
-                      <Checkbox v-model="data.app" :binary="true" />
+                      <Button
+                        v-if="!data.is_current"
+                        label="Revoke"
+                        severity="danger"
+                        text
+                        size="small"
+                        :loading="revokingSessionId === data.id"
+                        @click="revokeSingleSession(data.id)"
+                      />
                     </template>
                   </Column>
                 </DataTable>
-
-                <Divider class="my-4" />
-
-                <div class="mb-6">
-                  <label
-                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                    >Notification Frequency</label
-                  >
-                  <Select
-                    v-model="notificationFrequency"
-                    :options="frequencyOptions"
-                    placeholder="Select frequency"
-                    class="w-full md:w-72"
-                  />
-                </div>
-              </template>
-              <template #footer>
-                <Button label="Save Preferences" icon="pi pi-save" @click="saveNotifications" />
               </template>
             </Card>
           </div>
@@ -990,15 +1336,14 @@ onMounted(() => {
           <div class="pt-4">
             <Card>
               <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                  >Connected Accounts</span
-                >
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+                  Connected Accounts
+                </span>
               </template>
               <template #content>
-                <!-- Google -->
+                <!-- Google Calendar & Contacts -->
                 <div class="flex items-center justify-between py-4">
                   <div class="flex items-center gap-4">
-                    <!-- Google "G" logo -->
                     <div
                       class="w-10 h-10 rounded-full flex items-center justify-center bg-surface-50 border border-surface-200"
                     >
@@ -1034,11 +1379,9 @@ onMounted(() => {
                         class="flex items-center gap-1.5 mt-1"
                       >
                         <i class="pi pi-check-circle text-emerald-600" style="font-size: 0.75rem" />
-                        <span class="text-xs text-emerald-600"
-                          >Connected{{
-                            googleStatus.email ? ` as ${googleStatus.email}` : ""
-                          }}</span
-                        >
+                        <span class="text-xs text-emerald-600">
+                          Connected{{ googleStatus.email ? ` as ${googleStatus.email}` : "" }}
+                        </span>
                       </div>
                       <div v-else class="flex items-center gap-1.5 mt-1">
                         <i class="pi pi-times-circle text-surface-400" style="font-size: 0.75rem" />
@@ -1090,9 +1433,9 @@ onMounted(() => {
 
             <Card class="mt-4">
               <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                  >Sign In With Google</span
-                >
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+                  Sign In With Google
+                </span>
               </template>
               <template #content>
                 <div class="flex items-center justify-between py-4">
@@ -1103,7 +1446,9 @@ onMounted(() => {
                       <i class="pi pi-google text-xl" />
                     </div>
                     <div>
-                      <p class="text-sm font-semibold text-surface-900 m-0">Password-less sign-in</p>
+                      <p class="text-sm font-semibold text-surface-900 m-0">
+                        Password-less sign-in
+                      </p>
                       <p class="text-xs text-surface-500 m-0 mt-0.5">
                         Use your Google account to sign in instead of a password
                       </p>
@@ -1115,9 +1460,9 @@ onMounted(() => {
                         class="flex items-center gap-1.5 mt-1"
                       >
                         <i class="pi pi-check-circle text-emerald-600" style="font-size: 0.75rem" />
-                        <span class="text-xs text-emerald-600"
-                          >Linked{{ signInStatus.email ? ` to ${signInStatus.email}` : "" }}</span
-                        >
+                        <span class="text-xs text-emerald-600">
+                          Linked{{ signInStatus.email ? ` to ${signInStatus.email}` : "" }}
+                        </span>
                       </div>
                       <div v-else class="flex items-center gap-1.5 mt-1">
                         <i class="pi pi-times-circle text-surface-400" style="font-size: 0.75rem" />
@@ -1156,9 +1501,9 @@ onMounted(() => {
 
             <Card class="mt-4">
               <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                  >GitHub Copilot</span
-                >
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+                  GitHub Copilot
+                </span>
               </template>
               <template #content>
                 <div class="flex flex-wrap items-center justify-between gap-4 py-4">
@@ -1176,14 +1521,23 @@ onMounted(() => {
                       <div v-if="copilotLoading" class="mt-1">
                         <Skeleton width="140px" height="14px" />
                       </div>
-                      <div v-else-if="copilotStatus.connected" class="mt-1 flex items-center gap-1.5">
+                      <div
+                        v-else-if="copilotStatus.connected"
+                        class="mt-1 flex items-center gap-1.5"
+                      >
                         <i class="pi pi-check-circle text-emerald-600" style="font-size: 0.75rem" />
-                        <span class="text-xs text-emerald-700">Connected as {{ copilotStatus.username }}</span>
+                        <span class="text-xs text-emerald-700">
+                          Connected as {{ copilotStatus.username }}
+                        </span>
                       </div>
                       <div v-else class="mt-1 flex items-center gap-1.5">
                         <i class="pi pi-times-circle text-surface-400" style="font-size: 0.75rem" />
                         <span class="text-xs text-surface-500">
-                          {{ copilotStatus.configured ? "Not connected" : "Not configured by administrator" }}
+                          {{
+                            copilotStatus.configured
+                              ? "Not connected"
+                              : "Not configured by administrator"
+                          }}
                         </span>
                       </div>
                     </div>
@@ -1222,4 +1576,3 @@ onMounted(() => {
     </Tabs>
   </div>
 </template>
-

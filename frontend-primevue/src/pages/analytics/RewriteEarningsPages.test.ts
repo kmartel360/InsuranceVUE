@@ -228,6 +228,49 @@ describe("Rewrite Earnings adjustments", () => {
     await byLobBtn.trigger("click");
     expect(wrapper.text()).toContain("Personal Auto");
   });
+
+  it("caps long insurer lists to top 8 with an Other rollup, search filter, and show-all toggle", async () => {
+    const twentyInsurers = Array.from({ length: 20 }, (_, i) => ({
+      name: `Insurer ${String(i + 1).padStart(2, "0")}`,
+      new_business: (20 - i) * 100,
+      renewal: (20 - i) * 200,
+      total: (20 - i) * 300,
+      count: 20 - i,
+    }));
+    mocks.get.mockImplementation(
+      async (url: string, config: { params: { fiscal_year: number } }) => {
+        if (url === "/earnings-adjustments") return ok([]);
+        return ok({
+          ...earnings(config.params.fiscal_year),
+          by_company: twentyInsurers,
+        });
+      },
+    );
+
+    wrapper = mount(RewriteEarningsPage, { global });
+    await flushPromises();
+
+    // Top 8 visible + Other (12 insurers) rollup
+    expect(wrapper.text()).toContain("Insurer 01");
+    expect(wrapper.text()).toContain("Insurer 08");
+    expect(wrapper.text()).not.toContain("Insurer 09");
+    expect(wrapper.text()).toContain("Other (12 insurers)");
+    expect(wrapper.text()).toContain("Show all 20 insurers");
+
+    // Filter immediately finds insurer #19 across all 20
+    await wrapper.find('input[type="search"]').setValue("Insurer 19");
+    expect(wrapper.text()).toContain("Insurer 19");
+    expect(wrapper.text()).not.toContain("Insurer 01");
+
+    // Clear filter and click Show all 20 insurers
+    await wrapper.find('input[type="search"]').setValue("");
+    const showAllBtn = wrapper
+      .findAll("button")
+      .find((b) => b.text().includes("Show all 20 insurers"))!;
+    await showAllBtn.trigger("click");
+    expect(wrapper.text()).toContain("Insurer 20");
+    expect(wrapper.text()).toContain("Show top 8");
+  });
 });
 
 function tx(
@@ -317,5 +360,33 @@ describe("Rewrite Earnings month reconciliation", () => {
     expect(mocks.toast).toHaveBeenCalledWith(
       expect.objectContaining({ severity: "error", summary: "Could not update reconciliation" }),
     );
+  });
+
+  it("sorts transactions by Last, First for personal accounts and entity name for commercial", async () => {
+    mocks.get.mockResolvedValue(
+      ok({
+        ...detail(),
+        transactions: [
+          { ...tx("policy", "P-1"), id: 1, client_name: "Sarah Reynolds", client_sort_name: "Reynolds, Sarah" },
+          { ...tx("policy", "P-2"), id: 2, client_name: "Zoe Adams", client_sort_name: "Adams, Zoe" },
+          {
+            ...tx("policy", "P-3"),
+            id: 3,
+            client_name: "Maple Ridge Contracting Inc.",
+            client_sort_name: "Maple Ridge Contracting Inc.",
+          },
+        ],
+      }),
+    );
+    wrapper = mount(RewriteEarningsMonthDetailPage, { global });
+    await flushPromises();
+
+    const txTableBody = wrapper.findAll("tbody")[1]!;
+    const rows = txTableBody.findAll("tr").map((tr) => tr.find("td").text().trim());
+    expect(rows).toEqual([
+      "Adams, Zoe",
+      "Maple Ridge Contracting Inc.",
+      "Reynolds, Sarah",
+    ]);
   });
 });

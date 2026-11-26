@@ -26,8 +26,9 @@ import Textarea from "primevue/textarea";
 import Toast from "primevue/toast";
 
 import userManagementApi from "@/services/userManagementApi";
+import iamApi, { type UserSession } from "@/services/iamApi";
 import { brokeragesApi, branchesApi, userAgreementsApi } from "@/services/organizationsApi";
-import { fmtDateShort } from "@/utils/datetime";
+import { fmtDateShort, fmtDateTime } from "@/utils/datetime";
 
 const route = useRoute();
 const router = useRouter();
@@ -48,7 +49,7 @@ const backRoute = computed(() => {
   if (route.query.back === "branch" && route.query.branchId) {
     return `/admin/organizations/branches/${route.query.branchId}`;
   }
-  return "/admin/users";
+  return "/admin/iam";
 });
 
 // ─── Form ─────────────────────────────────────────────────────────────────────
@@ -65,6 +66,14 @@ const form = ref({
   first_name: "",
   middle_name: "",
   last_name: "",
+  business_name: "",
+  office_phone: "",
+  mobile_phone: "",
+  primary_phone_type: "office" as "office" | "mobile",
+  address: "",
+  city: "",
+  province: "",
+  postal_code: "",
   brokerage_id: null as number | null,
   branch_id: null as number | null,
   accessible_branch_ids: [] as number[],
@@ -79,6 +88,16 @@ const form = ref({
   license_expiry: null as string | null,
   license_province: "",
 });
+
+const linkedStatus = ref({
+  google_linked: false,
+  google_login_email: null as string | null,
+  copilot_linked: false,
+});
+
+const userSessions = ref<UserSession[]>([]);
+const loadingSessions = ref(false);
+const revokingSessions = ref(false);
 
 const isStrongPassword = (pw: string) =>
   pw.length >= 12 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw);
@@ -208,7 +227,37 @@ const employmentTypes = [
   { label: "Commission Only", value: "commission_only" },
 ];
 
-const provinces = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"];
+const provinces = [
+  { label: "Alberta (AB)", value: "AB" },
+  { label: "British Columbia (BC)", value: "BC" },
+  { label: "Manitoba (MB)", value: "MB" },
+  { label: "New Brunswick (NB)", value: "NB" },
+  { label: "Newfoundland & Labrador (NL)", value: "NL" },
+  { label: "Northwest Territories (NT)", value: "NT" },
+  { label: "Nova Scotia (NS)", value: "NS" },
+  { label: "Nunavut (NU)", value: "NU" },
+  { label: "Ontario (ON)", value: "ON" },
+  { label: "Prince Edward Island (PE)", value: "PE" },
+  { label: "Quebec (QC)", value: "QC" },
+  { label: "Saskatchewan (SK)", value: "SK" },
+  { label: "Yukon (YT)", value: "YT" },
+];
+
+const primaryPhoneOptions = [
+  { label: "Office Phone", value: "office" },
+  { label: "Mobile / Cell", value: "mobile" },
+];
+
+const normalizeProvinceCode = (raw: string | null | undefined): string => {
+  if (!raw) return "";
+  const cleaned = raw.trim();
+  const byCode = provinces.find((p) => p.value.toLowerCase() === cleaned.toLowerCase());
+  if (byCode) return byCode.value;
+  const byName = provinces.find((p) =>
+    p.label.toLowerCase().startsWith(cleaned.toLowerCase()),
+  );
+  return byName ? byName.value : cleaned;
+};
 
 // ─── Commission agreements ────────────────────────────────────────────────────
 
@@ -236,6 +285,10 @@ const loadUser = async () => {
   try {
     const user = await userManagementApi.getUser(Number(route.params.id));
     const pi = (user as any).personal_info || {};
+    const officePhone = pi.office_phone || (!pi.mobile_phone ? pi.phone || "" : "");
+    const mobilePhone = pi.mobile_phone || "";
+    const primaryType: "office" | "mobile" =
+      pi.primary_phone_type === "mobile" || (!officePhone && mobilePhone) ? "mobile" : "office";
     form.value = {
       id: user.id ?? null,
       email: user.email,
@@ -248,6 +301,14 @@ const loadUser = async () => {
       first_name: (user as any).first_name || pi.first_name || "",
       middle_name: (user as any).middle_name || pi.middle_name || "",
       last_name: (user as any).last_name || pi.last_name || "",
+      business_name: pi.business_name || "",
+      office_phone: officePhone,
+      mobile_phone: mobilePhone,
+      primary_phone_type: primaryType,
+      address: pi.address || "",
+      city: pi.city || "",
+      province: normalizeProvinceCode(pi.province),
+      postal_code: pi.postal_code || "",
       brokerage_id: user.brokerage_id != null ? Number(user.brokerage_id) : null,
       branch_id: user.branch_id != null ? Number(user.branch_id) : null,
       accessible_branch_ids: (user.accessible_branch_ids ?? []).map(Number),
@@ -260,13 +321,54 @@ const loadUser = async () => {
       hire_date: (user as any).hire_date || null,
       license_number: (user as any).license_number || "",
       license_expiry: (user as any).license_expiry || null,
-      license_province: (user as any).license_province || "",
+      license_province: normalizeProvinceCode((user as any).license_province),
+    };
+    linkedStatus.value = {
+      google_linked: Boolean((user as any).google_linked),
+      google_login_email: (user as any).google_login_email ?? null,
+      copilot_linked: Boolean((user as any).copilot_linked),
     };
   } catch (err) {
     console.error("Error loading user:", err);
     toast.add({ severity: "error", summary: "Error", detail: "Failed to load user.", life: 4000 });
   } finally {
     loading.value = false;
+  }
+};
+
+const loadUserSessions = async () => {
+  if (!route.params.id) return;
+  loadingSessions.value = true;
+  try {
+    userSessions.value = await iamApi.getUserSessions(Number(route.params.id));
+  } catch {
+    userSessions.value = [];
+  } finally {
+    loadingSessions.value = false;
+  }
+};
+
+const revokeAllUserSessions = async () => {
+  if (!route.params.id) return;
+  revokingSessions.value = true;
+  try {
+    const res = await iamApi.revokeUserSessions(Number(route.params.id));
+    toast.add({
+      severity: "success",
+      summary: "Sessions Revoked",
+      detail: res.message,
+      life: 3500,
+    });
+    userSessions.value = [];
+  } catch (err: any) {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: err.response?.data?.error || "Failed to revoke sessions.",
+      life: 4000,
+    });
+  } finally {
+    revokingSessions.value = false;
   }
 };
 
@@ -310,6 +412,14 @@ const saveUser = async () => {
   }
   loading.value = true;
   try {
+    const effectivePrimaryType =
+      form.value.primary_phone_type === "mobile" && form.value.mobile_phone.trim()
+        ? "mobile"
+        : form.value.office_phone.trim()
+          ? "office"
+          : form.value.mobile_phone.trim()
+            ? "mobile"
+            : null;
     const userData: any = {
       email: form.value.email,
       username: form.value.username || null,
@@ -319,6 +429,14 @@ const saveUser = async () => {
       first_name: form.value.first_name,
       middle_name: form.value.middle_name,
       last_name: form.value.last_name,
+      business_name: form.value.business_name || null,
+      office_phone: form.value.office_phone.trim() || null,
+      mobile_phone: form.value.mobile_phone.trim() || null,
+      primary_phone_type: effectivePrimaryType,
+      address: form.value.address || null,
+      city: form.value.city || null,
+      province: form.value.province || null,
+      postal_code: form.value.postal_code || null,
       brokerage_id: form.value.brokerage_id,
       branch_id: form.value.branch_id,
       accessible_branch_ids: form.value.accessible_branch_ids,
@@ -487,7 +605,7 @@ const formatDate = fmtDateShort;
 onMounted(async () => {
   await loadSupporting();
   if (isEditMode.value) {
-    await Promise.all([loadUser(), loadAgreements()]);
+    await Promise.all([loadUser(), loadAgreements(), loadUserSessions()]);
   }
 });
 </script>
@@ -610,14 +728,14 @@ onMounted(async () => {
                 </div>
               </div>
 
-              <!-- Personal Information -->
+              <!-- Personal & Contact Information -->
               <div class="mb-6">
                 <h3
                   class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
                 >
-                  Personal Information
+                  Personal &amp; Contact Information
                 </h3>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                   <div>
                     <label
                       class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
@@ -645,6 +763,109 @@ onMounted(async () => {
                       Last Name
                     </label>
                     <InputText v-model="form.last_name" placeholder="Last name" class="w-full" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                  <div>
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
+                      Office Phone
+                    </label>
+                    <InputText
+                      v-model="form.office_phone"
+                      placeholder="e.g. (416) 555-0100"
+                      class="w-full"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
+                      Mobile / Cell Phone
+                    </label>
+                    <InputText
+                      v-model="form.mobile_phone"
+                      placeholder="e.g. (416) 555-0199"
+                      class="w-full"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
+                      Primary Contact Phone
+                    </label>
+                    <SelectButton
+                      v-model="form.primary_phone_type"
+                      :options="primaryPhoneOptions"
+                      option-label="label"
+                      option-value="value"
+                      :allow-empty="false"
+                    />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                  <div>
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
+                      Business / Producer Name
+                    </label>
+                    <InputText
+                      v-model="form.business_name"
+                      placeholder="Optional incorporated / DBA name"
+                      class="w-full"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
+                      Street Address
+                    </label>
+                    <InputText
+                      v-model="form.address"
+                      placeholder="123 Main Street"
+                      class="w-full"
+                    />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
+                      City
+                    </label>
+                    <InputText v-model="form.city" placeholder="Toronto" class="w-full" />
+                  </div>
+                  <div>
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
+                      Province
+                    </label>
+                    <Select
+                      v-model="form.province"
+                      :options="provinces"
+                      option-label="label"
+                      option-value="value"
+                      placeholder="Select province"
+                      show-clear
+                      class="w-full"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
+                      Postal Code
+                    </label>
+                    <InputText v-model="form.postal_code" placeholder="M5V 3A8" class="w-full" />
                   </div>
                 </div>
               </div>
@@ -794,6 +1015,8 @@ onMounted(async () => {
                     <Select
                       v-model="form.license_province"
                       :options="provinces"
+                      option-label="label"
+                      option-value="value"
                       placeholder="Province"
                       show-clear
                       class="w-full"
@@ -1042,9 +1265,9 @@ onMounted(async () => {
 
         <!-- ── Security Tab ────────────────────────────────────────────────── -->
         <TabPanel v-if="isEditMode" value="security">
-          <Card>
-            <template #content>
-              <div class="max-w-md">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card>
+              <template #content>
                 <h3
                   class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
                 >
@@ -1052,7 +1275,7 @@ onMounted(async () => {
                 </h3>
                 <p class="text-sm text-surface-500 mb-4">
                   Set a new password for <strong class="text-surface-900">{{ form.email }}</strong
-                  >. The user will be able to log in with the new password immediately.
+                  >. Existing sessions will be signed out immediately.
                 </p>
 
                 <div class="flex flex-col gap-4">
@@ -1099,9 +1322,67 @@ onMounted(async () => {
                     />
                   </div>
                 </div>
-              </div>
-            </template>
-          </Card>
+              </template>
+            </Card>
+
+            <Card>
+              <template #content>
+                <div class="flex items-center justify-between gap-2 mb-4 border-b border-surface-100 pb-2">
+                  <h3 class="text-sm font-semibold text-surface-500 uppercase tracking-wider m-0">
+                    Active Sessions &amp; Linked Accounts
+                  </h3>
+                  <Button
+                    label="Revoke All Sessions"
+                    icon="pi pi-sign-out"
+                    severity="danger"
+                    outlined
+                    size="small"
+                    :disabled="userSessions.length === 0"
+                    :loading="revokingSessions"
+                    @click="revokeAllUserSessions"
+                  />
+                </div>
+
+                <div class="flex flex-wrap gap-2 mb-4">
+                  <Tag
+                    :value="
+                      linkedStatus.google_linked
+                        ? `Google SSO: ${linkedStatus.google_login_email || 'Linked'}`
+                        : 'Google SSO: Not linked'
+                    "
+                    :severity="linkedStatus.google_linked ? 'success' : 'secondary'"
+                    icon="pi pi-google"
+                  />
+                  <Tag
+                    :value="linkedStatus.copilot_linked ? 'GitHub Copilot: Connected' : 'GitHub Copilot: Not connected'"
+                    :severity="linkedStatus.copilot_linked ? 'info' : 'secondary'"
+                    icon="pi pi-github"
+                  />
+                </div>
+
+                <DataTable
+                  :value="userSessions"
+                  :loading="loadingSessions"
+                  size="small"
+                  striped-rows
+                  class="w-full"
+                >
+                  <template #empty>
+                    <div class="text-center py-4 text-surface-400 text-sm">
+                      No active refresh sessions
+                    </div>
+                  </template>
+                  <Column field="jti_prefix" header="Session ID" />
+                  <Column header="Issued">
+                    <template #body="{ data }">{{ fmtDateTime(data.issued_at) }}</template>
+                  </Column>
+                  <Column header="Expires">
+                    <template #body="{ data }">{{ fmtDateTime(data.expires_at) }}</template>
+                  </Column>
+                </DataTable>
+              </template>
+            </Card>
+          </div>
         </TabPanel>
       </TabPanels>
     </Tabs>

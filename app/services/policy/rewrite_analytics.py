@@ -127,18 +127,111 @@ def _agent_name(user):
     )
 
 
-def _earning_row(transaction, quote, account, company, lob, ledger):
+def _format_personal_sort_name(people, fallback_name):
+    """Format personal account insureds as 'Last, First' (sharing last name when identical)."""
+    cleaned = [
+        (
+            (person.get("first_name") or "").strip(),
+            (person.get("last_name") or "").strip(),
+        )
+        for person in people
+        if (person.get("first_name") or "").strip() or (person.get("last_name") or "").strip()
+    ]
+    if cleaned:
+        first0, last0 = cleaned[0]
+        if last0:
+            if len(cleaned) > 1 and all(last.casefold() == last0.casefold() for _, last in cleaned if last):
+                firsts = " & ".join(first for first, _ in cleaned if first)
+                return f"{last0}, {firsts}" if firsts else last0
+            head = f"{last0}, {first0}" if first0 else last0
+            if len(cleaned) > 1:
+                others = " & ".join(
+                    f"{first} {last}".strip() for first, last in cleaned[1:]
+                )
+                return f"{head} & {others}" if others else head
+            return head
+        return first0
+
+    name = (fallback_name or "").strip()
+    if not name or "," in name:
+        return name
+    parts = name.split()
+    if len(parts) >= 2:
+        return f"{parts[-1]}, {' '.join(parts[:-1])}"
+    return name
+
+
+def _client_sort_name(account, quote, fallback_member=None):
+    """Statement-order client label: entity name for commercial, 'Last, First' for personal."""
+    account_name = (account.name if account and account.name else "").strip()
+    is_commercial = bool(account and (account.customer_type or "").lower() == "commercial")
+    named_insureds = [
+        row for row in (getattr(quote, "named_insureds", None) or []) if isinstance(row, dict)
+    ]
+
+    if is_commercial:
+        entity_name = next(
+            ((row.get("company_name") or "").strip() for row in named_insureds if (row.get("company_name") or "").strip()),
+            "",
+        )
+        if not entity_name and fallback_member and fallback_member.company_name:
+            entity_name = fallback_member.company_name.strip()
+        return entity_name or account_name
+
+    # Personal account: prefer structured first/last from named_insureds, else primary member, else parse account.name
+    people = [
+        row for row in named_insureds
+        if (row.get("first_name") or "").strip() or (row.get("last_name") or "").strip()
+    ]
+    if not people and fallback_member is not None:
+        if fallback_member.company_name and not (fallback_member.first_name or fallback_member.last_name):
+            return fallback_member.company_name.strip()
+        people = [{"first_name": fallback_member.first_name, "last_name": fallback_member.last_name}]
+
+    return _format_personal_sort_name(people, account_name)
+
+
+def _primary_members_by_account(customer_codes):
+    codes = {code for code in customer_codes if code}
+    if not codes:
+        return {}
+    links = (
+        db.session.query(models.AccountMemberLink, models.AccountMember)
+        .join(models.AccountMember, models.AccountMemberLink.member_id == models.AccountMember.id)
+        .filter(
+            models.AccountMemberLink.customer_code.in_(codes),
+            models.AccountMemberLink.end_date.is_(None),
+            models.AccountMemberLink.member_type.in_(["entity", "insured"]),
+        )
+        .order_by(
+            models.AccountMemberLink.is_primary.desc(),
+            models.AccountMemberLink.id.asc(),
+        )
+        .all()
+    )
+    by_code = {}
+    for link, member in links:
+        # Prefer entity for commercial, or first primary insured
+        existing = by_code.get(link.customer_code)
+        if existing is None or (link.member_type == "entity" and not existing.company_name):
+            by_code[link.customer_code] = member
+    return by_code
+
+
+def _earning_row(transaction, quote, account, company, lob, ledger, fallback_member=None):
     is_renewal = (
         transaction.transaction_type == "RWL"
         or opening_transaction_type(quote) == "RWL"
     )
     commission = transaction.agent_amount
+    sort_name = _client_sort_name(account, quote, fallback_member=fallback_member)
     return {
         "id": transaction.id,
         "ledger": ledger,
         "policy_number": quote.policy_number,
         "client_customer_code": quote.client_customer_code,
         "client_name": account.name if account else None,
+        "client_sort_name": sort_name or (account.name if account else None),
         "company_name": company.name if company else "Unassigned",
         "lob_name": lob.name if lob else "Unassigned",
         "transaction_type": transaction.transaction_type,
@@ -245,12 +338,35 @@ def _fiscal_transactions(writing_user_id, statement_months):
         models.PolicyRewriteLifecycleTransaction.statement_month.in_(statement_months),
     ).all()
 
+    missing_member_codes = {
+        quote.client_customer_code
+        for _, quote, _, _, _ in (*policy_rows, *lifecycle_rows)
+        if not (getattr(quote, "named_insureds", None) or [])
+    }
+    fallback_members = _primary_members_by_account(missing_member_codes)
+
     rows = [
-        _earning_row(transaction, quote, account, company, lob, "policy")
+        _earning_row(
+            transaction,
+            quote,
+            account,
+            company,
+            lob,
+            "policy",
+            fallback_member=fallback_members.get(quote.client_customer_code),
+        )
         for transaction, quote, account, company, lob in policy_rows
     ]
     rows.extend(
-        _earning_row(transaction, quote, account, company, lob, "lifecycle")
+        _earning_row(
+            transaction,
+            quote,
+            account,
+            company,
+            lob,
+            "lifecycle",
+            fallback_member=fallback_members.get(quote.client_customer_code),
+        )
         for transaction, quote, account, company, lob in lifecycle_rows
     )
     return rows
@@ -354,7 +470,12 @@ def earnings_month_detail(writing_user_id, payment_month):
         f"{year - 1}-12" if month == 1 else f"{year}-{month - 1:02d}"
     )
     rows = _fiscal_transactions(writing_user_id, {statement_month})
-    rows.sort(key=lambda row: (row["client_name"] or "", row["policy_number"] or ""))
+    rows.sort(
+        key=lambda row: (
+            (row.get("client_sort_name") or row.get("client_name") or "").casefold(),
+            (row["policy_number"] or "").casefold(),
+        )
+    )
     transaction_commission = sum((_amount(row["commission"]) for row in rows), Decimal("0"))
     adjustments = models.EarningsAdjustment.query.filter_by(
         payment_month=payment_month,

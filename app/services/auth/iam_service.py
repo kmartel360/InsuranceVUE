@@ -29,8 +29,10 @@ logger = get_logger(__name__)
 IAM_AUDIT_OPERATIONS: frozenset[str] = frozenset({
     "user_create",
     "user_update",
+    "user_self_update",
     "user_delete",
     "user_password_reset",
+    "user_password_change",
     "user_branch_access_update",
     "role_create",
     "role_update",
@@ -87,13 +89,142 @@ def serialize_role(role: models.Role, *, user_count: int = 0) -> dict[str, Any]:
     }
 
 
+def _resolve_org_names(
+    session: Session,
+    users: list[models.User],
+) -> tuple[dict[int, str], dict[int, str]]:
+    brokerage_ids: set[int] = set()
+    branch_ids: set[int] = set()
+    for user in users:
+        if user.brokerage_id:
+            brokerage_ids.add(int(user.brokerage_id))
+        if user.branch_id:
+            branch_ids.add(int(user.branch_id))
+        for bid in user.accessible_branch_ids or ():
+            branch_ids.add(int(bid))
+
+    brokerage_names: dict[int, str] = {}
+    if brokerage_ids:
+        rows = session.execute(
+            sa.select(models.Brokerage.id, models.Brokerage.name).where(
+                models.Brokerage.id.in_(brokerage_ids)
+            )
+        ).all()
+        brokerage_names = {int(bid): str(name) for bid, name in rows}
+
+    branch_names: dict[int, str] = {}
+    if branch_ids:
+        rows = session.execute(
+            sa.select(models.Branch.id, models.Branch.name).where(
+                models.Branch.id.in_(branch_ids)
+            )
+        ).all()
+        branch_names = {int(bid): str(name) for bid, name in rows}
+
+    return brokerage_names, branch_names
+
+
+def _clean_opt_str(value: Any) -> str | None:
+    if value is None:
+        return None
+    cleaned = str(value).strip()
+    return cleaned or None
+
+
+def _apply_phone_fields(
+    pi: Any,
+    data: dict[str, Any],
+    *,
+    allow_legacy_phone: bool = False,
+) -> dict[str, Any]:
+    """Update office/mobile phones & primary_phone_type and keep ``pi.phone`` synced."""
+    changes: dict[str, Any] = {}
+    old_office = _clean_opt_str(pi.office_phone)
+    old_mobile = _clean_opt_str(pi.mobile_phone)
+    old_primary_type = _clean_opt_str(pi.primary_phone_type)
+    old_phone = _clean_opt_str(pi.phone)
+
+    next_office = _clean_opt_str(data["office_phone"]) if "office_phone" in data else old_office
+    next_mobile = _clean_opt_str(data["mobile_phone"]) if "mobile_phone" in data else old_mobile
+    requested_type = (
+        _clean_opt_str(data["primary_phone_type"]) if "primary_phone_type" in data else old_primary_type
+    )
+
+    if (
+        allow_legacy_phone
+        and "phone" in data
+        and "office_phone" not in data
+        and "mobile_phone" not in data
+    ):
+        legacy_phone = _clean_opt_str(data["phone"])
+        if requested_type == "mobile":
+            next_mobile = legacy_phone
+        else:
+            next_office = legacy_phone
+            if legacy_phone and not requested_type:
+                requested_type = "office"
+
+    if requested_type == "mobile" and not next_mobile:
+        if "primary_phone_type" in data and data["primary_phone_type"] == "mobile":
+            raise IamError("Enter a mobile phone number before setting it as primary.", 400)
+        requested_type = "office" if next_office else None
+    elif requested_type == "office" and not next_office:
+        if "primary_phone_type" in data and data["primary_phone_type"] == "office":
+            raise IamError("Enter an office phone number before setting it as primary.", 400)
+        requested_type = "mobile" if next_mobile else None
+
+    if not requested_type:
+        if next_mobile and not next_office:
+            requested_type = "mobile"
+        elif next_office:
+            requested_type = "office"
+        elif next_mobile:
+            requested_type = "mobile"
+
+    next_phone = next_mobile if requested_type == "mobile" else (next_office or next_mobile)
+
+    if next_office != old_office:
+        changes["office_phone"] = {"old": old_office, "new": next_office}
+        pi.office_phone = next_office
+    if next_mobile != old_mobile:
+        changes["mobile_phone"] = {"old": old_mobile, "new": next_mobile}
+        pi.mobile_phone = next_mobile
+    if requested_type != old_primary_type:
+        changes["primary_phone_type"] = {"old": old_primary_type, "new": requested_type}
+        pi.primary_phone_type = requested_type
+    if next_phone != old_phone:
+        changes["phone"] = {"old": old_phone, "new": next_phone}
+        pi.phone = next_phone
+
+    return changes
+
+
 def serialize_iam_user(
     user: models.User,
     *,
     active_sessions: int = 0,
+    brokerage_names: dict[int, str] | None = None,
+    branch_names: dict[int, str] | None = None,
 ) -> dict[str, Any]:
     pi = user.personal_info
     roles: list[Any] = list(getattr(user, "roles", ()) or ())
+    b_names = brokerage_names or {}
+    br_names = branch_names or {}
+    accessible_ids = [int(bid) for bid in (user.accessible_branch_ids or [])]
+    accessible_branch_refs = [
+        {"id": bid, "name": br_names.get(bid, f"Branch #{bid}")} for bid in accessible_ids
+    ]
+    resolved_office = _clean_opt_str(pi.office_phone) if pi else None
+    resolved_mobile = _clean_opt_str(pi.mobile_phone) if pi else None
+    resolved_phone = _clean_opt_str(pi.phone) if pi else None
+    if pi and not resolved_office and not resolved_mobile and resolved_phone:
+        resolved_office = resolved_phone
+    resolved_primary_type = _clean_opt_str(pi.primary_phone_type) if pi else None
+    if not resolved_primary_type:
+        if resolved_mobile and not resolved_office:
+            resolved_primary_type = "mobile"
+        elif resolved_office:
+            resolved_primary_type = "office"
     return {
         "id": user.id,
         "email": user.email,
@@ -103,7 +234,9 @@ def serialize_iam_user(
         "confirmed_at": _iso_date(user.confirmed_at),
         "created_at": _iso_date(user.created_at),
         "brokerage_id": user.brokerage_id,
+        "brokerage_name": b_names.get(int(user.brokerage_id)) if user.brokerage_id else None,
         "branch_id": user.branch_id,
+        "branch_name": br_names.get(int(user.branch_id)) if user.branch_id else None,
         "user_level": user.user_level,
         "department": user.department,
         "employment_type": user.employment_type,
@@ -118,7 +251,8 @@ def serialize_iam_user(
         "default_commission_structure_id": user.default_commission_structure_id,
         "can_manage_branches": bool(user.can_manage_branches),
         "can_view_all_clients": bool(user.can_view_all_clients),
-        "accessible_branch_ids": list(user.accessible_branch_ids or []),
+        "accessible_branch_ids": accessible_ids,
+        "accessible_branches": accessible_branch_refs,
         "monthly_target_policies": user.monthly_target_policies,
         "monthly_target_revenue": (
             float(user.monthly_target_revenue) if user.monthly_target_revenue is not None else None
@@ -132,9 +266,13 @@ def serialize_iam_user(
                 "first_name": pi.first_name,
                 "middle_name": pi.middle_name,
                 "last_name": pi.last_name,
+                "full_name": pi.full_name or None,
                 "business_name": pi.business_name,
                 "email": pi.email,
-                "phone": pi.phone,
+                "phone": resolved_phone,
+                "office_phone": resolved_office,
+                "mobile_phone": resolved_mobile,
+                "primary_phone_type": resolved_primary_type,
                 "address": pi.address,
                 "city": pi.city,
                 "province": pi.province,
@@ -174,8 +312,13 @@ def _count_other_active_admins(session: Session, *, exclude_user_id: int) -> int
     return sum(1 for u in others if user_is_admin(u))
 
 
-def _revoke_all_user_refresh_tokens(session: Session, user_id: int) -> int:
-    result: Any = session.execute(
+def _revoke_all_user_refresh_tokens(
+    session: Session,
+    user_id: int,
+    *,
+    exclude_jti: str | None = None,
+) -> int:
+    stmt = (
         sa.update(models.RefreshToken)
         .where(
             models.RefreshToken.user_id == user_id,
@@ -183,7 +326,29 @@ def _revoke_all_user_refresh_tokens(session: Session, user_id: int) -> int:
         )
         .values(revoked=True)
     )
+    if exclude_jti:
+        stmt = stmt.where(models.RefreshToken.jti != exclude_jti)
+    result: Any = session.execute(stmt)
     return int(getattr(result, "rowcount", 0) or 0)
+
+
+def _validate_org_assignment(
+    session: Session,
+    *,
+    brokerage_id: int | None,
+    branch_id: int | None,
+) -> tuple[int | None, int | None]:
+    if brokerage_id is not None and session.get(models.Brokerage, brokerage_id) is None:
+        raise IamError(f"Brokerage ID {brokerage_id} not found.", 400)
+    if branch_id is not None:
+        branch = session.get(models.Branch, branch_id)
+        if branch is None:
+            raise IamError(f"Branch ID {branch_id} not found.", 400)
+        if brokerage_id is not None and branch.brokerage_id != brokerage_id:
+            raise IamError("Selected branch does not belong to the selected brokerage.", 400)
+        if brokerage_id is None:
+            brokerage_id = int(branch.brokerage_id)
+    return brokerage_id, branch_id
 
 
 def _validate_branch_ids(session: Session, branch_ids: list[int]) -> list[int]:
@@ -264,9 +429,18 @@ def list_users(
     offset = (page - 1) * per_page
     page_rows = all_rows[offset : offset + per_page]
     counts = _active_session_counts(session, [u.id for u in page_rows])
+    brokerage_names, branch_names = _resolve_org_names(session, page_rows)
 
     return {
-        "data": [serialize_iam_user(u, active_sessions=counts.get(u.id, 0)) for u in page_rows],
+        "data": [
+            serialize_iam_user(
+                u,
+                active_sessions=counts.get(u.id, 0),
+                brokerage_names=brokerage_names,
+                branch_names=branch_names,
+            )
+            for u in page_rows
+        ],
         "total": total,
         "page": page,
         "per_page": per_page,
@@ -279,7 +453,13 @@ def get_user_detail(session: Session, user_id: int) -> dict[str, Any]:
     if user is None:
         raise IamError("User not found", 404)
     counts = _active_session_counts(session, [user.id])
-    return serialize_iam_user(user, active_sessions=counts.get(user.id, 0))
+    brokerage_names, branch_names = _resolve_org_names(session, [user])
+    return serialize_iam_user(
+        user,
+        active_sessions=counts.get(user.id, 0),
+        brokerage_names=brokerage_names,
+        branch_names=branch_names,
+    )
 
 
 def create_user(
@@ -298,6 +478,11 @@ def create_user(
     ).scalar_one_or_none():
         raise IamError("Username already exists", 409)
 
+    brokerage_id, branch_id = _validate_org_assignment(
+        session,
+        brokerage_id=data.get("brokerage_id"),
+        branch_id=data.get("branch_id"),
+    )
     accessible_branches = _validate_branch_ids(session, data.get("accessible_branch_ids") or [])
     roles = _load_roles_by_ids(session, data.get("role_ids") or [])
 
@@ -308,8 +493,8 @@ def create_user(
     user.active = bool(data.get("active", True))
     user.is_admin = bool(data.get("is_admin", False))
     user.confirmed_at = _naive_utc_now() if data.get("confirmed", True) else None
-    user.brokerage_id = data.get("brokerage_id")
-    user.branch_id = data.get("branch_id")
+    user.brokerage_id = brokerage_id
+    user.branch_id = branch_id
     user.user_level = data.get("user_level")
     user.department = data.get("department")
     user.employment_type = data.get("employment_type")
@@ -326,12 +511,31 @@ def create_user(
     session.add(user)
     session.flush()
 
-    if data.get("first_name") or data.get("last_name") or data.get("middle_name"):
+    personal_create_fields = (
+        "first_name",
+        "middle_name",
+        "last_name",
+        "business_name",
+        "phone",
+        "office_phone",
+        "mobile_phone",
+        "primary_phone_type",
+        "address",
+        "city",
+        "province",
+        "postal_code",
+        "country",
+    )
+    if any(data.get(f) for f in personal_create_fields):
         pi = models.PersonalInfo()
         pi.user_id = user.id
         pi.first_name = data.get("first_name") or ""
         pi.middle_name = data.get("middle_name") or ""
         pi.last_name = data.get("last_name") or ""
+        for f in ("business_name", "address", "city", "province", "postal_code", "country"):
+            if data.get(f) is not None:
+                setattr(pi, f, _clean_opt_str(data.get(f)))
+        _apply_phone_fields(pi, data, allow_legacy_phone=True)
         session.add(pi)
 
     create_audit_log(
@@ -345,6 +549,7 @@ def create_user(
             "is_admin": user.is_admin,
             "active": user.active,
             "user_level": user.user_level,
+            "brokerage_id": user.brokerage_id,
             "branch_id": user.branch_id,
             "roles": [r.name for r in roles],
         },
@@ -352,7 +557,13 @@ def create_user(
     )
     session.commit()
     logger.info("iam.user.created", target_user_id=user.id, actor_user_id=actor.id)
-    return serialize_iam_user(user, active_sessions=0)
+    brokerage_names, branch_names = _resolve_org_names(session, [user])
+    return serialize_iam_user(
+        user,
+        active_sessions=0,
+        brokerage_names=brokerage_names,
+        branch_names=branch_names,
+    )
 
 
 def update_user(
@@ -442,6 +653,16 @@ def update_user(
             changes["accessible_branch_ids"] = {"old": old_branches, "new": validated_branches}
         user.accessible_branch_ids = validated_branches or None
 
+    if "brokerage_id" in data or "branch_id" in data:
+        next_brokerage_id = data.get("brokerage_id", user.brokerage_id)
+        next_branch_id = data.get("branch_id", user.branch_id)
+        validated_brokerage_id, validated_branch_id = _validate_org_assignment(
+            session,
+            brokerage_id=next_brokerage_id,
+            branch_id=next_branch_id,
+        )
+        data = {**data, "brokerage_id": validated_brokerage_id, "branch_id": validated_branch_id}
+
     direct_fields = (
         "brokerage_id",
         "branch_id",
@@ -482,16 +703,34 @@ def update_user(
                 }
                 setattr(user, decimal_field, new_val)
 
-    name_fields = ("first_name", "middle_name", "last_name")
-    if any(f in data for f in name_fields):
+    pi_text_fields = (
+        "first_name",
+        "middle_name",
+        "last_name",
+        "business_name",
+        "address",
+        "city",
+        "province",
+        "postal_code",
+        "country",
+    )
+    pi_phone_fields = ("phone", "office_phone", "mobile_phone", "primary_phone_type")
+    if any(f in data for f in (*pi_text_fields, *pi_phone_fields)):
         pi = user.personal_info
         if pi is None:
             pi = models.PersonalInfo()
             pi.user_id = user.id
             session.add(pi)
-        for f in name_fields:
+        for f in pi_text_fields:
             if f in data:
-                setattr(pi, f, data[f])
+                old_pi_val = _clean_opt_str(getattr(pi, f))
+                new_pi_val = _clean_opt_str(data[f])
+                if old_pi_val != new_pi_val:
+                    changes[f] = {"old": old_pi_val, "new": new_pi_val}
+                    setattr(pi, f, new_pi_val)
+        if any(f in data for f in pi_phone_fields):
+            phone_changes = _apply_phone_fields(pi, data, allow_legacy_phone=True)
+            changes.update(phone_changes)
 
     if was_active and not next_active:
         revoked = _revoke_all_user_refresh_tokens(session, user.id)
@@ -509,7 +748,13 @@ def update_user(
     session.commit()
     logger.info("iam.user.updated", target_user_id=user.id, actor_user_id=actor.id, fields=sorted(changes))
     counts = _active_session_counts(session, [user.id])
-    return serialize_iam_user(user, active_sessions=counts.get(user.id, 0))
+    brokerage_names, branch_names = _resolve_org_names(session, [user])
+    return serialize_iam_user(
+        user,
+        active_sessions=counts.get(user.id, 0),
+        brokerage_names=brokerage_names,
+        branch_names=branch_names,
+    )
 
 
 def deactivate_user(session: Session, user_id: int, *, actor: models.User) -> int:
@@ -634,61 +879,38 @@ def update_self_profile(
     user: models.User,
     data: dict[str, Any],
 ) -> dict[str, Any]:
-    if "email" in data and data["email"] is not None:
-        new_email = str(data["email"]).strip()
-        if new_email != user.email:
-            exists = session.execute(
-                sa.select(models.User.id).where(
-                    models.User.email == new_email,
-                    models.User.id != user.id,
-                )
-            ).scalar_one_or_none()
-            if exists is not None:
-                raise IamError("Email already in use", 400)
-            user.email = new_email
+    """Self-service profile updates are restricted strictly to broker phone numbers."""
+    allowed_fields = ("office_phone", "mobile_phone", "primary_phone_type")
+    filtered = {k: v for k, v in data.items() if k in allowed_fields}
+    if not filtered:
+        raise IamError("Only phone number fields can be updated from your profile.", 400)
 
-    if "username" in data:
-        new_username = (str(data["username"]).strip() or None) if data["username"] else None
-        if new_username != user.username:
-            if new_username:
-                exists = session.execute(
-                    sa.select(models.User.id).where(
-                        models.User.username == new_username,
-                        models.User.id != user.id,
-                    )
-                ).scalar_one_or_none()
-                if exists is not None:
-                    raise IamError("Username already in use", 400)
-            user.username = new_username
+    pi = user.personal_info
+    if pi is None:
+        pi = models.PersonalInfo()
+        pi.user_id = user.id
+        session.add(pi)
 
-    personal_fields = (
-        "first_name",
-        "middle_name",
-        "last_name",
-        "business_name",
-        "phone",
-        "address",
-        "city",
-        "province",
-        "postal_code",
-        "country",
-        "timezone",
-        "has_spouse",
-        "num_dependent_children",
-    )
-    if any(f in data for f in personal_fields):
-        pi = user.personal_info
-        if pi is None:
-            pi = models.PersonalInfo()
-            pi.user_id = user.id
-            session.add(pi)
-        for f in personal_fields:
-            if f in data:
-                setattr(pi, f, data[f])
-
+    changes = _apply_phone_fields(pi, filtered, allow_legacy_phone=False)
+    if changes:
+        create_audit_log(
+            db,
+            "user_self_update",
+            "User",
+            user.id,
+            changes=changes,
+            note="Self-service phone number update",
+        )
     session.commit()
+    logger.info("iam.user.self_updated", user_id=user.id, fields=sorted(changes))
     counts = _active_session_counts(session, [user.id])
-    return serialize_iam_user(user, active_sessions=counts.get(user.id, 0))
+    brokerage_names, branch_names = _resolve_org_names(session, [user])
+    return serialize_iam_user(
+        user,
+        active_sessions=counts.get(user.id, 0),
+        brokerage_names=brokerage_names,
+        branch_names=branch_names,
+    )
 
 
 def change_self_password(
@@ -697,14 +919,24 @@ def change_self_password(
     *,
     current_password: str,
     new_password: str,
-) -> None:
+    keep_refresh_jti: str | None = None,
+) -> int:
     if not verify_password(current_password, user.password):
         logger.warning("auth.password_change.invalid_current", user_id=user.id)
         raise IamError("Current password is incorrect", 400)
     user.password = hash_password(new_password)
-    revoked = _revoke_all_user_refresh_tokens(session, user.id)
+    revoked = _revoke_all_user_refresh_tokens(session, user.id, exclude_jti=keep_refresh_jti)
+    create_audit_log(
+        db,
+        "user_password_change",
+        "User",
+        user.id,
+        changes={"sessions_revoked": revoked},
+        note="Self-service password change",
+    )
     session.commit()
     logger.info("auth.password.changed", user_id=user.id, sessions_revoked=revoked)
+    return revoked
 
 
 # ---------------------------------------------------------------------------
@@ -873,7 +1105,12 @@ def delete_role(session: Session, role_id: int, *, actor: models.User) -> None:
 # ---------------------------------------------------------------------------
 
 
-def list_user_sessions(session: Session, user_id: int) -> list[dict[str, Any]]:
+def list_user_sessions(
+    session: Session,
+    user_id: int,
+    *,
+    current_refresh_jti: str | None = None,
+) -> list[dict[str, Any]]:
     user = session.get(models.User, user_id)
     if user is None:
         raise IamError("User not found", 404)
@@ -893,27 +1130,73 @@ def list_user_sessions(session: Session, user_id: int) -> list[dict[str, Any]]:
             "jti_prefix": r.jti[:8],
             "issued_at": _iso_date(r.issued_at),
             "expires_at": _iso_date(r.expires_at),
+            "is_current": bool(current_refresh_jti and r.jti == current_refresh_jti),
         }
         for r in rows
     ]
 
 
-def revoke_user_sessions(session: Session, user_id: int, *, actor: models.User) -> int:
+def revoke_user_sessions(
+    session: Session,
+    user_id: int,
+    *,
+    actor: models.User,
+    exclude_jti: str | None = None,
+) -> int:
     user = session.get(models.User, user_id)
     if user is None:
         raise IamError("User not found", 404)
-    revoked = _revoke_all_user_refresh_tokens(session, user_id)
+    revoked = _revoke_all_user_refresh_tokens(session, user_id, exclude_jti=exclude_jti)
+    note = (
+        "Signed out other devices (self-service)"
+        if actor.id == user_id and exclude_jti
+        else f"Sessions revoked by {actor.email}"
+    )
     create_audit_log(
         db,
         "session_revoke",
         "User",
         user_id,
         changes={"user_email": user.email, "revoked_count": revoked},
-        note=f"Sessions revoked by {actor.email}",
+        note=note,
     )
     session.commit()
     logger.info("iam.sessions.revoked", target_user_id=user_id, actor_user_id=actor.id, count=revoked)
     return revoked
+
+
+def revoke_single_user_session(
+    session: Session,
+    user_id: int,
+    session_id: int,
+    *,
+    actor: models.User,
+) -> None:
+    token = session.execute(
+        sa.select(models.RefreshToken).where(
+            models.RefreshToken.id == session_id,
+            models.RefreshToken.user_id == user_id,
+            models.RefreshToken.revoked.is_(False),
+        )
+    ).scalar_one_or_none()
+    if token is None:
+        raise IamError("Active session not found", 404)
+    token.revoked = True
+    create_audit_log(
+        db,
+        "session_revoke",
+        "User",
+        user_id,
+        changes={"session_id": session_id, "jti_prefix": token.jti[:8]},
+        note="Session revoked (self-service)" if actor.id == user_id else f"Session revoked by {actor.email}",
+    )
+    session.commit()
+    logger.info(
+        "iam.session.revoked_single",
+        target_user_id=user_id,
+        session_id=session_id,
+        actor_user_id=actor.id,
+    )
 
 
 def get_iam_overview(session: Session) -> dict[str, Any]:

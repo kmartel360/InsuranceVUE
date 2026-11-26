@@ -262,6 +262,9 @@ class PersonalInfo(db.Model):
         return ' '.join(parts) if parts else ''
     email = db.Column(db.String(256))
     phone = db.Column(db.String(64))
+    office_phone = db.Column(db.String(64))
+    mobile_phone = db.Column(db.String(64))
+    primary_phone_type = db.Column(db.String(16), nullable=True)  # 'office' or 'mobile'
     address = db.Column(db.String(512))
     city = db.Column(db.String(128))
     province = db.Column(db.String(64))

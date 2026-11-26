@@ -217,7 +217,7 @@ const navItems = [
   { label: "Insurers", to: "/insurance-companies", icon: "pi-building" },
   { label: "Google Contacts", to: "/google-contacts", icon: "pi-google" },
   { label: "Email Templates", to: "/email-templates", icon: "pi-envelope" },
-  { label: "Account Settings", to: "/account-settings", icon: "pi-user-edit" },
+  { label: "My Profile", to: "/account-settings", icon: "pi-user" },
 ];
 
 const adminItem = { label: "Admin", to: "/admin", icon: "pi-shield" };

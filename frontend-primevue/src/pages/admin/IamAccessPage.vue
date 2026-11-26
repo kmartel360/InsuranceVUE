@@ -219,9 +219,11 @@ const totalAuditPages = ref(1);
 const auditOperationOptions = [
   { label: "All IAM Events", value: "" },
   { label: "User Created", value: "user_create" },
-  { label: "User Updated", value: "user_update" },
+  { label: "User Updated (Admin)", value: "user_update" },
+  { label: "Self Phone Update", value: "user_self_update" },
   { label: "User Deactivated", value: "user_delete" },
-  { label: "Password Reset", value: "user_password_reset" },
+  { label: "Password Reset (Admin)", value: "user_password_reset" },
+  { label: "Password Changed (Self)", value: "user_password_change" },
   { label: "Branch Access Updated", value: "user_branch_access_update" },
   { label: "Role Created", value: "role_create" },
   { label: "Role Updated", value: "role_update" },
@@ -253,7 +255,13 @@ const scopeSeverity = (scope: string): "info" | "success" | "secondary" | "dange
 const auditSeverity = (op: string): "success" | "info" | "warn" | "danger" | "secondary" => {
   if (op.endsWith("_create")) return "success";
   if (op.endsWith("_delete") || op === "session_revoke") return "danger";
-  if (op === "user_password_reset" || op === "user_branch_access_update") return "warn";
+  if (
+    op === "user_password_reset" ||
+    op === "user_password_change" ||
+    op === "user_branch_access_update"
+  ) {
+    return "warn";
+  }
   return "info";
 };
 
@@ -668,10 +676,10 @@ onMounted(async () => {
             size="small"
             @click="router.push('/admin')"
           />
-          <h2 class="text-2xl font-bold text-surface-900 m-0">Access Control &amp; IAM</h2>
+          <h2 class="text-2xl font-bold text-surface-900 m-0">Users &amp; Access Control</h2>
         </div>
         <p class="text-sm text-surface-500 m-0 mt-1 ml-10">
-          Centralized user visibility scopes, role permissions, active sessions, and security audit trail
+          Manage system users, visibility scopes, role permissions, active sessions, and security audit trail
         </p>
       </div>
       <div class="flex items-center gap-2 flex-wrap">

@@ -99,10 +99,11 @@ def generate_access_token(
     *,
     expiration_hours: int | None = None,
     token_type: str = "access",
+    session_jti: str | None = None,
 ) -> str:
     now = _utc_now()
     hours = _access_token_expiry_hours(expiration_hours)
-    payload = {
+    payload: dict[str, Any] = {
         "jti": str(uuid.uuid4()),
         "type": token_type,
         "user_id": user.id,
@@ -111,6 +112,8 @@ def generate_access_token(
         "exp": now + timedelta(hours=hours),
         "iat": now,
     }
+    if session_jti:
+        payload["sid"] = session_jti
     return jwt.encode(payload, get_jwt_secret(), algorithm=JWT_ALGORITHM)
 
 
@@ -119,10 +122,11 @@ def generate_refresh_token(
     user: models.User,
     *,
     remember_me: bool = True,
+    jti: str | None = None,
 ) -> str:
     now = _utc_now()
     expires_at = now + timedelta(days=REFRESH_TOKEN_EXPIRATION_DAYS)
-    jti = str(uuid.uuid4())
+    jti = jti or str(uuid.uuid4())
     payload = {
         "jti": jti,
         "type": "refresh",
@@ -240,8 +244,9 @@ def authenticate_user(
         session.flush()
         logger.info("auth.password.rehashed", user_id=user.id)
 
-    access_token = generate_access_token(user)
-    refresh_token = generate_refresh_token(session, user, remember_me=remember_me)
+    session_jti = str(uuid.uuid4())
+    access_token = generate_access_token(user, session_jti=session_jti)
+    refresh_token = generate_refresh_token(session, user, remember_me=remember_me, jti=session_jti)
     logger.info("auth.login.succeeded", user_id=user.id, method="password")
     return user, access_token, refresh_token
 
@@ -349,13 +354,14 @@ def refresh_session(session: Session, *, refresh_token: str) -> tuple[str, str]:
     remember_me = bool(payload.get("remember_me", True))
 
     if is_dev:
-        new_access_token = generate_access_token(user)
+        new_access_token = generate_access_token(user, session_jti=str(jti) if jti else None)
         logger.info("auth.refresh.succeeded", user_id=user.id, rotated=False)
         return new_access_token, refresh_token
 
     db_token.revoked = True
-    new_access_token = generate_access_token(user)
-    new_refresh_token = generate_refresh_token(session, user, remember_me=remember_me)
+    next_jti = str(uuid.uuid4())
+    new_access_token = generate_access_token(user, session_jti=next_jti)
+    new_refresh_token = generate_refresh_token(session, user, remember_me=remember_me, jti=next_jti)
     logger.info("auth.refresh.succeeded", user_id=user.id, rotated=True)
     return new_access_token, new_refresh_token
 
