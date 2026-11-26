@@ -37,3 +37,11 @@ def verify_password(password, password_hash):
         return True
     except (VerifyMismatchError, Exception):
         return False
+
+
+def check_needs_rehash(password_hash: str) -> bool:
+    """Return True if an Argon2 hash should be transparently upgraded on login."""
+    try:
+        return bool(ph.check_needs_rehash(password_hash))
+    except Exception:
+        return False

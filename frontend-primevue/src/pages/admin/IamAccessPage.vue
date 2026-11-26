@@ -1,0 +1,1565 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
+import { useToast } from "primevue/usetoast";
+
+import Button from "primevue/button";
+import Card from "primevue/card";
+import Checkbox from "primevue/checkbox";
+import Column from "primevue/column";
+import DataTable from "primevue/datatable";
+import Dialog from "primevue/dialog";
+import IconField from "primevue/iconfield";
+import InputIcon from "primevue/inputicon";
+import InputText from "primevue/inputtext";
+import Message from "primevue/message";
+import MultiSelect from "primevue/multiselect";
+import Paginator from "primevue/paginator";
+import Select from "primevue/select";
+import Tab from "primevue/tab";
+import TabList from "primevue/tablist";
+import TabPanel from "primevue/tabpanel";
+import TabPanels from "primevue/tabpanels";
+import Tabs from "primevue/tabs";
+import Tag from "primevue/tag";
+import Toast from "primevue/toast";
+
+import iamApi, {
+  type IamAuditLogItem,
+  type IamOverview,
+  type IamRole,
+  type IamUser,
+  type PermissionDefinition,
+  type UserSession,
+} from "@/services/iamApi";
+import { branchesApi, brokeragesApi } from "@/services/organizationsApi";
+import { fmtDateTime } from "@/utils/datetime";
+
+const router = useRouter();
+const toast = useToast();
+
+// ─── Top-level state ──────────────────────────────────────────────────────────
+
+const activeTab = ref("users");
+const overview = ref<IamOverview | null>(null);
+const permissions = ref<PermissionDefinition[]>([]);
+const roles = ref<IamRole[]>([]);
+const brokerages = ref<{ id: number; name: string }[]>([]);
+const branches = ref<{ id: number; name: string; brokerage_id: number }[]>([]);
+
+// ─── Users Matrix state ───────────────────────────────────────────────────────
+
+const users = ref<IamUser[]>([]);
+const loadingUsers = ref(false);
+const userSearch = ref("");
+const userActiveFilter = ref("");
+const userRoleFilter = ref("");
+const userBrokerageFilter = ref<number | null>(null);
+const userScopeFilter = ref("");
+const userPage = ref(1);
+const userPerPage = ref(25);
+const totalUsers = ref(0);
+const totalUserPages = ref(1);
+
+// ─── Access Control Editor Dialog ─────────────────────────────────────────────
+
+const accessDialog = ref(false);
+const savingAccess = ref(false);
+const accessTarget = ref<IamUser | null>(null);
+const accessForm = ref({
+  active: true,
+  is_admin: false,
+  user_level: "agent" as "agent" | "branch_manager" | "regional_manager" | "corporate",
+  brokerage_id: null as number | null,
+  branch_id: null as number | null,
+  accessible_branch_ids: [] as number[],
+  can_view_all_clients: false,
+  can_manage_branches: false,
+  role_ids: [] as number[],
+});
+
+const userLevelOptions = [
+  { label: "Agent", value: "agent" },
+  { label: "Branch Manager", value: "branch_manager" },
+  { label: "Regional Manager", value: "regional_manager" },
+  { label: "Corporate (Brokerage-wide)", value: "corporate" },
+];
+
+const scopeFilterOptions = [
+  { label: "All Scopes", value: "" },
+  { label: "Unrestricted", value: "unrestricted" },
+  { label: "Brokerage-wide", value: "brokerage" },
+  { label: "Branch-scoped", value: "branch" },
+  { label: "No Access (Fail-Closed)", value: "none" },
+];
+
+const accessBrokerageBranches = computed(() => {
+  if (!accessForm.value.brokerage_id) return branches.value;
+  const bid = Number(accessForm.value.brokerage_id);
+  return branches.value.filter((b) => Number(b.brokerage_id) === bid);
+});
+
+const liveEffectivePreview = computed(() => {
+  const f = accessForm.value;
+  const hasAdminRole = roles.value.some(
+    (r) => f.role_ids.includes(r.id) && r.name.toLowerCase() === "admin",
+  );
+  if (f.is_admin || hasAdminRole) {
+    return {
+      severity: "info" as const,
+      label: "Unrestricted (Admin)",
+      detail: "Full visibility across all brokerages, branches, accounts, and administrative tools.",
+    };
+  }
+  if (f.can_view_all_clients) {
+    return {
+      severity: "success" as const,
+      label: "Unrestricted (View All Clients)",
+      detail: "Can view and work with clients across all branches regardless of primary branch.",
+    };
+  }
+  if (f.user_level === "corporate") {
+    if (f.brokerage_id) {
+      return {
+        severity: "success" as const,
+        label: "Brokerage-wide",
+        detail: "Can access all branches belonging to their assigned brokerage.",
+      };
+    }
+    return {
+      severity: "warn" as const,
+      label: "No Access (Missing Brokerage)",
+      detail: "Fail-closed: assign a brokerage so this corporate user can see records.",
+    };
+  }
+  const combined = new Set<number>(f.accessible_branch_ids);
+  if (f.branch_id) combined.add(f.branch_id);
+  if (combined.size > 0) {
+    return {
+      severity: "secondary" as const,
+      label: combined.size === 1 ? "1 Branch" : `${combined.size} Branches`,
+      detail: `Scoped strictly to ${combined.size} branch${combined.size === 1 ? "" : "es"}.`,
+    };
+  }
+  return {
+    severity: "warn" as const,
+    label: "No Access (Unassigned)",
+    detail: "Fail-closed: user has no branch assignment and will see zero client accounts.",
+  };
+});
+
+// ─── Sessions Dialog ──────────────────────────────────────────────────────────
+
+const sessionsDialog = ref(false);
+const sessionsTarget = ref<IamUser | null>(null);
+const sessionsList = ref<UserSession[]>([]);
+const loadingSessions = ref(false);
+const revokingSessions = ref(false);
+
+// ─── Password Reset Dialog ────────────────────────────────────────────────────
+
+const passwordDialog = ref(false);
+const passwordTarget = ref<IamUser | null>(null);
+const passwordForm = ref({ newPassword: "", confirmPassword: "" });
+const savingPassword = ref(false);
+
+const passwordChecks = computed(() => {
+  const pw = passwordForm.value.newPassword;
+  return {
+    length: pw.length >= 12,
+    upper: /[A-Z]/.test(pw),
+    lower: /[a-z]/.test(pw),
+    number: /[0-9]/.test(pw),
+    match: !!pw && pw === passwordForm.value.confirmPassword,
+  };
+});
+
+const passwordValid = computed(
+  () =>
+    passwordChecks.value.length &&
+    passwordChecks.value.upper &&
+    passwordChecks.value.lower &&
+    passwordChecks.value.number &&
+    passwordChecks.value.match,
+);
+
+// ─── Roles & Permissions state ────────────────────────────────────────────────
+
+const loadingRoles = ref(false);
+const roleDialog = ref(false);
+const editingRole = ref<IamRole | null>(null);
+const savingRole = ref(false);
+const roleForm = ref({
+  name: "",
+  description: "",
+  permissions: [] as string[],
+});
+
+const groupedPermissions = computed(() => {
+  const groups = new Map<string, PermissionDefinition[]>();
+  for (const perm of permissions.value) {
+    const existing = groups.get(perm.group) ?? [];
+    existing.push(perm);
+    groups.set(perm.group, existing);
+  }
+  return Array.from(groups.entries()).map(([group, items]) => ({ group, items }));
+});
+
+// ─── Audit Logs state ─────────────────────────────────────────────────────────
+
+const auditLogs = ref<IamAuditLogItem[]>([]);
+const loadingAudit = ref(false);
+const auditOperationFilter = ref("");
+const auditOperatorFilter = ref("");
+const auditPage = ref(1);
+const auditPerPage = ref(25);
+const totalAuditLogs = ref(0);
+const totalAuditPages = ref(1);
+
+const auditOperationOptions = [
+  { label: "All IAM Events", value: "" },
+  { label: "User Created", value: "user_create" },
+  { label: "User Updated", value: "user_update" },
+  { label: "User Deactivated", value: "user_delete" },
+  { label: "Password Reset", value: "user_password_reset" },
+  { label: "Branch Access Updated", value: "user_branch_access_update" },
+  { label: "Role Created", value: "role_create" },
+  { label: "Role Updated", value: "role_update" },
+  { label: "Role Deleted", value: "role_delete" },
+  { label: "Sessions Revoked", value: "session_revoke" },
+];
+
+// ─── Formatting helpers ───────────────────────────────────────────────────────
+
+const getUserDisplayName = (user: IamUser) => {
+  const first = user.first_name || user.personal_info?.first_name || "";
+  const last = user.last_name || user.personal_info?.last_name || "";
+  return `${first} ${last}`.trim() || user.username || user.email;
+};
+
+const getBranchName = (id: number | null | undefined) =>
+  id ? branches.value.find((b) => b.id === id)?.name || `Branch #${id}` : "—";
+
+const getBrokerageName = (id: number | null | undefined) =>
+  id ? brokerages.value.find((b) => b.id === id)?.name || "" : "";
+
+const scopeSeverity = (scope: string): "info" | "success" | "secondary" | "danger" => {
+  if (scope === "unrestricted") return "info";
+  if (scope === "brokerage") return "success";
+  if (scope === "branch") return "secondary";
+  return "danger";
+};
+
+const auditSeverity = (op: string): "success" | "info" | "warn" | "danger" | "secondary" => {
+  if (op.endsWith("_create")) return "success";
+  if (op.endsWith("_delete") || op === "session_revoke") return "danger";
+  if (op === "user_password_reset" || op === "user_branch_access_update") return "warn";
+  return "info";
+};
+
+const formatChangesPreview = (changes: unknown): string => {
+  if (!changes) return "—";
+  if (typeof changes === "string") return changes;
+  try {
+    const text = JSON.stringify(changes);
+    return text.length > 140 ? `${text.slice(0, 140)}…` : text;
+  } catch {
+    return String(changes);
+  }
+};
+
+const extractError = (err: unknown, fallback: string): string => {
+  const e = err as { response?: { data?: { error?: string; message?: string } }; message?: string };
+  return e?.response?.data?.error || e?.response?.data?.message || e?.message || fallback;
+};
+
+// ─── Loaders ──────────────────────────────────────────────────────────────────
+
+const loadOverview = async () => {
+  try {
+    overview.value = await iamApi.getOverview();
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: extractError(err, "Failed to load IAM overview."),
+      life: 4000,
+    });
+  }
+};
+
+const loadUsers = async () => {
+  loadingUsers.value = true;
+  try {
+    const params: Record<string, string | number> = {
+      page: userPage.value,
+      per_page: userPerPage.value,
+    };
+    if (userSearch.value.trim()) params.search = userSearch.value.trim();
+    if (userActiveFilter.value !== "") params.active = userActiveFilter.value;
+    if (userRoleFilter.value) params.role = userRoleFilter.value;
+    if (userBrokerageFilter.value) params.brokerage_id = userBrokerageFilter.value;
+    if (userScopeFilter.value) params.scope = userScopeFilter.value;
+
+    const res = await iamApi.getUsers(params);
+    users.value = res.data;
+    totalUsers.value = res.total;
+    totalUserPages.value = res.total_pages || 1;
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: extractError(err, "Failed to load users."),
+      life: 4000,
+    });
+  } finally {
+    loadingUsers.value = false;
+  }
+};
+
+const loadRolesAndCatalogue = async () => {
+  loadingRoles.value = true;
+  try {
+    const [rolesData, permsData] = await Promise.all([iamApi.getRoles(), iamApi.getPermissions()]);
+    roles.value = rolesData;
+    permissions.value = permsData;
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: extractError(err, "Failed to load roles and permissions."),
+      life: 4000,
+    });
+  } finally {
+    loadingRoles.value = false;
+  }
+};
+
+const loadAuditLogs = async () => {
+  loadingAudit.value = true;
+  try {
+    const params: { page: number; per_page: number; operation?: string; operator?: string } = {
+      page: auditPage.value,
+      per_page: auditPerPage.value,
+    };
+    if (auditOperationFilter.value) params.operation = auditOperationFilter.value;
+    if (auditOperatorFilter.value.trim()) params.operator = auditOperatorFilter.value.trim();
+    const res = await iamApi.getAuditLogs(params);
+    auditLogs.value = res.data;
+    totalAuditLogs.value = res.total;
+    totalAuditPages.value = res.total_pages || 1;
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: extractError(err, "Failed to load audit logs."),
+      life: 4000,
+    });
+  } finally {
+    loadingAudit.value = false;
+  }
+};
+
+const loadOrgReference = async () => {
+  const [brokRes, branchRes] = await Promise.allSettled([
+    brokeragesApi.list({ is_active: true }),
+    branchesApi.list({ is_active: true }),
+  ]);
+  if (brokRes.status === "fulfilled") {
+    brokerages.value = (brokRes.value as { brokerages?: { id: number; name: string }[] }).brokerages ?? [];
+  }
+  if (branchRes.status === "fulfilled") {
+    branches.value =
+      (branchRes.value as { branches?: { id: number; name: string; brokerage_id: number }[] }).branches ?? [];
+  }
+};
+
+const refreshAll = async () => {
+  await Promise.all([loadOverview(), loadUsers(), loadRolesAndCatalogue(), loadAuditLogs()]);
+};
+
+// ─── User Access actions ──────────────────────────────────────────────────────
+
+const openAccessDialog = (user: IamUser) => {
+  accessTarget.value = user;
+  accessForm.value = {
+    active: user.active,
+    is_admin: user.is_admin,
+    user_level: (user.user_level as typeof accessForm.value.user_level) || "agent",
+    brokerage_id: user.brokerage_id ?? null,
+    branch_id: user.branch_id ?? null,
+    accessible_branch_ids: [...(user.accessible_branch_ids ?? [])],
+    can_view_all_clients: Boolean(user.can_view_all_clients),
+    can_manage_branches: Boolean(user.can_manage_branches),
+    role_ids: (user.roles ?? []).map((r) => r.id),
+  };
+  accessDialog.value = true;
+};
+
+const openAccessForAlertUser = async (userId: number) => {
+  const existing = users.value.find((u) => u.id === userId);
+  if (existing) {
+    openAccessDialog(existing);
+    return;
+  }
+  userScopeFilter.value = "none";
+  userPage.value = 1;
+  await loadUsers();
+  const loaded = users.value.find((u) => u.id === userId);
+  if (loaded) openAccessDialog(loaded);
+};
+
+const saveAccessChanges = async () => {
+  if (!accessTarget.value) return;
+  savingAccess.value = true;
+  try {
+    await iamApi.updateUser(accessTarget.value.id, {
+      active: accessForm.value.active,
+      is_admin: accessForm.value.is_admin,
+      user_level: accessForm.value.user_level,
+      brokerage_id: accessForm.value.brokerage_id,
+      branch_id: accessForm.value.branch_id,
+      accessible_branch_ids: accessForm.value.accessible_branch_ids,
+      can_view_all_clients: accessForm.value.can_view_all_clients,
+      can_manage_branches: accessForm.value.can_manage_branches,
+      role_ids: accessForm.value.role_ids,
+    });
+    toast.add({
+      severity: "success",
+      summary: "Access Updated",
+      detail: `Updated access controls for ${accessTarget.value.email}.`,
+      life: 3000,
+    });
+    accessDialog.value = false;
+    await refreshAll();
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Update Failed",
+      detail: extractError(err, "Could not update user access."),
+      life: 4500,
+    });
+  } finally {
+    savingAccess.value = false;
+  }
+};
+
+const toggleUserActive = async (user: IamUser) => {
+  try {
+    if (user.active) {
+      await iamApi.deactivateUser(user.id);
+      toast.add({
+        severity: "success",
+        summary: "User Deactivated",
+        detail: `${user.email} was deactivated and signed out of active sessions.`,
+        life: 3500,
+      });
+    } else {
+      await iamApi.updateUser(user.id, { active: true });
+      toast.add({
+        severity: "success",
+        summary: "User Reactivated",
+        detail: `${user.email} is now active.`,
+        life: 3000,
+      });
+    }
+    await refreshAll();
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Action Blocked",
+      detail: extractError(err, "Could not change user status."),
+      life: 4500,
+    });
+  }
+};
+
+// ─── Session actions ──────────────────────────────────────────────────────────
+
+const openSessionsDialog = async (user: IamUser) => {
+  sessionsTarget.value = user;
+  sessionsList.value = [];
+  sessionsDialog.value = true;
+  loadingSessions.value = true;
+  try {
+    sessionsList.value = await iamApi.getUserSessions(user.id);
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: extractError(err, "Failed to load active sessions."),
+      life: 4000,
+    });
+  } finally {
+    loadingSessions.value = false;
+  }
+};
+
+const revokeAllSessions = async () => {
+  if (!sessionsTarget.value) return;
+  revokingSessions.value = true;
+  try {
+    const res = await iamApi.revokeUserSessions(sessionsTarget.value.id);
+    toast.add({
+      severity: "success",
+      summary: "Sessions Revoked",
+      detail: res.message,
+      life: 3500,
+    });
+    sessionsList.value = [];
+    await Promise.all([loadOverview(), loadUsers(), loadAuditLogs()]);
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: extractError(err, "Failed to revoke sessions."),
+      life: 4000,
+    });
+  } finally {
+    revokingSessions.value = false;
+  }
+};
+
+// ─── Password Reset actions ───────────────────────────────────────────────────
+
+const openPasswordDialog = (user: IamUser) => {
+  passwordTarget.value = user;
+  passwordForm.value = { newPassword: "", confirmPassword: "" };
+  passwordDialog.value = true;
+};
+
+const submitPasswordReset = async () => {
+  if (!passwordTarget.value || !passwordValid.value) return;
+  savingPassword.value = true;
+  try {
+    const res = await iamApi.resetPassword(passwordTarget.value.id, passwordForm.value.newPassword);
+    toast.add({
+      severity: "success",
+      summary: "Password Reset",
+      detail: `Password updated for ${passwordTarget.value.email} (${res.sessions_revoked} session(s) signed out).`,
+      life: 4000,
+    });
+    passwordDialog.value = false;
+    await Promise.all([loadOverview(), loadUsers(), loadAuditLogs()]);
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: extractError(err, "Failed to reset password."),
+      life: 4500,
+    });
+  } finally {
+    savingPassword.value = false;
+  }
+};
+
+// ─── Role CRUD actions ────────────────────────────────────────────────────────
+
+const openCreateRole = () => {
+  editingRole.value = null;
+  roleForm.value = { name: "", description: "", permissions: [] };
+  roleDialog.value = true;
+};
+
+const openEditRole = (role: IamRole) => {
+  editingRole.value = role;
+  roleForm.value = {
+    name: role.name,
+    description: role.description || "",
+    permissions: [...(role.permissions ?? [])],
+  };
+  roleDialog.value = true;
+};
+
+const togglePermissionGroup = (groupItems: PermissionDefinition[], selectAll: boolean) => {
+  const keys = groupItems.map((i) => i.key);
+  const current = new Set(roleForm.value.permissions);
+  for (const k of keys) {
+    if (selectAll) current.add(k);
+    else current.delete(k);
+  }
+  roleForm.value.permissions = Array.from(current);
+};
+
+const saveRole = async () => {
+  if (!roleForm.value.name.trim()) return;
+  savingRole.value = true;
+  try {
+    if (editingRole.value) {
+      const payload = editingRole.value.is_system
+        ? { description: roleForm.value.description.trim() || null }
+        : {
+            name: roleForm.value.name.trim(),
+            description: roleForm.value.description.trim() || null,
+            permissions: roleForm.value.permissions,
+          };
+      await iamApi.updateRole(editingRole.value.id, payload);
+      toast.add({
+        severity: "success",
+        summary: "Role Updated",
+        detail: `Saved changes to role "${roleForm.value.name}".`,
+        life: 3000,
+      });
+    } else {
+      await iamApi.createRole({
+        name: roleForm.value.name.trim(),
+        description: roleForm.value.description.trim() || null,
+        permissions: roleForm.value.permissions,
+      });
+      toast.add({
+        severity: "success",
+        summary: "Role Created",
+        detail: `Created role "${roleForm.value.name}".`,
+        life: 3000,
+      });
+    }
+    roleDialog.value = false;
+    await refreshAll();
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: extractError(err, "Failed to save role."),
+      life: 4500,
+    });
+  } finally {
+    savingRole.value = false;
+  }
+};
+
+const confirmDeleteRole = async (role: IamRole) => {
+  try {
+    await iamApi.deleteRole(role.id);
+    toast.add({
+      severity: "success",
+      summary: "Role Deleted",
+      detail: `Deleted role "${role.name}".`,
+      life: 3000,
+    });
+    await refreshAll();
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Cannot Delete Role",
+      detail: extractError(err, "Failed to delete role."),
+      life: 4500,
+    });
+  }
+};
+
+onMounted(async () => {
+  await loadOrgReference();
+  await refreshAll();
+});
+</script>
+
+<template>
+  <Toast />
+  <div class="space-y-5">
+    <!-- ── Header ──────────────────────────────────────────────────────────── -->
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <Button
+            icon="pi pi-arrow-left"
+            severity="secondary"
+            text
+            rounded
+            size="small"
+            @click="router.push('/admin')"
+          />
+          <h2 class="text-2xl font-bold text-surface-900 m-0">Access Control &amp; IAM</h2>
+        </div>
+        <p class="text-sm text-surface-500 m-0 mt-1 ml-10">
+          Centralized user visibility scopes, role permissions, active sessions, and security audit trail
+        </p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <div v-if="overview?.auth_providers?.length" class="flex items-center gap-1.5 mr-2">
+          <Tag
+            v-for="provider in overview.auth_providers"
+            :key="provider.id"
+            :value="provider.name"
+            :severity="provider.enabled ? 'success' : 'secondary'"
+            :icon="provider.kind === 'oidc' ? 'pi pi-shield' : 'pi pi-key'"
+          />
+        </div>
+        <Button
+          label="Refresh"
+          icon="pi pi-refresh"
+          severity="secondary"
+          outlined
+          size="small"
+          @click="refreshAll"
+        />
+        <Button
+          label="Create User"
+          icon="pi pi-user-plus"
+          size="small"
+          @click="router.push('/admin/users/new')"
+        />
+      </div>
+    </div>
+
+    <!-- ── KPI Strip ───────────────────────────────────────────────────────── -->
+    <div v-if="overview" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+      <Card class="!shadow-sm">
+        <template #content>
+          <p class="text-xs font-semibold uppercase tracking-wider text-surface-500 m-0">Active Users</p>
+          <p class="text-2xl font-bold text-surface-900 m-0 mt-1">
+            {{ overview.active_users }}
+            <span class="text-xs font-normal text-surface-400">/ {{ overview.total_users }}</span>
+          </p>
+        </template>
+      </Card>
+
+      <Card class="!shadow-sm">
+        <template #content>
+          <p class="text-xs font-semibold uppercase tracking-wider text-surface-500 m-0">Administrators</p>
+          <p class="text-2xl font-bold text-blue-600 m-0 mt-1">{{ overview.admin_users }}</p>
+        </template>
+      </Card>
+
+      <Card
+        class="!shadow-sm"
+        :class="overview.unscoped_active_users > 0 ? 'border border-amber-300 bg-amber-50/40' : ''"
+      >
+        <template #content>
+          <p class="text-xs font-semibold uppercase tracking-wider text-surface-500 m-0">Fail-Closed Users</p>
+          <p
+            class="text-2xl font-bold m-0 mt-1"
+            :class="overview.unscoped_active_users > 0 ? 'text-amber-600' : 'text-emerald-600'"
+          >
+            {{ overview.unscoped_active_users }}
+          </p>
+        </template>
+      </Card>
+
+      <Card class="!shadow-sm">
+        <template #content>
+          <p class="text-xs font-semibold uppercase tracking-wider text-surface-500 m-0">Active Sessions</p>
+          <p class="text-2xl font-bold text-surface-900 m-0 mt-1">{{ overview.active_sessions }}</p>
+        </template>
+      </Card>
+
+      <Card class="!shadow-sm">
+        <template #content>
+          <p class="text-xs font-semibold uppercase tracking-wider text-surface-500 m-0">Roles Defined</p>
+          <p class="text-2xl font-bold text-surface-900 m-0 mt-1">{{ overview.total_roles }}</p>
+        </template>
+      </Card>
+
+      <Card class="!shadow-sm">
+        <template #content>
+          <p class="text-xs font-semibold uppercase tracking-wider text-surface-500 m-0">Google SSO Linked</p>
+          <p class="text-2xl font-bold text-surface-900 m-0 mt-1">{{ overview.google_linked_users }}</p>
+        </template>
+      </Card>
+    </div>
+
+    <!-- ── Fail-Closed Alert Banner ────────────────────────────────────────── -->
+    <Message
+      v-if="overview && overview.unscoped_active_users > 0"
+      severity="warn"
+      :closable="false"
+    >
+      <div class="flex flex-col gap-2 w-full">
+        <div class="font-semibold text-sm">
+          {{ overview.unscoped_active_users }} active user(s) have no branch or brokerage scope (fail-closed — they see zero accounts):
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <Button
+            v-for="u in overview.unscoped_user_list"
+            :key="u.id"
+            :label="`Configure ${u.email}`"
+            icon="pi pi-sliders-h"
+            severity="warn"
+            outlined
+            size="small"
+            @click="openAccessForAlertUser(u.id)"
+          />
+        </div>
+      </div>
+    </Message>
+
+    <!-- ── Main Tabs ───────────────────────────────────────────────────────── -->
+    <Tabs v-model:value="activeTab">
+      <TabList>
+        <Tab value="users"> <i class="pi pi-users mr-2" />Users &amp; Access Matrix </Tab>
+        <Tab value="roles"> <i class="pi pi-shield mr-2" />Roles &amp; Permissions </Tab>
+        <Tab value="audit"> <i class="pi pi-history mr-2" />IAM Audit Trail </Tab>
+      </TabList>
+
+      <TabPanels>
+        <!-- ── TAB 1: Users & Access Matrix ────────────────────────────────── -->
+        <TabPanel value="users">
+          <Card class="mb-4">
+            <template #content>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                <IconField class="lg:col-span-2">
+                  <InputIcon class="pi pi-search" />
+                  <InputText
+                    v-model="userSearch"
+                    placeholder="Search email or username..."
+                    class="w-full"
+                    @input="
+                      userPage = 1;
+                      loadUsers();
+                    "
+                  />
+                </IconField>
+
+                <Select
+                  v-model="userScopeFilter"
+                  :options="scopeFilterOptions"
+                  option-label="label"
+                  option-value="value"
+                  placeholder="Visibility Scope"
+                  class="w-full"
+                  @change="
+                    userPage = 1;
+                    loadUsers();
+                  "
+                />
+
+                <Select
+                  v-model="userActiveFilter"
+                  :options="[
+                    { label: 'All Status', value: '' },
+                    { label: 'Active', value: 'true' },
+                    { label: 'Inactive', value: 'false' },
+                  ]"
+                  option-label="label"
+                  option-value="value"
+                  placeholder="Status"
+                  class="w-full"
+                  @change="
+                    userPage = 1;
+                    loadUsers();
+                  "
+                />
+
+                <Select
+                  v-model="userRoleFilter"
+                  :options="[
+                    { label: 'All Roles', value: '' },
+                    ...roles.map((r) => ({ label: r.name, value: r.name })),
+                  ]"
+                  option-label="label"
+                  option-value="value"
+                  placeholder="Role"
+                  class="w-full"
+                  @change="
+                    userPage = 1;
+                    loadUsers();
+                  "
+                />
+
+                <Select
+                  v-model="userBrokerageFilter"
+                  :options="brokerages"
+                  option-label="name"
+                  option-value="id"
+                  placeholder="Brokerage"
+                  show-clear
+                  class="w-full"
+                  @change="
+                    userPage = 1;
+                    loadUsers();
+                  "
+                />
+              </div>
+            </template>
+          </Card>
+
+          <Card>
+            <template #content>
+              <DataTable :value="users" :loading="loadingUsers" size="small" striped-rows class="w-full">
+                <template #empty>
+                  <div class="text-center py-8 text-surface-400 text-sm">No matching users found.</div>
+                </template>
+
+                <Column header="User" class="min-w-48">
+                  <template #body="{ data }">
+                    <div class="flex items-center gap-2">
+                      <div>
+                        <p class="text-sm font-semibold text-surface-900 m-0">
+                          {{ getUserDisplayName(data) }}
+                        </p>
+                        <p class="text-xs text-surface-500 m-0">{{ data.email }}</p>
+                      </div>
+                    </div>
+                  </template>
+                </Column>
+
+                <Column header="Effective Scope" class="min-w-48">
+                  <template #body="{ data }">
+                    <div class="flex flex-col gap-1">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <Tag
+                          :value="data.effective_access.scope_label"
+                          :severity="scopeSeverity(data.effective_access.scope)"
+                        />
+                        <Tag v-if="data.can_manage_branches" value="Branch Mgr" severity="warn" />
+                      </div>
+                      <p v-if="data.branch_id || data.brokerage_id" class="text-xs text-surface-500 m-0">
+                        {{ getBranchName(data.branch_id) }}
+                        <span v-if="getBrokerageName(data.brokerage_id)">
+                          · {{ getBrokerageName(data.brokerage_id) }}
+                        </span>
+                      </p>
+                      <p
+                        v-for="w in data.effective_access.warnings"
+                        :key="w"
+                        class="text-xs text-amber-700 m-0"
+                      >
+                        <i class="pi pi-exclamation-triangle mr-1" />{{ w }}
+                      </p>
+                    </div>
+                  </template>
+                </Column>
+
+                <Column header="Roles &amp; Permissions" class="min-w-44">
+                  <template #body="{ data }">
+                    <div class="flex flex-wrap gap-1 mb-1">
+                      <Tag v-if="data.is_admin" value="admin flag" severity="danger" />
+                      <Tag v-for="r in data.roles" :key="r.id" :value="r.name" severity="info" />
+                      <span v-if="!data.is_admin && !data.roles?.length" class="text-xs text-surface-400">
+                        Default Agent
+                      </span>
+                    </div>
+                    <p class="text-xs text-surface-500 m-0">
+                      {{ data.effective_access.permissions.length }} effective permission(s)
+                    </p>
+                  </template>
+                </Column>
+
+                <Column header="Sessions &amp; Identity" class="w-40">
+                  <template #body="{ data }">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <Tag
+                        :value="`${data.active_sessions} session${data.active_sessions === 1 ? '' : 's'}`"
+                        :severity="data.active_sessions > 0 ? 'success' : 'secondary'"
+                      />
+                      <Tag v-if="data.google_linked" value="Google" severity="info" />
+                    </div>
+                  </template>
+                </Column>
+
+                <Column header="Status" class="w-24">
+                  <template #body="{ data }">
+                    <Tag
+                      :value="data.active ? 'Active' : 'Inactive'"
+                      :severity="data.active ? 'success' : 'danger'"
+                    />
+                  </template>
+                </Column>
+
+                <Column header="Actions" class="w-48">
+                  <template #body="{ data }">
+                    <div class="flex items-center gap-1 justify-end">
+                      <Button
+                        icon="pi pi-sliders-h"
+                        severity="primary"
+                        text
+                        rounded
+                        size="small"
+                        v-tooltip.top="'Configure Access'"
+                        @click="openAccessDialog(data)"
+                      />
+                      <Button
+                        icon="pi pi-desktop"
+                        severity="secondary"
+                        text
+                        rounded
+                        size="small"
+                        v-tooltip.top="'Sessions / Force Sign-Out'"
+                        @click="openSessionsDialog(data)"
+                      />
+                      <Button
+                        icon="pi pi-key"
+                        severity="secondary"
+                        text
+                        rounded
+                        size="small"
+                        v-tooltip.top="'Reset Password'"
+                        @click="openPasswordDialog(data)"
+                      />
+                      <Button
+                        icon="pi pi-user-edit"
+                        severity="secondary"
+                        text
+                        rounded
+                        size="small"
+                        v-tooltip.top="'Full User Profile'"
+                        @click="router.push(`/admin/users/${data.id}/edit`)"
+                      />
+                      <Button
+                        :icon="data.active ? 'pi pi-ban' : 'pi pi-check-circle'"
+                        :severity="data.active ? 'danger' : 'success'"
+                        text
+                        rounded
+                        size="small"
+                        v-tooltip.top="data.active ? 'Deactivate User' : 'Reactivate User'"
+                        @click="toggleUserActive(data)"
+                      />
+                    </div>
+                  </template>
+                </Column>
+              </DataTable>
+
+              <div class="flex items-center justify-between mt-4 pt-3 border-t border-surface-100">
+                <span class="text-sm text-surface-500">
+                  Showing {{ users.length }} of {{ totalUsers }} user(s)
+                </span>
+                <Paginator
+                  v-if="totalUserPages > 1"
+                  :rows="userPerPage"
+                  :total-records="totalUsers"
+                  :first="(userPage - 1) * userPerPage"
+                  @page="
+                    (e) => {
+                      userPage = e.page + 1;
+                      loadUsers();
+                    }
+                  "
+                  :rows-per-page-options="[]"
+                />
+              </div>
+            </template>
+          </Card>
+        </TabPanel>
+
+        <!-- ── TAB 2: Roles & Permissions ──────────────────────────────────── -->
+        <TabPanel value="roles">
+          <div class="flex items-center justify-between mb-4">
+            <p class="text-sm text-surface-600 m-0">
+              Define reusable permission bundles and assign them to users. Administrators always hold all
+              {{ permissions.length }} permissions.
+            </p>
+            <Button label="Create Role" icon="pi pi-plus" size="small" @click="openCreateRole" />
+          </div>
+
+          <Card>
+            <template #content>
+              <DataTable :value="roles" :loading="loadingRoles" size="small" striped-rows class="w-full">
+                <Column header="Role" class="min-w-44">
+                  <template #body="{ data }">
+                    <div class="flex items-center gap-2">
+                      <span class="font-semibold text-surface-900">{{ data.name }}</span>
+                      <Tag v-if="data.is_system" value="System" severity="danger" />
+                    </div>
+                    <p v-if="data.description" class="text-xs text-surface-500 m-0 mt-0.5">
+                      {{ data.description }}
+                    </p>
+                  </template>
+                </Column>
+
+                <Column header="Users" class="w-24">
+                  <template #body="{ data }">
+                    <Tag :value="String(data.user_count)" severity="secondary" />
+                  </template>
+                </Column>
+
+                <Column header="Permissions" class="min-w-72">
+                  <template #body="{ data }">
+                    <div class="flex flex-wrap gap-1">
+                      <Tag
+                        v-for="perm in data.permissions.slice(0, 6)"
+                        :key="perm"
+                        :value="perm"
+                        severity="info"
+                      />
+                      <Tag
+                        v-if="data.permissions.length > 6"
+                        :value="`+${data.permissions.length - 6} more`"
+                        severity="secondary"
+                      />
+                      <span v-if="!data.permissions.length" class="text-xs text-surface-400">
+                        No extra permissions (inherits default agent set)
+                      </span>
+                    </div>
+                  </template>
+                </Column>
+
+                <Column header="" class="w-28">
+                  <template #body="{ data }">
+                    <div class="flex items-center gap-1 justify-end">
+                      <Button
+                        icon="pi pi-pencil"
+                        severity="secondary"
+                        text
+                        rounded
+                        size="small"
+                        v-tooltip.top="'Edit Role'"
+                        @click="openEditRole(data)"
+                      />
+                      <Button
+                        icon="pi pi-trash"
+                        severity="danger"
+                        text
+                        rounded
+                        size="small"
+                        :disabled="data.is_system || data.user_count > 0"
+                        v-tooltip.top="
+                          data.is_system
+                            ? 'System role cannot be deleted'
+                            : data.user_count > 0
+                              ? 'Unassign all users before deleting'
+                              : 'Delete Role'
+                        "
+                        @click="confirmDeleteRole(data)"
+                      />
+                    </div>
+                  </template>
+                </Column>
+              </DataTable>
+            </template>
+          </Card>
+        </TabPanel>
+
+        <!-- ── TAB 3: IAM Audit Trail ──────────────────────────────────────── -->
+        <TabPanel value="audit">
+          <Card class="mb-4">
+            <template #content>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Select
+                  v-model="auditOperationFilter"
+                  :options="auditOperationOptions"
+                  option-label="label"
+                  option-value="value"
+                  placeholder="Event Type"
+                  class="w-full"
+                  @change="
+                    auditPage = 1;
+                    loadAuditLogs();
+                  "
+                />
+                <IconField>
+                  <InputIcon class="pi pi-search" />
+                  <InputText
+                    v-model="auditOperatorFilter"
+                    placeholder="Filter by operator email..."
+                    class="w-full"
+                    @input="
+                      auditPage = 1;
+                      loadAuditLogs();
+                    "
+                  />
+                </IconField>
+                <div class="flex justify-end">
+                  <Button
+                    label="Refresh Logs"
+                    icon="pi pi-refresh"
+                    severity="secondary"
+                    outlined
+                    @click="loadAuditLogs"
+                  />
+                </div>
+              </div>
+            </template>
+          </Card>
+
+          <Card>
+            <template #content>
+              <DataTable :value="auditLogs" :loading="loadingAudit" size="small" striped-rows class="w-full">
+                <template #empty>
+                  <div class="text-center py-8 text-surface-400 text-sm">No IAM audit events recorded yet.</div>
+                </template>
+
+                <Column header="Timestamp" class="w-44">
+                  <template #body="{ data }">
+                    <span class="text-xs text-surface-600">{{
+                      data.timestamp ? fmtDateTime(data.timestamp) : "—"
+                    }}</span>
+                  </template>
+                </Column>
+
+                <Column header="Operator" class="min-w-44">
+                  <template #body="{ data }">
+                    <span class="text-sm font-medium text-surface-800">{{ data.operator }}</span>
+                  </template>
+                </Column>
+
+                <Column header="Event" class="w-44">
+                  <template #body="{ data }">
+                    <Tag :value="data.operation" :severity="auditSeverity(data.operation)" />
+                  </template>
+                </Column>
+
+                <Column header="Target" class="w-32">
+                  <template #body="{ data }">
+                    <span class="text-xs font-mono text-surface-600">
+                      {{ data.entity_type }}#{{ data.entity_id ?? "—" }}
+                    </span>
+                  </template>
+                </Column>
+
+                <Column header="Details" class="min-w-64">
+                  <template #body="{ data }">
+                    <p v-if="data.note" class="text-xs text-surface-700 m-0">{{ data.note }}</p>
+                    <p class="text-xs font-mono text-surface-500 m-0 mt-0.5 break-all">
+                      {{ formatChangesPreview(data.changes) }}
+                    </p>
+                  </template>
+                </Column>
+              </DataTable>
+
+              <div class="flex items-center justify-between mt-4 pt-3 border-t border-surface-100">
+                <span class="text-sm text-surface-500">
+                  Showing {{ auditLogs.length }} of {{ totalAuditLogs }} event(s)
+                </span>
+                <Paginator
+                  v-if="totalAuditPages > 1"
+                  :rows="auditPerPage"
+                  :total-records="totalAuditLogs"
+                  :first="(auditPage - 1) * auditPerPage"
+                  @page="
+                    (e) => {
+                      auditPage = e.page + 1;
+                      loadAuditLogs();
+                    }
+                  "
+                  :rows-per-page-options="[]"
+                />
+              </div>
+            </template>
+          </Card>
+        </TabPanel>
+      </TabPanels>
+    </Tabs>
+  </div>
+
+  <!-- ── Configure User Access Dialog ────────────────────────────────────────── -->
+  <Dialog
+    v-model:visible="accessDialog"
+    modal
+    :header="`Configure Access — ${accessTarget?.email ?? ''}`"
+    :style="{ width: '640px' }"
+  >
+    <div class="flex flex-col gap-4">
+      <Message :severity="liveEffectivePreview.severity" :closable="false">
+        <div>
+          <strong class="text-sm">Effective Scope: {{ liveEffectivePreview.label }}</strong>
+          <p class="text-xs m-0 mt-0.5">{{ liveEffectivePreview.detail }}</p>
+        </div>
+      </Message>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+            User Level
+          </label>
+          <Select
+            v-model="accessForm.user_level"
+            :options="userLevelOptions"
+            option-label="label"
+            option-value="value"
+            class="w-full"
+          />
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+            Roles
+          </label>
+          <MultiSelect
+            v-model="accessForm.role_ids"
+            :options="roles"
+            option-label="name"
+            option-value="id"
+            placeholder="Select roles"
+            display="chip"
+            class="w-full"
+          />
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+            Brokerage
+          </label>
+          <Select
+            v-model="accessForm.brokerage_id"
+            :options="brokerages"
+            option-label="name"
+            option-value="id"
+            placeholder="Select brokerage"
+            show-clear
+            class="w-full"
+          />
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+            Primary Branch
+          </label>
+          <Select
+            v-model="accessForm.branch_id"
+            :options="accessBrokerageBranches"
+            option-label="name"
+            option-value="id"
+            placeholder="Select primary branch"
+            show-clear
+            class="w-full"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+          Additional Accessible Branches
+        </label>
+        <MultiSelect
+          v-model="accessForm.accessible_branch_ids"
+          :options="branches"
+          option-label="name"
+          option-value="id"
+          placeholder="Optional multi-branch visibility"
+          display="chip"
+          filter
+          class="w-full"
+        />
+        <small class="text-xs text-surface-500">
+          Combined with the user's primary branch for branch-scoped client and policy visibility.
+        </small>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-surface-100">
+        <div class="flex items-center gap-2">
+          <Checkbox v-model="accessForm.can_view_all_clients" binary input-id="iam-view-all" />
+          <label for="iam-view-all" class="text-sm text-surface-700 cursor-pointer">
+            Can View All Clients (Unrestricted)
+          </label>
+        </div>
+        <div class="flex items-center gap-2">
+          <Checkbox v-model="accessForm.can_manage_branches" binary input-id="iam-manage-branches" />
+          <label for="iam-manage-branches" class="text-sm text-surface-700 cursor-pointer">
+            Can Manage Branches
+          </label>
+        </div>
+        <div class="flex items-center gap-2">
+          <Checkbox v-model="accessForm.is_admin" binary input-id="iam-is-admin" />
+          <label for="iam-is-admin" class="text-sm font-semibold text-surface-800 cursor-pointer">
+            Administrator Privileges
+          </label>
+        </div>
+        <div class="flex items-center gap-2">
+          <Checkbox v-model="accessForm.active" binary input-id="iam-active" />
+          <label for="iam-active" class="text-sm text-surface-700 cursor-pointer">
+            Account Active
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <template #footer>
+      <Button label="Cancel" severity="secondary" outlined @click="accessDialog = false" />
+      <Button
+        label="Save Access Controls"
+        icon="pi pi-check"
+        :loading="savingAccess"
+        @click="saveAccessChanges"
+      />
+    </template>
+  </Dialog>
+
+  <!-- ── Sessions Dialog ─────────────────────────────────────────────────────── -->
+  <Dialog
+    v-model:visible="sessionsDialog"
+    modal
+    :header="`Active Sessions — ${sessionsTarget?.email ?? ''}`"
+    :style="{ width: '540px' }"
+  >
+    <DataTable :value="sessionsList" :loading="loadingSessions" size="small" class="w-full mb-4">
+      <template #empty>
+        <div class="text-center py-6 text-surface-400 text-sm">
+          No active refresh sessions for this user.
+        </div>
+      </template>
+      <Column header="Token ID">
+        <template #body="{ data }">
+          <span class="font-mono text-xs">{{ data.jti_prefix }}…</span>
+        </template>
+      </Column>
+      <Column header="Issued">
+        <template #body="{ data }">
+          <span class="text-xs">{{ data.issued_at ? fmtDateTime(data.issued_at) : "—" }}</span>
+        </template>
+      </Column>
+      <Column header="Expires">
+        <template #body="{ data }">
+          <span class="text-xs">{{ data.expires_at ? fmtDateTime(data.expires_at) : "—" }}</span>
+        </template>
+      </Column>
+    </DataTable>
+
+    <template #footer>
+      <Button label="Close" severity="secondary" outlined @click="sessionsDialog = false" />
+      <Button
+        label="Revoke All Sessions"
+        icon="pi pi-sign-out"
+        severity="danger"
+        :disabled="!sessionsList.length"
+        :loading="revokingSessions"
+        @click="revokeAllSessions"
+      />
+    </template>
+  </Dialog>
+
+  <!-- ── Password Reset Dialog ───────────────────────────────────────────────── -->
+  <Dialog
+    v-model:visible="passwordDialog"
+    modal
+    :header="`Reset Password — ${passwordTarget?.email ?? ''}`"
+    :style="{ width: '480px' }"
+  >
+    <div class="flex flex-col gap-3">
+      <Message severity="info" :closable="false" class="text-xs">
+        Resetting the password immediately hashes with Argon2 and revokes all active refresh sessions for this user.
+      </Message>
+      <div>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+          New Password <span class="text-red-500">*</span>
+        </label>
+        <InputText
+          v-model="passwordForm.newPassword"
+          type="password"
+          placeholder="Min. 12 chars, upper, lower, number"
+          class="w-full"
+        />
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+          Confirm Password <span class="text-red-500">*</span>
+        </label>
+        <InputText
+          v-model="passwordForm.confirmPassword"
+          type="password"
+          placeholder="Repeat password"
+          class="w-full"
+        />
+      </div>
+      <ul class="list-none m-0 p-2 rounded bg-surface-50 text-xs space-y-1">
+        <li :class="passwordChecks.length ? 'text-emerald-600' : 'text-surface-500'">
+          <i :class="passwordChecks.length ? 'pi pi-check mr-1' : 'pi pi-circle mr-1'" />At least 12 characters
+        </li>
+        <li :class="passwordChecks.upper && passwordChecks.lower ? 'text-emerald-600' : 'text-surface-500'">
+          <i :class="passwordChecks.upper && passwordChecks.lower ? 'pi pi-check mr-1' : 'pi pi-circle mr-1'" />Uppercase and lowercase letters
+        </li>
+        <li :class="passwordChecks.number ? 'text-emerald-600' : 'text-surface-500'">
+          <i :class="passwordChecks.number ? 'pi pi-check mr-1' : 'pi pi-circle mr-1'" />At least one number
+        </li>
+        <li :class="passwordChecks.match ? 'text-emerald-600' : 'text-surface-500'">
+          <i :class="passwordChecks.match ? 'pi pi-check mr-1' : 'pi pi-circle mr-1'" />Passwords match
+        </li>
+      </ul>
+    </div>
+
+    <template #footer>
+      <Button label="Cancel" severity="secondary" outlined @click="passwordDialog = false" />
+      <Button
+        label="Reset Password"
+        icon="pi pi-check"
+        :disabled="!passwordValid"
+        :loading="savingPassword"
+        @click="submitPasswordReset"
+      />
+    </template>
+  </Dialog>
+
+  <!-- ── Create / Edit Role Dialog ───────────────────────────────────────────── -->
+  <Dialog
+    v-model:visible="roleDialog"
+    modal
+    :header="editingRole ? `Edit Role — ${editingRole.name}` : 'Create New Role'"
+    :style="{ width: '720px' }"
+  >
+    <div class="flex flex-col gap-4">
+      <Message v-if="editingRole?.is_system" severity="info" :closable="false">
+        The built-in <strong>admin</strong> role cannot be renamed and always holds all permissions. You may update its description.
+      </Message>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+            Role Name <span class="text-red-500">*</span>
+          </label>
+          <InputText
+            v-model="roleForm.name"
+            :disabled="Boolean(editingRole?.is_system)"
+            placeholder="e.g. underwriter, commission_auditor"
+            class="w-full"
+          />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+            Description
+          </label>
+          <InputText
+            v-model="roleForm.description"
+            placeholder="Brief summary of responsibilities"
+            class="w-full"
+          />
+        </div>
+      </div>
+
+      <div class="space-y-4 max-h-96 overflow-y-auto pr-1">
+        <div
+          v-for="group in groupedPermissions"
+          :key="group.group"
+          class="border border-surface-200 rounded-lg p-3"
+        >
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-surface-700">
+              {{ group.group }}
+            </span>
+            <div v-if="!editingRole?.is_system" class="flex items-center gap-2">
+              <Button
+                label="All"
+                text
+                size="small"
+                @click="togglePermissionGroup(group.items, true)"
+              />
+              <Button
+                label="None"
+                text
+                severity="secondary"
+                size="small"
+                @click="togglePermissionGroup(group.items, false)"
+              />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <div
+              v-for="perm in group.items"
+              :key="perm.key"
+              class="flex items-start gap-2 p-1.5 rounded hover:bg-surface-50"
+            >
+              <Checkbox
+                v-model="roleForm.permissions"
+                :value="perm.key"
+                :input-id="`perm-${perm.key}`"
+                :disabled="Boolean(editingRole?.is_system)"
+              />
+              <label :for="`perm-${perm.key}`" class="cursor-pointer">
+                <div class="text-sm font-medium text-surface-800">{{ perm.label }}</div>
+                <div class="text-xs text-surface-500">{{ perm.description }}</div>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <template #footer>
+      <Button label="Cancel" severity="secondary" outlined @click="roleDialog = false" />
+      <Button
+        :label="editingRole ? 'Save Role' : 'Create Role'"
+        icon="pi pi-check"
+        :disabled="!roleForm.name.trim()"
+        :loading="savingRole"
+        @click="saveRole"
+      />
+    </template>
+  </Dialog>
+</template>

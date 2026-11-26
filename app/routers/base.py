@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import os
 from collections.abc import Callable
 from enum import Enum
@@ -13,8 +12,9 @@ from fastapi.routing import APIRoute
 from flask import Flask
 
 from app.extensions import db
+from app.observability import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 _CORS_PROD = (
     "https://insure.kmartel.com,https://insurance.kmartel.com,"
@@ -52,6 +52,9 @@ def apply_cors_headers(request: Request, response: Response, allowed: list[str])
     if "access-control-allow-origin" not in response.headers:
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Credentials"] = "true"
+        response.headers["Access-Control-Expose-Headers"] = (
+            "Content-Type, Authorization, X-CSRF-Token, X-Request-ID"
+        )
         response.headers["Vary"] = "Origin"
 
 
@@ -88,6 +91,7 @@ class AuditedAPIRoute(APIRoute):
         original = super().get_route_handler()
 
         async def custom_route_handler(request: Request) -> Response:
+            request.state.handled_by = "fastapi"
             response = await original(request)
             apply_security_headers(request, response)
             apply_cors_headers(request, response, request.app.state.cors_origins)

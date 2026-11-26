@@ -1,0 +1,460 @@
+"""Hardened framework-agnostic authentication service (JWT, Argon2, reset, refresh rotation).
+
+Security improvements over the legacy Flask ``app/auth.py`` implementation:
+1. Single-use password reset tokens: reset JTI is persisted in ``TokenBlacklist``
+   and all existing ``RefreshToken`` sessions for the user are revoked on reset.
+2. Constant-time login verification: runs a dummy Argon2 verify when an email is
+   not found to reduce timing-based email enumeration.
+3. Transparent Argon2 rehash-on-login when parameters strengthen.
+4. Timezone-aware UTC timestamps (no deprecated ``datetime.utcnow()``).
+5. Structured ``auth.*`` security event logging via ``app.observability``.
+"""
+
+from __future__ import annotations
+
+import os
+import smtplib
+import uuid
+from datetime import UTC, datetime, timedelta
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+from typing import Any
+
+import jwt
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+import models
+from app.config import get_config
+from app.observability import get_logger
+from app.services.auth.permissions import resolve_effective_access, resolve_user_permissions
+from app.utils.core.password import check_needs_rehash, hash_password, verify_password
+
+logger = get_logger(__name__)
+
+JWT_ALGORITHM = "HS256"
+JWT_EXPIRATION_HOURS = 1
+REFRESH_TOKEN_EXPIRATION_DAYS = 30
+
+# Precomputed valid Argon2 hash used for constant-time rejection of unknown emails.
+_DUMMY_PASSWORD_HASH = hash_password("dummy-constant-time-verification-secret")
+
+
+class AuthError(Exception):
+    """Typed authentication failure carrying an HTTP status and optional code."""
+
+    def __init__(self, message: str, status_code: int = 401, *, code: str | None = None) -> None:
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+        self.code = code
+
+
+def get_jwt_secret() -> str:
+    return str(get_config("SECRET_KEY", "change-me") or "change-me")
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _naive_utc(dt: datetime) -> datetime:
+    """Return UTC naive datetime matching existing PostgreSQL ``TIMESTAMP`` columns."""
+    if dt.tzinfo is not None:
+        return dt.astimezone(UTC).replace(tzinfo=None)
+    return dt
+
+
+def serialize_user(user: models.User) -> dict[str, Any]:
+    roles: list[Any] = list(getattr(user, "roles", ()) or ())
+    effective = resolve_effective_access(user)
+    return {
+        "id": user.id,
+        "email": user.email,
+        "username": user.username,
+        "active": bool(user.active),
+        "is_admin": bool(user.is_admin),
+        "brokerage_id": user.brokerage_id,
+        "branch_id": user.branch_id,
+        "roles": [{"id": role.id, "name": role.name} for role in roles],
+        "permissions": resolve_user_permissions(user),
+        "effective_scope": effective["scope"],
+    }
+
+
+def _access_token_expiry_hours(override: int | None = None) -> int:
+    if override is not None:
+        return override
+    try:
+        from app.utils.settings_service import SettingsService
+
+        raw = SettingsService.get("auth.access_token_expiry_hours", default=JWT_EXPIRATION_HOURS)
+        return int(raw) if raw is not None else JWT_EXPIRATION_HOURS
+    except Exception:
+        return JWT_EXPIRATION_HOURS
+
+
+def generate_access_token(
+    user: models.User,
+    *,
+    expiration_hours: int | None = None,
+    token_type: str = "access",
+) -> str:
+    now = _utc_now()
+    hours = _access_token_expiry_hours(expiration_hours)
+    payload = {
+        "jti": str(uuid.uuid4()),
+        "type": token_type,
+        "user_id": user.id,
+        "email": user.email,
+        "username": user.username,
+        "exp": now + timedelta(hours=hours),
+        "iat": now,
+    }
+    return jwt.encode(payload, get_jwt_secret(), algorithm=JWT_ALGORITHM)
+
+
+def generate_refresh_token(session: Session, user: models.User) -> str:
+    now = _utc_now()
+    expires_at = now + timedelta(days=REFRESH_TOKEN_EXPIRATION_DAYS)
+    jti = str(uuid.uuid4())
+    payload = {
+        "jti": jti,
+        "type": "refresh",
+        "user_id": user.id,
+        "exp": expires_at,
+        "iat": now,
+    }
+    token = jwt.encode(payload, get_jwt_secret(), algorithm=JWT_ALGORITHM)
+    record = models.RefreshToken()
+    record.jti = jti
+    record.user_id = user.id
+    record.issued_at = _naive_utc(now)
+    record.expires_at = _naive_utc(expires_at)
+    session.add(record)
+    session.commit()
+    return token
+
+
+def verify_token_with_reason(
+    session: Session,
+    token: str,
+    *,
+    expected_type: str = "access",
+) -> tuple[dict[str, Any] | None, str | None]:
+    try:
+        payload = jwt.decode(token, get_jwt_secret(), algorithms=[JWT_ALGORITHM])
+    except jwt.ExpiredSignatureError:
+        return None, "TOKEN_EXPIRED"
+    except jwt.InvalidTokenError:
+        return None, "TOKEN_INVALID"
+
+    if payload.get("type") != expected_type:
+        return None, "TOKEN_INVALID"
+
+    jti = payload.get("jti")
+    if jti:
+        blacklisted = session.execute(
+            sa.select(models.TokenBlacklist.id).where(models.TokenBlacklist.jti == jti).limit(1)
+        ).scalar_one_or_none()
+        if blacklisted is not None:
+            return None, "TOKEN_REVOKED"
+
+    return payload, None
+
+
+def verify_token(
+    session: Session,
+    token: str,
+    *,
+    expected_type: str = "access",
+) -> dict[str, Any] | None:
+    payload, _ = verify_token_with_reason(session, token, expected_type=expected_type)
+    return payload
+
+
+def blacklist_access_token(session: Session, token: str) -> None:
+    """Persist a token's ``jti`` in ``token_blacklist`` if valid and not already listed."""
+    try:
+        payload = jwt.decode(token, get_jwt_secret(), algorithms=[JWT_ALGORITHM])
+    except jwt.InvalidTokenError:
+        return
+    jti = payload.get("jti")
+    user_id = payload.get("user_id")
+    if not jti or not isinstance(user_id, int):
+        return
+    existing = session.execute(
+        sa.select(models.TokenBlacklist.id).where(models.TokenBlacklist.jti == jti).limit(1)
+    ).scalar_one_or_none()
+    if existing is not None:
+        return
+    exp_ts = payload.get("exp")
+    expires_at = (
+        datetime.fromtimestamp(exp_ts, tz=UTC)
+        if isinstance(exp_ts, (int, float))
+        else _utc_now() + timedelta(hours=JWT_EXPIRATION_HOURS)
+    )
+    entry = models.TokenBlacklist()
+    entry.jti = str(jti)
+    entry.user_id = user_id
+    entry.revoked_at = _naive_utc(_utc_now())
+    entry.expires_at = _naive_utc(expires_at)
+    session.add(entry)
+
+
+def authenticate_user(
+    session: Session,
+    *,
+    email: str,
+    password: str,
+) -> tuple[models.User, str, str]:
+    """Validate credentials and mint an ``(user, access_token, refresh_token)`` tuple."""
+    normalized_email = email.strip()
+    user = session.execute(
+        sa.select(models.User).where(models.User.email == normalized_email)
+    ).scalar_one_or_none()
+
+    if user is None:
+        # Constant-time dummy check reduces timing-based account enumeration.
+        verify_password(password, _DUMMY_PASSWORD_HASH)
+        logger.warning("auth.login.failed", reason="unknown_email")
+        raise AuthError("Invalid email or password", 401)
+
+    if not verify_password(password, user.password):
+        logger.warning("auth.login.failed", user_id=user.id, reason="bad_password")
+        raise AuthError("Invalid email or password", 401)
+
+    if not user.active:
+        logger.warning("auth.login.inactive", user_id=user.id)
+        raise AuthError("Account is deactivated", 401)
+
+    if check_needs_rehash(user.password):
+        user.password = hash_password(password)
+        session.flush()
+        logger.info("auth.password.rehashed", user_id=user.id)
+
+    access_token = generate_access_token(user)
+    refresh_token = generate_refresh_token(session, user)
+    logger.info("auth.login.succeeded", user_id=user.id, method="password")
+    return user, access_token, refresh_token
+
+
+def logout_session(
+    session: Session,
+    *,
+    access_token: str | None,
+    refresh_token: str | None,
+) -> None:
+    """Blacklist the access token and revoke the refresh token."""
+    actor_user_id: int | None = None
+    if access_token:
+        blacklist_access_token(session, access_token)
+        try:
+            payload = jwt.decode(
+                access_token,
+                get_jwt_secret(),
+                algorithms=[JWT_ALGORITHM],
+                options={"verify_exp": False},
+            )
+            uid = payload.get("user_id")
+            if isinstance(uid, int):
+                actor_user_id = uid
+        except jwt.InvalidTokenError:
+            pass
+
+    if refresh_token:
+        try:
+            rt_payload = jwt.decode(
+                refresh_token,
+                get_jwt_secret(),
+                algorithms=[JWT_ALGORITHM],
+                options={"verify_exp": False},
+            )
+            rt_jti = rt_payload.get("jti")
+            if rt_jti:
+                rt_record = session.execute(
+                    sa.select(models.RefreshToken).where(models.RefreshToken.jti == rt_jti)
+                ).scalar_one_or_none()
+                if rt_record is not None and not rt_record.revoked:
+                    rt_record.revoked = True
+                    actor_user_id = actor_user_id or rt_record.user_id
+        except jwt.InvalidTokenError:
+            pass
+
+    session.commit()
+    logger.info("auth.logout", user_id=actor_user_id)
+
+
+def refresh_session(session: Session, *, refresh_token: str) -> tuple[str, str]:
+    """Validate and rotate a refresh token, enforcing replay detection in production."""
+    if not refresh_token:
+        raise AuthError("Refresh token is required", 401)
+
+    try:
+        payload = jwt.decode(refresh_token, get_jwt_secret(), algorithms=[JWT_ALGORITHM])
+    except jwt.ExpiredSignatureError as exc:
+        logger.info("auth.refresh.expired")
+        raise AuthError("Refresh token has expired, please log in again", 401) from exc
+    except jwt.InvalidTokenError as exc:
+        logger.warning("auth.refresh.invalid")
+        raise AuthError("Invalid refresh token", 401) from exc
+
+    if payload.get("type") != "refresh":
+        raise AuthError("Invalid token type", 401)
+
+    jti = payload.get("jti")
+    db_token = session.execute(
+        sa.select(models.RefreshToken).where(models.RefreshToken.jti == jti)
+    ).scalar_one_or_none()
+    if db_token is None:
+        logger.warning("auth.refresh.unrecognised", user_id=payload.get("user_id"))
+        raise AuthError("Refresh token not recognised", 401)
+
+    is_dev = os.getenv("FLASK_ENV", "production") == "development"
+    if db_token.revoked:
+        if not is_dev:
+            session.execute(
+                sa.update(models.RefreshToken)
+                .where(
+                    models.RefreshToken.user_id == db_token.user_id,
+                    models.RefreshToken.revoked.is_(False),
+                )
+                .values(revoked=True)
+            )
+            session.commit()
+            logger.warning(
+                "auth.refresh.reuse_detected",
+                user_id=db_token.user_id,
+                action="revoked_all_sessions",
+            )
+        else:
+            logger.warning(
+                "auth.refresh.reuse_detected",
+                user_id=db_token.user_id,
+                action="rejected_dev_mode",
+            )
+        raise AuthError("Refresh token already used, please log in again", 401)
+
+    user = session.get(models.User, payload["user_id"])
+    if user is None or not user.active:
+        raise AuthError("User not found or inactive", 401)
+
+    if is_dev:
+        new_access_token = generate_access_token(user)
+        logger.info("auth.refresh.succeeded", user_id=user.id, rotated=False)
+        return new_access_token, refresh_token
+
+    db_token.revoked = True
+    new_access_token = generate_access_token(user)
+    new_refresh_token = generate_refresh_token(session, user)
+    logger.info("auth.refresh.succeeded", user_id=user.id, rotated=True)
+    return new_access_token, new_refresh_token
+
+
+def _send_reset_email(to_email: str, reset_token: str) -> None:
+    gmail_user = os.environ.get("GMAIL_USER", "").strip()
+    gmail_password = os.environ.get("GMAIL_APP_PASSWORD", "").strip()
+    frontend_url = str(get_config("FRONTEND_URL", "http://localhost:5173")).rstrip("/")
+
+    if not gmail_user or not gmail_password:
+        raise RuntimeError(
+            "GMAIL_USER and GMAIL_APP_PASSWORD environment variables must be set "
+            "to send password-reset emails."
+        )
+
+    reset_link = f"{frontend_url}/reset-password?token={reset_token}"
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = "InsureManager — Password Reset"
+    msg["From"] = f"InsureManager <{gmail_user}>"
+    msg["To"] = to_email
+
+    text_body = (
+        "You requested a password reset for your InsureManager account.\n\n"
+        f"Click the link below to set a new password (expires in 1 hour):\n{reset_link}\n\n"
+        "If you did not request this, you can safely ignore this email."
+    )
+    html_body = (
+        "<p>You requested a password reset for your <strong>InsureManager</strong> account.</p>"
+        f'<p><a href="{reset_link}" style="background:#3B82F6;color:#fff;padding:10px 20px;'
+        'border-radius:6px;text-decoration:none;display:inline-block;">Reset Password</a></p>'
+        f'<p style="color:#64748b;font-size:12px;">Or paste this URL into your browser:<br>{reset_link}</p>'
+        '<p style="color:#64748b;font-size:12px;">This link expires in 1 hour. '
+        "If you did not request a password reset, you can safely ignore this email.</p>"
+    )
+    msg.attach(MIMEText(text_body, "plain"))
+    msg.attach(MIMEText(html_body, "html"))
+
+    with smtplib.SMTP("smtp.gmail.com", 587, timeout=15) as server:
+        server.ehlo()
+        server.starttls()
+        server.login(gmail_user, gmail_password)
+        server.sendmail(gmail_user, to_email, msg.as_string())
+
+
+def request_password_reset(session: Session, *, email: str) -> str:
+    """Send a password reset email if ``email`` matches an account (never leaks existence)."""
+    normalized = email.strip()
+    user = session.execute(
+        sa.select(models.User).where(models.User.email == normalized)
+    ).scalar_one_or_none()
+    generic_message = "If that email is registered, a password reset link has been sent."
+
+    if user is None:
+        logger.info("auth.password_reset.requested", matched=False)
+        return generic_message
+
+    try:
+        from app.utils.settings_service import SettingsService
+
+        raw_hours = SettingsService.get("auth.password_reset_expiry_hours", default=1)
+        reset_hours = int(raw_hours) if raw_hours is not None else 1
+    except Exception:
+        reset_hours = 1
+
+    reset_token = generate_access_token(
+        user,
+        expiration_hours=reset_hours,
+        token_type="password_reset",
+    )
+    try:
+        _send_reset_email(user.email, reset_token)
+        logger.info("auth.password_reset.requested", user_id=user.id, matched=True, sent=True)
+    except RuntimeError:
+        logger.error("auth.password_reset.smtp_unconfigured", user_id=user.id)
+    except Exception:
+        logger.exception("auth.password_reset.send_failed", user_id=user.id)
+    return generic_message
+
+
+def reset_user_password(session: Session, *, reset_token: str, new_password: str) -> None:
+    """Complete a password reset, making the token single-use and revoking active sessions."""
+    payload = verify_token(session, reset_token, expected_type="password_reset")
+    if payload is None:
+        logger.warning("auth.password_reset.invalid_token")
+        raise AuthError("Invalid or expired reset token", 401)
+
+    user = session.get(models.User, payload["user_id"])
+    if user is None:
+        raise AuthError("User not found", 404)
+
+    user.password = hash_password(new_password)
+    # Single-use reset token: blacklist its JTI so it cannot be replayed.
+    blacklist_access_token(session, reset_token)
+    # Invalidate all active refresh tokens so stolen sessions cannot survive a reset.
+    session.execute(
+        sa.update(models.RefreshToken)
+        .where(
+            models.RefreshToken.user_id == user.id,
+            models.RefreshToken.revoked.is_(False),
+        )
+        .values(revoked=True)
+    )
+    session.commit()
+    logger.info("auth.password_reset.completed", user_id=user.id, sessions_revoked=True)
+
+
+def unlink_google_identity(session: Session, user: models.User) -> None:
+    user.google_sub = None
+    user.google_login_email = None
+    session.commit()
+    logger.info("auth.google.unlinked", user_id=user.id)

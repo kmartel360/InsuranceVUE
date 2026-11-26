@@ -1,3 +1,13 @@
+"""Legacy Flask authentication middleware and compatibility shims.
+
+DEPRECATED(modernization):
+- All ``/api/auth/*`` HTTP endpoints now live in ``app/routers/auth.py`` (FastAPI).
+- Core JWT/Argon2/session logic now lives in ``app/services/auth/auth_service.py``.
+- ``auth_bp`` is no longer registered and will be deleted once remaining callers
+  (``load_user_from_token``, ``app/api/google_auth.py``, and Flask-only routes)
+  are migrated to FastAPI.
+"""
+
 from flask import Blueprint, request, jsonify, g, make_response, current_app, has_request_context
 from flask_httpauth import HTTPTokenAuth
 from app.utils.password import hash_password, verify_password
@@ -211,89 +221,37 @@ def token_auth_error(status):
 
 
 def generate_token(user, expiration_hours=None, token_type='access'):
-    """Generate a signed access JWT for a user.
+    """DEPRECATED(modernization): Delegates to ``app.services.auth.generate_access_token``."""
+    from app.services.auth import generate_access_token
 
-    Args:
-        user: User model instance
-        expiration_hours: Override the default expiry.
-        token_type: JWT ``type`` claim — 'access' (default) or 'password_reset'.
-    """
-    if expiration_hours is not None:
-        hours = expiration_hours
-    else:
-        try:
-            from app.utils.settings_service import SettingsService
-            hours = int(SettingsService.get('auth.access_token_expiry_hours', default=JWT_EXPIRATION_HOURS))
-        except Exception:
-            hours = JWT_EXPIRATION_HOURS
-    payload = {
-        'jti': str(uuid.uuid4()),
-        'type': token_type,
-        'user_id': user.id,
-        'email': user.email,
-        'username': user.username,
-        'exp': datetime.utcnow() + timedelta(hours=hours),
-        'iat': datetime.utcnow(),
-    }
-    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+    return generate_access_token(
+        user,
+        expiration_hours=expiration_hours,
+        token_type=token_type,
+    )
 
 
 def generate_refresh_token(user) -> str:
-    """Generate a long-lived refresh JWT and persist its JTI in RefreshToken.
+    """DEPRECATED(modernization): Delegates to ``app.services.auth.generate_refresh_token``."""
+    from app.services.auth import generate_refresh_token as _generate_refresh_token
 
-    Each call commits a new RefreshToken row.  The token can be revoked
-    server-side by setting that row's ``revoked`` flag.
-    """
-    jti = str(uuid.uuid4())
-    expires_at = datetime.utcnow() + timedelta(days=REFRESH_TOKEN_EXPIRATION_DAYS)
-    payload = {
-        'jti': jti,
-        'type': 'refresh',
-        'user_id': user.id,
-        'exp': expires_at,
-        'iat': datetime.utcnow(),
-    }
-    token = jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
-    db.session.add(models.RefreshToken(jti=jti, user_id=user.id, expires_at=expires_at))
-    db.session.commit()
-    return token
+    return _generate_refresh_token(db.session(), user)
 
 
 def verify_token(token: str, expected_type: str = 'access') -> dict | None:
-    """Decode and validate a JWT.  Returns the payload or None on failure.
+    """DEPRECATED(modernization): Delegates to ``app.services.auth.verify_token``."""
+    from app.services.auth import verify_token as _verify_token
 
-    Args:
-        token: The raw JWT string.
-        expected_type: Required value of the ``type`` claim.  Tokens with a
-                       different type are rejected even if the signature is valid.
-    """
-    payload, _ = _verify_token_with_reason(token, expected_type)
-    return payload
+    return _verify_token(db.session(), token, expected_type=expected_type)
 
 
 def _verify_token_with_reason(
     token: str, expected_type: str = 'access'
 ) -> tuple[dict | None, str | None]:
-    """Decode and validate a JWT.  Returns ``(payload, None)`` on success or
-    ``(None, error_code)`` on failure.
+    """DEPRECATED(modernization): Delegates to ``app.services.auth.verify_token_with_reason``."""
+    from app.services.auth import verify_token_with_reason as _verify_with_reason
 
-    Error codes:
-        TOKEN_EXPIRED      — valid signature but past the ``exp`` claim
-        TOKEN_REVOKED      — JTI found in the blacklist
-        TOKEN_INVALID      — malformed, bad signature, or wrong type
-    """
-    try:
-        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-        if payload.get('type') != expected_type:
-            return None, 'TOKEN_INVALID'
-        jti = payload.get('jti')
-        if jti and models.TokenBlacklist.query.filter_by(jti=jti).first():
-            return None, 'TOKEN_REVOKED'
-        return payload, None
-    except jwt.ExpiredSignatureError:
-        return None, 'TOKEN_EXPIRED'
-    except jwt.InvalidTokenError:
-        return None, 'TOKEN_INVALID'
+    return _verify_with_reason(db.session(), token, expected_type=expected_type)
 
 
 @auth_bp.route('/register', methods=['POST'])
@@ -830,8 +788,10 @@ def load_user_from_token():
             user = models.User.query.get(user_id)
             
             if user and user.active:
+                from app.observability import bind_actor
                 g.current_user = user
                 g.current_user_id = user.id
+                bind_actor(user.id, user.email)
                 return None
             else:
                 return jsonify({

@@ -175,9 +175,9 @@ const confirmPassword = ref("");
 const securityLoading = ref(false);
 
 const passwordRequirements = [
-  "Minimum 8 characters long — the more, the better",
-  "At least one lowercase character",
-  "At least one number, symbol, or whitespace character",
+  "Minimum 12 characters long",
+  "At least one uppercase letter and one lowercase letter",
+  "At least one number",
 ];
 
 const pwMatch = computed(
@@ -186,7 +186,10 @@ const pwMatch = computed(
 const pwValid = computed(
   () =>
     !!currentPassword.value &&
-    newPassword.value.length >= 8 &&
+    newPassword.value.length >= 12 &&
+    /[A-Z]/.test(newPassword.value) &&
+    /[a-z]/.test(newPassword.value) &&
+    /[0-9]/.test(newPassword.value) &&
     newPassword.value === confirmPassword.value,
 );
 

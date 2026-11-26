@@ -1,0 +1,157 @@
+"""Unified structlog + stdlib logging configuration for Flask and FastAPI."""
+
+from __future__ import annotations
+
+import logging
+import os
+import sys
+from collections.abc import MutableMapping
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+from typing import Any
+
+import structlog
+
+from .context import (
+    request_id_var,
+    request_method_var,
+    request_path_var,
+    user_id_var,
+)
+from .redaction import redact_processor
+
+_HANDLER_TAG = "_insure_observability_handler"
+_NOISY_LOGGERS = ("urllib3", "httpx", "httpcore", "watchfiles", "pdfminer", "PIL")
+
+
+def _inject_request_context(
+    _logger: Any,
+    _method_name: str,
+    event_dict: MutableMapping[str, Any],
+) -> MutableMapping[str, Any]:
+    """Attach active request correlation fields to both structlog and stdlib records."""
+    request_id = request_id_var.get()
+    if request_id is not None:
+        event_dict.setdefault("request_id", request_id)
+    user_id = user_id_var.get()
+    if user_id is not None:
+        event_dict.setdefault("user_id", user_id)
+    method = request_method_var.get()
+    if method is not None:
+        event_dict.setdefault("method", method)
+    path = request_path_var.get()
+    if path is not None:
+        event_dict.setdefault("path", path)
+    return event_dict
+
+
+def _use_json_logs(explicit: bool | None) -> bool:
+    if explicit is not None:
+        return explicit
+    fmt = os.getenv("LOG_FORMAT", "").strip().lower()
+    if fmt == "json":
+        return True
+    if fmt == "console":
+        return False
+    return os.getenv("FLASK_ENV", "production").lower() != "development"
+
+
+def _shared_processors() -> list[Any]:
+    return [
+        structlog.contextvars.merge_contextvars,
+        _inject_request_context,
+        structlog.stdlib.add_log_level,
+        structlog.stdlib.add_logger_name,
+        structlog.processors.TimeStamper(fmt="iso", utc=True),
+        redact_processor,
+        structlog.processors.StackInfoRenderer(),
+        structlog.processors.format_exc_info,
+    ]
+
+
+def configure_logging(
+    *,
+    log_level: str = "INFO",
+    instance_path: str | Path | None = None,
+    json_logs: bool | None = None,
+) -> None:
+    """Configure root stdlib logging and structlog idempotently.
+
+    Preserves non-observability handlers (such as pytest's ``caplog`` handler)
+    while replacing prior observability handlers so repeated ``create_app()``
+    invocations never duplicate output.
+    """
+    level_num = getattr(logging, log_level.upper(), logging.INFO)
+    use_json = _use_json_logs(json_logs)
+    shared = _shared_processors()
+
+    structlog.configure(
+        processors=[
+            *shared,
+            structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
+        ],
+        logger_factory=structlog.stdlib.LoggerFactory(),
+        wrapper_class=structlog.stdlib.BoundLogger,
+        cache_logger_on_first_use=True,
+    )
+
+    console_renderer: Any = (
+        structlog.processors.JSONRenderer()
+        if use_json
+        else structlog.dev.ConsoleRenderer(colors=sys.stderr.isatty())
+    )
+    file_renderer: Any = structlog.processors.JSONRenderer()
+
+    stream_formatter = structlog.stdlib.ProcessorFormatter(
+        foreign_pre_chain=shared,
+        processors=[
+            structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+            console_renderer,
+        ],
+    )
+    file_formatter = structlog.stdlib.ProcessorFormatter(
+        foreign_pre_chain=shared,
+        processors=[
+            structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+            file_renderer,
+        ],
+    )
+
+    root = logging.getLogger()
+    root.setLevel(level_num)
+    for existing in list(root.handlers):
+        if getattr(existing, _HANDLER_TAG, False):
+            root.removeHandler(existing)
+            existing.close()
+
+    stream_handler = logging.StreamHandler(sys.stdout)
+    stream_handler.setFormatter(stream_formatter)
+    stream_handler.setLevel(level_num)
+    setattr(stream_handler, _HANDLER_TAG, True)
+    root.addHandler(stream_handler)
+
+    if instance_path is not None:
+        log_dir = Path(instance_path) / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        file_handler = RotatingFileHandler(
+            log_dir / "app.log",
+            maxBytes=2 * 1024 * 1024,
+            backupCount=5,
+            encoding="utf-8",
+        )
+        file_handler.setFormatter(file_formatter)
+        file_handler.setLevel(level_num)
+        setattr(file_handler, _HANDLER_TAG, True)
+        root.addHandler(file_handler)
+
+    for server_logger_name in ("gunicorn.error", "uvicorn.error"):
+        server_logger = logging.getLogger(server_logger_name)
+        server_logger.propagate = True
+
+    for noisy in _NOISY_LOGGERS:
+        logging.getLogger(noisy).setLevel(max(level_num, logging.WARNING))
+
+
+def get_logger(name: str | None = None) -> structlog.stdlib.BoundLogger:
+    """Return a structured logger bound to ``name``."""
+    return structlog.stdlib.get_logger(name)

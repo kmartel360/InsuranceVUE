@@ -7,14 +7,21 @@ def get_operator():
     """
     Get the current operator/user from request context.
 
-    Always derives identity from the verified JWT user stored in Flask g.
+    Always derives identity from the verified JWT user stored in observability
+    request contextvars (FastAPI & Flask) or Flask ``g``.
     X-Operator / X-User headers are NOT trusted — callers could spoof them
     to falsify audit trails.
 
     Returns:
         String identifier for the current user
     """
-    # Primary source: authenticated user set by JWT middleware
+    from app.observability import get_actor_email
+
+    actor_email = get_actor_email()
+    if actor_email:
+        return actor_email
+
+    # Fallback for Flask contexts that set g.current_user directly
     try:
         from flask import g
         if hasattr(g, 'current_user') and g.current_user:

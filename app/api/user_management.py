@@ -1,6 +1,6 @@
-"""
-User Management API
-Admin endpoints for managing users, roles, and passwords.
+"""DEPRECATED(modernization): Legacy Flask user management blueprint superseded by ``app/routers/iam.py``.
+
+Unregistered from ``app/api/__init__.py``. Safe to delete once IAM migration soak completes.
 """
 from flask import Blueprint, request, jsonify
 from werkzeug.security import generate_password_hash

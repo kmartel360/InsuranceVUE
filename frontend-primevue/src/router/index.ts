@@ -295,6 +295,12 @@ const router = createRouter({
           meta: { title: "Branch Detail", requiresAdmin: true },
         },
         {
+          path: "admin/iam",
+          name: "admin-iam",
+          component: () => import("@/pages/admin/IamAccessPage.vue"),
+          meta: { title: "Access Control & IAM", requiresAdmin: true },
+        },
+        {
           path: "admin/users",
           name: "admin-users",
           component: () => import("@/pages/admin/UserManagementPage.vue"),

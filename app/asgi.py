@@ -9,6 +9,7 @@ never triggers production ``create_app()`` initialization as a side effect.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
@@ -28,11 +29,18 @@ from app.fastapi_deps import (
     request_validation_errors_to_dict,
     resolve_user_from_request,
 )
+from app.observability import (
+    bind_request_context,
+    clear_request_context,
+    get_logger,
+    sanitize_request_id,
+)
 from app.routers import all_routers
 from app.routers.base import allowed_cors_origins, apply_cors_headers, apply_security_headers
 from app.utils.core.optimistic_locking import VersionMismatchError
 from app.validation import DomainValidationError
 
+logger = get_logger(__name__)
 _DOCS_PATHS = ("/docs", "/openapi.json")
 
 
@@ -53,6 +61,24 @@ def _preflight_response(request: Request, allowed: list[str]) -> Response:
     response = Response(content="", status_code=200, headers=headers)
     apply_security_headers(request, response)
     return response
+
+
+def build_openapi_schema() -> dict[str, Any]:
+    """Build the FastAPI OpenAPI 3.1 schema without initializing Flask or PostgreSQL.
+
+    Used by ``scripts/export_openapi.py`` and CI drift checks so TypeScript
+    contracts can be generated in any environment without a live database.
+    """
+    spec_app = FastAPI(
+        title="Insurance Client Management API",
+        version="2.0",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url="/openapi.json",
+    )
+    for router in all_routers():
+        spec_app.include_router(router)
+    return spec_app.openapi()
 
 
 def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
@@ -77,22 +103,58 @@ def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
 
     @fastapi_app.middleware("http")
     async def gateway_guards(request: Request, call_next: Callable[..., Any]) -> Response:
-        if request.method == "OPTIONS" and request.url.path.startswith("/api/"):
-            return _preflight_response(request, fastapi_app.state.cors_origins)
+        req_id = sanitize_request_id(request.headers.get("x-request-id"))
+        bind_request_context(req_id, method=request.method, path=request.url.path)
+        started = time.perf_counter()
 
-        if request.url.path in _DOCS_PATHS:
-            with flask_app.app_context():
-                try:
-                    user = resolve_user_from_request(request, db.session())
-                    allowed = is_admin_user(user)
-                finally:
-                    db.session.remove()
-            if not allowed:
-                return JSONResponse(
-                    {"error": "Admin authentication required to view API docs"},
-                    status_code=401,
-                )
-        return await call_next(request)
+        try:
+            if request.method == "OPTIONS" and request.url.path.startswith("/api/"):
+                response = _preflight_response(request, fastapi_app.state.cors_origins)
+            elif request.url.path in _DOCS_PATHS:
+                with flask_app.app_context():
+                    try:
+                        user = resolve_user_from_request(request, db.session())
+                        allowed = is_admin_user(user)
+                    finally:
+                        db.session.remove()
+                if not allowed:
+                    response = JSONResponse(
+                        {"error": "Admin authentication required to view API docs"},
+                        status_code=401,
+                    )
+                else:
+                    response = await call_next(request)
+            else:
+                response = await call_next(request)
+        except Exception:
+            duration_ms = round((time.perf_counter() - started) * 1000, 2)
+            logger.exception(
+                "http.request.unhandled_error",
+                duration_ms=duration_ms,
+                handler=getattr(request.state, "handled_by", "flask"),
+            )
+            clear_request_context()
+            raise
+
+        duration_ms = round((time.perf_counter() - started) * 1000, 2)
+        handler = getattr(request.state, "handled_by", "flask")
+        response.headers["X-Request-ID"] = req_id
+
+        if request.method != "OPTIONS":
+            log_fields: dict[str, Any] = {
+                "status_code": response.status_code,
+                "duration_ms": duration_ms,
+                "handler": handler,
+            }
+            if response.status_code >= 500:
+                logger.error("http.request", **log_fields)
+            elif response.status_code >= 400:
+                logger.warning("http.request", **log_fields)
+            else:
+                logger.info("http.request", **log_fields)
+
+        clear_request_context()
+        return response
 
     @fastapi_app.exception_handler(RequestValidationError)
     async def handle_request_validation_error(

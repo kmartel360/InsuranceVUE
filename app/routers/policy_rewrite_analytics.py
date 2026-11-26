@@ -9,12 +9,20 @@ from sqlalchemy.orm import Session
 
 import models
 from app.api.policy_rewrite_analytics_schemas import (
+    RewriteBookOfBusinessEnvelope,
     RewriteBookOfBusinessQuerySchema,
+    RewriteCommissionTrendEnvelope,
     RewriteCommissionTrendQuerySchema,
+    RewriteDashboardStatsEnvelope,
     RewriteDashboardStatsQuerySchema,
+    RewriteDashboardSummaryEnvelope,
+    RewriteEarningsEnvelope,
+    RewriteEarningsMonthDetailEnvelope,
     RewriteEarningsMonthQuerySchema,
     RewriteEarningsQuerySchema,
+    RewritePolicyCountsEnvelope,
     RewriteReconcileSchema,
+    RewriteReconciliationEnvelope,
 )
 from app.extensions import db
 from app.fastapi_deps import get_current_user, get_db
@@ -33,7 +41,7 @@ def _error_detail(message: str, *, label: str = "Rewrite analytics request faile
     return {"success": False, "error": label, "message": message}
 
 
-@router.get("/earnings")
+@router.get("/earnings", response_model=RewriteEarningsEnvelope)
 def get_rewrite_earnings(
     query: Annotated[RewriteEarningsQuerySchema, Query()],
     user: models.User = Depends(get_current_user),
@@ -43,7 +51,7 @@ def get_rewrite_earnings(
     return {"success": True, "data": report}
 
 
-@router.get("/earnings/month-details")
+@router.get("/earnings/month-details", response_model=RewriteEarningsMonthDetailEnvelope)
 def get_rewrite_earnings_month_detail(
     query: Annotated[RewriteEarningsMonthQuerySchema, Query()],
     user: models.User = Depends(get_current_user),
@@ -53,7 +61,7 @@ def get_rewrite_earnings_month_detail(
     return {"success": True, "data": report}
 
 
-@router.get("/book-of-business")
+@router.get("/book-of-business", response_model=RewriteBookOfBusinessEnvelope)
 def get_rewrite_book_of_business(
     query: Annotated[RewriteBookOfBusinessQuerySchema, Query()],
     user: models.User = Depends(get_current_user),
@@ -63,7 +71,10 @@ def get_rewrite_book_of_business(
     return {"success": True, "data": report}
 
 
-@router.patch("/earnings/transactions/{ledger}/{transaction_id}/reconcile")
+@router.patch(
+    "/earnings/transactions/{ledger}/{transaction_id}/reconcile",
+    response_model=RewriteReconciliationEnvelope,
+)
 def set_rewrite_transaction_reconciled(
     ledger: str,
     transaction_id: int,
@@ -99,7 +110,7 @@ def set_rewrite_transaction_reconciled(
     return {"success": True, "data": {"id": transaction.id, "ledger": ledger, **after}}
 
 
-@router.get("/dashboard/stats")
+@router.get("/dashboard/stats", response_model=RewriteDashboardStatsEnvelope)
 def get_rewrite_dashboard_stats(
     query: Annotated[RewriteDashboardStatsQuerySchema, Query()],
     user: models.User = Depends(get_current_user),
@@ -109,7 +120,7 @@ def get_rewrite_dashboard_stats(
     return {"success": True, "data": stats}
 
 
-@router.get("/dashboard/policy-counts")
+@router.get("/dashboard/policy-counts", response_model=RewritePolicyCountsEnvelope)
 def get_rewrite_policy_counts(
     user: models.User = Depends(get_current_user),
     _session: Session = Depends(get_db),
@@ -117,7 +128,7 @@ def get_rewrite_policy_counts(
     return {"success": True, "data": reporting.policy_counts(user.id)}
 
 
-@router.get("/dashboard/summary")
+@router.get("/dashboard/summary", response_model=RewriteDashboardSummaryEnvelope)
 def get_rewrite_dashboard_summary(
     user: models.User = Depends(get_current_user),
     _session: Session = Depends(get_db),
@@ -125,7 +136,7 @@ def get_rewrite_dashboard_summary(
     return {"success": True, "data": dashboard_service.dashboard_summary(user)}
 
 
-@router.get("/commission-trend")
+@router.get("/commission-trend", response_model=RewriteCommissionTrendEnvelope)
 def get_rewrite_commission_trend(
     query: Annotated[RewriteCommissionTrendQuerySchema, Query()],
     user: models.User = Depends(get_current_user),

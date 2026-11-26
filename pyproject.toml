@@ -22,10 +22,14 @@ typeCheckingMode = "standard"
 include = [
     "app/asgi.py",
     "app/fastapi_deps.py",
+    "app/observability",
     "app/routers",
+    "app/schemas",
+    "app/services/auth",
     "app/validation",
     "app/utils/core/optimistic_locking.py",
     "app/api/policy_rewrite_analytics_schemas.py",
     "app/api/policy_rewrite_renewal_pipeline_schemas.py",
+    "scripts/export_openapi.py",
 ]
 reportMissingTypeStubs = false

@@ -1,3 +1,8 @@
+"""DEPRECATED(modernization): Legacy Flask user routes superseded by ``app/routers/iam.py``.
+
+Unregistered from ``app/api/__init__.py``. Safe to delete once IAM migration soak completes.
+"""
+
 from flask import jsonify, request, g, current_app
 from apifairy import authenticate, body, response, other_responses
 from app.utils.password import hash_password, verify_password

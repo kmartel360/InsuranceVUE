@@ -1,11 +1,6 @@
-"""
-Enhanced User Management APIs
+"""DEPRECATED(modernization): Legacy Flask extended user routes superseded by ``app/routers/iam.py``.
 
-Endpoints for managing users with organizational structure:
-- Update user organizational fields
-- User commission summaries
-- User performance vs targets
-- User branch access management
+Unregistered from ``app/api/__init__.py``. Safe to delete once IAM migration soak completes.
 """
 from flask import Blueprint, request, jsonify
 from datetime import date

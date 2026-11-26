@@ -140,248 +140,29 @@ def require_admin():
 # ============================================================================
 # ROLE / BRANCH SCOPING HELPERS
 # ============================================================================
-# See design_docs/auth/AUTH_MODULE_AUDIT.md for the RBAC design this implements.
-#
-# Two independent axes:
-# - user_level (agent | branch_manager | corporate | admin) — the data-visibility
-#   hierarchy: how much of the org's data a user can see (branch vs. brokerage vs. all).
-# - Role (many-to-many `roles` table) — named feature-level permission grants
-#   (today only the bootstrap 'admin' role; intended for future one-off grants
-#   like 'commission_admin' that don't fit the user_level hierarchy).
-
-def user_is_admin(user) -> bool:
-    """True if the user has the super-admin flag or the bootstrap 'admin' role."""
-    return bool(user and (user.is_admin or any(r.name.lower() == 'admin' for r in user.roles)))
-
-
-def user_has_role(user, role_name: str) -> bool:
-    """True if user has a named Role (case-insensitive), independent of is_admin."""
-    return bool(user and any(r.name.lower() == role_name.lower() for r in user.roles))
-
-
-def get_account_branch_scope(user) -> set:
-    """
-    Branch IDs a non-admin, non-corporate user may see Account rows for:
-    their own branch_id plus any explicitly granted accessible_branch_ids.
-    """
-    if not user:
-        return set()
-    ids = set(user.accessible_branch_ids) if user.accessible_branch_ids else set()
-    if user.branch_id:
-        ids.add(user.branch_id)
-    return ids
-
-
-def apply_account_visibility(query, user):
-    """
-    Restrict an Account query to what `user` is permitted to see.
-
-    - admin (is_admin / 'admin' role) or can_view_all_clients=True -> unrestricted
-    - user_level == 'corporate' -> all accounts in the user's brokerage (all branches)
-    - everyone else (agent, branch_manager, or unset user_level) -> only accounts in
-      their own branch_id plus any explicitly granted accessible_branch_ids
-    - a user with no branch_id and no accessible_branch_ids sees nothing (fail closed —
-      assign a branch to grant access)
-    """
-    import sqlalchemy as sa
-    import models
-
-    if not user:
-        return query.filter(sa.false())
-    if user_is_admin(user) or user.can_view_all_clients:
-        return query
-    if user.user_level == 'corporate' and user.brokerage_id:
-        return query.filter(models.Account.brokerage_id == user.brokerage_id)
-    branch_ids = get_account_branch_scope(user)
-    if not branch_ids:
-        return query.filter(sa.false())
-    return query.filter(models.Account.branch_id.in_(branch_ids))
-
-
-def account_in_scope(user, account) -> bool:
-    """Single-record equivalent of apply_account_visibility, for get/update/delete/merge routes."""
-    if not user or account is None:
-        return False
-    if user_is_admin(user) or user.can_view_all_clients:
-        return True
-    if user.user_level == 'corporate':
-        return bool(user.brokerage_id) and account.brokerage_id == user.brokerage_id
-    branch_ids = get_account_branch_scope(user)
-    return bool(branch_ids) and account.branch_id in branch_ids
-
-
-def _apply_branch_visibility(query, branch_column, user):
-    """
-    Shared visibility filter for models that carry their own `branch_id` column
-    directly (Policy, PolicyTransaction — both set it from the writing agent's branch
-    at creation, independent of the owning Account's branch_id). Unlike Account,
-    these models have no brokerage_id of their own, so the corporate-level check
-    joins through Branch to resolve it.
-    """
-    import sqlalchemy as sa
-    import models
-
-    if not user:
-        return query.filter(sa.false())
-    if user_is_admin(user) or user.can_view_all_clients:
-        return query
-    if user.user_level == 'corporate' and user.brokerage_id:
-        return query.join(models.Branch, models.Branch.id == branch_column).filter(
-            models.Branch.brokerage_id == user.brokerage_id
-        )
-    branch_ids = get_account_branch_scope(user)
-    if not branch_ids:
-        return query.filter(sa.false())
-    return query.filter(branch_column.in_(branch_ids))
-
-
-def _branch_in_scope(user, branch_id, branch_rel) -> bool:
-    """Shared single-record check backing policy_in_scope / policy_event_in_scope."""
-    if not user:
-        return False
-    if user_is_admin(user) or user.can_view_all_clients:
-        return True
-    if user.user_level == 'corporate':
-        return bool(user.brokerage_id) and branch_rel is not None and branch_rel.brokerage_id == user.brokerage_id
-    branch_ids = get_account_branch_scope(user)
-    return bool(branch_ids) and branch_id in branch_ids
-
-
-def apply_policy_visibility(query, user):
-    """Restrict a Policy query using the policy's own branch_id (see
-    app/api/policy.py:_resolve_policy_user_context, which sets it at creation)."""
-    import models
-    return _apply_branch_visibility(query, models.PolicyTerm.branch_id, user)
-
-
-def policy_in_scope(user, policy) -> bool:
-    """Single-record equivalent of apply_policy_visibility."""
-    if policy is None:
-        return False
-    return _branch_in_scope(user, policy.branch_id, policy.branch)
-
-
-def apply_policy_event_visibility(query, user):
-    """Restrict a PolicyTransaction query using the event's own branch_id."""
-    import models
-    return _apply_branch_visibility(query, models.PolicyTransaction.branch_id, user)
-
-
-def policy_event_in_scope(user, event) -> bool:
-    """Single-record equivalent of apply_policy_event_visibility."""
-    if event is None:
-        return False
-    return _branch_in_scope(user, event.branch_id, event.branch_rel)
-
-
-def apply_auto_policy_visibility(query, user):
-    """Restrict an AutoPolicy query using the policy's own branch_id (see
-    app/api/auto_policy/policies.py:_resolve_branch_id, which sets it at creation)."""
-    import models
-    return _apply_branch_visibility(query, models.AutoPolicy.branch_id, user)
-
-
-def auto_policy_in_scope(user, auto_policy) -> bool:
-    """Single-record equivalent of apply_auto_policy_visibility."""
-    if auto_policy is None:
-        return False
-    return _branch_in_scope(user, auto_policy.branch_id, auto_policy.branch_rel)
-
-
-def apply_home_policy_visibility(query, user):
-    """Restrict a HomePolicy query using the policy's own branch_id (see
-    app/api/home_policy/policies.py:_resolve_branch_id, which sets it at creation)."""
-    import models
-    return _apply_branch_visibility(query, models.HomePolicy.branch_id, user)
-
-
-def home_policy_in_scope(user, home_policy) -> bool:
-    """Single-record equivalent of apply_home_policy_visibility."""
-    if home_policy is None:
-        return False
-    return _branch_in_scope(user, home_policy.branch_id, home_policy.branch_rel)
-
-
-def member_in_scope(user, member) -> bool:
-    """True if `member` is visible to `user` — i.e. at least one Account they're
-    linked to (active or historical) is in the user's Account visibility scope.
-
-    Used for global, account-independent member lookups (e.g. the auto policy
-    module's cross-policy driver history endpoints) where there's no single
-    owning Account to check directly.
-    """
-    if not user or member is None:
-        return False
-    if user_is_admin(user) or user.can_view_all_clients:
-        return True
-    import models
-    codes = {link.customer_code for link in member.account_links}
-    if not codes:
-        return False
-    accounts = models.Account.query.filter(models.Account.customer_code.in_(codes)).all()
-    return any(account_in_scope(user, a) for a in accounts)
-
-
-def apply_activity_visibility(query, user):
-    """
-    Scope ClientActivity rows to what `user` is permitted to see:
-    - Client-linked activities follow Account visibility.
-    - Standalone activities (client_customer_code IS NULL) are private to their
-      creator or assignee.
-    """
-    import sqlalchemy as sa
-    import models
-
-    if not user:
-        return query.filter(sa.false())
-
-    query = query.outerjoin(
-        models.Account,
-        models.Account.customer_code == models.ClientActivity.client_customer_code,
-    )
-    standalone_own = sa.and_(
-        models.ClientActivity.client_customer_code.is_(None),
-        sa.or_(
-            models.ClientActivity.created_by_user_id == user.id,
-            models.ClientActivity.assigned_to_user_id == user.id,
-        ),
-    )
-
-    if user_is_admin(user) or user.can_view_all_clients:
-        return query.filter(
-            sa.or_(models.ClientActivity.client_customer_code.isnot(None), standalone_own)
-        )
-    if user.user_level == 'corporate' and user.brokerage_id:
-        return query.filter(
-            sa.or_(
-                sa.and_(
-                    models.ClientActivity.client_customer_code.isnot(None),
-                    models.Account.brokerage_id == user.brokerage_id,
-                ),
-                standalone_own,
-            )
-        )
-    branch_ids = get_account_branch_scope(user)
-    if not branch_ids:
-        return query.filter(standalone_own)
-    return query.filter(
-        sa.or_(
-            sa.and_(
-                models.ClientActivity.client_customer_code.isnot(None),
-                models.Account.branch_id.in_(branch_ids),
-            ),
-            standalone_own,
-        )
-    )
-
-
-def activity_in_scope(user, activity) -> bool:
-    """Single-record equivalent of apply_activity_visibility."""
-    if not user or activity is None:
-        return False
-    if activity.client_customer_code is None:
-        return activity.created_by_user_id == user.id or activity.assigned_to_user_id == user.id
-    return account_in_scope(user, activity.client)
+# DEPRECATED(modernization): Canonical RBAC helpers now live in
+# ``app/services/auth/rbac.py``. These re-exports remain for legacy Flask
+# routes and will be removed once all Flask blueprints are retired.
+from app.services.auth.rbac import (  # noqa: E402, F401
+    _apply_branch_visibility,
+    _branch_in_scope,
+    account_in_scope,
+    activity_in_scope,
+    apply_account_visibility,
+    apply_activity_visibility,
+    apply_auto_policy_visibility,
+    apply_home_policy_visibility,
+    apply_policy_event_visibility,
+    apply_policy_visibility,
+    auto_policy_in_scope,
+    get_account_branch_scope,
+    home_policy_in_scope,
+    member_in_scope,
+    policy_event_in_scope,
+    policy_in_scope,
+    user_has_role,
+    user_is_admin,
+)
 
 
 def scoped_to(model, in_scope_fn, *, param='id', target=None):

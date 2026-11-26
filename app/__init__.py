@@ -13,36 +13,18 @@ logger = logging.getLogger(__name__)
 
 
 def _configure_logging(app: Flask) -> None:
-    """Attach a rotating file handler to the root logger, writing to instance/logs/app.log."""
-    log_dir = Path(app.instance_path) / 'logs'
-    log_dir.mkdir(parents=True, exist_ok=True)
+    """Configure unified structured logging (stdout + rotating instance/logs/app.log)."""
+    from .observability import configure_logging
 
-    log_level = getattr(logging, app.config.get('LOG_LEVEL', 'WARNING').upper(), logging.WARNING)
-
-    formatter = logging.Formatter(
-        '%(asctime)s [%(levelname)s] %(name)s: %(message)s',
-        datefmt='%Y-%m-%d %H:%M:%S',
+    configure_logging(
+        log_level=str(app.config.get('LOG_LEVEL', 'INFO')),
+        instance_path=app.instance_path,
     )
-
-    file_handler = RotatingFileHandler(
-        log_dir / 'app.log',
-        maxBytes=2 * 1024 * 1024,  # 2 MB per file
-        backupCount=5,
-        encoding='utf-8',
+    app.logger.info(
+        'Logging initialised → %s/logs/app.log (level=%s)',
+        app.instance_path,
+        app.config.get('LOG_LEVEL', 'INFO'),
     )
-    file_handler.setFormatter(formatter)
-    file_handler.setLevel(log_level)
-
-    # Attach to root so every logger in the app writes here
-    root = logging.getLogger()
-    root.setLevel(log_level)
-    root.addHandler(file_handler)
-
-    # Gunicorn already owns a stderr handler — also forward its error log here
-    gunicorn_error = logging.getLogger('gunicorn.error')
-    gunicorn_error.addHandler(file_handler)
-
-    app.logger.info('Logging initialised → %s/app.log (level=%s)', log_dir, logging.getLevelName(log_level))
 
 
 def create_app(config_object=Config):
@@ -74,8 +56,8 @@ def create_app(config_object=Config):
         origins=_cors_allowed,
         supports_credentials=True,
         methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization", "x-operator", "X-Operator", "X-CSRF-Token"],
-        expose_headers=["Content-Type", "Authorization", "X-CSRF-Token"],
+        allow_headers=["Content-Type", "Authorization", "x-operator", "X-Operator", "X-CSRF-Token", "X-Request-ID"],
+        expose_headers=["Content-Type", "Authorization", "X-CSRF-Token", "X-Request-ID"],
     )
     cors.init_app(app, resources={r"/api/*": _cors_opts, r"/auth/*": _cors_opts})
     
@@ -101,21 +83,56 @@ def create_app(config_object=Config):
         logging.getLogger(__name__).exception("Warning: Admin initialization failed")
 
     # Register application blueprints
+    # NOTE: /api/auth/* is now served natively by FastAPI (app/routers/auth.py).
+    # `load_user_from_token` remains wired here for unmigrated Flask routes only.
     from .views import main_bp
-    from .auth import auth_bp, load_user_from_token
+    from .auth import load_user_from_token
     from .api import api_bp
     from .api.template import document_template_bp
     from .api.document_templates import document_templates_bp  # Document Templates module
     from .api.commercial_app import commercial_app_bp
     from .api.google_auth import google_auth_bp
     app.register_blueprint(main_bp)
-    app.register_blueprint(auth_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(google_auth_bp)
     app.register_blueprint(document_template_bp)
     app.register_blueprint(document_templates_bp)  # Document Templates module
     app.register_blueprint(commercial_app_bp)  # Commercial Application Builder module
     
+    # Register request correlation context before auth middleware so Flask-only
+    # requests (and mounted WSGI threads) always carry a sanitized X-Request-ID.
+    @app.before_request
+    def bind_flask_request_context():
+        from flask import g as _g
+        from .observability import bind_request_context, get_request_id, sanitize_request_id
+
+        if get_request_id() is None:
+            _g._owns_obs_context = True
+            bind_request_context(
+                sanitize_request_id(request.headers.get('X-Request-ID')),
+                method=request.method,
+                path=request.path,
+            )
+        else:
+            _g._owns_obs_context = False
+
+    @app.after_request
+    def attach_request_id_header(response):
+        from .observability import get_request_id
+
+        req_id = get_request_id()
+        if req_id and 'X-Request-ID' not in response.headers:
+            response.headers['X-Request-ID'] = req_id
+        return response
+
+    @app.teardown_request
+    def cleanup_flask_request_context(_exc):
+        from flask import g as _g
+        from .observability import clear_request_context
+
+        if getattr(_g, '_owns_obs_context', False):
+            clear_request_context()
+
     # Register auth middleware to load user from JWT token on every request
     app.before_request(load_user_from_token)
 

@@ -7,7 +7,8 @@ api_bp = Blueprint('api', __name__, url_prefix='/api')
 register_error_handlers(api_bp)
 
 # Import all API modules to register routes
-from . import account, policy, policy_rewrite, policy_event, insurance_company, line_of_business, additional_interests, user, budget, debt, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document, system_settings, activities, prospects, search
+# Note: user, user_management, and users_extended are now served natively by FastAPI (app/routers/iam.py)
+from . import account, policy, policy_rewrite, policy_event, insurance_company, line_of_business, additional_interests, budget, debt, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document, system_settings, activities, prospects, search
 from . import test_account_reset
 from .policy_rewrite_changes import bp as policy_rewrite_changes_bp
 api_bp.register_blueprint(policy_rewrite_changes_bp)
@@ -38,7 +39,7 @@ api_bp.register_blueprint(coverage_builder_rewrite_source_bp)
 # Import and register commission system blueprints
 from .organizations import organizations_bp
 from .commissions import commissions_bp
-from .users_extended import users_extended_bp
+# users_extended_bp is now served natively by FastAPI (app/routers/iam.py)
 from .statements import statements_bp
 from .migration import migration_bp
 from .short_rate import short_rate_bp
@@ -46,7 +47,6 @@ from .earnings_adjustments import adj_bp
 
 api_bp.register_blueprint(organizations_bp)
 api_bp.register_blueprint(commissions_bp)
-api_bp.register_blueprint(users_extended_bp)
 api_bp.register_blueprint(statements_bp)
 api_bp.register_blueprint(migration_bp)
 api_bp.register_blueprint(short_rate_bp)
@@ -88,9 +88,7 @@ api_bp.register_blueprint(referral_bp)
 from .email_template import bp as email_template_bp
 api_bp.register_blueprint(email_template_bp)
 
-# User management (admin CRUD)
-from .user_management import bp as user_management_bp
-api_bp.register_blueprint(user_management_bp)
+# user_management_bp is now served natively by FastAPI (app/routers/iam.py)
 
 # Commercial app sign-off library
 from .commapp_signoffs import commapp_signoffs_bp

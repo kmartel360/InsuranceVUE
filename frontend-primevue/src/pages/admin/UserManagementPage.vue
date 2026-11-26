@@ -91,7 +91,7 @@ const loadUsers = async () => {
     const response = await userManagementApi.getUsers(params);
     users.value = response.data ?? [];
     totalUsers.value = response.total ?? 0;
-    totalPages.value = response.total_pages ?? response.totalPages ?? 1;
+    totalPages.value = response.total_pages ?? 1;
   } catch (err) {
     console.error("Error loading users:", err);
     toast.add({ severity: "error", summary: "Error", detail: "Failed to load users.", life: 4000 });
@@ -144,12 +144,13 @@ const resetPassword = async () => {
     });
     return;
   }
-  if (passwordForm.value.newPassword.length < 6) {
+  const pw = passwordForm.value.newPassword;
+  if (pw.length < 12 || !/[A-Z]/.test(pw) || !/[a-z]/.test(pw) || !/[0-9]/.test(pw)) {
     toast.add({
       severity: "warn",
       summary: "Validation",
-      detail: "Password must be at least 6 characters.",
-      life: 3000,
+      detail: "Password must be at least 12 characters with uppercase, lowercase, and a number.",
+      life: 4000,
     });
     return;
   }
@@ -220,7 +221,16 @@ onMounted(async () => {
           Create and manage system users, roles, and permissions
         </p>
       </div>
-      <Button label="Create User" icon="pi pi-plus" @click="router.push('/admin/users/new')" />
+      <div class="flex items-center gap-2">
+        <Button
+          label="Access Control & IAM"
+          icon="pi pi-shield"
+          severity="secondary"
+          outlined
+          @click="router.push('/admin/iam')"
+        />
+        <Button label="Create User" icon="pi pi-plus" @click="router.push('/admin/users/new')" />
+      </div>
     </div>
 
     <!-- ── Filters ──────────────────────────────────────────────────────────── -->
@@ -456,7 +466,7 @@ onMounted(async () => {
         <InputText
           v-model="passwordForm.newPassword"
           type="password"
-          placeholder="Min. 6 characters"
+          placeholder="Min. 12 chars (upper, lower, number)"
           class="w-full"
         />
       </div>

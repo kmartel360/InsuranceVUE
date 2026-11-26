@@ -37,3 +37,21 @@ Transition the backend from organically grown, untyped Flask + Marshmallow code 
 ## Phase 4: OpenAPI → TypeScript Contract Generation
 - Export `/openapi.json` via `scripts/export_openapi.py` and generate `frontend-primevue/src/api/generated/schema.d.ts` with `openapi-typescript`.
 - Replace hand-synced frontend API types incrementally and fail CI on OpenAPI/TS drift.
+
+---
+
+## Deprecated / Pending Cleanup Registry
+
+All superseded code left in place as a compatibility bridge during migration is tagged in source with `DEPRECATED(modernization)` so `grep -rn "DEPRECATED(modernization)" app/ models.py` produces the exact cleanup backlog.
+
+| Legacy File / Symbol | Replaced By | Why Kept Temporarily | Removal Trigger |
+| :--- | :--- | :--- | :--- |
+| `app/auth.py` (`auth_bp` routes + token/cookie shims) | `app/routers/auth.py`, `app/services/auth/auth_service.py` | `load_user_from_token` gates unmigrated Flask routes; `app/api/google_auth.py` & `tests/auth_support.py` import helpers | Remove `auth_bp` after `google_auth.py` moves to FastAPI; remove whole file when Flask is retired |
+| `app/api/user.py`, `app/api/user_management.py`, `app/api/users_extended.py` | `app/routers/iam.py`, `app/services/auth/iam_service.py` | Unregistered from `app/api/__init__.py`; kept briefly during IAM migration soak | Delete files after IAM soak verification |
+| `app/api/schemas.py` (`LoginSchema`, `ForgotPasswordSchema`, `ResetPasswordSchema`, `ChangePasswordSchema`, `CreateUserSchema`, `AdminResetPasswordSchema`) | `app/schemas/auth.py`, `app/schemas/iam.py` | Referenced only inside unregistered legacy auth/user modules | Remove together with `auth_bp` and legacy user blueprints |
+| `app/api/utils.py` (RBAC re-exports: `user_is_admin`, `account_in_scope`, etc.) | `app/services/auth/rbac.py` | Imported by unmigrated Flask API modules | Remove once Flask API modules are migrated/retired |
+| `models.py` (root re-export barrel) | `app/models/*` domain package | Preserves `import models` across legacy modules, scripts, and Alembic migrations | Keep until all imports use `app.models.*` (optional) |
+| `app/validation/errors.py` (`DomainValidationError` inheriting `marshmallow.ValidationError`) | Standalone `Exception` subclass | Lets 197 legacy Flask `except ValidationError` blocks catch domain errors seamlessly | Switch base class to `Exception` when Marshmallow is removed |
+| `app/config.py` (`get_config` / `get_instance_path` Flask `current_app` fallback) | Direct typed settings / env config | Supports `app.config[...]` overrides in Flask tests | Remove Flask fallback once Flask is retired |
+| `app/fastapi_deps.py` (`get_db` entering `flask_app.app_context()`) | Native SQLAlchemy `sessionmaker` engine | Lets FastAPI routes share Flask-SQLAlchemy's pool and legacy `db.session` services | Replace with pure SQLAlchemy `SessionLocal` once `Flask-SQLAlchemy` is removed |
+| `APIFairy`, `flask-marshmallow`, `marshmallow`, `marshmallow-sqlalchemy`, `Flask-Admin`, `Flask-Session` | FastAPI + Pydantic v2 + SQLAlchemy 2.0 | Powers unmigrated legacy Flask routes & `/admin` | Remove in Phase 3 Tier 4 cleanup |

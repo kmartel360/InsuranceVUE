@@ -106,6 +106,7 @@ const sections: AdminSection[] = [
     iconBgClass: "bg-blue-100",
     iconClass: "text-blue-600",
     links: [
+      { label: "Access Control & IAM", to: "/admin/iam", icon: "pi-shield" },
       { label: "User Management", to: "/admin/users", icon: "pi-user-edit" },
       { label: "Brokerages", to: "/admin/brokerages", icon: "pi-building" },
       { label: "Branches", to: "/admin/branches", icon: "pi-sitemap" },

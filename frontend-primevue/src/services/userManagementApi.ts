@@ -1,38 +1,11 @@
 import { api } from "@/services/api";
+import type { components } from "@/api/generated/schema";
 
-export interface UserRole {
-  id: number;
-  name: string;
-  description: string | null;
-}
-
-export interface User {
-  id: number;
-  email: string;
-  username: string | null;
-  active: boolean;
-  is_admin: boolean;
-  roles: UserRole[];
-  brokerage_id: number | null;
-  branch_id: number | null;
-  user_level: string | null;
-  department: string | null;
-  employment_type: string | null;
-  employee_number: string | null;
-  hire_date: string | null;
-  license_number: string | null;
-  license_expiry: string | null;
-  license_province: string | null;
-  // personal info may come flat or nested
-  first_name?: string;
-  middle_name?: string;
-  last_name?: string;
-  personal_info?: {
-    first_name?: string;
-    middle_name?: string;
-    last_name?: string;
-  };
-}
+export type UserRole = components["schemas"]["IamRoleResponse"];
+export type User = components["schemas"]["IamUserResponse"];
+export type UsersListResponse = components["schemas"]["UsersListResponse"];
+export type AdminCreateUserPayload = components["schemas"]["AdminCreateUserRequest"];
+export type AdminUpdateUserPayload = components["schemas"]["AdminUpdateUserRequest"];
 
 export interface UsersListParams {
   page?: number;
@@ -41,52 +14,53 @@ export interface UsersListParams {
   active?: string | boolean;
   role?: string;
   brokerage_id?: number | string;
-}
-
-export interface UsersListResponse {
-  data: User[];
-  total: number;
-  page: number;
-  total_pages?: number;
-  totalPages?: number;
+  scope?: string;
 }
 
 const userManagementApi = {
   async getUsers(params?: UsersListParams): Promise<UsersListResponse> {
-    const res = await api.get("/users", { params });
+    const res = await api.get<UsersListResponse>("/users", { params });
     return res.data;
   },
 
   async getUser(id: number): Promise<User> {
-    const res = await api.get(`/users/${id}`);
-    // Backend returns { data: user }
-    return res.data?.data ?? res.data;
+    const res = await api.get<components["schemas"]["UserDetailEnvelope"]>(`/users/${id}`);
+    return res.data.data;
   },
 
   async createUser(
-    data: Partial<User> & { password?: string; confirmed?: boolean },
-  ): Promise<{ success: boolean; user: User }> {
-    const res = await api.post("/users", data);
+    data: AdminCreateUserPayload,
+  ): Promise<components["schemas"]["UserMutationResponse"]> {
+    const res = await api.post<components["schemas"]["UserMutationResponse"]>("/users", data);
     return res.data;
   },
 
-  async updateUser(id: number, data: Partial<User>): Promise<{ success: boolean; user: User }> {
-    const res = await api.put(`/users/${id}`, data);
+  async updateUser(
+    id: number,
+    data: AdminUpdateUserPayload,
+  ): Promise<components["schemas"]["UserMutationResponse"]> {
+    const res = await api.put<components["schemas"]["UserMutationResponse"]>(`/users/${id}`, data);
     return res.data;
   },
 
-  async deleteUser(id: number): Promise<{ success: boolean }> {
-    const res = await api.delete(`/users/${id}`);
+  async deleteUser(id: number): Promise<components["schemas"]["DeactivateUserResponse"]> {
+    const res = await api.delete<components["schemas"]["DeactivateUserResponse"]>(`/users/${id}`);
     return res.data;
   },
 
-  async resetPassword(id: number, newPassword: string): Promise<{ success: boolean }> {
-    const res = await api.post(`/users/${id}/reset-password`, { new_password: newPassword });
+  async resetPassword(
+    id: number,
+    newPassword: string,
+  ): Promise<components["schemas"]["PasswordResetResponse"]> {
+    const res = await api.post<components["schemas"]["PasswordResetResponse"]>(
+      `/users/${id}/reset-password`,
+      { new_password: newPassword },
+    );
     return res.data;
   },
 
-  async getRoles(): Promise<{ data: UserRole[] }> {
-    const res = await api.get("/users/roles");
+  async getRoles(): Promise<components["schemas"]["RolesListResponse"]> {
+    const res = await api.get<components["schemas"]["RolesListResponse"]>("/users/roles");
     return res.data;
   },
 };

@@ -13,6 +13,8 @@ interface User {
   brokerage_id: number | null;
   branch_id: number | null;
   roles: { id: number; name: string }[];
+  permissions?: string[];
+  effective_scope?: string;
 }
 
 interface AuthState {
@@ -28,7 +30,24 @@ export const useAuthStore = defineStore("auth", {
 
   getters: {
     isAuthenticated: (state) => !!state.user,
-    isAdmin: (state) => state.user?.is_admin ?? false,
+    isAdmin: (state) =>
+      Boolean(
+        state.user?.is_admin ||
+          state.user?.roles?.some((r) => r.name.toLowerCase() === "admin"),
+      ),
+    permissions: (state): string[] => state.user?.permissions ?? [],
+    hasPermission:
+      (state) =>
+      (permissionKey: string): boolean => {
+        if (!state.user) return false;
+        if (
+          state.user.is_admin ||
+          state.user.roles?.some((r) => r.name.toLowerCase() === "admin")
+        ) {
+          return true;
+        }
+        return (state.user.permissions ?? []).includes(permissionKey);
+      },
   },
 
   actions: {

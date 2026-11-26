@@ -1,67 +1,27 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
 
-export interface RewriteEarningsSummary {
-  new_business: number;
-  renewal: number;
-  transaction_commission: number;
-  adjustment: number;
-  total: number;
-  policy_count: number;
-}
+type ApiSchemas = components["schemas"];
 
-export interface RewriteEarningsMonthly {
-  month: string;
-  new_business: number;
-  renewal: number;
-  total: number;
-  policy_count: number;
-  adjustment: number;
-}
+export type RewriteEarningsSummary = ApiSchemas["RewriteEarningsSummary"];
+export type RewriteEarningsMonthly = ApiSchemas["RewriteEarningsMonthly"];
+export type RewriteEarningsBreakdown = ApiSchemas["RewriteEarningsBreakdown"];
+export type RewriteEarningsResponse = ApiSchemas["RewriteEarningsResponse"];
+export type RewriteEarningsTransaction = ApiSchemas["RewriteEarningsTransaction"];
+export type RewriteEarningsAdjustmentLine = ApiSchemas["RewriteEarningsAdjustmentLine"];
+export type RewriteReconciliationResult = ApiSchemas["RewriteReconciliationResult"];
+/** Dashboard totals for one statement month (payment arrives the following month). */
+export type RewriteDashboardMonthStats = ApiSchemas["RewriteDashboardMonthStats"];
+export type RewritePolicyCounts = ApiSchemas["RewritePolicyCounts"];
+export type RewriteCommissionTrendPoint = ApiSchemas["RewriteCommissionTrendPoint"];
+export type RewriteEarningsMonthDetail = ApiSchemas["RewriteEarningsMonthDetail"];
+export type RewriteBookSegment = ApiSchemas["RewriteBookSegment"];
+export type RewriteBookSummary = ApiSchemas["RewriteBookSummary"];
+export type RewriteBookLob = ApiSchemas["RewriteBookLob"];
+export type RewriteBookCompany = ApiSchemas["RewriteBookCompany"];
+export type RewriteBookOfBusinessResponse = ApiSchemas["RewriteBookOfBusinessResponse"];
 
-export interface RewriteEarningsBreakdown {
-  name: string;
-  new_business: number;
-  renewal: number;
-  total: number;
-  count: number;
-}
-
-export interface RewriteEarningsResponse {
-  fiscal_year: number;
-  period: string;
-  summary: RewriteEarningsSummary;
-  monthly: RewriteEarningsMonthly[];
-  by_line_of_business: RewriteEarningsBreakdown[];
-  by_company: RewriteEarningsBreakdown[];
-}
-
-export interface RewriteEarningsTransaction {
-  id: number;
-  ledger: "policy" | "lifecycle";
-  policy_number: string | null;
-  client_customer_code: string;
-  client_name: string | null;
-  company_name: string | null;
-  lob_name: string | null;
-  transaction_type: string;
-  is_renewal: boolean;
-  effective_date: string;
-  statement_month: string;
-  premium: number;
-  commission_rate: number | null;
-  commission: number;
-  reconciled: boolean;
-  reconciled_at: string | null;
-  reconciled_by: string | null;
-}
-
-export interface RewriteEarningsAdjustmentLine {
-  id: number;
-  amount: number;
-  description: string | null;
-}
-
-/** Manual payment-month adjustment (shared `/earnings-adjustments` records). */
+/** Manual payment-month adjustment (shared `/earnings-adjustments` records — still on Flask). */
 export interface RewriteEarningsAdjustment {
   id: number;
   payment_month: string;
@@ -70,86 +30,6 @@ export interface RewriteEarningsAdjustment {
   created_by: string | null;
   created_at: string | null;
   updated_at: string | null;
-}
-
-export interface RewriteReconciliationResult {
-  id: number;
-  ledger: RewriteEarningsTransaction["ledger"];
-  reconciled: boolean;
-  reconciled_at: string | null;
-  reconciled_by: string | null;
-}
-
-/** Dashboard totals for one statement month (payment arrives the following month). */
-export interface RewriteDashboardMonthStats {
-  period: string;
-  newbusinesspremium: number;
-  newbusinesscommission: number;
-  renewalpremium: number;
-  renewalcommission: number;
-  totalpremium: number;
-  totalcommission: number;
-  adjustment: number;
-  adjustedcommission: number;
-}
-
-export interface RewritePolicyCounts {
-  total: number;
-  active: number;
-}
-
-export interface RewriteCommissionTrendPoint {
-  month: string;
-  label: string;
-  commission: number;
-}
-
-export interface RewriteEarningsMonthDetail {
-  month: string;
-  statement_month: string;
-  transactions: RewriteEarningsTransaction[];
-  adjustments: RewriteEarningsAdjustmentLine[];
-  transaction_commission: number;
-  adjustment: number;
-  total_commission: number;
-}
-
-export interface RewriteBookSegment {
-  count: number;
-  premium: number;
-  commission: number;
-}
-
-export interface RewriteBookSummary {
-  total_policies: number;
-  total_premium: number;
-  total_commission: number;
-  company_count: number;
-  personal: RewriteBookSegment;
-  commercial: RewriteBookSegment;
-}
-
-export interface RewriteBookLob {
-  name: string;
-  policy_count: number;
-  total_premium: number;
-  total_commission: number;
-}
-
-export interface RewriteBookCompany {
-  id: number | null;
-  name: string;
-  policy_count: number;
-  total_premium: number;
-  total_commission: number;
-  lines_of_business: RewriteBookLob[];
-}
-
-export interface RewriteBookOfBusinessResponse {
-  date_range: { from: string; to: string };
-  agent: { id: number; name: string | null } | null;
-  summary: RewriteBookSummary;
-  companies: RewriteBookCompany[];
 }
 
 export const policyRewriteAnalyticsApi = {

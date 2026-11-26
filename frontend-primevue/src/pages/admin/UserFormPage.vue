@@ -67,6 +67,9 @@ const form = ref({
   last_name: "",
   brokerage_id: null as number | null,
   branch_id: null as number | null,
+  accessible_branch_ids: [] as number[],
+  can_view_all_clients: false,
+  can_manage_branches: false,
   user_level: "agent",
   department: "",
   employment_type: "full_time",
@@ -76,6 +79,9 @@ const form = ref({
   license_expiry: null as string | null,
   license_province: "",
 });
+
+const isStrongPassword = (pw: string) =>
+  pw.length >= 12 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw);
 
 // Coerce both sides to Number to avoid string/int mismatch when API returns IDs as strings
 const selectedBrokerageBranches = computed(() => {
@@ -87,11 +93,42 @@ const selectedBrokerageBranches = computed(() => {
 const formValid = computed(() => {
   if (!form.value.email) return false;
   if (!isEditMode.value) {
-    if (!form.value.password) return false;
+    if (!isStrongPassword(form.value.password)) return false;
     if (form.value.password !== form.value.confirmPassword) return false;
-    if (form.value.password.length < 6) return false;
   }
   return true;
+});
+
+const effectiveScopePreview = computed(() => {
+  const hasAdminRole = roles.value.some(
+    (r) => form.value.role_ids.includes(r.id) && String(r.name).toLowerCase() === "admin",
+  );
+  if (form.value.is_admin || hasAdminRole) {
+    return { severity: "info" as const, text: "Effective Scope: Unrestricted (Administrator)" };
+  }
+  if (form.value.can_view_all_clients) {
+    return { severity: "success" as const, text: "Effective Scope: Unrestricted (View All Clients)" };
+  }
+  if (form.value.user_level === "corporate") {
+    return form.value.brokerage_id
+      ? { severity: "success" as const, text: "Effective Scope: Brokerage-wide" }
+      : {
+          severity: "warn" as const,
+          text: "Fail-Closed Warning: Corporate user has no brokerage assigned (sees zero clients).",
+        };
+  }
+  const branchSet = new Set<number>(form.value.accessible_branch_ids);
+  if (form.value.branch_id) branchSet.add(form.value.branch_id);
+  if (branchSet.size > 0) {
+    return {
+      severity: "secondary" as const,
+      text: `Effective Scope: ${branchSet.size} branch${branchSet.size === 1 ? "" : "es"}`,
+    };
+  }
+  return {
+    severity: "warn" as const,
+    text: "Fail-Closed Warning: No primary or accessible branches assigned (user sees zero clients).",
+  };
 });
 
 // ─── Security (password reset) state ─────────────────────────────────────────
@@ -124,12 +161,12 @@ const resetPasswordAdmin = async () => {
     });
     return;
   }
-  if (securityForm.value.newPassword.length < 6) {
+  if (!isStrongPassword(securityForm.value.newPassword)) {
     toast.add({
       severity: "warn",
       summary: "Validation",
-      detail: "Password must be at least 6 characters.",
-      life: 3000,
+      detail: "Password must be at least 12 characters with uppercase, lowercase, and a number.",
+      life: 4000,
     });
     return;
   }
@@ -213,7 +250,10 @@ const loadUser = async () => {
       last_name: (user as any).last_name || pi.last_name || "",
       brokerage_id: user.brokerage_id != null ? Number(user.brokerage_id) : null,
       branch_id: user.branch_id != null ? Number(user.branch_id) : null,
-      user_level: (user as any).user_level || "agent",
+      accessible_branch_ids: (user.accessible_branch_ids ?? []).map(Number),
+      can_view_all_clients: Boolean(user.can_view_all_clients),
+      can_manage_branches: Boolean(user.can_manage_branches),
+      user_level: user.user_level || "agent",
       department: (user as any).department || "",
       employment_type: (user as any).employment_type || "full_time",
       employee_number: (user as any).employee_number || "",
@@ -281,6 +321,9 @@ const saveUser = async () => {
       last_name: form.value.last_name,
       brokerage_id: form.value.brokerage_id,
       branch_id: form.value.branch_id,
+      accessible_branch_ids: form.value.accessible_branch_ids,
+      can_view_all_clients: form.value.can_view_all_clients,
+      can_manage_branches: form.value.can_manage_branches,
       user_level: form.value.user_level,
       department: form.value.department,
       employment_type: form.value.employment_type,
@@ -531,9 +574,15 @@ onMounted(async () => {
                     <InputText
                       v-model="form.password"
                       type="password"
-                      placeholder="Min. 6 characters"
+                      placeholder="Min. 12 chars (upper, lower, number)"
                       class="w-full"
                     />
+                    <small
+                      v-if="form.password && !isStrongPassword(form.password)"
+                      class="text-amber-600 text-xs mt-1 block"
+                    >
+                      Requires 12+ characters, uppercase, lowercase, and a number
+                    </small>
                   </div>
                   <div v-if="!isEditMode">
                     <label
@@ -761,13 +810,16 @@ onMounted(async () => {
                 </div>
               </div>
 
-              <!-- Roles & Permissions -->
+              <!-- Roles & Access Controls -->
               <div class="mb-6">
                 <h3
                   class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
                 >
-                  Roles & Permissions
+                  Roles &amp; Access Controls
                 </h3>
+                <Message :severity="effectiveScopePreview.severity" :closable="false" class="mb-4 text-sm">
+                  {{ effectiveScopePreview.text }}
+                </Message>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label
@@ -784,6 +836,37 @@ onMounted(async () => {
                       display="chip"
                       class="w-full"
                     />
+                  </div>
+                  <div>
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
+                      Additional Accessible Branches
+                    </label>
+                    <MultiSelect
+                      v-model="form.accessible_branch_ids"
+                      :options="branches"
+                      option-label="name"
+                      option-value="id"
+                      placeholder="Optional multi-branch visibility"
+                      display="chip"
+                      filter
+                      class="w-full"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-3 justify-center">
+                    <div class="flex items-center gap-2">
+                      <Checkbox v-model="form.can_view_all_clients" binary input-id="chk-view-all" />
+                      <label for="chk-view-all" class="text-sm text-surface-700 cursor-pointer"
+                        >Can View All Clients (Unrestricted)</label
+                      >
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <Checkbox v-model="form.can_manage_branches" binary input-id="chk-manage-branches" />
+                      <label for="chk-manage-branches" class="text-sm text-surface-700 cursor-pointer"
+                        >Can Manage Branches</label
+                      >
+                    </div>
                   </div>
                   <div class="flex flex-col gap-3 justify-center">
                     <div class="flex items-center gap-2">
@@ -982,7 +1065,7 @@ onMounted(async () => {
                     <InputText
                       v-model="securityForm.newPassword"
                       type="password"
-                      placeholder="Min. 6 characters"
+                      placeholder="Min. 12 chars (upper, lower, number)"
                       class="w-full"
                     />
                   </div>

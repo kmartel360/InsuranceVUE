@@ -2717,6 +2717,8 @@ def _check_password_strength(password: str, field_name: str = 'password') -> Non
         raise MarshmallowValidationError({field_name: errors})
 
 
+# DEPRECATED(modernization): Replaced by app/schemas/auth.py (Pydantic v2).
+# Remove once legacy Flask auth_bp in app/auth.py is deleted.
 class LoginSchema(Schema):
     email       = fields.Email(required=True)
     password    = fields.Str(required=True, validate=validate.Length(min=1))
@@ -2737,6 +2739,8 @@ class ResetPasswordSchema(Schema):
             _check_password_strength(data['new_password'], 'new_password')
 
 
+# DEPRECATED(modernization): Superseded by app/schemas/iam.py (ChangeSelfPasswordRequest,
+# AdminCreateUserRequest, AdminResetPasswordRequest). Safe to remove with legacy user blueprints.
 class ChangePasswordSchema(Schema):
     current_password = fields.Str(required=True, validate=validate.Length(min=1))
     new_password     = fields.Str(required=True, validate=validate.Length(min=1))
