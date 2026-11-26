@@ -10,7 +10,7 @@ import { formatDate } from "@/utils/formatters";
 const props = defineProps<{
   customerCode: string;
   clientName: string | null;
-  initialFilter?: string;
+  initialFilter?: string | undefined;
 }>();
 const emit = defineEmits<{ (e: "changed"): void }>();
 const toast = useToast();
