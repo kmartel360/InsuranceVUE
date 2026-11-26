@@ -1,11 +1,7 @@
-"""Commercial application sign-off library — upload, CRUD, and category list.
+"""DEPRECATED(modernization): Legacy Flask commercial application sign-off library.
 
-Routes:
-  GET    /api/commapp-signoffs/              list active sign-offs (+ distinct categories)
-  POST   /api/commapp-signoffs/              upload docx + metadata
-  GET    /api/commapp-signoffs/<id>
-  PUT    /api/commapp-signoffs/<id>
-  DELETE /api/commapp-signoffs/<id>
+Unregistered from ``app/api/__init__.py`` (only referenced by unrouted legacy
+commercial-app wizard components). Scheduled for deletion alongside legacy commercial app retirement.
 """
 import os
 import uuid

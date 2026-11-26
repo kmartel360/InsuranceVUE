@@ -1,9 +1,7 @@
-"""
-Server-side proxy for Google Places Autocomplete and Details.
+"""DEPRECATED(modernization): Unused legacy Flask Google Places proxy.
 
-Proxying through Flask keeps the API key out of the browser, removes any
-HTTP-referrer restrictions, and ensures the feature works regardless of the
-origin the client is loaded from (browser, Tauri WebView, etc.).
+Unregistered from ``app/api/__init__.py`` (zero frontend, backend, or test callers).
+Scheduled for deletion in Phase 4 cleanup.
 """
 import requests
 from flask import Blueprint, request, jsonify, current_app, g

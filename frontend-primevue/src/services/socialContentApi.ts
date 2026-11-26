@@ -1,19 +1,10 @@
 import { api } from "@/services/api";
+import type { components } from "@/api/generated/schema";
 
 export type SocialPlatform = "facebook" | "instagram";
 export type SocialPostStatus = "draft" | "ready" | "published";
 
-export interface SocialContentAsset {
-  id: number;
-  original_filename: string;
-  mime_type: string;
-  size_bytes: number;
-  width: number;
-  height: number;
-  alt_text: string | null;
-  created_at: string | null;
-  content_url: string;
-}
+export type SocialContentAsset = components["schemas"]["SocialContentAssetResponse"];
 
 export interface SocialPostDraft {
   id: number;
@@ -47,25 +38,8 @@ export interface CopilotCampaignCopy {
   caption: string;
 }
 
-export interface SocialBrandProfile {
-  business_name: string;
-  broker_name: string;
-  tagline: string;
-  email: string;
-  phone: string;
-  website: string;
-  primary_color: string;
-  secondary_color: string;
-  guidelines: string;
-  logo_asset_id: number | null;
-}
-
-export interface GeneratedSocialImage {
-  image_base64: string;
-  mime_type: string;
-  width: number;
-  height: number;
-}
+export type SocialBrandProfile = components["schemas"]["SocialBrandProfileResponse"];
+export type GeneratedSocialImage = components["schemas"]["GeneratedSocialImageResponse"];
 
 function unwrap<T>(response: { data: { data: T } }): T {
   return response.data.data;

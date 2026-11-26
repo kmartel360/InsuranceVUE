@@ -1,31 +1,12 @@
 import { api } from "@/services/api";
+import type { components } from "@/api/generated/schema";
 
-export interface EmailTemplate {
-  key: string;
-  name: string;
-  subject: string;
-  body: string;
-  is_system: boolean;
-  created_at: string | null;
-  updated_at: string | null;
-}
-
-export interface TemplateVariable {
-  variable: string; // Already includes curly braces: e.g. "{customer_code}"
-  field_name: string;
-  description: string;
-  type: string;
-}
-
-export interface AvailableVariables {
-  [group: string]: TemplateVariable[];
-}
-
-export interface PreviewResult {
-  subject: string;
-  body: string;
-  using_sample_data: boolean;
-}
+export type EmailTemplate = Omit<components["schemas"]["EmailTemplateResponse"], "id"> & {
+  id?: number;
+};
+export type TemplateVariable = components["schemas"]["TemplateVariableResponse"];
+export type AvailableVariables = Record<string, TemplateVariable[]>;
+export type PreviewResult = components["schemas"]["EmailTemplatePreviewResponse"];
 
 export const emailTemplatesApi = {
   getAll: (params?: { page?: number; per_page?: number }) =>

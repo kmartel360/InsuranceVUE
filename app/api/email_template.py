@@ -1,5 +1,7 @@
-"""
-Email template API endpoints.
+"""DEPRECATED(modernization): Legacy Flask email template endpoints.
+
+Replaced by FastAPI ``app/routers/email_templates.py`` + ``app/schemas/email_templates.py``
+(Track C, Slice C1). Unregistered from ``app/api/__init__.py``; scheduled for removal in Phase 4 cleanup.
 """
 from flask import Blueprint, request, jsonify
 from app.extensions import db

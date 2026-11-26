@@ -9,6 +9,7 @@ from .catalog import router as catalog_router
 from .commissions import router as commissions_router
 from .coverage_builder_rewrite import router as coverage_builder_rewrite_router
 from .crm import router as crm_router
+from .email_templates import router as email_templates_router
 from .iam import router as iam_router
 from .members import router as members_router
 from .oauth import router as oauth_router
@@ -23,6 +24,7 @@ from .policy_rewrite_renewals import router as policy_rewrite_renewals_router
 from .policy_rewrite_template import router as policy_rewrite_template_router
 from .policy_rewrite_work_queue import router as policy_rewrite_work_queue_router
 from .prospects import router as prospects_router
+from .social_content import router as social_content_router
 from .system_settings import router as system_settings_router
 
 __all__ = [
@@ -34,6 +36,7 @@ __all__ = [
     "commissions_router",
     "coverage_builder_rewrite_router",
     "crm_router",
+    "email_templates_router",
     "iam_router",
     "members_router",
     "oauth_router",
@@ -48,6 +51,7 @@ __all__ = [
     "policy_rewrite_template_router",
     "policy_rewrite_work_queue_router",
     "prospects_router",
+    "social_content_router",
     "system_settings_router",
 ]
 
@@ -63,6 +67,7 @@ def all_routers() -> list[APIRouter]:
         commissions_router,
         coverage_builder_rewrite_router,
         crm_router,
+        email_templates_router,
         iam_router,
         members_router,
         organizations_router,
@@ -76,5 +81,6 @@ def all_routers() -> list[APIRouter]:
         policy_rewrite_template_router,
         policy_rewrite_work_queue_router,
         prospects_router,
+        social_content_router,
         system_settings_router,
     ]

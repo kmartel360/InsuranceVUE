@@ -1,9 +1,15 @@
 from io import BytesIO
 
+import pytest
 from PIL import Image
 
 from app.auth import generate_token
 import models
+
+
+@pytest.fixture
+def client(compat_asgi_client):
+    return compat_asgi_client
 
 
 def image_file(image_format='PNG'):

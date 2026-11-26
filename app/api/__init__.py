@@ -38,15 +38,11 @@ api_bp.register_blueprint(google_calendar_api_bp)
 from .google_contacts import google_contacts_bp
 api_bp.register_blueprint(google_contacts_bp)
 
-# Google Places proxy (address autocomplete)
-from .places import places_bp
-api_bp.register_blueprint(places_bp)
+# Google Places proxy (places_bp) is deprecated and unregistered (unused).
 
 # Account Members (personal insureds + commercial contacts) are now served natively by FastAPI (app/routers/members.py)
 
-# Social content library and post drafts
-from .social_content import social_content_bp
-api_bp.register_blueprint(social_content_bp)
+# Social content library and post drafts (social_content_bp) are now served natively by FastAPI (app/routers/social_content.py)
 
 # copilot_integration_bp is now served natively by FastAPI (app/routers/oauth.py)
 
@@ -56,15 +52,11 @@ api_bp.register_blueprint(renewals_bp)
 
 # Referral tracking is now served natively by FastAPI (app/routers/crm.py)
 
-# Email templates
-from .email_template import bp as email_template_bp
-api_bp.register_blueprint(email_template_bp)
+# Email templates (email_template_bp) are now served natively by FastAPI (app/routers/email_templates.py)
 
 # user_management_bp is now served natively by FastAPI (app/routers/iam.py)
 
-# Commercial app sign-off library
-from .commapp_signoffs import commapp_signoffs_bp
-api_bp.register_blueprint(commapp_signoffs_bp)
+# Commercial app sign-off library (commapp_signoffs_bp) is deprecated and unregistered (retiring with legacy commercial app).
 
 # Standalone auto policy module
 from .auto_policy import auto_policy_bp

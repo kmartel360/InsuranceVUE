@@ -1,3 +1,9 @@
+"""DEPRECATED(modernization): Legacy Flask social content library and post drafts blueprint.
+
+Replaced by FastAPI ``app/routers/social_content.py`` + ``app/schemas/social_content.py``
+(Track C, Slice C1). Unregistered from ``app/api/__init__.py``; scheduled for removal in Phase 4 cleanup.
+"""
+
 from __future__ import annotations
 
 from datetime import datetime
