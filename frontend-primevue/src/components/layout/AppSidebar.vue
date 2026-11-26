@@ -47,6 +47,17 @@
             >
               <i :class="['pi', item.icon, 'text-base shrink-0']" />
               <span v-if="!collapsed" class="truncate flex-1">{{ item.label }}</span>
+              <!-- Work queue badge on To-Do & Activities -->
+              <span
+                v-if="!collapsed && item.to === '/activities' && workQueueBadgeCount > 0"
+                class="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center"
+                :class="
+                  workQueueOverdue > 0
+                    ? 'bg-red-500 text-white'
+                    : 'bg-white/15 text-white'
+                "
+                >{{ workQueueBadgeCount }}</span
+              >
               <!-- X-Dates badge -->
               <span
                 v-if="!collapsed && item.to === '/prospects' && xDateCount > 0"
@@ -127,10 +138,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { computed, ref, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { prospectsApi } from "@/services/prospectsApi";
+import {
+  workQueueApi,
+  WORK_QUEUE_UPDATED_EVENT,
+  type WorkQueueCounts,
+} from "@/services/workQueueApi";
 
 defineProps<{ collapsed: boolean; mobileOpen?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
@@ -148,14 +164,50 @@ async function loadXDateCount() {
     /* non-fatal */
   }
 }
-onMounted(loadXDateCount);
+
+// Live work queue counts (badge on To-Do & Activities)
+const workQueueOverdue = ref(0);
+const workQueueTotal = ref(0);
+const workQueueBadgeCount = computed(() =>
+  workQueueOverdue.value > 0 ? workQueueOverdue.value : workQueueTotal.value,
+);
+
+async function loadWorkQueueCounts() {
+  try {
+    const data = await workQueueApi.get({ limit: 1 });
+    workQueueOverdue.value = data.counts.overdue;
+    workQueueTotal.value = data.counts.total;
+  } catch {
+    /* non-fatal */
+  }
+}
+
+function handleWorkQueueUpdated(event: Event) {
+  const detail = (event as CustomEvent<{ counts?: WorkQueueCounts }>).detail;
+  if (detail?.counts) {
+    workQueueOverdue.value = detail.counts.overdue;
+    workQueueTotal.value = detail.counts.total;
+  } else {
+    void loadWorkQueueCounts();
+  }
+}
+
+onMounted(() => {
+  void loadXDateCount();
+  void loadWorkQueueCounts();
+  window.addEventListener(WORK_QUEUE_UPDATED_EVENT, handleWorkQueueUpdated);
+});
+
+onUnmounted(() => {
+  window.removeEventListener(WORK_QUEUE_UPDATED_EVENT, handleWorkQueueUpdated);
+});
 
 const navItems = [
   { label: "Dashboard", to: "/dashboard", icon: "pi-home" },
   { label: "Accounts", to: "/accounts", icon: "pi-users" },
   { label: "Members", to: "/members", icon: "pi-id-card" },
   { label: "Prospects", to: "/prospects", icon: "pi-user" },
-  { label: "Activities", to: "/activities", icon: "pi-list-check" },
+  { label: "To-Do & Activities", to: "/activities", icon: "pi-list-check" },
   { label: "Book of Business", to: "/rewrite-book-of-business", icon: "pi-briefcase" },
   { label: "Renewals", to: "/rewrite-renewals", icon: "pi-calendar" },
   { label: "Social Content", to: "/social-content", icon: "pi-images" },

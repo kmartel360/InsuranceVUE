@@ -3,9 +3,9 @@
     <!-- ── Page header ───────────────────────────────────────────────────── -->
     <div class="flex items-center justify-between gap-4 flex-wrap">
       <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Activities</h2>
+        <h2 class="text-xl font-semibold text-surface-900 m-0">To-Do &amp; Activities</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Track all client follow-ups, calls, and system events
+          Pending financials, open activities, renewals within 20 days, and prospect X-dates
         </p>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
@@ -13,61 +13,83 @@
         <div class="flex rounded-lg border border-surface-200 overflow-hidden text-sm">
           <button
             :class="[
-              'px-3 py-1.5 flex items-center gap-1.5 transition-colors',
+              'px-3 py-1.5 flex items-center gap-1.5 transition-colors cursor-pointer',
+              viewMode === 'queue'
+                ? 'bg-primary text-white'
+                : 'bg-surface-0 text-surface-700 hover:bg-surface-50',
+            ]"
+            @click="setViewMode('queue')"
+          >
+            <i class="pi pi-inbox text-xs" /> To-Do Queue
+          </button>
+          <button
+            :class="[
+              'px-3 py-1.5 flex items-center gap-1.5 transition-colors border-l border-surface-200 cursor-pointer',
               viewMode === 'calendar'
                 ? 'bg-primary text-white'
                 : 'bg-surface-0 text-surface-700 hover:bg-surface-50',
             ]"
-            @click="viewMode = 'calendar'"
+            @click="setViewMode('calendar')"
           >
             <i class="pi pi-calendar text-xs" /> Calendar
           </button>
           <button
             :class="[
-              'px-3 py-1.5 flex items-center gap-1.5 transition-colors border-l border-surface-200',
+              'px-3 py-1.5 flex items-center gap-1.5 transition-colors border-l border-surface-200 cursor-pointer',
               viewMode === 'list'
                 ? 'bg-primary text-white'
                 : 'bg-surface-0 text-surface-700 hover:bg-surface-50',
             ]"
-            @click="viewMode = 'list'"
+            @click="setViewMode('list')"
           >
-            <i class="pi pi-list text-xs" /> List
+            <i class="pi pi-list text-xs" /> All Activities
           </button>
         </div>
 
-        <Button
-          label="Export .ics"
-          icon="pi pi-download"
-          severity="secondary"
-          size="small"
-          v-tooltip.top="
-            'Download activities as iCal — import into Google Calendar, Outlook, Apple Calendar'
-          "
-          :loading="exporting"
-          @click="exportIcs"
-        />
-        <Button
-          label="Import .ics"
-          icon="pi pi-upload"
-          severity="secondary"
-          size="small"
-          v-tooltip.top="'Overlay an external .ics calendar on the grid'"
-          @click="importFileRef?.click()"
-        />
-        <input
-          ref="importFileRef"
-          type="file"
-          accept=".ics"
-          class="hidden"
-          @change="onImportFile"
-        />
+        <template v-if="viewMode !== 'queue'">
+          <Button
+            label="Export .ics"
+            icon="pi pi-download"
+            severity="secondary"
+            size="small"
+            v-tooltip.top="
+              'Download activities as iCal — import into Google Calendar, Outlook, Apple Calendar'
+            "
+            :loading="exporting"
+            @click="exportIcs"
+          />
+          <Button
+            label="Import .ics"
+            icon="pi pi-upload"
+            severity="secondary"
+            size="small"
+            v-tooltip.top="'Overlay an external .ics calendar on the grid'"
+            @click="importFileRef?.click()"
+          />
+          <input
+            ref="importFileRef"
+            type="file"
+            accept=".ics"
+            class="hidden"
+            @change="onImportFile"
+          />
+        </template>
 
         <Button label="New Activity" icon="pi pi-plus" @click="openCreate()" />
       </div>
     </div>
 
-    <!-- ── Filters ───────────────────────────────────────────────────────── -->
-    <Card class="shadow-sm!">
+    <!-- ── Unified To-Do Queue View ──────────────────────────────────────── -->
+    <WorkQueuePanel
+      v-if="viewMode === 'queue'"
+      ref="workQueueRef"
+      :initial-filter="queueFilter"
+      @filter-change="onQueueFilterChange"
+      @edit-activity="openEditById"
+    />
+
+    <!-- ── Filters (Calendar & List views) ───────────────────────────────── -->
+    <Card v-if="viewMode !== 'queue'" class="shadow-sm!">
       <template #content>
         <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
           <div>
@@ -242,7 +264,7 @@
     </template>
 
     <!-- ── List View ─────────────────────────────────────────────────────── -->
-    <template v-else>
+    <template v-else-if="viewMode === 'list'">
       <Card class="shadow-sm!">
         <template #content>
           <DataTable
@@ -384,6 +406,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, onActivated, onDeactivated } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Card from "primevue/card";
 import Button from "primevue/button";
@@ -411,12 +434,70 @@ import { googleCalendarApi } from "@/services/googleCalendarApi";
 import { isGoogleReauthError } from "@/utils/googleReauth";
 import { fmtDate, fmtDateTime } from "@/utils/datetime";
 import ActivityDialog from "@/components/ActivityDialog.vue";
+import WorkQueuePanel, { type WorkQueueFilter } from "@/components/work-queue/WorkQueuePanel.vue";
+import { notifyWorkQueueUpdated } from "@/services/workQueueApi";
 
+const route = useRoute();
+const router = useRouter();
 const toast = useToast();
 
 // ─── View mode ────────────────────────────────────────────────────────────────
 
-const viewMode = ref<"calendar" | "list">("calendar");
+type ActivitiesViewMode = "queue" | "calendar" | "list";
+
+const VALID_QUEUE_FILTERS: WorkQueueFilter[] = [
+  "all",
+  "overdue",
+  "pending_financial",
+  "activity",
+  "renewal",
+  "x_date",
+];
+
+function parseViewQuery(raw: unknown): ActivitiesViewMode {
+  if (raw === "calendar" || raw === "list" || raw === "queue") return raw;
+  return "queue";
+}
+
+function parseFilterQuery(raw: unknown): WorkQueueFilter {
+  if (typeof raw === "string" && VALID_QUEUE_FILTERS.includes(raw as WorkQueueFilter)) {
+    return raw as WorkQueueFilter;
+  }
+  return "all";
+}
+
+const viewMode = ref<ActivitiesViewMode>(parseViewQuery(route.query.view));
+const queueFilter = ref<WorkQueueFilter>(parseFilterQuery(route.query.kind));
+const workQueueRef = ref<InstanceType<typeof WorkQueuePanel> | null>(null);
+
+function setViewMode(mode: ActivitiesViewMode) {
+  viewMode.value = mode;
+  const query: Record<string, string> = { view: mode };
+  if (mode === "queue" && queueFilter.value !== "all") {
+    query.kind = queueFilter.value;
+  }
+  void router.replace({ query });
+}
+
+function onQueueFilterChange(filter: WorkQueueFilter) {
+  queueFilter.value = filter;
+  if (viewMode.value === "queue") {
+    const query: Record<string, string> = { view: "queue" };
+    if (filter !== "all") query.kind = filter;
+    void router.replace({ query });
+  }
+}
+
+watch(
+  () => [route.query.view, route.query.kind] as const,
+  ([rawView, rawKind]) => {
+    if (rawView !== undefined) viewMode.value = parseViewQuery(rawView);
+    if (rawKind !== undefined) {
+      queueFilter.value = parseFilterQuery(rawKind);
+      if (rawView === undefined) viewMode.value = "queue";
+    }
+  },
+);
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
@@ -902,13 +983,30 @@ function openEdit(activity: ClientActivity) {
   showDialog.value = true;
 }
 
+async function openEditById(activityId: number) {
+  try {
+    const activity = await activitiesApi.get(activityId);
+    openEdit(activity);
+  } catch {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Unable to load activity details",
+      life: 3000,
+    });
+  }
+}
+
 function onRowClick(event: { data: ClientActivity }) {
   openEdit(event.data);
 }
 
 function onActivitySaved() {
   showDialog.value = false;
-  if (viewMode.value === "list") {
+  notifyWorkQueueUpdated();
+  if (viewMode.value === "queue") {
+    void workQueueRef.value?.refresh();
+  } else if (viewMode.value === "list") {
     loadActivities();
   } else {
     calendarRef.value?.getApi().refetchEvents();
@@ -927,6 +1025,7 @@ async function toggleStatus(activity: ClientActivity) {
       status: activity.status === "open" ? "closed" : "open",
     });
     loadActivities();
+    notifyWorkQueueUpdated();
   } catch {
     toast.add({
       severity: "error",
@@ -944,6 +1043,7 @@ async function bulkClose() {
     await Promise.all(ids.map((id) => activitiesApi.update(id, { status: "closed" })));
     selected.value = [];
     loadActivities();
+    notifyWorkQueueUpdated();
     toast.add({
       severity: "success",
       summary: "Done",
@@ -967,6 +1067,7 @@ async function bulkOpen() {
     await Promise.all(ids.map((id) => activitiesApi.update(id, { status: "open" })));
     selected.value = [];
     loadActivities();
+    notifyWorkQueueUpdated();
     toast.add({
       severity: "success",
       summary: "Done",
@@ -987,7 +1088,8 @@ async function bulkOpen() {
 
 watch(viewMode, (mode) => {
   if (mode === "list") loadActivities();
-  // calendar re-fetches automatically when it mounts / becomes visible
+  else if (mode === "calendar") loadUnscheduled();
+  else if (mode === "queue") void workQueueRef.value?.refresh();
 });
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
@@ -1000,13 +1102,14 @@ onMounted(async () => {
 
   await checkGcalStatus();
   if (viewMode.value === "list") loadActivities();
-  else loadUnscheduled();
+  else if (viewMode.value === "calendar") loadUnscheduled();
 });
 
 onActivated(async () => {
   // Re-check Google status in case user connected / disconnected in another tab
   await checkGcalStatus();
-  if (viewMode.value === "list") loadActivities();
+  if (viewMode.value === "queue") void workQueueRef.value?.refresh();
+  else if (viewMode.value === "list") loadActivities();
   else calendarRef.value?.getApi().refetchEvents();
 });
 

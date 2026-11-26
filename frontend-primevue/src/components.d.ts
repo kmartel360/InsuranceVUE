@@ -93,6 +93,7 @@ declare module 'vue' {
     UploadDocumentDialog: typeof import('./components/documents/UploadDocumentDialog.vue')['default']
     VehiclesSection: typeof import('./components/coverage/VehiclesSection.vue')['default']
     VueformSection: typeof import('./components/wizard/VueformSection.vue')['default']
+    WorkQueuePanel: typeof import('./components/work-queue/WorkQueuePanel.vue')['default']
     XDatesTab: typeof import('./components/prospects/XDatesTab.vue')['default']
   }
 }

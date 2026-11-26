@@ -212,6 +212,7 @@
     <ActivityDialog
       :visible="showAddActivityDialog"
       @update:visible="showAddActivityDialog = $event"
+      @saved="onDashActivitySaved"
     />
 
     <CloseActivityDialog
@@ -260,6 +261,11 @@ import {
   type CommissionTrendPoint,
 } from "@/services/dashboardApi";
 import { prospectsApi, type XDateRecord } from "@/services/prospectsApi";
+import {
+  workQueueApi,
+  notifyWorkQueueUpdated,
+  type WorkQueueResponse,
+} from "@/services/workQueueApi";
 
 // ─── Card definitions ─────────────────────────────────────────────────────────
 interface CardDef {
@@ -274,6 +280,12 @@ const allCardDefs: CardDef[] = [
     id: "kpi-stats",
     title: "KPI Stats",
     description: "Total clients, policies, activities, overdue counts",
+    colSpan: "col-span-12",
+  },
+  {
+    id: "action-queue",
+    title: "Action Queue",
+    description: "Pending financials, open activities, renewals within 20 days, and X-dates",
     colSpan: "col-span-12",
   },
   {
@@ -360,31 +372,28 @@ const cardDefMap = Object.fromEntries(allCardDefs.map((c) => [c.id, c]));
 
 const LAYOUT_KEY = "dashboardLayout";
 
-// ─── Layout state (v3: flat grid with column spans) ────────────────────────────
+// ─── Layout state (v4: flat grid with column spans + unified Action Queue card) ─
 interface ColCard {
   id: string;
   colSpan: number;
 }
-interface LayoutV3 {
-  version: 3;
+interface LayoutV4 {
+  version: 4;
   top: string[];
   col: ColCard[];
   numCols: 2 | 3;
 }
 
-function loadLayoutV3(): LayoutV3 {
-  const DEFAULT: LayoutV3 = {
-    version: 3,
+function loadLayoutV4(): LayoutV4 {
+  const DEFAULT: LayoutV4 = {
+    version: 4,
     top: ["kpi-stats", "quick-actions"],
     col: [
+      { id: "action-queue", colSpan: 2 },
       { id: "ytd-earnings", colSpan: 1 },
       { id: "monthly-perf", colSpan: 1 },
-      { id: "upcoming-renewals", colSpan: 1 },
-      { id: "upcoming-xdates", colSpan: 1 },
       { id: "book-of-business", colSpan: 1 },
       { id: "lob-breakdown", colSpan: 1 },
-      { id: "overdue-activities", colSpan: 1 },
-      { id: "open-activities", colSpan: 1 },
       { id: "recent-clients", colSpan: 1 },
       { id: "renewal-pipeline", colSpan: 1 },
       { id: "top-companies", colSpan: 1 },
@@ -395,20 +404,34 @@ function loadLayoutV3(): LayoutV3 {
     const raw = localStorage.getItem(LAYOUT_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed.version === 3) return parsed as LayoutV3;
+      if (parsed.version === 4) return parsed as LayoutV4;
+      if (parsed.version === 3) {
+        const top: string[] = Array.isArray(parsed.top) ? parsed.top : [];
+        const col: ColCard[] = Array.isArray(parsed.col) ? parsed.col : [];
+        const hasActionQueue =
+          top.includes("action-queue") || col.some((c) => c.id === "action-queue");
+        const migrated: LayoutV4 = {
+          version: 4,
+          top,
+          col: hasActionQueue ? col : [{ id: "action-queue", colSpan: 2 }, ...col],
+          numCols: parsed.numCols === 3 ? 3 : 2,
+        };
+        localStorage.setItem(LAYOUT_KEY, JSON.stringify(migrated));
+        return migrated;
+      }
       // v2 migration: interleave col0/col1 so pairs stay side-by-side in flat grid
       if (parsed.version === 2) {
         const col0: string[] = parsed.cols?.[0] ?? [];
         const col1: string[] = parsed.cols?.[1] ?? [];
         const col2: string[] = parsed.cols?.[2] ?? [];
-        const col: ColCard[] = [];
+        const col: ColCard[] = [{ id: "action-queue", colSpan: 2 }];
         const maxLen = Math.max(col0.length, col1.length);
         for (let i = 0; i < maxLen; i++) {
           if (col0[i]) col.push({ id: col0[i], colSpan: 1 });
           if (col1[i]) col.push({ id: col1[i], colSpan: 1 });
         }
         col2.forEach((id) => col.push({ id, colSpan: 1 }));
-        return { version: 3, top: parsed.top ?? [], col, numCols: parsed.numCols ?? 2 };
+        return { version: 4, top: parsed.top ?? [], col, numCols: parsed.numCols ?? 2 };
       }
     }
     // v1 migration: old flat list
@@ -416,7 +439,12 @@ function loadLayoutV3(): LayoutV3 {
     if (oldLayout) {
       const oldIds = (JSON.parse(oldLayout) as string[]).filter((id) => cardDefMap[id]);
       if (oldIds.length) {
-        return { version: 3, top: [], col: oldIds.map((id) => ({ id, colSpan: 1 })), numCols: 2 };
+        return {
+          version: 4,
+          top: [],
+          col: [{ id: "action-queue", colSpan: 2 }, ...oldIds.map((id) => ({ id, colSpan: 1 }))],
+          numCols: 2,
+        };
       }
     }
   } catch {
@@ -425,7 +453,7 @@ function loadLayoutV3(): LayoutV3 {
   return DEFAULT;
 }
 
-const _layout = loadLayoutV3();
+const _layout = loadLayoutV4();
 const topCards = ref<string[]>(_layout.top.filter((id) => cardDefMap[id]));
 const colCards = ref<ColCard[]>(_layout.col.filter((c) => cardDefMap[c.id]));
 const numCols = ref<2 | 3>(_layout.numCols ?? 2);
@@ -436,7 +464,7 @@ const showAddClientDialog = ref(false);
 const showAddProspectDialog = ref(false);
 const showAddContactDialog = ref(false);
 const showAddActivityDialog = ref(false);
-// ─── Close Activity dialog (used by open/overdue cards) ─────────────────────
+// ─── Close Activity dialog (used by open/overdue/action-queue cards) ────────
 const showCloseActivityDialog = ref(false);
 const activityToClose = ref<CloseActivityTarget | null>(null);
 
@@ -448,12 +476,22 @@ function openCloseActivityDialog(a: CloseActivityTarget) {
 function onDashActivityClosed() {
   void loadOpenActivities();
   void loadOverdueActivities();
+  void loadWorkQueue();
+  notifyWorkQueueUpdated();
+}
+
+function onDashActivitySaved() {
+  showAddActivityDialog.value = false;
+  void loadOpenActivities();
+  void loadOverdueActivities();
+  void loadWorkQueue();
+  notifyWorkQueueUpdated();
 }
 const allActiveCardIds = computed(() => [...topCards.value, ...colCards.value.map((c) => c.id)]);
 
 function persistLayout() {
-  const layout: LayoutV3 = {
-    version: 3,
+  const layout: LayoutV4 = {
+    version: 4,
     top: topCards.value,
     col: colCards.value,
     numCols: numCols.value,
@@ -512,6 +550,7 @@ function changeSpan(id: string, delta: number) {
 // ─── Column card height + item classes ───────────────────────────────────────────────────────────────
 // Grid uses grid-auto-rows:220px. Tall cards span 2 rows (= 220+16+220 = 456px); short cards span 1 row.
 const TALL_CARDS = new Set([
+  "action-queue",
   "ytd-earnings",
   "upcoming-renewals",
   "recent-clients",
@@ -613,6 +652,7 @@ const bookOfBusiness = ref({
 });
 const renewalPipeline = ref<RenewalPipelineSummary | null>(null);
 const commissionTrend = ref<CommissionTrendPoint[]>([]);
+const workQueue = ref<WorkQueueResponse | null>(null);
 
 const cardStatsError = ref<string | null>(null);
 const monthStatsError = ref<string | null>(null);
@@ -624,6 +664,7 @@ const overdueActivitiesError = ref<string | null>(null);
 const policySummaryError = ref<string | null>(null);
 const ytdError = ref<string | null>(null);
 const renewalPipelineError = ref<string | null>(null);
+const workQueueError = ref<string | null>(null);
 
 const loadingUpcomingRenewals = ref(false);
 const loadingUpcomingXDates = ref(false);
@@ -634,6 +675,7 @@ const loadingPolicySummary = ref(false);
 const loadingYtd = ref(false);
 const loadingRenewalPipeline = ref(false);
 const loadingCommissionTrend = ref(false);
+const loadingWorkQueue = ref(false);
 
 // ─── KPI computed ─────────────────────────────────────────────────────────────
 const kpiCards = computed(() => {
@@ -866,6 +908,7 @@ provide(
     bookOfBusiness,
     renewalPipeline,
     commissionTrend,
+    workQueue,
     cardStatsError,
     monthStatsError,
     upcomingRenewalsError,
@@ -876,6 +919,7 @@ provide(
     policySummaryError,
     ytdError,
     renewalPipelineError,
+    workQueueError,
     kpiCards,
     perfCards,
     monthLabel,
@@ -890,6 +934,7 @@ provide(
     loadingYtd,
     loadingRenewalPipeline,
     loadingCommissionTrend,
+    loadingWorkQueue,
     showAddClientDialog,
     showAddProspectDialog,
     showAddContactDialog,
@@ -904,6 +949,7 @@ provide(
     loadPolicySummary,
     loadYtdEarnings,
     loadRenewalPipeline,
+    loadWorkQueue,
     fmt,
     fmtDash,
     fmtShort,
@@ -930,6 +976,7 @@ async function loadDashboard() {
   recentClients.value = getRecentClients();
 
   void Promise.all([
+    loadWorkQueue(),
     loadNewClients(),
     loadUpcomingRenewals(),
     loadUpcomingXDates(),
@@ -940,6 +987,19 @@ async function loadDashboard() {
     loadRenewalPipeline(),
     loadCommissionTrend(),
   ]);
+}
+
+async function loadWorkQueue() {
+  await loadWithState({
+    loading: loadingWorkQueue,
+    error: workQueueError,
+    message: "Unable to load action queue.",
+    request: () => workQueueApi.get({ limit: 8 }),
+    onSuccess: (data) => {
+      workQueue.value = data;
+      notifyWorkQueueUpdated(data.counts);
+    },
+  });
 }
 
 async function loadNewClients() {

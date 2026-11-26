@@ -131,7 +131,7 @@ const router = createRouter({
           path: "activities",
           name: "activities",
           component: () => import("@/pages/activities/ActivitiesPage.vue"),
-          meta: { title: "Activities", icon: "pi-list-check" },
+          meta: { title: "To-Do & Activities", icon: "pi-list-check" },
         },
         {
           path: "renewals",

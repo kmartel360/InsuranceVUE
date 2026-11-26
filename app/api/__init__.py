@@ -25,6 +25,8 @@ from .policy_rewrite_renewals import bp as policy_rewrite_renewals_bp
 api_bp.register_blueprint(policy_rewrite_renewals_bp)
 from .policy_rewrite_analytics import bp as policy_rewrite_analytics_bp
 api_bp.register_blueprint(policy_rewrite_analytics_bp)
+from .policy_rewrite_work_queue import bp as policy_rewrite_work_queue_bp
+api_bp.register_blueprint(policy_rewrite_work_queue_bp)
 from .coverage_builder_rewrite import bp as coverage_builder_rewrite_bp
 from .coverage_builder_rewrite import pages_bp as coverage_builder_rewrite_pages_bp
 from .coverage_builder_rewrite import forms_bp as coverage_builder_rewrite_forms_bp

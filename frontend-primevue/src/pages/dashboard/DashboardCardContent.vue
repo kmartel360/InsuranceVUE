@@ -47,6 +47,126 @@
       </Card>
     </template>
 
+    <!-- ── Action Queue (Unified To-Do) ────────────────────────────────────── -->
+    <template v-else-if="cardId === 'action-queue'">
+      <Card class="dashboard-card">
+        <template #title>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                >Action Queue</span
+              >
+              <span
+                v-if="(ctx.workQueue?.counts.overdue ?? 0) > 0"
+                class="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600"
+              >
+                {{ ctx.workQueue?.counts.overdue }} need attention
+              </span>
+            </div>
+            <RouterLink
+              to="/activities?view=queue"
+              class="text-xs font-medium text-primary hover:underline"
+            >
+              Open full queue →
+            </RouterLink>
+          </div>
+        </template>
+        <template #content>
+          <PageLoadState
+            :loading="ctx.loadingWorkQueue && !ctx.workQueue"
+            :error="ctx.workQueueError"
+            :on-retry="ctx.loadWorkQueue"
+          >
+            <!-- Category count pills -->
+            <div v-if="ctx.workQueue" class="flex flex-wrap gap-1.5 mb-3">
+              <RouterLink
+                v-for="pill in workQueuePills"
+                :key="pill.kind"
+                :to="`/activities?view=queue&kind=${pill.kind}`"
+                class="inline-flex items-center gap-1.5 rounded-full border border-surface-200 bg-surface-50 px-2.5 py-1 text-xs font-medium text-surface-700 hover:border-primary hover:text-primary transition-colors"
+              >
+                <i :class="['pi text-[11px]', pill.icon]" />
+                <span>{{ pill.label }}</span>
+                <span class="rounded-full bg-surface-200/80 px-1.5 py-0.5 text-[10px] font-bold text-surface-800 leading-none">
+                  {{ ctx.workQueue.counts.by_kind[pill.kind] }}
+                </span>
+              </RouterLink>
+            </div>
+
+            <div
+              v-if="!ctx.workQueue || ctx.workQueue.items.length === 0"
+              class="text-sm text-surface-500 py-6 text-center"
+            >
+              <i class="pi pi-check-circle text-emerald-500 mr-1" />
+              All caught up! No pending financials, activities, renewals, or X-dates need attention.
+            </div>
+            <div v-else class="space-y-1.5">
+              <div
+                v-for="item in ctx.workQueue.items"
+                :key="item.id"
+                class="flex items-start justify-between gap-2 py-1.5 border-b border-surface-100 last:border-0"
+              >
+                <div class="flex items-start gap-2 min-w-0">
+                  <Tag
+                    :value="workQueueKindMeta[item.kind].shortLabel"
+                    :severity="workQueueKindMeta[item.kind].severity"
+                    class="shrink-0 mt-0.5 text-[11px]"
+                  />
+                  <div class="min-w-0">
+                    <RouterLink
+                      :to="resolveWorkQueueTargetRoute(item)"
+                      class="text-sm font-semibold text-surface-900 hover:text-primary hover:underline truncate block"
+                    >
+                      {{ item.title }}
+                    </RouterLink>
+                    <p class="text-xs text-surface-500 m-0 truncate">
+                      <RouterLink
+                        :to="`/accounts/${item.customer_code}`"
+                        class="text-primary hover:underline font-medium"
+                      >
+                        {{ item.client_name || item.customer_code }}
+                      </RouterLink>
+                      <span v-if="item.subtitle"> · {{ item.subtitle }}</span>
+                    </p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span
+                    class="text-xs font-medium"
+                    :class="
+                      item.urgency === 'overdue'
+                        ? 'text-red-600 font-semibold'
+                        : item.urgency === 'due_soon'
+                          ? 'text-amber-700'
+                          : 'text-surface-500'
+                    "
+                  >
+                    {{ formatWorkQueueTiming(item) }}
+                  </span>
+                  <Button
+                    v-if="item.kind === 'activity'"
+                    icon="pi pi-check"
+                    text
+                    rounded
+                    size="small"
+                    severity="secondary"
+                    v-tooltip.left="'Close activity'"
+                    @click="
+                      ctx.openCloseActivityDialog({
+                        id: item.meta.activity_id,
+                        title: item.title,
+                        client_name: item.client_name,
+                      })
+                    "
+                  />
+                </div>
+              </div>
+            </div>
+          </PageLoadState>
+        </template>
+      </Card>
+    </template>
+
     <!-- ── Monthly Performance ──────────────────────────────────────────────── -->
     <template v-else-if="cardId === 'monthly-perf'">
       <Card class="dashboard-card">
@@ -849,8 +969,23 @@ import type {
 import type { ApexOptions } from "apexcharts";
 import type { RecentClientRecord } from "@/utils/recentClients";
 import type { XDateRecord } from "@/services/prospectsApi";
+import {
+  WORK_QUEUE_KIND_META,
+  formatWorkQueueTiming,
+  resolveWorkQueueTargetRoute,
+  type WorkQueueKind,
+  type WorkQueueResponse,
+} from "@/services/workQueueApi";
 
 defineProps<{ cardId: string; fixedHeight?: boolean }>();
+
+const workQueueKindMeta = WORK_QUEUE_KIND_META;
+const workQueuePills: Array<{ kind: WorkQueueKind; label: string; icon: string }> = [
+  { kind: "pending_financial", label: "Pending Financials", icon: WORK_QUEUE_KIND_META.pending_financial.icon },
+  { kind: "activity", label: "Activities", icon: WORK_QUEUE_KIND_META.activity.icon },
+  { kind: "renewal", label: "Renewals (20d)", icon: WORK_QUEUE_KIND_META.renewal.icon },
+  { kind: "x_date", label: "X-Dates", icon: WORK_QUEUE_KIND_META.x_date.icon },
+];
 
 interface DashboardContext {
   cardStats: CardStats | null;
@@ -871,6 +1006,7 @@ interface DashboardContext {
   };
   renewalPipeline: RenewalPipelineSummary | null;
   commissionTrend: CommissionTrendPoint[];
+  workQueue: WorkQueueResponse | null;
   cardStatsError: string | null;
   monthStatsError: string | null;
   upcomingRenewalsError: string | null;
@@ -881,6 +1017,7 @@ interface DashboardContext {
   policySummaryError: string | null;
   ytdError: string | null;
   renewalPipelineError: string | null;
+  workQueueError: string | null;
   kpiCards: Array<{
     label: string;
     value: number;
@@ -909,6 +1046,7 @@ interface DashboardContext {
   loadingYtd: boolean;
   loadingRenewalPipeline: boolean;
   loadingCommissionTrend: boolean;
+  loadingWorkQueue: boolean;
   showAddClientDialog: boolean;
   showAddProspectDialog: boolean;
   showAddContactDialog: boolean;
@@ -927,6 +1065,7 @@ interface DashboardContext {
   loadPolicySummary: () => Promise<void>;
   loadYtdEarnings: () => Promise<void>;
   loadRenewalPipeline: () => Promise<void>;
+  loadWorkQueue: () => Promise<void>;
   fmt: (value: number | null | undefined) => string;
   fmtDash: (value: number | null | undefined) => string;
   fmtShort: (value: number | null | undefined) => string;
