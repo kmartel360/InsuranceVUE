@@ -142,7 +142,8 @@ def test_standalone_activity_syncs_to_google_calendar_on_create_update_delete(
     events_api.delete.assert_called_once_with(calendarId="primary", eventId="gcal-evt-123")
 
 
-def test_google_calendar_crud_endpoints(client, db, auth_headers, test_user, monkeypatch):
+def test_google_calendar_crud_endpoints(compat_asgi_client, db, auth_headers, test_user, monkeypatch):
+    client = compat_asgi_client
     test_user.google_calendar_refresh_token = "fake-refresh-token"
     db.session.commit()
 

@@ -1,4 +1,9 @@
 """
+DEPRECATED(modernization): Unregistered from ``app/api/__init__.py`` and replaced
+by ``app/routers/google_calendar.py`` + ``app/schemas/google_calendar.py``
+(Track C, Slice C2). Retained temporarily for historical reference until final
+Flask removal.
+
 Google Calendar integration — Calendar API proxy using stored OAuth credentials.
 
 Shared OAuth plumbing (auth URLs, token exchange, credential refresh) lives in

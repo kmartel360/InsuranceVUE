@@ -1,4 +1,9 @@
 """
+DEPRECATED(modernization): Unregistered from ``app/api/__init__.py`` and replaced
+by ``app/routers/google_contacts.py`` + ``app/schemas/google_contacts.py``
+(Track C, Slice C2). Retained temporarily for historical reference until final
+Flask removal.
+
 Google Contacts integration — sync, fuzzy-match, and approve/reject against Clients.
 
 Routes (all under /api/google-contacts via api_bp sub-blueprint):

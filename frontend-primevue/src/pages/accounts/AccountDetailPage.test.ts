@@ -5,6 +5,7 @@ import AccountDetailPage from "./AccountDetailPage.vue";
 import TestAccountResetDialog from "@/components/accounts/TestAccountResetDialog.vue";
 import ClientPoliciesTab from "@/components/accounts/ClientPoliciesTab.vue";
 import AccountDetailRedesigned from "@/components/accounts/AccountDetailRedesigned.vue";
+import AccountDetailDossierSquare from "@/components/accounts/AccountDetailDossierSquare.vue";
 import type { PolicyRewriteQuote } from "@/services/policyRewriteApi";
 
 const mocks = vi.hoisted(() => ({
@@ -161,6 +162,29 @@ it("renders the redesigned account layout directly without the deprecated Classi
     issuedRewritePolicies: records.slice(1),
   });
   expect(component.findComponent(ClientPoliciesTab).exists()).toBe(false);
+});
+
+it("toggles between Layout A (Current) and Layout B (Square Dossier) and persists selection", async () => {
+  const records = [rewriteRecord(2, "issued", "confirmed")];
+  const component = await open(true, records);
+
+  const switcher = component.find('[data-testid="account-detail-ab-switcher"]');
+  expect(switcher.exists()).toBe(true);
+  expect(component.findComponent(AccountDetailRedesigned).exists()).toBe(true);
+  expect(component.findComponent(AccountDetailDossierSquare).exists()).toBe(false);
+
+  const btnB = switcher.findAll("button").find((b) => b.text().includes("Square Dossier"))!;
+  await btnB.trigger("click");
+  await flushPromises();
+
+  expect(localStorage.getItem("account_detail_ab_layout")).toBe("b");
+  expect(component.findComponent(AccountDetailRedesigned).exists()).toBe(false);
+  const square = component.findComponent(AccountDetailDossierSquare);
+  expect(square.exists()).toBe(true);
+  expect(square.props()).toMatchObject({
+    customerCode: "123456",
+    issuedRewritePolicies: records,
+  });
 });
 
 it.each(["pending", "confirmed"] as const)(

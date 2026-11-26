@@ -5,10 +5,15 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from flask import Flask, g
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from flask import Flask
 from google.auth.exceptions import RefreshError
 from google.oauth2.credentials import Credentials
 
+from app.fastapi_deps import get_current_user, get_db
+from app.routers.google_calendar import router as google_calendar_router
+from app.routers.google_contacts import router as google_contacts_router
 from app.services.google import oauth_service
 
 
@@ -16,6 +21,11 @@ from app.services.google import oauth_service
 def google_user():
     return SimpleNamespace(
         id=42,
+        email='broker@example.com',
+        active=True,
+        is_admin=True,
+        can_view_all_clients=True,
+        roles=[],
         google_calendar_access_token='old-access-token',
         google_calendar_refresh_token='refresh-token',
         google_calendar_token_expiry=datetime.utcnow() - timedelta(hours=1),
@@ -31,19 +41,23 @@ def google_app(monkeypatch, google_user):
     application.config.update(
         TESTING=True, GOOGLE_CLIENT_ID='client-id', GOOGLE_CLIENT_SECRET='client-secret',
     )
-    from app.api.google_calendar import google_calendar_api_bp
-    from app.api.google_contacts import google_contacts_bp
-
-    application.register_blueprint(google_calendar_api_bp, url_prefix='/api/google-calendar')
-    application.register_blueprint(google_contacts_bp, url_prefix='/api/google-contacts')
-
-    @application.before_request
-    def set_current_user():
-        g.current_user = google_user
-
+    monkeypatch.setenv('GOOGLE_CLIENT_ID', 'client-id')
+    monkeypatch.setenv('GOOGLE_CLIENT_SECRET', 'client-secret')
     monkeypatch.setattr(oauth_service, 'db', SimpleNamespace(session=Mock()))
     monkeypatch.setattr(oauth_service, 'get_google_auth_logger', Mock())
     return application
+
+
+@pytest.fixture
+def google_client(google_app, google_user):
+    fastapi_app = FastAPI()
+    fastapi_app.state.cors_origins = []
+    fastapi_app.state.flask_app = google_app
+    fastapi_app.include_router(google_calendar_router)
+    fastapi_app.include_router(google_contacts_router)
+    fastapi_app.dependency_overrides[get_current_user] = lambda: google_user
+    fastapi_app.dependency_overrides[get_db] = lambda: Mock()
+    return TestClient(fastapi_app)
 
 
 def test_expired_credentials_are_refreshed_before_use(google_app, google_user, monkeypatch):
@@ -67,28 +81,27 @@ def test_expired_credentials_are_refreshed_before_use(google_app, google_user, m
 
 @pytest.mark.parametrize('expiry', [None, datetime.utcnow() - timedelta(hours=1)])
 @pytest.mark.parametrize('integration', ['calendar', 'contacts'])
-def test_revoked_credentials_return_reauth(google_app, google_user, monkeypatch, expiry, integration):
+def test_revoked_credentials_return_reauth(google_client, google_user, monkeypatch, expiry, integration):
     google_user.google_calendar_token_expiry = expiry
     monkeypatch.setattr(
         Credentials, 'refresh',
         Mock(side_effect=RefreshError('invalid_grant: Token has been expired or revoked.',
                                      {'error': 'invalid_grant'})),
     )
-    client = google_app.test_client()
     if integration == 'calendar':
-        response = client.get('/api/google-calendar/events?start=2026-11-01&end=2026-12-01')
+        response = google_client.get('/api/google-calendar/events?start=2026-11-01&end=2026-12-01')
     else:
-        response = client.post('/api/google-contacts/sync')
+        response = google_client.post('/api/google-contacts/sync')
     assert response.status_code == 403
-    assert response.get_json()['error'] == 'REAUTH_REQUIRED'
-    assert response.get_json()['success'] is False
+    assert response.json()['error'] == 'REAUTH_REQUIRED'
+    assert response.json()['success'] is False
     assert google_user.google_calendar_refresh_token is None
     assert google_user.google_sub == 'google-identity'
     assert google_user.google_login_email == 'broker@example.com'
 
 
 @pytest.mark.parametrize('method', ['get', 'post'])
-def test_revocation_during_calendar_request_returns_reauth(google_app, google_user, monkeypatch, method):
+def test_revocation_during_calendar_request_returns_reauth(google_client, google_user, monkeypatch, method):
     monkeypatch.setattr(oauth_service, 'get_credentials', Mock(return_value=Mock()))
     build = Mock()
     events = build.return_value.events.return_value
@@ -98,14 +111,13 @@ def test_revocation_during_calendar_request_returns_reauth(google_app, google_us
     events.insert.return_value.execute.side_effect = error
     monkeypatch.setattr('googleapiclient.discovery.build', build)
 
-    client = google_app.test_client()
     if method == 'get':
-        response = client.get('/api/google-calendar/events?start=2026-11-01&end=2026-12-01')
+        response = google_client.get('/api/google-calendar/events?start=2026-11-01&end=2026-12-01')
     else:
-        response = client.post('/api/google-calendar/events', json={'start': '2026-11-01'})
+        response = google_client.post('/api/google-calendar/events', json={'start': '2026-11-01'})
 
     assert response.status_code == 403
-    assert response.get_json()['error'] == 'REAUTH_REQUIRED'
+    assert response.json()['error'] == 'REAUTH_REQUIRED'
     assert google_user.google_calendar_refresh_token is None
 
 
@@ -119,25 +131,25 @@ def test_unexpired_credentials_do_not_refresh(google_app, google_user, monkeypat
     refresh.assert_not_called()
 
 
-def test_missing_scope_returns_reauth_without_clearing_tokens(google_app, google_user, monkeypatch):
+def test_missing_scope_returns_reauth_without_clearing_tokens(google_client, google_user, monkeypatch):
     monkeypatch.setattr(
         Credentials, 'refresh',
         Mock(side_effect=RefreshError('invalid_scope', {'error': 'invalid_scope'})),
     )
-    response = google_app.test_client().get('/api/google-calendar/events?start=2026-11-01&end=2026-12-01')
+    response = google_client.get('/api/google-calendar/events?start=2026-11-01&end=2026-12-01')
     assert response.status_code == 403
-    assert response.get_json()['error'] == 'REAUTH_REQUIRED'
+    assert response.json()['error'] == 'REAUTH_REQUIRED'
     assert google_user.google_calendar_refresh_token == 'refresh-token'
 
 
-def test_calendar_success_still_returns_events(google_app, monkeypatch):
+def test_calendar_success_still_returns_events(google_client, monkeypatch):
     monkeypatch.setattr(oauth_service, 'get_credentials', Mock(return_value=Mock()))
     build = Mock()
     build.return_value.events.return_value.list.return_value.execute.return_value = {'items': []}
     monkeypatch.setattr('googleapiclient.discovery.build', build)
-    response = google_app.test_client().get('/api/google-calendar/events?start=2026-11-01&end=2026-12-01')
+    response = google_client.get('/api/google-calendar/events?start=2026-11-01&end=2026-12-01')
     assert response.status_code == 200
-    assert response.get_json() == {'success': True, 'data': []}
+    assert response.json() == {'success': True, 'data': []}
 
 
 def test_transient_refresh_failure_is_not_reauth(google_app, google_user, monkeypatch):

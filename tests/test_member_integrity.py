@@ -560,7 +560,8 @@ def test_primary_cardinality_is_per_type_and_role_changes_demote_destination(asg
     assert models.AuditLog.query.filter_by(entity_type="account_member_link").count() >= 2
 
 
-def test_google_commercial_fallback_updates_selected_entity_not_a_ghost_account_field(client, db, commissioned):
+def test_google_commercial_fallback_updates_selected_entity_not_a_ghost_account_field(compat_asgi_client, db, commissioned):
+    client = compat_asgi_client
     headers = commissioned[3]
     account = make_account(db, name="Old Inc", customer_type="commercial")
     member = make_member(db, account, member_type="entity", company_name="Old Inc", is_primary=True)
@@ -605,8 +606,9 @@ def test_profile_changes_do_not_rewrite_bound_driver_snapshot(asgi_client, db, m
 
 @pytest.mark.parametrize("stored", [[None]])
 def test_google_rejects_malformed_stored_addresses_without_silent_conversion(
-    client, db, member_context, commissioned, stored
+    compat_asgi_client, db, member_context, commissioned, stored
 ):
+    client = compat_asgi_client
     accounts, member, headers = member_context
     member.addresses = stored
     db.session.commit()
@@ -629,7 +631,8 @@ def test_google_rejects_malformed_stored_addresses_without_silent_conversion(
 
 
 @pytest.mark.parametrize("invalid", [0, False, [], {}])
-def test_google_rejects_invalid_address_fields_without_treating_them_as_clears(client, db, member_context, commissioned, invalid):
+def test_google_rejects_invalid_address_fields_without_treating_them_as_clears(compat_asgi_client, db, member_context, commissioned, invalid):
+    client = compat_asgi_client
     accounts, member, headers = member_context
     google = models.GoogleContact(
         user_id=commissioned[2].id, google_resource_name="people/address",

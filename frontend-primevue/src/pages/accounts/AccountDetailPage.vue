@@ -22,8 +22,54 @@
         </div>
       </template>
 
-      <div v-if="client" class="space-y-5">
-        <AccountDetailRedesigned
+      <div v-if="client" class="space-y-4">
+        <!-- A/B Layout Test Switcher -->
+        <div
+          data-testid="account-detail-ab-switcher"
+          class="flex flex-wrap items-center justify-end gap-2"
+        >
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-400">
+            Layout test
+          </span>
+          <div
+            class="inline-flex border border-surface-200 bg-surface-100 p-0.5"
+            :class="layoutVariant === 'b' ? 'rounded-none' : 'rounded-lg'"
+            role="group"
+            aria-label="Client detail layout variant"
+          >
+            <button
+              type="button"
+              class="cursor-pointer border-none px-2.5 py-1 text-xs transition-colors"
+              :class="[
+                layoutVariant === 'b' ? 'rounded-none' : 'rounded-md',
+                layoutVariant === 'a'
+                  ? 'bg-surface-0 font-semibold text-surface-900'
+                  : 'bg-transparent font-medium text-surface-500 hover:text-surface-900',
+              ]"
+              :aria-pressed="layoutVariant === 'a'"
+              @click="setLayoutVariant('a')"
+            >
+              A &middot; Current
+            </button>
+            <button
+              type="button"
+              class="cursor-pointer border-none px-2.5 py-1 text-xs transition-colors"
+              :class="[
+                layoutVariant === 'b' ? 'rounded-none' : 'rounded-md',
+                layoutVariant === 'b'
+                  ? 'bg-surface-0 font-semibold text-surface-900'
+                  : 'bg-transparent font-medium text-surface-500 hover:text-surface-900',
+              ]"
+              :aria-pressed="layoutVariant === 'b'"
+              @click="setLayoutVariant('b')"
+            >
+              B &middot; Square Dossier
+            </button>
+          </div>
+        </div>
+
+        <component
+          :is="layoutVariant === 'b' ? AccountDetailDossierSquare : AccountDetailRedesigned"
           ref="redesignedRef"
           :client="client"
           :customer-code="customerCode"
@@ -236,6 +282,7 @@ import MemberLinkEditDialog from "@/components/accounts/MemberLinkEditDialog.vue
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import SendEmailDialog from "@/components/client/SendEmailDialog.vue";
 import AccountDetailRedesigned from "@/components/accounts/AccountDetailRedesigned.vue";
+import AccountDetailDossierSquare from "@/components/accounts/AccountDetailDossierSquare.vue";
 import ShortRateCalculatorDialog from "@/components/insurance/ShortRateCalculatorDialog.vue";
 import { policyRewriteApi, type PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 import MergeClientDialog from "@/components/accounts/MergeClientDialog.vue";
@@ -290,8 +337,29 @@ const canPermission = (key: string) => {
 const customerCode = ref(route.params["id"] as string);
 const dialogWidth = "min(420px, calc(100vw - 2rem))";
 
+// A/B layout switcher state (persisted locally for side-by-side comparison)
+const AB_LAYOUT_STORAGE_KEY = "account_detail_ab_layout";
+function readInitialLayoutVariant(): "a" | "b" {
+  try {
+    return localStorage.getItem(AB_LAYOUT_STORAGE_KEY) === "b" ? "b" : "a";
+  } catch {
+    return "a";
+  }
+}
+const layoutVariant = ref<"a" | "b">(readInitialLayoutVariant());
+function setLayoutVariant(variant: "a" | "b") {
+  layoutVariant.value = variant;
+  try {
+    localStorage.setItem(AB_LAYOUT_STORAGE_KEY, variant);
+  } catch {
+    // Storage unavailable
+  }
+}
+
 // Template refs
-const redesignedRef = ref<InstanceType<typeof AccountDetailRedesigned>>();
+const redesignedRef = ref<
+  InstanceType<typeof AccountDetailRedesigned> | InstanceType<typeof AccountDetailDossierSquare>
+>();
 
 // Derived from members rail
 const accountMembers = computed<AccountMember[]>(

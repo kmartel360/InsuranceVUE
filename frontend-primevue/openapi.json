@@ -2455,6 +2455,34 @@
         "title": "AppTimezoneResponse",
         "type": "object"
       },
+      "ApproveContactRequest": {
+        "properties": {
+          "customer_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Code"
+          },
+          "member_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Id"
+          }
+        },
+        "title": "ApproveContactRequest",
+        "type": "object"
+      },
       "AssignUserResponse": {
         "properties": {
           "branch_id": {
@@ -5163,6 +5191,323 @@
         "title": "ChangeSelfPasswordRequest",
         "type": "object"
       },
+      "ClientLinkedGoogleContactResponse": {
+        "properties": {
+          "best_candidate_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Candidate Id"
+          },
+          "best_candidate_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Candidate Name"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/GoogleContactEmail"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "family_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family Name"
+          },
+          "given_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given Name"
+          },
+          "google_address1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Address1"
+          },
+          "google_city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google City"
+          },
+          "google_dob": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Dob"
+          },
+          "google_postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Postal Code"
+          },
+          "google_province": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Province"
+          },
+          "google_resource_name": {
+            "title": "Google Resource Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "linked_member_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Member Id"
+          },
+          "linked_member_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Member Name"
+          },
+          "match_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Score"
+          },
+          "match_status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "title": "Match Status",
+            "type": "string"
+          },
+          "matched_client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Client Id"
+          },
+          "matched_client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Client Name"
+          },
+          "matched_insurance_company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Insurance Company Id"
+          },
+          "matched_insurance_company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Insurance Company Name"
+          },
+          "matched_member_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Member Id"
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization"
+          },
+          "phone_numbers": {
+            "items": {
+              "$ref": "#/components/schemas/GoogleContactPhone"
+            },
+            "title": "Phone Numbers",
+            "type": "array"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
+          },
+          "synced_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synced At"
+          }
+        },
+        "required": [
+          "id",
+          "google_resource_name",
+          "display_name",
+          "given_name",
+          "family_name",
+          "organization",
+          "photo_url",
+          "emails",
+          "phone_numbers",
+          "google_address1",
+          "google_city",
+          "google_province",
+          "google_postal_code",
+          "google_dob",
+          "synced_at",
+          "match_status",
+          "match_score",
+          "matched_client_id",
+          "matched_client_name",
+          "matched_member_id",
+          "best_candidate_id",
+          "best_candidate_name",
+          "matched_insurance_company_id",
+          "matched_insurance_company_name",
+          "linked_member_id",
+          "linked_member_name"
+        ],
+        "title": "ClientLinkedGoogleContactResponse",
+        "type": "object"
+      },
+      "ClientLinkedGoogleContactsResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ClientLinkedGoogleContactResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ClientLinkedGoogleContactsResponse",
+        "type": "object"
+      },
       "CompanyAgreementCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5651,6 +5996,106 @@
         "title": "CompanyAgreementsListResponse",
         "type": "object"
       },
+      "ContactMatchCandidate": {
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "customer_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Type"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "customer_code",
+          "name",
+          "company_name",
+          "email",
+          "phone",
+          "customer_type",
+          "score",
+          "reasons"
+        ],
+        "title": "ContactMatchCandidate",
+        "type": "object"
+      },
+      "ContactMatchesResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ContactMatchCandidate"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ContactMatchesResponse",
+        "type": "object"
+      },
       "CopilotCampaignBriefRequest": {
         "properties": {
           "audience": {
@@ -5900,6 +6345,90 @@
           "updated_by"
         ],
         "title": "CoverageBuilderSummaryResponse",
+        "type": "object"
+      },
+      "CreateAndLinkCompanyRequest": {
+        "properties": {
+          "company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/GoogleContactEmail"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "phones": {
+            "items": {
+              "$ref": "#/components/schemas/GoogleContactPhone"
+            },
+            "title": "Phones",
+            "type": "array"
+          }
+        },
+        "title": "CreateAndLinkCompanyRequest",
+        "type": "object"
+      },
+      "CreateAndLinkMemberRequest": {
+        "properties": {
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/GoogleContactEmail"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "family_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family Name"
+          },
+          "given_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given Name"
+          },
+          "member_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Id"
+          },
+          "phones": {
+            "items": {
+              "$ref": "#/components/schemas/GoogleContactPhone"
+            },
+            "title": "Phones",
+            "type": "array"
+          }
+        },
+        "title": "CreateAndLinkMemberRequest",
         "type": "object"
       },
       "CreateRoleRequest": {
@@ -7036,6 +7565,843 @@
           "auth_url"
         ],
         "title": "GoogleAuthUrlResponse",
+        "type": "object"
+      },
+      "GoogleCalendarAuthUrlResponse": {
+        "properties": {
+          "auth_url": {
+            "title": "Auth Url",
+            "type": "string"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "auth_url"
+        ],
+        "title": "GoogleCalendarAuthUrlResponse",
+        "type": "object"
+      },
+      "GoogleCalendarEventCreateRequest": {
+        "properties": {
+          "allDay": {
+            "default": false,
+            "title": "Allday",
+            "type": "boolean"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "timeZone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "GoogleCalendarEventCreateRequest",
+        "type": "object"
+      },
+      "GoogleCalendarEventExtendedProps": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "gcal_id": {
+            "title": "Gcal Id",
+            "type": "string"
+          },
+          "html_link": {
+            "title": "Html Link",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "source": {
+            "const": "google",
+            "default": "google",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gcal_id",
+          "description",
+          "location",
+          "html_link"
+        ],
+        "title": "GoogleCalendarEventExtendedProps",
+        "type": "object"
+      },
+      "GoogleCalendarEventItem": {
+        "properties": {
+          "allDay": {
+            "title": "Allday",
+            "type": "boolean"
+          },
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "contrastColor": {
+            "title": "Contrastcolor",
+            "type": "string"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "extendedProps": {
+            "$ref": "#/components/schemas/GoogleCalendarEventExtendedProps"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "start",
+          "allDay",
+          "color",
+          "contrastColor",
+          "extendedProps"
+        ],
+        "title": "GoogleCalendarEventItem",
+        "type": "object"
+      },
+      "GoogleCalendarEventListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/GoogleCalendarEventItem"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "GoogleCalendarEventListResponse",
+        "type": "object"
+      },
+      "GoogleCalendarEventMutationData": {
+        "properties": {
+          "gcal_id": {
+            "title": "Gcal Id",
+            "type": "string"
+          },
+          "html_link": {
+            "title": "Html Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gcal_id",
+          "html_link"
+        ],
+        "title": "GoogleCalendarEventMutationData",
+        "type": "object"
+      },
+      "GoogleCalendarEventMutationResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GoogleCalendarEventMutationData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "GoogleCalendarEventMutationResponse",
+        "type": "object"
+      },
+      "GoogleCalendarEventUpdateRequest": {
+        "properties": {
+          "allDay": {
+            "default": false,
+            "title": "Allday",
+            "type": "boolean"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "timeZone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "GoogleCalendarEventUpdateRequest",
+        "type": "object"
+      },
+      "GoogleCalendarStatusData": {
+        "properties": {
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          }
+        },
+        "required": [
+          "connected",
+          "email"
+        ],
+        "title": "GoogleCalendarStatusData",
+        "type": "object"
+      },
+      "GoogleCalendarStatusResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GoogleCalendarStatusData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "GoogleCalendarStatusResponse",
+        "type": "object"
+      },
+      "GoogleCalendarSuccessResponse": {
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "title": "GoogleCalendarSuccessResponse",
+        "type": "object"
+      },
+      "GoogleContactDeleteResponse": {
+        "properties": {
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "title": "GoogleContactDeleteResponse",
+        "type": "object"
+      },
+      "GoogleContactEmail": {
+        "properties": {
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "type"
+        ],
+        "title": "GoogleContactEmail",
+        "type": "object"
+      },
+      "GoogleContactEnvelopeResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GoogleContactResponse"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "GoogleContactEnvelopeResponse",
+        "type": "object"
+      },
+      "GoogleContactOptionalEnvelopeResponse": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoogleContactResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "GoogleContactOptionalEnvelopeResponse",
+        "type": "object"
+      },
+      "GoogleContactPhone": {
+        "properties": {
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "type"
+        ],
+        "title": "GoogleContactPhone",
+        "type": "object"
+      },
+      "GoogleContactResponse": {
+        "properties": {
+          "best_candidate_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Candidate Id"
+          },
+          "best_candidate_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Candidate Name"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/GoogleContactEmail"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "family_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family Name"
+          },
+          "given_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given Name"
+          },
+          "google_address1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Address1"
+          },
+          "google_city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google City"
+          },
+          "google_dob": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Dob"
+          },
+          "google_postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Postal Code"
+          },
+          "google_province": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Province"
+          },
+          "google_resource_name": {
+            "title": "Google Resource Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "match_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Score"
+          },
+          "match_status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "title": "Match Status",
+            "type": "string"
+          },
+          "matched_client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Client Id"
+          },
+          "matched_client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Client Name"
+          },
+          "matched_insurance_company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Insurance Company Id"
+          },
+          "matched_insurance_company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Insurance Company Name"
+          },
+          "matched_member_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Member Id"
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization"
+          },
+          "phone_numbers": {
+            "items": {
+              "$ref": "#/components/schemas/GoogleContactPhone"
+            },
+            "title": "Phone Numbers",
+            "type": "array"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
+          },
+          "synced_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synced At"
+          }
+        },
+        "required": [
+          "id",
+          "google_resource_name",
+          "display_name",
+          "given_name",
+          "family_name",
+          "organization",
+          "photo_url",
+          "emails",
+          "phone_numbers",
+          "google_address1",
+          "google_city",
+          "google_province",
+          "google_postal_code",
+          "google_dob",
+          "synced_at",
+          "match_status",
+          "match_score",
+          "matched_client_id",
+          "matched_client_name",
+          "matched_member_id",
+          "best_candidate_id",
+          "best_candidate_name",
+          "matched_insurance_company_id",
+          "matched_insurance_company_name"
+        ],
+        "title": "GoogleContactResponse",
+        "type": "object"
+      },
+      "GoogleContactsListData": {
+        "properties": {
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/GoogleContactResponse"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "per_page": {
+            "title": "Per Page",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contacts",
+          "total",
+          "page",
+          "per_page"
+        ],
+        "title": "GoogleContactsListData",
+        "type": "object"
+      },
+      "GoogleContactsListResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GoogleContactsListData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "GoogleContactsListResponse",
+        "type": "object"
+      },
+      "GoogleContactsSyncData": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "deleted": {
+            "title": "Deleted",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "unlinked_members": {
+            "title": "Unlinked Members",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "updated",
+          "deleted",
+          "unlinked_members",
+          "total"
+        ],
+        "title": "GoogleContactsSyncData",
+        "type": "object"
+      },
+      "GoogleContactsSyncResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GoogleContactsSyncData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "GoogleContactsSyncResponse",
         "type": "object"
       },
       "GoogleSignInStatusResponse": {
@@ -8416,6 +9782,40 @@
           }
         },
         "title": "LineOfBusinessUpdateRequest",
+        "type": "object"
+      },
+      "LinkCompanyRequest": {
+        "properties": {
+          "company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          }
+        },
+        "title": "LinkCompanyRequest",
+        "type": "object"
+      },
+      "LinkMemberRequest": {
+        "properties": {
+          "member_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Id"
+          }
+        },
+        "title": "LinkMemberRequest",
         "type": "object"
       },
       "LoginRequest": {
@@ -17503,6 +18903,71 @@
           "skipped"
         ],
         "title": "StarterPackImportResult",
+        "type": "object"
+      },
+      "SyncUpdateRequest": {
+        "properties": {
+          "app": {
+            "additionalProperties": true,
+            "title": "App",
+            "type": "object"
+          },
+          "google": {
+            "additionalProperties": true,
+            "title": "Google",
+            "type": "object"
+          },
+          "update_app": {
+            "default": true,
+            "title": "Update App",
+            "type": "boolean"
+          },
+          "update_google": {
+            "default": false,
+            "title": "Update Google",
+            "type": "boolean"
+          }
+        },
+        "title": "SyncUpdateRequest",
+        "type": "object"
+      },
+      "SyncUpdateResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SyncUpdateResultData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "SyncUpdateResponse",
+        "type": "object"
+      },
+      "SyncUpdateResultData": {
+        "properties": {
+          "app_updated": {
+            "title": "App Updated",
+            "type": "boolean"
+          },
+          "contact": {
+            "$ref": "#/components/schemas/GoogleContactResponse"
+          },
+          "google_updated": {
+            "title": "Google Updated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "app_updated",
+          "google_updated",
+          "contact"
+        ],
+        "title": "SyncUpdateResultData",
         "type": "object"
       },
       "SystemOperationalStatusResponse": {
@@ -26885,6 +28350,1026 @@
         "summary": "Reset Email Template Route",
         "tags": [
           "email-templates"
+        ]
+      }
+    },
+    "/api/google-calendar/auth-url": {
+      "get": {
+        "description": "Return Google OAuth authorization URL for the current user.",
+        "operationId": "get_auth_url_api_google_calendar_auth_url_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleCalendarAuthUrlResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Auth Url",
+        "tags": [
+          "google-calendar"
+        ]
+      }
+    },
+    "/api/google-calendar/disconnect": {
+      "delete": {
+        "description": "Revoke Google Calendar access and clear stored tokens.",
+        "operationId": "disconnect_api_google_calendar_disconnect_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleCalendarSuccessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Disconnect",
+        "tags": [
+          "google-calendar"
+        ]
+      }
+    },
+    "/api/google-calendar/events": {
+      "get": {
+        "description": "Fetch calendar events from Google Calendar for the current user.",
+        "operationId": "list_events_api_google_calendar_events_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleCalendarEventListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Events",
+        "tags": [
+          "google-calendar"
+        ]
+      },
+      "post": {
+        "description": "Create an event in the user's primary Google Calendar.",
+        "operationId": "create_event_api_google_calendar_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleCalendarEventCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleCalendarEventMutationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Event",
+        "tags": [
+          "google-calendar"
+        ]
+      }
+    },
+    "/api/google-calendar/events/{event_id}": {
+      "delete": {
+        "description": "Delete an event from the user's primary Google Calendar.",
+        "operationId": "delete_event_api_google_calendar_events__event_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleCalendarSuccessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Event",
+        "tags": [
+          "google-calendar"
+        ]
+      },
+      "patch": {
+        "description": "Update an existing event in the user's primary Google Calendar.",
+        "operationId": "update_event_api_google_calendar_events__event_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleCalendarEventUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleCalendarEventMutationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Event",
+        "tags": [
+          "google-calendar"
+        ]
+      }
+    },
+    "/api/google-calendar/status": {
+      "get": {
+        "description": "Return whether the current user has connected Google Calendar.",
+        "operationId": "get_status_api_google_calendar_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleCalendarStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Status",
+        "tags": [
+          "google-calendar"
+        ]
+      }
+    },
+    "/api/google-contacts/": {
+      "get": {
+        "description": "List synced Google contacts for the current user.",
+        "operationId": "list_contacts_api_google_contacts__get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Search",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "name",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Order"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Per Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleContactsListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Contacts",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/by-client/{customer_code}": {
+      "get": {
+        "description": "Return the current user's GoogleContacts linked to active members of this client.",
+        "operationId": "get_contacts_for_client_api_google_contacts_by_client__customer_code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientLinkedGoogleContactsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Contacts For Client",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/by-company/{company_id}": {
+      "get": {
+        "description": "Return the current user's GoogleContact linked to this InsuranceCompany, or null.",
+        "operationId": "get_contact_for_company_api_google_contacts_by_company__company_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleContactOptionalEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Contact For Company",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/by-member/{member_id}": {
+      "get": {
+        "description": "Return the current user's GoogleContact linked to this Member, or null.",
+        "operationId": "get_contact_for_member_api_google_contacts_by_member__member_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "title": "Member Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleContactOptionalEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Contact For Member",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/create-and-link": {
+      "post": {
+        "description": "Create a Google Contact via People API and link it to an AccountMember.",
+        "operationId": "create_and_link_api_google_contacts_create_and_link_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAndLinkMemberRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleContactEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create And Link",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/create-and-link-company": {
+      "post": {
+        "description": "Create a Google Contact via People API for an InsuranceCompany and link it.",
+        "operationId": "create_and_link_company_api_google_contacts_create_and_link_company_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAndLinkCompanyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleContactEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create And Link Company",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/sync": {
+      "post": {
+        "description": "Pull all contacts from Google People API and upsert into ``google_contact``.",
+        "operationId": "sync_contacts_api_google_contacts_sync_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleContactsSyncResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sync Contacts",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/{contact_id}": {
+      "delete": {
+        "description": "Remove a synced Google contact record after clearing any linked pointers.",
+        "operationId": "delete_contact_api_google_contacts__contact_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "title": "Contact Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleContactDeleteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Contact",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/{contact_id}/approve": {
+      "post": {
+        "description": "Approve a match between a Google contact and an in-scope Client.",
+        "operationId": "approve_match_api_google_contacts__contact_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "title": "Contact Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveContactRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleContactEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Match",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/{contact_id}/link-company": {
+      "post": {
+        "description": "Link a Google contact directly to an InsuranceCompany.",
+        "operationId": "link_company_api_google_contacts__contact_id__link_company_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "title": "Contact Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkCompanyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleContactEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Link Company",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/{contact_id}/link-member": {
+      "post": {
+        "description": "Link a Google contact directly to an in-scope AccountMember.",
+        "operationId": "link_member_api_google_contacts__contact_id__link_member_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "title": "Contact Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkMemberRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleContactEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Link Member",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/{contact_id}/matches": {
+      "get": {
+        "description": "Return fuzzy-match client candidates for a single Google contact.",
+        "operationId": "get_matches_api_google_contacts__contact_id__matches_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "title": "Contact Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactMatchesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Matches",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/{contact_id}/reject": {
+      "post": {
+        "description": "Mark a Google contact as rejected and clear any existing links.",
+        "operationId": "reject_match_api_google_contacts__contact_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "title": "Contact Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleContactEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Match",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/{contact_id}/reset": {
+      "post": {
+        "description": "Reset a contact back to pending (undo reject or unlink an approved match).",
+        "operationId": "reset_match_api_google_contacts__contact_id__reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "title": "Contact Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleContactEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Match",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/{contact_id}/sync-update": {
+      "put": {
+        "description": "Update the matched app Client/Member record and/or the linked Google contact.",
+        "operationId": "sync_update_api_google_contacts__contact_id__sync_update_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "title": "Contact Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncUpdateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sync Update",
+        "tags": [
+          "google-contacts"
+        ]
+      }
+    },
+    "/api/google-contacts/{contact_id}/unlink": {
+      "post": {
+        "description": "Unlink a Google contact from its matched AccountMember or InsuranceCompany.",
+        "operationId": "unlink_member_api_google_contacts__contact_id__unlink_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "title": "Contact Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleContactEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unlink Member",
+        "tags": [
+          "google-contacts"
         ]
       }
     },

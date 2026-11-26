@@ -1,26 +1,10 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
 
-export interface GoogleCalendarStatus {
-  connected: boolean;
-  email: string | null;
-}
-
-export interface GoogleCalendarEvent {
-  id: string;
-  title: string;
-  start: string;
-  end?: string;
-  allDay: boolean;
-  color: string;
-  contrastColor: string;
-  extendedProps: {
-    source: "google";
-    gcal_id: string;
-    description: string;
-    location: string;
-    html_link: string;
-  };
-}
+export type GoogleCalendarStatus = components["schemas"]["GoogleCalendarStatusData"];
+export type GoogleCalendarEvent = components["schemas"]["GoogleCalendarEventItem"];
+export type GoogleCalendarEventMutationData =
+  components["schemas"]["GoogleCalendarEventMutationData"];
 
 export interface CreateGoogleEventPayload {
   title: string;

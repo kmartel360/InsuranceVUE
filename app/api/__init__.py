@@ -30,13 +30,9 @@ api_bp.register_blueprint(commissions_bp)
 api_bp.register_blueprint(statements_bp)
 api_bp.register_blueprint(migration_bp)
 
-# Google Calendar integration
-from .google_calendar import google_calendar_api_bp
-api_bp.register_blueprint(google_calendar_api_bp)
+# Google Calendar integration (google_calendar_api_bp) is now served natively by FastAPI (app/routers/google_calendar.py)
 
-# Google Contacts integration
-from .google_contacts import google_contacts_bp
-api_bp.register_blueprint(google_contacts_bp)
+# Google Contacts integration (google_contacts_bp) is now served natively by FastAPI (app/routers/google_contacts.py)
 
 # Google Places proxy (places_bp) is deprecated and unregistered (unused).
 

@@ -1,60 +1,11 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
 
-export interface GoogleContactEmail {
-  value: string;
-  type: string;
-}
-
-export interface GoogleContactPhone {
-  value: string;
-  type: string;
-}
-
-export interface GoogleContact {
-  id: number;
-  google_resource_name: string;
-  display_name: string | null;
-  given_name: string | null;
-  family_name: string | null;
-  organization: string | null;
-  photo_url: string | null;
-  emails: GoogleContactEmail[];
-  phone_numbers: GoogleContactPhone[];
-  google_address1: string | null;
-  google_city: string | null;
-  google_province: string | null;
-  google_postal_code: string | null;
-  google_dob: string | null;
-  synced_at: string | null;
-  match_status: "pending" | "approved" | "rejected";
-  match_score: number | null;
-  matched_client_id: string | null;
-  matched_client_name: string | null;
-  matched_member_id: number | null;
-  best_candidate_id: string | null;
-  best_candidate_name: string | null;
-  matched_insurance_company_id: number | null;
-  matched_insurance_company_name: string | null;
-}
-
-export interface ContactMatchCandidate {
-  customer_code: string;
-  name: string;
-  company_name: string | null;
-  email: string | null;
-  phone: string | null;
-  customer_type: string | null;
-  score: number;
-  reasons: string[];
-}
-
-export interface SyncResult {
-  created: number;
-  updated: number;
-  deleted: number;
-  unlinked_members: number;
-  total: number;
-}
+export type GoogleContactEmail = components["schemas"]["GoogleContactEmail"];
+export type GoogleContactPhone = components["schemas"]["GoogleContactPhone"];
+export type GoogleContact = components["schemas"]["GoogleContactResponse"];
+export type ContactMatchCandidate = components["schemas"]["ContactMatchCandidate"];
+export type SyncResult = components["schemas"]["GoogleContactsSyncData"];
 
 export interface SyncUpdateAppData {
   member_version?: number;
@@ -91,11 +42,7 @@ export interface SyncUpdatePayload {
   google: SyncUpdateGoogleData;
 }
 
-export interface SyncUpdateResult {
-  app_updated: boolean;
-  google_updated: boolean;
-  contact: GoogleContact;
-}
+export type SyncUpdateResult = components["schemas"]["SyncUpdateResultData"];
 
 export const googleContactsApi = {
   sync() {

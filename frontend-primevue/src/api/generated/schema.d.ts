@@ -1792,6 +1792,434 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/google-calendar/auth-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Auth Url
+         * @description Return Google OAuth authorization URL for the current user.
+         */
+        get: operations["get_auth_url_api_google_calendar_auth_url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-calendar/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect
+         * @description Revoke Google Calendar access and clear stored tokens.
+         */
+        delete: operations["disconnect_api_google_calendar_disconnect_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-calendar/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Events
+         * @description Fetch calendar events from Google Calendar for the current user.
+         */
+        get: operations["list_events_api_google_calendar_events_get"];
+        put?: never;
+        /**
+         * Create Event
+         * @description Create an event in the user's primary Google Calendar.
+         */
+        post: operations["create_event_api_google_calendar_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-calendar/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Event
+         * @description Delete an event from the user's primary Google Calendar.
+         */
+        delete: operations["delete_event_api_google_calendar_events__event_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Event
+         * @description Update an existing event in the user's primary Google Calendar.
+         */
+        patch: operations["update_event_api_google_calendar_events__event_id__patch"];
+        trace?: never;
+    };
+    "/api/google-calendar/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Status
+         * @description Return whether the current user has connected Google Calendar.
+         */
+        get: operations["get_status_api_google_calendar_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Contacts
+         * @description List synced Google contacts for the current user.
+         */
+        get: operations["list_contacts_api_google_contacts__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/by-client/{customer_code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Contacts For Client
+         * @description Return the current user's GoogleContacts linked to active members of this client.
+         */
+        get: operations["get_contacts_for_client_api_google_contacts_by_client__customer_code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/by-company/{company_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Contact For Company
+         * @description Return the current user's GoogleContact linked to this InsuranceCompany, or null.
+         */
+        get: operations["get_contact_for_company_api_google_contacts_by_company__company_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/by-member/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Contact For Member
+         * @description Return the current user's GoogleContact linked to this Member, or null.
+         */
+        get: operations["get_contact_for_member_api_google_contacts_by_member__member_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/create-and-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create And Link
+         * @description Create a Google Contact via People API and link it to an AccountMember.
+         */
+        post: operations["create_and_link_api_google_contacts_create_and_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/create-and-link-company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create And Link Company
+         * @description Create a Google Contact via People API for an InsuranceCompany and link it.
+         */
+        post: operations["create_and_link_company_api_google_contacts_create_and_link_company_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Contacts
+         * @description Pull all contacts from Google People API and upsert into ``google_contact``.
+         */
+        post: operations["sync_contacts_api_google_contacts_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/{contact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Contact
+         * @description Remove a synced Google contact record after clearing any linked pointers.
+         */
+        delete: operations["delete_contact_api_google_contacts__contact_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/{contact_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Match
+         * @description Approve a match between a Google contact and an in-scope Client.
+         */
+        post: operations["approve_match_api_google_contacts__contact_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/{contact_id}/link-company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Company
+         * @description Link a Google contact directly to an InsuranceCompany.
+         */
+        post: operations["link_company_api_google_contacts__contact_id__link_company_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/{contact_id}/link-member": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Member
+         * @description Link a Google contact directly to an in-scope AccountMember.
+         */
+        post: operations["link_member_api_google_contacts__contact_id__link_member_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/{contact_id}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Matches
+         * @description Return fuzzy-match client candidates for a single Google contact.
+         */
+        get: operations["get_matches_api_google_contacts__contact_id__matches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/{contact_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Match
+         * @description Mark a Google contact as rejected and clear any existing links.
+         */
+        post: operations["reject_match_api_google_contacts__contact_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/{contact_id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Match
+         * @description Reset a contact back to pending (undo reject or unlink an approved match).
+         */
+        post: operations["reset_match_api_google_contacts__contact_id__reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/{contact_id}/sync-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sync Update
+         * @description Update the matched app Client/Member record and/or the linked Google contact.
+         */
+        put: operations["sync_update_api_google_contacts__contact_id__sync_update_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-contacts/{contact_id}/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlink Member
+         * @description Unlink a Google contact from its matched AccountMember or InsuranceCompany.
+         */
+        post: operations["unlink_member_api_google_contacts__contact_id__unlink_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/iam/audit-logs": {
         parameters: {
             query?: never;
@@ -4208,6 +4636,13 @@ export interface components {
             /** Timezone */
             timezone: string;
         };
+        /** ApproveContactRequest */
+        ApproveContactRequest: {
+            /** Customer Code */
+            customer_code?: string | null;
+            /** Member Id */
+            member_id?: number | null;
+        };
         /** AssignUserResponse */
         AssignUserResponse: {
             /** Branch Id */
@@ -4979,6 +5414,74 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** ClientLinkedGoogleContactResponse */
+        ClientLinkedGoogleContactResponse: {
+            /** Best Candidate Id */
+            best_candidate_id: string | null;
+            /** Best Candidate Name */
+            best_candidate_name: string | null;
+            /** Display Name */
+            display_name: string | null;
+            /** Emails */
+            emails: components["schemas"]["GoogleContactEmail"][];
+            /** Family Name */
+            family_name: string | null;
+            /** Given Name */
+            given_name: string | null;
+            /** Google Address1 */
+            google_address1: string | null;
+            /** Google City */
+            google_city: string | null;
+            /** Google Dob */
+            google_dob: string | null;
+            /** Google Postal Code */
+            google_postal_code: string | null;
+            /** Google Province */
+            google_province: string | null;
+            /** Google Resource Name */
+            google_resource_name: string;
+            /** Id */
+            id: number;
+            /** Linked Member Id */
+            linked_member_id: number | null;
+            /** Linked Member Name */
+            linked_member_name: string | null;
+            /** Match Score */
+            match_score: number | null;
+            /**
+             * Match Status
+             * @enum {string}
+             */
+            match_status: "pending" | "approved" | "rejected";
+            /** Matched Client Id */
+            matched_client_id: string | null;
+            /** Matched Client Name */
+            matched_client_name: string | null;
+            /** Matched Insurance Company Id */
+            matched_insurance_company_id: number | null;
+            /** Matched Insurance Company Name */
+            matched_insurance_company_name: string | null;
+            /** Matched Member Id */
+            matched_member_id: number | null;
+            /** Organization */
+            organization: string | null;
+            /** Phone Numbers */
+            phone_numbers: components["schemas"]["GoogleContactPhone"][];
+            /** Photo Url */
+            photo_url: string | null;
+            /** Synced At */
+            synced_at: string | null;
+        };
+        /** ClientLinkedGoogleContactsResponse */
+        ClientLinkedGoogleContactsResponse: {
+            /** Data */
+            data: components["schemas"]["ClientLinkedGoogleContactResponse"][];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** CompanyAgreementCreateRequest */
         CompanyAgreementCreateRequest: {
             /**
@@ -5129,6 +5632,35 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ContactMatchCandidate */
+        ContactMatchCandidate: {
+            /** Company Name */
+            company_name: string | null;
+            /** Customer Code */
+            customer_code: string;
+            /** Customer Type */
+            customer_type: string | null;
+            /** Email */
+            email: string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+            /** Reasons */
+            reasons: string[];
+            /** Score */
+            score: number;
+        };
+        /** ContactMatchesResponse */
+        ContactMatchesResponse: {
+            /** Data */
+            data: components["schemas"]["ContactMatchCandidate"][];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** CopilotCampaignBriefRequest */
         CopilotCampaignBriefRequest: {
             /**
@@ -5232,6 +5764,28 @@ export interface components {
             updated_by: string;
             /** Version */
             version: number;
+        };
+        /** CreateAndLinkCompanyRequest */
+        CreateAndLinkCompanyRequest: {
+            /** Company Id */
+            company_id?: number | null;
+            /** Emails */
+            emails?: components["schemas"]["GoogleContactEmail"][];
+            /** Phones */
+            phones?: components["schemas"]["GoogleContactPhone"][];
+        };
+        /** CreateAndLinkMemberRequest */
+        CreateAndLinkMemberRequest: {
+            /** Emails */
+            emails?: components["schemas"]["GoogleContactEmail"][];
+            /** Family Name */
+            family_name?: string | null;
+            /** Given Name */
+            given_name?: string | null;
+            /** Member Id */
+            member_id?: number | null;
+            /** Phones */
+            phones?: components["schemas"]["GoogleContactPhone"][];
         };
         /** CreateRoleRequest */
         CreateRoleRequest: {
@@ -5594,6 +6148,279 @@ export interface components {
             /** Auth Url */
             auth_url: string;
         };
+        /** GoogleCalendarAuthUrlResponse */
+        GoogleCalendarAuthUrlResponse: {
+            /** Auth Url */
+            auth_url: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** GoogleCalendarEventCreateRequest */
+        GoogleCalendarEventCreateRequest: {
+            /**
+             * Allday
+             * @default false
+             */
+            allDay: boolean;
+            /** Description */
+            description?: string | null;
+            /** End */
+            end?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Start */
+            start?: string | null;
+            /** Timezone */
+            timeZone?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** GoogleCalendarEventExtendedProps */
+        GoogleCalendarEventExtendedProps: {
+            /** Description */
+            description: string;
+            /** Gcal Id */
+            gcal_id: string;
+            /** Html Link */
+            html_link: string;
+            /** Location */
+            location: string;
+            /**
+             * Source
+             * @default google
+             * @constant
+             */
+            source: "google";
+        };
+        /** GoogleCalendarEventItem */
+        GoogleCalendarEventItem: {
+            /** Allday */
+            allDay: boolean;
+            /** Color */
+            color: string;
+            /** Contrastcolor */
+            contrastColor: string;
+            /** End */
+            end?: string | null;
+            extendedProps: components["schemas"]["GoogleCalendarEventExtendedProps"];
+            /** Id */
+            id: string;
+            /** Start */
+            start: string;
+            /** Title */
+            title: string;
+        };
+        /** GoogleCalendarEventListResponse */
+        GoogleCalendarEventListResponse: {
+            /** Data */
+            data: components["schemas"]["GoogleCalendarEventItem"][];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** GoogleCalendarEventMutationData */
+        GoogleCalendarEventMutationData: {
+            /** Gcal Id */
+            gcal_id: string;
+            /** Html Link */
+            html_link: string;
+        };
+        /** GoogleCalendarEventMutationResponse */
+        GoogleCalendarEventMutationResponse: {
+            data: components["schemas"]["GoogleCalendarEventMutationData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** GoogleCalendarEventUpdateRequest */
+        GoogleCalendarEventUpdateRequest: {
+            /**
+             * Allday
+             * @default false
+             */
+            allDay: boolean;
+            /** Description */
+            description?: string | null;
+            /** End */
+            end?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Start */
+            start?: string | null;
+            /** Timezone */
+            timeZone?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** GoogleCalendarStatusData */
+        GoogleCalendarStatusData: {
+            /** Connected */
+            connected: boolean;
+            /** Email */
+            email: string | null;
+        };
+        /** GoogleCalendarStatusResponse */
+        GoogleCalendarStatusResponse: {
+            data: components["schemas"]["GoogleCalendarStatusData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** GoogleCalendarSuccessResponse */
+        GoogleCalendarSuccessResponse: {
+            /** Message */
+            message?: string | null;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** GoogleContactDeleteResponse */
+        GoogleContactDeleteResponse: {
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** GoogleContactEmail */
+        GoogleContactEmail: {
+            /** Type */
+            type: string;
+            /** Value */
+            value: string;
+        };
+        /** GoogleContactEnvelopeResponse */
+        GoogleContactEnvelopeResponse: {
+            data: components["schemas"]["GoogleContactResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** GoogleContactOptionalEnvelopeResponse */
+        GoogleContactOptionalEnvelopeResponse: {
+            data: components["schemas"]["GoogleContactResponse"] | null;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** GoogleContactPhone */
+        GoogleContactPhone: {
+            /** Type */
+            type: string;
+            /** Value */
+            value: string;
+        };
+        /** GoogleContactResponse */
+        GoogleContactResponse: {
+            /** Best Candidate Id */
+            best_candidate_id: string | null;
+            /** Best Candidate Name */
+            best_candidate_name: string | null;
+            /** Display Name */
+            display_name: string | null;
+            /** Emails */
+            emails: components["schemas"]["GoogleContactEmail"][];
+            /** Family Name */
+            family_name: string | null;
+            /** Given Name */
+            given_name: string | null;
+            /** Google Address1 */
+            google_address1: string | null;
+            /** Google City */
+            google_city: string | null;
+            /** Google Dob */
+            google_dob: string | null;
+            /** Google Postal Code */
+            google_postal_code: string | null;
+            /** Google Province */
+            google_province: string | null;
+            /** Google Resource Name */
+            google_resource_name: string;
+            /** Id */
+            id: number;
+            /** Match Score */
+            match_score: number | null;
+            /**
+             * Match Status
+             * @enum {string}
+             */
+            match_status: "pending" | "approved" | "rejected";
+            /** Matched Client Id */
+            matched_client_id: string | null;
+            /** Matched Client Name */
+            matched_client_name: string | null;
+            /** Matched Insurance Company Id */
+            matched_insurance_company_id: number | null;
+            /** Matched Insurance Company Name */
+            matched_insurance_company_name: string | null;
+            /** Matched Member Id */
+            matched_member_id: number | null;
+            /** Organization */
+            organization: string | null;
+            /** Phone Numbers */
+            phone_numbers: components["schemas"]["GoogleContactPhone"][];
+            /** Photo Url */
+            photo_url: string | null;
+            /** Synced At */
+            synced_at: string | null;
+        };
+        /** GoogleContactsListData */
+        GoogleContactsListData: {
+            /** Contacts */
+            contacts: components["schemas"]["GoogleContactResponse"][];
+            /** Page */
+            page: number;
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
+        };
+        /** GoogleContactsListResponse */
+        GoogleContactsListResponse: {
+            data: components["schemas"]["GoogleContactsListData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** GoogleContactsSyncData */
+        GoogleContactsSyncData: {
+            /** Created */
+            created: number;
+            /** Deleted */
+            deleted: number;
+            /** Total */
+            total: number;
+            /** Unlinked Members */
+            unlinked_members: number;
+            /** Updated */
+            updated: number;
+        };
+        /** GoogleContactsSyncResponse */
+        GoogleContactsSyncResponse: {
+            data: components["schemas"]["GoogleContactsSyncData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** GoogleSignInStatusResponse */
         GoogleSignInStatusResponse: {
             /** Email */
@@ -5944,6 +6771,16 @@ export interface components {
             name?: string | null;
             /** Raw Lobs */
             raw_lobs?: string | null;
+        };
+        /** LinkCompanyRequest */
+        LinkCompanyRequest: {
+            /** Company Id */
+            company_id?: number | null;
+        };
+        /** LinkMemberRequest */
+        LinkMemberRequest: {
+            /** Member Id */
+            member_id?: number | null;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -8763,6 +9600,44 @@ export interface components {
             imported: number;
             /** Skipped */
             skipped: number;
+        };
+        /** SyncUpdateRequest */
+        SyncUpdateRequest: {
+            /** App */
+            app?: {
+                [key: string]: unknown;
+            };
+            /** Google */
+            google?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Update App
+             * @default true
+             */
+            update_app: boolean;
+            /**
+             * Update Google
+             * @default false
+             */
+            update_google: boolean;
+        };
+        /** SyncUpdateResponse */
+        SyncUpdateResponse: {
+            data: components["schemas"]["SyncUpdateResultData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** SyncUpdateResultData */
+        SyncUpdateResultData: {
+            /** App Updated */
+            app_updated: boolean;
+            contact: components["schemas"]["GoogleContactResponse"];
+            /** Google Updated */
+            google_updated: boolean;
         };
         /** SystemOperationalStatusResponse */
         SystemOperationalStatusResponse: {
@@ -13886,6 +14761,707 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmailTemplateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_auth_url_api_google_calendar_auth_url_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleCalendarAuthUrlResponse"];
+                };
+            };
+        };
+    };
+    disconnect_api_google_calendar_disconnect_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleCalendarSuccessResponse"];
+                };
+            };
+        };
+    };
+    list_events_api_google_calendar_events_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleCalendarEventListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_event_api_google_calendar_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GoogleCalendarEventCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleCalendarEventMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_event_api_google_calendar_events__event_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleCalendarSuccessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_event_api_google_calendar_events__event_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GoogleCalendarEventUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleCalendarEventMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_status_api_google_calendar_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleCalendarStatusResponse"];
+                };
+            };
+        };
+    };
+    list_contacts_api_google_contacts__get: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                sort?: string;
+                order?: string | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleContactsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_contacts_for_client_api_google_contacts_by_client__customer_code__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientLinkedGoogleContactsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_contact_for_company_api_google_contacts_by_company__company_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleContactOptionalEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_contact_for_member_api_google_contacts_by_member__member_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleContactOptionalEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_and_link_api_google_contacts_create_and_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateAndLinkMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleContactEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_and_link_company_api_google_contacts_create_and_link_company_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateAndLinkCompanyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleContactEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_contacts_api_google_contacts_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleContactsSyncResponse"];
+                };
+            };
+        };
+    };
+    delete_contact_api_google_contacts__contact_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleContactDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_match_api_google_contacts__contact_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveContactRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleContactEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_company_api_google_contacts__contact_id__link_company_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LinkCompanyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleContactEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_member_api_google_contacts__contact_id__link_member_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LinkMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleContactEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_matches_api_google_contacts__contact_id__matches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactMatchesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_match_api_google_contacts__contact_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleContactEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_match_api_google_contacts__contact_id__reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleContactEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_update_api_google_contacts__contact_id__sync_update_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SyncUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncUpdateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_member_api_google_contacts__contact_id__unlink_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleContactEnvelopeResponse"];
                 };
             };
             /** @description Validation Error */
