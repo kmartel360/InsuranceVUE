@@ -1335,14 +1335,12 @@ def _build_drivers_table_block(data: dict[str, Any], styles: dict[str, Paragraph
         convs_sorted = sorted(drv.get("convictions") or [], key=lambda x: str(x.get("date") or ""), reverse=True)
         claims_sorted = sorted(drv.get("claims") or [], key=lambda x: str(x.get("date") or ""), reverse=True)
         for conv in convs_sorted:
-            sev = conv.get("severity") or ""
-            ct = conv.get("conviction_type") or "Conviction"
+            ct = conv.get("conviction_type") or conv.get("severity") or "Ticket"
             spd = f" ({conv['speed_kmh']} km/h)" if conv.get("speed_kmh") else ""
-            hist_items.append(f"{_esc(sev)} {_esc(ct)}{spd} — {_fmt_date(conv.get('date'))}".strip())
+            hist_items.append(f"{_fmt_date(conv.get('date'))} - {_esc(ct)}{spd}")
         for clm in claims_sorted:
             fault = "At-Fault" if clm.get("at_fault") else "Not At-Fault"
-            desc = clm.get("description") or "Claim"
-            hist_items.append(f"{fault}: {_esc(desc)} — {_fmt_date(clm.get('date'))}")
+            hist_items.append(f"{_fmt_date(clm.get('date'))} - {fault}")
         hist_html = "<br/>".join(hist_items) if hist_items else "Clean record (0 claims, 0 convictions)"
 
         d_rows.append([
@@ -1666,7 +1664,6 @@ def _build_ab_pricing_page(data: dict[str, Any], styles: dict[str, ParagraphStyl
     base_sum = sum(bd.get("base", 0.0) for bd in bds)
     opt_sum = sum(bd.get("optional_total", 0.0) for bd in bds)
     tot_sum = sum((_ab_total(v) or (bd.get("base", 0.0) + bd.get("optional_total", 0.0))) for v, bd in zip(vehicles, bds))
-    tot_mo = monthly_with_fee(tot_sum, term_months)
 
     kpi_w = (CONTENT_W - 12) / 3
     kpi_cells = [
@@ -1674,7 +1671,6 @@ def _build_ab_pricing_page(data: dict[str, Any], styles: dict[str, ParagraphStyl
             [[[
                 Paragraph("MANDATORY BASE AB", styles["ab_sum_lbl"]),
                 Paragraph(f"{_fmt_money(base_sum)} <font size='7.5' color='#6B7280'>/ yr</font>", styles["ab_sum_val"]),
-                Paragraph("Mandatory statutory minimum", styles["ab_sum_sub"]),
             ]]],
             colWidths=[kpi_w],
         ),
@@ -1683,7 +1679,6 @@ def _build_ab_pricing_page(data: dict[str, Any], styles: dict[str, ParagraphStyl
             [[[
                 Paragraph("OPTIONAL AB ENHANCEMENTS", styles["ab_sum_lbl"]),
                 Paragraph(f"{_fmt_money(opt_sum)} <font size='7.5' color='#6B7280'>/ yr</font>", styles["ab_sum_val_blue"]),
-                Paragraph("Selected optional enhancements", styles["ab_sum_sub"]),
             ]]],
             colWidths=[kpi_w],
         ),
@@ -1692,7 +1687,6 @@ def _build_ab_pricing_page(data: dict[str, Any], styles: dict[str, ParagraphStyl
             [[[
                 Paragraph("TOTAL ACCIDENT BENEFITS", styles["ab_sum_lbl"]),
                 Paragraph(f"{_fmt_money(tot_sum)} <font size='7.5' color='#6B7280'>/ yr</font>", styles["ab_sum_val"]),
-                Paragraph(f"Est. {_fmt_money(tot_mo)} / mo (incl. 1.3% fee)", styles["ab_sum_sub"]),
             ]]],
             colWidths=[kpi_w],
         ),
@@ -1895,9 +1889,9 @@ def _build_ab_pricing_page(data: dict[str, Any], styles: dict[str, ParagraphStyl
     tot_idx = len(rows)
     rows.append([
         Paragraph("<b>TOTAL ACCIDENT BENEFITS</b>", styles["tbl_hdr"]),
-        Paragraph(f"Base {_fmt_money(base_sum, cents=False)} + Opt. {_fmt_money(opt_sum, cents=False)}", styles["tbl_hdr_c"]),
+        "",
         Paragraph(f"{_fmt_money(tot_sum)} / yr", styles["tbl_hdr_r"]),
-        Paragraph(f"Est. {_fmt_money(tot_mo)} / month (incl. 1.3% payment plan fee)", styles["tbl_hdr"]),
+        "",
     ])
     r_styles.append(("BACKGROUND", (0, tot_idx), (-1, tot_idx), BRAND_CHARCOAL))
     r_styles.append(("TOPPADDING", (0, tot_idx), (-1, tot_idx), 5.2))
