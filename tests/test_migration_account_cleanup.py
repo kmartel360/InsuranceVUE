@@ -9,7 +9,7 @@ import sqlalchemy as sa
 import models
 
 
-SQL = Path(__file__).resolve().parents[1] / "design_review/delete_migration_error_accounts.sql"
+SQL = Path(__file__).resolve().parents[1] / "docs/archive/design_review/delete_migration_error_accounts.sql"
 SCOPE = [
     ("188015", 2, 235), ("261689", 1, 5), ("425641", 1, 1),
     ("467391", 2, 11), ("509969", 2, 314), ("688675", 2, 6),
