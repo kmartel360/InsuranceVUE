@@ -1,4 +1,9 @@
-"""Tax Profile API endpoints."""
+"""DEPRECATED(modernization): Unregistered from ``app/api/__init__.py`` and replaced
+by ``app/routers/finance.py`` + ``app/schemas/finance.py`` (Track D). Retained
+temporarily for historical reference until final Flask removal.
+
+Tax Profile API endpoints.
+"""
 from flask import Blueprint, request, jsonify
 from marshmallow import ValidationError
 from app.extensions import db

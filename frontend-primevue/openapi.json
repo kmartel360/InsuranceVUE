@@ -2906,6 +2906,161 @@
         "title": "Body_upload_asset_route_api_social_content_assets_post",
         "type": "object"
       },
+      "Body_upload_business_document_api_business_documents_post": {
+        "properties": {
+          "document_category_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Category Id"
+          },
+          "expense_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Amount"
+          },
+          "expense_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Date"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "tax_category_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Category Id"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          }
+        },
+        "title": "Body_upload_business_document_api_business_documents_post",
+        "type": "object"
+      },
+      "Body_upload_client_document_api_accounts__customer_code__documents_post": {
+        "properties": {
+          "activity_description": {
+            "default": "",
+            "title": "Activity Description",
+            "type": "string"
+          },
+          "activity_follow_up_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Follow Up Date"
+          },
+          "activity_priority": {
+            "default": "low",
+            "title": "Activity Priority",
+            "type": "string"
+          },
+          "activity_status": {
+            "default": "closed",
+            "title": "Activity Status",
+            "type": "string"
+          },
+          "document_category_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Category Id"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          }
+        },
+        "title": "Body_upload_client_document_api_accounts__customer_code__documents_post",
+        "type": "object"
+      },
       "Body_upload_document_template_route_api_policy_rewrite_document_templates_post": {
         "properties": {
           "file": {
@@ -5104,6 +5259,644 @@
         "title": "BrokeragesListResponse",
         "type": "object"
       },
+      "BudgetCopyYearRequest": {
+        "properties": {
+          "from_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Year"
+          },
+          "to_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Year"
+          }
+        },
+        "title": "BudgetCopyYearRequest",
+        "type": "object"
+      },
+      "BudgetCopyYearResponse": {
+        "properties": {
+          "copied_count": {
+            "title": "Copied Count",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "copied_count"
+        ],
+        "title": "BudgetCopyYearResponse",
+        "type": "object"
+      },
+      "BudgetCreateRequest": {
+        "properties": {
+          "budget_group": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Group"
+          },
+          "budget_type": {
+            "default": "expense",
+            "enum": [
+              "income",
+              "expense"
+            ],
+            "title": "Budget Type",
+            "type": "string"
+          },
+          "category": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "initial_amount": {
+            "default": 0.0,
+            "title": "Initial Amount",
+            "type": "number"
+          },
+          "is_deductible": {
+            "default": false,
+            "title": "Is Deductible",
+            "type": "boolean"
+          },
+          "tax_category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Category Id"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "year"
+        ],
+        "title": "BudgetCreateRequest",
+        "type": "object"
+      },
+      "BudgetMonthActualRequest": {
+        "properties": {
+          "actual_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Amount"
+          }
+        },
+        "title": "BudgetMonthActualRequest",
+        "type": "object"
+      },
+      "BudgetMonthResponse": {
+        "properties": {
+          "actual_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Amount"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "budget_id": {
+            "title": "Budget Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "budget_id",
+          "month",
+          "amount",
+          "actual_amount",
+          "notes",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "BudgetMonthResponse",
+        "type": "object"
+      },
+      "BudgetMonthUpdateRequest": {
+        "properties": {
+          "amount": {
+            "default": 0.0,
+            "title": "Amount",
+            "type": "number"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "title": "BudgetMonthUpdateRequest",
+        "type": "object"
+      },
+      "BudgetProjectionResponse": {
+        "properties": {
+          "budgets": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Budgets",
+            "type": "array"
+          },
+          "is_projection": {
+            "title": "Is Projection",
+            "type": "boolean"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "prior_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Year"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "is_projection",
+          "budgets"
+        ],
+        "title": "BudgetProjectionResponse",
+        "type": "object"
+      },
+      "BudgetResponse": {
+        "properties": {
+          "budget_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Group"
+          },
+          "budget_type": {
+            "enum": [
+              "income",
+              "expense"
+            ],
+            "title": "Budget Type",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_deductible": {
+            "title": "Is Deductible",
+            "type": "boolean"
+          },
+          "monthly": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BudgetMonthResponse"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly"
+          },
+          "tax_category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Category Id"
+          },
+          "tax_category_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Category Label"
+          },
+          "tax_category_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Category Value"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "category",
+          "budget_type",
+          "budget_group",
+          "tax_category_id",
+          "tax_category_value",
+          "tax_category_label",
+          "year",
+          "is_deductible",
+          "description",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "BudgetResponse",
+        "type": "object"
+      },
+      "BudgetUpdateRequest": {
+        "properties": {
+          "budget_group": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Group"
+          },
+          "budget_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "income",
+                  "expense"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Type"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "is_deductible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Deductible"
+          },
+          "tax_category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Category Id"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 2000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "title": "BudgetUpdateRequest",
+        "type": "object"
+      },
+      "BusinessDocumentListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "per_page": {
+            "title": "Per Page",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "total_pages": {
+            "title": "Total Pages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "per_page",
+          "total_pages"
+        ],
+        "title": "BusinessDocumentListResponse",
+        "type": "object"
+      },
+      "BusinessTaxExportResponse": {
+        "properties": {
+          "category_totals": {
+            "items": {
+              "$ref": "#/components/schemas/TaxExportCategoryTotal"
+            },
+            "title": "Category Totals",
+            "type": "array"
+          },
+          "grand_total": {
+            "title": "Grand Total",
+            "type": "number"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaxExportItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "tax_year": {
+            "title": "Tax Year",
+            "type": "integer"
+          },
+          "total_items": {
+            "title": "Total Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tax_year",
+          "items",
+          "category_totals",
+          "grand_total",
+          "total_items"
+        ],
+        "title": "BusinessTaxExportResponse",
+        "type": "object"
+      },
+      "BusinessTaxSummaryResponse": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/TaxSummaryCategoryItem"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "grand_total": {
+            "title": "Grand Total",
+            "type": "number"
+          },
+          "tax_year": {
+            "title": "Tax Year",
+            "type": "integer"
+          },
+          "total_receipts": {
+            "title": "Total Receipts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tax_year",
+          "categories",
+          "grand_total",
+          "total_receipts"
+        ],
+        "title": "BusinessTaxSummaryResponse",
+        "type": "object"
+      },
+      "CategoryOrderItem": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "sort_order": {
+            "title": "Sort Order",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "sort_order"
+        ],
+        "title": "CategoryOrderItem",
+        "type": "object"
+      },
       "ChangeCustomerCodeRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5189,6 +5982,54 @@
           "new_password"
         ],
         "title": "ChangeSelfPasswordRequest",
+        "type": "object"
+      },
+      "ClientDocumentListResponse": {
+        "properties": {
+          "client_customer_code": {
+            "title": "Client Customer Code",
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "client_customer_code"
+        ],
+        "title": "ClientDocumentListResponse",
+        "type": "object"
+      },
+      "ClientDocumentUploadResponse": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/DocumentResponse"
+          },
+          "download_url": {
+            "title": "Download Url",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "document",
+          "download_url"
+        ],
+        "title": "ClientDocumentUploadResponse",
         "type": "object"
       },
       "ClientLinkedGoogleContactResponse": {
@@ -6633,6 +7474,1012 @@
         "title": "DeactivateUserResponse",
         "type": "object"
       },
+      "DebtCreateRequest": {
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "number"
+          },
+          "credit_limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Limit"
+          },
+          "debt_type": {
+            "default": "credit_card",
+            "enum": [
+              "credit_card",
+              "loc",
+              "other"
+            ],
+            "title": "Debt Type",
+            "type": "string"
+          },
+          "interest_rate": {
+            "title": "Interest Rate",
+            "type": "number"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "minimum_payment": {
+            "title": "Minimum Payment",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "name",
+          "balance",
+          "interest_rate",
+          "minimum_payment"
+        ],
+        "title": "DebtCreateRequest",
+        "type": "object"
+      },
+      "DebtResponse": {
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "number"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "credit_limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Limit"
+          },
+          "debt_type": {
+            "enum": [
+              "credit_card",
+              "loc",
+              "other"
+            ],
+            "title": "Debt Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "interest_rate": {
+            "title": "Interest Rate",
+            "type": "number"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "minimum_payment": {
+            "title": "Minimum Payment",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "name",
+          "debt_type",
+          "balance",
+          "interest_rate",
+          "minimum_payment",
+          "credit_limit",
+          "notes",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DebtResponse",
+        "type": "object"
+      },
+      "DebtUpdateRequest": {
+        "properties": {
+          "balance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
+          },
+          "credit_limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Limit"
+          },
+          "debt_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "credit_card",
+                  "loc",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debt Type"
+          },
+          "interest_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interest Rate"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "minimum_payment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Payment"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "title": "DebtUpdateRequest",
+        "type": "object"
+      },
+      "DocumentCategoryCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "category_type": {
+            "default": "client_document",
+            "enum": [
+              "client_document",
+              "tax_document",
+              "general"
+            ],
+            "title": "Category Type",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Description"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "requires_policy": {
+            "default": false,
+            "title": "Requires Policy",
+            "type": "boolean"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "DocumentCategoryCreateRequest",
+        "type": "object"
+      },
+      "DocumentCategoryListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentCategoryResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ],
+        "title": "DocumentCategoryListResponse",
+        "type": "object"
+      },
+      "DocumentCategoryMutationResponse": {
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/DocumentCategoryResponse"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "category"
+        ],
+        "title": "DocumentCategoryMutationResponse",
+        "type": "object"
+      },
+      "DocumentCategoryResponse": {
+        "properties": {
+          "category_type": {
+            "enum": [
+              "client_document",
+              "tax_document",
+              "general"
+            ],
+            "title": "Category Type",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "document_count": {
+            "title": "Document Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "requires_policy": {
+            "title": "Requires Policy",
+            "type": "boolean"
+          },
+          "sort_order": {
+            "title": "Sort Order",
+            "type": "integer"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "category_type",
+          "requires_policy",
+          "sort_order",
+          "is_active",
+          "document_count",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DocumentCategoryResponse",
+        "type": "object"
+      },
+      "DocumentCategoryUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "category_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "client_document",
+                  "tax_document",
+                  "general"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Type"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "requires_policy": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requires Policy"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
+          }
+        },
+        "title": "DocumentCategoryUpdateRequest",
+        "type": "object"
+      },
+      "DocumentImportRequest": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ImportFileItemRequest"
+            },
+            "minItems": 1,
+            "title": "Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "DocumentImportRequest",
+        "type": "object"
+      },
+      "DocumentImportResponse": {
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "imported": {
+            "title": "Imported",
+            "type": "integer"
+          },
+          "imported_count": {
+            "title": "Imported Count",
+            "type": "integer"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "imported",
+          "imported_count",
+          "errors"
+        ],
+        "title": "DocumentImportResponse",
+        "type": "object"
+      },
+      "DocumentMessageResponse": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "DocumentMessageResponse",
+        "type": "object"
+      },
+      "DocumentMutationResponse": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/DocumentResponse"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "document"
+        ],
+        "title": "DocumentMutationResponse",
+        "type": "object"
+      },
+      "DocumentReassignRequest": {
+        "properties": {
+          "policy_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          }
+        },
+        "title": "DocumentReassignRequest",
+        "type": "object"
+      },
+      "DocumentReassignResponse": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/DocumentResponse"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "new_path": {
+            "title": "New Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "document",
+          "new_path"
+        ],
+        "title": "DocumentReassignResponse",
+        "type": "object"
+      },
+      "DocumentResponse": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentCategoryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Name"
+          },
+          "client_customer_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Customer Code"
+          },
+          "document_category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Category Id"
+          },
+          "document_type": {
+            "title": "Document Type",
+            "type": "string"
+          },
+          "expense_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Amount"
+          },
+          "expense_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expense Date"
+          },
+          "file_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Path"
+          },
+          "file_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Size"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "has_pdf_version": {
+            "default": false,
+            "title": "Has Pdf Version",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mime_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime Type"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "pdf_version_filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Version Filename"
+          },
+          "pdf_version_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Version Path"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          },
+          "policy_rewrite_cancellation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Rewrite Cancellation Id"
+          },
+          "policy_rewrite_document_template_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Rewrite Document Template Id"
+          },
+          "policy_rewrite_quote_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Rewrite Quote Id"
+          },
+          "policy_rewrite_revision_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Rewrite Revision Id"
+          },
+          "stored_filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stored Filename"
+          },
+          "tax_category": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Category"
+          },
+          "tax_category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Category Id"
+          },
+          "uploaded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded At"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "id",
+          "document_type",
+          "filename"
+        ],
+        "title": "DocumentResponse",
+        "type": "object"
+      },
+      "DocumentScanResponse": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/UntrackedFileItem"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "count",
+          "files"
+        ],
+        "title": "DocumentScanResponse",
+        "type": "object"
+      },
+      "DocumentUpdateRequest": {
+        "properties": {
+          "document_category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Category Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          }
+        },
+        "title": "DocumentUpdateRequest",
+        "type": "object"
+      },
       "EarningsAdjustmentCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -7290,6 +9137,19 @@
           "end_date"
         ],
         "title": "EndCompanyAgreementRequest",
+        "type": "object"
+      },
+      "FinanceMessageResponse": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "FinanceMessageResponse",
         "type": "object"
       },
       "FinancialPolicySummaryResponse": {
@@ -8549,6 +10409,361 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HomeOfficeExpenseCreateRequest": {
+        "properties": {
+          "electricity": {
+            "default": 0.0,
+            "title": "Electricity",
+            "type": "number"
+          },
+          "heat": {
+            "default": 0.0,
+            "title": "Heat",
+            "type": "number"
+          },
+          "home_insurance": {
+            "default": 0.0,
+            "title": "Home Insurance",
+            "type": "number"
+          },
+          "home_type": {
+            "default": "rent",
+            "title": "Home Type",
+            "type": "string"
+          },
+          "maintenance": {
+            "default": 0.0,
+            "title": "Maintenance",
+            "type": "number"
+          },
+          "mortgage_interest": {
+            "default": 0.0,
+            "title": "Mortgage Interest",
+            "type": "number"
+          },
+          "office_square_feet": {
+            "default": 0.0,
+            "title": "Office Square Feet",
+            "type": "number"
+          },
+          "other_expenses": {
+            "default": 0.0,
+            "title": "Other Expenses",
+            "type": "number"
+          },
+          "property_tax": {
+            "default": 0.0,
+            "title": "Property Tax",
+            "type": "number"
+          },
+          "rent": {
+            "default": 0.0,
+            "title": "Rent",
+            "type": "number"
+          },
+          "total_square_feet": {
+            "default": 0.0,
+            "title": "Total Square Feet",
+            "type": "number"
+          },
+          "water": {
+            "default": 0.0,
+            "title": "Water",
+            "type": "number"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year"
+        ],
+        "title": "HomeOfficeExpenseCreateRequest",
+        "type": "object"
+      },
+      "HomeOfficeExpenseResponse": {
+        "properties": {
+          "business_percent": {
+            "title": "Business Percent",
+            "type": "number"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "deductible_amount": {
+            "title": "Deductible Amount",
+            "type": "number"
+          },
+          "electricity": {
+            "title": "Electricity",
+            "type": "number"
+          },
+          "heat": {
+            "title": "Heat",
+            "type": "number"
+          },
+          "home_insurance": {
+            "title": "Home Insurance",
+            "type": "number"
+          },
+          "home_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Type"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "maintenance": {
+            "title": "Maintenance",
+            "type": "number"
+          },
+          "mortgage_interest": {
+            "title": "Mortgage Interest",
+            "type": "number"
+          },
+          "office_square_feet": {
+            "title": "Office Square Feet",
+            "type": "number"
+          },
+          "other_expenses": {
+            "title": "Other Expenses",
+            "type": "number"
+          },
+          "property_tax": {
+            "title": "Property Tax",
+            "type": "number"
+          },
+          "rent": {
+            "title": "Rent",
+            "type": "number"
+          },
+          "total_expenses": {
+            "title": "Total Expenses",
+            "type": "number"
+          },
+          "total_square_feet": {
+            "title": "Total Square Feet",
+            "type": "number"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          },
+          "water": {
+            "title": "Water",
+            "type": "number"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "year",
+          "home_type",
+          "total_square_feet",
+          "office_square_feet",
+          "business_percent",
+          "rent",
+          "mortgage_interest",
+          "property_tax",
+          "home_insurance",
+          "electricity",
+          "heat",
+          "water",
+          "maintenance",
+          "other_expenses",
+          "total_expenses",
+          "deductible_amount",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "HomeOfficeExpenseResponse",
+        "type": "object"
+      },
+      "HomeOfficeExpenseUpdateRequest": {
+        "properties": {
+          "electricity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Electricity"
+          },
+          "heat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heat"
+          },
+          "home_insurance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Insurance"
+          },
+          "home_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Type"
+          },
+          "maintenance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maintenance"
+          },
+          "mortgage_interest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mortgage Interest"
+          },
+          "office_square_feet": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Office Square Feet"
+          },
+          "other_expenses": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Expenses"
+          },
+          "property_tax": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Property Tax"
+          },
+          "rent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rent"
+          },
+          "total_square_feet": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Square Feet"
+          },
+          "water": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 2000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "title": "HomeOfficeExpenseUpdateRequest",
+        "type": "object"
+      },
       "IamAuditLogItem": {
         "properties": {
           "changes": {
@@ -9161,6 +11376,52 @@
           "effective_access"
         ],
         "title": "IamUserResponse",
+        "type": "object"
+      },
+      "ImportFileItemRequest": {
+        "properties": {
+          "document_category_id": {
+            "title": "Document Category Id",
+            "type": "integer"
+          },
+          "file_path": {
+            "minLength": 1,
+            "title": "File Path",
+            "type": "string"
+          },
+          "filename": {
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "mime_type": {
+            "default": "application/octet-stream",
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "notes": {
+            "default": "Imported from filesystem",
+            "title": "Notes",
+            "type": "string"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          }
+        },
+        "required": [
+          "file_path",
+          "filename",
+          "document_category_id"
+        ],
+        "title": "ImportFileItemRequest",
         "type": "object"
       },
       "InsuranceCompaniesListResponse": {
@@ -11083,6 +13344,94 @@
         "title": "MergeContactPlanResponse",
         "type": "object"
       },
+      "MergeDocumentsRequest": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "client_customer_code": {
+            "minLength": 1,
+            "title": "Client Customer Code",
+            "type": "string"
+          },
+          "document_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "title": "Document Ids",
+            "type": "array"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "output_filename": {
+            "default": "Merged_Document.pdf",
+            "title": "Output Filename",
+            "type": "string"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          }
+        },
+        "required": [
+          "document_ids",
+          "client_customer_code"
+        ],
+        "title": "MergeDocumentsRequest",
+        "type": "object"
+      },
+      "MergeDocumentsResponse": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/MergedDocumentSummary"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "document",
+          "message"
+        ],
+        "title": "MergeDocumentsResponse",
+        "type": "object"
+      },
       "MergeFieldDiffResponse": {
         "properties": {
           "duplicate_value": {
@@ -11262,6 +13611,46 @@
           "survivor_role"
         ],
         "title": "MergeRoleCollisionResponse",
+        "type": "object"
+      },
+      "MergedDocumentSummary": {
+        "properties": {
+          "file_path": {
+            "title": "File Path",
+            "type": "string"
+          },
+          "file_size": {
+            "title": "File Size",
+            "type": "integer"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "uploaded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded At"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "file_path",
+          "file_size",
+          "uploaded_at"
+        ],
+        "title": "MergedDocumentSummary",
         "type": "object"
       },
       "MessageResponse": {
@@ -13985,6 +16374,108 @@
         "title": "ProspectsMetaResponse",
         "type": "object"
       },
+      "RecentDocumentListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/RecentDocumentSummary"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "per_page": {
+            "title": "Per Page",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "per_page",
+          "pages"
+        ],
+        "title": "RecentDocumentListResponse",
+        "type": "object"
+      },
+      "RecentDocumentSummary": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "client_customer_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Customer Code"
+          },
+          "file_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Type"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "upload_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upload Date"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "file_type",
+          "upload_date",
+          "client_customer_code",
+          "category_id"
+        ],
+        "title": "RecentDocumentSummary",
+        "type": "object"
+      },
       "ReferralCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -14396,6 +16887,42 @@
           "user_id"
         ],
         "title": "RemoveUserResponse",
+        "type": "object"
+      },
+      "ReorderCategoriesRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryOrderItem"
+            },
+            "minItems": 1,
+            "title": "Categories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "categories"
+        ],
+        "title": "ReorderCategoriesRequest",
+        "type": "object"
+      },
+      "ReorderCategoriesResponse": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "updated_count": {
+            "title": "Updated Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message",
+          "updated_count"
+        ],
+        "title": "ReorderCategoriesResponse",
         "type": "object"
       },
       "ResetPasswordRequest": {
@@ -19303,6 +21830,713 @@
         "title": "SystemSettingsGroupedResponse",
         "type": "object"
       },
+      "TaxCategoryOptionResponse": {
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "title",
+          "value"
+        ],
+        "title": "TaxCategoryOptionResponse",
+        "type": "object"
+      },
+      "TaxExportCategoryTotal": {
+        "properties": {
+          "budget_count": {
+            "title": "Budget Count",
+            "type": "integer"
+          },
+          "category_group": {
+            "title": "Category Group",
+            "type": "string"
+          },
+          "document_count": {
+            "title": "Document Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "total_amount": {
+            "title": "Total Amount",
+            "type": "number"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value",
+          "category_group",
+          "budget_count",
+          "document_count",
+          "total_amount"
+        ],
+        "title": "TaxExportCategoryTotal",
+        "type": "object"
+      },
+      "TaxExportItem": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "category_group": {
+            "title": "Category Group",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "tax_category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Category Id"
+          },
+          "tax_category_label": {
+            "title": "Tax Category Label",
+            "type": "string"
+          },
+          "tax_category_value": {
+            "title": "Tax Category Value",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "budget",
+              "document"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "tax_category_id",
+          "tax_category_label",
+          "tax_category_value",
+          "category_group",
+          "date",
+          "description",
+          "amount",
+          "notes",
+          "source"
+        ],
+        "title": "TaxExportItem",
+        "type": "object"
+      },
+      "TaxProfileResponse": {
+        "properties": {
+          "advertising": {
+            "title": "Advertising",
+            "type": "number"
+          },
+          "cca": {
+            "title": "Cca",
+            "type": "number"
+          },
+          "childcare_expenses": {
+            "title": "Childcare Expenses",
+            "type": "number"
+          },
+          "children_under_7": {
+            "title": "Children Under 7",
+            "type": "integer"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "home_office_business_percent": {
+            "title": "Home Office Business Percent",
+            "type": "number"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "insurance": {
+            "title": "Insurance",
+            "type": "number"
+          },
+          "interest_bank_charges": {
+            "title": "Interest Bank Charges",
+            "type": "number"
+          },
+          "marital_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marital Status"
+          },
+          "meals_entertainment": {
+            "title": "Meals Entertainment",
+            "type": "number"
+          },
+          "medical_expenses": {
+            "title": "Medical Expenses",
+            "type": "number"
+          },
+          "number_of_children": {
+            "title": "Number Of Children",
+            "type": "integer"
+          },
+          "office_expenses": {
+            "title": "Office Expenses",
+            "type": "number"
+          },
+          "other_expenses": {
+            "title": "Other Expenses",
+            "type": "number"
+          },
+          "other_income": {
+            "title": "Other Income",
+            "type": "number"
+          },
+          "professional_fees": {
+            "title": "Professional Fees",
+            "type": "number"
+          },
+          "rent": {
+            "title": "Rent",
+            "type": "number"
+          },
+          "rrsp_contributions": {
+            "title": "Rrsp Contributions",
+            "type": "number"
+          },
+          "salaries_wages": {
+            "title": "Salaries Wages",
+            "type": "number"
+          },
+          "spouse_income": {
+            "title": "Spouse Income",
+            "type": "number"
+          },
+          "supplies": {
+            "title": "Supplies",
+            "type": "number"
+          },
+          "tax_installments_paid": {
+            "title": "Tax Installments Paid",
+            "type": "number"
+          },
+          "telephone_utilities": {
+            "title": "Telephone Utilities",
+            "type": "number"
+          },
+          "travel": {
+            "title": "Travel",
+            "type": "number"
+          },
+          "tuition_fees": {
+            "title": "Tuition Fees",
+            "type": "number"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          },
+          "vehicle_business_percent": {
+            "title": "Vehicle Business Percent",
+            "type": "number"
+          },
+          "vehicle_fuel": {
+            "title": "Vehicle Fuel",
+            "type": "number"
+          },
+          "vehicle_license": {
+            "title": "Vehicle License",
+            "type": "number"
+          },
+          "vehicle_maintenance": {
+            "title": "Vehicle Maintenance",
+            "type": "number"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "year",
+          "marital_status",
+          "spouse_income",
+          "number_of_children",
+          "children_under_7",
+          "vehicle_business_percent",
+          "home_office_business_percent",
+          "rrsp_contributions",
+          "childcare_expenses",
+          "medical_expenses",
+          "tuition_fees",
+          "other_income",
+          "tax_installments_paid",
+          "advertising",
+          "insurance",
+          "interest_bank_charges",
+          "professional_fees",
+          "office_expenses",
+          "supplies",
+          "meals_entertainment",
+          "rent",
+          "salaries_wages",
+          "telephone_utilities",
+          "travel",
+          "other_expenses",
+          "cca",
+          "vehicle_fuel",
+          "vehicle_license",
+          "vehicle_maintenance"
+        ],
+        "title": "TaxProfileResponse",
+        "type": "object"
+      },
+      "TaxProfileUpsertRequest": {
+        "properties": {
+          "advertising": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advertising"
+          },
+          "cca": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cca"
+          },
+          "childcare_expenses": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Childcare Expenses"
+          },
+          "children_under_7": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Children Under 7"
+          },
+          "home_office_business_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Office Business Percent"
+          },
+          "insurance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance"
+          },
+          "interest_bank_charges": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interest Bank Charges"
+          },
+          "marital_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marital Status"
+          },
+          "meals_entertainment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meals Entertainment"
+          },
+          "medical_expenses": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medical Expenses"
+          },
+          "number_of_children": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number Of Children"
+          },
+          "office_expenses": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Office Expenses"
+          },
+          "other_expenses": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Expenses"
+          },
+          "other_income": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Income"
+          },
+          "professional_fees": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Professional Fees"
+          },
+          "rent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rent"
+          },
+          "rrsp_contributions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rrsp Contributions"
+          },
+          "salaries_wages": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salaries Wages"
+          },
+          "spouse_income": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spouse Income"
+          },
+          "supplies": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplies"
+          },
+          "tax_installments_paid": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Installments Paid"
+          },
+          "telephone_utilities": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telephone Utilities"
+          },
+          "travel": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travel"
+          },
+          "tuition_fees": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tuition Fees"
+          },
+          "vehicle_business_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Business Percent"
+          },
+          "vehicle_fuel": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Fuel"
+          },
+          "vehicle_license": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle License"
+          },
+          "vehicle_maintenance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Maintenance"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 2000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "title": "TaxProfileUpsertRequest",
+        "type": "object"
+      },
+      "TaxSummaryCategoryInfo": {
+        "properties": {
+          "category_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Group"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "value",
+          "category_group"
+        ],
+        "title": "TaxSummaryCategoryInfo",
+        "type": "object"
+      },
+      "TaxSummaryCategoryItem": {
+        "properties": {
+          "receipt_count": {
+            "title": "Receipt Count",
+            "type": "integer"
+          },
+          "tax_category": {
+            "$ref": "#/components/schemas/TaxSummaryCategoryInfo"
+          },
+          "total_amount": {
+            "title": "Total Amount",
+            "type": "number"
+          }
+        },
+        "required": [
+          "tax_category",
+          "receipt_count",
+          "total_amount"
+        ],
+        "title": "TaxSummaryCategoryItem",
+        "type": "object"
+      },
       "TemplateVariableResponse": {
         "properties": {
           "description": {
@@ -19735,6 +22969,57 @@
           "email"
         ],
         "title": "UnscopedUserAlert",
+        "type": "object"
+      },
+      "UntrackedFileItem": {
+        "properties": {
+          "file_path": {
+            "title": "File Path",
+            "type": "string"
+          },
+          "file_size": {
+            "title": "File Size",
+            "type": "integer"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "mime_type": {
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          },
+          "suggested_category": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Category"
+          }
+        },
+        "required": [
+          "filename",
+          "file_path",
+          "file_size",
+          "mime_type",
+          "policy_id"
+        ],
+        "title": "UntrackedFileItem",
         "type": "object"
       },
       "UpdateBranchAccessRequest": {
@@ -20695,6 +23980,659 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VehicleCCACalculateRequest": {
+        "properties": {
+          "half_year_rule": {
+            "default": false,
+            "title": "Half Year Rule",
+            "type": "boolean"
+          }
+        },
+        "title": "VehicleCCACalculateRequest",
+        "type": "object"
+      },
+      "VehicleCCACalculateResponse": {
+        "properties": {
+          "business_percent": {
+            "title": "Business Percent",
+            "type": "number"
+          },
+          "cca_claimed": {
+            "title": "Cca Claimed",
+            "type": "number"
+          },
+          "deductible_cca": {
+            "title": "Deductible Cca",
+            "type": "number"
+          },
+          "ucc_ending": {
+            "title": "Ucc Ending",
+            "type": "number"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/VehicleExpenseResponse"
+          }
+        },
+        "required": [
+          "cca_claimed",
+          "deductible_cca",
+          "ucc_ending",
+          "business_percent",
+          "vehicle"
+        ],
+        "title": "VehicleCCACalculateResponse",
+        "type": "object"
+      },
+      "VehicleExpenseCreateRequest": {
+        "properties": {
+          "business_km": {
+            "default": 0,
+            "title": "Business Km",
+            "type": "integer"
+          },
+          "cca_claimed": {
+            "default": 0.0,
+            "title": "Cca Claimed",
+            "type": "number"
+          },
+          "cca_class": {
+            "default": "10",
+            "title": "Cca Class",
+            "type": "string"
+          },
+          "cca_rate": {
+            "default": 0.3,
+            "title": "Cca Rate",
+            "type": "number"
+          },
+          "fuel": {
+            "default": 0.0,
+            "title": "Fuel",
+            "type": "number"
+          },
+          "insurance": {
+            "default": 0.0,
+            "title": "Insurance",
+            "type": "number"
+          },
+          "lease_payments": {
+            "default": 0.0,
+            "title": "Lease Payments",
+            "type": "number"
+          },
+          "license_registration": {
+            "default": 0.0,
+            "title": "License Registration",
+            "type": "number"
+          },
+          "loan_interest": {
+            "default": 0.0,
+            "title": "Loan Interest",
+            "type": "number"
+          },
+          "maintenance_repairs": {
+            "default": 0.0,
+            "title": "Maintenance Repairs",
+            "type": "number"
+          },
+          "odometer_end": {
+            "default": 0,
+            "title": "Odometer End",
+            "type": "integer"
+          },
+          "odometer_start": {
+            "default": 0,
+            "title": "Odometer Start",
+            "type": "integer"
+          },
+          "personal_km": {
+            "default": 0,
+            "title": "Personal Km",
+            "type": "integer"
+          },
+          "purchase_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Date"
+          },
+          "purchase_price": {
+            "default": 0.0,
+            "title": "Purchase Price",
+            "type": "number"
+          },
+          "sale_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sale Date"
+          },
+          "sale_price": {
+            "default": 0.0,
+            "title": "Sale Price",
+            "type": "number"
+          },
+          "ucc_beginning": {
+            "default": 0.0,
+            "title": "Ucc Beginning",
+            "type": "number"
+          },
+          "ucc_ending": {
+            "default": 0.0,
+            "title": "Ucc Ending",
+            "type": "number"
+          },
+          "vehicle_description": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Vehicle Description",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "vehicle_description"
+        ],
+        "title": "VehicleExpenseCreateRequest",
+        "type": "object"
+      },
+      "VehicleExpenseListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/VehicleExpenseResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "per_page": {
+            "title": "Per Page",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "per_page"
+        ],
+        "title": "VehicleExpenseListResponse",
+        "type": "object"
+      },
+      "VehicleExpenseResponse": {
+        "properties": {
+          "business_km": {
+            "title": "Business Km",
+            "type": "integer"
+          },
+          "business_percent": {
+            "title": "Business Percent",
+            "type": "number"
+          },
+          "cca_claimed": {
+            "title": "Cca Claimed",
+            "type": "number"
+          },
+          "cca_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cca Class"
+          },
+          "cca_rate": {
+            "title": "Cca Rate",
+            "type": "number"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "deductible_cca": {
+            "title": "Deductible Cca",
+            "type": "number"
+          },
+          "deductible_expenses": {
+            "title": "Deductible Expenses",
+            "type": "number"
+          },
+          "fuel": {
+            "title": "Fuel",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "insurance": {
+            "title": "Insurance",
+            "type": "number"
+          },
+          "lease_payments": {
+            "title": "Lease Payments",
+            "type": "number"
+          },
+          "license_registration": {
+            "title": "License Registration",
+            "type": "number"
+          },
+          "loan_interest": {
+            "title": "Loan Interest",
+            "type": "number"
+          },
+          "maintenance_repairs": {
+            "title": "Maintenance Repairs",
+            "type": "number"
+          },
+          "odometer_end": {
+            "title": "Odometer End",
+            "type": "integer"
+          },
+          "odometer_start": {
+            "title": "Odometer Start",
+            "type": "integer"
+          },
+          "personal_km": {
+            "title": "Personal Km",
+            "type": "integer"
+          },
+          "purchase_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Date"
+          },
+          "purchase_price": {
+            "title": "Purchase Price",
+            "type": "number"
+          },
+          "sale_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sale Date"
+          },
+          "sale_price": {
+            "title": "Sale Price",
+            "type": "number"
+          },
+          "total_deduction": {
+            "title": "Total Deduction",
+            "type": "number"
+          },
+          "total_expenses": {
+            "title": "Total Expenses",
+            "type": "number"
+          },
+          "total_km": {
+            "title": "Total Km",
+            "type": "integer"
+          },
+          "ucc_beginning": {
+            "title": "Ucc Beginning",
+            "type": "number"
+          },
+          "ucc_ending": {
+            "title": "Ucc Ending",
+            "type": "number"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          },
+          "vehicle_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Description"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "year",
+          "vehicle_description",
+          "purchase_date",
+          "purchase_price",
+          "sale_date",
+          "sale_price",
+          "odometer_start",
+          "odometer_end",
+          "business_km",
+          "personal_km",
+          "total_km",
+          "business_percent",
+          "cca_class",
+          "cca_rate",
+          "ucc_beginning",
+          "cca_claimed",
+          "ucc_ending",
+          "fuel",
+          "insurance",
+          "license_registration",
+          "maintenance_repairs",
+          "lease_payments",
+          "loan_interest",
+          "total_expenses",
+          "deductible_expenses",
+          "deductible_cca",
+          "total_deduction",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "VehicleExpenseResponse",
+        "type": "object"
+      },
+      "VehicleExpenseUpdateRequest": {
+        "properties": {
+          "business_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Km"
+          },
+          "cca_claimed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cca Claimed"
+          },
+          "cca_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cca Class"
+          },
+          "cca_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cca Rate"
+          },
+          "fuel": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuel"
+          },
+          "insurance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance"
+          },
+          "lease_payments": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lease Payments"
+          },
+          "license_registration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Registration"
+          },
+          "loan_interest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loan Interest"
+          },
+          "maintenance_repairs": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maintenance Repairs"
+          },
+          "odometer_end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Odometer End"
+          },
+          "odometer_start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Odometer Start"
+          },
+          "personal_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personal Km"
+          },
+          "purchase_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Date"
+          },
+          "purchase_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Price"
+          },
+          "sale_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sale Date"
+          },
+          "sale_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sale Price"
+          },
+          "ucc_beginning": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ucc Beginning"
+          },
+          "ucc_ending": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ucc Ending"
+          },
+          "vehicle_description": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Description"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 2000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "title": "VehicleExpenseUpdateRequest",
         "type": "object"
       },
       "VerifyResponse": {
@@ -21683,6 +25621,227 @@
         "summary": "Update Account Route",
         "tags": [
           "Accounts"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/documents": {
+      "get": {
+        "description": "List non-rewrite documents for an in-scope client.",
+        "operationId": "get_client_documents_api_accounts__customer_code__documents_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "policy_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Policy Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientDocumentListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Client Documents",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "description": "Upload a document for an in-scope client.",
+        "operationId": "upload_client_document_api_accounts__customer_code__documents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_client_document_api_accounts__customer_code__documents_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientDocumentUploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Client Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/documents/import": {
+      "post": {
+        "description": "Register untracked files strictly inside the client's own storage directory.",
+        "operationId": "import_client_documents_api_accounts__customer_code__documents_import_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentImportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Client Documents",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/documents/scan": {
+      "get": {
+        "description": "Scan an in-scope client's document directory for untracked files.",
+        "operationId": "scan_client_documents_api_accounts__customer_code__documents_scan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentScanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Scan Client Documents",
+        "tags": [
+          "documents"
         ]
       }
     },
@@ -26415,6 +30574,726 @@
         ]
       }
     },
+    "/api/budgets": {
+      "get": {
+        "description": "List personal budget items for the current user with optional filtering/pagination.",
+        "operationId": "get_budgets_api_budgets_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_monthly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Monthly",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "category",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "asc",
+              "title": "Order",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Get Budgets Api Budgets Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Budgets",
+        "tags": [
+          "finance"
+        ]
+      },
+      "post": {
+        "description": "Create a new personal budget item with 12 initialized monthly rows.",
+        "operationId": "create_budget_api_budgets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Budget",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/budgets/copy-year": {
+      "post": {
+        "description": "Copy budget items and monthly breakdown from one year to another.",
+        "operationId": "copy_budget_year_api_budgets_copy_year_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetCopyYearRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetCopyYearResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Copy Budget Year",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/budgets/projection/{year}": {
+      "get": {
+        "description": "Return actual budgets for ``year`` if present, else a projection from ``year - 1``.",
+        "operationId": "get_budget_projection_api_budgets_projection__year__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetProjectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Budget Projection",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/budgets/{budget_id}": {
+      "delete": {
+        "description": "Delete a personal budget item and its monthly rows.",
+        "operationId": "delete_budget_api_budgets__budget_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "budget_id",
+            "required": true,
+            "schema": {
+              "title": "Budget Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Budget",
+        "tags": [
+          "finance"
+        ]
+      },
+      "get": {
+        "description": "Get a single personal budget item by ID.",
+        "operationId": "get_budget_api_budgets__budget_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "budget_id",
+            "required": true,
+            "schema": {
+              "title": "Budget Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_monthly",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Monthly",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Budget",
+        "tags": [
+          "finance"
+        ]
+      },
+      "put": {
+        "description": "Update a personal budget item's metadata.",
+        "operationId": "update_budget_api_budgets__budget_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "budget_id",
+            "required": true,
+            "schema": {
+              "title": "Budget Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Budget",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/budgets/{budget_id}/monthly/{month}": {
+      "put": {
+        "description": "Update a specific month's budget amount with optional rollover to months ``month..12``.",
+        "operationId": "update_budget_month_api_budgets__budget_id__monthly__month__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "budget_id",
+            "required": true,
+            "schema": {
+              "title": "Budget Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "title": "Month",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rollover",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Rollover",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetMonthUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Budget Month",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/budgets/{budget_id}/monthly/{month}/actual": {
+      "put": {
+        "description": "Update or clear ``actual_amount`` for a specific budget month.",
+        "operationId": "update_budget_month_actual_api_budgets__budget_id__monthly__month__actual_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "budget_id",
+            "required": true,
+            "schema": {
+              "title": "Budget Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "title": "Month",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetMonthActualRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Budget Month Actual",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/business/documents": {
+      "get": {
+        "description": "List personal business/tax receipts belonging to the current user.",
+        "operationId": "list_business_documents_api_business_documents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tax_year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tax Year"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tax_category_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tax Category Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "minimum": 1,
+              "title": "Per Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessDocumentListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Business Documents",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "description": "Upload a personal business/tax receipt for the current user.",
+        "operationId": "upload_business_document_api_business_documents_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_business_document_api_business_documents_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentMutationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Business Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/business/tax-export-data": {
+      "get": {
+        "description": "Return combined deductible budget items and business receipts for CSV export.",
+        "operationId": "get_tax_export_data_api_business_tax_export_data_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tax_year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tax Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessTaxExportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tax Export Data",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/business/tax-summary": {
+      "get": {
+        "description": "Summarize the current user's business/tax receipts by category for a year.",
+        "operationId": "get_tax_summary_api_business_tax_summary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tax_year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tax Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessTaxSummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tax Summary",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/api/commissions/agreements": {
       "get": {
         "operationId": "list_company_agreements_api_commissions_agreements_get",
@@ -27795,6 +32674,850 @@
         "summary": "Dashboard Card Stats",
         "tags": [
           "CRM Core"
+        ]
+      }
+    },
+    "/api/debts": {
+      "get": {
+        "description": "List revolving debts for the current user.",
+        "operationId": "list_debts_api_debts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Active",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DebtResponse"
+                  },
+                  "title": "Response List Debts Api Debts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Debts",
+        "tags": [
+          "finance"
+        ]
+      },
+      "post": {
+        "description": "Create a personal debt record.",
+        "operationId": "create_debt_api_debts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DebtCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DebtResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Debt",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/debts/{debt_id}": {
+      "delete": {
+        "description": "Delete a personal debt record.",
+        "operationId": "delete_debt_api_debts__debt_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "debt_id",
+            "required": true,
+            "schema": {
+              "title": "Debt Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Debt",
+        "tags": [
+          "finance"
+        ]
+      },
+      "put": {
+        "description": "Update a personal debt record.",
+        "operationId": "update_debt_api_debts__debt_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "debt_id",
+            "required": true,
+            "schema": {
+              "title": "Debt Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DebtUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DebtResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Debt",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/document-categories": {
+      "get": {
+        "description": "List document categories (active-only by default).",
+        "operationId": "get_document_categories_api_document_categories_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "active_only",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Active Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentCategoryListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Document Categories",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "description": "Create a new document category.",
+        "operationId": "create_document_category_api_document_categories_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentCategoryCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentCategoryMutationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Document Category",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/document-categories/reorder": {
+      "post": {
+        "description": "Batch update sort_order for document categories.",
+        "operationId": "reorder_categories_api_document_categories_reorder_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderCategoriesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReorderCategoriesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reorder Categories",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/document-categories/{category_id}": {
+      "delete": {
+        "description": "Delete an unused document category (409 if documents reference it).",
+        "operationId": "delete_document_category_api_document_categories__category_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category_id",
+            "required": true,
+            "schema": {
+              "title": "Category Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentMessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Document Category",
+        "tags": [
+          "documents"
+        ]
+      },
+      "put": {
+        "description": "Update an existing document category.",
+        "operationId": "update_document_category_api_document_categories__category_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category_id",
+            "required": true,
+            "schema": {
+              "title": "Category Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentCategoryUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentCategoryMutationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Document Category",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/document-categories/{category_id}/toggle-active": {
+      "post": {
+        "description": "Toggle a document category's active status.",
+        "operationId": "toggle_category_active_api_document_categories__category_id__toggle_active_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category_id",
+            "required": true,
+            "schema": {
+              "title": "Category Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentCategoryMutationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Toggle Category Active",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents": {
+      "get": {
+        "description": "List recent non-rewrite client documents within the actor's branch scope.",
+        "operationId": "list_all_documents_api_documents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "minimum": 1,
+              "title": "Per Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "upload_date",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "title": "Order",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentDocumentListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List All Documents",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/merge": {
+      "post": {
+        "description": "Merge multiple in-scope client documents (PDF/JPG/PNG/DOCX) into a single PDF.",
+        "operationId": "merge_documents_api_documents_merge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeDocumentsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeDocumentsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge Documents",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/{document_id}": {
+      "delete": {
+        "description": "Delete an in-scope document from the database and filesystem.",
+        "operationId": "delete_document_api_documents__document_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentMessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Document",
+        "tags": [
+          "documents"
+        ]
+      },
+      "get": {
+        "description": "Get metadata for a single in-scope document.",
+        "operationId": "get_document_api_documents__document_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Document",
+        "tags": [
+          "documents"
+        ]
+      },
+      "put": {
+        "description": "Update metadata for an in-scope document.",
+        "operationId": "update_document_api_documents__document_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentMutationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/{document_id}/download": {
+      "get": {
+        "description": "Download an in-scope document as an attachment.",
+        "operationId": "download_document_api_documents__document_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Download Document Api Documents  Document Id  Download Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/{document_id}/reassign": {
+      "post": {
+        "description": "Reassign a client document to a policy folder or back to the general folder.",
+        "operationId": "reassign_document_to_policy_api_documents__document_id__reassign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentReassignRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentReassignResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reassign Document To Policy",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/{document_id}/view": {
+      "get": {
+        "description": "Stream an in-scope document inline (converting DOCX to PDF on the fly if needed).",
+        "operationId": "view_document_api_documents__document_id__view_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response View Document Api Documents  Document Id  View Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "View Document",
+        "tags": [
+          "documents"
         ]
       }
     },
@@ -29477,6 +35200,271 @@
         "summary": "Unlink Member",
         "tags": [
           "google-contacts"
+        ]
+      }
+    },
+    "/api/home-office-expenses": {
+      "get": {
+        "description": "List personal home office expense records for the current user.",
+        "operationId": "list_home_office_expenses_api_home_office_expenses_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HomeOfficeExpenseResponse"
+                  },
+                  "title": "Response List Home Office Expenses Api Home Office Expenses Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Home Office Expenses",
+        "tags": [
+          "finance"
+        ]
+      },
+      "post": {
+        "description": "Create a personal home office expense record for a year (one per user per year).",
+        "operationId": "create_home_office_expense_api_home_office_expenses_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeOfficeExpenseCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfficeExpenseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Home Office Expense",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/home-office-expenses/by-year/{year}": {
+      "get": {
+        "description": "Get the current user's home office expense record for a specific year.",
+        "operationId": "get_home_office_expense_by_year_api_home_office_expenses_by_year__year__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfficeExpenseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Home Office Expense By Year",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/home-office-expenses/{expense_id}": {
+      "delete": {
+        "description": "Delete a personal home office expense record.",
+        "operationId": "delete_home_office_expense_api_home_office_expenses__expense_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "expense_id",
+            "required": true,
+            "schema": {
+              "title": "Expense Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Home Office Expense",
+        "tags": [
+          "finance"
+        ]
+      },
+      "get": {
+        "description": "Get a single personal home office expense record by ID.",
+        "operationId": "get_home_office_expense_api_home_office_expenses__expense_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "expense_id",
+            "required": true,
+            "schema": {
+              "title": "Expense Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfficeExpenseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Home Office Expense",
+        "tags": [
+          "finance"
+        ]
+      },
+      "put": {
+        "description": "Update a personal home office expense record.",
+        "operationId": "update_home_office_expense_api_home_office_expenses__expense_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "expense_id",
+            "required": true,
+            "schema": {
+              "title": "Expense Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeOfficeExpenseUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfficeExpenseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Home Office Expense",
+        "tags": [
+          "finance"
         ]
       }
     },
@@ -35871,6 +41859,165 @@
         ]
       }
     },
+    "/api/tax-categories": {
+      "get": {
+        "description": "List active CRA tax categories for budget & receipt classification.",
+        "operationId": "get_tax_categories_api_tax_categories_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaxCategoryOptionResponse"
+                  },
+                  "title": "Response Get Tax Categories Api Tax Categories Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Tax Categories",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/tax-profiles": {
+      "get": {
+        "description": "Get the current user's tax profile for ``year`` (returns zeroed defaults if unset).",
+        "operationId": "get_tax_profile_api_tax_profiles_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tax Profile",
+        "tags": [
+          "finance"
+        ]
+      },
+      "post": {
+        "description": "Create or update the current user's tax profile for a given year.",
+        "operationId": "upsert_tax_profile_api_tax_profiles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxProfileUpsertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upsert Tax Profile",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/tax-profiles/{profile_id}": {
+      "delete": {
+        "description": "Delete a personal tax profile.",
+        "operationId": "delete_tax_profile_api_tax_profiles__profile_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceMessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Tax Profile",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/test-account-resets/pending": {
       "get": {
         "operationId": "list_pending_test_resets_route_api_test_account_resets_pending_get",
@@ -36830,6 +42977,298 @@
         "summary": "Get User Targets Endpoint",
         "tags": [
           "IAM & Users"
+        ]
+      }
+    },
+    "/api/vehicle-expenses": {
+      "get": {
+        "description": "List personal vehicle expense records for the current user.",
+        "operationId": "list_vehicle_expenses_api_vehicle_expenses_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "minimum": 1,
+              "title": "Per Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleExpenseListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Vehicle Expenses",
+        "tags": [
+          "finance"
+        ]
+      },
+      "post": {
+        "description": "Create a new personal vehicle expense record.",
+        "operationId": "create_vehicle_expense_api_vehicle_expenses_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleExpenseCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleExpenseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Vehicle Expense",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/vehicle-expenses/{vehicle_id}": {
+      "delete": {
+        "description": "Delete a personal vehicle expense record.",
+        "operationId": "delete_vehicle_expense_api_vehicle_expenses__vehicle_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vehicle_id",
+            "required": true,
+            "schema": {
+              "title": "Vehicle Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Vehicle Expense",
+        "tags": [
+          "finance"
+        ]
+      },
+      "get": {
+        "description": "Get a single personal vehicle expense record.",
+        "operationId": "get_vehicle_expense_api_vehicle_expenses__vehicle_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vehicle_id",
+            "required": true,
+            "schema": {
+              "title": "Vehicle Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleExpenseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Vehicle Expense",
+        "tags": [
+          "finance"
+        ]
+      },
+      "put": {
+        "description": "Update a personal vehicle expense record.",
+        "operationId": "update_vehicle_expense_api_vehicle_expenses__vehicle_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vehicle_id",
+            "required": true,
+            "schema": {
+              "title": "Vehicle Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleExpenseUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleExpenseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Vehicle Expense",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/vehicle-expenses/{vehicle_id}/calculate-cca": {
+      "post": {
+        "description": "Calculate and persist CCA / ending UCC for a personal vehicle expense.",
+        "operationId": "calculate_vehicle_cca_api_vehicle_expenses__vehicle_id__calculate_cca_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vehicle_id",
+            "required": true,
+            "schema": {
+              "title": "Vehicle Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleCCACalculateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleCCACalculateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Calculate Vehicle Cca",
+        "tags": [
+          "finance"
         ]
       }
     }

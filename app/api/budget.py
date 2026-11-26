@@ -1,3 +1,7 @@
+"""DEPRECATED(modernization): Unregistered from ``app/api/__init__.py`` and replaced
+by ``app/routers/finance.py`` + ``app/schemas/finance.py`` (Track D). Retained
+temporarily for historical reference until final Flask removal.
+"""
 from flask import jsonify, request
 import logging
 logger = logging.getLogger(__name__)

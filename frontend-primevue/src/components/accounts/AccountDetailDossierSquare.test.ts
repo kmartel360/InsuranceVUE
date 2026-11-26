@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/services/activitiesApi", () => ({
-  activitiesApi: { listByClient: mocks.listActivities },
+  activitiesApi: { list: mocks.listActivities },
 }));
 vi.mock("@/services/clientsApi", () => ({
   clientsApi: { update: mocks.updateClient },
@@ -178,7 +178,13 @@ function mountSquare(
       disconnect() {}
     },
   );
-  mocks.listActivities.mockResolvedValue([]);
+  mocks.listActivities.mockResolvedValue({
+    data: [],
+    total: 0,
+    page: 1,
+    per_page: 25,
+    pages: 0,
+  });
   mocks.listMembers.mockResolvedValue([]);
   mocks.byClientGc.mockResolvedValue({ data: { data: [] } });
 
@@ -246,6 +252,12 @@ it("renders the square dossier with Total Commission instead of Next Renewal", a
   expect(summary.text()).not.toContain("Next Renewal");
   expect(summary.text()).toContain("2 policies");
   expect(summary.text()).toContain("All clear");
+  expect(mocks.listActivities).toHaveBeenCalledWith(
+    expect.objectContaining({
+      "filter[client_customer_code_eq]": "482910",
+      "filter[status_eq]": "open",
+    }),
+  );
 });
 
 it("shows Pending honestly for Total Commission when active policies have only pending transactions", async () => {
@@ -273,4 +285,18 @@ it("shows Pending honestly for Total Commission when active policies have only p
   expect(summary.text()).toContain("Pending");
   expect(view.text()).toContain("Action needed:");
   expect(view.text()).toContain("AVV-201");
+});
+
+it("does not count assets_unrecorded toward Attention or the action banner", async () => {
+  const unrecordedAssetsPolicy = makePolicy(301, {
+    assets_unrecorded: true,
+  });
+
+  const view = mountSquare([unrecordedAssetsPolicy]);
+  await flushPromises();
+
+  const summary = view.find('[aria-label="Account summary"]');
+  expect(summary.text()).toContain("All clear");
+  expect(view.text()).not.toContain("Action needed:");
+  expect(view.text()).not.toContain("Assets unrecorded");
 });

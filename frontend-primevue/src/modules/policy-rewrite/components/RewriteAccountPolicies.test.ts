@@ -284,7 +284,7 @@ it("labels imported terms with unrecorded premium or assets", () => {
     },
   }]);
   expect(wrapper.text()).toContain("Premium unrecorded");
-  expect(wrapper.text()).toContain("Assets unrecorded");
+  expect(wrapper.text()).not.toContain("Assets unrecorded");
   expect(wrapper.text()).toContain("Historical stub");
   expect(wrapper.text()).toContain("Opening premium unrecorded");
 });

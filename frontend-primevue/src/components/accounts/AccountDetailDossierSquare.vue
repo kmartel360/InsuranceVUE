@@ -260,16 +260,14 @@ const attentionItems = computed(() => {
       : p.transaction?.status === "pending"
         ? 1
         : 0;
-    const issues =
-      pendingTx + (p.opening_premium_unrecorded ? 1 : 0) + (p.assets_unrecorded ? 1 : 0);
+    const issues = pendingTx + (p.opening_premium_unrecorded ? 1 : 0);
     if (issues > 0) {
       count += issues;
       if (firstPolicyId == null) {
         firstPolicyId = p.id;
         firstPolicyNumber = p.policy_number ?? `Policy #${p.id}`;
         if (pendingTx > 0) label = "Pending financial confirmation";
-        else if (p.opening_premium_unrecorded) label = "Opening premium unrecorded";
-        else label = "Assets unrecorded";
+        else label = "Opening premium unrecorded";
       }
     }
   }
@@ -292,15 +290,23 @@ function focusPendingAttention() {
 
 const openActivities = ref<ClientActivity[]>([]);
 const openActivitiesLoading = ref(false);
-const activityTabFilter = ref<string | null>(null);
+const activityTabFilter = ref<string>("all");
 const showActivityDialog = ref(false);
 const showCloseActivityDialog = ref(false);
 const activityToClose = ref<ClientActivity | null>(null);
 
 async function loadOpenActivities() {
+  if (!props.customerCode) return;
   openActivitiesLoading.value = true;
   try {
-    openActivities.value = await activitiesApi.listByClient(props.customerCode, { status: "open" });
+    const res = await activitiesApi.list({
+      "filter[client_customer_code_eq]": props.customerCode,
+      "filter[status_eq]": "open",
+      sort: "created_at",
+      order: "desc",
+      limit: 25,
+    });
+    openActivities.value = res.data ?? [];
   } catch {
     openActivities.value = [];
   } finally {
@@ -323,6 +329,7 @@ const showAttentionBanner = computed(
 function jumpToOpenActivities() {
   activityTabFilter.value = "open";
   emit("update:activeTab", "activities");
+  activitiesTabRef.value?.setFilter?.("open");
 }
 
 function promptCloseFollowUp(act: ClientActivity) {
@@ -336,6 +343,7 @@ async function onActivityClosed() {
 }
 
 async function onActivityCreated() {
+  showActivityDialog.value = false;
   await loadOpenActivities();
   activitiesTabRef.value?.load?.();
 }
@@ -421,13 +429,74 @@ defineExpose({
 </script>
 
 <template>
-  <div class="square-dossier-root grid grid-cols-1 gap-4 xl:grid-cols-[316px_minmax(0,1fr)] items-start">
+  <div class="square-dossier-root space-y-3">
+    <!-- Full-Width Top Notification Banners -->
+    <Message v-if="supportingDataWarning" severity="warn" :closable="false">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <span class="text-sm leading-6 text-surface-700">{{ supportingDataWarning }}</span>
+        <Button
+          label="Retry supporting data"
+          severity="secondary"
+          outlined
+          size="small"
+          @click="emit('retry-supporting-data')"
+        />
+      </div>
+    </Message>
+
+    <div
+      v-if="showAttentionBanner"
+      class="flex flex-wrap items-center justify-between gap-2.5 rounded-none border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
+    >
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="h-1.5 w-1.5 shrink-0 rounded-none bg-amber-500" />
+        <span class="truncate">
+          <strong class="font-semibold">Action needed:</strong>
+          <template v-if="attentionItems.count > 0">
+            {{ attentionItems.count }} {{ attentionItems.label.toLowerCase() }}
+            <template v-if="attentionItems.firstPolicyNumber">
+              on <strong class="font-semibold">{{ attentionItems.firstPolicyNumber }}</strong>
+            </template>
+          </template>
+          <template v-if="attentionItems.count > 0 && openActivities.length > 0">
+            &middot;
+          </template>
+          <template v-if="openActivities.length > 0">
+            {{ openActivities.length }} open
+            {{ openActivities.length === 1 ? "follow-up" : "follow-ups" }}
+            <template v-if="priorityOpenCount > 0">
+              ({{ priorityOpenCount }} high/urgent)
+            </template>
+          </template>
+        </span>
+      </div>
+      <div class="flex items-center gap-3 shrink-0">
+        <button
+          v-if="attentionItems.count > 0"
+          type="button"
+          class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-amber-800 hover:underline"
+          @click="focusPendingAttention"
+        >
+          Review policy &rarr;
+        </button>
+        <button
+          v-if="openActivities.length > 0"
+          type="button"
+          class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-amber-800 hover:underline"
+          @click="jumpToOpenActivities"
+        >
+          Open tasks &rarr;
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-[316px_minmax(0,1fr)] items-start">
     <!-- ── LEFT PINNED SQUARE ACCOUNT DOSSIER ───────────────────────────── -->
     <aside class="space-y-3.5 xl:sticky xl:top-4">
       <!-- Profile + Quick Actions + 2x2 Snapshot + Contacts -->
       <section
         aria-label="Account dossier"
-        class="rounded-none border border-surface-200 border-t-2 border-t-navy-900 bg-surface-0"
+        class="rounded-none border border-surface-200 bg-surface-0"
       >
         <div class="p-4">
           <div class="mb-2.5 flex items-center justify-between gap-2">
@@ -804,66 +873,6 @@ defineExpose({
 
     <!-- ── RIGHT WIDE WORKSPACE ─────────────────────────────────────────── -->
     <div class="min-w-0 space-y-4">
-      <Message v-if="supportingDataWarning" severity="warn" :closable="false">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <span class="text-sm leading-6 text-surface-700">{{ supportingDataWarning }}</span>
-          <Button
-            label="Retry supporting data"
-            severity="secondary"
-            outlined
-            size="small"
-            @click="emit('retry-supporting-data')"
-          />
-        </div>
-      </Message>
-
-      <!-- Conditional Action Banner (Left amber accent rule, only when items need attention) -->
-      <div
-        v-if="showAttentionBanner"
-        class="flex flex-wrap items-center justify-between gap-2.5 rounded-none border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
-      >
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="h-1.5 w-1.5 shrink-0 rounded-none bg-amber-500" />
-          <span class="truncate">
-            <strong class="font-semibold">Action needed:</strong>
-            <template v-if="attentionItems.count > 0">
-              {{ attentionItems.count }} {{ attentionItems.label.toLowerCase() }}
-              <template v-if="attentionItems.firstPolicyNumber">
-                on <strong class="font-semibold">{{ attentionItems.firstPolicyNumber }}</strong>
-              </template>
-            </template>
-            <template v-if="attentionItems.count > 0 && openActivities.length > 0">
-              &middot;
-            </template>
-            <template v-if="openActivities.length > 0">
-              {{ openActivities.length }} open
-              {{ openActivities.length === 1 ? "follow-up" : "follow-ups" }}
-              <template v-if="priorityOpenCount > 0">
-                ({{ priorityOpenCount }} high/urgent)
-              </template>
-            </template>
-          </span>
-        </div>
-        <div class="flex items-center gap-3 shrink-0">
-          <button
-            v-if="attentionItems.count > 0"
-            type="button"
-            class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-amber-800 hover:underline"
-            @click="focusPendingAttention"
-          >
-            Review policy &rarr;
-          </button>
-          <button
-            v-if="openActivities.length > 0"
-            type="button"
-            class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-amber-800 hover:underline"
-            @click="jumpToOpenActivities"
-          >
-            Open tasks &rarr;
-          </button>
-        </div>
-      </div>
-
       <!-- Primary Tabbed Workspace (Full height on right) -->
       <section class="rounded-none border border-surface-200 bg-surface-0 overflow-hidden">
         <Tabs
@@ -1046,6 +1055,7 @@ defineExpose({
           />
         </div>
       </section>
+    </div>
     </div>
 
     <!-- Shared Quick Activity Dialogs -->

@@ -9,7 +9,9 @@ from .catalog import router as catalog_router
 from .commissions import router as commissions_router
 from .coverage_builder_rewrite import router as coverage_builder_rewrite_router
 from .crm import router as crm_router
+from .documents import router as documents_router
 from .email_templates import router as email_templates_router
+from .finance import router as finance_router
 from .google_calendar import router as google_calendar_router
 from .google_contacts import router as google_contacts_router
 from .iam import router as iam_router
@@ -38,7 +40,9 @@ __all__ = [
     "commissions_router",
     "coverage_builder_rewrite_router",
     "crm_router",
+    "documents_router",
     "email_templates_router",
+    "finance_router",
     "google_calendar_router",
     "google_contacts_router",
     "iam_router",
@@ -71,7 +75,9 @@ def all_routers() -> list[APIRouter]:
         commissions_router,
         coverage_builder_rewrite_router,
         crm_router,
+        documents_router,
         email_templates_router,
+        finance_router,
         google_calendar_router,
         google_contacts_router,
         iam_router,

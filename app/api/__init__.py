@@ -11,7 +11,9 @@ register_error_handlers(api_bp)
 # short_rate, system_settings, search, additional_interests, referral, activities,
 # prospects, account, test_account_reset, policy_rewrite, and policy_rewrite_home
 # are now served natively by FastAPI (app/routers/*)
-from . import policy, policy_event, budget, debt, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document
+from . import policy, policy_event, auto_coverage, dashboard, analytics, data_integrity
+# document is now served natively by FastAPI (app/routers/documents.py)
+# budget, debt, tax, tax_profile, vehicle_expense, and home_office_expense are now served natively by FastAPI (app/routers/finance.py)
 # policy_rewrite, policy_rewrite_home, policy_rewrite_template, policy_rewrite_documents,
 # policy_rewrite_analytics, policy_rewrite_work_queue, policy_rewrite_changes,
 # policy_rewrite_cancellations, policy_rewrite_corrections, policy_rewrite_renewals,

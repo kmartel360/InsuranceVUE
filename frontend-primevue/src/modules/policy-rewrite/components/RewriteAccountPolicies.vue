@@ -306,7 +306,6 @@ watch(
               value="Premium unrecorded"
               severity="warn"
             />
-            <Tag v-if="data.assets_unrecorded" value="Assets unrecorded" severity="warn" />
             <Tag v-if="data.is_historical_stub" value="Historical stub" severity="secondary" />
           </div>
         </template>

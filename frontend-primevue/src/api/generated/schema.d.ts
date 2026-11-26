@@ -75,6 +75,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{customer_code}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Client Documents
+         * @description List non-rewrite documents for an in-scope client.
+         */
+        get: operations["get_client_documents_api_accounts__customer_code__documents_get"];
+        put?: never;
+        /**
+         * Upload Client Document
+         * @description Upload a document for an in-scope client.
+         */
+        post: operations["upload_client_document_api_accounts__customer_code__documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/documents/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Client Documents
+         * @description Register untracked files strictly inside the client's own storage directory.
+         */
+        post: operations["import_client_documents_api_accounts__customer_code__documents_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/documents/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scan Client Documents
+         * @description Scan an in-scope client's document directory for untracked files.
+         */
+        get: operations["scan_client_documents_api_accounts__customer_code__documents_scan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{customer_code}/financials": {
         parameters: {
             query?: never;
@@ -1250,6 +1314,202 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Budgets
+         * @description List personal budget items for the current user with optional filtering/pagination.
+         */
+        get: operations["get_budgets_api_budgets_get"];
+        put?: never;
+        /**
+         * Create Budget
+         * @description Create a new personal budget item with 12 initialized monthly rows.
+         */
+        post: operations["create_budget_api_budgets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budgets/copy-year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy Budget Year
+         * @description Copy budget items and monthly breakdown from one year to another.
+         */
+        post: operations["copy_budget_year_api_budgets_copy_year_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budgets/projection/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Budget Projection
+         * @description Return actual budgets for ``year`` if present, else a projection from ``year - 1``.
+         */
+        get: operations["get_budget_projection_api_budgets_projection__year__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budgets/{budget_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Budget
+         * @description Get a single personal budget item by ID.
+         */
+        get: operations["get_budget_api_budgets__budget_id__get"];
+        /**
+         * Update Budget
+         * @description Update a personal budget item's metadata.
+         */
+        put: operations["update_budget_api_budgets__budget_id__put"];
+        post?: never;
+        /**
+         * Delete Budget
+         * @description Delete a personal budget item and its monthly rows.
+         */
+        delete: operations["delete_budget_api_budgets__budget_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budgets/{budget_id}/monthly/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Budget Month
+         * @description Update a specific month's budget amount with optional rollover to months ``month..12``.
+         */
+        put: operations["update_budget_month_api_budgets__budget_id__monthly__month__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budgets/{budget_id}/monthly/{month}/actual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Budget Month Actual
+         * @description Update or clear ``actual_amount`` for a specific budget month.
+         */
+        put: operations["update_budget_month_actual_api_budgets__budget_id__monthly__month__actual_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/business/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Business Documents
+         * @description List personal business/tax receipts belonging to the current user.
+         */
+        get: operations["list_business_documents_api_business_documents_get"];
+        put?: never;
+        /**
+         * Upload Business Document
+         * @description Upload a personal business/tax receipt for the current user.
+         */
+        post: operations["upload_business_document_api_business_documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/business/tax-export-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tax Export Data
+         * @description Return combined deductible budget items and business receipts for CSV export.
+         */
+        get: operations["get_tax_export_data_api_business_tax_export_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/business/tax-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tax Summary
+         * @description Summarize the current user's business/tax receipts by category for a year.
+         */
+        get: operations["get_tax_summary_api_business_tax_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commissions/agreements": {
         parameters: {
             query?: never;
@@ -1642,6 +1902,270 @@ export interface paths {
         };
         /** Dashboard Card Stats */
         get: operations["dashboard_card_stats_api_dashboard_card_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Debts
+         * @description List revolving debts for the current user.
+         */
+        get: operations["list_debts_api_debts_get"];
+        put?: never;
+        /**
+         * Create Debt
+         * @description Create a personal debt record.
+         */
+        post: operations["create_debt_api_debts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debts/{debt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Debt
+         * @description Update a personal debt record.
+         */
+        put: operations["update_debt_api_debts__debt_id__put"];
+        post?: never;
+        /**
+         * Delete Debt
+         * @description Delete a personal debt record.
+         */
+        delete: operations["delete_debt_api_debts__debt_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Document Categories
+         * @description List document categories (active-only by default).
+         */
+        get: operations["get_document_categories_api_document_categories_get"];
+        put?: never;
+        /**
+         * Create Document Category
+         * @description Create a new document category.
+         */
+        post: operations["create_document_category_api_document_categories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-categories/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reorder Categories
+         * @description Batch update sort_order for document categories.
+         */
+        post: operations["reorder_categories_api_document_categories_reorder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Document Category
+         * @description Update an existing document category.
+         */
+        put: operations["update_document_category_api_document_categories__category_id__put"];
+        post?: never;
+        /**
+         * Delete Document Category
+         * @description Delete an unused document category (409 if documents reference it).
+         */
+        delete: operations["delete_document_category_api_document_categories__category_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-categories/{category_id}/toggle-active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Toggle Category Active
+         * @description Toggle a document category's active status.
+         */
+        post: operations["toggle_category_active_api_document_categories__category_id__toggle_active_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List All Documents
+         * @description List recent non-rewrite client documents within the actor's branch scope.
+         */
+        get: operations["list_all_documents_api_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Documents
+         * @description Merge multiple in-scope client documents (PDF/JPG/PNG/DOCX) into a single PDF.
+         */
+        post: operations["merge_documents_api_documents_merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Document
+         * @description Get metadata for a single in-scope document.
+         */
+        get: operations["get_document_api_documents__document_id__get"];
+        /**
+         * Update Document
+         * @description Update metadata for an in-scope document.
+         */
+        put: operations["update_document_api_documents__document_id__put"];
+        post?: never;
+        /**
+         * Delete Document
+         * @description Delete an in-scope document from the database and filesystem.
+         */
+        delete: operations["delete_document_api_documents__document_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{document_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Document
+         * @description Download an in-scope document as an attachment.
+         */
+        get: operations["download_document_api_documents__document_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{document_id}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reassign Document To Policy
+         * @description Reassign a client document to a policy folder or back to the general folder.
+         */
+        post: operations["reassign_document_to_policy_api_documents__document_id__reassign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{document_id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * View Document
+         * @description Stream an in-scope document inline (converting DOCX to PDF on the fly if needed).
+         */
+        get: operations["view_document_api_documents__document_id__view_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2215,6 +2739,78 @@ export interface paths {
          */
         post: operations["unlink_member_api_google_contacts__contact_id__unlink_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/home-office-expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Home Office Expenses
+         * @description List personal home office expense records for the current user.
+         */
+        get: operations["list_home_office_expenses_api_home_office_expenses_get"];
+        put?: never;
+        /**
+         * Create Home Office Expense
+         * @description Create a personal home office expense record for a year (one per user per year).
+         */
+        post: operations["create_home_office_expense_api_home_office_expenses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/home-office-expenses/by-year/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Home Office Expense By Year
+         * @description Get the current user's home office expense record for a specific year.
+         */
+        get: operations["get_home_office_expense_by_year_api_home_office_expenses_by_year__year__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/home-office-expenses/{expense_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Home Office Expense
+         * @description Get a single personal home office expense record by ID.
+         */
+        get: operations["get_home_office_expense_api_home_office_expenses__expense_id__get"];
+        /**
+         * Update Home Office Expense
+         * @description Update a personal home office expense record.
+         */
+        put: operations["update_home_office_expense_api_home_office_expenses__expense_id__put"];
+        post?: never;
+        /**
+         * Delete Home Office Expense
+         * @description Delete a personal home office expense record.
+         */
+        delete: operations["delete_home_office_expense_api_home_office_expenses__expense_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3739,6 +4335,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tax-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tax Categories
+         * @description List active CRA tax categories for budget & receipt classification.
+         */
+        get: operations["get_tax_categories_api_tax_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tax-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tax Profile
+         * @description Get the current user's tax profile for ``year`` (returns zeroed defaults if unset).
+         */
+        get: operations["get_tax_profile_api_tax_profiles_get"];
+        put?: never;
+        /**
+         * Upsert Tax Profile
+         * @description Create or update the current user's tax profile for a given year.
+         */
+        post: operations["upsert_tax_profile_api_tax_profiles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tax-profiles/{profile_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Tax Profile
+         * @description Delete a personal tax profile.
+         */
+        delete: operations["delete_tax_profile_api_tax_profiles__profile_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/test-account-resets/pending": {
         parameters: {
             query?: never;
@@ -4010,6 +4670,78 @@ export interface paths {
         get: operations["get_user_targets_endpoint_api_users__user_id__targets_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Vehicle Expenses
+         * @description List personal vehicle expense records for the current user.
+         */
+        get: operations["list_vehicle_expenses_api_vehicle_expenses_get"];
+        put?: never;
+        /**
+         * Create Vehicle Expense
+         * @description Create a new personal vehicle expense record.
+         */
+        post: operations["create_vehicle_expense_api_vehicle_expenses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-expenses/{vehicle_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Vehicle Expense
+         * @description Get a single personal vehicle expense record.
+         */
+        get: operations["get_vehicle_expense_api_vehicle_expenses__vehicle_id__get"];
+        /**
+         * Update Vehicle Expense
+         * @description Update a personal vehicle expense record.
+         */
+        put: operations["update_vehicle_expense_api_vehicle_expenses__vehicle_id__put"];
+        post?: never;
+        /**
+         * Delete Vehicle Expense
+         * @description Delete a personal vehicle expense record.
+         */
+        delete: operations["delete_vehicle_expense_api_vehicle_expenses__vehicle_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-expenses/{vehicle_id}/calculate-cca": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Calculate Vehicle Cca
+         * @description Calculate and persist CCA / ending UCC for a personal vehicle expense.
+         */
+        post: operations["calculate_vehicle_cca_api_vehicle_expenses__vehicle_id__calculate_cca_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4794,6 +5526,54 @@ export interface components {
             /** File */
             file?: string | null;
         };
+        /** Body_upload_business_document_api_business_documents_post */
+        Body_upload_business_document_api_business_documents_post: {
+            /** Document Category Id */
+            document_category_id?: string | null;
+            /** Expense Amount */
+            expense_amount?: string | null;
+            /** Expense Date */
+            expense_date?: string | null;
+            /** File */
+            file?: string | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Tax Category Id */
+            tax_category_id?: string | null;
+            /** Uploaded By */
+            uploaded_by?: string | null;
+        };
+        /** Body_upload_client_document_api_accounts__customer_code__documents_post */
+        Body_upload_client_document_api_accounts__customer_code__documents_post: {
+            /**
+             * Activity Description
+             * @default
+             */
+            activity_description: string;
+            /** Activity Follow Up Date */
+            activity_follow_up_date?: string | null;
+            /**
+             * Activity Priority
+             * @default low
+             */
+            activity_priority: string;
+            /**
+             * Activity Status
+             * @default closed
+             */
+            activity_status: string;
+            /** Document Category Id */
+            document_category_id?: string | null;
+            /** File */
+            file?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Policy Id */
+            policy_id?: string | null;
+        };
         /** Body_upload_document_template_route_api_policy_rewrite_document_templates_post */
         Body_upload_document_template_route_api_policy_rewrite_document_templates_post: {
             /** File */
@@ -5385,6 +6165,196 @@ export interface components {
              */
             success: boolean;
         };
+        /** BudgetCopyYearRequest */
+        BudgetCopyYearRequest: {
+            /** From Year */
+            from_year?: number | null;
+            /** To Year */
+            to_year?: number | null;
+        };
+        /** BudgetCopyYearResponse */
+        BudgetCopyYearResponse: {
+            /** Copied Count */
+            copied_count: number;
+            /** Message */
+            message: string;
+        };
+        /** BudgetCreateRequest */
+        BudgetCreateRequest: {
+            /** Budget Group */
+            budget_group?: string | null;
+            /**
+             * Budget Type
+             * @default expense
+             * @enum {string}
+             */
+            budget_type: "income" | "expense";
+            /** Category */
+            category: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Initial Amount
+             * @default 0
+             */
+            initial_amount: number;
+            /**
+             * Is Deductible
+             * @default false
+             */
+            is_deductible: boolean;
+            /** Tax Category Id */
+            tax_category_id?: number | null;
+            /** Year */
+            year: number;
+        };
+        /** BudgetMonthActualRequest */
+        BudgetMonthActualRequest: {
+            /** Actual Amount */
+            actual_amount?: number | null;
+        };
+        /** BudgetMonthResponse */
+        BudgetMonthResponse: {
+            /** Actual Amount */
+            actual_amount: number | null;
+            /** Amount */
+            amount: number;
+            /** Budget Id */
+            budget_id: number;
+            /** Created At */
+            created_at: string | null;
+            /** Id */
+            id: number;
+            /** Month */
+            month: number;
+            /** Notes */
+            notes: string | null;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** BudgetMonthUpdateRequest */
+        BudgetMonthUpdateRequest: {
+            /**
+             * Amount
+             * @default 0
+             */
+            amount: number;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+        };
+        /** BudgetProjectionResponse */
+        BudgetProjectionResponse: {
+            /** Budgets */
+            budgets: {
+                [key: string]: unknown;
+            }[];
+            /** Is Projection */
+            is_projection: boolean;
+            /** Message */
+            message?: string | null;
+            /** Prior Year */
+            prior_year?: number | null;
+            /** Year */
+            year: number;
+        };
+        /** BudgetResponse */
+        BudgetResponse: {
+            /** Budget Group */
+            budget_group: string | null;
+            /**
+             * Budget Type
+             * @enum {string}
+             */
+            budget_type: "income" | "expense";
+            /** Category */
+            category: string;
+            /** Created At */
+            created_at: string | null;
+            /** Description */
+            description: string | null;
+            /** Id */
+            id: number;
+            /** Is Deductible */
+            is_deductible: boolean;
+            /** Monthly */
+            monthly?: components["schemas"]["BudgetMonthResponse"][] | null;
+            /** Tax Category Id */
+            tax_category_id: number | null;
+            /** Tax Category Label */
+            tax_category_label: string | null;
+            /** Tax Category Value */
+            tax_category_value: string | null;
+            /** Updated At */
+            updated_at: string | null;
+            /** User Id */
+            user_id: number;
+            /** Year */
+            year: number;
+        };
+        /** BudgetUpdateRequest */
+        BudgetUpdateRequest: {
+            /** Budget Group */
+            budget_group?: string | null;
+            /** Budget Type */
+            budget_type?: ("income" | "expense") | null;
+            /** Category */
+            category?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Is Deductible */
+            is_deductible?: boolean | null;
+            /** Tax Category Id */
+            tax_category_id?: number | null;
+            /** Year */
+            year?: number | null;
+        };
+        /** BusinessDocumentListResponse */
+        BusinessDocumentListResponse: {
+            /** Data */
+            data: components["schemas"]["DocumentResponse"][];
+            /** Page */
+            page: number;
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
+            /** Total Pages */
+            total_pages: number;
+        };
+        /** BusinessTaxExportResponse */
+        BusinessTaxExportResponse: {
+            /** Category Totals */
+            category_totals: components["schemas"]["TaxExportCategoryTotal"][];
+            /** Grand Total */
+            grand_total: number;
+            /** Items */
+            items: components["schemas"]["TaxExportItem"][];
+            /** Tax Year */
+            tax_year: number;
+            /** Total Items */
+            total_items: number;
+        };
+        /** BusinessTaxSummaryResponse */
+        BusinessTaxSummaryResponse: {
+            /** Categories */
+            categories: components["schemas"]["TaxSummaryCategoryItem"][];
+            /** Grand Total */
+            grand_total: number;
+            /** Tax Year */
+            tax_year: number;
+            /** Total Receipts */
+            total_receipts: number;
+        };
+        /** CategoryOrderItem */
+        CategoryOrderItem: {
+            /** Id */
+            id: number;
+            /** Sort Order */
+            sort_order: number;
+        };
         /** ChangeCustomerCodeRequest */
         ChangeCustomerCodeRequest: {
             /** New Customer Code */
@@ -5413,6 +6383,23 @@ export interface components {
             current_password: string;
             /** New Password */
             new_password: string;
+        };
+        /** ClientDocumentListResponse */
+        ClientDocumentListResponse: {
+            /** Client Customer Code */
+            client_customer_code: string;
+            /** Data */
+            data: components["schemas"]["DocumentResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** ClientDocumentUploadResponse */
+        ClientDocumentUploadResponse: {
+            document: components["schemas"]["DocumentResponse"];
+            /** Download Url */
+            download_url: string;
+            /** Message */
+            message: string;
         };
         /** ClientLinkedGoogleContactResponse */
         ClientLinkedGoogleContactResponse: {
@@ -5868,6 +6855,290 @@ export interface components {
              */
             success: boolean;
         };
+        /** DebtCreateRequest */
+        DebtCreateRequest: {
+            /** Balance */
+            balance: number;
+            /** Credit Limit */
+            credit_limit?: number | null;
+            /**
+             * Debt Type
+             * @default credit_card
+             * @enum {string}
+             */
+            debt_type: "credit_card" | "loc" | "other";
+            /** Interest Rate */
+            interest_rate: number;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Minimum Payment */
+            minimum_payment: number;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** DebtResponse */
+        DebtResponse: {
+            /** Balance */
+            balance: number;
+            /** Created At */
+            created_at: string | null;
+            /** Credit Limit */
+            credit_limit: number | null;
+            /**
+             * Debt Type
+             * @enum {string}
+             */
+            debt_type: "credit_card" | "loc" | "other";
+            /** Id */
+            id: number;
+            /** Interest Rate */
+            interest_rate: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Minimum Payment */
+            minimum_payment: number;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string | null;
+            /** Updated At */
+            updated_at: string | null;
+            /** User Id */
+            user_id: number;
+        };
+        /** DebtUpdateRequest */
+        DebtUpdateRequest: {
+            /** Balance */
+            balance?: number | null;
+            /** Credit Limit */
+            credit_limit?: number | null;
+            /** Debt Type */
+            debt_type?: ("credit_card" | "loc" | "other") | null;
+            /** Interest Rate */
+            interest_rate?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Minimum Payment */
+            minimum_payment?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** DocumentCategoryCreateRequest */
+        DocumentCategoryCreateRequest: {
+            /**
+             * Category Type
+             * @default client_document
+             * @enum {string}
+             */
+            category_type: "client_document" | "tax_document" | "general";
+            /**
+             * Description
+             * @default
+             */
+            description: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Requires Policy
+             * @default false
+             */
+            requires_policy: boolean;
+            /** Sort Order */
+            sort_order?: number | null;
+        };
+        /** DocumentCategoryListResponse */
+        DocumentCategoryListResponse: {
+            /** Data */
+            data: components["schemas"]["DocumentCategoryResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** DocumentCategoryMutationResponse */
+        DocumentCategoryMutationResponse: {
+            category: components["schemas"]["DocumentCategoryResponse"];
+            /** Message */
+            message: string;
+        };
+        /** DocumentCategoryResponse */
+        DocumentCategoryResponse: {
+            /**
+             * Category Type
+             * @enum {string}
+             */
+            category_type: "client_document" | "tax_document" | "general";
+            /** Created At */
+            created_at: string | null;
+            /** Description */
+            description: string | null;
+            /** Document Count */
+            document_count: number;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Requires Policy */
+            requires_policy: boolean;
+            /** Sort Order */
+            sort_order: number;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** DocumentCategoryUpdateRequest */
+        DocumentCategoryUpdateRequest: {
+            /** Category Type */
+            category_type?: ("client_document" | "tax_document" | "general") | null;
+            /** Description */
+            description?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Requires Policy */
+            requires_policy?: boolean | null;
+            /** Sort Order */
+            sort_order?: number | null;
+        };
+        /** DocumentImportRequest */
+        DocumentImportRequest: {
+            /** Files */
+            files: components["schemas"]["ImportFileItemRequest"][];
+        };
+        /** DocumentImportResponse */
+        DocumentImportResponse: {
+            /** Errors */
+            errors: string[];
+            /** Imported */
+            imported: number;
+            /** Imported Count */
+            imported_count: number;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** DocumentMessageResponse */
+        DocumentMessageResponse: {
+            /** Message */
+            message: string;
+        };
+        /** DocumentMutationResponse */
+        DocumentMutationResponse: {
+            document: components["schemas"]["DocumentResponse"];
+            /** Message */
+            message: string;
+        };
+        /** DocumentReassignRequest */
+        DocumentReassignRequest: {
+            /** Policy Id */
+            policy_id?: number | null;
+        };
+        /** DocumentReassignResponse */
+        DocumentReassignResponse: {
+            document: components["schemas"]["DocumentResponse"];
+            /** Message */
+            message: string;
+            /** New Path */
+            new_path: string;
+        };
+        /** DocumentResponse */
+        DocumentResponse: {
+            category?: components["schemas"]["DocumentCategoryResponse"] | null;
+            /** Category Name */
+            category_name?: string | null;
+            /** Client Customer Code */
+            client_customer_code?: string | null;
+            /** Document Category Id */
+            document_category_id?: number | null;
+            /** Document Type */
+            document_type: string;
+            /** Expense Amount */
+            expense_amount?: number | null;
+            /** Expense Date */
+            expense_date?: string | null;
+            /** File Path */
+            file_path?: string | null;
+            /** File Size */
+            file_size?: number | null;
+            /** Filename */
+            filename: string;
+            /**
+             * Has Pdf Version
+             * @default false
+             */
+            has_pdf_version: boolean;
+            /** Id */
+            id: number;
+            /** Mime Type */
+            mime_type?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Pdf Version Filename */
+            pdf_version_filename?: string | null;
+            /** Pdf Version Path */
+            pdf_version_path?: string | null;
+            /** Policy Id */
+            policy_id?: number | null;
+            /** Policy Number */
+            policy_number?: string | null;
+            /** Policy Rewrite Cancellation Id */
+            policy_rewrite_cancellation_id?: number | null;
+            /** Policy Rewrite Document Template Id */
+            policy_rewrite_document_template_id?: number | null;
+            /** Policy Rewrite Quote Id */
+            policy_rewrite_quote_id?: number | null;
+            /** Policy Rewrite Revision Id */
+            policy_rewrite_revision_id?: number | null;
+            /** Stored Filename */
+            stored_filename?: string | null;
+            /** Tax Category */
+            tax_category?: {
+                [key: string]: unknown;
+            } | null;
+            /** Tax Category Id */
+            tax_category_id?: number | null;
+            /** Uploaded At */
+            uploaded_at?: string | null;
+            /** Uploaded By */
+            uploaded_by?: string | null;
+            /** User Id */
+            user_id?: number | null;
+        };
+        /** DocumentScanResponse */
+        DocumentScanResponse: {
+            /** Count */
+            count: number;
+            /** Files */
+            files: components["schemas"]["UntrackedFileItem"][];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** DocumentUpdateRequest */
+        DocumentUpdateRequest: {
+            /** Document Category Id */
+            document_category_id?: number | null;
+            /** Notes */
+            notes?: string | null;
+            /** Policy Id */
+            policy_id?: number | null;
+        };
         /** EarningsAdjustmentCreateRequest */
         EarningsAdjustmentCreateRequest: {
             /** Amount */
@@ -6072,6 +7343,11 @@ export interface components {
             end_date: string;
             /** Notes */
             notes?: string | null;
+        };
+        /** FinanceMessageResponse */
+        FinanceMessageResponse: {
+            /** Message */
+            message: string;
         };
         /** FinancialPolicySummaryResponse */
         FinancialPolicySummaryResponse: {
@@ -6478,6 +7754,143 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HomeOfficeExpenseCreateRequest */
+        HomeOfficeExpenseCreateRequest: {
+            /**
+             * Electricity
+             * @default 0
+             */
+            electricity: number;
+            /**
+             * Heat
+             * @default 0
+             */
+            heat: number;
+            /**
+             * Home Insurance
+             * @default 0
+             */
+            home_insurance: number;
+            /**
+             * Home Type
+             * @default rent
+             */
+            home_type: string;
+            /**
+             * Maintenance
+             * @default 0
+             */
+            maintenance: number;
+            /**
+             * Mortgage Interest
+             * @default 0
+             */
+            mortgage_interest: number;
+            /**
+             * Office Square Feet
+             * @default 0
+             */
+            office_square_feet: number;
+            /**
+             * Other Expenses
+             * @default 0
+             */
+            other_expenses: number;
+            /**
+             * Property Tax
+             * @default 0
+             */
+            property_tax: number;
+            /**
+             * Rent
+             * @default 0
+             */
+            rent: number;
+            /**
+             * Total Square Feet
+             * @default 0
+             */
+            total_square_feet: number;
+            /**
+             * Water
+             * @default 0
+             */
+            water: number;
+            /** Year */
+            year: number;
+        };
+        /** HomeOfficeExpenseResponse */
+        HomeOfficeExpenseResponse: {
+            /** Business Percent */
+            business_percent: number;
+            /** Created At */
+            created_at: string | null;
+            /** Deductible Amount */
+            deductible_amount: number;
+            /** Electricity */
+            electricity: number;
+            /** Heat */
+            heat: number;
+            /** Home Insurance */
+            home_insurance: number;
+            /** Home Type */
+            home_type: string | null;
+            /** Id */
+            id: number;
+            /** Maintenance */
+            maintenance: number;
+            /** Mortgage Interest */
+            mortgage_interest: number;
+            /** Office Square Feet */
+            office_square_feet: number;
+            /** Other Expenses */
+            other_expenses: number;
+            /** Property Tax */
+            property_tax: number;
+            /** Rent */
+            rent: number;
+            /** Total Expenses */
+            total_expenses: number;
+            /** Total Square Feet */
+            total_square_feet: number;
+            /** Updated At */
+            updated_at: string | null;
+            /** User Id */
+            user_id: number;
+            /** Water */
+            water: number;
+            /** Year */
+            year: number;
+        };
+        /** HomeOfficeExpenseUpdateRequest */
+        HomeOfficeExpenseUpdateRequest: {
+            /** Electricity */
+            electricity?: number | null;
+            /** Heat */
+            heat?: number | null;
+            /** Home Insurance */
+            home_insurance?: number | null;
+            /** Home Type */
+            home_type?: string | null;
+            /** Maintenance */
+            maintenance?: number | null;
+            /** Mortgage Interest */
+            mortgage_interest?: number | null;
+            /** Office Square Feet */
+            office_square_feet?: number | null;
+            /** Other Expenses */
+            other_expenses?: number | null;
+            /** Property Tax */
+            property_tax?: number | null;
+            /** Rent */
+            rent?: number | null;
+            /** Total Square Feet */
+            total_square_feet?: number | null;
+            /** Water */
+            water?: number | null;
+            /** Year */
+            year?: number | null;
+        };
         /** IamAuditLogItem */
         IamAuditLogItem: {
             /** Changes */
@@ -6660,6 +8073,27 @@ export interface components {
             user_level?: string | null;
             /** Username */
             username?: string | null;
+        };
+        /** ImportFileItemRequest */
+        ImportFileItemRequest: {
+            /** Document Category Id */
+            document_category_id: number;
+            /** File Path */
+            file_path: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Mime Type
+             * @default application/octet-stream
+             */
+            mime_type: string;
+            /**
+             * Notes
+             * @default Imported from filesystem
+             */
+            notes: string;
+            /** Policy Id */
+            policy_id?: number | null;
         };
         /** InsuranceCompaniesListResponse */
         InsuranceCompaniesListResponse: {
@@ -7203,6 +8637,40 @@ export interface components {
             /** Requires Primary Choice */
             requires_primary_choice: boolean;
         };
+        /** MergeDocumentsRequest */
+        MergeDocumentsRequest: {
+            /** Category Id */
+            category_id?: number | null;
+            /** Client Customer Code */
+            client_customer_code: string;
+            /** Document Ids */
+            document_ids: number[];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Output Filename
+             * @default Merged_Document.pdf
+             */
+            output_filename: string;
+            /** Policy Id */
+            policy_id?: number | null;
+            /** Uploaded By */
+            uploaded_by?: string | null;
+        };
+        /** MergeDocumentsResponse */
+        MergeDocumentsResponse: {
+            document: components["schemas"]["MergedDocumentSummary"];
+            /** Message */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** MergeFieldDiffResponse */
         MergeFieldDiffResponse: {
             /** Duplicate Value */
@@ -7265,6 +8733,19 @@ export interface components {
             policy_number: string | null;
             /** Survivor Role */
             survivor_role: string;
+        };
+        /** MergedDocumentSummary */
+        MergedDocumentSummary: {
+            /** File Path */
+            file_path: string;
+            /** File Size */
+            file_size: number;
+            /** Filename */
+            filename: string;
+            /** Id */
+            id: number;
+            /** Uploaded At */
+            uploaded_at: string | null;
         };
         /** MessageResponse */
         MessageResponse: {
@@ -7996,6 +9477,34 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** RecentDocumentListResponse */
+        RecentDocumentListResponse: {
+            /** Data */
+            data: components["schemas"]["RecentDocumentSummary"][];
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
+        };
+        /** RecentDocumentSummary */
+        RecentDocumentSummary: {
+            /** Category Id */
+            category_id: number | null;
+            /** Client Customer Code */
+            client_customer_code: string | null;
+            /** File Type */
+            file_type: string | null;
+            /** Filename */
+            filename: string;
+            /** Id */
+            id: number;
+            /** Upload Date */
+            upload_date: string | null;
+        };
         /** ReferralCreateRequest */
         ReferralCreateRequest: {
             /** Converted Customer Code */
@@ -8105,6 +9614,18 @@ export interface components {
             success: boolean;
             /** User Id */
             user_id: number;
+        };
+        /** ReorderCategoriesRequest */
+        ReorderCategoriesRequest: {
+            /** Categories */
+            categories: components["schemas"]["CategoryOrderItem"][];
+        };
+        /** ReorderCategoriesResponse */
+        ReorderCategoriesResponse: {
+            /** Message */
+            message: string;
+            /** Updated Count */
+            updated_count: number;
         };
         /** ResetPasswordRequest */
         ResetPasswordRequest: {
@@ -9762,6 +11283,203 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** TaxCategoryOptionResponse */
+        TaxCategoryOptionResponse: {
+            /** Title */
+            title: string;
+            /** Value */
+            value: number;
+        };
+        /** TaxExportCategoryTotal */
+        TaxExportCategoryTotal: {
+            /** Budget Count */
+            budget_count: number;
+            /** Category Group */
+            category_group: string;
+            /** Document Count */
+            document_count: number;
+            /** Label */
+            label: string;
+            /** Total Amount */
+            total_amount: number;
+            /** Value */
+            value: string;
+        };
+        /** TaxExportItem */
+        TaxExportItem: {
+            /** Amount */
+            amount: number;
+            /** Category Group */
+            category_group: string;
+            /** Date */
+            date: string;
+            /** Description */
+            description: string;
+            /** Notes */
+            notes: string;
+            /** Source */
+            source: string;
+            /** Tax Category Id */
+            tax_category_id: number | null;
+            /** Tax Category Label */
+            tax_category_label: string;
+            /** Tax Category Value */
+            tax_category_value: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "budget" | "document";
+        };
+        /** TaxProfileResponse */
+        TaxProfileResponse: {
+            /** Advertising */
+            advertising: number;
+            /** Cca */
+            cca: number;
+            /** Childcare Expenses */
+            childcare_expenses: number;
+            /** Children Under 7 */
+            children_under_7: number;
+            /** Created At */
+            created_at?: string | null;
+            /** Home Office Business Percent */
+            home_office_business_percent: number;
+            /** Id */
+            id?: number | null;
+            /** Insurance */
+            insurance: number;
+            /** Interest Bank Charges */
+            interest_bank_charges: number;
+            /** Marital Status */
+            marital_status: string | null;
+            /** Meals Entertainment */
+            meals_entertainment: number;
+            /** Medical Expenses */
+            medical_expenses: number;
+            /** Number Of Children */
+            number_of_children: number;
+            /** Office Expenses */
+            office_expenses: number;
+            /** Other Expenses */
+            other_expenses: number;
+            /** Other Income */
+            other_income: number;
+            /** Professional Fees */
+            professional_fees: number;
+            /** Rent */
+            rent: number;
+            /** Rrsp Contributions */
+            rrsp_contributions: number;
+            /** Salaries Wages */
+            salaries_wages: number;
+            /** Spouse Income */
+            spouse_income: number;
+            /** Supplies */
+            supplies: number;
+            /** Tax Installments Paid */
+            tax_installments_paid: number;
+            /** Telephone Utilities */
+            telephone_utilities: number;
+            /** Travel */
+            travel: number;
+            /** Tuition Fees */
+            tuition_fees: number;
+            /** Updated At */
+            updated_at?: string | null;
+            /** User Id */
+            user_id: number;
+            /** Vehicle Business Percent */
+            vehicle_business_percent: number;
+            /** Vehicle Fuel */
+            vehicle_fuel: number;
+            /** Vehicle License */
+            vehicle_license: number;
+            /** Vehicle Maintenance */
+            vehicle_maintenance: number;
+            /** Year */
+            year: number;
+        };
+        /** TaxProfileUpsertRequest */
+        TaxProfileUpsertRequest: {
+            /** Advertising */
+            advertising?: number | null;
+            /** Cca */
+            cca?: number | null;
+            /** Childcare Expenses */
+            childcare_expenses?: number | null;
+            /** Children Under 7 */
+            children_under_7?: number | null;
+            /** Home Office Business Percent */
+            home_office_business_percent?: number | null;
+            /** Insurance */
+            insurance?: number | null;
+            /** Interest Bank Charges */
+            interest_bank_charges?: number | null;
+            /** Marital Status */
+            marital_status?: string | null;
+            /** Meals Entertainment */
+            meals_entertainment?: number | null;
+            /** Medical Expenses */
+            medical_expenses?: number | null;
+            /** Number Of Children */
+            number_of_children?: number | null;
+            /** Office Expenses */
+            office_expenses?: number | null;
+            /** Other Expenses */
+            other_expenses?: number | null;
+            /** Other Income */
+            other_income?: number | null;
+            /** Professional Fees */
+            professional_fees?: number | null;
+            /** Rent */
+            rent?: number | null;
+            /** Rrsp Contributions */
+            rrsp_contributions?: number | null;
+            /** Salaries Wages */
+            salaries_wages?: number | null;
+            /** Spouse Income */
+            spouse_income?: number | null;
+            /** Supplies */
+            supplies?: number | null;
+            /** Tax Installments Paid */
+            tax_installments_paid?: number | null;
+            /** Telephone Utilities */
+            telephone_utilities?: number | null;
+            /** Travel */
+            travel?: number | null;
+            /** Tuition Fees */
+            tuition_fees?: number | null;
+            /** Vehicle Business Percent */
+            vehicle_business_percent?: number | null;
+            /** Vehicle Fuel */
+            vehicle_fuel?: number | null;
+            /** Vehicle License */
+            vehicle_license?: number | null;
+            /** Vehicle Maintenance */
+            vehicle_maintenance?: number | null;
+            /** Year */
+            year?: number | null;
+        };
+        /** TaxSummaryCategoryInfo */
+        TaxSummaryCategoryInfo: {
+            /** Category Group */
+            category_group: string | null;
+            /** Id */
+            id: number;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** TaxSummaryCategoryItem */
+        TaxSummaryCategoryItem: {
+            /** Receipt Count */
+            receipt_count: number;
+            tax_category: components["schemas"]["TaxSummaryCategoryInfo"];
+            /** Total Amount */
+            total_amount: number;
+        };
         /** TemplateVariableResponse */
         TemplateVariableResponse: {
             /** Description */
@@ -9920,6 +11638,21 @@ export interface components {
             user_level?: string | null;
             /** Username */
             username?: string | null;
+        };
+        /** UntrackedFileItem */
+        UntrackedFileItem: {
+            /** File Path */
+            file_path: string;
+            /** File Size */
+            file_size: number;
+            /** Filename */
+            filename: string;
+            /** Mime Type */
+            mime_type: string;
+            /** Policy Id */
+            policy_id: number | null;
+            /** Suggested Category */
+            suggested_category?: number | null;
         };
         /** UpdateBranchAccessRequest */
         UpdateBranchAccessRequest: {
@@ -10187,6 +11920,243 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VehicleCCACalculateRequest */
+        VehicleCCACalculateRequest: {
+            /**
+             * Half Year Rule
+             * @default false
+             */
+            half_year_rule: boolean;
+        };
+        /** VehicleCCACalculateResponse */
+        VehicleCCACalculateResponse: {
+            /** Business Percent */
+            business_percent: number;
+            /** Cca Claimed */
+            cca_claimed: number;
+            /** Deductible Cca */
+            deductible_cca: number;
+            /** Ucc Ending */
+            ucc_ending: number;
+            vehicle: components["schemas"]["VehicleExpenseResponse"];
+        };
+        /** VehicleExpenseCreateRequest */
+        VehicleExpenseCreateRequest: {
+            /**
+             * Business Km
+             * @default 0
+             */
+            business_km: number;
+            /**
+             * Cca Claimed
+             * @default 0
+             */
+            cca_claimed: number;
+            /**
+             * Cca Class
+             * @default 10
+             */
+            cca_class: string;
+            /**
+             * Cca Rate
+             * @default 0.3
+             */
+            cca_rate: number;
+            /**
+             * Fuel
+             * @default 0
+             */
+            fuel: number;
+            /**
+             * Insurance
+             * @default 0
+             */
+            insurance: number;
+            /**
+             * Lease Payments
+             * @default 0
+             */
+            lease_payments: number;
+            /**
+             * License Registration
+             * @default 0
+             */
+            license_registration: number;
+            /**
+             * Loan Interest
+             * @default 0
+             */
+            loan_interest: number;
+            /**
+             * Maintenance Repairs
+             * @default 0
+             */
+            maintenance_repairs: number;
+            /**
+             * Odometer End
+             * @default 0
+             */
+            odometer_end: number;
+            /**
+             * Odometer Start
+             * @default 0
+             */
+            odometer_start: number;
+            /**
+             * Personal Km
+             * @default 0
+             */
+            personal_km: number;
+            /** Purchase Date */
+            purchase_date?: string | null;
+            /**
+             * Purchase Price
+             * @default 0
+             */
+            purchase_price: number;
+            /** Sale Date */
+            sale_date?: string | null;
+            /**
+             * Sale Price
+             * @default 0
+             */
+            sale_price: number;
+            /**
+             * Ucc Beginning
+             * @default 0
+             */
+            ucc_beginning: number;
+            /**
+             * Ucc Ending
+             * @default 0
+             */
+            ucc_ending: number;
+            /** Vehicle Description */
+            vehicle_description: string;
+            /** Year */
+            year: number;
+        };
+        /** VehicleExpenseListResponse */
+        VehicleExpenseListResponse: {
+            /** Data */
+            data: components["schemas"]["VehicleExpenseResponse"][];
+            /** Page */
+            page: number;
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
+        };
+        /** VehicleExpenseResponse */
+        VehicleExpenseResponse: {
+            /** Business Km */
+            business_km: number;
+            /** Business Percent */
+            business_percent: number;
+            /** Cca Claimed */
+            cca_claimed: number;
+            /** Cca Class */
+            cca_class: string | null;
+            /** Cca Rate */
+            cca_rate: number;
+            /** Created At */
+            created_at: string | null;
+            /** Deductible Cca */
+            deductible_cca: number;
+            /** Deductible Expenses */
+            deductible_expenses: number;
+            /** Fuel */
+            fuel: number;
+            /** Id */
+            id: number;
+            /** Insurance */
+            insurance: number;
+            /** Lease Payments */
+            lease_payments: number;
+            /** License Registration */
+            license_registration: number;
+            /** Loan Interest */
+            loan_interest: number;
+            /** Maintenance Repairs */
+            maintenance_repairs: number;
+            /** Odometer End */
+            odometer_end: number;
+            /** Odometer Start */
+            odometer_start: number;
+            /** Personal Km */
+            personal_km: number;
+            /** Purchase Date */
+            purchase_date: string | null;
+            /** Purchase Price */
+            purchase_price: number;
+            /** Sale Date */
+            sale_date: string | null;
+            /** Sale Price */
+            sale_price: number;
+            /** Total Deduction */
+            total_deduction: number;
+            /** Total Expenses */
+            total_expenses: number;
+            /** Total Km */
+            total_km: number;
+            /** Ucc Beginning */
+            ucc_beginning: number;
+            /** Ucc Ending */
+            ucc_ending: number;
+            /** Updated At */
+            updated_at: string | null;
+            /** User Id */
+            user_id: number;
+            /** Vehicle Description */
+            vehicle_description: string | null;
+            /** Year */
+            year: number;
+        };
+        /** VehicleExpenseUpdateRequest */
+        VehicleExpenseUpdateRequest: {
+            /** Business Km */
+            business_km?: number | null;
+            /** Cca Claimed */
+            cca_claimed?: number | null;
+            /** Cca Class */
+            cca_class?: string | null;
+            /** Cca Rate */
+            cca_rate?: number | null;
+            /** Fuel */
+            fuel?: number | null;
+            /** Insurance */
+            insurance?: number | null;
+            /** Lease Payments */
+            lease_payments?: number | null;
+            /** License Registration */
+            license_registration?: number | null;
+            /** Loan Interest */
+            loan_interest?: number | null;
+            /** Maintenance Repairs */
+            maintenance_repairs?: number | null;
+            /** Odometer End */
+            odometer_end?: number | null;
+            /** Odometer Start */
+            odometer_start?: number | null;
+            /** Personal Km */
+            personal_km?: number | null;
+            /** Purchase Date */
+            purchase_date?: string | null;
+            /** Purchase Price */
+            purchase_price?: number | null;
+            /** Sale Date */
+            sale_date?: string | null;
+            /** Sale Price */
+            sale_price?: number | null;
+            /** Ucc Beginning */
+            ucc_beginning?: number | null;
+            /** Ucc Ending */
+            ucc_ending?: number | null;
+            /** Vehicle Description */
+            vehicle_description?: string | null;
+            /** Year */
+            year?: number | null;
         };
         /** VerifyResponse */
         VerifyResponse: {
@@ -10605,6 +12575,141 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_client_documents_api_accounts__customer_code__documents_get: {
+        parameters: {
+            query?: {
+                category_id?: number | null;
+                policy_id?: number | null;
+            };
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientDocumentListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_client_document_api_accounts__customer_code__documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_client_document_api_accounts__customer_code__documents_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientDocumentUploadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_client_documents_api_accounts__customer_code__documents_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentImportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_client_documents_api_accounts__customer_code__documents_scan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentScanResponse"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -13391,6 +15496,438 @@ export interface operations {
             };
         };
     };
+    get_budgets_api_budgets_get: {
+        parameters: {
+            query?: {
+                include_monthly?: boolean;
+                page?: number | null;
+                limit?: number | null;
+                sort?: string;
+                order?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_budget_api_budgets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copy_budget_year_api_budgets_copy_year_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetCopyYearRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetCopyYearResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_budget_projection_api_budgets_projection__year__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetProjectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_budget_api_budgets__budget_id__get: {
+        parameters: {
+            query?: {
+                include_monthly?: boolean;
+            };
+            header?: never;
+            path: {
+                budget_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_budget_api_budgets__budget_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                budget_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_budget_api_budgets__budget_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                budget_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_budget_month_api_budgets__budget_id__monthly__month__put: {
+        parameters: {
+            query?: {
+                rollover?: boolean;
+            };
+            header?: never;
+            path: {
+                budget_id: number;
+                month: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BudgetMonthUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_budget_month_actual_api_budgets__budget_id__monthly__month__actual_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                budget_id: number;
+                month: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BudgetMonthActualRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_business_documents_api_business_documents_get: {
+        parameters: {
+            query?: {
+                tax_year?: number | null;
+                tax_category_id?: number | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessDocumentListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_business_document_api_business_documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_business_document_api_business_documents_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tax_export_data_api_business_tax_export_data_get: {
+        parameters: {
+            query?: {
+                tax_year?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessTaxExportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tax_summary_api_business_tax_summary_get: {
+        parameters: {
+            query?: {
+                tax_year?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessTaxSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_company_agreements_api_commissions_agreements_get: {
         parameters: {
             query?: {
@@ -14370,6 +16907,590 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardCardStatsResponse"];
+                };
+            };
+        };
+    };
+    list_debts_api_debts_get: {
+        parameters: {
+            query?: {
+                active?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebtResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_debt_api_debts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebtCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebtResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_debt_api_debts__debt_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                debt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebtUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebtResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_debt_api_debts__debt_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                debt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_document_categories_api_document_categories_get: {
+        parameters: {
+            query?: {
+                active_only?: boolean;
+                category_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCategoryListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_document_category_api_document_categories_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentCategoryCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCategoryMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_categories_api_document_categories_reorder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderCategoriesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReorderCategoriesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_document_category_api_document_categories__category_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentCategoryUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCategoryMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_document_category_api_document_categories__category_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    toggle_category_active_api_document_categories__category_id__toggle_active_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCategoryMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_all_documents_api_documents_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+                sort?: string;
+                order?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentDocumentListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_documents_api_documents_merge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeDocumentsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeDocumentsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_document_api_documents__document_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_document_api_documents__document_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DocumentUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_document_api_documents__document_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_document_api_documents__document_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reassign_document_to_policy_api_documents__document_id__reassign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DocumentReassignRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentReassignResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    view_document_api_documents__document_id__view_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -15508,6 +18629,196 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GoogleContactEnvelopeResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_home_office_expenses_api_home_office_expenses_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOfficeExpenseResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_home_office_expense_api_home_office_expenses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeOfficeExpenseCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOfficeExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_home_office_expense_by_year_api_home_office_expenses_by_year__year__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOfficeExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_home_office_expense_api_home_office_expenses__expense_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOfficeExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_home_office_expense_api_home_office_expenses__expense_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeOfficeExpenseUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOfficeExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_home_office_expense_api_home_office_expenses__expense_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -19585,6 +22896,121 @@ export interface operations {
             };
         };
     };
+    get_tax_categories_api_tax_categories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxCategoryOptionResponse"][];
+                };
+            };
+        };
+    };
+    get_tax_profile_api_tax_profiles_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxProfileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_tax_profile_api_tax_profiles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxProfileUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxProfileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_tax_profile_api_tax_profiles__profile_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceMessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_pending_test_resets_route_api_test_account_resets_pending_get: {
         parameters: {
             query?: never;
@@ -20204,6 +23630,202 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_vehicle_expenses_api_vehicle_expenses_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleExpenseListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_vehicle_expense_api_vehicle_expenses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleExpenseCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_vehicle_expense_api_vehicle_expenses__vehicle_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_vehicle_expense_api_vehicle_expenses__vehicle_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleExpenseUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_vehicle_expense_api_vehicle_expenses__vehicle_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calculate_vehicle_cca_api_vehicle_expenses__vehicle_id__calculate_cca_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VehicleCCACalculateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleCCACalculateResponse"];
                 };
             };
             /** @description Validation Error */

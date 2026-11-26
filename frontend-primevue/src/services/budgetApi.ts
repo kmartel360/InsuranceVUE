@@ -1,3 +1,4 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
 
 export interface BudgetMonth {
@@ -26,10 +27,7 @@ export interface Budget {
   updated_at: string;
 }
 
-export interface TaxCategoryOption {
-  value: number;
-  title: string;
-}
+export type TaxCategoryOption = components["schemas"]["TaxCategoryOptionResponse"];
 
 export interface TaxCategory {
   id: number;
@@ -66,10 +64,7 @@ export interface UpdateMonthRequest {
   notes?: string;
 }
 
-export interface CopyYearResponse {
-  message: string;
-  copied_count: number;
-}
+export type CopyYearResponse = components["schemas"]["BudgetCopyYearResponse"];
 
 export const budgetApi = {
   getAll(params: Record<string, unknown> = {}) {
@@ -151,21 +146,8 @@ export interface TaxDocument {
   created_at: string;
 }
 
-export interface TaxSummaryCategory {
-  tax_category: {
-    id: number;
-    label: string;
-    value: string;
-  };
-  total_amount: number;
-  receipt_count: number;
-}
-
-export interface TaxSummary {
-  grand_total: number;
-  total_receipts: number;
-  categories: TaxSummaryCategory[];
-}
+export type TaxSummaryCategory = components["schemas"]["TaxSummaryCategoryItem"];
+export type TaxSummary = components["schemas"]["BusinessTaxSummaryResponse"];
 
 export interface DocCategory {
   id: number;

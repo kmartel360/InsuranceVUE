@@ -238,15 +238,13 @@ const attentionItems = computed(() => {
       : p.transaction?.status === "pending"
         ? 1
         : 0;
-    const issues =
-      pendingTx + (p.opening_premium_unrecorded ? 1 : 0) + (p.assets_unrecorded ? 1 : 0);
+    const issues = pendingTx + (p.opening_premium_unrecorded ? 1 : 0);
     if (issues > 0) {
       count += issues;
       if (firstPolicyId == null) {
         firstPolicyId = p.id;
         if (pendingTx > 0) label = "Pending transaction financials";
-        else if (p.opening_premium_unrecorded) label = "Opening premium unrecorded";
-        else label = "Assets unrecorded";
+        else label = "Opening premium unrecorded";
       }
     }
   }

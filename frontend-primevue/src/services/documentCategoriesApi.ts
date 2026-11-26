@@ -1,19 +1,9 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
-export interface DocumentCategory {
-  id: number;
-  name: string;
-  description: string | null;
-  category_type: "client_document" | "tax_document" | "general";
-  requires_policy: boolean;
-  sort_order: number;
-  is_active: boolean;
-  document_count: number;
-  created_at: string | null;
-  updated_at: string | null;
-}
+export type DocumentCategory = components["schemas"]["DocumentCategoryResponse"];
 
 export interface DocumentCategoryForm {
   name: string;
@@ -24,10 +14,7 @@ export interface DocumentCategoryForm {
   is_active: boolean;
 }
 
-export interface CategoryOrder {
-  id: number;
-  sort_order: number;
-}
+export type CategoryOrder = components["schemas"]["CategoryOrderItem"];
 
 // ─── API calls ─────────────────────────────────────────────────────────────
 

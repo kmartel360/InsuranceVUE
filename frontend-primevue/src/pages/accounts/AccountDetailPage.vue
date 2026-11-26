@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-4 p-3 sm:p-4 md:space-y-5 md:p-5">
+  <div class="space-y-3">
     <PageLoadState :loading="loading" :error="error" :on-retry="load">
       <template #loading>
         <div class="space-y-5">
@@ -22,7 +22,7 @@
         </div>
       </template>
 
-      <div v-if="client" class="space-y-4">
+      <div v-if="client" class="space-y-2">
         <!-- A/B Layout Test Switcher -->
         <div
           data-testid="account-detail-ab-switcher"
@@ -39,7 +39,7 @@
           >
             <button
               type="button"
-              class="cursor-pointer border-none px-2.5 py-1 text-xs transition-colors"
+              class="cursor-pointer border-none px-2 py-0.5 text-xs transition-colors"
               :class="[
                 layoutVariant === 'b' ? 'rounded-none' : 'rounded-md',
                 layoutVariant === 'a'
@@ -53,7 +53,7 @@
             </button>
             <button
               type="button"
-              class="cursor-pointer border-none px-2.5 py-1 text-xs transition-colors"
+              class="cursor-pointer border-none px-2 py-0.5 text-xs transition-colors"
               :class="[
                 layoutVariant === 'b' ? 'rounded-none' : 'rounded-md',
                 layoutVariant === 'b'

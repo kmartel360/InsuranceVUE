@@ -1,3 +1,4 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -18,13 +19,7 @@ export interface ClientDocument {
   policy?: { policy_number: string } | null;
 }
 
-export interface UntrackedFile {
-  filename: string;
-  file_path: string;
-  file_size: number;
-  mime_type: string;
-  policy_id: number | null;
-}
+export type UntrackedFile = components["schemas"]["UntrackedFileItem"];
 
 export interface ImportFileItem {
   file_path: string;

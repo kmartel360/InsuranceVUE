@@ -1,4 +1,9 @@
-"""Document management API endpoints."""
+"""DEPRECATED(modernization): Unregistered from ``app/api/__init__.py`` and replaced
+by ``app/routers/documents.py`` + ``app/schemas/documents.py`` (Track C, Slice C3).
+Retained temporarily for historical reference until final Flask removal.
+
+Document management API endpoints.
+"""
 from flask import jsonify, request, send_file, g
 from werkzeug.exceptions import BadRequest
 from werkzeug.utils import secure_filename

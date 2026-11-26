@@ -525,12 +525,6 @@ watch(
                     class="text-xs!"
                   />
                   <Tag
-                    v-if="p.assets_unrecorded"
-                    value="Assets unrecorded"
-                    severity="warn"
-                    class="text-xs!"
-                  />
-                  <Tag
                     v-if="p.is_historical_stub"
                     value="Historical stub"
                     severity="secondary"
