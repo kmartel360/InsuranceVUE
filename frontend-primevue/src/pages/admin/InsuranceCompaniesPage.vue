@@ -30,12 +30,12 @@
       </div>
     </header>
 
-    <!-- 4-Card Admin Readiness Strip -->
+    <!-- 4-Cell Joined Hairline Admin Readiness Strip -->
     <section
       aria-label="Carrier directory summary"
-      class="grid grid-cols-2 gap-3 lg:grid-cols-4"
+      class="grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-surface-200 bg-surface-200 lg:grid-cols-4"
     >
-      <div class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5">
+      <div class="bg-surface-0 px-4 py-3.5">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
           Total Carriers
         </div>
@@ -47,7 +47,7 @@
 
       <button
         type="button"
-        class="cursor-pointer rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5 text-left transition-colors hover:bg-surface-50"
+        class="cursor-pointer border-none bg-surface-0 px-4 py-3.5 text-left transition-colors hover:bg-surface-50"
         @click="readinessFilter = missingAgreementsCount > 0 ? 'missing_agreements' : 'all'"
       >
         <div class="flex items-center justify-between gap-2">
@@ -56,7 +56,7 @@
           </span>
           <span
             v-if="missingAgreementsCount > 0"
-            class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-amber-700 border border-amber-200"
+            class="rounded-[2px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-amber-800"
           >
             {{ missingAgreementsCount }} missing
           </span>
@@ -68,7 +68,7 @@
         <div class="mt-0.5 text-xs text-surface-500">Carriers with active rates</div>
       </button>
 
-      <div class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5">
+      <div class="bg-surface-0 px-4 py-3.5">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
           Short Rate Tables
         </div>
@@ -81,7 +81,7 @@
 
       <button
         type="button"
-        class="cursor-pointer rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5 text-left transition-colors hover:bg-surface-50"
+        class="cursor-pointer border-none bg-surface-0 px-4 py-3.5 text-left transition-colors hover:bg-surface-50"
         @click="readinessFilter = missingContactCount > 0 ? 'missing_contact' : 'all'"
       >
         <div class="flex items-center justify-between gap-2">
@@ -90,7 +90,7 @@
           </span>
           <span
             v-if="missingContactCount > 0"
-            class="rounded-full bg-surface-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-surface-600"
+            class="rounded-[2px] border border-surface-200 bg-surface-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-surface-600"
           >
             {{ missingContactCount }} incomplete
           </span>
@@ -104,7 +104,7 @@
     </section>
 
     <!-- Directory Card -->
-    <section class="rounded-xl border border-surface-200 bg-surface-0">
+    <section class="rounded-[2px] border border-surface-200 bg-surface-0">
       <!-- Filter & Search Toolbar -->
       <div
         class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 px-4 py-3"
@@ -135,7 +135,7 @@
               class="cursor-pointer rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors"
               :class="
                 readinessFilter === pill.value
-                  ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                  ? 'bg-surface-0 font-semibold text-surface-900'
                   : 'bg-transparent text-surface-500 hover:text-surface-900'
               "
               :aria-pressed="readinessFilter === pill.value"
@@ -211,7 +211,7 @@
               <td class="px-4 py-3">
                 <div class="flex items-center gap-3 min-w-0">
                   <div
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-surface-200 bg-surface-50 text-xs font-bold text-surface-700"
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50 text-xs font-bold text-surface-700"
                   >
                     {{ companyInitials(company.name) }}
                   </div>

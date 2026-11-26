@@ -12,7 +12,7 @@
     <!-- Not found -->
     <div
       v-else-if="!company"
-      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-surface-200 bg-surface-0 py-16 text-surface-400"
+      class="flex flex-col items-center justify-center gap-3 rounded-[2px] border border-surface-200 bg-surface-0 py-16 text-surface-400"
     >
       <i class="pi pi-building text-3xl opacity-40" />
       <p class="m-0 text-sm">Insurance company not found.</p>
@@ -28,7 +28,7 @@
     <template v-else>
       <!-- Header -->
       <header
-        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-surface-200 bg-surface-0 px-4 py-3.5"
       >
         <div class="flex min-w-0 items-center gap-3">
           <Button
@@ -40,7 +40,7 @@
             @click="router.push('/insurance-companies')"
           />
           <div
-            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-surface-200 bg-surface-50 text-sm font-bold text-surface-700"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50 text-sm font-bold text-surface-700"
           >
             {{ companyInitials(company.name) }}
           </div>
@@ -68,7 +68,7 @@
       <!-- Detail Panels -->
       <div class="grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-2">
         <!-- Phone Numbers -->
-        <section class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+        <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4">
           <h3 class="m-0 mb-3 text-xs font-semibold uppercase tracking-wider text-surface-500">
             Phone Numbers
           </h3>
@@ -107,7 +107,7 @@
         </section>
 
         <!-- Mailing Address -->
-        <section class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+        <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4">
           <div class="mb-3 flex items-center justify-between">
             <h3 class="m-0 text-xs font-semibold uppercase tracking-wider text-surface-500">
               Mailing Address
@@ -134,7 +134,7 @@
         </section>
 
         <!-- Email Addresses -->
-        <section class="rounded-xl border border-surface-200 bg-surface-0 p-4 md:col-span-2">
+        <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 md:col-span-2">
           <h3 class="m-0 mb-3 text-xs font-semibold uppercase tracking-wider text-surface-500">
             Email Addresses
           </h3>

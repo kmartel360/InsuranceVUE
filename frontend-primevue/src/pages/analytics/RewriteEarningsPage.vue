@@ -73,7 +73,7 @@
 
     <div
       v-else-if="error"
-      class="flex flex-col items-center gap-3 rounded-xl border border-surface-200 bg-surface-0 py-16 text-surface-500"
+      class="flex flex-col items-center gap-3 rounded-[2px] border border-surface-200 bg-surface-0 py-16 text-surface-500"
     >
       <i class="pi pi-exclamation-circle text-4xl text-red-500" />
       <p class="m-0 text-sm">{{ error }}</p>
@@ -81,15 +81,13 @@
     </div>
 
     <template v-else-if="data">
-      <!-- ── Executive 4-KPI Strip ──────────────────────────────────── -->
+      <!-- ── Executive 4-Cell Joined Hairline KPI Strip ─────────────── -->
       <section
         aria-label="Earnings summary"
-        class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        class="grid grid-cols-1 gap-px overflow-hidden rounded-[2px] border border-surface-200 bg-surface-200 sm:grid-cols-2 xl:grid-cols-4"
       >
         <!-- Total Earnings -->
-        <div
-          class="flex flex-col justify-between rounded-xl border border-surface-200 bg-surface-0 p-4"
-        >
+        <div class="flex flex-col justify-between bg-surface-0 p-4">
           <div>
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
@@ -123,9 +121,7 @@
         </div>
 
         <!-- Renewals -->
-        <div
-          class="flex flex-col justify-between rounded-xl border border-surface-200 bg-surface-0 p-4"
-        >
+        <div class="flex flex-col justify-between bg-surface-0 p-4">
           <div>
             <div class="flex items-center justify-between gap-2">
               <span
@@ -161,9 +157,7 @@
         </div>
 
         <!-- New Business -->
-        <div
-          class="flex flex-col justify-between rounded-xl border border-surface-200 bg-surface-0 p-4"
-        >
+        <div class="flex flex-col justify-between bg-surface-0 p-4">
           <div>
             <div class="flex items-center justify-between gap-2">
               <span
@@ -199,9 +193,7 @@
         </div>
 
         <!-- Monthly Average & Pace -->
-        <div
-          class="flex flex-col justify-between rounded-xl border border-surface-200 bg-surface-0 p-4"
-        >
+        <div class="flex flex-col justify-between bg-surface-0 p-4">
           <div>
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
@@ -230,7 +222,7 @@
       </section>
 
       <!-- ── Unified Monthly Performance Chart ──────────────────────── -->
-      <section class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+      <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4">
         <div
           class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-100 pb-3"
         >
@@ -257,7 +249,7 @@
               class="rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
               :class="
                 chartMode === 'stacked'
-                  ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                  ? 'bg-surface-0 font-semibold text-surface-900'
                   : 'bg-transparent text-surface-500 hover:text-surface-900'
               "
               :aria-pressed="chartMode === 'stacked'"
@@ -270,7 +262,7 @@
               class="rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
               :class="
                 chartMode === 'yoy'
-                  ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                  ? 'bg-surface-0 font-semibold text-surface-900'
                   : 'bg-transparent text-surface-500 hover:text-surface-900'
               "
               :aria-pressed="chartMode === 'yoy'"
@@ -307,7 +299,7 @@
       <div class="grid grid-cols-1 gap-4 xl:grid-cols-12 items-start">
         <!-- LEFT: Monthly Ledger -->
         <section
-          class="xl:col-span-8 rounded-xl border border-surface-200 bg-surface-0 overflow-hidden"
+          class="xl:col-span-8 rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden"
         >
           <div
             class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 px-4 py-3"
@@ -510,7 +502,7 @@
 
         <!-- RIGHT: Revenue Mix (By Insurer | By LOB) -->
         <aside
-          class="xl:col-span-4 rounded-xl border border-surface-200 bg-surface-0 overflow-hidden"
+          class="xl:col-span-4 rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden"
         >
           <div
             class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 px-4 py-3"
@@ -528,7 +520,7 @@
                 class="rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
                 :class="
                   mixTab === 'company'
-                    ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                    ? 'bg-surface-0 font-semibold text-surface-900'
                     : 'bg-transparent text-surface-500 hover:text-surface-900'
                 "
                 :aria-pressed="mixTab === 'company'"
@@ -541,7 +533,7 @@
                 class="rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
                 :class="
                   mixTab === 'lob'
-                    ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                    ? 'bg-surface-0 font-semibold text-surface-900'
                     : 'bg-transparent text-surface-500 hover:text-surface-900'
                 "
                 :aria-pressed="mixTab === 'lob'"

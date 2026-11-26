@@ -32,20 +32,18 @@
             Layout test
           </span>
           <div
-            class="inline-flex border border-surface-200 bg-surface-100 p-0.5"
-            :class="layoutVariant === 'b' ? 'rounded-none' : 'rounded-lg'"
+            class="inline-flex rounded border border-surface-200 bg-surface-100 p-0.5"
             role="group"
             aria-label="Client detail layout variant"
           >
             <button
               type="button"
-              class="cursor-pointer border-none px-2 py-0.5 text-xs transition-colors"
-              :class="[
-                layoutVariant === 'b' ? 'rounded-none' : 'rounded-md',
+              class="cursor-pointer rounded-[2px] border-none px-2 py-0.5 text-xs transition-colors"
+              :class="
                 layoutVariant === 'a'
                   ? 'bg-surface-0 font-semibold text-surface-900'
-                  : 'bg-transparent font-medium text-surface-500 hover:text-surface-900',
-              ]"
+                  : 'bg-transparent font-medium text-surface-500 hover:text-surface-900'
+              "
               :aria-pressed="layoutVariant === 'a'"
               @click="setLayoutVariant('a')"
             >
@@ -53,13 +51,12 @@
             </button>
             <button
               type="button"
-              class="cursor-pointer border-none px-2 py-0.5 text-xs transition-colors"
-              :class="[
-                layoutVariant === 'b' ? 'rounded-none' : 'rounded-md',
+              class="cursor-pointer rounded-[2px] border-none px-2 py-0.5 text-xs transition-colors"
+              :class="
                 layoutVariant === 'b'
                   ? 'bg-surface-0 font-semibold text-surface-900'
-                  : 'bg-transparent font-medium text-surface-500 hover:text-surface-900',
-              ]"
+                  : 'bg-transparent font-medium text-surface-500 hover:text-surface-900'
+              "
               :aria-pressed="layoutVariant === 'b'"
               @click="setLayoutVariant('b')"
             >

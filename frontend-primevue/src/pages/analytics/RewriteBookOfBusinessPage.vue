@@ -22,7 +22,7 @@
             class="cursor-pointer rounded-md border-none px-3 py-1.5 text-xs font-medium transition-colors"
             :class="
               activeOnly
-                ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                ? 'bg-surface-0 font-semibold text-surface-900'
                 : 'bg-transparent text-surface-500 hover:text-surface-900'
             "
             :aria-pressed="activeOnly"
@@ -35,7 +35,7 @@
             class="cursor-pointer rounded-md border-none px-3 py-1.5 text-xs font-medium transition-colors"
             :class="
               !activeOnly
-                ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                ? 'bg-surface-0 font-semibold text-surface-900'
                 : 'bg-transparent text-surface-500 hover:text-surface-900'
             "
             :aria-pressed="!activeOnly"
@@ -58,7 +58,7 @@
             class="cursor-pointer rounded-md border-none px-3 py-1.5 text-xs font-medium transition-colors"
             :class="
               segmentFilter === opt.value
-                ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                ? 'bg-surface-0 font-semibold text-surface-900'
                 : 'bg-transparent text-surface-500 hover:text-surface-900'
             "
             :aria-pressed="segmentFilter === opt.value"
@@ -106,7 +106,7 @@
     <!-- Error state -->
     <div
       v-else-if="error"
-      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-surface-200 bg-surface-0 py-14 text-surface-500"
+      class="flex flex-col items-center justify-center gap-3 rounded-[2px] border border-surface-200 bg-surface-0 py-14 text-surface-500"
     >
       <i class="pi pi-exclamation-circle text-3xl text-red-500" />
       <p class="m-0 text-sm">{{ error }}</p>
@@ -118,7 +118,7 @@
       <!-- Empty state -->
       <div
         v-if="data.summary.total_policies === 0"
-        class="flex flex-col items-center justify-center gap-2 rounded-xl border border-surface-200 bg-surface-0 py-16 text-center text-surface-500"
+        class="flex flex-col items-center justify-center gap-2 rounded-[2px] border border-surface-200 bg-surface-0 py-16 text-center text-surface-500"
       >
         <i class="pi pi-briefcase text-3xl text-surface-300" />
         <p class="m-0 text-sm font-semibold text-surface-700">No policies in this window</p>
@@ -132,12 +132,12 @@
       </div>
 
       <template v-else>
-        <!-- 1. Five-Card Compact KPI Strip -->
+        <!-- 1. Five-Cell Joined Hairline KPI Strip -->
         <section
           aria-label="Portfolio summary"
-          class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5"
+          class="grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-surface-200 bg-surface-200 md:grid-cols-3 xl:grid-cols-5"
         >
-          <div class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5">
+          <div class="bg-surface-0 px-4 py-3.5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Written Premium
             </div>
@@ -149,7 +149,7 @@
             </div>
           </div>
 
-          <div class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5">
+          <div class="bg-surface-0 px-4 py-3.5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               {{ activeOnly ? "Active Policies" : "Reported Terms" }}
             </div>
@@ -167,7 +167,7 @@
             </div>
           </div>
 
-          <div class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5">
+          <div class="bg-surface-0 px-4 py-3.5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Unique Accounts
             </div>
@@ -187,7 +187,7 @@
             </div>
           </div>
 
-          <div class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5">
+          <div class="bg-surface-0 px-4 py-3.5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Confirmed Commission
             </div>
@@ -199,7 +199,7 @@
             </div>
           </div>
 
-          <div class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5">
+          <div class="bg-surface-0 px-4 py-3.5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Carrier Footprint
             </div>
@@ -215,7 +215,7 @@
         <!-- 2. Height-Balanced 2-Column Portfolio Analytics Row -->
         <section class="grid grid-cols-1 gap-4 xl:grid-cols-12">
           <!-- Left (7 cols): Personal vs Commercial + Top 8 Insurers + Other -->
-          <div class="flex flex-col rounded-xl border border-surface-200 bg-surface-0 p-4 xl:col-span-7">
+          <div class="flex flex-col rounded-[2px] border border-surface-200 bg-surface-0 p-4 xl:col-span-7">
             <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
               <h3 class="m-0 text-xs font-semibold uppercase tracking-wider text-surface-500">
                 Portfolio Split &amp; Carrier Concentration
@@ -232,7 +232,7 @@
                   class="cursor-pointer rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors"
                   :class="
                     carrierMetric === m.value
-                      ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                      ? 'bg-surface-0 font-semibold text-surface-900'
                       : 'bg-transparent text-surface-500 hover:text-surface-900'
                   "
                   :aria-pressed="carrierMetric === m.value"
@@ -371,7 +371,7 @@
           </div>
 
           <!-- Right (5 cols): Cross-Carrier Line of Business Mix (Top 8 + Other) -->
-          <div class="flex flex-col rounded-xl border border-surface-200 bg-surface-0 p-4 xl:col-span-5">
+          <div class="flex flex-col rounded-[2px] border border-surface-200 bg-surface-0 p-4 xl:col-span-5">
             <div class="mb-3.5 flex items-center justify-between gap-2">
               <h3 class="m-0 text-xs font-semibold uppercase tracking-wider text-surface-500">
                 Line of Business Mix
@@ -438,7 +438,7 @@
         <section
           v-if="activeOnly && renewalExposure"
           aria-label="Upcoming renewal exposure"
-          class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-200 bg-surface-0 px-4 py-3"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-surface-200 bg-surface-0 px-4 py-3"
         >
           <div class="flex items-center gap-2">
             <i class="pi pi-calendar text-xs text-surface-500" />
@@ -493,7 +493,7 @@
         </section>
 
         <!-- 4. Searchable / Sortable / Expandable Breakdown Workspace -->
-        <section class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+        <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
             <div class="flex flex-wrap items-center gap-2">
               <div
@@ -506,7 +506,7 @@
                   class="cursor-pointer rounded-md border-none px-3 py-1.5 text-xs font-medium transition-colors"
                   :class="
                     tableGroup === 'company'
-                      ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                      ? 'bg-surface-0 font-semibold text-surface-900'
                       : 'bg-transparent text-surface-500 hover:text-surface-900'
                   "
                   :aria-pressed="tableGroup === 'company'"
@@ -519,7 +519,7 @@
                   class="cursor-pointer rounded-md border-none px-3 py-1.5 text-xs font-medium transition-colors"
                   :class="
                     tableGroup === 'lob'
-                      ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                      ? 'bg-surface-0 font-semibold text-surface-900'
                       : 'bg-transparent text-surface-500 hover:text-surface-900'
                   "
                   :aria-pressed="tableGroup === 'lob'"

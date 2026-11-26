@@ -207,8 +207,8 @@ onActivated(() => {
     </div>
     <template v-else-if="quote">
       <!-- Clean Policy Header Card -->
-      <header class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
+      <header class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+        <div class="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5">
           <div class="flex min-w-0 items-start gap-2.5">
             <Button
               icon="pi pi-arrow-left"
@@ -291,12 +291,12 @@ onActivated(() => {
           </div>
         </div>
 
-        <!-- Compact Inline Metadata Strip -->
+        <!-- Compact Hairline Metadata Strip -->
         <div
           v-if="snapshot"
-          class="mt-3.5 grid grid-cols-2 gap-3 border-t border-surface-100 pt-3 lg:grid-cols-4"
+          class="grid grid-cols-2 gap-px border-t border-surface-200 bg-surface-200 lg:grid-cols-4"
         >
-          <div>
+          <div class="bg-surface-0 px-4 py-2.5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Policy Term
             </div>
@@ -304,7 +304,7 @@ onActivated(() => {
               {{ formatDate(snapshot.start_date) }} – {{ formatDate(snapshot.expiry_date) }}
             </div>
           </div>
-          <div>
+          <div class="bg-surface-0 px-4 py-2.5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Term Premium
             </div>
@@ -312,7 +312,7 @@ onActivated(() => {
               {{ snapshot.premium !== null ? formatCurrency(snapshot.premium) : "—" }}
             </div>
           </div>
-          <div>
+          <div class="bg-surface-0 px-4 py-2.5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Insurer
             </div>
@@ -320,7 +320,7 @@ onActivated(() => {
               {{ quote.insurance_company_name || snapshot.commission_basis?.company?.name || "—" }}
             </div>
           </div>
-          <div>
+          <div class="bg-surface-0 px-4 py-2.5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Insured Locations
             </div>

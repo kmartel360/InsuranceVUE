@@ -23,7 +23,7 @@
             class="cursor-pointer rounded-md border-none px-3 py-1.5 text-xs font-medium transition-colors"
             :class="
               activeFilter === opt.value
-                ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                ? 'bg-surface-0 font-semibold text-surface-900'
                 : 'bg-transparent text-surface-500 hover:text-surface-900'
             "
             :aria-pressed="activeFilter === opt.value"
@@ -84,7 +84,7 @@
     <!-- ── Error State ────────────────────────────────────────────────────── -->
     <div
       v-else-if="error"
-      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-surface-200 bg-surface-0 py-14 text-surface-500"
+      class="flex flex-col items-center justify-center gap-3 rounded-[2px] border border-surface-200 bg-surface-0 py-14 text-surface-500"
     >
       <i class="pi pi-exclamation-circle text-3xl text-red-500" />
       <p class="m-0 text-sm">{{ error }}</p>
@@ -100,12 +100,12 @@
 
     <!-- ── Main Content ───────────────────────────────────────────────────── -->
     <template v-else>
-      <!-- 1. Five-Card Compact KPI Strip -->
+      <!-- 1. Five-Cell Joined Hairline KPI Strip -->
       <section
         aria-label="Renewal summary"
-        class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5"
+        class="grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-surface-200 bg-surface-200 md:grid-cols-3 xl:grid-cols-5"
       >
-        <div class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5">
+        <div class="bg-surface-0 px-4 py-3.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Expiring
@@ -130,7 +130,7 @@
           </div>
         </div>
 
-        <div class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5">
+        <div class="bg-surface-0 px-4 py-3.5">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Premium at Risk
           </div>
@@ -142,11 +142,11 @@
           </div>
         </div>
 
-        <div class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5">
+        <div class="bg-surface-0 px-4 py-3.5">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Commission at Risk
           </div>
-          <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-primary">
+          <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
             {{ fmtShort(totalAtRiskCommission) }}
           </div>
           <div class="mt-1 truncate text-xs text-surface-500 tabular-nums">
@@ -154,7 +154,7 @@
           </div>
         </div>
 
-        <div class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5">
+        <div class="bg-surface-0 px-4 py-3.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Pipeline Progress
@@ -167,29 +167,29 @@
             {{ actionedCount }}
             <span class="text-sm font-normal text-surface-400">/ {{ kpiTerms.length }}</span>
           </div>
-          <div class="mt-2 h-1.5 w-full rounded-full bg-surface-100 overflow-hidden">
+          <div class="mt-2 h-1.5 w-full overflow-hidden rounded-[2px] bg-surface-100">
             <div
-              class="h-full rounded-full bg-primary transition-all"
+              class="h-full bg-primary transition-all"
               :style="{ width: `${actionedPct}%` }"
             />
           </div>
         </div>
 
-        <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 px-4 py-3.5">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-600">
+        <div class="bg-surface-0 px-4 py-3.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Marked Renewed
           </div>
           <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-emerald-700">
             {{ renewedCount }}
           </div>
-          <div class="mt-1 truncate text-xs text-surface-600 tabular-nums">
+          <div class="mt-1 truncate text-xs text-surface-500 tabular-nums">
             {{ quotedCount }} quoted · {{ contactedCount }} contacted
           </div>
         </div>
       </section>
 
       <!-- 2. Unified Pipeline Card (Filters + Table) -->
-      <div class="rounded-xl border border-surface-200 bg-surface-0 overflow-hidden">
+      <div class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
         <!-- Toolbar -->
         <div
           class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 px-4 py-3"

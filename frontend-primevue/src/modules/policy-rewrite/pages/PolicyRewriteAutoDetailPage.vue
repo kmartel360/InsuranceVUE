@@ -420,9 +420,9 @@ onActivated(() => {
 
 <template>
   <div class="space-y-4">
-    <!-- Clean Policy Header Card (3 controls replacing 10 buttons + inline metadata strip) -->
-    <header class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-4">
-      <div class="flex flex-wrap items-start justify-between gap-3">
+    <!-- Clean Policy Header Card (3 controls replacing 10 buttons + hairline metadata strip) -->
+    <header class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+      <div class="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5">
         <div class="flex min-w-0 items-start gap-2.5">
           <Button
             icon="pi pi-arrow-left"
@@ -461,11 +461,11 @@ onActivated(() => {
               <button
                 v-if="detail?.status === 'issued' && detail.transaction?.status === 'pending'"
                 type="button"
-                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100"
                 aria-label="Finance pending — open Financials tab"
                 @click="viewFinancials"
               >
-                <span class="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                <span class="h-1.5 w-1.5 rounded-none bg-amber-500" />
                 Finance pending &rarr;
               </button>
             </div>
@@ -537,12 +537,12 @@ onActivated(() => {
         </div>
       </div>
 
-      <!-- Compact 4-Column Inline Metadata & Revision Strip -->
+      <!-- Compact 4-Column Hairline Metadata & Revision Strip -->
       <div
         v-if="snapshot && revision"
-        class="mt-3.5 grid grid-cols-2 gap-3 border-t border-surface-100 pt-3 lg:grid-cols-4"
+        class="grid grid-cols-2 gap-px border-t border-surface-200 bg-surface-200 lg:grid-cols-4"
       >
-        <div>
+        <div class="bg-surface-0 px-4 py-2.5">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Policy Term
           </div>
@@ -556,7 +556,7 @@ onActivated(() => {
             {{ snapshot.contract_data.drivers.length === 1 ? "driver" : "drivers" }}
           </div>
         </div>
-        <div>
+        <div class="bg-surface-0 px-4 py-2.5">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Term Premium
           </div>
@@ -567,7 +567,7 @@ onActivated(() => {
             {{ snapshot.commission_basis?.company?.name ?? "Insurer" }}
           </div>
         </div>
-        <div>
+        <div class="bg-surface-0 px-4 py-2.5">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Financial Status
           </div>
@@ -601,7 +601,7 @@ onActivated(() => {
             }}
           </div>
         </div>
-        <div>
+        <div class="bg-surface-0 px-4 py-2.5">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Snapshot Revision
           </div>
@@ -615,19 +615,23 @@ onActivated(() => {
         </div>
       </div>
 
-      <Message v-if="snapshot && revision && staleReview" severity="warn" :closable="false" class="mt-3">
-        Historical review: the quote has changed since this revision. Review the current version
-        before issue.
-      </Message>
-      <Message
-        v-else-if="snapshot && revision && detail?.status === 'issued' && revision.revision_type === 'review'"
-        severity="info"
-        :closable="false"
-        class="mt-3"
+      <div
+        v-if="
+          snapshot &&
+          revision &&
+          (staleReview || (detail?.status === 'issued' && revision.revision_type === 'review'))
+        "
+        class="border-t border-surface-200 px-4 py-3"
       >
-        You are viewing a review, not the issued revision. Open the issued revision below to view
-        the bound contract.
-      </Message>
+        <Message v-if="staleReview" severity="warn" :closable="false">
+          Historical review: the quote has changed since this revision. Review the current version
+          before issue.
+        </Message>
+        <Message v-else severity="info" :closable="false">
+          You are viewing a review, not the issued revision. Open the issued revision below to view
+          the bound contract.
+        </Message>
+      </div>
     </header>
     <div v-if="loading" class="space-y-4" role="status" aria-label="Loading saved contract">
       <Skeleton height="4rem" /><Skeleton height="22rem" />
@@ -675,7 +679,7 @@ onActivated(() => {
                 Financials
                 <span
                   v-if="detail.transaction?.status === 'pending'"
-                  class="h-1.5 w-1.5 rounded-full bg-amber-500"
+                  class="h-1.5 w-1.5 rounded-none bg-amber-500"
                   aria-label="Pending"
                 />
               </span>
@@ -877,7 +881,7 @@ onActivated(() => {
                 ref="financialSection"
                 tabindex="-1"
                 aria-label="Issued new-business financials"
-                class="rounded-xl border border-surface-200 bg-surface-0 p-4 md:p-6"
+                class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 md:p-5"
               >
                 <div class="mb-2 flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -1226,7 +1230,7 @@ onActivated(() => {
 <style scoped>
 .snapshot-white-panel {
   border: 1px solid var(--p-content-border-color);
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--p-content-background);
 }
 .snapshot-read-columns {

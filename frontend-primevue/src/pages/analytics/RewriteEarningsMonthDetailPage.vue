@@ -40,8 +40,10 @@
 
     <template v-else-if="detail">
       <!-- KPI row -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+      <div
+        class="grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-surface-200 bg-surface-200 lg:grid-cols-4"
+      >
+        <div class="bg-surface-0 p-4">
           <p class="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Adjusted Commission
           </p>
@@ -53,7 +55,7 @@
             {{ fmt(detail.adjustment) }}
           </p>
         </div>
-        <div class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+        <div class="bg-surface-0 p-4">
           <p class="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Premium
           </p>
@@ -61,7 +63,7 @@
             {{ fmt(totals.premium) }}
           </p>
         </div>
-        <div class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+        <div class="bg-surface-0 p-4">
           <p class="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Transactions
           </p>
@@ -69,7 +71,7 @@
             {{ detail.transactions.length }}
           </p>
         </div>
-        <div class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+        <div class="bg-surface-0 p-4">
           <p class="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Reconciled
           </p>

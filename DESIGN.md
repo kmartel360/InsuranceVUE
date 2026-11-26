@@ -1,229 +1,259 @@
 ---
 name: InsureManager
-description: PrimeVue-based insurance workflow UI for broker operations.
+version: "2.0"
+description: Complete operational design language for InsureManager — calm, compact, architectural brokerage software built on PrimeVue 4 and Tailwind CSS v4.
 colors:
   action-slate: "#6b7280"
   action-slate-press: "#4b5563"
   shell-navy: "#152638"
+  shell-navy-mid: "#273f57"
   shell-navy-hover: "#435161"
   shell-navy-soft: "#687a8f"
   neutral-ink: "#111827"
-  neutral-bg: "#f9fafb"
+  neutral-body: "#374151"
+  neutral-muted: "#6b7280"
+  neutral-subtle: "#9ca3af"
+  neutral-bg: "#f6f7f9"
   neutral-panel: "#ffffff"
-  neutral-border: "#e5e7eb"
+  neutral-header-band: "#fafbfc"
+  neutral-border: "#d8dee6"
+  neutral-border-soft: "#eef1f5"
+  status-emerald: "#059669"
+  status-emerald-ink: "#047857"
   status-amber: "#f59e0b"
+  status-amber-ink: "#92400e"
+  status-red: "#dc2626"
 typography:
-  display:
-    fontFamily: "Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
-    fontSize: "2rem"
+  fontFamily: "Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+  pageTitle:
+    fontSize: "1.25rem"
+    fontWeight: 600
+    lineHeight: 1.25
+    letterSpacing: "-0.015em"
+  sectionTitle:
+    fontSize: "0.875rem"
+    fontWeight: 600
+    lineHeight: 1.3
+  kpiValue:
+    fontSize: "1.375rem"
     fontWeight: 700
     lineHeight: 1.15
     letterSpacing: "-0.02em"
-  headline:
-    fontFamily: "Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
-    fontSize: "1.25rem"
-    fontWeight: 600
-    lineHeight: 1.2
-  title:
-    fontFamily: "Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
-    fontSize: "1rem"
-    fontWeight: 600
-    lineHeight: 1.3
   body:
-    fontFamily: "Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
-    fontSize: "0.9375rem"
+    fontSize: "0.875rem"
     fontWeight: 400
-    lineHeight: 1.5
+    lineHeight: 1.45
+  dense:
+    fontSize: "0.8125rem"
+    fontWeight: 400
+    lineHeight: 1.4
   label:
-    fontFamily: "Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
-    fontSize: "0.75rem"
+    fontSize: "0.6875rem"
     fontWeight: 600
     lineHeight: 1.2
-    letterSpacing: "0.08em"
-rounded:
-  sm: "8px"
-  md: "12px"
-  full: "999px"
+    letterSpacing: "0.06em"
+    textTransform: "uppercase"
+geometry:
+  panelRadius: "2px"
+  controlRadius: "4px"
+  badgeRadius: "2px"
+  avatarRadius: "2px"
+  indicatorRadius: "0px"
+  overlayRadius: "4px"
 spacing:
-  sm: "8px"
-  md: "16px"
-  lg: "20px"
-  xl: "24px"
-components:
-  button-primary:
-    backgroundColor: "{colors.action-slate}"
-    textColor: "{colors.neutral-panel}"
-    rounded: "{rounded.sm}"
-    padding: "0 16px"
-    height: "36px"
-  button-primary-hover:
-    backgroundColor: "{colors.action-slate-press}"
-    textColor: "{colors.neutral-panel}"
-    rounded: "{rounded.sm}"
-    padding: "0 16px"
-    height: "36px"
-  input-default:
-    backgroundColor: "{colors.neutral-panel}"
-    textColor: "{colors.neutral-ink}"
-    rounded: "{rounded.sm}"
-    padding: "0 16px"
-    height: "44px"
-  card-default:
-    backgroundColor: "{colors.neutral-panel}"
-    textColor: "{colors.neutral-ink}"
-    rounded: "{rounded.md}"
-    padding: "16px"
-  nav-item-active:
-    backgroundColor: "{colors.shell-navy-hover}"
-    textColor: "{colors.neutral-panel}"
-    rounded: "{rounded.sm}"
-    padding: "0 12px"
-    height: "40px"
+  pageCanvasPadding: "20px"
+  sectionGap: "16px"
+  panelPadding: "16px"
+  compactPadding: "12px"
+  tableCellPadding: "10px 14px"
 ---
 
-# Design System: InsureManager
+# InsureManager Design Language v2.0
 
-## 1. Overview
+## 1. Philosophy — "The Trusted Brokerage Desk"
 
-**Creative North Star: "The Trusted Brokerage Desk"**
+InsureManager is daily operational software for insurance brokers, CSRs, and agency administrators — not a consumer app or marketing site. Every screen should feel like a calm, precise financial ledger:
 
-This interface is a restrained operational workspace built for daily insurance work, not a showpiece. The visual language is calm, cool-toned, and procedural: white and light-surface work areas, a dark navy shell that anchors navigation, and a slate accent used for action and emphasis without turning the UI into a branded billboard.
+- **Architectural & Crisp:** Tight `2px` panel corners, `4px` interactive controls, `1px` hairline grids, and flat white surfaces on a cool light-mist ground. No bubbly `12px`–`16px` consumer cards or pill bloat.
+- **Calm & Neutral-First:** White and neutral surfaces carry 95% of the screen. Dark Brokerage Navy anchors navigation; Action Slate drives primary actions; semantic colors (emerald, amber, red) appear **only** when communicating real state or data meaning.
+- **Compact Operational Density:** Built for high-throughput desk work and rapid scanning. Single-line table rows, inline metadata strips, tight padding, and zero duplicate cards.
+- **Predictable Across Every Route:** Every screen maps to one of **four canonical page archetypes**, and every page shares the exact same typography scale, header control budget, badge language, and dark-mode token contract.
 
-The density is intentional. Tables, search, tabs, dialogs, and admin tools are allowed to carry real information as long as hierarchy stays sharp and controls remain familiar. PrimeVue conventions are an asset here: the UI earns trust by feeling standard where users expect standard behavior, then tightening the spacing and state language so the product feels deliberate rather than generic.
+---
 
-This system explicitly rejects interfaces that are playful or flashy, that feel like a marketing site, or that chase attention with decorative motion and trend styling. It should read as dependable business software the moment the user lands on it.
+## 2. Color System & Dark-Mode Contract
 
-**Key Characteristics:**
+**Implementation:** PrimeVue 4 (`src/plugins/theme.ts`) + Tailwind CSS v4 (`src/assets/main.css`), with automatic `.app-dark` remapping on `surface-*` tokens.
 
-- Calm cool-neutral surfaces with a darker shell for orientation
-- Fixed, compact type scale for scanability in dense workflows
-- Flat-by-default containers with light shadow reserved for overlays and lift moments
-- Familiar form controls and table patterns tuned for business throughput
-- Accent color used sparingly so actions stay legible and trustworthy
+### Surface & Ink Tokens (Always Use Semantic `surface-*` Utilities)
 
-**Implementation:** Built in `frontend-primevue/` on **PrimeVue 4** (custom `AppTheme` extending Aura in `src/plugins/theme.ts`) and **Tailwind CSS v4** (`src/assets/main.css`, `--app-sidebar-width: 260px`, `--app-header-height: 64px`). Dark mode uses the `.app-dark` class selector, letting PrimeVue's `--p-surface-*` tokens flip automatically across light and dark surfaces.
+| Role | Light Value | Tailwind Utility | Dark Mode (`.app-dark`) | Rule |
+|---|---|---|---|---|
+| **App Ground** | `#f6f7f9` | `bg-surface-ground` | Auto-flips to `surface-950` | Canvas behind panels |
+| **Panel Surface** | `#ffffff` | `bg-surface-0` | Auto-flips to `surface-950` | **Never** use `bg-white` on panels |
+| **Header Band / Sub-surface** | `#fafbfc` / `#f9fafb` | `bg-surface-50` | Auto-flips to `surface-900` | Panel header bars, table `<thead>`, subtle hover |
+| **Muted Control Fill** | `#f3f4f6` | `bg-surface-100` | Auto-flips to `surface-800` | Segmented toggle tracks, neutral count boxes |
+| **Primary Border** | `#d8dee6` / `#e5e7eb` | `border-surface-200` | Auto-flips to `surface-700` | All panel frames, dividers, hairline grids |
+| **Soft Row Divider** | `#eef1f5` / `#f3f4f6` | `border-surface-100` | Auto-flips to `surface-800` | Table rows and list item separators |
+| **Ledger Ink (Primary)** | `#111827` | `text-surface-900` | Auto-flips to `surface-0` | Titles, KPI numbers, primary table values. **Never** use `text-navy-900` for data text |
+| **Body Ink (Secondary)** | `#374151` | `text-surface-700` | Auto-flips to `surface-200` | Table secondary text, notes, action links |
+| **Muted Metadata** | `#6b7280` | `text-surface-500` | Auto-flips to `surface-400` | Uppercase field labels, subtitles, helper copy |
+| **Subtle Placeholder** | `#9ca3af` | `text-surface-400` | Auto-flips to `surface-500` | Icons, empty-state placeholders, separators |
 
-## 2. Colors
+### Brand & Semantic Accents ("The One Accent Rule")
 
-The palette is restrained and workmanlike: soft neutrals for content, navy for structure, and slate for action, with amber reserved for admin or caution states.
+| Role | Token / Hex | Usage | Forbidden Usage |
+|---|---|---|---|
+| **Action Slate (Primary)** | `primary` (`#6b7280`, press `#4b5563`) | Primary CTA buttons, active focus rings, primary links | Decorative backgrounds or badges |
+| **Brokerage Navy (Shell & Data)** | `navy-900` (`#152638`), `navy-700` (`#273f57`), `navy-400` (`#687a8f`) | Left sidebar shell, active tab underline, primary chart/bar series (Personal / Renewals) | Body text or KPI numbers (breaks `.app-dark`) |
+| **Emerald (Positive / Active)** | `emerald-600` / `emerald-700` (`#059669` / `#047857`), fill `emerald-50`, border `emerald-200` | Active/Issued status, positive YoY deltas, New Business / Commercial series, reconciled counts | Decorative icons |
+| **Admin Amber (Caution / Pending)** | `amber-500` / `amber-800` (`#f59e0b` / `#92400e`), fill `amber-50`, border `amber-200` | Finance pending, expiring soon, high priority, manual adjustments, action banners, admin mode | Marketing callouts |
+| **Red (Danger / Negative)** | `red-600` (`#dc2626`), fill `red-50`, border `red-200` | Destructive actions, negative deltas, overdue/urgent alerts, validation errors | Generic warnings |
 
-### Primary
+**Explicitly Disallowed Colors:** No `violet-*`, `purple-*`, `indigo-*`, `sky-*`, `cyan-*`, `pink-*`, `rose-*`, or raw Tailwind grays (`slate-*`, `gray-*`, `zinc-*`) in product pages.
 
-- **Action Slate** (`#6b7280`): The main interactive accent for primary buttons, avatars, active emphasis, and utility actions that need visibility without shouting.
+---
 
-### Secondary
+## 3. Typography System
 
-- **Brokerage Navy** (`#152638`): The structural shell color for side navigation and branded anchoring surfaces. It frames the product and carries the application's strongest identity signal.
+**Single Family Rule:** **Inter** (`var(--font-sans)`) across 100% of the UI — headings, body, tables, charts, codes, and policy numbers. **Never use `font-mono`.** Always apply `tabular-nums` to currency, counts, percentages, dates, phone numbers, policy numbers, and customer codes so columns align cleanly.
 
-### Tertiary
+| Level | Size / Weight | Tracking / Leading | Tailwind Class Recipe | Usage |
+|---|---|---|---|---|
+| **Page Title (`<h2>`)** | `1.25rem` (20px) / `600` | `tracking-tight`, `leading-tight` | `m-0 text-xl font-semibold tracking-tight text-surface-900` | Top heading on every page (list, detail, analytics) |
+| **Dossier Title (`<h2>`)** | `1.125rem` (18px) / `600` | `tracking-tight`, `leading-snug` | `m-0 text-lg font-semibold leading-snug tracking-tight text-surface-900` | Pinned left dossier client/member name |
+| **KPI Hero Value** | `1.375rem`–`1.5rem` / `700` | `tracking-tight`, `tabular-nums` | `text-2xl font-bold tabular-nums tracking-tight text-surface-900` | Analytics & overview KPI cells (`text-sm font-bold` in compact 2×2 dossier grid) |
+| **Section / Card Title (`<h3>`)** | `0.875rem` (14px) / `600` | `leading-snug` | `m-0 text-sm font-semibold text-surface-900` | Sub-panel headings, modal section headings |
+| **Body / Table Primary** | `0.875rem` (14px) / `400`–`600` | `leading-normal` | `text-sm text-surface-900` (or `font-semibold`) | Main table cells, form inputs, dialog prose |
+| **Dense Operational Copy** | `0.75rem`–`0.8125rem` (12–13px) | `leading-snug` | `text-xs text-surface-700` / `text-surface-500` | Subtitles, metadata rows, notes, secondary table lines |
+| **Micro-Label (Header / KPI)** | `0.6875rem` (11px) / `600` | `uppercase tracking-wider` | `text-[11px] font-semibold uppercase tracking-wider text-surface-500` | Panel header bars, KPI labels, table `<th>`, form field labels |
 
-- **Admin Amber** (`#f59e0b`): A limited-use state color for admin emphasis, warnings, and highlighted exceptions. It is not a decorative accent.
+---
 
-### Neutral
+## 4. Geometry, Borders & Elevation
 
-- **Ground Mist** (`#f9fafb`): The default application ground behind content.
-- **Panel White** (`#ffffff`): Cards, forms, dialogs, and focused work surfaces.
-- **Ledger Ink** (`#111827`): Primary text and high-contrast data.
-- **Quiet Border** (`#e5e7eb`): Dividers, field strokes, and container edges.
-- **Sidebar Steel** (`#435161`): Active navigation fill and darker shell hover treatment.
-- **Sidebar Slate** (`#687a8f`): Muted shell text and softer shell highlights.
+To balance architectural ledger crispness with modern PrimeVue ergonomics across standard office displays:
 
-### Named Rules
+| Element | Border Radius | Border & Shadow |
+|---|---|---|
+| **Cards, Panels, Tables, Banners** | **`2px`** (`rounded-[2px]`) | `1px solid border-surface-200`, **flat (`shadow-none`)** |
+| **Buttons, Inputs, Selects, Segmented Toggles** | **`4px`** (`rounded`) | `1px solid border-surface-300` (inputs) / `border-surface-200` (secondary buttons) |
+| **Status Badges, Count Chips, Avatars** | **`2px`** (`rounded-[2px]`) | `1px solid` semantic border (never `rounded-full` pill bloat on status tags) |
+| **Status Indicators (Micro-Marks)** | **`0px`** (`rounded-none`, `6px × 6px`) | Solid semantic fill (`bg-emerald-600`, `bg-amber-500`, `bg-red-600`) |
+| **Popovers, Menus, Dialogs, Drawers** | **`4px`** (`rounded`) | `1px solid border-surface-200` + subtle lift (`0 4px 12px rgba(0, 0, 0, 0.08)`) |
 
-**The One Accent Rule.** Action Slate is the default accent on product surfaces. Navy structures the shell; amber signals exception. Do not turn every state into a different brand color.
+### Flat-By-Default & Hairline Grid Rules
+- **No decorative drop shadows on resting panels.** Hierarchy comes from surface contrast (`bg-surface-0` on `bg-surface-ground`), `1px` borders, `#fafbfc` (`bg-surface-50`) panel header bands, and typography weight.
+- **Joined Hairline KPI Strips:** Instead of 4 floating boxes with gaps, KPI strips use a single framed container with `1px` internal hairlines (`grid gap-px border border-surface-200 bg-surface-200` where each cell has `bg-surface-0`).
+- **No double page padding:** `AppLayout.vue` owns the `p-5` canvas padding. Individual pages **must not** add outer `p-4` / `p-5` wrappers.
 
-**The Shell Separation Rule.** The dark navy family belongs to navigation and framing surfaces first. Keep the main work canvas light so tasks, forms, and tables remain readable for long sessions.
+---
 
-## 3. Typography
+## 5. Action & Control Hierarchy ("The 3-Control Header Rule")
 
-**Display Font:** Inter (with system sans fallback)  
-**Body Font:** Inter (with system sans fallback)  
-**Label/Mono Font:** Inter (with system sans fallback)
+Every page header is strictly capped at **at most 3 top-level controls**:
 
-**Character:** This system uses one family and a tight scale. Inter gives the UI a clean business tone without feeling cold, and its range of weights supports dense data, compact labels, and strong page headers without introducing a second voice.
+1. **1 Primary Action (Solid Action Slate):** The single most frequent creation or workflow action (e.g., `+ New Quote ▾`, `Policy Change`, `Add Insurance Company`).
+2. **At most 1–2 Secondary Outlined Controls:** Grouped dropdowns or high-frequency utilities (e.g., `Documents ▾`, `Download PDF`, `Log Activity`).
+3. **1 Overflow Menu (`⋯`):** Everything secondary, infrequent, or admin-gated (`Renew Policy`, `Cancel / Manage Lifecycle`, `Edit Policy Number`, `Edit Transactions`, `Edit Assets`, `Merge Client`, `Deactivate`). Grouped with uppercase section headers (`Policy Lifecycle`, `Corrections & Servicing`, `Admin Maintenance`).
 
-### Hierarchy
+**Button Height Rhythm:**
+- Standard header & toolbar actions: `h-8`–`h-9` (`size="small"` in PrimeVue)
+- Inline row / panel actions: `h-7` (`size="small"`, compact) or quiet text links (`text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline`)
 
-- **Display** (700, `2rem`, 1.15): Reserved for major page and auth headings such as the login title or detail-page hero headers.
-- **Headline** (600, `1.25rem`, 1.2): Primary page titles on list and dashboard surfaces.
-- **Title** (600, `1rem`, 1.3): Card titles, section headings, and table-adjacent headings.
-- **Body** (400, `0.9375rem`, 1.5): Default UI copy, form values, table body content, and helper text. Long prose should still stay within readable line length, but most product copy is intentionally short.
-- **Label** (600, `0.75rem`, 1.2, `0.08em` letter-spacing): Small metadata, uppercase field labels, group headers, and compact UI annotations.
+---
 
-### Named Rules
+## 6. Canonical Component Patterns
 
-**The Fixed-Scale Rule.** Product screens use a fixed rem scale, not fluid headline theatrics. Consistency across routes matters more than dramatic size shifts.
+### Panel with Header Band
+```html
+<section class="rounded-[2px] border border-surface-200 bg-surface-0">
+  <div class="flex items-center justify-between border-b border-surface-200 bg-surface-50 px-4 py-2.5">
+    <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+      Section Title
+    </h3>
+    <button type="button" class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline">
+      Action
+    </button>
+  </div>
+  <div class="p-4">...</div>
+</section>
+```
 
-**The Scan-First Rule.** In dense views, weight and contrast do the hierarchy work before size does. Increase size sparingly; increase clarity aggressively.
+### Joined 4-Column Hairline KPI Strip
+```html
+<section class="grid grid-cols-2 gap-px border border-surface-200 bg-surface-200 lg:grid-cols-4 rounded-[2px] overflow-hidden">
+  <div class="bg-surface-0 px-4 py-3">
+    <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">Metric Label</div>
+    <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">$142,850</div>
+    <div class="mt-0.5 text-xs text-surface-500">Supporting context</div>
+  </div>
+</section>
+```
 
-## 4. Elevation
+### Full-Width Conditional Action Banner
+Only rendered when real actionable items exist; sits full-width at the top of the page above columns so panels stay flush.
+```html
+<div class="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-3.5 py-2 text-xs text-amber-800">
+  <div class="flex items-center gap-2 min-w-0">
+    <span class="h-1.5 w-1.5 shrink-0 bg-amber-500" />
+    <span class="truncate"><strong class="font-semibold">Action needed:</strong> ...</span>
+  </div>
+  <div class="flex items-center gap-3 shrink-0">
+    <button type="button" class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-amber-800 hover:underline">
+      Review &rarr;
+    </button>
+  </div>
+</div>
+```
 
-This system is flat by default with selective lift. Most work surfaces rely on panel color, border contrast, and spacing rather than heavy drop shadows. Shadows appear when a surface must separate from the flow: mobile drawer overlays, floating controls, transient pills, and dialogs.
+### Square Status Badge
+```html
+<span class="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+  <span class="h-1.5 w-1.5 shrink-0 bg-emerald-600" />
+  Active
+</span>
+```
 
-### Shadow Vocabulary
+### Data Table / Ledger
+- Header row: `bg-surface-50 border-b border-surface-200 text-[11px] font-semibold uppercase tracking-wider text-surface-500`
+- Body rows: `border-b border-surface-100 last:border-b-0 hover:bg-surface-50 transition-colors`
+- Right-aligned numeric columns: `text-right tabular-nums`
+- Compact cell padding: `px-3.5 py-2.5`
 
-- **Overlay Lift** (`box-shadow: 0 20px 40px rgba(0, 0, 0, 0.18)`): Mobile sidebar and large temporary overlays that must clearly sit above the workspace.
-- **Utility Lift** (`box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08)`): Small floating controls, drag handles, and compact utility chrome.
-- **Panel Lift** (`box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08)`): Lightweight dialog or popover separation when borders alone are not enough.
+---
 
-### Named Rules
+## 7. Four Canonical Page Archetypes (Dossier + Full-Width Hybrid)
 
-**The Flat-By-Default Rule.** If a surface is part of the normal work canvas, keep it flat. Use lift to indicate layering or temporary state, never to make ordinary cards feel fashionable.
+Every screen in InsureManager follows one of these four layouts:
 
-## 5. Components
+### Archetype 1 — People & Account Dossier (`AccountDetail`, `MemberDetail`)
+- **Full-width conditional alert banner** at top (only when pending financials / unrecorded opening premium / open follow-ups exist).
+- **2-Column Dossier Grid** (`xl:grid-cols-[316px_minmax(0,1fr)] gap-4 items-start`):
+  - **Left Sticky Dossier (`316px`):** Identity + Quick Actions → Hairline 2×2 Snapshot Grid (`In-Force Prem.`, `Total Comm.`, `Active Policies`, `Attention`) → Single-source Contact Info (Phone, Email, Mailing Address with 1-click Copy) → Household / Linked Accounts → Inline Notes.
+  - **Right Wide Workspace:** Full-height tabbed panel (`Policies`, `Quotes`, `Activities`, `Documents`) with inline tab-bar utility action (`+ Log Activity`), plus `Upcoming Follow-Ups` underneath when on non-activity tabs.
 
-### Buttons
+### Archetype 2 — Contract & Entity Detail (`Auto Policy`, `Home Policy`, `Commercial Policy`, `Insurer Detail`)
+- **Unified Top Header Card:** Back arrow, Title + Status Tag + clickable alert chip (e.g., `Finance pending →`), 1-line subtitle, **≤ 3 controls** (`Primary`, `Documents ▾`, `⋯`), and a **hairline-divided 4-column inline metadata strip** (`Policy Term`, `Term Premium`, `Financial Status`, `Snapshot Revision`).
+- **Full-Width Tabbed Workspace:** Clean horizontal tabs where every tab panel gets 100% width for dense tables, vehicle/driver/property disclosures, remarks, and documents.
 
-- **Shape:** Gently curved edges (`8px radius`).
-- **Primary:** Action Slate fill (`#6b7280`) with white text, compact height (`36px`), and moderate horizontal padding (`16px`). Primary buttons should feel dependable, not promotional.
-- **Hover / Focus:** Hover deepens to Action Slate Press (`#4b5563`). Focus treatment should stay clear and functional rather than glowing or theatrical.
-- **Secondary / Ghost / Tertiary:** Secondary actions rely on outline, text, or tonal contrast rather than competing with the primary action. Icon-only controls stay round and quiet.
+### Archetype 3 — Operational List & Work Queue (`Accounts`, `Renewals`, `Insurers`, `Activities`, `Admin Tables`)
+- **Compact Header:** Page Title + 1-line summary on left; ≤ 2 controls on right (segmented view toggle + primary action).
+- **Single-Row Filter Toolbar:** Search input, compact status/segment filters, active count, and `Clear` link inside a flat `2px` panel bar.
+- **Full-Width Ledger Table (or Structured Desk Cards):** Crisp hairline rows, right-aligned numeric columns, compact row actions (direct click to open, 1 overflow menu for secondary actions).
 
-### Chips
+### Archetype 4 — Analytics & Reporting (`Book of Business`, `Earnings`, `Earnings Month Detail`, `Dashboard`)
+- **Compact Header:** Page Title + scope/period badge on left; period selector + PDF export button on right.
+- **Joined 4-Cell Hairline KPI Bar:** Top-level metrics in a single framed horizontal ledger strip.
+- **12-Column Analytical Row:** Balanced 7/5 or 8/4 split for breakdowns/charts using the restrained brokerage palette (Navy `#273f57` / `#687a8f`, Emerald `#059669`, Amber `#d97706`).
+- **Full-Width Expandable Ledger Table:** Sortable, searchable breakdown with expandable detail sub-rows.
 
-- **Style:** Small tonal tags with muted semantic fills, compact text, and low visual mass.
-- **State:** Use chips for status or filtering cues, not decoration. Inactive or closed states should read quieter than active warnings.
+---
 
-### Cards / Containers
+## 8. Global Enforcement Plan (Code Architecture)
 
-- **Corner Style:** Soft panels with `12px` corners for standalone auth and summary surfaces; tighter `8px` corners are acceptable for utility chrome.
-- **Background:** Panel White (`#ffffff`) on Ground Mist (`#f9fafb`) is the default content pairing.
-- **Shadow Strategy:** Flat at rest. Add only Utility Lift or Panel Lift when the component floats above the page.
-- **Border:** Quiet Border (`#e5e7eb`) provides most separation.
-- **Internal Padding:** The dominant rhythm is `16px` with `20px` used for roomier shells and page padding.
+To guarantee every existing and future page inherits this design language automatically without ad-hoc Tailwind drift:
 
-### Inputs / Fields
-
-- **Style:** White or neutral-panel fields with clear borders, `44px` search/input height, and `8px` radii.
-- **Focus:** Focus should sharpen contrast and state clarity, not invent a new personality. Search and form controls should remain visually aligned with PrimeVue defaults and the app shell.
-- **Error / Disabled:** Errors use straightforward semantic contrast; disabled states dim without becoming low-contrast.
-
-### Navigation
-
-- **Style:** The app shell uses a dark navy sidebar (`#152638`) with muted slate labels by default and stronger filled active states (`#435161`).
-- **Typography:** Navigation labels use compact text (`0.875rem`-`0.9375rem`) with medium-to-semibold weight.
-- **States:** Default items stay quiet, hover brightens text and adds a subtle tonal fill, active items use solid fill plus strong contrast. Admin routes earn amber treatment because they represent a special mode, not a second brand.
-- **Mobile Treatment:** Navigation becomes an overlay drawer with clear shadow separation and an immediate close affordance.
-
-### Global Search
-
-- **Style:** Wide centered search inside the header, `44px` field height, generous internal padding, grouped result lists, and compact metadata lines.
-- **Behavior:** Search is a command surface for real work. Result rows prioritize the primary identifier first, then supporting metadata, with quiet directional icons or state tags.
-
-## 6. Do's and Don'ts
-
-### Do:
-
-- **Do** keep the main workspace light and readable, with dark navy reserved for shell framing and orientation.
-- **Do** use Action Slate (`#6b7280`) sparingly for primary actions and high-value emphasis.
-- **Do** keep headings, labels, buttons, and table cells on a tight fixed scale that supports scanning.
-- **Do** prefer flat panels with borders before adding shadows.
-- **Do** keep forms, tables, tabs, and dialogs visually familiar so the product feels dependable under daily use.
-
-### Don't:
-
-- **Don't** make the interface playful or flashy. This is a business web app.
-- **Don't** let the product feel like a marketing site through oversized hero styling, decorative gradients, or attention-seeking motion.
-- **Don't** flood content surfaces with navy, amber, or any other saturated accent; the work canvas must stay calm.
-- **Don't** use heavy shadows, glassmorphism, or decorative blur as the default surface treatment.
-- **Don't** invent novel form controls or non-standard navigation patterns when familiar PrimeVue patterns already serve the workflow.
+1. **Theme Preset (`frontend-primevue/src/plugins/theme.ts`):** Configure PrimeVue Aura semantic radius tokens (`borderRadius.none = 0px`, `xs = 2px`, `sm = 2px`, `md = 4px`, `lg = 4px`) so `Button`, `InputText`, `Select`, `Tag`, `Menu`, `Dialog`, `Card`, `DataTable`, and `Tabs` automatically render with crisp `2px`/`4px` geometry app-wide.
+2. **Global Utility Tokens (`frontend-primevue/src/assets/main.css`):** Define semantic surface/ground (`#f6f7f9`) and crisp border (`#d8dee6`) variables plus shared utility classes (`.im-panel`, `.im-panel-header`, `.im-kpi-strip`, `.im-badge`, `.im-alert-bar`, `.im-ledger-table`) that flip automatically under `.app-dark`.
+3. **Standardize Pages Incrementally:** Retire the A/B toggle once approved, apply the shared tokens across Dashboard, Accounts, Policies, Renewals, Analytics, Insurers, and Admin screens, and preserve `DESIGN.md` as the single source of truth for all future work.

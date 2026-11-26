@@ -1074,9 +1074,9 @@ defineExpose({
 </template>
 
 <style scoped>
-/* Enforce sharp architectural card corners across nested rails & tab panels */
+/* Enforce crisp 2px architectural panel corners across nested rails & tab panels */
 .square-rail-wrapper :deep(> section) {
-  border-radius: 0 !important;
+  border-radius: 2px !important;
 }
 
 .square-dossier-tabs :deep(.p-tablist-tab-list) {
@@ -1107,6 +1107,6 @@ defineExpose({
 
 .square-dossier-root :deep(.rounded-xl),
 .square-dossier-root :deep(.rounded-lg) {
-  border-radius: 0 !important;
+  border-radius: 2px !important;
 }
 </style>

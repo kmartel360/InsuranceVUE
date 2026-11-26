@@ -190,6 +190,8 @@ def test_protected_history_rejects_all_destructive_entrypoints(client, db, commi
             f"/api/policies/{term_id}/revert-to-quote", headers=headers, json=policy_payload(term),
         )
     else:
+        operator.is_admin = True
+        db.session.commit()
         response = client.post("/api/commissions/calculate", headers=headers, json={"policy_event_id": tx_id})
     assert response.status_code == 400, response.get_json()
     db.session.expire_all()
@@ -635,6 +637,7 @@ def test_direct_recalculation_refreshes_accruals_and_operator_without_changing_w
     tx = models.PolicyTransaction.query.one()
     agreement = db.session.get(models.CommissionCompanyAgreement, term.commission_agreement_id)
     agreement.commission_rate = Decimal("0.2")
+    operator.is_admin = True
     db.session.commit()
     response = client.post("/api/commissions/calculate", headers=headers, json={"policy_event_id": tx.id})
     assert response.status_code == 200, response.get_json()
@@ -649,6 +652,8 @@ def test_direct_calculation_cannot_redirect_commission_to_operator(client, db, c
     term, writer, operator, headers = commissioned
     assert issue(client, term, headers).status_code == 200
     tx = models.PolicyTransaction.query.one()
+    operator.is_admin = True
+    db.session.commit()
     response = client.post("/api/commissions/calculate", headers=headers, json={
         "policy_event_id": tx.id, "user_id": operator.id,
     })
