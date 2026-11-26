@@ -1,9 +1,30 @@
 <template>
-  <div class="p-4 space-y-5 md:p-5">
+  <DashboardDeskView
+    v-if="dashboardVariant === 'desk'"
+    @switch-classic="setDashboardVariant('classic')"
+  />
+  <div v-else class="p-4 space-y-5 md:p-5">
     <!-- ── Header ───────────────────────────────────────────────────────────── -->
     <div class="flex items-start justify-between gap-4 flex-wrap">
       <div class="space-y-1">
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Dashboard</h2>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h2 class="text-xl font-semibold text-surface-900 m-0">Dashboard</h2>
+          <div class="inline-flex rounded-lg border border-surface-200 bg-surface-0 p-0.5 text-xs">
+            <button
+              type="button"
+              class="rounded-md bg-transparent px-2.5 py-1 font-medium text-surface-600 hover:text-surface-900 border-0 cursor-pointer"
+              @click="setDashboardVariant('desk')"
+            >
+              New Desk
+            </button>
+            <button
+              type="button"
+              class="rounded-md bg-surface-700 px-2.5 py-1 font-semibold text-white border-0 cursor-default"
+            >
+              Classic
+            </button>
+          </div>
+        </div>
         <p class="text-sm text-surface-500 m-0">{{ monthLabel }} snapshot</p>
         <p v-if="editMode" class="text-sm text-surface-500 m-0">
           Drag cards to reorder them, resize column cards, and pin priority cards full width.
@@ -244,6 +265,7 @@ import ActivityDialog from "@/components/ActivityDialog.vue";
 import CloseActivityDialog from "@/components/CloseActivityDialog.vue";
 import type { CloseActivityTarget } from "@/components/CloseActivityDialog.vue";
 import DashboardCardContent from "./DashboardCardContent.vue";
+import DashboardDeskView from "@/components/dashboard/desk/DashboardDeskView.vue";
 import CardPickerDialog from "@/components/dashboard/CardPickerDialog.vue";
 import { getRecentClients, type RecentClientRecord } from "@/utils/recentClients";
 import { fmtDate } from "@/utils/datetime";
@@ -371,6 +393,33 @@ const allCardDefs: CardDef[] = [
 const cardDefMap = Object.fromEntries(allCardDefs.map((c) => [c.id, c]));
 
 const LAYOUT_KEY = "dashboardLayout";
+const VARIANT_KEY = "dashboardVariant";
+
+type DashboardVariant = "desk" | "classic";
+
+function loadDashboardVariant(): DashboardVariant {
+  try {
+    const saved = localStorage.getItem(VARIANT_KEY);
+    if (saved === "classic" || saved === "desk") return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return "desk";
+}
+
+const dashboardVariant = ref<DashboardVariant>(loadDashboardVariant());
+
+function setDashboardVariant(next: DashboardVariant) {
+  dashboardVariant.value = next;
+  try {
+    localStorage.setItem(VARIANT_KEY, next);
+  } catch {
+    // ignore storage errors
+  }
+  if (next === "classic" && _dashLastLoaded.value === 0) {
+    void loadDashboard();
+  }
+}
 
 // ─── Layout state (v4: flat grid with column spans + unified Action Queue card) ─
 interface ColCard {
@@ -1106,9 +1155,12 @@ async function loadCommissionTrend() {
   }
 }
 
-onMounted(loadDashboard);
+onMounted(() => {
+  if (dashboardVariant.value === "classic") void loadDashboard();
+});
 onActivated(() => {
+  if (dashboardVariant.value !== "classic") return;
   // Re-fetch if data is older than 60 seconds
-  if (Date.now() - _dashLastLoaded.value > 60_000) loadDashboard();
+  if (Date.now() - _dashLastLoaded.value > 60_000) void loadDashboard();
 });
 </script>

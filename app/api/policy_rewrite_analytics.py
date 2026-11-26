@@ -7,6 +7,7 @@ from app.auth import get_current_user
 from app.extensions import db
 from app.utils.core.audit import create_audit_log
 from app.services.policy import rewrite_analytics as reporting
+from app.services.policy import rewrite_dashboard_service as dashboard_service
 from .policy_rewrite_analytics_schemas import (
     RewriteBookOfBusinessQuerySchema,
     RewriteCommissionTrendQuerySchema,
@@ -135,6 +136,14 @@ def get_rewrite_policy_counts():
     if error:
         return error
     return jsonify({"success": True, "data": reporting.policy_counts(user.id)})
+
+
+@bp.route("/dashboard/summary", methods=["GET"])
+def get_rewrite_dashboard_summary():
+    user, error = _authenticated_user()
+    if error:
+        return error
+    return jsonify({"success": True, "data": dashboard_service.dashboard_summary(user)})
 
 
 @bp.route("/commission-trend", methods=["GET"])
