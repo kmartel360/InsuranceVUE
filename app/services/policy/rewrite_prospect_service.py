@@ -1,6 +1,8 @@
 """Rewrite-only quote summaries and prospect follow-up commands."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
+
+from sqlalchemy import func
 
 import models
 from app.extensions import db
@@ -8,6 +10,17 @@ from app.services.policy import rewrite_lines
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.utils.core.audit import create_audit_log
 from app.utils.core.optimistic_locking import check_version
+
+
+def effective_x_date_expr():
+    return func.coalesce(
+        models.PolicyRewriteQuote.x_date_follow_up_date,
+        models.PolicyRewriteQuote.start_date,
+    )
+
+
+def effective_x_date(quote):
+    return quote.x_date_follow_up_date or quote.start_date
 
 
 def _quotes_query():
@@ -50,12 +63,14 @@ def upcoming_x_dates(options, user):
     from app.api.utils import apply_account_visibility
 
     today = date.today()
+    x_date_col = effective_x_date_expr()
     query = _quotes_query().join(
         models.Account, models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
     ).add_entity(models.Account).filter(
         models.Account.is_prospect.is_(True),
-        models.PolicyRewriteQuote.start_date >= today - timedelta(days=14),
-        models.PolicyRewriteQuote.start_date <= today + timedelta(days=options["days"]),
+        models.PolicyRewriteQuote.x_date_dismissed_at.is_(None),
+        x_date_col >= today - timedelta(days=14),
+        x_date_col <= today + timedelta(days=options["days"]),
     )
     query = apply_account_visibility(query, user)
     if options.get("lob"):
@@ -69,11 +84,16 @@ def upcoming_x_dates(options, user):
         ))
     result = []
     for quote, line, account in query.order_by(
-        models.PolicyRewriteQuote.start_date, models.PolicyRewriteQuote.id,
+        x_date_col, models.PolicyRewriteQuote.id,
     ).all():
-        days_remaining = (quote.start_date - today).days
+        active_date = effective_x_date(quote)
+        days_remaining = (active_date - today).days
         result.append({
             **_quote_summary(quote, line),
+            "x_date": active_date.isoformat(),
+            "x_date_follow_up_date": (
+                quote.x_date_follow_up_date.isoformat() if quote.x_date_follow_up_date else None
+            ),
             "days_remaining": days_remaining,
             "overdue": days_remaining < 0,
             "prospect": {
@@ -87,6 +107,75 @@ def upcoming_x_dates(options, user):
             },
         })
     return result
+
+
+def apply_x_date_action(quote_id, data, user):
+    """Dismiss an X-date or push its follow-up date forward by 1 year without altering quote dates."""
+    from app.api.utils import account_in_scope
+
+    quote = (
+        models.PolicyRewriteQuote.query.filter_by(id=quote_id)
+        .with_for_update()
+        .populate_existing()
+        .one_or_none()
+    )
+    if quote is None:
+        raise PolicyRewriteQuoteError("X-date quote not found.", 404)
+    account = models.Account.query.filter_by(customer_code=quote.client_customer_code).one_or_none()
+    if account is None or not account.is_prospect or not account_in_scope(user, account):
+        raise PolicyRewriteQuoteError("X-date quote not found.", 404)
+    check_version(quote, data["version"])
+    if quote.status != "quote":
+        raise PolicyRewriteQuoteError("This quote is no longer an open draft.", 409)
+
+    action = data["action"]
+    before = {
+        "x_date_follow_up_date": (
+            quote.x_date_follow_up_date.isoformat() if quote.x_date_follow_up_date else None
+        ),
+        "x_date_dismissed_at": (
+            quote.x_date_dismissed_at.isoformat() if quote.x_date_dismissed_at else None
+        ),
+    }
+
+    if action == "next_year":
+        next_date = rewrite_lines.add_months(effective_x_date(quote), 12)
+        if next_date is None:
+            raise PolicyRewriteQuoteError("The next-year X-date is outside the supported range.", 422)
+        quote.x_date_follow_up_date = next_date
+        quote.x_date_dismissed_at = None
+        account.follow_up_date = next_date
+        account.updated_at = date.today()
+        note = "Deferred prospect X-date by 1 year; quote dates and saved reviews unchanged."
+    else:
+        quote.x_date_dismissed_at = datetime.now(timezone.utc)
+        note = "Ignored prospect X-date; draft quote retained on prospect record."
+
+    db.session.flush()
+    after = {
+        "x_date_follow_up_date": (
+            quote.x_date_follow_up_date.isoformat() if quote.x_date_follow_up_date else None
+        ),
+        "x_date_dismissed_at": (
+            quote.x_date_dismissed_at.isoformat() if quote.x_date_dismissed_at else None
+        ),
+    }
+    create_audit_log(
+        db,
+        operation="update",
+        entity_type="policy_rewrite_quote",
+        entity_id=quote.id,
+        changes={"action": f"x_date_{action}", "before": before, "after": after},
+        note=note,
+    )
+    return {
+        "id": quote.id,
+        "version": quote.version,
+        "action": action,
+        "x_date": effective_x_date(quote).isoformat(),
+        "x_date_follow_up_date": after["x_date_follow_up_date"],
+        "x_date_dismissed_at": after["x_date_dismissed_at"],
+    }
 
 
 def log_email(account, data):
@@ -105,7 +194,7 @@ def log_email(account, data):
         "follow_up_date": account.follow_up_date.isoformat() if account.follow_up_date else None,
     }
     if data["schedule_follow_up"]:
-        follow_up = rewrite_lines.add_months(quote.start_date, 12)
+        follow_up = rewrite_lines.add_months(effective_x_date(quote), 12)
         if follow_up is None:
             raise PolicyRewriteQuoteError("The next-year follow-up date is outside the supported range.", 422)
         account.follow_up_date = follow_up

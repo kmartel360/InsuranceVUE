@@ -260,7 +260,7 @@ import {
   type RenewalPipelineSummary,
   type CommissionTrendPoint,
 } from "@/services/dashboardApi";
-import { prospectsApi, type XDateRecord } from "@/services/prospectsApi";
+import { prospectsApi, type XDateAction, type XDateRecord } from "@/services/prospectsApi";
 import {
   workQueueApi,
   notifyWorkQueueUpdated,
@@ -486,6 +486,16 @@ function onDashActivitySaved() {
   void loadOverdueActivities();
   void loadWorkQueue();
   notifyWorkQueueUpdated();
+}
+
+async function handleDashXDateAction(quoteId: number, version: number, action: XDateAction) {
+  try {
+    await prospectsApi.actOnXDate(quoteId, { version, action });
+    await Promise.all([loadWorkQueue(), loadUpcomingXDates()]);
+    notifyWorkQueueUpdated();
+  } catch {
+    await loadWorkQueue();
+  }
 }
 const allActiveCardIds = computed(() => [...topCards.value, ...colCards.value.map((c) => c.id)]);
 
@@ -940,6 +950,7 @@ provide(
     showAddContactDialog,
     showAddActivityDialog,
     openCloseActivityDialog,
+    handleDashXDateAction,
     loadCoreStats,
     loadNewClients,
     loadUpcomingRenewals,

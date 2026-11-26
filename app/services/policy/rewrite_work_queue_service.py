@@ -9,6 +9,7 @@ import models
 from app.api.utils import apply_account_visibility, apply_activity_visibility
 from app.extensions import db
 from app.services.policy import rewrite_lines
+from app.services.policy.rewrite_prospect_service import effective_x_date, effective_x_date_expr
 from app.services.policy.rewrite_renewal_pipeline_service import list_expiring_terms
 
 WORK_QUEUE_KINDS = ("pending_financial", "activity", "renewal", "x_date")
@@ -337,6 +338,7 @@ def _renewal_items(user, today, renewal_days):
 
 
 def _x_date_items(user, today, x_date_days):
+    x_date_col = effective_x_date_expr()
     query = (
         db.session.query(
             models.PolicyRewriteQuote,
@@ -354,9 +356,10 @@ def _x_date_items(user, today, x_date_days):
         .filter(
             models.PolicyRewriteQuote.status == "quote",
             models.PolicyRewriteQuote.writing_user_id == user.id,
+            models.PolicyRewriteQuote.x_date_dismissed_at.is_(None),
             models.Account.is_prospect.is_(True),
-            models.PolicyRewriteQuote.start_date >= today - timedelta(days=14),
-            models.PolicyRewriteQuote.start_date <= today + timedelta(days=x_date_days),
+            x_date_col >= today - timedelta(days=14),
+            x_date_col <= today + timedelta(days=x_date_days),
             or_(
                 models.Account.lifecycle_status.is_(None),
                 models.Account.lifecycle_status.notin_(["won", "lost"]),
@@ -367,7 +370,8 @@ def _x_date_items(user, today, x_date_days):
 
     items = []
     for quote, line, account in query.all():
-        days_remaining = (quote.start_date - today).days
+        active_date = effective_x_date(quote)
+        days_remaining = (active_date - today).days
         if days_remaining < 0:
             urgency = "overdue"
         elif days_remaining <= 14:
@@ -381,7 +385,7 @@ def _x_date_items(user, today, x_date_days):
             "id": f"x_date:{quote.id}",
             "kind": "x_date",
             "urgency": urgency,
-            "due_date": quote.start_date.isoformat(),
+            "due_date": active_date.isoformat(),
             "days_delta": days_remaining,
             "title": f"X-Date — {lob_name}",
             "subtitle": _subtitle([
@@ -398,6 +402,7 @@ def _x_date_items(user, today, x_date_days):
                 "quote_id": quote.id,
                 "version": quote.version,
                 "start_date": quote.start_date.isoformat(),
+                "x_date": active_date.isoformat(),
                 "days_remaining": days_remaining,
                 "line_of_business": lob_name,
                 "insurance_company": company_name,

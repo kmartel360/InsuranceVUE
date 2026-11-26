@@ -59,7 +59,7 @@
 
       <Column header="X-Date" style="width: 110px">
         <template #body="{ data: r }: { data: XDateRecord }">
-          <span class="text-sm text-surface-700">{{ r.start_date }}</span>
+          <span class="text-sm text-surface-700">{{ r.x_date || r.start_date }}</span>
         </template>
       </Column>
 
@@ -115,9 +115,30 @@
         </template>
       </Column>
 
-      <Column header="" style="width: 100px" body-class="text-right">
+      <Column header="" style="width: 180px" body-class="text-right">
         <template #body="{ data: r }: { data: XDateRecord }">
           <div class="flex items-center justify-end gap-0.5">
+            <Button
+              icon="pi pi-calendar-plus"
+              text
+              rounded
+              size="small"
+              severity="secondary"
+              v-tooltip.top="'Set for next year (+1 yr)'"
+              :loading="actingId === r.id"
+              :disabled="actingId === r.id"
+              @click="handleXDateAction(r, 'next_year')"
+            />
+            <Button
+              icon="pi pi-eye-slash"
+              text
+              rounded
+              size="small"
+              severity="secondary"
+              v-tooltip.top="'Ignore X-Date (keep quote)'"
+              :disabled="actingId === r.id"
+              @click="handleXDateAction(r, 'ignore')"
+            />
             <Button
               icon="pi pi-envelope"
               text
@@ -162,15 +183,17 @@ import Select from "primevue/select";
 import InputText from "primevue/inputtext";
 import Button from "primevue/button";
 import Tag from "primevue/tag";
-import { prospectsApi, type XDateRecord } from "@/services/prospectsApi";
+import { prospectsApi, type XDateAction, type XDateRecord } from "@/services/prospectsApi";
 import ProspectEmailDialog from "@/components/prospects/ProspectEmailDialog.vue";
 import { rewritePolicyRoute } from "@/modules/policy-rewrite/services/navigation";
+import { notifyWorkQueueUpdated } from "@/services/workQueueApi";
 
 const toast = useToast();
 const emit = defineEmits<{ updated: [] }>();
 
 const records = ref<XDateRecord[]>([]);
 const loading = ref(false);
+const actingId = ref<number | null>(null);
 const filterDays = ref(45);
 const filterLob = ref<string>("");
 const showEmailDialog = ref(false);
@@ -183,7 +206,39 @@ function openEmailDialog(r: XDateRecord) {
 
 function onEmailLogged() {
   void load();
+  notifyWorkQueueUpdated();
   emit("updated");
+}
+
+async function handleXDateAction(record: XDateRecord, action: XDateAction) {
+  actingId.value = record.id;
+  try {
+    const result = await prospectsApi.actOnXDate(record.id, {
+      version: record.version,
+      action,
+    });
+    toast.add({
+      severity: "success",
+      summary: action === "next_year" ? "Deferred to next year" : "X-Date ignored",
+      detail:
+        action === "next_year"
+          ? `Follow-up moved to ${result.x_date}. Draft quote kept unchanged.`
+          : "Removed from X-Dates. Draft quote kept on the prospect.",
+      life: 3000,
+    });
+    await load();
+    notifyWorkQueueUpdated();
+    emit("updated");
+  } catch {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to update X-Date",
+      life: 3000,
+    });
+  } finally {
+    actingId.value = null;
+  }
 }
 
 const dayOptions = [

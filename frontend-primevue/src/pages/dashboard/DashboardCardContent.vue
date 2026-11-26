@@ -159,6 +159,34 @@
                       })
                     "
                   />
+                  <template v-else-if="item.kind === 'x_date'">
+                    <Button
+                      icon="pi pi-calendar-plus"
+                      text
+                      rounded
+                      size="small"
+                      severity="secondary"
+                      v-tooltip.left="'Set for next year (+1 yr)'"
+                      @click="
+                        ctx.handleDashXDateAction(
+                          item.meta.quote_id,
+                          item.meta.version,
+                          'next_year',
+                        )
+                      "
+                    />
+                    <Button
+                      icon="pi pi-eye-slash"
+                      text
+                      rounded
+                      size="small"
+                      severity="secondary"
+                      v-tooltip.left="'Ignore X-Date (keep quote)'"
+                      @click="
+                        ctx.handleDashXDateAction(item.meta.quote_id, item.meta.version, 'ignore')
+                      "
+                    />
+                  </template>
                 </div>
               </div>
             </div>
@@ -314,7 +342,7 @@
                     class="text-xs m-0"
                     :class="p.overdue ? 'text-red-600 font-semibold' : 'text-surface-500'"
                   >
-                    {{ ctx.formatDate(p.start_date) }}
+                    {{ ctx.formatDate(p.x_date || p.start_date) }}
                   </p>
                   <p class="text-[10px] text-surface-400 m-0">
                     {{ p.days_remaining != null ? `${p.days_remaining}d` : "—" }}
@@ -968,7 +996,7 @@ import type {
 } from "@/services/dashboardApi";
 import type { ApexOptions } from "apexcharts";
 import type { RecentClientRecord } from "@/utils/recentClients";
-import type { XDateRecord } from "@/services/prospectsApi";
+import type { XDateAction, XDateRecord } from "@/services/prospectsApi";
 import {
   WORK_QUEUE_KIND_META,
   formatWorkQueueTiming,
@@ -1056,6 +1084,11 @@ interface DashboardContext {
     title: string;
     client_name?: string | undefined;
   }) => void;
+  handleDashXDateAction: (
+    quoteId: number,
+    version: number,
+    action: XDateAction,
+  ) => Promise<void>;
   loadCoreStats: () => Promise<void>;
   loadNewClients: () => Promise<void>;
   loadUpcomingRenewals: () => Promise<void>;

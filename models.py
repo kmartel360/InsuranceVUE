@@ -3666,6 +3666,8 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
     )
     start_date = db.Column(db.Date, nullable=False, index=True)
     expiry_date = db.Column(db.Date, nullable=False)
+    x_date_follow_up_date = db.Column(db.Date, nullable=True)
+    x_date_dismissed_at = db.Column(db.DateTime(timezone=True), nullable=True)
     premium = db.Column(db.Numeric(12, 2))
     statement_month = db.Column(db.String(7))
     named_insureds = db.Column(db.JSON, nullable=False, default=list)

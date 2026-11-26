@@ -11,7 +11,7 @@ from app.extensions import db
 from app.utils.audit import get_operator, create_audit_log
 from . import api_bp
 from .schemas import AccountSchema, ProspectEmailLogSchema, ProspectXDatesQuerySchema
-from marshmallow import ValidationError
+from marshmallow import Schema, ValidationError, fields, validate
 import models
 from sqlalchemy.orm.exc import StaleDataError
 from app.utils.core.optimistic_locking import (
@@ -478,7 +478,8 @@ def log_prospect_email(prospect_id):
 def list_x_dates():
     """Return upcoming prospect x-dates as a flat list.
 
-    An x-date is an open rewrite draft's start_date, scoped by Account visibility.
+    An x-date is an open rewrite draft's effective x-date (follow-up override or start_date),
+    excluding dismissed reminders, scoped by Account visibility.
 
     Query params:
       days     — look-ahead window in days (default 90)
@@ -499,6 +500,47 @@ def list_x_dates():
     except SQLAlchemyError:
         logger.exception("Could not load prospect rewrite X-Dates")
         return jsonify({'success': False, 'error': 'Server error', 'message': 'Could not load X-Dates.'}), 500
+
+
+class ProspectXDateActionSchema(Schema):
+    action = fields.String(required=True, validate=validate.OneOf(['next_year', 'ignore']))
+    version = fields.Integer(required=True, validate=validate.Range(min=1))
+
+
+@api_bp.route('/prospects/x-dates/<int:quote_id>/action', methods=['POST'])
+def act_on_x_date(quote_id):
+    """Apply an X-date action ('next_year' or 'ignore') to an open prospect rewrite quote."""
+    from app.auth import get_current_user
+    from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+
+    user = get_current_user()
+    if user is None:
+        return jsonify({'success': False, 'error': 'Unauthorized', 'message': 'Authentication required.'}), 401
+
+    try:
+        payload = ProspectXDateActionSchema().load(request.get_json(silent=True) or {})
+        result = rewrite_prospect_service.apply_x_date_action(quote_id, payload, user)
+        db.session.commit()
+        return jsonify({'success': True, 'data': result})
+    except ValidationError as exc:
+        db.session.rollback()
+        return jsonify({
+            'success': False, 'error': 'Validation failed',
+            'message': 'Invalid X-date action payload.', 'details': exc.messages,
+        }), 422
+    except VersionMismatchError as exc:
+        db.session.rollback()
+        return version_conflict_response(exc)
+    except StaleDataError:
+        db.session.rollback()
+        return database_version_conflict()
+    except PolicyRewriteQuoteError as exc:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': 'X-date action failed', 'message': str(exc)}), exc.status_code
+    except SQLAlchemyError:
+        db.session.rollback()
+        logger.exception("Could not update prospect X-date %s", quote_id)
+        return jsonify({'success': False, 'error': 'Server error', 'message': 'Could not update X-date.'}), 500
 
 
 # ─── Utilities ────────────────────────────────────────────────────────────────

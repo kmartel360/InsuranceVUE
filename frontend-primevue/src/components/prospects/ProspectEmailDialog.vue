@@ -168,7 +168,7 @@ const selectedTemplateKey = ref<string | null>(null);
 // ── Next-year x_date for the toggle label ───────────────────────────────────
 
 const nextYearXDate = computed(() => {
-  const xd = props.record.start_date;
+  const xd = props.record.x_date || props.record.start_date;
   if (!xd) return "—";
   const [year, month, day] = xd.split("-").map(Number);
   if (!year || !month || !day) return "—";
@@ -197,7 +197,7 @@ function buildContext() {
     name: p.display_name ?? "",
     first_name: p.display_name ?? "",
     last_name: "",
-    x_date: r.start_date ?? "",
+    x_date: r.x_date ?? r.start_date ?? "",
     days_remaining: String(r.days_remaining ?? ""),
     quoted_premium: premium != null ? `$${premium.toFixed(2)}` : "",
     quoted_premium_line: qp,

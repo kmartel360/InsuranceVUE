@@ -239,15 +239,34 @@
                   />
                 </template>
 
-                <!-- X-Date direct deep-link -->
+                <!-- X-Date inline actions + deep-link -->
                 <template v-else-if="item.kind === 'x_date'">
                   <Button
-                    label="Open Prospect"
-                    icon="pi pi-arrow-right"
-                    icon-pos="right"
+                    label="Next Year"
+                    icon="pi pi-calendar-plus"
                     size="small"
                     severity="secondary"
                     outlined
+                    :loading="savingXDateIds.has(item.meta.quote_id)"
+                    :disabled="savingXDateIds.has(item.meta.quote_id)"
+                    @click="handleXDateAction(item, 'next_year')"
+                  />
+                  <Button
+                    label="Ignore"
+                    icon="pi pi-eye-slash"
+                    size="small"
+                    severity="secondary"
+                    text
+                    :disabled="savingXDateIds.has(item.meta.quote_id)"
+                    @click="handleXDateAction(item, 'ignore')"
+                  />
+                  <Button
+                    icon="pi pi-arrow-right"
+                    size="small"
+                    severity="secondary"
+                    text
+                    rounded
+                    aria-label="Open prospect"
                     @click="navigateTo(item)"
                   />
                 </template>
@@ -285,6 +304,7 @@ import {
   policyRewriteRenewalsApi,
   type RewriteRenewalStatus,
 } from "@/services/policyRewriteRenewalsApi";
+import { prospectsApi, type XDateAction } from "@/services/prospectsApi";
 import {
   WORK_QUEUE_KIND_META,
   formatWorkQueueTiming,
@@ -338,6 +358,7 @@ const counts = ref<WorkQueueCounts>({
 });
 
 const savingRenewalIds = ref(new Set<number>());
+const savingXDateIds = ref(new Set<number>());
 const showCloseDialog = ref(false);
 const closingTarget = ref<CloseActivityTarget | null>(null);
 
@@ -493,6 +514,42 @@ async function updateRenewalStatus(
     const next = new Set(savingRenewalIds.value);
     next.delete(quoteId);
     savingRenewalIds.value = next;
+  }
+}
+
+async function handleXDateAction(
+  item: Extract<WorkQueueItem, { kind: "x_date" }>,
+  action: XDateAction,
+) {
+  const quoteId = item.meta.quote_id;
+  savingXDateIds.value = new Set([...savingXDateIds.value, quoteId]);
+  try {
+    const result = await prospectsApi.actOnXDate(quoteId, {
+      version: item.meta.version,
+      action,
+    });
+    toast.add({
+      severity: "success",
+      summary: action === "next_year" ? "Deferred to next year" : "X-Date ignored",
+      detail:
+        action === "next_year"
+          ? `Follow-up moved to ${fmtDate(result.x_date)}. Draft quote kept unchanged.`
+          : "Removed from X-Dates. Draft quote kept on the prospect.",
+      life: 3000,
+    });
+    await refresh();
+  } catch {
+    toast.add({
+      severity: "error",
+      summary: "Update failed",
+      detail: "Could not update X-Date. Reloading queue.",
+      life: 3000,
+    });
+    await refresh();
+  } finally {
+    const next = new Set(savingXDateIds.value);
+    next.delete(quoteId);
+    savingXDateIds.value = next;
   }
 }
 

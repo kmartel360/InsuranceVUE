@@ -43,6 +43,7 @@ export interface XDateQueueMeta {
   quote_id: number;
   version: number;
   start_date: string;
+  x_date?: string;
   days_remaining: number;
   line_of_business: string | null;
   insurance_company: string | null;

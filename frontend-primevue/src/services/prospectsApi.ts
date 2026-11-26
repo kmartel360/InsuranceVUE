@@ -28,9 +28,12 @@ export type ProspectQuote = Pick<
 
 /** Flat record returned by GET /prospects/x-dates — a quote plus x-date metadata. */
 export interface XDateRecord extends ProspectQuote {
-  /** Days between today and start_date (the x-date); negative = overdue */
+  /** Active X-date (follow-up override if deferred, otherwise quote start_date). */
+  x_date?: string;
+  x_date_follow_up_date?: string | null;
+  /** Days between today and the active x-date; negative = overdue */
   days_remaining: number;
-  /** True when start_date is in the past (within the 14-day grace window) */
+  /** True when the active x-date is in the past (within the 14-day grace window) */
   overdue: boolean;
   prospect: {
     id: string;
@@ -41,6 +44,17 @@ export interface XDateRecord extends ProspectQuote {
     emails: Array<{ type: string; email: string }>;
     phones: Array<{ type: string; number: string }>;
   };
+}
+
+export type XDateAction = "next_year" | "ignore";
+
+export interface XDateActionResult {
+  id: number;
+  version: number;
+  action: XDateAction;
+  x_date: string;
+  x_date_follow_up_date: string | null;
+  x_date_dismissed_at: string | null;
 }
 
 export interface Prospect {
@@ -221,6 +235,19 @@ export const prospectsApi = {
   ): Promise<XDateRecord[]> {
     return api
       .get<{ success: boolean; data: XDateRecord[] }>("/prospects/x-dates", { params })
+      .then((r) => r.data.data);
+  },
+
+  /** Defer an X-date by 1 year or ignore it without modifying quote dates or withdrawing the draft. */
+  actOnXDate(
+    quoteId: number,
+    payload: { version: number; action: XDateAction },
+  ): Promise<XDateActionResult> {
+    return api
+      .post<{ success: boolean; data: XDateActionResult }>(
+        `/prospects/x-dates/${quoteId}/action`,
+        payload,
+      )
       .then((r) => r.data.data);
   },
 

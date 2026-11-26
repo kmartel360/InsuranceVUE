@@ -190,6 +190,7 @@ function handleWorkQueueUpdated(event: Event) {
   } else {
     void loadWorkQueueCounts();
   }
+  void loadXDateCount();
 }
 
 onMounted(() => {

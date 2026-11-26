@@ -5,6 +5,7 @@ import ToastService from "primevue/toastservice";
 import WorkQueuePanel from "@/components/work-queue/WorkQueuePanel.vue";
 import { workQueueApi, type WorkQueueResponse } from "@/services/workQueueApi";
 import { policyRewriteRenewalsApi } from "@/services/policyRewriteRenewalsApi";
+import { prospectsApi } from "@/services/prospectsApi";
 
 const pushMock = vi.fn();
 
@@ -234,5 +235,36 @@ describe("WorkQueuePanel", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("Unable to load work queue.");
+  });
+
+  it("defers or ignores x-dates inline and reloads the queue", async () => {
+    const getSpy = vi.spyOn(workQueueApi, "get").mockResolvedValue(sampleResponse);
+    const actSpy = vi.spyOn(prospectsApi, "actOnXDate").mockResolvedValue({
+      id: 30,
+      version: 2,
+      action: "next_year",
+      x_date: "2027-12-02",
+      x_date_follow_up_date: "2027-12-02",
+      x_date_dismissed_at: null,
+    });
+
+    const wrapper = mountPanel();
+    await flushPromises();
+
+    const nextYearBtn = wrapper.findAll("button").find((b) => b.text().includes("Next Year"));
+    expect(nextYearBtn).toBeDefined();
+    await nextYearBtn!.trigger("click");
+    await flushPromises();
+
+    expect(actSpy).toHaveBeenCalledWith(30, { version: 1, action: "next_year" });
+    expect(getSpy).toHaveBeenCalledTimes(2);
+
+    const ignoreBtn = wrapper.findAll("button").find((b) => b.text().includes("Ignore"));
+    expect(ignoreBtn).toBeDefined();
+    await ignoreBtn!.trigger("click");
+    await flushPromises();
+
+    expect(actSpy).toHaveBeenCalledWith(30, { version: 1, action: "ignore" });
+    expect(getSpy).toHaveBeenCalledTimes(3);
   });
 });
