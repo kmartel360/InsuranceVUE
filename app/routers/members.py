@@ -19,6 +19,7 @@ from app.routers.base import create_router
 from app.schemas.members import (
     AuditLinkStatusLiteral,
     AuditMembersResponse,
+    MemberDetailEnvelopeResponse,
     MemberEnvelopeResponse,
     MemberLinkTypeLiteral,
     MemberMergeRequest,
@@ -26,6 +27,7 @@ from app.schemas.members import (
     MemberRelationshipTypeDetailResponse,
     MemberRelationshipTypesListResponse,
     MemberRelationshipTypeUpdateRequest,
+    MemberSearchEnvelopeResponse,
     MembersListEnvelopeResponse,
     MergePreviewResponse,
 )
@@ -79,7 +81,7 @@ def _crm_error_response(
 # ---------------------------------------------------------------------------
 
 
-@router.get("/members/search", response_model=MembersListEnvelopeResponse)
+@router.get("/members/search", response_model=MemberSearchEnvelopeResponse)
 def search_members_route(
     q: str = Query(default=""),
     member_type: MemberLinkTypeLiteral | None = Query(default=None, alias="type"),
@@ -135,7 +137,7 @@ def audit_members_route(
 # ---------------------------------------------------------------------------
 
 
-@router.get("/members/{member_id}", response_model=MemberEnvelopeResponse)
+@router.get("/members/{member_id}", response_model=MemberDetailEnvelopeResponse)
 def get_member_detail_route(
     member_id: int,
     user: models.User = Depends(require_permission("clients.read")),

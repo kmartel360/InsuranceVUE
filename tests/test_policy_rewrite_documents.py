@@ -319,8 +319,8 @@ def test_pdf_generation_requires_explicit_overflow_confirmation_before_creating_
 
 
 @pytest.fixture
-def backend(app, db, make_user, admin_headers, tmp_path, monkeypatch):
-    client, path, quote, account, _agreement = _financial_policy(
+def backend(app, compat_asgi_client, db, make_user, admin_headers, tmp_path, monkeypatch):
+    _flask_client, path, quote, account, _agreement = _financial_policy(
         app, db, make_user, admin_headers,
     )
     revision = models.PolicyRewriteRevision.query.filter_by(
@@ -334,7 +334,7 @@ def backend(app, db, make_user, admin_headers, tmp_path, monkeypatch):
     monkeypatch.setattr(service, "_template_directory", lambda: tmp_path / "templates")
     monkeypatch.setattr(DocumentService, "_get_upload_dir", classmethod(lambda cls: tmp_path / "documents"))
     return SimpleNamespace(
-        client=client, path=path, quote=db.session.get(models.PolicyRewriteQuote, quote["id"]),
+        client=compat_asgi_client, path=path, quote=db.session.get(models.PolicyRewriteQuote, quote["id"]),
         account=account, revision=revision, category=category, root=tmp_path,
     )
 
@@ -979,7 +979,9 @@ def test_a_category_change_never_deletes_files_outside_template_storage(backend,
 
     assert response.status_code == 200, response.json
     assert outside.is_file()
-    assert service._template_path(template).parent == (backend.root / "templates" / "certificates").resolve()
+    db.session.expire_all()
+    reloaded = db.session.get(models.PolicyRewriteDocumentTemplate, template.id)
+    assert service._template_path(reloaded).parent == (backend.root / "templates" / "certificates").resolve()
 
 
 def test_bad_word_upload_and_bad_queries_fail_explicitly(backend, admin_headers):

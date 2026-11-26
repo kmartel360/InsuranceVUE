@@ -1,11 +1,12 @@
 import type { RouteLocationRaw } from "vue-router";
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
 import { rewritePolicyRoute } from "@/modules/policy-rewrite/services/navigation";
 import type { RewriteRenewalStatus } from "@/services/policyRewriteRenewalsApi";
 import { fmtDate } from "@/utils/datetime";
 
-export type WorkQueueKind = "pending_financial" | "activity" | "renewal" | "x_date";
-export type WorkQueueUrgency = "overdue" | "due_soon" | "open";
+export type WorkQueueKind = components["schemas"]["WorkQueueItemResponse"]["kind"];
+export type WorkQueueUrgency = components["schemas"]["WorkQueueItemResponse"]["urgency"];
 
 export interface PendingFinancialMeta {
   ledger: "primary" | "lifecycle";
@@ -75,13 +76,7 @@ export type WorkQueueItem =
   | (WorkQueueItemBase & { kind: "renewal"; meta: RenewalQueueMeta })
   | (WorkQueueItemBase & { kind: "x_date"; meta: XDateQueueMeta });
 
-export interface WorkQueueCounts {
-  total: number;
-  overdue: number;
-  due_soon: number;
-  open: number;
-  by_kind: Record<WorkQueueKind, number>;
-}
+export type WorkQueueCounts = components["schemas"]["WorkQueueCountsResponse"];
 
 export interface WorkQueueResponse {
   as_of: string;

@@ -98,6 +98,44 @@ class MemberPolicyRoleResponse(LenientModel):
     is_active: bool
 
 
+class MemberProfileResponse(LenientModel):
+    id: int
+    version: int
+    member_type: MemberLinkTypeLiteral
+    relationship: str | None = None
+    company_name: str | None = None
+    first_name: str | None = None
+    last_name: str | None = None
+    dob: str | None = None
+    phones: list[dict[str, Any]] | None = None
+    emails: list[dict[str, Any]] | None = None
+    addresses: list[dict[str, Any]] | None = None
+    is_primary: bool = False
+    notes: str | None = None
+    google_contact_id: int | None = None
+    created_at: str | None = None
+    updated_at: str | None = None
+
+
+class MemberSearchResultResponse(MemberProfileResponse):
+    accounts: list[MemberSearchResultAccountResponse]
+
+
+class MemberSearchEnvelopeResponse(LenientModel):
+    success: bool = True
+    data: list[MemberSearchResultResponse]
+
+
+class MemberDetailResponse(MemberProfileResponse):
+    accounts: list[MemberDetailAccountResponse]
+    policy_roles: list[MemberPolicyRoleResponse]
+
+
+class MemberDetailEnvelopeResponse(LenientModel):
+    success: bool = True
+    data: MemberDetailResponse
+
+
 class AuditMemberRowResponse(LenientModel):
     id: int
     name: str

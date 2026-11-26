@@ -1,4 +1,7 @@
-"""Read-only unified work queue endpoint for rewrite policies, activities, renewals, and X-dates."""
+"""DEPRECATED(modernization): Superseded by FastAPI router ``app/routers/policy_rewrite_work_queue.py`` (Track B Slice B1).
+
+Unregistered from ``app/api/__init__.py``; kept temporarily for reference until final Flask removal.
+"""
 
 from flask import Blueprint, jsonify, request
 from marshmallow import Schema, ValidationError, fields, validate

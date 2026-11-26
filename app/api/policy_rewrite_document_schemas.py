@@ -1,4 +1,4 @@
-"""Request contracts for rewrite-only document templates and generation."""
+"""DEPRECATED(modernization): Superseded by Pydantic v2 schemas in ``app/schemas/policy_rewrite_documents.py`` (Track B Slice B1)."""
 
 import re
 

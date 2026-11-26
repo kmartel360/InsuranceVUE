@@ -1,3 +1,4 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
 import { documentsApi } from "@/services/documentsApi";
 
@@ -106,14 +107,7 @@ export interface RewriteDocumentTemplateDetail extends RewriteDocumentTemplate {
   pdf_fields?: RewritePdfField[];
 }
 
-export interface RewritePdfField {
-  name: string;
-  type: "Text" | "Button" | "Choice" | "Signature";
-  options: string[];
-  radio: boolean;
-  pages: number[];
-  warnings: string[];
-}
+export type RewritePdfField = components["schemas"]["RewritePdfFieldResponse"];
 
 export interface RewritePdfMappingRule {
   source: string;
@@ -167,22 +161,11 @@ export type RewriteDocumentFieldType =
   | "boolean"
   | "array";
 
-export interface RewriteDocumentCatalogueField {
-  /** `[]` marks repeated items; a mapping needs an explicit index such as `[0]`. */
-  path: string;
-  label: string;
-  type: RewriteDocumentFieldType;
-  scope: RewriteDocumentFieldScope;
-}
+export type RewriteDocumentCatalogueField =
+  components["schemas"]["RewriteDocumentCatalogueFieldResponse"];
 
-export interface RewriteDocumentFieldCatalogue {
-  /** Null when the catalogue was requested without a line or contract type. */
-  contract_type: RewriteDocumentContractType | null;
-  line_of_business_id: number | null;
-  form_id?: number | null;
-  form_version?: number | null;
-  fields: RewriteDocumentCatalogueField[];
-}
+export type RewriteDocumentFieldCatalogue =
+  components["schemas"]["RewriteDocumentFieldCatalogueResponse"];
 
 export interface RewriteDocumentFieldCatalogueQuery {
   contract_type?: RewriteDocumentContractType;

@@ -683,7 +683,9 @@ const companyId = computed(() => Number(route.params.id));
 const company = ref<InsuranceCompany | null>(null);
 const loading = ref(false);
 const saving = ref(false);
-const activeTab = ref("contact");
+const VALID_DETAIL_TABS = new Set(["contact", "agreements", "short-rate", "auto-offerings"]);
+const initialTabParam = typeof route.query.tab === "string" ? route.query.tab : "";
+const activeTab = ref(VALID_DETAIL_TABS.has(initialTabParam) ? initialTabParam : "contact");
 
 const editForm = ref<{
   name: string;

@@ -1,0 +1,837 @@
+"""FastAPI router for Policy Rewrite Document Templates, Proposals, Liability Slips & Generation.
+
+Replaces the legacy Flask ``app/api/policy_rewrite_documents.py`` blueprint.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+from typing import Annotated, Any
+
+import sqlalchemy as sa
+from fastapi import Depends, File, Form, Query, Response, UploadFile, status
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import ValidationError as PydanticValidationError
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+import models
+from app.fastapi_deps import get_db, require_admin, require_permission
+from app.observability import get_logger
+from app.routers.base import create_router
+from app.schemas.policy_rewrite_documents import (
+    RewriteAutoRemarksPrintQuery,
+    RewriteDocumentFieldCatalogueEnvelope,
+    RewriteDocumentFieldCatalogueQuery,
+    RewriteDocumentFieldQuery,
+    RewriteDocumentGenerateRequest,
+    RewriteDocumentTemplateCreateRequest,
+    RewriteDocumentTemplateDetailEnvelope,
+    RewriteDocumentTemplateEnvelope,
+    RewriteDocumentTemplateQuery,
+    RewriteDocumentTemplatesListEnvelope,
+    RewriteDocumentTemplateUpdateRequest,
+    RewriteGeneratedDocumentEnvelope,
+    RewriteLiabilitySlipsGenerateRequest,
+    RewriteQuoteDocumentFieldsEnvelope,
+    RewriteQuoteDocumentsListEnvelope,
+    RewriteQuoteEmailDraftEnvelope,
+    RewriteQuoteProposalQuery,
+)
+from app.services.auth.rbac import account_in_scope, user_is_admin
+from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+from app.services.policy.rewrite_documents import service
+from app.services.policy.rewrite_documents.auto_quote_proposal import (
+    get_auto_quote_proposal_email_draft,
+    print_auto_quote_proposal,
+)
+from app.services.policy.rewrite_documents.auto_remarks import print_auto_remarks
+from app.services.policy.rewrite_documents.home_quote_proposal import (
+    get_home_quote_proposal_email_draft,
+    print_home_quote_proposal,
+)
+from app.services.policy.rewrite_documents.liability_slips import generate_liability_slips
+from app.validation.errors import pydantic_errors_to_dict
+
+logger = get_logger(__name__)
+
+router = create_router(prefix="/api", tags=["Policy Rewrite Documents"])
+
+_QUOTE_BASE = "/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}"
+
+
+class _FastApiFileStorage:
+    """Adapter presenting a FastAPI ``UploadFile`` with the Werkzeug ``FileStorage`` contract."""
+
+    def __init__(self, upload: UploadFile) -> None:
+        self.filename: str = upload.filename or ""
+        self.stream: Any = upload.file
+
+    def save(self, dst: str | Path) -> None:
+        self.stream.seek(0)
+        with Path(dst).open("wb") as out:
+            shutil.copyfileobj(self.stream, out)
+        self.stream.seek(0)
+
+
+def _error_response(
+    message: str,
+    status_code: int,
+    *,
+    label: str = "Policy rewrite request failed",
+    details: dict[str, Any] | None = None,
+) -> JSONResponse:
+    content: dict[str, Any] = {"success": False, "error": label, "message": message}
+    if details is not None:
+        content["details"] = details
+    return JSONResponse(status_code=status_code, content=content)
+
+
+def _pdf_response(pdf_stream: Any, filename: str, *, inline: bool = False) -> Response:
+    disposition = "inline" if inline else "attachment"
+    safe_name = filename.replace('"', "")
+    return Response(
+        content=pdf_stream.getvalue(),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'{disposition}; filename="{safe_name}"',
+            "Access-Control-Expose-Headers": "Content-Disposition",
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+def _scoped_account_quote(
+    session: Session,
+    *,
+    user: models.User,
+    customer_code: str,
+    quote_id: int,
+) -> tuple[Any | None, Any | None]:
+    account = session.get(models.Account, customer_code)
+    if account is None or not account_in_scope(user, account):
+        return None, None
+    quote = session.execute(
+        sa.select(models.PolicyRewriteQuote).where(
+            models.PolicyRewriteQuote.id == quote_id,
+            models.PolicyRewriteQuote.client_customer_code == customer_code,
+        )
+    ).scalar_one_or_none()
+    if quote is None:
+        return None, None
+    return account, quote
+
+
+def _resolve_revision_or_cancellation(
+    session: Session,
+    *,
+    quote: Any,
+    revision_id: int | None,
+    cancellation_id: int | None,
+) -> tuple[Any | None, Any | None, JSONResponse | None]:
+    if (revision_id is None) == (cancellation_id is None):
+        return (
+            None,
+            None,
+            _error_response(
+                "Select exactly one revision or cancellation.",
+                422,
+                label="Validation failed",
+            ),
+        )
+    if revision_id is not None:
+        revision = session.execute(
+            sa.select(models.PolicyRewriteRevision).where(
+                models.PolicyRewriteRevision.id == revision_id,
+                models.PolicyRewriteRevision.quote_id == quote.id,
+            )
+        ).scalar_one_or_none()
+        if revision is None:
+            return None, None, _error_response("Policy revision not found.", 404)
+        return revision, None, None
+    cancellation = session.execute(
+        sa.select(models.PolicyRewriteCancellation).where(
+            models.PolicyRewriteCancellation.id == cancellation_id,
+            models.PolicyRewriteCancellation.quote_id == quote.id,
+        )
+    ).scalar_one_or_none()
+    if cancellation is None:
+        return None, None, _error_response("Policy cancellation not found.", 404)
+    return None, cancellation, None
+
+
+# ---------------------------------------------------------------------------
+# Quote Proposals, Remarks & Email Drafts
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    _QUOTE_BASE + "/auto-remarks",
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def download_auto_remarks_route(
+    customer_code: str,
+    quote_id: int,
+    query: Annotated[RewriteAutoRemarksPrintQuery, Query()],
+    user: models.User = Depends(require_permission("documents.read")),
+    session: Session = Depends(get_db),
+) -> Response:
+    account, quote = _scoped_account_quote(
+        session, user=user, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+    revision = None
+    if query.revision_id is not None:
+        revision, _cancellation, err = _resolve_revision_or_cancellation(
+            session, quote=quote, revision_id=query.revision_id, cancellation_id=None
+        )
+        if err is not None:
+            return err
+    try:
+        output = print_auto_remarks(
+            quote,
+            revision=revision,
+            saved_quote=query.saved_quote,
+            version=query.version,
+        )
+    except PolicyRewriteQuoteError as error:
+        return _error_response(str(error), error.status_code)
+    except Exception:
+        logger.exception("rewrite.documents.auto_remarks_failed", quote_id=quote.id)
+        return _error_response("The application remarks could not be printed.", 500)
+    return _pdf_response(output, f"Auto Application Remarks - Quote {quote.id}.pdf", inline=False)
+
+
+@router.get(
+    _QUOTE_BASE + "/auto-quote-proposal",
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def download_auto_quote_proposal_route(
+    customer_code: str,
+    quote_id: int,
+    query: Annotated[RewriteQuoteProposalQuery, Query()],
+    user: models.User = Depends(require_permission("documents.read")),
+    session: Session = Depends(get_db),
+) -> Response:
+    account, quote = _scoped_account_quote(
+        session, user=user, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+    revision = None
+    if query.revision_id is not None:
+        revision, _cancellation, err = _resolve_revision_or_cancellation(
+            session, quote=quote, revision_id=query.revision_id, cancellation_id=None
+        )
+        if err is not None:
+            return err
+    try:
+        output, filename = print_auto_quote_proposal(
+            quote,
+            revision=revision,
+            saved_quote=query.revision_id is None,
+            version=query.version,
+        )
+    except PolicyRewriteQuoteError as error:
+        return _error_response(str(error), error.status_code)
+    except Exception:
+        logger.exception("rewrite.documents.auto_proposal_failed", quote_id=quote.id)
+        return _error_response("The quote proposal PDF could not be generated.", 500)
+    return _pdf_response(output, filename, inline=query.inline)
+
+
+@router.get(
+    _QUOTE_BASE + "/auto-quote-proposal/email-draft",
+    response_model=RewriteQuoteEmailDraftEnvelope,
+)
+def auto_quote_proposal_email_draft_route(
+    customer_code: str,
+    quote_id: int,
+    query: Annotated[RewriteQuoteProposalQuery, Query()],
+    user: models.User = Depends(require_permission("documents.read")),
+    session: Session = Depends(get_db),
+) -> Any:
+    account, quote = _scoped_account_quote(
+        session, user=user, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+    revision = None
+    if query.revision_id is not None:
+        revision, _cancellation, err = _resolve_revision_or_cancellation(
+            session, quote=quote, revision_id=query.revision_id, cancellation_id=None
+        )
+        if err is not None:
+            return err
+    try:
+        draft = get_auto_quote_proposal_email_draft(
+            quote,
+            revision=revision,
+            saved_quote=query.revision_id is None,
+            version=query.version,
+        )
+    except PolicyRewriteQuoteError as error:
+        return _error_response(str(error), error.status_code)
+    except Exception:
+        logger.exception("rewrite.documents.auto_email_draft_failed", quote_id=quote.id)
+        return _error_response("The quote email draft could not be generated.", 500)
+    return {"success": True, "data": draft}
+
+
+@router.get(
+    _QUOTE_BASE + "/home-quote-proposal",
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def download_home_quote_proposal_route(
+    customer_code: str,
+    quote_id: int,
+    query: Annotated[RewriteQuoteProposalQuery, Query()],
+    user: models.User = Depends(require_permission("documents.read")),
+    session: Session = Depends(get_db),
+) -> Response:
+    account, quote = _scoped_account_quote(
+        session, user=user, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+    revision = None
+    if query.revision_id is not None:
+        revision, _cancellation, err = _resolve_revision_or_cancellation(
+            session, quote=quote, revision_id=query.revision_id, cancellation_id=None
+        )
+        if err is not None:
+            return err
+    try:
+        output, filename = print_home_quote_proposal(
+            quote,
+            revision=revision,
+            saved_quote=query.revision_id is None,
+            version=query.version,
+        )
+    except PolicyRewriteQuoteError as error:
+        return _error_response(str(error), error.status_code)
+    except Exception:
+        logger.exception("rewrite.documents.home_proposal_failed", quote_id=quote.id)
+        return _error_response("The quote proposal PDF could not be generated.", 500)
+    return _pdf_response(output, filename, inline=query.inline)
+
+
+@router.get(
+    _QUOTE_BASE + "/home-quote-proposal/email-draft",
+    response_model=RewriteQuoteEmailDraftEnvelope,
+)
+def home_quote_proposal_email_draft_route(
+    customer_code: str,
+    quote_id: int,
+    query: Annotated[RewriteQuoteProposalQuery, Query()],
+    user: models.User = Depends(require_permission("documents.read")),
+    session: Session = Depends(get_db),
+) -> Any:
+    account, quote = _scoped_account_quote(
+        session, user=user, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+    revision = None
+    if query.revision_id is not None:
+        revision, _cancellation, err = _resolve_revision_or_cancellation(
+            session, quote=quote, revision_id=query.revision_id, cancellation_id=None
+        )
+        if err is not None:
+            return err
+    try:
+        draft = get_home_quote_proposal_email_draft(
+            quote,
+            revision=revision,
+            saved_quote=query.revision_id is None,
+            version=query.version,
+        )
+    except PolicyRewriteQuoteError as error:
+        return _error_response(str(error), error.status_code)
+    except Exception:
+        logger.exception("rewrite.documents.home_email_draft_failed", quote_id=quote.id)
+        return _error_response("The quote email draft could not be generated.", 500)
+    return {"success": True, "data": draft}
+
+
+# ---------------------------------------------------------------------------
+# Document Templates & Field Catalogue (/api/policy-rewrite/document-templates*)
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/policy-rewrite/document-templates",
+    response_model=RewriteDocumentTemplatesListEnvelope,
+)
+def list_document_templates_route(
+    query: Annotated[RewriteDocumentTemplateQuery, Query()],
+    user: models.User = Depends(require_permission("documents.read")),
+    _session: Session = Depends(get_db),
+) -> Any:
+    if query.include_inactive and not user_is_admin(user):
+        return _error_response("Admin access required.", 403, label="Forbidden")
+    try:
+        templates = service.list_templates(
+            purpose=query.purpose,
+            contract_type=query.contract_type,
+            line_of_business_id=query.line_of_business_id,
+            form_id=query.form_id,
+            form_version=query.form_version,
+            active_only=not query.include_inactive,
+        )
+    except PolicyRewriteQuoteError as error:
+        return _error_response(str(error), error.status_code)
+    return {
+        "success": True,
+        "data": [service._serialize_template(row) for row in templates],
+    }
+
+
+@router.get(
+    "/policy-rewrite/document-templates/{template_id}",
+    response_model=RewriteDocumentTemplateDetailEnvelope,
+)
+def get_document_template_route(
+    template_id: int,
+    user: models.User = Depends(require_permission("documents.read")),
+    session: Session = Depends(get_db),
+) -> Any:
+    template = session.get(models.PolicyRewriteDocumentTemplate, template_id)
+    if template is None or (not template.is_active and not user_is_admin(user)):
+        return _error_response("Document template not found.", 404)
+    try:
+        data = service._serialize_template(template)
+        data["template_fields"] = service.template_fields(template)
+        data["pdf_fields"] = (
+            list(service.pdf_field_metadata(service._template_path(template)).values())
+            if template.file_type == "pdf_form"
+            else []
+        )
+    except PolicyRewriteQuoteError as error:
+        return _error_response(str(error), error.status_code)
+    return {"success": True, "data": data}
+
+
+@router.get("/policy-rewrite/document-templates/{template_id}/file")
+def download_document_template_route(
+    template_id: int,
+    _actor: models.User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> Response:
+    template = session.get(models.PolicyRewriteDocumentTemplate, template_id)
+    if template is None:
+        return _error_response("Document template not found.", 404)
+    try:
+        path = service._template_path(template)
+    except PolicyRewriteQuoteError as error:
+        return _error_response(str(error), error.status_code)
+    if not path.is_file():
+        return _error_response("The template file is missing.", 404)
+    filename = str(template.original_filename).replace('"', "")
+    disposition_name = (
+        filename
+        if all(ch.isalnum() or ch in "._-" for ch in filename)
+        else f'"{filename}"'
+    )
+    return FileResponse(
+        path=path,
+        headers={
+            "Content-Disposition": f"attachment; filename={disposition_name}",
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        },
+    )
+
+
+@router.post(
+    "/policy-rewrite/document-templates",
+    response_model=RewriteDocumentTemplateEnvelope,
+    status_code=status.HTTP_201_CREATED,
+)
+def upload_document_template_route(
+    file: UploadFile | None = File(default=None),
+    metadata: str | None = Form(default=None),
+    actor: models.User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> Any:
+    if file is None:
+        return _error_response("Choose a template file to upload.", 400)
+    try:
+        raw_metadata = json.loads(metadata or "")
+    except (TypeError, ValueError):
+        return _error_response("Template metadata must be valid JSON.", 422)
+    try:
+        validated = RewriteDocumentTemplateCreateRequest.model_validate(raw_metadata)
+    except PydanticValidationError as exc:
+        return _error_response(
+            "Invalid document-template metadata.",
+            422,
+            label="Validation failed",
+            details=pydantic_errors_to_dict(exc),
+        )
+
+    loaded = validated.model_dump()
+    # Keep per-input optional fields clean (drop unset None optionals just like Marshmallow)
+    loaded["input_fields"] = [
+        item.model_dump(exclude_unset=True) for item in validated.input_fields
+    ]
+    loaded["field_mappings"] = {
+        k: (v.model_dump(exclude_unset=True) if not isinstance(v, str) else v)
+        for k, v in validated.field_mappings.items()
+    }
+
+    try:
+        template = service.create_template(
+            loaded,
+            _FastApiFileStorage(file),
+            actor.email,
+        )
+        logger.info(
+            "rewrite.document_template.created",
+            template_id=template.id,
+            actor_id=actor.id,
+        )
+        return {"success": True, "data": service._serialize_template(template)}
+    except PolicyRewriteQuoteError as error:
+        session.rollback()
+        return _error_response(str(error), error.status_code)
+    except IntegrityError:
+        session.rollback()
+        return _error_response(
+            "A template with the same active replacement already exists.", 409
+        )
+    except Exception:
+        session.rollback()
+        logger.exception("rewrite.document_template.upload_failed")
+        return _error_response("The document template could not be uploaded.", 500)
+
+
+@router.put(
+    "/policy-rewrite/document-templates/{template_id}",
+    response_model=RewriteDocumentTemplateEnvelope,
+)
+def update_document_template_route(
+    template_id: int,
+    payload: RewriteDocumentTemplateUpdateRequest,
+    actor: models.User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> Any:
+    template = session.get(models.PolicyRewriteDocumentTemplate, template_id)
+    if template is None:
+        return _error_response("Document template not found.", 404)
+
+    updates = payload.model_dump(exclude_unset=True)
+    if payload.input_fields is not None:
+        updates["input_fields"] = [
+            item.model_dump(exclude_unset=True) for item in payload.input_fields
+        ]
+    if payload.field_mappings is not None:
+        updates["field_mappings"] = {
+            k: (v.model_dump(exclude_unset=True) if not isinstance(v, str) else v)
+            for k, v in payload.field_mappings.items()
+        }
+
+    try:
+        updated = service.update_template(template, updates)
+        logger.info(
+            "rewrite.document_template.updated",
+            template_id=template_id,
+            actor_id=actor.id,
+        )
+        return {"success": True, "data": service._serialize_template(updated)}
+    except PolicyRewriteQuoteError as error:
+        session.rollback()
+        return _error_response(str(error), error.status_code)
+    except IntegrityError:
+        session.rollback()
+        return _error_response("An active branded replacement already exists.", 409)
+    except Exception:
+        session.rollback()
+        logger.exception("rewrite.document_template.update_failed", template_id=template_id)
+        return _error_response("The document-template settings could not be saved.", 500)
+
+
+@router.get(
+    "/policy-rewrite/document-field-catalogue",
+    response_model=RewriteDocumentFieldCatalogueEnvelope,
+)
+def document_field_catalogue_route(
+    query: Annotated[RewriteDocumentFieldCatalogueQuery, Query()],
+    _actor: models.User = Depends(require_admin),
+    _session: Session = Depends(get_db),
+) -> Any:
+    try:
+        catalogue = service.build_field_catalogue(**query.model_dump(exclude_none=True))
+    except PolicyRewriteQuoteError as error:
+        return _error_response(str(error), error.status_code)
+    return {"success": True, "data": catalogue}
+
+
+# ---------------------------------------------------------------------------
+# Quote Documents Listing, Fields, Liability Slips & Document Generation
+# ---------------------------------------------------------------------------
+
+
+@router.get(_QUOTE_BASE + "/documents", response_model=RewriteQuoteDocumentsListEnvelope)
+def list_quote_documents_route(
+    customer_code: str,
+    quote_id: int,
+    user: models.User = Depends(require_permission("documents.read")),
+    session: Session = Depends(get_db),
+) -> Any:
+    account, quote = _scoped_account_quote(
+        session, user=user, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+    documents = service.list_generated_documents(quote)
+    return {
+        "success": True,
+        "data": [document.to_dict() for document in documents],
+        "total": len(documents),
+    }
+
+
+@router.get(_QUOTE_BASE + "/document-fields", response_model=RewriteQuoteDocumentFieldsEnvelope)
+def document_fields_route(
+    customer_code: str,
+    quote_id: int,
+    query: Annotated[RewriteDocumentFieldQuery, Query()],
+    user: models.User = Depends(require_permission("documents.read")),
+    session: Session = Depends(get_db),
+) -> Any:
+    account, quote = _scoped_account_quote(
+        session, user=user, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+
+    revision, cancellation, err = (
+        (None, None, None)
+        if query.saved_quote
+        else _resolve_revision_or_cancellation(
+            session,
+            quote=quote,
+            revision_id=query.revision_id,
+            cancellation_id=query.cancellation_id,
+        )
+    )
+    if err is not None:
+        return err
+    try:
+        context = service.build_document_context(
+            quote, revision, cancellation=cancellation, saved_quote=query.saved_quote
+        )
+    except PolicyRewriteQuoteError as error:
+        return _error_response(str(error), error.status_code)
+    return {
+        "success": True,
+        "data": {
+            "quote_version": quote.version,
+            "revision_id": context["revision_id"],
+            "cancellation_id": context["cancellation_id"],
+            "revision_type": context["revision_type"],
+            "contract_type": context["contract_type"],
+            "fields": context["fields"],
+            "assets": context["assets"],
+        },
+    }
+
+
+@router.post(
+    _QUOTE_BASE + "/liability-slips",
+    response_model=RewriteGeneratedDocumentEnvelope,
+    status_code=status.HTTP_201_CREATED,
+)
+def generate_quote_liability_slips_route(
+    customer_code: str,
+    quote_id: int,
+    payload: RewriteLiabilitySlipsGenerateRequest,
+    actor: models.User = Depends(require_permission("documents.generate")),
+    session: Session = Depends(get_db),
+) -> Any:
+    account, quote = _scoped_account_quote(
+        session, user=actor, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+
+    revision = None
+    if not payload.saved_quote:
+        revision, _cancellation, err = _resolve_revision_or_cancellation(
+            session, quote=quote, revision_id=payload.revision_id, cancellation_id=None
+        )
+        if err is not None:
+            return err
+
+    try:
+        document = generate_liability_slips(
+            quote,
+            payload.vehicle_keys,
+            revision=revision,
+            saved_quote=payload.saved_quote,
+            version=payload.version,
+        )
+    except PolicyRewriteQuoteError as error:
+        session.rollback()
+        return _error_response(str(error), error.status_code)
+    except Exception as error:
+        session.rollback()
+        logger.error(
+            "rewrite.documents.liability_slips_failed",
+            quote_id=quote_id,
+            revision_id=payload.revision_id,
+            error_type=type(error).__name__,
+        )
+        return _error_response("The liability slips could not be generated.", 500)
+    return {
+        "success": True,
+        "data": {
+            "document": document.to_dict(),
+            "download_url": f"/api/documents/{document.id}/download",
+        },
+    }
+
+
+def _generate_document_common(
+    session: Session,
+    *,
+    actor: models.User,
+    customer_code: str,
+    quote_id: int,
+    payload: RewriteDocumentGenerateRequest,
+    revision_id: int | None = None,
+    cancellation_id: int | None = None,
+) -> Any:
+    account, quote = _scoped_account_quote(
+        session, user=actor, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+
+    saved_quote = revision_id is None and cancellation_id is None
+    revision, cancellation, err = (
+        (None, None, None)
+        if saved_quote
+        else _resolve_revision_or_cancellation(
+            session,
+            quote=quote,
+            revision_id=revision_id,
+            cancellation_id=cancellation_id,
+        )
+    )
+    if err is not None:
+        return err
+
+    try:
+        document = service.generate_document(
+            quote,
+            payload.template_id,
+            revision=revision,
+            cancellation=cancellation,
+            inputs=payload.inputs,
+            saved_quote=saved_quote,
+            selection_key=payload.selection_key,
+            overflow_confirmation=payload.overflow_confirmation,
+        )
+    except service.DocumentRowOverflow as error:
+        session.rollback()
+        return _error_response(
+            str(error),
+            error.status_code,
+            label="DOCUMENT_ROW_OVERFLOW",
+            details=error.details,
+        )
+    except PolicyRewriteQuoteError as error:
+        session.rollback()
+        return _error_response(str(error), error.status_code)
+    except Exception as error:
+        session.rollback()
+        logger.error(
+            "rewrite.documents.generate_failed",
+            quote_id=quote_id,
+            revision_id=revision_id,
+            cancellation_id=cancellation_id,
+            error_type=type(error).__name__,
+        )
+        return _error_response("The document could not be generated.", 500)
+
+    logger.info(
+        "rewrite.documents.generated",
+        quote_id=quote_id,
+        document_id=document.id,
+        template_id=payload.template_id,
+        actor_id=actor.id,
+    )
+    return {
+        "success": True,
+        "data": {
+            "document": document.to_dict(),
+            "download_url": f"/api/documents/{document.id}/download",
+        },
+    }
+
+
+@router.post(
+    _QUOTE_BASE + "/documents",
+    response_model=RewriteGeneratedDocumentEnvelope,
+    status_code=status.HTTP_201_CREATED,
+)
+def generate_quote_document_route(
+    customer_code: str,
+    quote_id: int,
+    payload: RewriteDocumentGenerateRequest,
+    actor: models.User = Depends(require_permission("documents.generate")),
+    session: Session = Depends(get_db),
+) -> Any:
+    return _generate_document_common(
+        session, actor=actor, customer_code=customer_code, quote_id=quote_id, payload=payload
+    )
+
+
+@router.post(
+    _QUOTE_BASE + "/revisions/{revision_id}/documents",
+    response_model=RewriteGeneratedDocumentEnvelope,
+    status_code=status.HTTP_201_CREATED,
+)
+def generate_revision_document_route(
+    customer_code: str,
+    quote_id: int,
+    revision_id: int,
+    payload: RewriteDocumentGenerateRequest,
+    actor: models.User = Depends(require_permission("documents.generate")),
+    session: Session = Depends(get_db),
+) -> Any:
+    return _generate_document_common(
+        session,
+        actor=actor,
+        customer_code=customer_code,
+        quote_id=quote_id,
+        payload=payload,
+        revision_id=revision_id,
+    )
+
+
+@router.post(
+    _QUOTE_BASE + "/cancellations/{cancellation_id}/documents",
+    response_model=RewriteGeneratedDocumentEnvelope,
+    status_code=status.HTTP_201_CREATED,
+)
+def generate_cancellation_document_route(
+    customer_code: str,
+    quote_id: int,
+    cancellation_id: int,
+    payload: RewriteDocumentGenerateRequest,
+    actor: models.User = Depends(require_permission("documents.generate")),
+    session: Session = Depends(get_db),
+) -> Any:
+    return _generate_document_common(
+        session,
+        actor=actor,
+        customer_code=customer_code,
+        quote_id=quote_id,
+        payload=payload,
+        cancellation_id=cancellation_id,
+    )

@@ -26,7 +26,12 @@ def _iso_date(value: Any) -> str | None:
     return str(value)
 
 
-def serialize_insurance_company(company: models.InsuranceCompany) -> dict[str, Any]:
+def serialize_insurance_company(
+    company: models.InsuranceCompany,
+    *,
+    active_agreements_count: int = 0,
+    short_rate_tables_count: int = 0,
+) -> dict[str, Any]:
     return {
         "id": company.id,
         "name": company.name,
@@ -40,7 +45,44 @@ def serialize_insurance_company(company: models.InsuranceCompany) -> dict[str, A
         "emails": list(company.emails or []),
         "created_at": _iso_date(company.created_at),
         "google_contact_id": company.google_contact_id,
+        "active_agreements_count": active_agreements_count,
+        "short_rate_tables_count": short_rate_tables_count,
     }
+
+
+def _company_setup_counts(
+    session: Session, company_ids: list[int]
+) -> tuple[dict[int, int], dict[int, int]]:
+    if not company_ids:
+        return {}, {}
+    today = date.today()
+    agreement_rows = session.execute(
+        sa.select(
+            models.CommissionCompanyAgreement.insurance_company_id,
+            sa.func.count(models.CommissionCompanyAgreement.id),
+        )
+        .where(
+            models.CommissionCompanyAgreement.insurance_company_id.in_(company_ids),
+            models.CommissionCompanyAgreement.effective_date <= today,
+            sa.or_(
+                models.CommissionCompanyAgreement.end_date.is_(None),
+                models.CommissionCompanyAgreement.end_date >= today,
+            ),
+        )
+        .group_by(models.CommissionCompanyAgreement.insurance_company_id)
+    ).all()
+    short_rate_rows = session.execute(
+        sa.select(
+            models.ShortRateCancellationTable.insurance_company_id,
+            sa.func.count(models.ShortRateCancellationTable.id),
+        )
+        .where(models.ShortRateCancellationTable.insurance_company_id.in_(company_ids))
+        .group_by(models.ShortRateCancellationTable.insurance_company_id)
+    ).all()
+    return (
+        {int(cid): int(cnt) for cid, cnt in agreement_rows if cid is not None},
+        {int(cid): int(cnt) for cid, cnt in short_rate_rows if cid is not None},
+    )
 
 
 def list_insurance_companies(
@@ -72,8 +114,18 @@ def list_insurance_companies(
         .scalars()
         .all()
     )
+    agreement_counts, short_rate_counts = _company_setup_counts(
+        session, [c.id for c in rows]
+    )
     return {
-        "data": [serialize_insurance_company(c) for c in rows],
+        "data": [
+            serialize_insurance_company(
+                c,
+                active_agreements_count=agreement_counts.get(c.id, 0),
+                short_rate_tables_count=short_rate_counts.get(c.id, 0),
+            )
+            for c in rows
+        ],
         "total": total,
         "page": page,
         "per_page": per_page,
@@ -84,7 +136,12 @@ def get_insurance_company(session: Session, company_id: int) -> dict[str, Any]:
     company = session.get(models.InsuranceCompany, company_id)
     if company is None:
         raise CatalogError("Insurance company not found", 404)
-    return serialize_insurance_company(company)
+    agreement_counts, short_rate_counts = _company_setup_counts(session, [company.id])
+    return serialize_insurance_company(
+        company,
+        active_agreements_count=agreement_counts.get(company.id, 0),
+        short_rate_tables_count=short_rate_counts.get(company.id, 0),
+    )
 
 
 def _check_duplicate_name(session: Session, name: str, *, exclude_id: int | None = None) -> None:

@@ -1,180 +1,421 @@
 <template>
-  <div class="p-6">
+  <div class="space-y-4">
     <!-- Header -->
-    <div class="flex items-start justify-between mb-6">
-      <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Insurance Companies</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">Insurer contact and location information</p>
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">Insurers</h2>
+        <p class="m-0 mt-0.5 text-sm text-surface-500">
+          Quick-access carrier phone numbers, emails, and mailing addresses
+        </p>
       </div>
-    </div>
 
-    <!-- Search -->
-    <div class="mb-4">
-      <div class="relative w-80">
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Cards / List view toggle -->
+        <div
+          class="inline-flex items-center rounded-lg border border-surface-200 bg-surface-100 p-0.5"
+          role="group"
+          aria-label="Directory view mode"
+        >
+          <button
+            type="button"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border-none px-2.5 py-1.5 text-xs font-medium transition-colors"
+            :class="
+              viewMode === 'cards'
+                ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                : 'bg-transparent text-surface-500 hover:text-surface-900'
+            "
+            :aria-pressed="viewMode === 'cards'"
+            @click="viewMode = 'cards'"
+          >
+            <i class="pi pi-th-large text-[11px]" />
+            Cards
+          </button>
+          <button
+            type="button"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border-none px-2.5 py-1.5 text-xs font-medium transition-colors"
+            :class="
+              viewMode === 'list'
+                ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                : 'bg-transparent text-surface-500 hover:text-surface-900'
+            "
+            :aria-pressed="viewMode === 'list'"
+            @click="viewMode = 'list'"
+          >
+            <i class="pi pi-list text-[11px]" />
+            List
+          </button>
+        </div>
+
+        <Button
+          v-if="isAdmin"
+          label="Manage in Admin"
+          icon="pi pi-cog"
+          severity="secondary"
+          outlined
+          size="small"
+          @click="router.push('/admin/insurance-companies')"
+        />
+
+        <Button
+          icon="pi pi-refresh"
+          severity="secondary"
+          outlined
+          size="small"
+          aria-label="Refresh insurers"
+          :loading="loading"
+          @click="load"
+        />
+      </div>
+    </header>
+
+    <!-- Search & Filter Bar -->
+    <section
+      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-200 bg-surface-0 px-4 py-3"
+    >
+      <div class="relative w-80 max-w-full">
         <i
-          class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-sm pointer-events-none"
+          class="pi pi-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-surface-400"
         />
         <InputText
           v-model="searchText"
-          placeholder="Search by name, city, or province…"
-          class="w-full pl-9"
+          placeholder="Search insurer, city, phone, email, or claims…"
+          class="w-full pl-8! text-xs!"
           size="small"
+          aria-label="Search insurers"
         />
       </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs text-surface-500">
+        <span class="tabular-nums font-medium text-surface-700">
+          {{ filteredCompanies.length }}
+          {{ filteredCompanies.length === 1 ? "insurer" : "insurers" }}
+        </span>
+        <span v-if="searchText.trim()" class="text-surface-300">·</span>
+        <button
+          v-if="searchText.trim()"
+          type="button"
+          class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-navy-700 hover:underline"
+          @click="searchText = ''"
+        >
+          Clear search
+        </button>
+      </div>
+    </section>
+
+    <!-- Loading state -->
+    <div
+      v-if="loading && companies.length === 0"
+      class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+    >
+      <Skeleton v-for="i in 6" :key="i" height="11rem" class="rounded-xl" />
     </div>
 
-    <!-- Table -->
-    <DataTable
-      v-model:expandedRows="expandedRows"
-      :value="filteredCompanies"
-      size="small"
-      :loading="loading"
-      row-hover
-      striped-rows
-      data-key="id"
+    <!-- Empty state -->
+    <div
+      v-else-if="filteredCompanies.length === 0"
+      class="flex flex-col items-center justify-center gap-2 rounded-xl border border-surface-200 bg-surface-0 py-14 text-center text-surface-400"
     >
-      <!-- Expander -->
-      <Column expander style="width: 3rem" />
+      <i class="pi pi-building text-3xl opacity-40" />
+      <p class="m-0 text-sm font-medium text-surface-600">No insurers found</p>
+      <p v-if="searchText.trim()" class="m-0 text-xs text-surface-400">
+        Try searching a different company name, city, phone number, or department.
+      </p>
+    </div>
 
-      <!-- Company Name -->
-      <Column field="name" header="Company" sortable>
-        <template #body="{ data }: { data: InsuranceCompany }">
-          <RouterLink
-            :to="`/insurance-companies/${data.id}`"
-            class="text-sm font-semibold text-primary hover:underline"
-          >
-            {{ data.name }}
-          </RouterLink>
-        </template>
-      </Column>
-
-      <!-- Location -->
-      <Column header="Location" sortable sort-field="city">
-        <template #body="{ data }: { data: InsuranceCompany }">
-          <span class="text-sm text-surface-700">
-            {{ [data.city, data.province].filter(Boolean).join(", ") || "—" }}
-          </span>
-        </template>
-      </Column>
-
-      <!-- Primary phone -->
-      <Column header="Phone">
-        <template #body="{ data }: { data: InsuranceCompany }">
-          <span class="text-sm text-surface-500">
-            <template v-if="data.phones && data.phones.length > 0">
-              {{ data.phones[0].number }}
-            </template>
-            <template v-else-if="data.phone">
-              {{ data.phone }}
-            </template>
-            <span v-else class="text-surface-300">—</span>
-          </span>
-        </template>
-      </Column>
-
-      <!-- Actions -->
-      <Column style="width: 5rem">
-        <template #body="{ data }: { data: InsuranceCompany }">
-          <Button
-            icon="pi pi-eye"
-            text
-            rounded
-            size="small"
-            severity="secondary"
-            v-tooltip.top="'View Details'"
-            @click="router.push(`/insurance-companies/${data.id}`)"
-          />
-        </template>
-      </Column>
-
-      <!-- Expanded row -->
-      <template #expansion="{ data }: { data: InsuranceCompany }">
-        <div class="px-4 py-3 bg-surface-50 grid grid-cols-1 md:grid-cols-3 gap-6">
-          <!-- Address -->
-          <div>
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-              Address
-            </p>
-            <template v-if="data.address1 || data.city">
-              <p class="text-sm text-surface-700 m-0">{{ data.address1 || "—" }}</p>
-              <p v-if="data.address2" class="text-sm text-surface-700 m-0">{{ data.address2 }}</p>
-              <p class="text-sm text-surface-700 m-0">
-                {{ [data.city, data.province, data.postal_code].filter(Boolean).join(", ") }}
+    <!-- Cards View (default — quick desk reference) -->
+    <section
+      v-else-if="viewMode === 'cards'"
+      aria-label="Insurer directory cards"
+      class="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3"
+    >
+      <article
+        v-for="company in filteredCompanies"
+        :key="company.id"
+        class="flex flex-col rounded-xl border border-surface-200 bg-surface-0 transition-colors hover:border-surface-300"
+      >
+        <!-- Card Header -->
+        <div
+          class="flex cursor-pointer items-center justify-between gap-3 border-b border-surface-100 px-4 py-3 hover:bg-surface-50/70"
+          @click="openCompany(company)"
+        >
+          <div class="flex min-w-0 items-center gap-2.5">
+            <div
+              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-navy-900/10 text-xs font-bold text-navy-900"
+            >
+              {{ companyInitials(company.name) }}
+            </div>
+            <div class="min-w-0">
+              <h3 class="m-0 truncate text-sm font-semibold text-surface-900">
+                {{ company.name }}
+              </h3>
+              <p class="m-0 truncate text-xs text-surface-500">
+                {{ formatCityProvince(company) || "Location not set" }}
               </p>
-            </template>
-            <p v-else class="text-sm text-surface-300 m-0">No address on file</p>
+            </div>
           </div>
+          <i class="pi pi-chevron-right shrink-0 text-xs text-surface-400" />
+        </div>
 
+        <!-- Card Body: Phones & Emails with direct tel:/mailto: + Copy -->
+        <div class="flex-1 space-y-3 px-4 py-3">
           <!-- Phones -->
-          <div>
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-              Phones
-            </p>
-            <template v-if="data.phones && data.phones.length > 0">
-              <div v-for="(ph, i) in data.phones" :key="i" class="flex gap-2 mb-1">
-                <span class="text-xs text-surface-400 capitalize w-16 shrink-0">{{ ph.type }}</span>
-                <span class="text-sm text-surface-700">{{ ph.number }}</span>
+          <div v-if="allPhones(company).length > 0" class="space-y-1.5">
+            <div
+              v-for="(ph, idx) in allPhones(company)"
+              :key="`ph-${idx}`"
+              class="flex items-center justify-between gap-2 text-xs"
+            >
+              <div class="flex min-w-0 items-center gap-2">
+                <span
+                  class="w-20 shrink-0 truncate rounded bg-surface-100 px-1.5 py-0.5 text-center text-[10px] font-semibold capitalize text-surface-600"
+                >
+                  {{ ph.type }}
+                </span>
+                <a
+                  :href="`tel:${ph.number}`"
+                  class="truncate font-medium tabular-nums text-surface-900 no-underline hover:text-primary hover:underline"
+                >
+                  {{ ph.number }}
+                </a>
               </div>
-            </template>
-            <template v-else-if="data.phone">
-              <span class="text-sm text-surface-700">{{ data.phone }}</span>
-            </template>
-            <p v-else class="text-sm text-surface-300 m-0">No phones on file</p>
+              <button
+                type="button"
+                class="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded border-none bg-transparent text-surface-400 transition-colors hover:bg-surface-100 hover:text-surface-700"
+                :aria-label="`Copy ${ph.type} phone for ${company.name}`"
+                v-tooltip.top="'Copy number'"
+                @click="copyText(ph.number, `${company.name} phone`)"
+              >
+                <i class="pi pi-copy text-[11px]" />
+              </button>
+            </div>
           </div>
 
           <!-- Emails -->
-          <div>
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-              Emails
-            </p>
-            <template v-if="data.emails && data.emails.length > 0">
-              <div v-for="(em, i) in data.emails" :key="i" class="flex gap-2 mb-1">
-                <span class="text-xs text-surface-400 capitalize w-16 shrink-0">{{ em.type }}</span>
-                <span class="text-sm text-surface-700">{{ em.email }}</span>
+          <div v-if="company.emails && company.emails.length > 0" class="space-y-1.5">
+            <div
+              v-for="(em, idx) in company.emails"
+              :key="`em-${idx}`"
+              class="flex items-center justify-between gap-2 text-xs"
+            >
+              <div class="flex min-w-0 items-center gap-2">
+                <span
+                  class="w-20 shrink-0 truncate rounded bg-surface-100 px-1.5 py-0.5 text-center text-[10px] font-semibold capitalize text-surface-600"
+                >
+                  {{ em.type }}
+                </span>
+                <a
+                  :href="`mailto:${em.email}`"
+                  class="truncate text-surface-700 no-underline hover:text-primary hover:underline"
+                  :title="em.email"
+                >
+                  {{ em.email }}
+                </a>
               </div>
-            </template>
-            <p v-else class="text-sm text-surface-300 m-0">No emails on file</p>
+              <button
+                type="button"
+                class="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded border-none bg-transparent text-surface-400 transition-colors hover:bg-surface-100 hover:text-surface-700"
+                :aria-label="`Copy ${em.type} email for ${company.name}`"
+                v-tooltip.top="'Copy email'"
+                @click="copyText(em.email, `${company.name} email`)"
+              >
+                <i class="pi pi-copy text-[11px]" />
+              </button>
+            </div>
           </div>
-        </div>
-      </template>
 
-      <!-- Empty state -->
-      <template #empty>
-        <div class="text-center py-10 text-sm text-surface-400">
-          {{ loading ? "Loading…" : "No insurance companies found" }}
+          <p
+            v-if="allPhones(company).length === 0 && (!company.emails || company.emails.length === 0)"
+            class="m-0 text-xs text-surface-400"
+          >
+            No phone numbers or emails on file.
+          </p>
         </div>
-      </template>
-    </DataTable>
+
+        <!-- Card Footer: Mailing Address -->
+        <div
+          v-if="formatFullAddress(company)"
+          class="flex items-center justify-between gap-2 border-t border-surface-100 bg-surface-50/50 px-4 py-2 text-xs text-surface-500"
+        >
+          <span class="truncate" :title="formatFullAddress(company)">
+            <i class="pi pi-map-marker mr-1 text-[10px] text-surface-400" />
+            {{ formatFullAddress(company) }}
+          </span>
+          <button
+            type="button"
+            class="shrink-0 cursor-pointer border-none bg-transparent p-0 text-[11px] font-medium text-surface-500 hover:text-surface-900 hover:underline"
+            :aria-label="`Copy address for ${company.name}`"
+            @click="copyText(formatFullAddress(company), `${company.name} address`)"
+          >
+            Copy
+          </button>
+        </div>
+      </article>
+    </section>
+
+    <!-- List View (clean single-click table — no row expander) -->
+    <section v-else class="overflow-hidden rounded-xl border border-surface-200 bg-surface-0">
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-surface-200 bg-surface-50">
+              <th
+                class="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+              >
+                Insurer
+              </th>
+              <th
+                class="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+              >
+                Phones
+              </th>
+              <th
+                class="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+              >
+                Emails
+              </th>
+              <th
+                class="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+              >
+                Address
+              </th>
+              <th class="w-10 px-3 py-2.5" />
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="company in filteredCompanies"
+              :key="company.id"
+              class="cursor-pointer border-b border-surface-100 transition-colors last:border-b-0 hover:bg-surface-50"
+              @click="openCompany(company)"
+            >
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-2.5">
+                  <div
+                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-navy-900/10 text-[11px] font-bold text-navy-900"
+                  >
+                    {{ companyInitials(company.name) }}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="truncate text-sm font-semibold text-surface-900">
+                      {{ company.name }}
+                    </div>
+                    <div class="truncate text-xs text-surface-500">
+                      {{ formatCityProvince(company) || "—" }}
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td class="px-4 py-3" @click.stop>
+                <div v-if="allPhones(company).length > 0" class="space-y-0.5 text-xs">
+                  <div
+                    v-for="(ph, idx) in allPhones(company).slice(0, 2)"
+                    :key="idx"
+                    class="flex items-center gap-1.5"
+                  >
+                    <span class="capitalize text-surface-400">{{ ph.type }}:</span>
+                    <a
+                      :href="`tel:${ph.number}`"
+                      class="font-medium tabular-nums text-surface-800 no-underline hover:underline"
+                    >
+                      {{ ph.number }}
+                    </a>
+                  </div>
+                </div>
+                <span v-else class="text-xs text-surface-300">—</span>
+              </td>
+              <td class="px-4 py-3" @click.stop>
+                <div v-if="company.emails && company.emails.length > 0" class="space-y-0.5 text-xs">
+                  <div v-for="(em, idx) in company.emails.slice(0, 2)" :key="idx">
+                    <a
+                      :href="`mailto:${em.email}`"
+                      class="text-surface-700 no-underline hover:text-primary hover:underline"
+                    >
+                      {{ em.email }}
+                    </a>
+                  </div>
+                </div>
+                <span v-else class="text-xs text-surface-300">—</span>
+              </td>
+              <td class="px-4 py-3 text-xs text-surface-500">
+                <span class="block max-w-[240px] truncate">
+                  {{ formatFullAddress(company) || "—" }}
+                </span>
+              </td>
+              <td class="px-3 py-3 text-right">
+                <i class="pi pi-chevron-right text-xs text-surface-400" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
-import DataTable from "primevue/datatable";
-import Column from "primevue/column";
-import InputText from "primevue/inputtext";
 import Button from "primevue/button";
-import { insuranceCompaniesApi, type InsuranceCompany } from "@/services/insuranceCompaniesApi";
+import InputText from "primevue/inputtext";
+import Skeleton from "primevue/skeleton";
+import {
+  insuranceCompaniesApi,
+  type InsuranceCompany,
+  type PhoneEntry,
+} from "@/services/insuranceCompaniesApi";
+import { useAuthStore } from "@/stores/auth";
 
 const router = useRouter();
 const toast = useToast();
+const authStore = useAuthStore();
+
+const isAdmin = computed(() => authStore.user?.is_admin ?? false);
 
 const companies = ref<InsuranceCompany[]>([]);
 const loading = ref(false);
 const searchText = ref("");
-const expandedRows = ref<Record<number, boolean>>({});
+const viewMode = ref<"cards" | "list">("cards");
+
+function allPhones(c: InsuranceCompany): PhoneEntry[] {
+  if (c.phones && c.phones.length > 0) return c.phones;
+  if (c.phone) return [{ type: "primary", number: c.phone }];
+  return [];
+}
+
+function formatCityProvince(c: InsuranceCompany): string {
+  return [c.city, c.province].filter(Boolean).join(", ");
+}
+
+function formatFullAddress(c: InsuranceCompany): string {
+  return [c.address1, c.address2, c.city, c.province, c.postal_code].filter(Boolean).join(", ");
+}
+
+function companyInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return `${words[0]![0]}${words[1]![0]}`.toUpperCase();
+  return name.trim().slice(0, 2).toUpperCase() || "IC";
+}
 
 const filteredCompanies = computed(() => {
   const q = searchText.value.trim().toLowerCase();
   if (!q) return companies.value;
-  return companies.value.filter(
-    (c) =>
+  return companies.value.filter((c) => {
+    const phoneHit = allPhones(c).some(
+      (p) => p.number.toLowerCase().includes(q) || p.type.toLowerCase().includes(q),
+    );
+    const emailHit = (c.emails ?? []).some(
+      (e) => e.email.toLowerCase().includes(q) || e.type.toLowerCase().includes(q),
+    );
+    return (
       c.name.toLowerCase().includes(q) ||
-      (c.city ?? "").toLowerCase().includes(q) ||
-      (c.province ?? "").toLowerCase().includes(q),
-  );
+      (c.city?.toLowerCase().includes(q) ?? false) ||
+      (c.province?.toLowerCase().includes(q) ?? false) ||
+      (c.address1?.toLowerCase().includes(q) ?? false) ||
+      phoneHit ||
+      emailHit
+    );
+  });
 });
 
 async function load() {
@@ -185,11 +426,34 @@ async function load() {
     toast.add({
       severity: "error",
       summary: "Error",
-      detail: "Failed to load insurance companies",
+      detail: "Failed to load insurers",
       life: 4000,
     });
   } finally {
     loading.value = false;
+  }
+}
+
+function openCompany(company: InsuranceCompany) {
+  void router.push(`/insurance-companies/${company.id}`);
+}
+
+async function copyText(value: string, label: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast.add({
+      severity: "success",
+      summary: "Copied",
+      detail: `${label} copied to clipboard`,
+      life: 2000,
+    });
+  } catch {
+    toast.add({
+      severity: "warn",
+      summary: "Copy Unavailable",
+      detail: value,
+      life: 3000,
+    });
   }
 }
 

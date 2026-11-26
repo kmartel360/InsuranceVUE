@@ -2794,6 +2794,35 @@
         "title": "AuthUserResponse",
         "type": "object"
       },
+      "Body_upload_document_template_route_api_policy_rewrite_document_templates_post": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata"
+          }
+        },
+        "title": "Body_upload_document_template_route_api_policy_rewrite_document_templates_post",
+        "type": "object"
+      },
       "BranchAccessResponse": {
         "properties": {
           "accessible_branches": {
@@ -7221,6 +7250,11 @@
       },
       "InsuranceCompanyResponse": {
         "properties": {
+          "active_agreements_count": {
+            "default": 0,
+            "title": "Active Agreements Count",
+            "type": "integer"
+          },
           "address1": {
             "anyOf": [
               {
@@ -7330,6 +7364,11 @@
               }
             ],
             "title": "Province"
+          },
+          "short_rate_tables_count": {
+            "default": 0,
+            "title": "Short Rate Tables Count",
+            "type": "integer"
           }
         },
         "required": [
@@ -7861,6 +7900,295 @@
         "title": "LogoutRequest",
         "type": "object"
       },
+      "MemberDetailAccountResponse": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "customer_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Type"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "link_id": {
+            "title": "Link Id",
+            "type": "integer"
+          },
+          "member_type": {
+            "enum": [
+              "insured",
+              "contact",
+              "entity"
+            ],
+            "title": "Member Type",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "relationship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationship"
+          }
+        },
+        "required": [
+          "customer_code",
+          "name",
+          "customer_type",
+          "active",
+          "member_type",
+          "relationship",
+          "is_primary",
+          "link_id",
+          "end_date"
+        ],
+        "title": "MemberDetailAccountResponse",
+        "type": "object"
+      },
+      "MemberDetailEnvelopeResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MemberDetailResponse"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "MemberDetailEnvelopeResponse",
+        "type": "object"
+      },
+      "MemberDetailResponse": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/MemberDetailAccountResponse"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "addresses": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Addresses"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "dob": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dob"
+          },
+          "emails": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emails"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "google_contact_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Contact Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_primary": {
+            "default": false,
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "member_type": {
+            "enum": [
+              "insured",
+              "contact",
+              "entity"
+            ],
+            "title": "Member Type",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "phones": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phones"
+          },
+          "policy_roles": {
+            "items": {
+              "$ref": "#/components/schemas/MemberPolicyRoleResponse"
+            },
+            "title": "Policy Roles",
+            "type": "array"
+          },
+          "relationship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationship"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "member_type",
+          "accounts",
+          "policy_roles"
+        ],
+        "title": "MemberDetailResponse",
+        "type": "object"
+      },
       "MemberEnvelopeResponse": {
         "properties": {
           "data": {
@@ -7997,6 +8325,119 @@
           "duplicate_version"
         ],
         "title": "MemberMergeRequest",
+        "type": "object"
+      },
+      "MemberPolicyRoleResponse": {
+        "properties": {
+          "auto_policy_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Policy Id"
+          },
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name"
+          },
+          "customer_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Code"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "line_of_business": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          },
+          "policy_kind": {
+            "enum": [
+              "policy_term",
+              "auto_policy"
+            ],
+            "title": "Policy Kind",
+            "type": "string"
+          },
+          "policy_number": {
+            "title": "Policy Number",
+            "type": "string"
+          },
+          "removed_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed Date"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "role_type": {
+            "enum": [
+              "insured",
+              "driver"
+            ],
+            "title": "Role Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_id",
+          "policy_kind",
+          "auto_policy_id",
+          "removed_date",
+          "policy_number",
+          "customer_code",
+          "client_name",
+          "line_of_business",
+          "role_type",
+          "role",
+          "is_active"
+        ],
+        "title": "MemberPolicyRoleResponse",
         "type": "object"
       },
       "MemberRelationshipTypeCreateRequest": {
@@ -8192,6 +8633,274 @@
           "data"
         ],
         "title": "MemberRelationshipTypesListResponse",
+        "type": "object"
+      },
+      "MemberSearchEnvelopeResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/MemberSearchResultResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "MemberSearchEnvelopeResponse",
+        "type": "object"
+      },
+      "MemberSearchResultAccountResponse": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "customer_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Type"
+          },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "member_type": {
+            "enum": [
+              "insured",
+              "contact",
+              "entity"
+            ],
+            "title": "Member Type",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "relationship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationship"
+          }
+        },
+        "required": [
+          "customer_code",
+          "name",
+          "customer_type",
+          "active",
+          "member_type",
+          "relationship",
+          "is_primary"
+        ],
+        "title": "MemberSearchResultAccountResponse",
+        "type": "object"
+      },
+      "MemberSearchResultResponse": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/MemberSearchResultAccountResponse"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "addresses": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Addresses"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "dob": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dob"
+          },
+          "emails": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emails"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "google_contact_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Contact Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_primary": {
+            "default": false,
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "member_type": {
+            "enum": [
+              "insured",
+              "contact",
+              "entity"
+            ],
+            "title": "Member Type",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "phones": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phones"
+          },
+          "relationship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationship"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "member_type",
+          "accounts"
+        ],
+        "title": "MemberSearchResultResponse",
         "type": "object"
       },
       "MembersListEnvelopeResponse": {
@@ -10985,6 +11694,1115 @@
         "title": "RewriteDashboardSummaryEnvelope",
         "type": "object"
       },
+      "RewriteDocumentCatalogueFieldResponse": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "policy",
+              "change",
+              "cancellation"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "string",
+              "number",
+              "currency",
+              "date",
+              "boolean",
+              "array"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "label",
+          "type",
+          "scope"
+        ],
+        "title": "RewriteDocumentCatalogueFieldResponse",
+        "type": "object"
+      },
+      "RewriteDocumentFieldCatalogueEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteDocumentFieldCatalogueResponse"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteDocumentFieldCatalogueEnvelope",
+        "type": "object"
+      },
+      "RewriteDocumentFieldCatalogueResponse": {
+        "properties": {
+          "contract_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "home",
+                  "commercial",
+                  "form",
+                  "template"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/RewriteDocumentCatalogueFieldResponse"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "form_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Id"
+          },
+          "form_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Version"
+          },
+          "line_of_business_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business Id"
+          }
+        },
+        "required": [
+          "contract_type",
+          "line_of_business_id",
+          "fields"
+        ],
+        "title": "RewriteDocumentFieldCatalogueResponse",
+        "type": "object"
+      },
+      "RewriteDocumentGenerateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "inputs": {
+            "additionalProperties": true,
+            "title": "Inputs",
+            "type": "object"
+          },
+          "overflow_confirmation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overflow Confirmation"
+          },
+          "selection_key": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection Key"
+          },
+          "template_id": {
+            "minimum": 1.0,
+            "title": "Template Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "template_id"
+        ],
+        "title": "RewriteDocumentGenerateRequest",
+        "type": "object"
+      },
+      "RewriteDocumentInputField": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_type": {
+            "anyOf": [
+              {
+                "const": "additional_interest",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Type"
+          },
+          "help_text": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Help Text"
+          },
+          "integer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "multiple": {
+            "default": false,
+            "title": "Multiple",
+            "type": "boolean"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RewriteDocumentInputOption"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          },
+          "sensitive": {
+            "default": false,
+            "title": "Sensitive",
+            "type": "boolean"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "date",
+              "number",
+              "checkbox",
+              "entity",
+              "choice"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "enum": [
+                  "full",
+                  "half",
+                  "third"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "type"
+        ],
+        "title": "RewriteDocumentInputField",
+        "type": "object"
+      },
+      "RewriteDocumentInputOption": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "RewriteDocumentInputOption",
+        "type": "object"
+      },
+      "RewriteDocumentTemplateDetailEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteDocumentTemplateDetailResponse"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteDocumentTemplateDetailEnvelope",
+        "type": "object"
+      },
+      "RewriteDocumentTemplateDetailResponse": {
+        "properties": {
+          "blank_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blank Fields",
+            "type": "array"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "home",
+                  "commercial",
+                  "form",
+                  "template"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "document_category_id": {
+            "title": "Document Category Id",
+            "type": "integer"
+          },
+          "document_category_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Category Name"
+          },
+          "field_mappings": {
+            "additionalProperties": true,
+            "title": "Field Mappings",
+            "type": "object"
+          },
+          "file_type": {
+            "enum": [
+              "docx",
+              "pdf_form"
+            ],
+            "title": "File Type",
+            "type": "string"
+          },
+          "form_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Id"
+          },
+          "form_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Name"
+          },
+          "form_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Version"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "input_fields": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Input Fields",
+            "type": "array"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_builtin": {
+            "title": "Is Builtin",
+            "type": "boolean"
+          },
+          "line_of_business_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business Id"
+          },
+          "line_of_business_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business Name"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "original_filename": {
+            "title": "Original Filename",
+            "type": "string"
+          },
+          "pdf_fields": {
+            "items": {
+              "$ref": "#/components/schemas/RewritePdfFieldResponse"
+            },
+            "title": "Pdf Fields",
+            "type": "array"
+          },
+          "purpose": {
+            "enum": [
+              "declarations",
+              "change_letter",
+              "cancellation_letter",
+              "renewal_letter",
+              "pink_card",
+              "certificate",
+              "insurer_form",
+              "other"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "replaces_template_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Template Id"
+          },
+          "selection_type": {
+            "enum": [
+              "policy",
+              "vehicle",
+              "location"
+            ],
+            "title": "Selection Type",
+            "type": "string"
+          },
+          "template_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Template Fields",
+            "type": "array"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "purpose",
+          "contract_type",
+          "selection_type",
+          "form_id",
+          "form_version",
+          "form_name",
+          "line_of_business_id",
+          "line_of_business_name",
+          "document_category_id",
+          "document_category_name",
+          "original_filename",
+          "file_type",
+          "field_mappings",
+          "input_fields",
+          "blank_fields",
+          "is_builtin",
+          "replaces_template_id",
+          "is_active",
+          "uploaded_by",
+          "created_at",
+          "updated_at",
+          "template_fields",
+          "pdf_fields"
+        ],
+        "title": "RewriteDocumentTemplateDetailResponse",
+        "type": "object"
+      },
+      "RewriteDocumentTemplateEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteDocumentTemplateResponse"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteDocumentTemplateEnvelope",
+        "type": "object"
+      },
+      "RewriteDocumentTemplateResponse": {
+        "properties": {
+          "blank_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blank Fields",
+            "type": "array"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "home",
+                  "commercial",
+                  "form",
+                  "template"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "document_category_id": {
+            "title": "Document Category Id",
+            "type": "integer"
+          },
+          "document_category_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Category Name"
+          },
+          "field_mappings": {
+            "additionalProperties": true,
+            "title": "Field Mappings",
+            "type": "object"
+          },
+          "file_type": {
+            "enum": [
+              "docx",
+              "pdf_form"
+            ],
+            "title": "File Type",
+            "type": "string"
+          },
+          "form_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Id"
+          },
+          "form_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Name"
+          },
+          "form_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Version"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "input_fields": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Input Fields",
+            "type": "array"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_builtin": {
+            "title": "Is Builtin",
+            "type": "boolean"
+          },
+          "line_of_business_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business Id"
+          },
+          "line_of_business_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business Name"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "original_filename": {
+            "title": "Original Filename",
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "declarations",
+              "change_letter",
+              "cancellation_letter",
+              "renewal_letter",
+              "pink_card",
+              "certificate",
+              "insurer_form",
+              "other"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "replaces_template_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Template Id"
+          },
+          "selection_type": {
+            "enum": [
+              "policy",
+              "vehicle",
+              "location"
+            ],
+            "title": "Selection Type",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "purpose",
+          "contract_type",
+          "selection_type",
+          "form_id",
+          "form_version",
+          "form_name",
+          "line_of_business_id",
+          "line_of_business_name",
+          "document_category_id",
+          "document_category_name",
+          "original_filename",
+          "file_type",
+          "field_mappings",
+          "input_fields",
+          "blank_fields",
+          "is_builtin",
+          "replaces_template_id",
+          "is_active",
+          "uploaded_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RewriteDocumentTemplateResponse",
+        "type": "object"
+      },
+      "RewriteDocumentTemplateUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "blank_fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blank Fields"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "home",
+                  "commercial",
+                  "form",
+                  "template"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "document_category_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Category Id"
+          },
+          "field_mappings": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "maxLength": 512,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RewritePdfMappingRule"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "maxLength": 256,
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Mappings"
+          },
+          "form_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Id"
+          },
+          "form_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Version"
+          },
+          "input_fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RewriteDocumentInputField"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Fields"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "line_of_business_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "enum": [
+                  "declarations",
+                  "change_letter",
+                  "cancellation_letter",
+                  "renewal_letter",
+                  "pink_card",
+                  "certificate",
+                  "insurer_form",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
+          },
+          "selection_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "policy",
+                  "vehicle",
+                  "location"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection Type"
+          }
+        },
+        "title": "RewriteDocumentTemplateUpdateRequest",
+        "type": "object"
+      },
+      "RewriteDocumentTemplatesListEnvelope": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/RewriteDocumentTemplateResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteDocumentTemplatesListEnvelope",
+        "type": "object"
+      },
       "RewriteEarningsAdjustmentLine": {
         "properties": {
           "amount": {
@@ -11419,6 +13237,269 @@
         "title": "RewriteEarningsTransaction",
         "type": "object"
       },
+      "RewriteGeneratedDocumentEnvelope": {
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteGeneratedDocumentEnvelope",
+        "type": "object"
+      },
+      "RewriteLiabilitySlipsGenerateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "revision_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "saved_quote": {
+            "default": false,
+            "title": "Saved Quote",
+            "type": "boolean"
+          },
+          "vehicle_keys": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Vehicle Keys",
+            "type": "array"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "vehicle_keys"
+        ],
+        "title": "RewriteLiabilitySlipsGenerateRequest",
+        "type": "object"
+      },
+      "RewriteLineTemplateData": {
+        "properties": {
+          "specialty_catalogue": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Specialty Catalogue",
+            "type": "array"
+          },
+          "structure": {
+            "additionalProperties": true,
+            "title": "Structure",
+            "type": "object"
+          }
+        },
+        "required": [
+          "structure",
+          "specialty_catalogue"
+        ],
+        "title": "RewriteLineTemplateData",
+        "type": "object"
+      },
+      "RewriteLineTemplateEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteLineTemplateData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteLineTemplateEnvelope",
+        "type": "object"
+      },
+      "RewritePdfFieldResponse": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "pages": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "radio": {
+            "title": "Radio",
+            "type": "boolean"
+          },
+          "type": {
+            "enum": [
+              "Text",
+              "Button",
+              "Choice",
+              "Signature"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "options",
+          "radio",
+          "pages",
+          "warnings"
+        ],
+        "title": "RewritePdfFieldResponse",
+        "type": "object"
+      },
+      "RewritePdfMappingRule": {
+        "additionalProperties": false,
+        "properties": {
+          "blank_if_missing": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blank If Missing"
+          },
+          "contains": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contains"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "enum": [
+                  "raw",
+                  "yes_no",
+                  "day",
+                  "month",
+                  "year",
+                  "date",
+                  "currency",
+                  "number",
+                  "join"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "option_map": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Option Map"
+          },
+          "source": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When"
+          },
+          "when_value": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When Value"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "RewritePdfMappingRule",
+        "type": "object"
+      },
       "RewritePolicyCounts": {
         "properties": {
           "active": {
@@ -11453,6 +13534,145 @@
           "data"
         ],
         "title": "RewritePolicyCountsEnvelope",
+        "type": "object"
+      },
+      "RewriteQuoteDocumentFieldsData": {
+        "properties": {
+          "assets": {
+            "additionalProperties": true,
+            "title": "Assets",
+            "type": "object"
+          },
+          "cancellation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancellation Id"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "fields": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "quote_version": {
+            "title": "Quote Version",
+            "type": "integer"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "revision_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Type"
+          }
+        },
+        "required": [
+          "quote_version",
+          "revision_id",
+          "cancellation_id",
+          "revision_type",
+          "contract_type",
+          "fields",
+          "assets"
+        ],
+        "title": "RewriteQuoteDocumentFieldsData",
+        "type": "object"
+      },
+      "RewriteQuoteDocumentFieldsEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteQuoteDocumentFieldsData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteQuoteDocumentFieldsEnvelope",
+        "type": "object"
+      },
+      "RewriteQuoteDocumentsListEnvelope": {
+        "properties": {
+          "data": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ],
+        "title": "RewriteQuoteDocumentsListEnvelope",
+        "type": "object"
+      },
+      "RewriteQuoteEmailDraftEnvelope": {
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteQuoteEmailDraftEnvelope",
         "type": "object"
       },
       "RewriteReconcileSchema": {
@@ -11536,6 +13756,42 @@
           "reconciled_by"
         ],
         "title": "RewriteReconciliationResult",
+        "type": "object"
+      },
+      "RewriteTemplateVersionData": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "structure": {
+            "additionalProperties": true,
+            "title": "Structure",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "structure"
+        ],
+        "title": "RewriteTemplateVersionData",
+        "type": "object"
+      },
+      "RewriteTemplateVersionEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteTemplateVersionData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteTemplateVersionEnvelope",
         "type": "object"
       },
       "RoleEnvelope": {
@@ -13877,6 +16133,265 @@
         "title": "VerifyResponse",
         "type": "object"
       },
+      "WorkQueueCountsResponse": {
+        "properties": {
+          "by_kind": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "pending_financial",
+                "activity",
+                "renewal",
+                "x_date"
+              ]
+            },
+            "title": "By Kind",
+            "type": "object"
+          },
+          "due_soon": {
+            "title": "Due Soon",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "overdue",
+          "due_soon",
+          "open",
+          "by_kind"
+        ],
+        "title": "WorkQueueCountsResponse",
+        "type": "object"
+      },
+      "WorkQueueDataResponse": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/WorkQueueCountsResponse"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkQueueItemResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/WorkQueueRulesResponse"
+          }
+        },
+        "required": [
+          "as_of",
+          "rules",
+          "counts",
+          "items"
+        ],
+        "title": "WorkQueueDataResponse",
+        "type": "object"
+      },
+      "WorkQueueEnvelopeResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkQueueDataResponse"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "WorkQueueEnvelopeResponse",
+        "type": "object"
+      },
+      "WorkQueueItemResponse": {
+        "properties": {
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "coverage_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Type"
+          },
+          "customer_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Code"
+          },
+          "days_delta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Delta"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "pending_financial",
+              "activity",
+              "renewal",
+              "x_date"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "title": "Meta",
+            "type": "object"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          },
+          "quote_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Id"
+          },
+          "subtitle": {
+            "title": "Subtitle",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "urgency": {
+            "enum": [
+              "overdue",
+              "due_soon",
+              "open"
+            ],
+            "title": "Urgency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "urgency",
+          "due_date",
+          "days_delta",
+          "title",
+          "subtitle",
+          "customer_code",
+          "client_name",
+          "policy_number",
+          "quote_id",
+          "coverage_type",
+          "contract_type",
+          "meta"
+        ],
+        "title": "WorkQueueItemResponse",
+        "type": "object"
+      },
+      "WorkQueueRulesResponse": {
+        "properties": {
+          "pending_financial_overdue_days": {
+            "title": "Pending Financial Overdue Days",
+            "type": "integer"
+          },
+          "renewal_window_days": {
+            "title": "Renewal Window Days",
+            "type": "integer"
+          },
+          "x_date_window_days": {
+            "title": "X Date Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "renewal_window_days",
+          "pending_financial_overdue_days",
+          "x_date_window_days"
+        ],
+        "title": "WorkQueueRulesResponse",
+        "type": "object"
+      },
       "XDateActionEnvelope": {
         "properties": {
           "data": {
@@ -14984,6 +17499,948 @@
         "summary": "Update Account Policy Rewrite Route",
         "tags": [
           "Accounts"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/auto-quote-proposal": {
+      "get": {
+        "operationId": "download_auto_quote_proposal_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_quote_proposal_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "saved_quote",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Saved Quote"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          {
+            "in": "query",
+            "name": "inline",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Inline",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Auto Quote Proposal Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/auto-quote-proposal/email-draft": {
+      "get": {
+        "operationId": "auto_quote_proposal_email_draft_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_quote_proposal_email_draft_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "saved_quote",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Saved Quote"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          {
+            "in": "query",
+            "name": "inline",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Inline",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteQuoteEmailDraftEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Auto Quote Proposal Email Draft Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/auto-remarks": {
+      "get": {
+        "operationId": "download_auto_remarks_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_remarks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "saved_quote",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Saved Quote",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Auto Remarks Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/cancellations/{cancellation_id}/documents": {
+      "post": {
+        "operationId": "generate_cancellation_document_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__cancellations__cancellation_id__documents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cancellation_id",
+            "required": true,
+            "schema": {
+              "title": "Cancellation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteDocumentGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteGeneratedDocumentEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Cancellation Document Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/document-fields": {
+      "get": {
+        "operationId": "document_fields_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__document_fields_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cancellation_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cancellation Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "saved_quote",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Saved Quote",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteQuoteDocumentFieldsEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Document Fields Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/documents": {
+      "get": {
+        "operationId": "list_quote_documents_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteQuoteDocumentsListEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Quote Documents Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      },
+      "post": {
+        "operationId": "generate_quote_document_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteDocumentGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteGeneratedDocumentEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Quote Document Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/home-quote-proposal": {
+      "get": {
+        "operationId": "download_home_quote_proposal_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__home_quote_proposal_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "saved_quote",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Saved Quote"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          {
+            "in": "query",
+            "name": "inline",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Inline",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Home Quote Proposal Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/home-quote-proposal/email-draft": {
+      "get": {
+        "operationId": "home_quote_proposal_email_draft_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__home_quote_proposal_email_draft_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "saved_quote",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Saved Quote"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          {
+            "in": "query",
+            "name": "inline",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Inline",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteQuoteEmailDraftEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Home Quote Proposal Email Draft Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/liability-slips": {
+      "post": {
+        "operationId": "generate_quote_liability_slips_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__liability_slips_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteLiabilitySlipsGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteGeneratedDocumentEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Quote Liability Slips Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/revisions/{revision_id}/documents": {
+      "post": {
+        "operationId": "generate_revision_document_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__revisions__revision_id__documents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "title": "Revision Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteDocumentGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteGeneratedDocumentEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Revision Document Route",
+        "tags": [
+          "Policy Rewrite Documents"
         ]
       }
     },
@@ -18160,7 +21617,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MembersListEnvelopeResponse"
+                  "$ref": "#/components/schemas/MemberSearchEnvelopeResponse"
                 }
               }
             },
@@ -18253,7 +21710,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MemberEnvelopeResponse"
+                  "$ref": "#/components/schemas/MemberDetailEnvelopeResponse"
                 }
               }
             },
@@ -20016,6 +23473,602 @@
         "summary": "Set Rewrite Transaction Reconciled",
         "tags": [
           "Policy Rewrite Analytics"
+        ]
+      }
+    },
+    "/api/policy-rewrite/document-field-catalogue": {
+      "get": {
+        "operationId": "document_field_catalogue_route_api_policy_rewrite_document_field_catalogue_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "contract_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "auto",
+                    "home",
+                    "commercial",
+                    "form",
+                    "template"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Contract Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "form_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Form Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "form_version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Form Version"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line_of_business_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Line Of Business Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "selection_type",
+            "required": false,
+            "schema": {
+              "default": "policy",
+              "enum": [
+                "policy",
+                "vehicle",
+                "location"
+              ],
+              "title": "Selection Type",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteDocumentFieldCatalogueEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Document Field Catalogue Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/policy-rewrite/document-templates": {
+      "get": {
+        "operationId": "list_document_templates_route_api_policy_rewrite_document_templates_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "purpose",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "declarations",
+                    "change_letter",
+                    "cancellation_letter",
+                    "renewal_letter",
+                    "pink_card",
+                    "certificate",
+                    "insurer_form",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Purpose"
+            }
+          },
+          {
+            "in": "query",
+            "name": "contract_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "auto",
+                    "home",
+                    "commercial",
+                    "form",
+                    "template"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Contract Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "form_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Form Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "form_version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Form Version"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line_of_business_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Line Of Business Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_inactive",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Inactive",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteDocumentTemplatesListEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Document Templates Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      },
+      "post": {
+        "operationId": "upload_document_template_route_api_policy_rewrite_document_templates_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_document_template_route_api_policy_rewrite_document_templates_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteDocumentTemplateEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Document Template Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/policy-rewrite/document-templates/{template_id}": {
+      "get": {
+        "operationId": "get_document_template_route_api_policy_rewrite_document_templates__template_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteDocumentTemplateDetailEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Document Template Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      },
+      "put": {
+        "operationId": "update_document_template_route_api_policy_rewrite_document_templates__template_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteDocumentTemplateUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteDocumentTemplateEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Document Template Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/policy-rewrite/document-templates/{template_id}/file": {
+      "get": {
+        "operationId": "download_document_template_route_api_policy_rewrite_document_templates__template_id__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Document Template Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/policy-rewrite/lines/{line_id}/template": {
+      "get": {
+        "operationId": "get_line_template_route_api_policy_rewrite_lines__line_id__template_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "title": "Line Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "specialty_step_ids",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Specialty Step Ids",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteLineTemplateEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Line Template Route",
+        "tags": [
+          "Policy Rewrite Templates"
+        ]
+      }
+    },
+    "/api/policy-rewrite/template-versions/{version_id}": {
+      "get": {
+        "operationId": "get_template_version_route_api_policy_rewrite_template_versions__version_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteTemplateVersionEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Template Version Route",
+        "tags": [
+          "Policy Rewrite Templates"
+        ]
+      }
+    },
+    "/api/policy-rewrite/work-queue": {
+      "get": {
+        "operationId": "get_work_queue_route_api_policy_rewrite_work_queue_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkQueueEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Work Queue Route",
+        "tags": [
+          "Policy Rewrite Work Queue"
         ]
       }
     },

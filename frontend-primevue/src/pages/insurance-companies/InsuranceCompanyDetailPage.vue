@@ -1,117 +1,242 @@
 <template>
-  <div class="p-6">
+  <div class="space-y-4">
     <!-- Loading -->
-    <div v-if="loading" class="flex items-center justify-center py-24">
-      <i class="pi pi-spin pi-spinner text-4xl text-surface-400" />
+    <div v-if="loading" class="space-y-4">
+      <Skeleton height="4rem" class="rounded-xl" />
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Skeleton height="10rem" class="rounded-xl" />
+        <Skeleton height="10rem" class="rounded-xl" />
+      </div>
     </div>
 
     <!-- Not found -->
-    <div v-else-if="!company" class="text-center py-24 text-sm text-surface-400">
-      Insurance company not found.
+    <div
+      v-else-if="!company"
+      class="flex flex-col items-center justify-center gap-3 rounded-xl border border-surface-200 bg-surface-0 py-16 text-surface-400"
+    >
+      <i class="pi pi-building text-3xl opacity-40" />
+      <p class="m-0 text-sm">Insurance company not found.</p>
+      <Button
+        label="Back to Insurers"
+        severity="secondary"
+        outlined
+        size="small"
+        @click="router.push('/insurance-companies')"
+      />
     </div>
 
     <template v-else>
       <!-- Header -->
-      <div class="flex items-center gap-3 mb-6">
-        <Button icon="pi pi-arrow-left" text rounded @click="router.push('/insurance-companies')" />
-        <div>
-          <h2 class="text-2xl font-bold text-surface-900 m-0">{{ company.name }}</h2>
-          <p class="text-sm text-surface-500 m-0 mt-0.5">
-            {{ [company.city, company.province].filter(Boolean).join(", ") || "No location set" }}
-          </p>
+      <header
+        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5"
+      >
+        <div class="flex min-w-0 items-center gap-3">
+          <Button
+            icon="pi pi-arrow-left"
+            text
+            rounded
+            severity="secondary"
+            aria-label="Back to insurers"
+            @click="router.push('/insurance-companies')"
+          />
+          <div
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-900/10 text-sm font-bold text-navy-900"
+          >
+            {{ companyInitials(company.name) }}
+          </div>
+          <div class="min-w-0">
+            <h2 class="m-0 truncate text-xl font-bold tracking-tight text-surface-900">
+              {{ company.name }}
+            </h2>
+            <p class="m-0 mt-0.5 text-xs text-surface-500">
+              {{ [company.city, company.province].filter(Boolean).join(", ") || "Location not set" }}
+            </p>
+          </div>
         </div>
-      </div>
 
-      <!-- Detail cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl">
-        <!-- Address card -->
-        <Card>
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Address</span
-            >
-          </template>
-          <template #content>
-            <template v-if="company.address1 || company.city">
-              <p class="text-sm text-surface-700 m-0">{{ company.address1 || "—" }}</p>
-              <p v-if="company.address2" class="text-sm text-surface-700 m-0">
-                {{ company.address2 }}
-              </p>
-              <p class="text-sm text-surface-700 m-0 mt-1">
-                {{
-                  [company.city, company.province, company.postal_code].filter(Boolean).join(", ")
-                }}
-              </p>
-            </template>
-            <p v-else class="text-sm text-surface-300 m-0">No address on file</p>
-          </template>
-        </Card>
+        <Button
+          v-if="isAdmin"
+          label="Edit in Admin"
+          icon="pi pi-cog"
+          severity="secondary"
+          outlined
+          size="small"
+          @click="router.push(`/admin/insurance-companies/${company.id}`)"
+        />
+      </header>
 
-        <!-- Phones card -->
-        <Card>
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Phone Numbers</span
+      <!-- Detail Panels -->
+      <div class="grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-2">
+        <!-- Phone Numbers -->
+        <section class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+          <h3 class="m-0 mb-3 text-xs font-semibold uppercase tracking-wider text-surface-500">
+            Phone Numbers
+          </h3>
+          <div v-if="allPhones.length > 0" class="space-y-2">
+            <div
+              v-for="(ph, idx) in allPhones"
+              :key="idx"
+              class="flex items-center justify-between gap-2 rounded-lg border border-surface-100 bg-surface-50/70 px-3 py-2"
             >
-          </template>
-          <template #content>
-            <template v-if="company.phones && company.phones.length > 0">
-              <div
-                v-for="(ph, i) in company.phones"
-                :key="i"
-                class="flex items-center gap-3 mb-2 last:mb-0"
-              >
-                <span class="text-xs text-surface-400 capitalize w-16 shrink-0">{{ ph.type }}</span>
-                <span class="text-sm text-surface-700">{{ ph.number }}</span>
+              <div class="flex min-w-0 items-center gap-2.5">
+                <span
+                  class="w-24 shrink-0 rounded bg-surface-200/70 px-2 py-0.5 text-center text-[11px] font-semibold capitalize text-surface-600"
+                >
+                  {{ ph.type }}
+                </span>
+                <a
+                  :href="`tel:${ph.number}`"
+                  class="truncate text-sm font-semibold tabular-nums text-surface-900 no-underline hover:text-primary hover:underline"
+                >
+                  {{ ph.number }}
+                </a>
               </div>
-            </template>
-            <template v-else-if="company.phone">
-              <span class="text-sm text-surface-700">{{ company.phone }}</span>
-            </template>
-            <p v-else class="text-sm text-surface-300 m-0">No phones on file</p>
-          </template>
-        </Card>
+              <Button
+                icon="pi pi-copy"
+                text
+                rounded
+                size="small"
+                severity="secondary"
+                v-tooltip.top="'Copy number'"
+                :aria-label="`Copy ${ph.type} phone`"
+                @click="copyText(ph.number, `${ph.type} phone`)"
+              />
+            </div>
+          </div>
+          <p v-else class="m-0 text-sm text-surface-400">No phone numbers on file.</p>
+        </section>
 
-        <!-- Emails card -->
-        <Card class="md:col-span-2">
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Email Addresses</span
+        <!-- Mailing Address -->
+        <section class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+          <div class="mb-3 flex items-center justify-between">
+            <h3 class="m-0 text-xs font-semibold uppercase tracking-wider text-surface-500">
+              Mailing Address
+            </h3>
+            <button
+              v-if="fullAddress"
+              type="button"
+              class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-navy-700 hover:underline"
+              @click="copyText(fullAddress, 'Mailing address')"
             >
-          </template>
-          <template #content>
-            <template v-if="company.emails && company.emails.length > 0">
-              <div
-                v-for="(em, i) in company.emails"
-                :key="i"
-                class="flex items-center gap-3 mb-2 last:mb-0"
-              >
-                <span class="text-xs text-surface-400 capitalize w-16 shrink-0">{{ em.type }}</span>
-                <span class="text-sm text-surface-700">{{ em.email }}</span>
+              Copy
+            </button>
+          </div>
+          <div v-if="company.address1 || company.city" class="space-y-0.5 text-sm text-surface-700">
+            <p v-if="company.address1" class="m-0 font-medium text-surface-900">
+              {{ company.address1 }}
+            </p>
+            <p v-if="company.address2" class="m-0">{{ company.address2 }}</p>
+            <p class="m-0 text-surface-600">
+              {{ [company.city, company.province, company.postal_code].filter(Boolean).join(", ") }}
+            </p>
+          </div>
+          <p v-else class="m-0 text-sm text-surface-400">No address on file.</p>
+        </section>
+
+        <!-- Email Addresses -->
+        <section class="rounded-xl border border-surface-200 bg-surface-0 p-4 md:col-span-2">
+          <h3 class="m-0 mb-3 text-xs font-semibold uppercase tracking-wider text-surface-500">
+            Email Addresses
+          </h3>
+          <div v-if="company.emails && company.emails.length > 0" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div
+              v-for="(em, idx) in company.emails"
+              :key="idx"
+              class="flex items-center justify-between gap-2 rounded-lg border border-surface-100 bg-surface-50/70 px-3 py-2"
+            >
+              <div class="flex min-w-0 items-center gap-2.5">
+                <span
+                  class="w-24 shrink-0 truncate rounded bg-surface-200/70 px-2 py-0.5 text-center text-[11px] font-semibold capitalize text-surface-600"
+                >
+                  {{ em.type }}
+                </span>
+                <a
+                  :href="`mailto:${em.email}`"
+                  class="truncate text-sm font-medium text-surface-900 no-underline hover:text-primary hover:underline"
+                  :title="em.email"
+                >
+                  {{ em.email }}
+                </a>
               </div>
-            </template>
-            <p v-else class="text-sm text-surface-300 m-0">No emails on file</p>
-          </template>
-        </Card>
+              <Button
+                icon="pi pi-copy"
+                text
+                rounded
+                size="small"
+                severity="secondary"
+                v-tooltip.top="'Copy email'"
+                :aria-label="`Copy ${em.type} email`"
+                @click="copyText(em.email, `${em.type} email`)"
+              />
+            </div>
+          </div>
+          <p v-else class="m-0 text-sm text-surface-400">No email addresses on file.</p>
+        </section>
       </div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
-import { useRouter, useRoute } from "vue-router";
+import { computed, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
-import Card from "primevue/card";
-import { insuranceCompaniesApi, type InsuranceCompany } from "@/services/insuranceCompaniesApi";
+import Skeleton from "primevue/skeleton";
+import {
+  insuranceCompaniesApi,
+  type InsuranceCompany,
+  type PhoneEntry,
+} from "@/services/insuranceCompaniesApi";
+import { useAuthStore } from "@/stores/auth";
 
 const router = useRouter();
 const route = useRoute();
 const toast = useToast();
+const authStore = useAuthStore();
 
+const isAdmin = computed(() => authStore.user?.is_admin ?? false);
 const company = ref<InsuranceCompany | null>(null);
 const loading = ref(false);
+
+const allPhones = computed<PhoneEntry[]>(() => {
+  const c = company.value;
+  if (!c) return [];
+  if (c.phones && c.phones.length > 0) return c.phones;
+  if (c.phone) return [{ type: "primary", number: c.phone }];
+  return [];
+});
+
+const fullAddress = computed(() => {
+  const c = company.value;
+  if (!c) return "";
+  return [c.address1, c.address2, c.city, c.province, c.postal_code].filter(Boolean).join(", ");
+});
+
+function companyInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return `${words[0]![0]}${words[1]![0]}`.toUpperCase();
+  return name.trim().slice(0, 2).toUpperCase() || "IC";
+}
+
+async function copyText(value: string, label: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast.add({
+      severity: "success",
+      summary: "Copied",
+      detail: `${label} copied to clipboard`,
+      life: 2000,
+    });
+  } catch {
+    toast.add({
+      severity: "warn",
+      summary: "Copy Unavailable",
+      detail: value,
+      life: 3000,
+    });
+  }
+}
 
 onMounted(async () => {
   const id = Number(route.params.id);

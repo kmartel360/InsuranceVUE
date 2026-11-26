@@ -514,14 +514,15 @@ def test_declared_shared_paths_stay_valid_when_a_snapshot_omits_optional_keys(
 
 
 def test_template_line_catalogue_uses_the_live_template_and_every_specialty_step(
-    app, db, make_user, admin_headers,
+    compat_asgi_client, db, make_user, admin_headers,
 ):
     _account, _member, _company, line, _agreement = _rewrite_auto_setup(db, make_user)
     template_fixture(db, line)
-    response = _get(app.test_client(), admin_headers, line_of_business_id=line.id)
+    line_id = line.id
+    response = _get(compat_asgi_client, admin_headers, line_of_business_id=line_id)
     fields = _fields(response)
     assert response.json["data"]["contract_type"] == "template"
-    assert response.json["data"]["line_of_business_id"] == line.id
+    assert response.json["data"]["line_of_business_id"] == line_id
     assert fields["contract.values.business_info.legal_name"]["label"] == "Legal name"
     assert fields["contract.values.locations[].building_limit"]["type"] == "currency"
     assert fields["contract.values.roof_info.roof_type"]["label"] == "Roof type"
@@ -531,7 +532,7 @@ def test_template_line_catalogue_uses_the_live_template_and_every_specialty_step
     assert "addresses.risk.city" not in fields
 
 
-def test_template_catalogue_hides_sensitive_component_fields(app, db, make_user, admin_headers):
+def test_template_catalogue_hides_sensitive_component_fields(compat_asgi_client, db, make_user, admin_headers):
     _account, _member, _company, line, _agreement = _rewrite_auto_setup(db, make_user)
     fixture = template_fixture(db, line)
     banking = _component(db, "contact_details", "form", {"fields": [
@@ -542,17 +543,17 @@ def test_template_catalogue_hides_sensitive_component_fields(app, db, make_user,
     config["steps"][0]["components"].append(banking.id)
     fixture.template.section_config = config
     db.session.commit()
-    fields = _fields(_get(app.test_client(), admin_headers, line_of_business_id=line.id))
+    fields = _fields(_get(compat_asgi_client, admin_headers, line_of_business_id=line.id))
     assert "contract.values.contact_details.contact_name" in fields
     assert "contract.values.contact_details.bank_account_number" not in fields
 
 
 def test_template_contract_type_without_a_line_has_no_coverage_fields(
-    app, db, make_user, admin_headers,
+    compat_asgi_client, db, make_user, admin_headers,
 ):
     _account, _member, _company, line, _agreement = _rewrite_auto_setup(db, make_user)
     template_fixture(db, line)
-    fields = _fields(_get(app.test_client(), admin_headers, contract_type="template"))
+    fields = _fields(_get(compat_asgi_client, admin_headers, contract_type="template"))
     assert "contract.coverage_template.name" in fields
     assert not [path for path in fields if path.startswith("contract.values")]
 

@@ -110,6 +110,8 @@ class InsuranceCompanyResponse(LenientModel):
     emails: list[EmailEntry] = Field(default_factory=list)
     created_at: str | None = None
     google_contact_id: int | None = None
+    active_agreements_count: int = 0
+    short_rate_tables_count: int = 0
 
 
 class InsuranceCompaniesListResponse(LenientModel):

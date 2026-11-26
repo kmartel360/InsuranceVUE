@@ -15,19 +15,14 @@ from .policy_rewrite_changes import bp as policy_rewrite_changes_bp
 api_bp.register_blueprint(policy_rewrite_changes_bp)
 from .policy_rewrite_home import bp as policy_rewrite_home_bp
 api_bp.register_blueprint(policy_rewrite_home_bp)
-from .policy_rewrite_template import bp as policy_rewrite_template_bp
-api_bp.register_blueprint(policy_rewrite_template_bp)
-from .policy_rewrite_documents import bp as policy_rewrite_documents_bp
-api_bp.register_blueprint(policy_rewrite_documents_bp)
+# policy_rewrite_template, policy_rewrite_documents, policy_rewrite_analytics, and
+# policy_rewrite_work_queue are now served natively by FastAPI (app/routers/*)
 from .policy_rewrite_cancellations import bp as policy_rewrite_cancellations_bp
 api_bp.register_blueprint(policy_rewrite_cancellations_bp)
 from .policy_rewrite_corrections import bp as policy_rewrite_corrections_bp
 api_bp.register_blueprint(policy_rewrite_corrections_bp)
 from .policy_rewrite_renewals import bp as policy_rewrite_renewals_bp
 api_bp.register_blueprint(policy_rewrite_renewals_bp)
-# policy_rewrite_analytics is now served natively by FastAPI (app/routers/policy_rewrite_analytics.py)
-from .policy_rewrite_work_queue import bp as policy_rewrite_work_queue_bp
-api_bp.register_blueprint(policy_rewrite_work_queue_bp)
 from .coverage_builder_rewrite import bp as coverage_builder_rewrite_bp
 from .coverage_builder_rewrite import pages_bp as coverage_builder_rewrite_pages_bp
 from .coverage_builder_rewrite import forms_bp as coverage_builder_rewrite_forms_bp

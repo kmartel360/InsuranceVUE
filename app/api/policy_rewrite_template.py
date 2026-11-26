@@ -1,4 +1,7 @@
-"""Coverage-template structures for policy-rewrite template lines."""
+"""DEPRECATED(modernization): Superseded by FastAPI router ``app/routers/policy_rewrite_template.py`` (Track B Slice B1).
+
+Unregistered from ``app/api/__init__.py``; kept temporarily for reference until final Flask removal.
+"""
 
 from flask import Blueprint, jsonify, request
 

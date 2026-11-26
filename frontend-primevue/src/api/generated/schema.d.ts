@@ -162,6 +162,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/auto-quote-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Auto Quote Proposal Route */
+        get: operations["download_auto_quote_proposal_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_quote_proposal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/auto-quote-proposal/email-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auto Quote Proposal Email Draft Route */
+        get: operations["auto_quote_proposal_email_draft_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_quote_proposal_email_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/auto-remarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Auto Remarks Route */
+        get: operations["download_auto_remarks_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_remarks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/cancellations/{cancellation_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Cancellation Document Route */
+        post: operations["generate_cancellation_document_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__cancellations__cancellation_id__documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/document-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Document Fields Route */
+        get: operations["document_fields_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__document_fields_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Quote Documents Route */
+        get: operations["list_quote_documents_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_get"];
+        put?: never;
+        /** Generate Quote Document Route */
+        post: operations["generate_quote_document_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/home-quote-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Home Quote Proposal Route */
+        get: operations["download_home_quote_proposal_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__home_quote_proposal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/home-quote-proposal/email-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home Quote Proposal Email Draft Route */
+        get: operations["home_quote_proposal_email_draft_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__home_quote_proposal_email_draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/liability-slips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Quote Liability Slips Route */
+        post: operations["generate_quote_liability_slips_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__liability_slips_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/revisions/{revision_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Revision Document Route */
+        post: operations["generate_revision_document_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__revisions__revision_id__documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{customer_code}/test-reset": {
         parameters: {
             query?: never;
@@ -1474,6 +1645,127 @@ export interface paths {
         head?: never;
         /** Set Rewrite Transaction Reconciled */
         patch: operations["set_rewrite_transaction_reconciled_api_policy_rewrite_analytics_earnings_transactions__ledger___transaction_id__reconcile_patch"];
+        trace?: never;
+    };
+    "/api/policy-rewrite/document-field-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Document Field Catalogue Route */
+        get: operations["document_field_catalogue_route_api_policy_rewrite_document_field_catalogue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-rewrite/document-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Document Templates Route */
+        get: operations["list_document_templates_route_api_policy_rewrite_document_templates_get"];
+        put?: never;
+        /** Upload Document Template Route */
+        post: operations["upload_document_template_route_api_policy_rewrite_document_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-rewrite/document-templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Document Template Route */
+        get: operations["get_document_template_route_api_policy_rewrite_document_templates__template_id__get"];
+        /** Update Document Template Route */
+        put: operations["update_document_template_route_api_policy_rewrite_document_templates__template_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-rewrite/document-templates/{template_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Document Template Route */
+        get: operations["download_document_template_route_api_policy_rewrite_document_templates__template_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-rewrite/lines/{line_id}/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Line Template Route */
+        get: operations["get_line_template_route_api_policy_rewrite_lines__line_id__template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-rewrite/template-versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Template Version Route */
+        get: operations["get_template_version_route_api_policy_rewrite_template_versions__version_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-rewrite/work-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Work Queue Route */
+        get: operations["get_work_queue_route_api_policy_rewrite_work_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/policy-types": {
@@ -2851,6 +3143,13 @@ export interface components {
             /** Username */
             username: string | null;
         };
+        /** Body_upload_document_template_route_api_policy_rewrite_document_templates_post */
+        Body_upload_document_template_route_api_policy_rewrite_document_templates_post: {
+            /** File */
+            file?: string | null;
+            /** Metadata */
+            metadata?: string | null;
+        };
         /** BranchAccessResponse */
         BranchAccessResponse: {
             /** Accessible Branches */
@@ -4118,6 +4417,11 @@ export interface components {
         };
         /** InsuranceCompanyResponse */
         InsuranceCompanyResponse: {
+            /**
+             * Active Agreements Count
+             * @default 0
+             */
+            active_agreements_count: number;
             /** Address1 */
             address1?: string | null;
             /** Address2 */
@@ -4142,6 +4446,11 @@ export interface components {
             postal_code?: string | null;
             /** Province */
             province?: string | null;
+            /**
+             * Short Rate Tables Count
+             * @default 0
+             */
+            short_rate_tables_count: number;
         };
         /** InsuranceCompanyUpdateRequest */
         InsuranceCompanyUpdateRequest: {
@@ -4262,6 +4571,90 @@ export interface components {
              */
             refresh_token: string;
         };
+        /** MemberDetailAccountResponse */
+        MemberDetailAccountResponse: {
+            /** Active */
+            active: boolean;
+            /** Customer Code */
+            customer_code: string;
+            /** Customer Type */
+            customer_type: string | null;
+            /** End Date */
+            end_date: string | null;
+            /** Is Primary */
+            is_primary: boolean;
+            /** Link Id */
+            link_id: number;
+            /**
+             * Member Type
+             * @enum {string}
+             */
+            member_type: "insured" | "contact" | "entity";
+            /** Name */
+            name: string;
+            /** Relationship */
+            relationship: string | null;
+        };
+        /** MemberDetailEnvelopeResponse */
+        MemberDetailEnvelopeResponse: {
+            data: components["schemas"]["MemberDetailResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** MemberDetailResponse */
+        MemberDetailResponse: {
+            /** Accounts */
+            accounts: components["schemas"]["MemberDetailAccountResponse"][];
+            /** Addresses */
+            addresses?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Company Name */
+            company_name?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Dob */
+            dob?: string | null;
+            /** Emails */
+            emails?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** First Name */
+            first_name?: string | null;
+            /** Google Contact Id */
+            google_contact_id?: number | null;
+            /** Id */
+            id: number;
+            /**
+             * Is Primary
+             * @default false
+             */
+            is_primary: boolean;
+            /** Last Name */
+            last_name?: string | null;
+            /**
+             * Member Type
+             * @enum {string}
+             */
+            member_type: "insured" | "contact" | "entity";
+            /** Notes */
+            notes?: string | null;
+            /** Phones */
+            phones?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Policy Roles */
+            policy_roles: components["schemas"]["MemberPolicyRoleResponse"][];
+            /** Relationship */
+            relationship?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Version */
+            version: number;
+        };
         /** MemberEnvelopeResponse */
         MemberEnvelopeResponse: {
             /** Data */
@@ -4302,6 +4695,37 @@ export interface components {
             };
             /** Survivor Version */
             survivor_version: number;
+        };
+        /** MemberPolicyRoleResponse */
+        MemberPolicyRoleResponse: {
+            /** Auto Policy Id */
+            auto_policy_id: number | null;
+            /** Client Name */
+            client_name: string | null;
+            /** Customer Code */
+            customer_code: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Line Of Business */
+            line_of_business: string | null;
+            /** Policy Id */
+            policy_id: number | null;
+            /**
+             * Policy Kind
+             * @enum {string}
+             */
+            policy_kind: "policy_term" | "auto_policy";
+            /** Policy Number */
+            policy_number: string;
+            /** Removed Date */
+            removed_date: string | null;
+            /** Role */
+            role: string;
+            /**
+             * Role Type
+             * @enum {string}
+             */
+            role_type: "insured" | "driver";
         };
         /** MemberRelationshipTypeCreateRequest */
         MemberRelationshipTypeCreateRequest: {
@@ -4374,6 +4798,85 @@ export interface components {
              * @default true
              */
             success: boolean;
+        };
+        /** MemberSearchEnvelopeResponse */
+        MemberSearchEnvelopeResponse: {
+            /** Data */
+            data: components["schemas"]["MemberSearchResultResponse"][];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** MemberSearchResultAccountResponse */
+        MemberSearchResultAccountResponse: {
+            /** Active */
+            active: boolean;
+            /** Customer Code */
+            customer_code: string;
+            /** Customer Type */
+            customer_type: string | null;
+            /** Is Primary */
+            is_primary: boolean;
+            /**
+             * Member Type
+             * @enum {string}
+             */
+            member_type: "insured" | "contact" | "entity";
+            /** Name */
+            name: string;
+            /** Relationship */
+            relationship: string | null;
+        };
+        /** MemberSearchResultResponse */
+        MemberSearchResultResponse: {
+            /** Accounts */
+            accounts: components["schemas"]["MemberSearchResultAccountResponse"][];
+            /** Addresses */
+            addresses?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Company Name */
+            company_name?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Dob */
+            dob?: string | null;
+            /** Emails */
+            emails?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** First Name */
+            first_name?: string | null;
+            /** Google Contact Id */
+            google_contact_id?: number | null;
+            /** Id */
+            id: number;
+            /**
+             * Is Primary
+             * @default false
+             */
+            is_primary: boolean;
+            /** Last Name */
+            last_name?: string | null;
+            /**
+             * Member Type
+             * @enum {string}
+             */
+            member_type: "insured" | "contact" | "entity";
+            /** Notes */
+            notes?: string | null;
+            /** Phones */
+            phones?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Relationship */
+            relationship?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Version */
+            version: number;
         };
         /** MembersListEnvelopeResponse */
         MembersListEnvelopeResponse: {
@@ -5217,6 +5720,299 @@ export interface components {
              */
             success: true;
         };
+        /** RewriteDocumentCatalogueFieldResponse */
+        RewriteDocumentCatalogueFieldResponse: {
+            /** Label */
+            label: string;
+            /** Path */
+            path: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "policy" | "change" | "cancellation";
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "string" | "number" | "currency" | "date" | "boolean" | "array";
+        };
+        /** RewriteDocumentFieldCatalogueEnvelope */
+        RewriteDocumentFieldCatalogueEnvelope: {
+            data: components["schemas"]["RewriteDocumentFieldCatalogueResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** RewriteDocumentFieldCatalogueResponse */
+        RewriteDocumentFieldCatalogueResponse: {
+            /** Contract Type */
+            contract_type: ("auto" | "home" | "commercial" | "form" | "template") | null;
+            /** Fields */
+            fields: components["schemas"]["RewriteDocumentCatalogueFieldResponse"][];
+            /** Form Id */
+            form_id?: number | null;
+            /** Form Version */
+            form_version?: number | null;
+            /** Line Of Business Id */
+            line_of_business_id: number | null;
+        };
+        /** RewriteDocumentGenerateRequest */
+        RewriteDocumentGenerateRequest: {
+            /** Inputs */
+            inputs?: {
+                [key: string]: unknown;
+            };
+            /** Overflow Confirmation */
+            overflow_confirmation?: string | null;
+            /** Selection Key */
+            selection_key?: string | null;
+            /** Template Id */
+            template_id: number;
+        };
+        /** RewriteDocumentInputField */
+        RewriteDocumentInputField: {
+            /** Entity Type */
+            entity_type?: "additional_interest" | null;
+            /** Help Text */
+            help_text?: string | null;
+            /** Integer */
+            integer?: boolean | null;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Max */
+            max?: number | null;
+            /** Min */
+            min?: number | null;
+            /**
+             * Multiple
+             * @default false
+             */
+            multiple: boolean;
+            /** Options */
+            options?: components["schemas"]["RewriteDocumentInputOption"][] | null;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /** Section */
+            section?: string | null;
+            /**
+             * Sensitive
+             * @default false
+             */
+            sensitive: boolean;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "text" | "date" | "number" | "checkbox" | "entity" | "choice";
+            /** Width */
+            width?: ("full" | "half" | "third") | null;
+        };
+        /** RewriteDocumentInputOption */
+        RewriteDocumentInputOption: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** RewriteDocumentTemplateDetailEnvelope */
+        RewriteDocumentTemplateDetailEnvelope: {
+            data: components["schemas"]["RewriteDocumentTemplateDetailResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** RewriteDocumentTemplateDetailResponse */
+        RewriteDocumentTemplateDetailResponse: {
+            /** Blank Fields */
+            blank_fields: string[];
+            /** Contract Type */
+            contract_type: ("auto" | "home" | "commercial" | "form" | "template") | null;
+            /** Created At */
+            created_at: string | null;
+            /** Description */
+            description: string | null;
+            /** Document Category Id */
+            document_category_id: number;
+            /** Document Category Name */
+            document_category_name: string | null;
+            /** Field Mappings */
+            field_mappings: {
+                [key: string]: unknown;
+            };
+            /**
+             * File Type
+             * @enum {string}
+             */
+            file_type: "docx" | "pdf_form";
+            /** Form Id */
+            form_id: number | null;
+            /** Form Name */
+            form_name: string | null;
+            /** Form Version */
+            form_version: number | null;
+            /** Id */
+            id: number;
+            /** Input Fields */
+            input_fields: {
+                [key: string]: unknown;
+            }[];
+            /** Is Active */
+            is_active: boolean;
+            /** Is Builtin */
+            is_builtin: boolean;
+            /** Line Of Business Id */
+            line_of_business_id: number | null;
+            /** Line Of Business Name */
+            line_of_business_name: string | null;
+            /** Name */
+            name: string;
+            /** Original Filename */
+            original_filename: string;
+            /** Pdf Fields */
+            pdf_fields: components["schemas"]["RewritePdfFieldResponse"][];
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "declarations" | "change_letter" | "cancellation_letter" | "renewal_letter" | "pink_card" | "certificate" | "insurer_form" | "other";
+            /** Replaces Template Id */
+            replaces_template_id: number | null;
+            /**
+             * Selection Type
+             * @enum {string}
+             */
+            selection_type: "policy" | "vehicle" | "location";
+            /** Template Fields */
+            template_fields: string[];
+            /** Updated At */
+            updated_at: string | null;
+            /** Uploaded By */
+            uploaded_by: string | null;
+        };
+        /** RewriteDocumentTemplateEnvelope */
+        RewriteDocumentTemplateEnvelope: {
+            data: components["schemas"]["RewriteDocumentTemplateResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** RewriteDocumentTemplateResponse */
+        RewriteDocumentTemplateResponse: {
+            /** Blank Fields */
+            blank_fields: string[];
+            /** Contract Type */
+            contract_type: ("auto" | "home" | "commercial" | "form" | "template") | null;
+            /** Created At */
+            created_at: string | null;
+            /** Description */
+            description: string | null;
+            /** Document Category Id */
+            document_category_id: number;
+            /** Document Category Name */
+            document_category_name: string | null;
+            /** Field Mappings */
+            field_mappings: {
+                [key: string]: unknown;
+            };
+            /**
+             * File Type
+             * @enum {string}
+             */
+            file_type: "docx" | "pdf_form";
+            /** Form Id */
+            form_id: number | null;
+            /** Form Name */
+            form_name: string | null;
+            /** Form Version */
+            form_version: number | null;
+            /** Id */
+            id: number;
+            /** Input Fields */
+            input_fields: {
+                [key: string]: unknown;
+            }[];
+            /** Is Active */
+            is_active: boolean;
+            /** Is Builtin */
+            is_builtin: boolean;
+            /** Line Of Business Id */
+            line_of_business_id: number | null;
+            /** Line Of Business Name */
+            line_of_business_name: string | null;
+            /** Name */
+            name: string;
+            /** Original Filename */
+            original_filename: string;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "declarations" | "change_letter" | "cancellation_letter" | "renewal_letter" | "pink_card" | "certificate" | "insurer_form" | "other";
+            /** Replaces Template Id */
+            replaces_template_id: number | null;
+            /**
+             * Selection Type
+             * @enum {string}
+             */
+            selection_type: "policy" | "vehicle" | "location";
+            /** Updated At */
+            updated_at: string | null;
+            /** Uploaded By */
+            uploaded_by: string | null;
+        };
+        /** RewriteDocumentTemplateUpdateRequest */
+        RewriteDocumentTemplateUpdateRequest: {
+            /** Blank Fields */
+            blank_fields?: string[] | null;
+            /** Contract Type */
+            contract_type?: ("auto" | "home" | "commercial" | "form" | "template") | null;
+            /** Description */
+            description?: string | null;
+            /** Document Category Id */
+            document_category_id?: number | null;
+            /** Field Mappings */
+            field_mappings?: {
+                [key: string]: string | components["schemas"]["RewritePdfMappingRule"];
+            } | null;
+            /** Form Id */
+            form_id?: number | null;
+            /** Form Version */
+            form_version?: number | null;
+            /** Input Fields */
+            input_fields?: components["schemas"]["RewriteDocumentInputField"][] | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Line Of Business Id */
+            line_of_business_id?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Purpose */
+            purpose?: ("declarations" | "change_letter" | "cancellation_letter" | "renewal_letter" | "pink_card" | "certificate" | "insurer_form" | "other") | null;
+            /** Selection Type */
+            selection_type?: ("policy" | "vehicle" | "location") | null;
+        };
+        /** RewriteDocumentTemplatesListEnvelope */
+        RewriteDocumentTemplatesListEnvelope: {
+            /** Data */
+            data: components["schemas"]["RewriteDocumentTemplateResponse"][];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** RewriteEarningsAdjustmentLine */
         RewriteEarningsAdjustmentLine: {
             /** Amount */
@@ -5364,6 +6160,89 @@ export interface components {
             /** Transaction Type */
             transaction_type: string;
         };
+        /** RewriteGeneratedDocumentEnvelope */
+        RewriteGeneratedDocumentEnvelope: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** RewriteLiabilitySlipsGenerateRequest */
+        RewriteLiabilitySlipsGenerateRequest: {
+            /** Revision Id */
+            revision_id?: number | null;
+            /**
+             * Saved Quote
+             * @default false
+             */
+            saved_quote: boolean;
+            /** Vehicle Keys */
+            vehicle_keys: string[];
+            /** Version */
+            version?: number | null;
+        };
+        /** RewriteLineTemplateData */
+        RewriteLineTemplateData: {
+            /** Specialty Catalogue */
+            specialty_catalogue: {
+                [key: string]: unknown;
+            }[];
+            /** Structure */
+            structure: {
+                [key: string]: unknown;
+            };
+        };
+        /** RewriteLineTemplateEnvelope */
+        RewriteLineTemplateEnvelope: {
+            data: components["schemas"]["RewriteLineTemplateData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** RewritePdfFieldResponse */
+        RewritePdfFieldResponse: {
+            /** Name */
+            name: string;
+            /** Options */
+            options: string[];
+            /** Pages */
+            pages: number[];
+            /** Radio */
+            radio: boolean;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "Text" | "Button" | "Choice" | "Signature";
+            /** Warnings */
+            warnings: string[];
+        };
+        /** RewritePdfMappingRule */
+        RewritePdfMappingRule: {
+            /** Blank If Missing */
+            blank_if_missing?: boolean | null;
+            /** Contains */
+            contains?: string | null;
+            /** Format */
+            format?: ("raw" | "yes_no" | "day" | "month" | "year" | "date" | "currency" | "number" | "join") | null;
+            /** Option Map */
+            option_map?: {
+                [key: string]: string;
+            } | null;
+            /** Source */
+            source: string;
+            /** When */
+            when?: string | null;
+            /** When Value */
+            when_value?: string | null;
+        };
         /** RewritePolicyCounts */
         RewritePolicyCounts: {
             /** Active */
@@ -5380,6 +6259,62 @@ export interface components {
              * @constant
              */
             success: true;
+        };
+        /** RewriteQuoteDocumentFieldsData */
+        RewriteQuoteDocumentFieldsData: {
+            /** Assets */
+            assets: {
+                [key: string]: unknown;
+            };
+            /** Cancellation Id */
+            cancellation_id: number | null;
+            /** Contract Type */
+            contract_type: string | null;
+            /** Fields */
+            fields: {
+                [key: string]: unknown;
+            }[];
+            /** Quote Version */
+            quote_version: number;
+            /** Revision Id */
+            revision_id: number | null;
+            /** Revision Type */
+            revision_type: string | null;
+        };
+        /** RewriteQuoteDocumentFieldsEnvelope */
+        RewriteQuoteDocumentFieldsEnvelope: {
+            data: components["schemas"]["RewriteQuoteDocumentFieldsData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** RewriteQuoteDocumentsListEnvelope */
+        RewriteQuoteDocumentsListEnvelope: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /** Total */
+            total: number;
+        };
+        /** RewriteQuoteEmailDraftEnvelope */
+        RewriteQuoteEmailDraftEnvelope: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
         };
         /** RewriteReconcileSchema */
         RewriteReconcileSchema: {
@@ -5411,6 +6346,24 @@ export interface components {
             reconciled_at: string | null;
             /** Reconciled By */
             reconciled_by: string | null;
+        };
+        /** RewriteTemplateVersionData */
+        RewriteTemplateVersionData: {
+            /** Id */
+            id: number;
+            /** Structure */
+            structure: {
+                [key: string]: unknown;
+            };
+        };
+        /** RewriteTemplateVersionEnvelope */
+        RewriteTemplateVersionEnvelope: {
+            data: components["schemas"]["RewriteTemplateVersionData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
         };
         /** RoleEnvelope */
         RoleEnvelope: {
@@ -6141,6 +7094,87 @@ export interface components {
             csrf_token: string;
             user: components["schemas"]["AuthUserResponse"];
         };
+        /** WorkQueueCountsResponse */
+        WorkQueueCountsResponse: {
+            /** By Kind */
+            by_kind: {
+                [key: string]: number;
+            };
+            /** Due Soon */
+            due_soon: number;
+            /** Open */
+            open: number;
+            /** Overdue */
+            overdue: number;
+            /** Total */
+            total: number;
+        };
+        /** WorkQueueDataResponse */
+        WorkQueueDataResponse: {
+            /** As Of */
+            as_of: string;
+            counts: components["schemas"]["WorkQueueCountsResponse"];
+            /** Items */
+            items: components["schemas"]["WorkQueueItemResponse"][];
+            rules: components["schemas"]["WorkQueueRulesResponse"];
+        };
+        /** WorkQueueEnvelopeResponse */
+        WorkQueueEnvelopeResponse: {
+            data: components["schemas"]["WorkQueueDataResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** WorkQueueItemResponse */
+        WorkQueueItemResponse: {
+            /** Client Name */
+            client_name: string | null;
+            /** Contract Type */
+            contract_type: string | null;
+            /** Coverage Type */
+            coverage_type: string | null;
+            /** Customer Code */
+            customer_code: string | null;
+            /** Days Delta */
+            days_delta: number | null;
+            /** Due Date */
+            due_date: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pending_financial" | "activity" | "renewal" | "x_date";
+            /** Meta */
+            meta: {
+                [key: string]: unknown;
+            };
+            /** Policy Number */
+            policy_number: string | null;
+            /** Quote Id */
+            quote_id: number | null;
+            /** Subtitle */
+            subtitle: string;
+            /** Title */
+            title: string;
+            /**
+             * Urgency
+             * @enum {string}
+             */
+            urgency: "overdue" | "due_soon" | "open";
+        };
+        /** WorkQueueRulesResponse */
+        WorkQueueRulesResponse: {
+            /** Pending Financial Overdue Days */
+            pending_financial_overdue_days: number;
+            /** Renewal Window Days */
+            renewal_window_days: number;
+            /** X Date Window Days */
+            x_date_window_days: number;
+        };
         /** XDateActionEnvelope */
         XDateActionEnvelope: {
             data: components["schemas"]["XDateActionResultResponse"];
@@ -6716,6 +7750,407 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountPolicyRewriteEnrollmentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_auto_quote_proposal_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_quote_proposal_get: {
+        parameters: {
+            query?: {
+                saved_quote?: boolean | null;
+                revision_id?: number | null;
+                version?: number | null;
+                inline?: boolean;
+            };
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    auto_quote_proposal_email_draft_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_quote_proposal_email_draft_get: {
+        parameters: {
+            query?: {
+                saved_quote?: boolean | null;
+                revision_id?: number | null;
+                version?: number | null;
+                inline?: boolean;
+            };
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteQuoteEmailDraftEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_auto_remarks_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_remarks_get: {
+        parameters: {
+            query?: {
+                saved_quote?: boolean;
+                revision_id?: number | null;
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_cancellation_document_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__cancellations__cancellation_id__documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+                cancellation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteDocumentGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteGeneratedDocumentEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    document_fields_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__document_fields_get: {
+        parameters: {
+            query?: {
+                revision_id?: number | null;
+                cancellation_id?: number | null;
+                saved_quote?: boolean;
+            };
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteQuoteDocumentFieldsEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_quote_documents_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteQuoteDocumentsListEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_quote_document_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteDocumentGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteGeneratedDocumentEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_home_quote_proposal_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__home_quote_proposal_get: {
+        parameters: {
+            query?: {
+                saved_quote?: boolean | null;
+                revision_id?: number | null;
+                version?: number | null;
+                inline?: boolean;
+            };
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    home_quote_proposal_email_draft_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__home_quote_proposal_email_draft_get: {
+        parameters: {
+            query?: {
+                saved_quote?: boolean | null;
+                revision_id?: number | null;
+                version?: number | null;
+                inline?: boolean;
+            };
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteQuoteEmailDraftEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_quote_liability_slips_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__liability_slips_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteLiabilitySlipsGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteGeneratedDocumentEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_revision_document_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__revisions__revision_id__documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+                revision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteDocumentGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteGeneratedDocumentEnvelope"];
                 };
             };
             /** @description Validation Error */
@@ -8893,7 +10328,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MembersListEnvelopeResponse"];
+                    "application/json": components["schemas"]["MemberSearchEnvelopeResponse"];
                 };
             };
             /** @description Validation Error */
@@ -8924,7 +10359,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MemberEnvelopeResponse"];
+                    "application/json": components["schemas"]["MemberDetailEnvelopeResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10109,6 +11544,303 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RewriteReconciliationEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    document_field_catalogue_route_api_policy_rewrite_document_field_catalogue_get: {
+        parameters: {
+            query?: {
+                contract_type?: ("auto" | "home" | "commercial" | "form" | "template") | null;
+                form_id?: number | null;
+                form_version?: number | null;
+                line_of_business_id?: number | null;
+                selection_type?: "policy" | "vehicle" | "location";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteDocumentFieldCatalogueEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_document_templates_route_api_policy_rewrite_document_templates_get: {
+        parameters: {
+            query?: {
+                purpose?: ("declarations" | "change_letter" | "cancellation_letter" | "renewal_letter" | "pink_card" | "certificate" | "insurer_form" | "other") | null;
+                contract_type?: ("auto" | "home" | "commercial" | "form" | "template") | null;
+                form_id?: number | null;
+                form_version?: number | null;
+                line_of_business_id?: number | null;
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteDocumentTemplatesListEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_document_template_route_api_policy_rewrite_document_templates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_document_template_route_api_policy_rewrite_document_templates_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteDocumentTemplateEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_document_template_route_api_policy_rewrite_document_templates__template_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteDocumentTemplateDetailEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_document_template_route_api_policy_rewrite_document_templates__template_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteDocumentTemplateUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteDocumentTemplateEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_document_template_route_api_policy_rewrite_document_templates__template_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_line_template_route_api_policy_rewrite_lines__line_id__template_get: {
+        parameters: {
+            query?: {
+                specialty_step_ids?: string;
+            };
+            header?: never;
+            path: {
+                line_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteLineTemplateEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_template_version_route_api_policy_rewrite_template_versions__version_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteTemplateVersionEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_work_queue_route_api_policy_rewrite_work_queue_get: {
+        parameters: {
+            query?: {
+                kind?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkQueueEnvelopeResponse"];
                 };
             };
             /** @description Validation Error */

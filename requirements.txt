@@ -1,6 +1,7 @@
 # Core Flask & FastAPI (Phase 2 ASGI Strangler)
 Flask==3.1.3
 fastapi==0.165.0
+python-multipart==0.0.34
 uvicorn[standard]==0.54.0
 a2wsgi==1.10.10
 Flask-SQLAlchemy==3.1.1

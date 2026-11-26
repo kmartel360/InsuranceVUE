@@ -8,6 +8,8 @@ export type EmailEntry = components["schemas"]["EmailEntry"];
 export type InsuranceCompany = components["schemas"]["InsuranceCompanyResponse"] & {
   phones: PhoneEntry[];
   emails: EmailEntry[];
+  active_agreements_count?: number;
+  short_rate_tables_count?: number;
 };
 export type InsuranceCompanyForm = components["schemas"]["InsuranceCompanyCreateRequest"];
 

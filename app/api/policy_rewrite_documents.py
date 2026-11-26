@@ -1,4 +1,7 @@
-"""Rewrite-only document template and generation endpoints."""
+"""DEPRECATED(modernization): Superseded by FastAPI router ``app/routers/policy_rewrite_documents.py`` (Track B Slice B1).
+
+Unregistered from ``app/api/__init__.py``; kept temporarily for reference until final Flask removal.
+"""
 
 import json
 import logging

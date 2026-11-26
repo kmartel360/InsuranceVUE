@@ -138,20 +138,20 @@ def test_structure_prunes_values_and_warns_on_visible_required_fields(app, db):
     assert models.PolicyRewriteTemplateVersion.query.count() == 1
 
 
-def test_template_endpoints_expose_live_and_frozen_structures(app, db, make_user, admin_headers):
+def test_template_endpoints_expose_live_and_frozen_structures(asgi_client, db, make_user, admin_headers):
     _account, _member, _company, line, _agreement, fixture = _template_line_setup(db, make_user)
-    client = app.test_client()
-    live = client.get(
-        f"/api/policy-rewrite/lines/{line.id}/template",
-        query_string={"specialty_step_ids": str(fixture.specialty.id)},
+    line_id, specialty_id = line.id, fixture.specialty.id
+    live = asgi_client.get(
+        f"/api/policy-rewrite/lines/{line_id}/template",
+        params={"specialty_step_ids": str(specialty_id)},
         headers=admin_headers,
     )
-    assert live.status_code == 200, live.json
-    steps = live.json["data"]["structure"]["steps"]
+    assert live.status_code == 200, live.json()
+    steps = live.json()["data"]["structure"]["steps"]
     assert [step["specialty"] for step in steps] == [False, True]
-    assert [row["step_id"] for row in live.json["data"]["specialty_catalogue"]] == [fixture.specialty.id]
-    assert client.get(f"/api/policy-rewrite/lines/{line.id}/template").status_code == 401
-    assert client.get("/api/policy-rewrite/template-versions/999", headers=admin_headers).status_code == 404
+    assert [row["step_id"] for row in live.json()["data"]["specialty_catalogue"]] == [specialty_id]
+    assert asgi_client.get(f"/api/policy-rewrite/lines/{line_id}/template").status_code == 401
+    assert asgi_client.get("/api/policy-rewrite/template-versions/999", headers=admin_headers).status_code == 404
 
 
 def test_template_quote_options_include_assigned_templates_only(app, db, make_user, admin_headers):

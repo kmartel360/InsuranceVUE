@@ -111,6 +111,109 @@ def asgi_client(asgi_app, db):
         yield test_client
 
 
+class _FlaskCompatResponse:
+    """Wrap an httpx/Starlette TestClient response with Flask TestResponse conveniences."""
+
+    def __init__(self, response):
+        self._resp = response
+        self.status_code = response.status_code
+        self.headers = response.headers
+        self.data = response.content
+        self.text = response.text
+
+    @property
+    def mimetype(self):
+        return self.headers.get("content-type", "").split(";", 1)[0].strip()
+
+    @property
+    def cache_control(self):
+        from werkzeug.http import parse_cache_control_header
+
+        return parse_cache_control_header(self.headers.get("cache-control"))
+
+    @property
+    def json(self):
+        return self.get_json()
+
+    def get_json(self, silent=True):
+        try:
+            return self._resp.json()
+        except Exception:
+            if silent:
+                return None
+            raise
+
+
+class _FlaskCompatAsgiClient:
+    """Flask-style adapter over Starlette ``TestClient`` for incremental FastAPI migration."""
+
+    def __init__(self, client):
+        self._client = client
+
+    def _request(self, method, path, *, query_string=None, params=None, data=None, json=None, headers=None, content_type=None, **kwargs):
+        effective_params = params if params is not None else query_string
+        effective_headers = dict(headers or {})
+        files = None
+        form_data = None
+        if isinstance(data, dict):
+            files_list = {}
+            fields_dict = {}
+            for key, value in data.items():
+                if isinstance(value, tuple) and len(value) in (2, 3) and hasattr(value[0], "read"):
+                    stream = value[0]
+                    if hasattr(stream, "seek"):
+                        stream.seek(0)
+                    if len(value) == 2:
+                        files_list[key] = (value[1], stream)
+                    else:
+                        files_list[key] = (value[1], stream, value[2])
+                elif hasattr(value, "read"):
+                    if hasattr(value, "seek"):
+                        value.seek(0)
+                    files_list[key] = (getattr(value, "filename", "upload"), value)
+                else:
+                    fields_dict[key] = value
+            if files_list:
+                files = files_list
+                form_data = fields_dict or None
+            else:
+                form_data = fields_dict
+        elif data is not None:
+            form_data = data
+
+        resp = self._client.request(
+            method,
+            path,
+            params=effective_params,
+            data=form_data,
+            files=files,
+            json=json,
+            headers=effective_headers,
+            **kwargs,
+        )
+        return _FlaskCompatResponse(resp)
+
+    def get(self, path, **kwargs):
+        return self._request("GET", path, **kwargs)
+
+    def post(self, path, **kwargs):
+        return self._request("POST", path, **kwargs)
+
+    def put(self, path, **kwargs):
+        return self._request("PUT", path, **kwargs)
+
+    def patch(self, path, **kwargs):
+        return self._request("PATCH", path, **kwargs)
+
+    def delete(self, path, **kwargs):
+        return self._request("DELETE", path, **kwargs)
+
+
+@pytest.fixture
+def compat_asgi_client(asgi_client):
+    return _FlaskCompatAsgiClient(asgi_client)
+
+
 @pytest.fixture
 def make_user(db):
     def _make(email="user@example.com", password="TestPass123!", is_admin=False, **kwargs):

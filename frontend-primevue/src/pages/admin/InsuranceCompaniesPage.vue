@@ -1,292 +1,502 @@
 <template>
-  <div class="p-6">
-    <!-- Header -------------------------------------------------------------->
-    <div class="flex items-start justify-between mb-6">
-      <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Insurance Companies</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Manage insurer records and contact information
+  <div class="space-y-4">
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">
+          Insurance Companies
+        </h2>
+        <p class="m-0 mt-0.5 text-sm text-surface-500">
+          Manage carrier directory, commission agreements, short-rate tables, and auto offerings
         </p>
       </div>
-      <Button v-if="isAdmin" label="Add Company" icon="pi pi-plus" @click="openNew" />
-    </div>
-
-    <!-- Search ------------------------------------------------------------->
-    <div class="mb-4">
-      <div class="relative w-80">
-        <i
-          class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-sm pointer-events-none"
-        />
-        <InputText
-          v-model="searchText"
-          placeholder="Search by name, city, province..."
-          class="w-full pl-9"
+      <div class="flex items-center gap-2">
+        <Button
+          icon="pi pi-refresh"
+          severity="secondary"
+          outlined
           size="small"
+          aria-label="Refresh insurance companies"
+          :loading="loading"
+          @click="load"
+        />
+        <Button
+          v-if="isAdmin"
+          label="Add Company"
+          icon="pi pi-plus"
+          size="small"
+          @click="openNewDrawer"
         />
       </div>
-    </div>
+    </header>
 
-    <!-- Table -------------------------------------------------------------->
-    <DataTable
-      v-model:expandedRows="expandedRows"
-      :value="filteredCompanies"
-      size="small"
-      :loading="loading"
-      row-hover
-      striped-rows
-      data-key="id"
+    <!-- 4-Card Admin Readiness Strip -->
+    <section
+      aria-label="Carrier directory summary"
+      class="grid grid-cols-2 gap-3 lg:grid-cols-4"
     >
-      <!-- Expander ----------------------------------------------------------->
-      <Column expander style="width: 3rem" />
+      <div class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+          Total Carriers
+        </div>
+        <div class="mt-1 text-2xl font-bold tabular-nums text-surface-900">
+          {{ loading && companies.length === 0 ? "—" : companies.length }}
+        </div>
+        <div class="mt-0.5 text-xs text-surface-500">Active insurers in directory</div>
+      </div>
 
-      <!-- Company Name -------------------------------------------------------->
-      <Column field="name" header="Company" sortable>
-        <template #body="{ data }: { data: InsuranceCompany }">
-          <RouterLink
-            :to="`/admin/insurance-companies/${data.id}`"
-            class="text-sm font-semibold text-primary hover:underline"
+      <button
+        type="button"
+        class="cursor-pointer rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5 text-left transition-colors hover:bg-surface-50"
+        @click="readinessFilter = missingAgreementsCount > 0 ? 'missing_agreements' : 'all'"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Commission Agreements
+          </span>
+          <span
+            v-if="missingAgreementsCount > 0"
+            class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-amber-700 border border-amber-200"
           >
-            {{ data.name }}
-          </RouterLink>
-        </template>
-      </Column>
-
-      <!-- Location ----------------------------------------------------------->
-      <Column header="Location" sortable sort-field="city">
-        <template #body="{ data }: { data: InsuranceCompany }">
-          <span class="text-sm text-surface-700">
-            {{ [data.city, data.province].filter(Boolean).join(", ") || "—" }}
+            {{ missingAgreementsCount }} missing
           </span>
-        </template>
-      </Column>
+        </div>
+        <div class="mt-1 text-2xl font-bold tabular-nums text-surface-900">
+          {{ withAgreementsCount }}
+          <span class="text-sm font-medium text-surface-400">/ {{ companies.length }}</span>
+        </div>
+        <div class="mt-0.5 text-xs text-surface-500">Carriers with active rates</div>
+      </button>
 
-      <!-- Contact summary ---------------------------------------------------->
-      <Column header="Contact">
-        <template #body="{ data }: { data: InsuranceCompany }">
-          <span class="text-sm text-surface-500">
-            <template v-if="data.phones && data.phones.length > 0">
-              {{ data.phones[0].number }}
-            </template>
-            <template v-else-if="data.phone">
-              {{ data.phone }}
-            </template>
-            <span v-else class="text-surface-300">—</span>
+      <div class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+          Short Rate Tables
+        </div>
+        <div class="mt-1 text-2xl font-bold tabular-nums text-surface-900">
+          {{ withShortRateCount }}
+          <span class="text-sm font-medium text-surface-400">/ {{ companies.length }}</span>
+        </div>
+        <div class="mt-0.5 text-xs text-surface-500">Custom schedules configured</div>
+      </div>
+
+      <button
+        type="button"
+        class="cursor-pointer rounded-xl border border-surface-200 bg-surface-0 px-4 py-3.5 text-left transition-colors hover:bg-surface-50"
+        @click="readinessFilter = missingContactCount > 0 ? 'missing_contact' : 'all'"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Contact Info
           </span>
-        </template>
-      </Column>
+          <span
+            v-if="missingContactCount > 0"
+            class="rounded-full bg-surface-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-surface-600"
+          >
+            {{ missingContactCount }} incomplete
+          </span>
+        </div>
+        <div class="mt-1 text-2xl font-bold tabular-nums text-surface-900">
+          {{ withContactCount }}
+          <span class="text-sm font-medium text-surface-400">/ {{ companies.length }}</span>
+        </div>
+        <div class="mt-0.5 text-xs text-surface-500">With phone or email on file</div>
+      </button>
+    </section>
 
-      <!-- Actions ----------------------------------------------------------->
-      <Column header="Actions" style="width: 9rem">
-        <template #body="{ data }: { data: InsuranceCompany }">
-          <div class="flex gap-1">
-            <Button
-              icon="pi pi-eye"
-              text
-              size="small"
-              severity="secondary"
-              v-tooltip.top="'View Detail'"
-              @click="viewCompany(data)"
+    <!-- Directory Card -->
+    <section class="rounded-xl border border-surface-200 bg-surface-0">
+      <!-- Filter & Search Toolbar -->
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 px-4 py-3"
+      >
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="relative w-72 max-w-full">
+            <i
+              class="pi pi-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-surface-400"
             />
-            <Button
-              v-if="isAdmin"
-              icon="pi pi-pencil"
-              text
+            <InputText
+              v-model="searchText"
+              placeholder="Search insurer, city, phone, or email…"
+              class="w-full pl-8! text-xs!"
               size="small"
-              severity="secondary"
-              v-tooltip.top="'Edit'"
-              @click="openEdit(data)"
-            />
-            <Button
-              v-if="isAdmin"
-              icon="pi pi-trash"
-              text
-              size="small"
-              severity="danger"
-              v-tooltip.top="'Delete'"
-              @click="confirmDelete(data)"
+              aria-label="Search insurance companies"
             />
           </div>
-        </template>
-      </Column>
 
-      <!-- Expanded row -------------------------------------------------------->
-      <template #expansion="{ data }: { data: InsuranceCompany }">
-        <div class="px-4 py-3 bg-surface-50 grid grid-cols-1 md:grid-cols-3 gap-6">
-          <!-- Address --------------------------------------------------------->
-          <div>
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-              Address
-            </p>
-            <template v-if="data.address1 || data.city">
-              <p class="text-sm text-surface-700 m-0">{{ data.address1 || "—" }}</p>
-              <p v-if="data.address2" class="text-sm text-surface-700 m-0">{{ data.address2 }}</p>
-              <p class="text-sm text-surface-700 m-0">
-                {{ [data.city, data.province, data.postal_code].filter(Boolean).join(", ") }}
-              </p>
-            </template>
-            <p v-else class="text-sm text-surface-300 m-0">No address on file</p>
-          </div>
-
-          <!-- Phones ---------------------------------------------------------->
-          <div>
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-              Phones
-            </p>
-            <template v-if="data.phones && data.phones.length > 0">
-              <div v-for="(ph, i) in data.phones" :key="i" class="flex gap-2 mb-1">
-                <span class="text-xs text-surface-400 capitalize w-16 shrink-0">{{ ph.type }}</span>
-                <span class="text-sm text-surface-700">{{ ph.number }}</span>
-              </div>
-            </template>
-            <template v-else-if="data.phone">
-              <span class="text-sm text-surface-700">{{ data.phone }}</span>
-            </template>
-            <p v-else class="text-sm text-surface-300 m-0">No phones on file</p>
-          </div>
-
-          <!-- Emails ---------------------------------------------------------->
-          <div>
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-              Emails
-            </p>
-            <template v-if="data.emails && data.emails.length > 0">
-              <div v-for="(em, i) in data.emails" :key="i" class="flex gap-2 mb-1">
-                <span class="text-xs text-surface-400 capitalize w-16 shrink-0">{{ em.type }}</span>
-                <span class="text-sm text-surface-700">{{ em.email }}</span>
-              </div>
-            </template>
-            <p v-else class="text-sm text-surface-300 m-0">No emails on file</p>
+          <div
+            class="inline-flex items-center rounded-lg border border-surface-200 bg-surface-100 p-0.5"
+            role="group"
+            aria-label="Filter carriers by readiness"
+          >
+            <button
+              v-for="pill in filterPills"
+              :key="pill.value"
+              type="button"
+              class="cursor-pointer rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors"
+              :class="
+                readinessFilter === pill.value
+                  ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                  : 'bg-transparent text-surface-500 hover:text-surface-900'
+              "
+              :aria-pressed="readinessFilter === pill.value"
+              @click="readinessFilter = pill.value"
+            >
+              {{ pill.label }}
+              <span class="ml-1 tabular-nums opacity-70">{{ pill.count }}</span>
+            </button>
           </div>
         </div>
-      </template>
 
-      <!-- Empty state --------------------------------------------------------->
-      <template #empty>
-        <div class="text-center py-10 text-sm text-surface-400">
-          {{ loading ? "Loading…" : "No insurance companies found" }}
+        <div class="flex items-center gap-2">
+          <Select
+            v-model="sortBy"
+            :options="sortOptions"
+            option-label="label"
+            option-value="value"
+            size="small"
+            class="w-48 text-xs!"
+            aria-label="Sort companies"
+          />
         </div>
-      </template>
-    </DataTable>
+      </div>
 
-    <!-- Create / Edit Dialog ------------------------------------------------->
-    <Dialog
-      v-model:visible="dialogVisible"
-      :header="editingCompany ? 'Edit Company' : 'New Insurance Company'"
-      modal
-      :style="{ width: '42rem' }"
-      :draggable="false"
+      <!-- Loading Skeleton -->
+      <div v-if="loading && companies.length === 0" class="space-y-2 p-4">
+        <Skeleton v-for="i in 6" :key="i" height="3.25rem" class="rounded-lg" />
+      </div>
+
+      <!-- Clickable Directory Table (No row expander, no duplicate View/Edit buttons) -->
+      <div v-else class="overflow-x-auto">
+        <table class="w-full border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-surface-200 bg-surface-50">
+              <th
+                class="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+              >
+                Company
+              </th>
+              <th
+                class="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+              >
+                Primary Contact
+              </th>
+              <th
+                class="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+              >
+                Agreements
+              </th>
+              <th
+                class="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+              >
+                Short Rate
+              </th>
+              <th class="w-20 px-4 py-2.5 text-right" />
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="filteredCompanies.length === 0">
+              <td colspan="5" class="px-4 py-12 text-center text-sm text-surface-400">
+                <i class="pi pi-building mb-2 block text-2xl opacity-40" />
+                No insurance companies match your filter.
+              </td>
+            </tr>
+
+            <tr
+              v-for="company in filteredCompanies"
+              :key="company.id"
+              class="group cursor-pointer border-b border-surface-100 transition-colors last:border-b-0 hover:bg-surface-50"
+              @click="openCompany(company)"
+            >
+              <!-- Company + Location -->
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-navy-900/10 text-xs font-bold text-navy-900"
+                  >
+                    {{ companyInitials(company.name) }}
+                  </div>
+                  <div class="min-w-0">
+                    <div
+                      class="truncate text-sm font-semibold text-surface-900 group-hover:text-primary"
+                    >
+                      {{ company.name }}
+                    </div>
+                    <div class="truncate text-xs text-surface-500">
+                      {{ formatLocation(company) }}
+                    </div>
+                  </div>
+                </div>
+              </td>
+
+              <!-- Primary Contact (replaces the old row expander dropdown) -->
+              <td class="px-4 py-3">
+                <div v-if="primaryPhone(company) || primaryEmail(company)" class="space-y-0.5">
+                  <div
+                    v-if="primaryPhone(company)"
+                    class="flex items-center gap-1.5 text-xs text-surface-700 tabular-nums"
+                  >
+                    <i class="pi pi-phone text-[10px] text-surface-400" />
+                    <span>{{ primaryPhone(company) }}</span>
+                    <span
+                      v-if="extraPhonesCount(company) > 0"
+                      class="rounded bg-surface-100 px-1.5 py-0.2 text-[10px] font-medium text-surface-500"
+                    >
+                      +{{ extraPhonesCount(company) }}
+                    </span>
+                  </div>
+                  <div
+                    v-if="primaryEmail(company)"
+                    class="flex items-center gap-1.5 text-xs text-surface-500"
+                  >
+                    <i class="pi pi-envelope text-[10px] text-surface-400" />
+                    <span class="max-w-[220px] truncate">{{ primaryEmail(company) }}</span>
+                    <span
+                      v-if="extraEmailsCount(company) > 0"
+                      class="rounded bg-surface-100 px-1.5 py-0.2 text-[10px] font-medium text-surface-500"
+                    >
+                      +{{ extraEmailsCount(company) }}
+                    </span>
+                  </div>
+                </div>
+                <span v-else class="text-xs text-surface-400">No contact info</span>
+              </td>
+
+              <!-- Commission Agreements Status Pill (deep-links to Agreements tab) -->
+              <td class="px-4 py-3" @click.stop>
+                <button
+                  type="button"
+                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors"
+                  :class="
+                    (company.active_agreements_count ?? 0) > 0
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                      : 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
+                  "
+                  :aria-label="`Manage commission agreements for ${company.name}`"
+                  @click="openCompany(company, 'agreements')"
+                >
+                  <i
+                    class="pi text-[10px]"
+                    :class="
+                      (company.active_agreements_count ?? 0) > 0
+                        ? 'pi-check-circle'
+                        : 'pi-exclamation-circle'
+                    "
+                  />
+                  {{
+                    (company.active_agreements_count ?? 0) > 0
+                      ? `${company.active_agreements_count} active`
+                      : "None set"
+                  }}
+                </button>
+              </td>
+
+              <!-- Short Rate Status Pill (deep-links to Short Rate tab) -->
+              <td class="px-4 py-3" @click.stop>
+                <button
+                  type="button"
+                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums transition-colors"
+                  :class="
+                    (company.short_rate_tables_count ?? 0) > 0
+                      ? 'border-surface-200 bg-surface-100 text-surface-700 hover:bg-surface-200'
+                      : 'border-surface-200 bg-surface-0 text-surface-400 hover:bg-surface-50 hover:text-surface-600'
+                  "
+                  :aria-label="`Manage short rate tables for ${company.name}`"
+                  @click="openCompany(company, 'short-rate')"
+                >
+                  {{
+                    (company.short_rate_tables_count ?? 0) > 0
+                      ? `${company.short_rate_tables_count} ${company.short_rate_tables_count === 1 ? "table" : "tables"}`
+                      : "Not configured"
+                  }}
+                </button>
+              </td>
+
+              <!-- Clean Row Affordance: overflow menu + chevron -->
+              <td class="px-4 py-3 text-right" @click.stop>
+                <div class="inline-flex items-center justify-end gap-1">
+                  <Button
+                    v-if="isAdmin"
+                    icon="pi pi-ellipsis-h"
+                    text
+                    rounded
+                    size="small"
+                    severity="secondary"
+                    :aria-label="`More actions for ${company.name}`"
+                    @click="openRowMenu($event, company)"
+                  />
+                  <Button
+                    icon="pi pi-chevron-right"
+                    text
+                    rounded
+                    size="small"
+                    severity="secondary"
+                    :aria-label="`Open ${company.name}`"
+                    @click="openCompany(company)"
+                  />
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div
+        class="flex flex-wrap items-center justify-between gap-2 border-t border-surface-100 px-4 py-2.5 text-xs text-surface-500"
+      >
+        <span>
+          Showing {{ filteredCompanies.length }} of {{ companies.length }}
+          {{ companies.length === 1 ? "company" : "companies" }}
+        </span>
+        <span>Click any row to manage contacts, agreements, short-rate tables, and auto offerings</span>
+      </div>
+    </section>
+
+    <!-- Single Shared Row Overflow Menu -->
+    <Menu ref="rowMenuRef" :model="rowMenuItems" popup />
+
+    <!-- Add New Company Slide-Over Drawer -->
+    <Drawer
+      v-model:visible="drawerVisible"
+      position="right"
+      header="Add Insurance Company"
+      :style="{ width: 'min(94vw, 34rem)' }"
     >
-      <div class="flex flex-col gap-4 mt-1">
-        <!-- Name ----------------------------------------------------------->
+      <div class="flex flex-col gap-4">
+        <p class="m-0 text-xs text-surface-500">
+          Add the carrier's contact profile below. You can configure commission agreements,
+          short-rate tables, and auto offerings immediately after creation.
+        </p>
+
+        <!-- Name -->
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+          <label class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">
             Company Name <span class="text-red-500">*</span>
           </label>
           <InputText
             v-model="form.name"
             class="w-full"
+            placeholder="e.g. Intact Insurance"
             :invalid="formErrors.name"
             maxlength="200"
             @blur="validateName"
           />
-          <small v-if="formErrors.name" class="text-red-500 text-xs"
-            >Company name is required</small
-          >
+          <small v-if="formErrors.name" class="text-xs text-red-500">
+            Company name is required
+          </small>
         </div>
 
-        <!-- Address lines -------------------------------------------------->
-        <div class="grid grid-cols-1 gap-3">
+        <!-- Address lines -->
+        <div class="space-y-3">
           <div>
             <label
-              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-              >Address Line 1</label
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
             >
-            <InputText v-model="form.address1" class="w-full" />
+              Address Line 1
+            </label>
+            <InputText v-model="form.address1" class="w-full" placeholder="Street address" />
           </div>
           <div>
             <label
-              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-              >Address Line 2</label
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
             >
-            <InputText v-model="form.address2" class="w-full" />
+              Address Line 2
+            </label>
+            <InputText v-model="form.address2" class="w-full" placeholder="Suite, unit, floor" />
           </div>
         </div>
 
-        <!-- City / Province / Postal ---------------------------------------->
+        <!-- City / Province / Postal -->
         <div class="grid grid-cols-3 gap-3">
           <div>
             <label
-              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-              >City</label
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
             >
+              City
+            </label>
             <InputText v-model="form.city" class="w-full" />
           </div>
           <div>
             <label
-              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-              >Province</label
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
             >
+              Province
+            </label>
             <InputText
               v-model="form.province"
               class="w-full"
               maxlength="2"
+              placeholder="ON"
               :invalid="formErrors.province"
               @blur="validateProvince"
             />
-            <small v-if="formErrors.province" class="text-red-500 text-xs">Max 2 characters</small>
+            <small v-if="formErrors.province" class="text-xs text-red-500">Max 2 characters</small>
           </div>
           <div>
             <label
-              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-              >Postal Code</label
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
             >
-            <InputText v-model="form.postal_code" class="w-full" />
+              Postal Code
+            </label>
+            <InputText v-model="form.postal_code" class="w-full" placeholder="N6A 1A1" />
           </div>
         </div>
 
-        <!-- Phones & Emails -------------------------------------------------->
-        <div class="border border-surface-200 rounded-lg p-4">
+        <!-- Phones & Emails -->
+        <div class="rounded-lg border border-surface-200 p-3.5">
           <PhoneEmailEditor v-model:phones="form.phones" v-model:emails="form.emails" />
         </div>
       </div>
 
       <template #footer>
-        <Button label="Cancel" text @click="dialogVisible = false" />
-        <Button
-          :label="editingCompany ? 'Save Changes' : 'Create Company'"
-          :loading="saving"
-          @click="saveCompany"
-        />
+        <div class="flex items-center justify-end gap-2">
+          <Button
+            label="Cancel"
+            severity="secondary"
+            text
+            :disabled="saving"
+            @click="drawerVisible = false"
+          />
+          <Button
+            label="Create &amp; Configure"
+            icon="pi pi-arrow-right"
+            icon-pos="right"
+            :loading="saving"
+            @click="createCompany(true)"
+          />
+        </div>
       </template>
-    </Dialog>
+    </Drawer>
 
-    <!-- Confirm Delete ----------------------------------------------------->
+    <!-- Confirm Delete -->
     <ConfirmDialog group="ic-delete" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
-import DataTable from "primevue/datatable";
-import Column from "primevue/column";
-import Dialog from "primevue/dialog";
-import InputText from "primevue/inputtext";
 import Button from "primevue/button";
 import ConfirmDialog from "primevue/confirmdialog";
+import Drawer from "primevue/drawer";
+import InputText from "primevue/inputtext";
+import Menu from "primevue/menu";
+import Select from "primevue/select";
+import Skeleton from "primevue/skeleton";
+import type { MenuItem } from "primevue/menuitem";
 import {
   insuranceCompaniesApi,
+  type EmailEntry,
   type InsuranceCompany,
   type InsuranceCompanyForm,
   type PhoneEntry,
-  type EmailEntry,
 } from "@/services/insuranceCompaniesApi";
 import PhoneEmailEditor from "@/components/ui/PhoneEmailEditor.vue";
 import { useAuthStore } from "@/stores/auth";
 
-// ─── Setup ────────────────────────────────────────────────────────────────────
+type ReadinessFilter = "all" | "missing_agreements" | "missing_contact";
+type SortOption = "name" | "agreements_desc" | "agreements_asc" | "location";
 
 const router = useRouter();
 const toast = useToast();
@@ -295,47 +505,115 @@ const authStore = useAuthStore();
 
 const isAdmin = computed(() => authStore.user?.is_admin ?? false);
 
-// ─── State ────────────────────────────────────────────────────────────────────
-
+// Data & Filters
 const companies = ref<InsuranceCompany[]>([]);
 const loading = ref(false);
 const searchText = ref("");
-const expandedRows = ref<Record<number, boolean>>({});
+const readinessFilter = ref<ReadinessFilter>("all");
+const sortBy = ref<SortOption>("name");
 
-// Dialog
-const dialogVisible = ref(false);
-const saving = ref(false);
-const editingCompany = ref<InsuranceCompany | null>(null);
+const sortOptions: Array<{ label: string; value: SortOption }> = [
+  { label: "Sort: Name (A → Z)", value: "name" },
+  { label: "Sort: Most Agreements", value: "agreements_desc" },
+  { label: "Sort: Fewest Agreements", value: "agreements_asc" },
+  { label: "Sort: Location", value: "location" },
+];
 
-const emptyForm = (): InsuranceCompanyForm & { phones: PhoneEntry[]; emails: EmailEntry[] } => ({
-  name: "",
-  address1: "",
-  address2: "",
-  city: "",
-  province: "",
-  postal_code: "",
-  phones: [],
-  emails: [],
-});
+// Helpers
+function primaryPhone(c: InsuranceCompany): string | null {
+  if (c.phones && c.phones.length > 0) return c.phones[0]?.number ?? null;
+  return c.phone ?? null;
+}
 
-const form = ref(emptyForm());
-const formErrors = ref({ name: false, province: false });
+function extraPhonesCount(c: InsuranceCompany): number {
+  return c.phones && c.phones.length > 1 ? c.phones.length - 1 : 0;
+}
 
-// ─── Computed ─────────────────────────────────────────────────────────────────
+function primaryEmail(c: InsuranceCompany): string | null {
+  if (c.emails && c.emails.length > 0) return c.emails[0]?.email ?? null;
+  return null;
+}
+
+function extraEmailsCount(c: InsuranceCompany): number {
+  return c.emails && c.emails.length > 1 ? c.emails.length - 1 : 0;
+}
+
+function hasContactInfo(c: InsuranceCompany): boolean {
+  return Boolean(primaryPhone(c) || primaryEmail(c));
+}
+
+function formatLocation(c: InsuranceCompany): string {
+  const loc = [c.city, c.province].filter(Boolean).join(", ");
+  return loc || "Location not set";
+}
+
+function companyInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return `${words[0]![0]}${words[1]![0]}`.toUpperCase();
+  return name.trim().slice(0, 2).toUpperCase() || "IC";
+}
+
+// Summary KPIs
+const withAgreementsCount = computed(
+  () => companies.value.filter((c) => (c.active_agreements_count ?? 0) > 0).length,
+);
+const missingAgreementsCount = computed(
+  () => companies.value.length - withAgreementsCount.value,
+);
+const withShortRateCount = computed(
+  () => companies.value.filter((c) => (c.short_rate_tables_count ?? 0) > 0).length,
+);
+const withContactCount = computed(
+  () => companies.value.filter((c) => hasContactInfo(c)).length,
+);
+const missingContactCount = computed(
+  () => companies.value.length - withContactCount.value,
+);
+
+const filterPills = computed<Array<{ label: string; value: ReadinessFilter; count: number }>>(() => [
+  { label: "All", value: "all", count: companies.value.length },
+  { label: "Missing Agreements", value: "missing_agreements", count: missingAgreementsCount.value },
+  { label: "Missing Contact", value: "missing_contact", count: missingContactCount.value },
+]);
 
 const filteredCompanies = computed(() => {
   const q = searchText.value.trim().toLowerCase();
-  if (!q) return companies.value;
-  return companies.value.filter(
-    (c) =>
+  const list = companies.value.filter((c) => {
+    if (readinessFilter.value === "missing_agreements" && (c.active_agreements_count ?? 0) > 0) {
+      return false;
+    }
+    if (readinessFilter.value === "missing_contact" && hasContactInfo(c)) {
+      return false;
+    }
+    if (!q) return true;
+    const phoneMatch =
+      (c.phone?.toLowerCase().includes(q) ?? false) ||
+      (c.phones ?? []).some((p) => p.number.toLowerCase().includes(q));
+    const emailMatch = (c.emails ?? []).some((e) => e.email.toLowerCase().includes(q));
+    return (
       c.name.toLowerCase().includes(q) ||
-      (c.city ?? "").toLowerCase().includes(q) ||
-      (c.province ?? "").toLowerCase().includes(q),
-  );
+      (c.city?.toLowerCase().includes(q) ?? false) ||
+      (c.province?.toLowerCase().includes(q) ?? false) ||
+      phoneMatch ||
+      emailMatch
+    );
+  });
+
+  return [...list].sort((a, b) => {
+    if (sortBy.value === "agreements_desc") {
+      return (b.active_agreements_count ?? 0) - (a.active_agreements_count ?? 0) || a.name.localeCompare(b.name);
+    }
+    if (sortBy.value === "agreements_asc") {
+      return (a.active_agreements_count ?? 0) - (b.active_agreements_count ?? 0) || a.name.localeCompare(b.name);
+    }
+    if (sortBy.value === "location") {
+      return formatLocation(a).localeCompare(formatLocation(b)) || a.name.localeCompare(b.name);
+    }
+    return a.name.localeCompare(b.name);
+  });
 });
 
-// ─── Load ─────────────────────────────────────────────────────────────────────
-
+// Load
 async function load() {
   loading.value = true;
   try {
@@ -354,145 +632,175 @@ async function load() {
 
 onMounted(load);
 
-// ─── Navigation ───────────────────────────────────────────────────────────────
-
-function viewCompany(company: InsuranceCompany) {
-  router.push(`/admin/insurance-companies/${company.id}`);
+// Navigation
+function openCompany(company: InsuranceCompany, tab?: "contact" | "agreements" | "short-rate" | "auto-offerings") {
+  void router.push(
+    tab
+      ? { path: `/admin/insurance-companies/${company.id}`, query: { tab } }
+      : { path: `/admin/insurance-companies/${company.id}` },
+  );
 }
 
-// ─── Dialog ───────────────────────────────────────────────────────────────────
+// Row Overflow Menu
+const rowMenuRef = ref();
+const activeMenuCompany = ref<InsuranceCompany | null>(null);
 
-function openNew() {
-  editingCompany.value = null;
+const rowMenuItems = computed<MenuItem[]>(() => {
+  const company = activeMenuCompany.value;
+  if (!company) return [];
+  return [
+    {
+      label: "Contact & Profile",
+      icon: "pi pi-id-card",
+      command: () => openCompany(company, "contact"),
+    },
+    {
+      label: "Commission Agreements",
+      icon: "pi pi-file",
+      command: () => openCompany(company, "agreements"),
+    },
+    {
+      label: "Short Rate Tables",
+      icon: "pi pi-table",
+      command: () => openCompany(company, "short-rate"),
+    },
+    {
+      label: "Auto Offerings",
+      icon: "pi pi-car",
+      command: () => openCompany(company, "auto-offerings"),
+    },
+    { separator: true },
+    {
+      label: "Delete Company",
+      icon: "pi pi-trash",
+      class: "text-red-600",
+      command: () => confirmDelete(company),
+    },
+  ];
+});
+
+function openRowMenu(event: Event, company: InsuranceCompany) {
+  activeMenuCompany.value = company;
+  rowMenuRef.value?.toggle(event);
+}
+
+// Add Company Drawer
+const drawerVisible = ref(false);
+const saving = ref(false);
+
+interface FormState {
+  name: string;
+  address1: string;
+  address2: string;
+  city: string;
+  province: string;
+  postal_code: string;
+  phones: PhoneEntry[];
+  emails: EmailEntry[];
+}
+
+function emptyForm(): FormState {
+  return {
+    name: "",
+    address1: "",
+    address2: "",
+    city: "",
+    province: "",
+    postal_code: "",
+    phones: [],
+    emails: [],
+  };
+}
+
+const form = ref<FormState>(emptyForm());
+const formErrors = ref({ name: false, province: false });
+
+function validateName() {
+  formErrors.value.name = !form.value.name.trim();
+}
+
+function validateProvince() {
+  formErrors.value.province = form.value.province.trim().length > 2;
+}
+
+function openNewDrawer() {
   form.value = emptyForm();
   formErrors.value = { name: false, province: false };
-  dialogVisible.value = true;
+  drawerVisible.value = true;
 }
 
-function openEdit(company: InsuranceCompany) {
-  editingCompany.value = company;
-  form.value = {
-    name: company.name,
-    address1: company.address1 ?? "",
-    address2: company.address2 ?? "",
-    city: company.city ?? "",
-    province: company.province ?? "",
-    postal_code: company.postal_code ?? "",
-    phones: (company.phones ?? []).map((p) => ({ ...p })),
-    emails: (company.emails ?? []).map((e) => ({ ...e })),
+async function createCompany(openAfterCreate: boolean) {
+  validateName();
+  validateProvince();
+  if (formErrors.value.name || formErrors.value.province) return;
+
+  const payload: InsuranceCompanyForm = {
+    name: form.value.name.trim(),
+    address1: form.value.address1.trim() || null,
+    address2: form.value.address2.trim() || null,
+    city: form.value.city.trim() || null,
+    province: form.value.province.trim().toUpperCase() || null,
+    postal_code: form.value.postal_code.trim() || null,
+    phones: form.value.phones.filter((p) => p.number.trim()),
+    emails: form.value.emails.filter((e) => e.email.trim()),
   };
-  formErrors.value = { name: false, province: false };
-  dialogVisible.value = true;
-}
 
-function validateName(): boolean {
-  formErrors.value.name = !form.value.name.trim();
-  return !formErrors.value.name;
-}
-
-function validateProvince(): boolean {
-  const prov = form.value.province ?? "";
-  formErrors.value.province = prov.length > 2;
-  return !formErrors.value.province;
-}
-
-function validateAll(): boolean {
-  const n = validateName();
-  const p = validateProvince();
-  return n && p;
-}
-
-async function saveCompany() {
-  if (!validateAll()) return;
   saving.value = true;
   try {
-    const payload: InsuranceCompanyForm = {
-      name: form.value.name.trim(),
-      phones: form.value.phones.filter((p) => p.number.trim()),
-      emails: form.value.emails.filter((e) => e.email.trim()),
-    };
-    if (form.value.address1?.trim()) payload.address1 = form.value.address1.trim();
-    if (form.value.address2?.trim()) payload.address2 = form.value.address2.trim();
-    if (form.value.city?.trim()) payload.city = form.value.city.trim();
-    if (form.value.province?.trim()) payload.province = form.value.province.trim().toUpperCase();
-    if (form.value.postal_code?.trim()) payload.postal_code = form.value.postal_code.trim();
-
-    if (editingCompany.value) {
-      const updated = await insuranceCompaniesApi.update(editingCompany.value.id, payload);
-      const idx = companies.value.findIndex((c) => c.id === updated.id);
-      if (idx >= 0) companies.value[idx] = updated;
-      toast.add({
-        severity: "success",
-        summary: "Saved",
-        detail: `${updated.name} updated`,
-        life: 3000,
-      });
-    } else {
-      const created = await insuranceCompaniesApi.create(payload);
-      companies.value.push(created);
-      companies.value.sort((a, b) => a.name.localeCompare(b.name));
-      toast.add({
-        severity: "success",
-        summary: "Created",
-        detail: `${created.name} added`,
-        life: 3000,
-      });
-    }
-    dialogVisible.value = false;
-  } catch {
+    const created = await insuranceCompaniesApi.create(payload);
     toast.add({
-      severity: "error",
-      summary: "Error",
-      detail: "Failed to save company",
-      life: 4000,
+      severity: "success",
+      summary: "Company Created",
+      detail: `${created.name} added to the directory`,
+      life: 3000,
     });
+    drawerVisible.value = false;
+    if (openAfterCreate && created.id) {
+      openCompany(created, "agreements");
+      return;
+    }
+    await load();
+  } catch (err: unknown) {
+    const detail =
+      (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data
+        ?.error ??
+      (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+      "Failed to create company";
+    toast.add({ severity: "error", summary: "Error", detail, life: 5000 });
   } finally {
     saving.value = false;
   }
 }
 
-// ─── Delete ───────────────────────────────────────────────────────────────────
-
+// Delete
 function confirmDelete(company: InsuranceCompany) {
   confirm.require({
     group: "ic-delete",
-    header: "Delete Company",
-    message: `Are you sure you want to delete "${company.name}"? This cannot be undone.`,
+    header: "Delete Insurance Company",
+    message: `Delete "${company.name}"? Companies referenced by policies or commission agreements cannot be deleted.`,
     icon: "pi pi-exclamation-triangle",
-    rejectLabel: "Cancel",
     acceptLabel: "Delete",
+    rejectLabel: "Cancel",
     acceptClass: "p-button-danger",
-    accept: () => deleteCompany(company),
+    accept: async () => {
+      try {
+        await insuranceCompaniesApi.delete(company.id);
+        toast.add({
+          severity: "success",
+          summary: "Deleted",
+          detail: `${company.name} removed`,
+          life: 3000,
+        });
+        await load();
+      } catch (err: unknown) {
+        const detail =
+          (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data
+            ?.error ??
+          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+          "Could not delete company";
+        toast.add({ severity: "error", summary: "Cannot Delete", detail, life: 5000 });
+      }
+    },
   });
-}
-
-async function deleteCompany(company: InsuranceCompany) {
-  try {
-    await insuranceCompaniesApi.delete(company.id);
-    companies.value = companies.value.filter((c) => c.id !== company.id);
-    toast.add({
-      severity: "success",
-      summary: "Deleted",
-      detail: `${company.name} removed`,
-      life: 3000,
-    });
-  } catch (err: any) {
-    const status = err?.response?.status;
-    if (status === 409) {
-      toast.add({
-        severity: "warn",
-        summary: "Cannot Delete",
-        detail: "This company has associated policies and cannot be deleted.",
-        life: 5000,
-      });
-    } else {
-      toast.add({
-        severity: "error",
-        summary: "Error",
-        detail: "Failed to delete company",
-        life: 4000,
-      });
-    }
-  }
 }
 </script>
