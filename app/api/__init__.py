@@ -7,8 +7,9 @@ api_bp = Blueprint('api', __name__, url_prefix='/api')
 register_error_handlers(api_bp)
 
 # Import all API modules to register routes
-# Note: user, user_management, and users_extended are now served natively by FastAPI (app/routers/iam.py)
-from . import account, policy, policy_rewrite, policy_event, insurance_company, line_of_business, additional_interests, budget, debt, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document, system_settings, activities, prospects, search
+# Note: user, user_management, users_extended, insurance_company, line_of_business,
+# and short_rate are now served natively by FastAPI (app/routers/iam.py, app/routers/catalog.py)
+from . import account, policy, policy_rewrite, policy_event, additional_interests, budget, debt, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document, system_settings, activities, prospects, search
 from . import test_account_reset
 from .policy_rewrite_changes import bp as policy_rewrite_changes_bp
 api_bp.register_blueprint(policy_rewrite_changes_bp)
@@ -42,14 +43,13 @@ from .commissions import commissions_bp
 # users_extended_bp is now served natively by FastAPI (app/routers/iam.py)
 from .statements import statements_bp
 from .migration import migration_bp
-from .short_rate import short_rate_bp
+# short_rate_bp is now served natively by FastAPI (app/routers/catalog.py)
 from .earnings_adjustments import adj_bp
 
 api_bp.register_blueprint(organizations_bp)
 api_bp.register_blueprint(commissions_bp)
 api_bp.register_blueprint(statements_bp)
 api_bp.register_blueprint(migration_bp)
-api_bp.register_blueprint(short_rate_bp)
 api_bp.register_blueprint(adj_bp)
 
 # Google Calendar integration

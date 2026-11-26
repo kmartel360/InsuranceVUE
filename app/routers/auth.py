@@ -68,13 +68,14 @@ def _set_auth_cookies(
     secure = _cookie_secure()
     samesite = _cookie_samesite(secure)
     csrf = secrets.token_hex(32)
+    access_max_age = JWT_EXPIRATION_HOURS * 3600 if remember_me else None
     response.set_cookie(
         key="access_token",
         value=access_token,
         httponly=True,
         secure=secure,
         samesite=samesite,
-        max_age=JWT_EXPIRATION_HOURS * 3600,
+        max_age=access_max_age,
     )
     response.set_cookie(
         key="csrf_token",
@@ -82,7 +83,7 @@ def _set_auth_cookies(
         httponly=False,
         secure=secure,
         samesite=samesite,
-        max_age=JWT_EXPIRATION_HOURS * 3600,
+        max_age=access_max_age,
     )
     if refresh_token is not None:
         max_age = REFRESH_TOKEN_EXPIRATION_DAYS * 86400 if remember_me else None
@@ -144,6 +145,7 @@ def login(
             session,
             email=payload.email,
             password=payload.password,
+            remember_me=payload.remember_me,
         )
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail={"error": exc.message}) from exc
@@ -196,10 +198,26 @@ def refresh(
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail={"error": exc.message}) from exc
 
+    remember_me = True
+    try:
+        import jwt as _jwt
+        from app.services.auth.auth_service import JWT_ALGORITHM, get_jwt_secret
+
+        rt_claims = _jwt.decode(
+            new_refresh_token,
+            get_jwt_secret(),
+            algorithms=[JWT_ALGORITHM],
+            options={"verify_exp": False},
+        )
+        remember_me = bool(rt_claims.get("remember_me", True))
+    except Exception:
+        remember_me = True
+
     csrf = _set_auth_cookies(
         response,
         access_token=new_access_token,
         refresh_token=new_refresh_token,
+        remember_me=remember_me,
     )
     return {
         "message": "Token refreshed",

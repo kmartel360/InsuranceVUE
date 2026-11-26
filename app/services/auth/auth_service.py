@@ -114,7 +114,12 @@ def generate_access_token(
     return jwt.encode(payload, get_jwt_secret(), algorithm=JWT_ALGORITHM)
 
 
-def generate_refresh_token(session: Session, user: models.User) -> str:
+def generate_refresh_token(
+    session: Session,
+    user: models.User,
+    *,
+    remember_me: bool = True,
+) -> str:
     now = _utc_now()
     expires_at = now + timedelta(days=REFRESH_TOKEN_EXPIRATION_DAYS)
     jti = str(uuid.uuid4())
@@ -122,6 +127,7 @@ def generate_refresh_token(session: Session, user: models.User) -> str:
         "jti": jti,
         "type": "refresh",
         "user_id": user.id,
+        "remember_me": bool(remember_me),
         "exp": expires_at,
         "iat": now,
     }
@@ -207,6 +213,7 @@ def authenticate_user(
     *,
     email: str,
     password: str,
+    remember_me: bool = True,
 ) -> tuple[models.User, str, str]:
     """Validate credentials and mint an ``(user, access_token, refresh_token)`` tuple."""
     normalized_email = email.strip()
@@ -234,7 +241,7 @@ def authenticate_user(
         logger.info("auth.password.rehashed", user_id=user.id)
 
     access_token = generate_access_token(user)
-    refresh_token = generate_refresh_token(session, user)
+    refresh_token = generate_refresh_token(session, user, remember_me=remember_me)
     logger.info("auth.login.succeeded", user_id=user.id, method="password")
     return user, access_token, refresh_token
 
@@ -339,6 +346,8 @@ def refresh_session(session: Session, *, refresh_token: str) -> tuple[str, str]:
     if user is None or not user.active:
         raise AuthError("User not found or inactive", 401)
 
+    remember_me = bool(payload.get("remember_me", True))
+
     if is_dev:
         new_access_token = generate_access_token(user)
         logger.info("auth.refresh.succeeded", user_id=user.id, rotated=False)
@@ -346,7 +355,7 @@ def refresh_session(session: Session, *, refresh_token: str) -> tuple[str, str]:
 
     db_token.revoked = True
     new_access_token = generate_access_token(user)
-    new_refresh_token = generate_refresh_token(session, user)
+    new_refresh_token = generate_refresh_token(session, user, remember_me=remember_me)
     logger.info("auth.refresh.succeeded", user_id=user.id, rotated=True)
     return new_access_token, new_refresh_token
 

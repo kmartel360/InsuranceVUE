@@ -57,17 +57,14 @@ def _set_auth_cookies(response, access_token: str, refresh_token: str | None = N
     # In local dev (HTTP) use Lax so cookies are actually stored.
     samesite = 'None' if secure else 'Lax'
     csrf = secrets.token_hex(32)
-    response.set_cookie(
-        'access_token', access_token,
-        httponly=True, secure=secure, samesite=samesite,
-        max_age=JWT_EXPIRATION_HOURS * 3600,
-    )
+    access_kwargs = dict(httponly=True, secure=secure, samesite=samesite)
+    csrf_kwargs = dict(httponly=False, secure=secure, samesite=samesite)
+    if remember_me:
+        access_kwargs['max_age'] = JWT_EXPIRATION_HOURS * 3600
+        csrf_kwargs['max_age'] = JWT_EXPIRATION_HOURS * 3600
+    response.set_cookie('access_token', access_token, **access_kwargs)
     # csrf_token is intentionally NOT httpOnly so JS can read and echo it back.
-    response.set_cookie(
-        'csrf_token', csrf,
-        httponly=False, secure=secure, samesite=samesite,
-        max_age=JWT_EXPIRATION_HOURS * 3600,
-    )
+    response.set_cookie('csrf_token', csrf, **csrf_kwargs)
     if refresh_token is not None:
         # remember_me=True  → persistent cookie (survives browser restart)
         # remember_me=False → session cookie (cleared when browser closes)
@@ -84,11 +81,12 @@ def _set_auth_cookies(response, access_token: str, refresh_token: str | None = N
 def _clear_auth_cookies(response) -> None:
     """Expire all auth cookies on *response*."""
     secure = _cookie_secure()
+    samesite = 'None' if secure else 'Lax'
     for name in ('access_token', 'csrf_token'):
-        response.set_cookie(name, '', expires=0, secure=secure, samesite='None')
+        response.set_cookie(name, '', expires=0, secure=secure, samesite=samesite)
     response.set_cookie(
         'refresh_token', '', expires=0, secure=secure,
-        samesite='None', path='/api/auth/refresh',
+        samesite=samesite, path='/api/auth/refresh',
     )
 
 
@@ -231,11 +229,11 @@ def generate_token(user, expiration_hours=None, token_type='access'):
     )
 
 
-def generate_refresh_token(user) -> str:
+def generate_refresh_token(user, *, remember_me: bool = True) -> str:
     """DEPRECATED(modernization): Delegates to ``app.services.auth.generate_refresh_token``."""
     from app.services.auth import generate_refresh_token as _generate_refresh_token
 
-    return _generate_refresh_token(db.session(), user)
+    return _generate_refresh_token(db.session(), user, remember_me=remember_me)
 
 
 def verify_token(token: str, expected_type: str = 'access') -> dict | None:
@@ -294,7 +292,7 @@ def login():
     
     # Generate token pair
     access_token = generate_token(user)
-    refresh_token = generate_refresh_token(user)
+    refresh_token = generate_refresh_token(user, remember_me=remember_me)
 
     # Return user data
     user_data = {
@@ -428,6 +426,7 @@ def refresh():
     if not user or not user.active:
         return jsonify({'error': 'User not found or inactive'}), 401
 
+    remember_me = bool(payload.get('remember_me', True))
     import os as _os
     import json as _json
     if _os.getenv('FLASK_ENV', 'production') == 'development':
@@ -435,7 +434,7 @@ def refresh():
         # don't accumulate across server restarts / hot-reloads.
         new_access_token = generate_token(user)
         resp = make_response('', 200)
-        csrf = _set_auth_cookies(resp, new_access_token, refresh_token_str)
+        csrf = _set_auth_cookies(resp, new_access_token, refresh_token_str, remember_me=remember_me)
         resp.set_data(_json.dumps({
             'message': 'Token refreshed',
             'csrf_token': csrf,
@@ -448,10 +447,10 @@ def refresh():
     # Production: rotate — revoke the old token, issue a fresh pair
     db_token.revoked = True
     new_access_token = generate_token(user)
-    new_refresh_token = generate_refresh_token(user)  # commits new RefreshToken row
+    new_refresh_token = generate_refresh_token(user, remember_me=remember_me)  # commits new RefreshToken row
 
     resp = make_response('', 200)
-    csrf = _set_auth_cookies(resp, new_access_token, new_refresh_token)
+    csrf = _set_auth_cookies(resp, new_access_token, new_refresh_token, remember_me=remember_me)
     # Include csrf_token and tokens in body so the cross-origin frontend and mobile
     # clients can store them without relying on Set-Cookie headers.
     resp.set_data(_json.dumps({

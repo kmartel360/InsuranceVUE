@@ -1,8 +1,6 @@
-"""
-Line of Business API
+"""DEPRECATED(modernization): Legacy Flask line-of-business routes superseded by ``app/routers/catalog.py``.
 
-Serves the `policy_type` table under both `/api/line-of-business` (new) and
-`/api/policy-types` (legacy backwards-compat alias) paths.
+Unregistered from ``app/api/__init__.py``. Safe to delete once catalog migration soak completes.
 """
 from flask import request, jsonify
 from apifairy import body, response, other_responses

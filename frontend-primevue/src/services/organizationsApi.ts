@@ -1,22 +1,9 @@
 import { api } from "@/services/api";
+import type { components } from "@/api/generated/schema";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export interface LineOfBusiness {
-  id: number;
-  name: string;
-  commission_rate: number | null;
-  raw_lobs: string | null;
-  is_active: boolean;
-  business_segment: "personal" | "commercial" | null;
-  coverage_type: "auto" | "home" | "commercial" | null;
-  // Explicit admin-built CoverageTemplate assigned to this LOB — takes priority
-  // over coverage_type/name-matching when resolving which coverage page/template to use.
-  coverage_template_id: number | null;
-  coverage_template_name?: string | null;
-  coverage_builder_rewrite_form_id?: number | null;
-  coverage_builder_rewrite_form_name?: string | null;
-}
+export type LineOfBusiness = components["schemas"]["LineOfBusinessResponse"];
 
 export interface Brokerage {
   id: number;
@@ -115,18 +102,23 @@ export interface BranchDetailResponse {
 // ─── LOB ─────────────────────────────────────────────────────────────────────
 
 export const lobApi = {
-  async list(): Promise<LineOfBusiness[]> {
-    const res = await api.get("/line-of-business");
+  async list(params?: { include_inactive?: boolean }): Promise<LineOfBusiness[]> {
+    const res = await api.get<LineOfBusiness[]>("/line-of-business", { params });
     return res.data;
   },
 
-  async create(data: Omit<LineOfBusiness, "id">): Promise<LineOfBusiness> {
-    const res = await api.post("/line-of-business", data);
+  async create(
+    data: components["schemas"]["LineOfBusinessCreateRequest"],
+  ): Promise<LineOfBusiness> {
+    const res = await api.post<LineOfBusiness>("/line-of-business", data);
     return res.data;
   },
 
-  async update(id: number, data: Partial<Omit<LineOfBusiness, "id">>): Promise<LineOfBusiness> {
-    const res = await api.put(`/line-of-business/${id}`, data);
+  async update(
+    id: number,
+    data: components["schemas"]["LineOfBusinessUpdateRequest"],
+  ): Promise<LineOfBusiness> {
+    const res = await api.put<LineOfBusiness>(`/line-of-business/${id}`, data);
     return res.data;
   },
 

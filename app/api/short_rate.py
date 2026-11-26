@@ -1,13 +1,6 @@
-"""
-Short Rate Cancellation Table API
+"""DEPRECATED(modernization): Legacy Flask short-rate blueprint superseded by ``app/routers/catalog.py``.
 
-Endpoints:
-  GET    /short-rate/tables                  list tables (filter by company/LOB)
-  POST   /short-rate/tables                  create table
-  GET    /short-rate/tables/<id>             get single table
-  PUT    /short-rate/tables/<id>             update table
-  DELETE /short-rate/tables/<id>            soft-delete (is_active=False)
-  POST   /short-rate/calculate              compute short rate for a cancellation
+Unregistered from ``app/api/__init__.py``. Safe to delete once catalog migration soak completes.
 """
 from decimal import Decimal, ROUND_HALF_UP
 from datetime import date

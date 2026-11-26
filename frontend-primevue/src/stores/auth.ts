@@ -63,16 +63,36 @@ export const useAuthStore = defineStore("auth", {
       return this._initPromise;
     },
 
+    _applyVerifiedSession(data: { user: User; csrf_token?: string }) {
+      this.user = data.user;
+      // Sync the CSRF token on every page load / session restore.
+      // The server reads it from its own cookie and returns it in the body
+      // so cross-origin JS can store it for the double-submit pattern.
+      if (data.csrf_token) localStorage.setItem("csrf_token", data.csrf_token);
+      if (data.user?.email) localStorage.setItem("operator", data.user.email);
+      void loadAppTimezone(); // fire-and-forget — non-blocking
+    },
+
     async _verify(): Promise<void> {
       try {
         const { data } = await api.get("/auth/verify");
-        this.user = data.user;
-        // Sync the CSRF token on every page load / session restore.
-        // The server reads it from its own cookie and returns it in the body
-        // so cross-origin JS can store it for the double-submit pattern.
-        if (data.csrf_token) localStorage.setItem("csrf_token", data.csrf_token);
-        void loadAppTimezone(); // fire-and-forget — non-blocking
-      } catch {
+        this._applyVerifiedSession(data);
+        return;
+      } catch (err: unknown) {
+        // When access_token expires (e.g. after 1h or overnight), a persistent
+        // refresh_token cookie from "Remember me" may still be valid. Attempt a
+        // single silent refresh before sending the user back to /login.
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 401) {
+          try {
+            await this.refreshAccessToken();
+            const { data } = await api.get("/auth/verify");
+            this._applyVerifiedSession(data);
+            return;
+          } catch {
+            // No valid refresh cookie/token — fall through to clearAuth
+          }
+        }
         // No valid cookie or token — clear state silently
         this.clearAuth();
       }

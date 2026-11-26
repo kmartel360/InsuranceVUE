@@ -26,6 +26,7 @@ include = [
     "app/routers",
     "app/schemas",
     "app/services/auth",
+    "app/services/catalog",
     "app/validation",
     "app/utils/core/optimistic_locking.py",
     "app/api/policy_rewrite_analytics_schemas.py",

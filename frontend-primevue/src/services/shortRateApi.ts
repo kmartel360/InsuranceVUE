@@ -1,37 +1,17 @@
 import { api } from "@/services/api";
+import type { components } from "@/api/generated/schema";
 
 // ---------------------------------------------------------------------------
-// Types
+// Types (sourced from generated OpenAPI schema)
 // ---------------------------------------------------------------------------
 
-export interface ShortRateLookupTier {
-  day_from: number;
-  day_to: number;
-  retained_pct: number;
-}
-
-export interface ShortRateFormulaTier {
-  day_from: number;
-  day_to: number;
-  formula: "pro_rata" | "pro_rata_plus_penalty";
-  penalty_pct?: number;
-}
-
+export type ShortRateLookupTier = components["schemas"]["ShortRateLookupTier"];
+export type ShortRateFormulaTier = components["schemas"]["ShortRateFormulaTier"];
 export type ShortRateTier = ShortRateLookupTier | ShortRateFormulaTier;
 
-export interface ShortRateTable {
-  id: number;
-  insurance_company_id: number;
-  insurance_company_name?: string;
-  line_of_business_id: number | null;
-  line_of_business_name?: string | null;
-  name: string;
-  table_type: "lookup" | "formula";
+export type ShortRateTable = Omit<components["schemas"]["ShortRateTableResponse"], "tiers"> & {
   tiers: ShortRateTier[];
-  is_active: boolean;
-  notes?: string | null;
-  created_at?: string;
-}
+};
 
 export interface ShortRateTablePayload {
   insurance_company_id: number;
@@ -43,27 +23,8 @@ export interface ShortRateTablePayload {
   notes?: string | null;
 }
 
-export interface ShortRateCalculatePayload {
-  table_id: number;
-  annual_premium: string;
-  start_date: string; // YYYY-MM-DD
-  cancellation_date: string; // YYYY-MM-DD
-}
-
-export interface ShortRateCalculateResult {
-  table_id: number;
-  table_name: string;
-  table_type: "lookup" | "formula";
-  days_in_force: number;
-  annual_premium: string;
-  tier: ShortRateTier;
-  retained_pct: string;
-  retained_amount: string;
-  refund_amount: string;
-  pro_rata_earned?: string | null;
-  penalty_pct?: string | null;
-  penalty_amount?: string | null;
-}
+export type ShortRateCalculatePayload = components["schemas"]["ShortRateCalculateRequest"];
+export type ShortRateCalculateResult = components["schemas"]["ShortRateCalculateResultResponse"];
 
 // ---------------------------------------------------------------------------
 // API functions
@@ -74,28 +35,39 @@ export async function getShortRateTables(params?: {
   line_of_business_id?: number | null;
   include_inactive?: boolean;
 }): Promise<ShortRateTable[]> {
-  const res = await api.get("/short-rate/tables", { params });
-  return res.data.data;
+  const res = await api.get<components["schemas"]["ShortRateTablesListResponse"]>(
+    "/short-rate/tables",
+    { params },
+  );
+  return (res.data.data ?? []) as ShortRateTable[];
 }
 
 export async function getShortRateTable(id: number): Promise<ShortRateTable> {
-  const res = await api.get(`/short-rate/tables/${id}`);
-  return res.data.data;
+  const res = await api.get<components["schemas"]["ShortRateTableEnvelope"]>(
+    `/short-rate/tables/${id}`,
+  );
+  return res.data.data as ShortRateTable;
 }
 
 export async function createShortRateTable(
   payload: ShortRateTablePayload,
 ): Promise<ShortRateTable> {
-  const res = await api.post("/short-rate/tables", payload);
-  return res.data.data;
+  const res = await api.post<components["schemas"]["ShortRateTableEnvelope"]>(
+    "/short-rate/tables",
+    payload,
+  );
+  return res.data.data as ShortRateTable;
 }
 
 export async function updateShortRateTable(
   id: number,
   payload: Partial<ShortRateTablePayload>,
 ): Promise<ShortRateTable> {
-  const res = await api.put(`/short-rate/tables/${id}`, payload);
-  return res.data.data;
+  const res = await api.put<components["schemas"]["ShortRateTableEnvelope"]>(
+    `/short-rate/tables/${id}`,
+    payload,
+  );
+  return res.data.data as ShortRateTable;
 }
 
 export async function deactivateShortRateTable(id: number): Promise<void> {
@@ -105,6 +77,9 @@ export async function deactivateShortRateTable(id: number): Promise<void> {
 export async function calculateShortRate(
   payload: ShortRateCalculatePayload,
 ): Promise<ShortRateCalculateResult> {
-  const res = await api.post("/short-rate/calculate", payload);
+  const res = await api.post<components["schemas"]["ShortRateCalculateEnvelope"]>(
+    "/short-rate/calculate",
+    payload,
+  );
   return res.data.data;
 }

@@ -1,3 +1,8 @@
+"""DEPRECATED(modernization): Legacy Flask insurance company routes superseded by ``app/routers/catalog.py``.
+
+Unregistered from ``app/api/__init__.py``. Safe to delete once catalog migration soak completes.
+"""
+
 from flask import jsonify, request
 import logging
 logger = logging.getLogger(__name__)

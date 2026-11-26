@@ -1051,6 +1051,8 @@ class PolicyEventUpdateSchema(PolicyEventSchema):
             })
 
 
+# DEPRECATED(modernization): Superseded by app/schemas/catalog.py
+# (InsuranceCompany*, LineOfBusiness*). Safe to remove once legacy Flask routes are deleted.
 class InsuranceCompanySchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.InsuranceCompany
@@ -1862,6 +1864,7 @@ class PolicyActionSchema(Schema):
 # SHORT RATE CANCELLATION TABLE SCHEMAS
 # ============================================================================
 
+# DEPRECATED(modernization): Superseded by app/schemas/catalog.py (ShortRate*).
 class ShortRateCancellationTableSchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.ShortRateCancellationTable

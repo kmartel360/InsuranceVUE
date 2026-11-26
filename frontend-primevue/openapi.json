@@ -987,6 +987,28 @@
         "title": "EffectiveAccessResponse",
         "type": "object"
       },
+      "EmailEntry": {
+        "properties": {
+          "email": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Email",
+            "type": "string"
+          },
+          "type": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "email"
+        ],
+        "title": "EmailEntry",
+        "type": "object"
+      },
       "ForgotPasswordRequest": {
         "properties": {
           "email": {
@@ -1638,6 +1660,724 @@
         "title": "IamUserResponse",
         "type": "object"
       },
+      "InsuranceCompaniesListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/InsuranceCompanyResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "per_page": {
+            "title": "Per Page",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "per_page"
+        ],
+        "title": "InsuranceCompaniesListResponse",
+        "type": "object"
+      },
+      "InsuranceCompanyCreateRequest": {
+        "properties": {
+          "address1": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address1"
+          },
+          "address2": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address2"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "emails": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EmailEntry"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emails"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "phones": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PhoneEntry"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phones"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "maxLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "InsuranceCompanyCreateRequest",
+        "type": "object"
+      },
+      "InsuranceCompanyResponse": {
+        "properties": {
+          "address1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address1"
+          },
+          "address2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address2"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/EmailEntry"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "google_contact_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Contact Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "phones": {
+            "items": {
+              "$ref": "#/components/schemas/PhoneEntry"
+            },
+            "title": "Phones",
+            "type": "array"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "InsuranceCompanyResponse",
+        "type": "object"
+      },
+      "InsuranceCompanyUpdateRequest": {
+        "properties": {
+          "address1": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address1"
+          },
+          "address2": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address2"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "emails": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EmailEntry"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emails"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "phones": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PhoneEntry"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phones"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "maxLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
+          }
+        },
+        "title": "InsuranceCompanyUpdateRequest",
+        "type": "object"
+      },
+      "LineOfBusinessCreateRequest": {
+        "properties": {
+          "business_segment": {
+            "anyOf": [
+              {
+                "enum": [
+                  "personal",
+                  "commercial"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Segment"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
+          },
+          "coverage_builder_rewrite_form_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Builder Rewrite Form Id"
+          },
+          "coverage_template_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Template Id"
+          },
+          "coverage_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "home",
+                  "commercial"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Type"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "raw_lobs": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Lobs"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "LineOfBusinessCreateRequest",
+        "type": "object"
+      },
+      "LineOfBusinessResponse": {
+        "properties": {
+          "business_segment": {
+            "anyOf": [
+              {
+                "enum": [
+                  "personal",
+                  "commercial"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Segment"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
+          },
+          "coverage_builder_rewrite_form_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Builder Rewrite Form Id"
+          },
+          "coverage_builder_rewrite_form_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Builder Rewrite Form Name"
+          },
+          "coverage_template_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Template Id"
+          },
+          "coverage_template_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Template Name"
+          },
+          "coverage_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "home",
+                  "commercial"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Type"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "raw_lobs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Lobs"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "commission_rate",
+          "raw_lobs",
+          "is_active",
+          "business_segment",
+          "coverage_type",
+          "coverage_template_id"
+        ],
+        "title": "LineOfBusinessResponse",
+        "type": "object"
+      },
+      "LineOfBusinessUpdateRequest": {
+        "properties": {
+          "business_segment": {
+            "anyOf": [
+              {
+                "enum": [
+                  "personal",
+                  "commercial"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Segment"
+          },
+          "commission_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate"
+          },
+          "coverage_builder_rewrite_form_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Builder Rewrite Form Id"
+          },
+          "coverage_template_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Template Id"
+          },
+          "coverage_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "home",
+                  "commercial"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Type"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "raw_lobs": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Lobs"
+          }
+        },
+        "title": "LineOfBusinessUpdateRequest",
+        "type": "object"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -1947,6 +2687,28 @@
           "id"
         ],
         "title": "PersonalInfoResponse",
+        "type": "object"
+      },
+      "PhoneEntry": {
+        "properties": {
+          "number": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Number",
+            "type": "string"
+          },
+          "type": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "number"
+        ],
+        "title": "PhoneEntry",
         "type": "object"
       },
       "RefreshRequest": {
@@ -2974,6 +3736,505 @@
           "data"
         ],
         "title": "RolesListResponse",
+        "type": "object"
+      },
+      "ShortRateCalculateEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ShortRateCalculateResultResponse"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ShortRateCalculateEnvelope",
+        "type": "object"
+      },
+      "ShortRateCalculateRequest": {
+        "properties": {
+          "annual_premium": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Annual Premium"
+          },
+          "cancellation_date": {
+            "format": "date",
+            "title": "Cancellation Date",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "table_id": {
+            "title": "Table Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "table_id",
+          "annual_premium",
+          "start_date",
+          "cancellation_date"
+        ],
+        "title": "ShortRateCalculateRequest",
+        "type": "object"
+      },
+      "ShortRateCalculateResultResponse": {
+        "properties": {
+          "annual_premium": {
+            "title": "Annual Premium",
+            "type": "string"
+          },
+          "days_in_force": {
+            "title": "Days In Force",
+            "type": "integer"
+          },
+          "penalty_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Penalty Amount"
+          },
+          "penalty_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Penalty Pct"
+          },
+          "pro_rata_earned": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pro Rata Earned"
+          },
+          "refund_amount": {
+            "title": "Refund Amount",
+            "type": "string"
+          },
+          "retained_amount": {
+            "title": "Retained Amount",
+            "type": "string"
+          },
+          "retained_pct": {
+            "title": "Retained Pct",
+            "type": "string"
+          },
+          "table_id": {
+            "title": "Table Id",
+            "type": "integer"
+          },
+          "table_name": {
+            "title": "Table Name",
+            "type": "string"
+          },
+          "table_type": {
+            "enum": [
+              "lookup",
+              "formula"
+            ],
+            "title": "Table Type",
+            "type": "string"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShortRateLookupTier"
+              },
+              {
+                "$ref": "#/components/schemas/ShortRateFormulaTier"
+              }
+            ],
+            "title": "Tier"
+          }
+        },
+        "required": [
+          "table_id",
+          "table_name",
+          "table_type",
+          "days_in_force",
+          "annual_premium",
+          "tier",
+          "retained_pct",
+          "retained_amount",
+          "refund_amount"
+        ],
+        "title": "ShortRateCalculateResultResponse",
+        "type": "object"
+      },
+      "ShortRateFormulaTier": {
+        "properties": {
+          "day_from": {
+            "title": "Day From",
+            "type": "integer"
+          },
+          "day_to": {
+            "title": "Day To",
+            "type": "integer"
+          },
+          "formula": {
+            "enum": [
+              "pro_rata",
+              "pro_rata_plus_penalty"
+            ],
+            "title": "Formula",
+            "type": "string"
+          },
+          "penalty_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Penalty Pct"
+          }
+        },
+        "required": [
+          "day_from",
+          "day_to",
+          "formula"
+        ],
+        "title": "ShortRateFormulaTier",
+        "type": "object"
+      },
+      "ShortRateLookupTier": {
+        "properties": {
+          "day_from": {
+            "title": "Day From",
+            "type": "integer"
+          },
+          "day_to": {
+            "title": "Day To",
+            "type": "integer"
+          },
+          "retained_pct": {
+            "title": "Retained Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "day_from",
+          "day_to",
+          "retained_pct"
+        ],
+        "title": "ShortRateLookupTier",
+        "type": "object"
+      },
+      "ShortRateTableCreateRequest": {
+        "properties": {
+          "insurance_company_id": {
+            "title": "Insurance Company Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "line_of_business_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business Id"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "table_type": {
+            "default": "lookup",
+            "enum": [
+              "lookup",
+              "formula"
+            ],
+            "title": "Table Type",
+            "type": "string"
+          },
+          "tiers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Tiers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "insurance_company_id",
+          "name",
+          "tiers"
+        ],
+        "title": "ShortRateTableCreateRequest",
+        "type": "object"
+      },
+      "ShortRateTableEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ShortRateTableResponse"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ShortRateTableEnvelope",
+        "type": "object"
+      },
+      "ShortRateTableResponse": {
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "insurance_company_id": {
+            "title": "Insurance Company Id",
+            "type": "integer"
+          },
+          "insurance_company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance Company Name"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "line_of_business_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business Id"
+          },
+          "line_of_business_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business Name"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "table_type": {
+            "enum": [
+              "lookup",
+              "formula"
+            ],
+            "title": "Table Type",
+            "type": "string"
+          },
+          "tiers": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ShortRateLookupTier"
+                },
+                {
+                  "$ref": "#/components/schemas/ShortRateFormulaTier"
+                }
+              ]
+            },
+            "title": "Tiers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "insurance_company_id",
+          "name",
+          "table_type",
+          "is_active"
+        ],
+        "title": "ShortRateTableResponse",
+        "type": "object"
+      },
+      "ShortRateTableUpdateRequest": {
+        "properties": {
+          "insurance_company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance Company Id"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "line_of_business_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "table_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lookup",
+                  "formula"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table Type"
+          },
+          "tiers": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiers"
+          }
+        },
+        "title": "ShortRateTableUpdateRequest",
+        "type": "object"
+      },
+      "ShortRateTablesListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ShortRateTableResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ShortRateTablesListResponse",
         "type": "object"
       },
       "UnscopedUserAlert": {
@@ -4521,6 +5782,447 @@
         ]
       }
     },
+    "/api/insurance-companies": {
+      "get": {
+        "operationId": "list_insurance_companies_endpoint_api_insurance_companies_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Per Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Search",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsuranceCompaniesListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Insurance Companies Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      },
+      "post": {
+        "operationId": "create_insurance_company_endpoint_api_insurance_companies_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsuranceCompanyCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsuranceCompanyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Insurance Company Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      }
+    },
+    "/api/insurance-companies/{company_id}": {
+      "delete": {
+        "operationId": "delete_insurance_company_endpoint_api_insurance_companies__company_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Insurance Company Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      },
+      "get": {
+        "operationId": "get_insurance_company_endpoint_api_insurance_companies__company_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsuranceCompanyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Insurance Company Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      },
+      "put": {
+        "operationId": "update_insurance_company_endpoint_api_insurance_companies__company_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsuranceCompanyUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsuranceCompanyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Insurance Company Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      }
+    },
+    "/api/line-of-business": {
+      "get": {
+        "operationId": "list_lobs_endpoint_api_line_of_business_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_inactive",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Inactive",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LineOfBusinessResponse"
+                  },
+                  "title": "Response List Lobs Endpoint Api Line Of Business Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Lobs Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      },
+      "post": {
+        "operationId": "create_lob_endpoint_api_line_of_business_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineOfBusinessCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineOfBusinessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Lob Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      }
+    },
+    "/api/line-of-business/{lob_id}": {
+      "delete": {
+        "operationId": "delete_lob_endpoint_api_line_of_business__lob_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lob_id",
+            "required": true,
+            "schema": {
+              "title": "Lob Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Lob Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      },
+      "get": {
+        "operationId": "get_lob_endpoint_api_line_of_business__lob_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lob_id",
+            "required": true,
+            "schema": {
+              "title": "Lob Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineOfBusinessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Lob Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      },
+      "put": {
+        "operationId": "update_lob_endpoint_api_line_of_business__lob_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lob_id",
+            "required": true,
+            "schema": {
+              "title": "Lob Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineOfBusinessUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineOfBusinessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Lob Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      }
+    },
     "/api/policy-rewrite/analytics/book-of-business": {
       "get": {
         "operationId": "get_rewrite_book_of_business_api_policy_rewrite_analytics_book_of_business_get",
@@ -4844,6 +6546,509 @@
         "summary": "Set Rewrite Transaction Reconciled",
         "tags": [
           "Policy Rewrite Analytics"
+        ]
+      }
+    },
+    "/api/policy-types": {
+      "get": {
+        "deprecated": true,
+        "operationId": "list_policy_types_alias_api_policy_types_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_inactive",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Inactive",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LineOfBusinessResponse"
+                  },
+                  "title": "Response List Policy Types Alias Api Policy Types Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Policy Types Alias",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      },
+      "post": {
+        "deprecated": true,
+        "operationId": "create_policy_type_alias_api_policy_types_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineOfBusinessCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineOfBusinessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Policy Type Alias",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      }
+    },
+    "/api/policy-types/{lob_id}": {
+      "delete": {
+        "deprecated": true,
+        "operationId": "delete_policy_type_alias_api_policy_types__lob_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lob_id",
+            "required": true,
+            "schema": {
+              "title": "Lob Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Policy Type Alias",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      },
+      "get": {
+        "deprecated": true,
+        "operationId": "get_policy_type_alias_api_policy_types__lob_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lob_id",
+            "required": true,
+            "schema": {
+              "title": "Lob Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineOfBusinessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Policy Type Alias",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      },
+      "put": {
+        "deprecated": true,
+        "operationId": "update_policy_type_alias_api_policy_types__lob_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lob_id",
+            "required": true,
+            "schema": {
+              "title": "Lob Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineOfBusinessUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineOfBusinessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Policy Type Alias",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      }
+    },
+    "/api/short-rate/calculate": {
+      "post": {
+        "operationId": "calculate_short_rate_endpoint_api_short_rate_calculate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShortRateCalculateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortRateCalculateEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Calculate Short Rate Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      }
+    },
+    "/api/short-rate/tables": {
+      "get": {
+        "operationId": "list_short_rate_tables_endpoint_api_short_rate_tables_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "insurance_company_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Insurance Company Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line_of_business_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Line Of Business Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_inactive",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Inactive",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortRateTablesListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Short Rate Tables Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      },
+      "post": {
+        "operationId": "create_short_rate_table_endpoint_api_short_rate_tables_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShortRateTableCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortRateTableEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Short Rate Table Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      }
+    },
+    "/api/short-rate/tables/{table_id}": {
+      "delete": {
+        "operationId": "deactivate_short_rate_table_endpoint_api_short_rate_tables__table_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "title": "Table Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Deactivate Short Rate Table Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      },
+      "get": {
+        "operationId": "get_short_rate_table_endpoint_api_short_rate_tables__table_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "title": "Table Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortRateTableEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Short Rate Table Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      },
+      "put": {
+        "operationId": "update_short_rate_table_endpoint_api_short_rate_tables__table_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "title": "Table Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShortRateTableUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortRateTableEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Short Rate Table Endpoint",
+        "tags": [
+          "Reference Catalogues"
         ]
       }
     },

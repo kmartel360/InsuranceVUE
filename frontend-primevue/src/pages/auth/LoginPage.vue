@@ -13,18 +13,18 @@
       <!-- Card -->
       <Card>
         <template #content>
-          <form @submit.prevent="handleLogin" class="space-y-4">
+          <form method="post" autocomplete="on" @submit.prevent="handleLogin" class="space-y-4">
             <div class="flex flex-col gap-1">
               <label for="email" class="text-sm font-medium text-surface-700">Email</label>
               <InputText
                 id="email"
-                name="email"
+                name="username"
                 v-model="form.email"
                 type="email"
                 placeholder="you@example.com"
                 :invalid="!!errors.email"
                 class="w-full"
-                autocomplete="email"
+                autocomplete="username"
               />
               <small v-if="errors.email" class="text-red-500">{{ errors.email }}</small>
             </div>
@@ -32,7 +32,7 @@
             <div class="flex flex-col gap-1">
               <label for="password" class="text-sm font-medium text-surface-700">Password</label>
               <Password
-                id="password"
+                input-id="password"
                 v-model="form.password"
                 :feedback="false"
                 toggle-mask
@@ -135,11 +135,47 @@ const route = useRoute();
 const auth = useAuthStore();
 const toast = useToast();
 
+const REMEMBER_ME_KEY = "icm_remember_me";
+const REMEMBERED_EMAIL_KEY = "icm_remembered_email";
+
+function readStoredRememberMe(): boolean {
+  try {
+    const stored = localStorage.getItem(REMEMBER_ME_KEY);
+    return stored === null ? true : stored === "true";
+  } catch {
+    return true;
+  }
+}
+
+function readRememberedEmail(): string {
+  try {
+    return localStorage.getItem(REMEMBERED_EMAIL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function persistRememberPreference(email: string, remember: boolean) {
+  try {
+    localStorage.setItem(REMEMBER_ME_KEY, String(remember));
+    if (remember && email.trim()) {
+      localStorage.setItem(REMEMBERED_EMAIL_KEY, email.trim());
+    } else {
+      localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+    }
+  } catch {
+    // Storage unavailable (e.g. private browsing quota) — non-fatal
+  }
+}
+
 const loading = ref(false);
 const loginError = ref("");
-const form = reactive({ email: "", password: "" });
+const rememberMe = ref(readStoredRememberMe());
+const form = reactive({
+  email: rememberMe.value ? readRememberedEmail() : "",
+  password: "",
+});
 const errors = reactive({ email: "", password: "" });
-const rememberMe = ref(true);
 
 const biometricsAvailable = ref(false);
 const hasSavedCredentials = ref(false);
@@ -180,7 +216,8 @@ async function handleLogin() {
 
   loading.value = true;
   try {
-    await auth.login(form.email, form.password, rememberMe.value);
+    await auth.login(form.email.trim(), form.password, rememberMe.value);
+    persistRememberPreference(form.email, rememberMe.value);
 
     // On native: save credentials for biometric login and notify user the first time
     if (isNative) {

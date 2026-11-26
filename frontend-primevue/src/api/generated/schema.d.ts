@@ -349,6 +349,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insurance-companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Insurance Companies Endpoint */
+        get: operations["list_insurance_companies_endpoint_api_insurance_companies_get"];
+        put?: never;
+        /** Create Insurance Company Endpoint */
+        post: operations["create_insurance_company_endpoint_api_insurance_companies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insurance-companies/{company_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Insurance Company Endpoint */
+        get: operations["get_insurance_company_endpoint_api_insurance_companies__company_id__get"];
+        /** Update Insurance Company Endpoint */
+        put: operations["update_insurance_company_endpoint_api_insurance_companies__company_id__put"];
+        post?: never;
+        /** Delete Insurance Company Endpoint */
+        delete: operations["delete_insurance_company_endpoint_api_insurance_companies__company_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/line-of-business": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Lobs Endpoint */
+        get: operations["list_lobs_endpoint_api_line_of_business_get"];
+        put?: never;
+        /** Create Lob Endpoint */
+        post: operations["create_lob_endpoint_api_line_of_business_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/line-of-business/{lob_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Lob Endpoint */
+        get: operations["get_lob_endpoint_api_line_of_business__lob_id__get"];
+        /** Update Lob Endpoint */
+        put: operations["update_lob_endpoint_api_line_of_business__lob_id__put"];
+        post?: never;
+        /** Delete Lob Endpoint */
+        delete: operations["delete_lob_endpoint_api_line_of_business__lob_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/policy-rewrite/analytics/book-of-business": {
         parameters: {
             query?: never;
@@ -483,6 +557,112 @@ export interface paths {
         head?: never;
         /** Set Rewrite Transaction Reconciled */
         patch: operations["set_rewrite_transaction_reconciled_api_policy_rewrite_analytics_earnings_transactions__ledger___transaction_id__reconcile_patch"];
+        trace?: never;
+    };
+    "/api/policy-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Policy Types Alias
+         * @deprecated
+         */
+        get: operations["list_policy_types_alias_api_policy_types_get"];
+        put?: never;
+        /**
+         * Create Policy Type Alias
+         * @deprecated
+         */
+        post: operations["create_policy_type_alias_api_policy_types_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-types/{lob_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Policy Type Alias
+         * @deprecated
+         */
+        get: operations["get_policy_type_alias_api_policy_types__lob_id__get"];
+        /**
+         * Update Policy Type Alias
+         * @deprecated
+         */
+        put: operations["update_policy_type_alias_api_policy_types__lob_id__put"];
+        post?: never;
+        /**
+         * Delete Policy Type Alias
+         * @deprecated
+         */
+        delete: operations["delete_policy_type_alias_api_policy_types__lob_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/short-rate/calculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Calculate Short Rate Endpoint */
+        post: operations["calculate_short_rate_endpoint_api_short_rate_calculate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/short-rate/tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Short Rate Tables Endpoint */
+        get: operations["list_short_rate_tables_endpoint_api_short_rate_tables_get"];
+        put?: never;
+        /** Create Short Rate Table Endpoint */
+        post: operations["create_short_rate_table_endpoint_api_short_rate_tables_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/short-rate/tables/{table_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Short Rate Table Endpoint */
+        get: operations["get_short_rate_table_endpoint_api_short_rate_tables__table_id__get"];
+        /** Update Short Rate Table Endpoint */
+        put: operations["update_short_rate_table_endpoint_api_short_rate_tables__table_id__put"];
+        post?: never;
+        /** Deactivate Short Rate Table Endpoint */
+        delete: operations["deactivate_short_rate_table_endpoint_api_short_rate_tables__table_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/users": {
@@ -959,6 +1139,13 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** EmailEntry */
+        EmailEntry: {
+            /** Email */
+            email: string;
+            /** Type */
+            type: string;
+        };
         /** ForgotPasswordRequest */
         ForgotPasswordRequest: {
             /** Email */
@@ -1158,6 +1345,152 @@ export interface components {
             /** Username */
             username?: string | null;
         };
+        /** InsuranceCompaniesListResponse */
+        InsuranceCompaniesListResponse: {
+            /** Data */
+            data: components["schemas"]["InsuranceCompanyResponse"][];
+            /** Page */
+            page: number;
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
+        };
+        /** InsuranceCompanyCreateRequest */
+        InsuranceCompanyCreateRequest: {
+            /** Address1 */
+            address1?: string | null;
+            /** Address2 */
+            address2?: string | null;
+            /** City */
+            city?: string | null;
+            /** Emails */
+            emails?: components["schemas"]["EmailEntry"][] | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Phones */
+            phones?: components["schemas"]["PhoneEntry"][] | null;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Province */
+            province?: string | null;
+        };
+        /** InsuranceCompanyResponse */
+        InsuranceCompanyResponse: {
+            /** Address1 */
+            address1?: string | null;
+            /** Address2 */
+            address2?: string | null;
+            /** City */
+            city?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Emails */
+            emails?: components["schemas"]["EmailEntry"][];
+            /** Google Contact Id */
+            google_contact_id?: number | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Phones */
+            phones?: components["schemas"]["PhoneEntry"][];
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Province */
+            province?: string | null;
+        };
+        /** InsuranceCompanyUpdateRequest */
+        InsuranceCompanyUpdateRequest: {
+            /** Address1 */
+            address1?: string | null;
+            /** Address2 */
+            address2?: string | null;
+            /** City */
+            city?: string | null;
+            /** Emails */
+            emails?: components["schemas"]["EmailEntry"][] | null;
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Phones */
+            phones?: components["schemas"]["PhoneEntry"][] | null;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Province */
+            province?: string | null;
+        };
+        /** LineOfBusinessCreateRequest */
+        LineOfBusinessCreateRequest: {
+            /** Business Segment */
+            business_segment?: ("personal" | "commercial") | null;
+            /** Commission Rate */
+            commission_rate?: number | string | null;
+            /** Coverage Builder Rewrite Form Id */
+            coverage_builder_rewrite_form_id?: number | null;
+            /** Coverage Template Id */
+            coverage_template_id?: number | null;
+            /** Coverage Type */
+            coverage_type?: ("auto" | "home" | "commercial") | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Raw Lobs */
+            raw_lobs?: string | null;
+        };
+        /** LineOfBusinessResponse */
+        LineOfBusinessResponse: {
+            /** Business Segment */
+            business_segment: ("personal" | "commercial") | null;
+            /** Commission Rate */
+            commission_rate: number | null;
+            /** Coverage Builder Rewrite Form Id */
+            coverage_builder_rewrite_form_id?: number | null;
+            /** Coverage Builder Rewrite Form Name */
+            coverage_builder_rewrite_form_name?: string | null;
+            /** Coverage Template Id */
+            coverage_template_id: number | null;
+            /** Coverage Template Name */
+            coverage_template_name?: string | null;
+            /** Coverage Type */
+            coverage_type: ("auto" | "home" | "commercial") | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Raw Lobs */
+            raw_lobs: string | null;
+        };
+        /** LineOfBusinessUpdateRequest */
+        LineOfBusinessUpdateRequest: {
+            /** Business Segment */
+            business_segment?: ("personal" | "commercial") | null;
+            /** Commission Rate */
+            commission_rate?: number | string | null;
+            /** Coverage Builder Rewrite Form Id */
+            coverage_builder_rewrite_form_id?: number | null;
+            /** Coverage Template Id */
+            coverage_template_id?: number | null;
+            /** Coverage Type */
+            coverage_type?: ("auto" | "home" | "commercial") | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Raw Lobs */
+            raw_lobs?: string | null;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Email */
@@ -1258,6 +1591,13 @@ export interface components {
             province?: string | null;
             /** Timezone */
             timezone?: string | null;
+        };
+        /** PhoneEntry */
+        PhoneEntry: {
+            /** Number */
+            number: string;
+            /** Type */
+            type: string;
         };
         /** RefreshRequest */
         RefreshRequest: {
@@ -1647,6 +1987,162 @@ export interface components {
         RolesListResponse: {
             /** Data */
             data: components["schemas"]["IamRoleResponse"][];
+        };
+        /** ShortRateCalculateEnvelope */
+        ShortRateCalculateEnvelope: {
+            data: components["schemas"]["ShortRateCalculateResultResponse"];
+        };
+        /** ShortRateCalculateRequest */
+        ShortRateCalculateRequest: {
+            /** Annual Premium */
+            annual_premium: number | string;
+            /**
+             * Cancellation Date
+             * Format: date
+             */
+            cancellation_date: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Table Id */
+            table_id: number;
+        };
+        /** ShortRateCalculateResultResponse */
+        ShortRateCalculateResultResponse: {
+            /** Annual Premium */
+            annual_premium: string;
+            /** Days In Force */
+            days_in_force: number;
+            /** Penalty Amount */
+            penalty_amount?: string | null;
+            /** Penalty Pct */
+            penalty_pct?: string | null;
+            /** Pro Rata Earned */
+            pro_rata_earned?: string | null;
+            /** Refund Amount */
+            refund_amount: string;
+            /** Retained Amount */
+            retained_amount: string;
+            /** Retained Pct */
+            retained_pct: string;
+            /** Table Id */
+            table_id: number;
+            /** Table Name */
+            table_name: string;
+            /**
+             * Table Type
+             * @enum {string}
+             */
+            table_type: "lookup" | "formula";
+            /** Tier */
+            tier: components["schemas"]["ShortRateLookupTier"] | components["schemas"]["ShortRateFormulaTier"];
+        };
+        /** ShortRateFormulaTier */
+        ShortRateFormulaTier: {
+            /** Day From */
+            day_from: number;
+            /** Day To */
+            day_to: number;
+            /**
+             * Formula
+             * @enum {string}
+             */
+            formula: "pro_rata" | "pro_rata_plus_penalty";
+            /** Penalty Pct */
+            penalty_pct?: number | null;
+        };
+        /** ShortRateLookupTier */
+        ShortRateLookupTier: {
+            /** Day From */
+            day_from: number;
+            /** Day To */
+            day_to: number;
+            /** Retained Pct */
+            retained_pct: number;
+        };
+        /** ShortRateTableCreateRequest */
+        ShortRateTableCreateRequest: {
+            /** Insurance Company Id */
+            insurance_company_id: number;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Line Of Business Id */
+            line_of_business_id?: number | null;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Table Type
+             * @default lookup
+             * @enum {string}
+             */
+            table_type: "lookup" | "formula";
+            /** Tiers */
+            tiers: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** ShortRateTableEnvelope */
+        ShortRateTableEnvelope: {
+            data: components["schemas"]["ShortRateTableResponse"];
+        };
+        /** ShortRateTableResponse */
+        ShortRateTableResponse: {
+            /** Created At */
+            created_at?: string | null;
+            /** Id */
+            id: number;
+            /** Insurance Company Id */
+            insurance_company_id: number;
+            /** Insurance Company Name */
+            insurance_company_name?: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Line Of Business Id */
+            line_of_business_id?: number | null;
+            /** Line Of Business Name */
+            line_of_business_name?: string | null;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Table Type
+             * @enum {string}
+             */
+            table_type: "lookup" | "formula";
+            /** Tiers */
+            tiers?: (components["schemas"]["ShortRateLookupTier"] | components["schemas"]["ShortRateFormulaTier"])[];
+        };
+        /** ShortRateTableUpdateRequest */
+        ShortRateTableUpdateRequest: {
+            /** Insurance Company Id */
+            insurance_company_id?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Line Of Business Id */
+            line_of_business_id?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Table Type */
+            table_type?: ("lookup" | "formula") | null;
+            /** Tiers */
+            tiers?: {
+                [key: string]: unknown;
+            }[] | null;
+        };
+        /** ShortRateTablesListResponse */
+        ShortRateTablesListResponse: {
+            /** Data */
+            data: components["schemas"]["ShortRateTableResponse"][];
         };
         /** UnscopedUserAlert */
         UnscopedUserAlert: {
@@ -2435,6 +2931,326 @@ export interface operations {
             };
         };
     };
+    list_insurance_companies_endpoint_api_insurance_companies_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsuranceCompaniesListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_insurance_company_endpoint_api_insurance_companies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InsuranceCompanyCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsuranceCompanyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_insurance_company_endpoint_api_insurance_companies__company_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsuranceCompanyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_insurance_company_endpoint_api_insurance_companies__company_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InsuranceCompanyUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsuranceCompanyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_insurance_company_endpoint_api_insurance_companies__company_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_lobs_endpoint_api_line_of_business_get: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineOfBusinessResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_lob_endpoint_api_line_of_business_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineOfBusinessCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineOfBusinessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_lob_endpoint_api_line_of_business__lob_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lob_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineOfBusinessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_lob_endpoint_api_line_of_business__lob_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lob_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineOfBusinessUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineOfBusinessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_lob_endpoint_api_line_of_business__lob_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lob_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_rewrite_book_of_business_api_policy_rewrite_analytics_book_of_business_get: {
         parameters: {
             query?: {
@@ -2653,6 +3469,361 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RewriteReconciliationEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_policy_types_alias_api_policy_types_get: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineOfBusinessResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_policy_type_alias_api_policy_types_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineOfBusinessCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineOfBusinessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_policy_type_alias_api_policy_types__lob_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lob_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineOfBusinessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_policy_type_alias_api_policy_types__lob_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lob_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineOfBusinessUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineOfBusinessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_policy_type_alias_api_policy_types__lob_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lob_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calculate_short_rate_endpoint_api_short_rate_calculate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShortRateCalculateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortRateCalculateEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_short_rate_tables_endpoint_api_short_rate_tables_get: {
+        parameters: {
+            query?: {
+                insurance_company_id?: number | null;
+                line_of_business_id?: number | null;
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortRateTablesListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_short_rate_table_endpoint_api_short_rate_tables_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShortRateTableCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortRateTableEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_short_rate_table_endpoint_api_short_rate_tables__table_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortRateTableEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_short_rate_table_endpoint_api_short_rate_tables__table_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShortRateTableUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortRateTableEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deactivate_short_rate_table_endpoint_api_short_rate_tables__table_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
                 };
             };
             /** @description Validation Error */
