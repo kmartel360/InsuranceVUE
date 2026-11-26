@@ -228,6 +228,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/copilot/github/campaign-copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copilot Github Campaign Copy */
+        post: operations["copilot_github_campaign_copy_api_copilot_github_campaign_copy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/copilot/github/connect-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Copilot Github Connect Url */
+        get: operations["copilot_github_connect_url_api_copilot_github_connect_url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/copilot/github/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Copilot Github Disconnect */
+        delete: operations["copilot_github_disconnect_api_copilot_github_disconnect_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/copilot/github/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Copilot Github Status */
+        get: operations["copilot_github_status_api_copilot_github_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/iam/audit-logs": {
         parameters: {
             query?: never;
@@ -1102,6 +1170,36 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** CopilotCampaignBriefRequest */
+        CopilotCampaignBriefRequest: {
+            /**
+             * Audience
+             * @enum {string}
+             */
+            audience: "home" | "auto" | "commercial" | "general";
+            /** Brief */
+            brief: string;
+            /** Platforms */
+            platforms: ("facebook" | "instagram")[];
+            /**
+             * Tone
+             * @default professional
+             * @enum {string}
+             */
+            tone: "professional" | "friendly" | "educational";
+        };
+        /** CopilotCampaignCopyResponse */
+        CopilotCampaignCopyResponse: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** CreateRoleRequest */
         CreateRoleRequest: {
             /** Description */
@@ -1150,6 +1248,22 @@ export interface components {
         ForgotPasswordRequest: {
             /** Email */
             email: string;
+        };
+        /** GitHubCopilotConnectUrlResponse */
+        GitHubCopilotConnectUrlResponse: {
+            /** Auth Url */
+            auth_url: string;
+        };
+        /** GitHubCopilotStatusResponse */
+        GitHubCopilotStatusResponse: {
+            /** Configured */
+            configured: boolean;
+            /** Connected */
+            connected: boolean;
+            /** Connected At */
+            connected_at: string | null;
+            /** Username */
+            username: string | null;
         };
         /** GoogleAuthUrlResponse */
         GoogleAuthUrlResponse: {
@@ -2672,6 +2786,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VerifyResponse"];
+                };
+            };
+        };
+    };
+    copilot_github_campaign_copy_api_copilot_github_campaign_copy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopilotCampaignBriefRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopilotCampaignCopyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copilot_github_connect_url_api_copilot_github_connect_url_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubCopilotConnectUrlResponse"];
+                };
+            };
+        };
+    };
+    copilot_github_disconnect_api_copilot_github_disconnect_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+        };
+    };
+    copilot_github_status_api_copilot_github_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubCopilotStatusResponse"];
                 };
             };
         };

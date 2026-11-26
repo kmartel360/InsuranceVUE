@@ -1,242 +1,471 @@
 <template>
-  <div class="space-y-5">
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-      <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Earnings</h2>
-        <p v-if="data" class="text-sm text-surface-500 m-0 mt-0.5">
-          Expected payments Jan–Dec {{ data.fiscal_year }} &mdash; statements Dec
-          {{ data.fiscal_year - 1 }} to Nov {{ data.fiscal_year }}
+  <div class="space-y-4">
+    <!-- ── Compact Page Header ───────────────────────────────────────── -->
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="m-0 text-xl font-bold tracking-tight text-surface-900">Earnings</h2>
+          <Tag v-if="periodBadge" :value="periodBadge" severity="secondary" class="text-xs!" />
+          <span
+            v-tooltip.top="
+              'Confirmed transactions plus manual payment-month adjustments. Pending transactions are excluded. Insurer and LOB breakdowns show transaction commission only.'
+            "
+            class="inline-flex items-center gap-1 rounded-full border border-surface-200 bg-surface-50 px-2 py-0.5 text-xs text-surface-500 cursor-help"
+          >
+            <i class="pi pi-info-circle text-xs" />
+            Confirmed + Adj.
+          </span>
+        </div>
+        <p v-if="data" class="m-0 mt-1 text-xs text-surface-500">
+          Expected payments Jan–Dec {{ data.fiscal_year }} &middot; Statements Dec
+          {{ data.fiscal_year - 1 }} – Nov {{ data.fiscal_year }}
         </p>
       </div>
-      <Select
-        v-model="selectedYear"
-        :options="fiscalYears"
-        option-label="label"
-        option-value="value"
-        style="width: 180px"
-        @change="load"
-      />
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <Select
+          v-model="selectedYear"
+          :options="fiscalYears"
+          option-label="label"
+          option-value="value"
+          size="small"
+          class="w-52"
+          aria-label="Fiscal year"
+          @change="load"
+        />
+        <Button
+          v-if="data && latestMonthRow"
+          label="Adjustment"
+          icon="pi pi-sliders-h"
+          severity="secondary"
+          outlined
+          size="small"
+          class="h-9"
+          @click="openAdjDialog(latestMonthRow)"
+        />
+      </div>
+    </header>
+
+    <!-- ── Loading / Error States ────────────────────────────────────── -->
+    <div v-if="loading" class="space-y-4">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Skeleton v-for="i in 4" :key="i" height="7rem" border-radius="0.75rem" />
+      </div>
+      <Skeleton height="19rem" border-radius="0.75rem" />
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <Skeleton class="xl:col-span-8" height="22rem" border-radius="0.75rem" />
+        <Skeleton class="xl:col-span-4" height="22rem" border-radius="0.75rem" />
+      </div>
     </div>
 
-    <!-- Loading / error -->
-    <div v-if="loading" class="grid grid-cols-4 gap-4">
-      <Skeleton v-for="i in 4" :key="i" height="6rem" class="rounded-xl" />
-    </div>
-    <div v-else-if="error" class="flex flex-col items-center gap-3 py-16 text-surface-400">
+    <div
+      v-else-if="error"
+      class="flex flex-col items-center gap-3 rounded-xl border border-surface-200 bg-surface-0 py-16 text-surface-500"
+    >
       <i class="pi pi-exclamation-circle text-4xl text-red-400" />
       <p class="m-0 text-sm">{{ error }}</p>
       <Button label="Retry" size="small" severity="secondary" @click="load" />
     </div>
 
     <template v-else-if="data">
-      <p class="text-sm text-surface-500 m-0">
-        Confirmed transactions plus manual payment-month adjustments. Pending transactions are
-        excluded. Insurer and line-of-business breakdowns show transaction commission only.
-      </p>
-      <!-- ── YTD Comparison ──────────────────────────────────────────── -->
-      <Card v-if="ytdComparison">
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">{{
-            selectedYear === currentYear ? "YTD Comparison" : "Full Year Comparison"
-          }}</span>
-          <span class="text-xs text-surface-400 font-normal ml-2">
-            {{ ytdComparison.periodLabel }} — FY {{ selectedYear }} vs FY {{ selectedYear - 1 }} ({{
-              ytdComparison.monthCount
-            }}
-            month{{ ytdComparison.monthCount !== 1 ? "s" : "" }})
-          </span>
-        </template>
-        <template #content>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <!-- New Business -->
-            <div class="bg-surface-50 rounded-lg p-3">
-              <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">New Business</p>
-              <p class="text-xl font-bold text-emerald-600 m-0">
-                {{ fmt(ytdComparison.curr.new_business) }}
-              </p>
-              <p
-                class="text-xs m-0 mt-1"
-                :class="
-                  deltaClass(ytdComparison.curr.new_business, ytdComparison.prev.new_business)
-                "
+      <!-- ── Executive 4-KPI Strip ──────────────────────────────────── -->
+      <section
+        aria-label="Earnings summary"
+        class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        <!-- Total Earnings -->
+        <div
+          class="flex flex-col justify-between rounded-xl border border-surface-200 bg-surface-0 p-4"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+                Total Earnings
+              </span>
+              <span
+                v-if="kpiTotals.prevTotal > 0"
+                class="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
+                :class="deltaPillClass(kpiTotals.total, kpiTotals.prevTotal)"
               >
-                {{ fmtDelta(ytdComparison.curr.new_business, ytdComparison.prev.new_business) }}
-              </p>
-              <p class="text-xs text-surface-400 m-0 mt-0.5">
-                prior: {{ fmt(ytdComparison.prev.new_business) }}
-              </p>
+                {{ fmtPctDelta(kpiTotals.total, kpiTotals.prevTotal) }}
+              </span>
             </div>
-            <!-- Renewals -->
-            <div class="bg-surface-50 rounded-lg p-3">
-              <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Renewals</p>
-              <p class="text-xl font-bold text-blue-600 m-0">
-                {{ fmt(ytdComparison.curr.renewal) }}
-              </p>
-              <p
-                class="text-xs m-0 mt-1"
-                :class="deltaClass(ytdComparison.curr.renewal, ytdComparison.prev.renewal)"
+            <p class="m-0 mt-2 text-2xl font-bold tabular-nums text-surface-900">
+              {{ fmt(kpiTotals.total) }}
+            </p>
+          </div>
+          <div
+            class="mt-3 flex items-center justify-between gap-2 border-t border-surface-100 pt-2.5 text-xs text-surface-500 tabular-nums"
+          >
+            <span>
+              Prior: {{ fmt(kpiTotals.prevTotal) }}
+              <span v-if="kpiTotals.prevTotal > 0" :class="deltaClass(kpiTotals.total, kpiTotals.prevTotal)">
+                ({{ fmtSigned(kpiTotals.total - kpiTotals.prevTotal) }})
+              </span>
+            </span>
+            <span class="font-medium text-surface-700">
+              Adj: {{ fmtSigned(kpiTotals.adjustment) }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Renewals -->
+        <div
+          class="flex flex-col justify-between rounded-xl border border-surface-200 bg-surface-0 p-4"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span
+                class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-surface-500"
               >
-                {{ fmtDelta(ytdComparison.curr.renewal, ytdComparison.prev.renewal) }}
-              </p>
-              <p class="text-xs text-surface-400 m-0 mt-0.5">
-                prior: {{ fmt(ytdComparison.prev.renewal) }}
-              </p>
+                <span class="h-2 w-2 rounded-full bg-sky-600" />
+                Renewals
+              </span>
+              <span
+                v-if="kpiTotals.prevRenewal > 0"
+                class="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
+                :class="deltaPillClass(kpiTotals.renewal, kpiTotals.prevRenewal)"
+              >
+                {{ fmtPctDelta(kpiTotals.renewal, kpiTotals.prevRenewal) }}
+              </span>
             </div>
-            <!-- Total Commission -->
-            <div class="bg-surface-50 rounded-lg p-3">
-              <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">
-                Total Commission
-              </p>
-              <p class="text-2xl font-bold text-primary m-0">{{ fmt(ytdComparison.curr.total) }}</p>
-              <p
-                class="text-xs font-semibold m-0 mt-1"
-                :class="deltaClass(ytdComparison.curr.total, ytdComparison.prev.total)"
-              >
-                {{ fmtDelta(ytdComparison.curr.total, ytdComparison.prev.total) }}
-              </p>
-              <p class="text-xs text-surface-400 m-0 mt-0.5">
-                prior: {{ fmt(ytdComparison.prev.total) }}
-              </p>
-              <p class="text-sm text-surface-500 m-0 mt-1">
-                Includes adjustments:
-                {{
-                  fmt(
-                    ytdComparison.curr.total -
-                      ytdComparison.curr.new_business -
-                      ytdComparison.curr.renewal,
-                  )
-                }}
-                (prior:
-                {{
-                  fmt(
-                    ytdComparison.prev.total -
-                      ytdComparison.prev.new_business -
-                      ytdComparison.prev.renewal,
-                  )
-                }})
-              </p>
+            <p class="m-0 mt-2 text-2xl font-bold tabular-nums text-surface-900">
+              {{ fmt(kpiTotals.renewal) }}
+            </p>
+          </div>
+          <div class="mt-3 space-y-1.5">
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-100">
+              <div
+                class="h-full rounded-full bg-sky-600 transition-all"
+                :style="{ width: `${renewalSharePct}%` }"
+              />
+            </div>
+            <div class="flex items-center justify-between text-xs text-surface-500 tabular-nums">
+              <span>{{ renewalSharePct.toFixed(1) }}% of total</span>
+              <span>Prior: {{ fmt(kpiTotals.prevRenewal) }}</span>
             </div>
           </div>
-        </template>
-      </Card>
+        </div>
 
-      <!-- ── Monthly bar + LOB horizontal ───────────────────────── -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card class="lg:col-span-2">
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Monthly Earnings</span
-            >
-          </template>
-          <template #content>
-            <ApexChart
-              type="bar"
-              height="260"
-              :options="monthlyChartOptions"
-              :series="monthlySeries"
-            />
-            <p class="text-sm text-surface-500 m-0">
-              Confirmed transaction commission plus manual adjustments. Adjustments are not assigned
-              to a policy, insurer, or line of business.
+        <!-- New Business -->
+        <div
+          class="flex flex-col justify-between rounded-xl border border-surface-200 bg-surface-0 p-4"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span
+                class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-surface-500"
+              >
+                <span class="h-2 w-2 rounded-full bg-emerald-500" />
+                New Business
+              </span>
+              <span
+                v-if="kpiTotals.prevNewBusiness > 0"
+                class="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
+                :class="deltaPillClass(kpiTotals.newBusiness, kpiTotals.prevNewBusiness)"
+              >
+                {{ fmtPctDelta(kpiTotals.newBusiness, kpiTotals.prevNewBusiness) }}
+              </span>
+            </div>
+            <p class="m-0 mt-2 text-2xl font-bold tabular-nums text-surface-900">
+              {{ fmt(kpiTotals.newBusiness) }}
             </p>
-          </template>
-        </Card>
-        <Card>
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >By Line of Business</span
+          </div>
+          <div class="mt-3 space-y-1.5">
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-100">
+              <div
+                class="h-full rounded-full bg-emerald-500 transition-all"
+                :style="{ width: `${newBusinessSharePct}%` }"
+              />
+            </div>
+            <div class="flex items-center justify-between text-xs text-surface-500 tabular-nums">
+              <span>{{ newBusinessSharePct.toFixed(1) }}% of total</span>
+              <span>Prior: {{ fmt(kpiTotals.prevNewBusiness) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Monthly Average & Pace -->
+        <div
+          class="flex flex-col justify-between rounded-xl border border-surface-200 bg-surface-0 p-4"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+                Monthly Average
+              </span>
+              <span
+                class="rounded-full border border-surface-200 bg-surface-50 px-2 py-0.5 text-xs font-medium tabular-nums text-surface-600"
+              >
+                {{ kpiTotals.txns }} txns
+              </span>
+            </div>
+            <p class="m-0 mt-2 text-2xl font-bold tabular-nums text-surface-900">
+              {{ fmt(monthlyAverage) }}
+              <span class="text-xs font-normal text-surface-500">/ mo</span>
+            </p>
+          </div>
+          <div
+            class="mt-3 flex items-center justify-between gap-2 border-t border-surface-100 pt-2.5 text-xs text-surface-500 tabular-nums"
+          >
+            <span>{{ paceLabel }}</span>
+            <span v-if="peakMonth" class="font-medium text-surface-700 truncate">
+              Peak: {{ fmtMonthShort(peakMonth.month) }} ({{ fmt(peakMonth.total) }})
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Unified Monthly Performance Chart ──────────────────────── -->
+      <section class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-100 pb-3"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+              Monthly Performance
+            </span>
+            <span class="text-xs text-surface-400">
+              {{
+                chartMode === "stacked"
+                  ? "Confirmed commission + manual adjustments (click a bar to view month)"
+                  : `FY ${selectedYear} vs FY ${selectedYear - 1} expected payments`
+              }}
+            </span>
+          </div>
+
+          <div
+            class="inline-flex rounded-lg border border-surface-200 bg-surface-50 p-0.5 text-xs"
+            role="group"
+            aria-label="Chart display mode"
+          >
+            <button
+              type="button"
+              class="rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+              :class="
+                chartMode === 'stacked'
+                  ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                  : 'bg-transparent text-surface-500 hover:text-surface-900'
+              "
+              :aria-pressed="chartMode === 'stacked'"
+              @click="chartMode = 'stacked'"
             >
-          </template>
-          <template #content>
-            <ApexChart type="bar" height="260" :options="lobChartOptions" :series="lobSeries" />
-          </template>
-        </Card>
-      </div>
+              Stacked Mix
+            </button>
+            <button
+              type="button"
+              class="rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+              :class="
+                chartMode === 'yoy'
+                  ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                  : 'bg-transparent text-surface-500 hover:text-surface-900'
+              "
+              :aria-pressed="chartMode === 'yoy'"
+              :disabled="!yoyData"
+              @click="chartMode = 'yoy'"
+            >
+              YoY Trend
+            </button>
+          </div>
+        </div>
 
-      <!-- ── Year-over-year line chart ───────────────────────────── -->
-      <Card v-if="yoyData">
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >Year-over-Year Comparison</span
-          >
-          <span class="text-xs text-surface-400 font-normal ml-2">
-            FY {{ selectedYear }} vs FY {{ selectedYear - 1 }} &mdash;
-            {{ ytdComparison?.periodLabel }} expected payments
-          </span>
-        </template>
-        <template #content>
-          <ApexChart type="line" height="220" :options="yoyChartOptions" :series="yoySeries" />
-        </template>
-      </Card>
+        <div class="mt-2">
+          <ApexChart
+            v-if="chartMode === 'stacked'"
+            type="bar"
+            height="265"
+            :options="monthlyChartOptions"
+            :series="monthlySeries"
+          />
+          <ApexChart
+            v-else-if="yoyData"
+            type="line"
+            height="265"
+            :options="yoyChartOptions"
+            :series="yoySeries"
+          />
+          <p v-else class="py-12 text-center text-sm text-surface-400 m-0">
+            No monthly comparison data for FY {{ selectedYear }}.
+          </p>
+        </div>
+      </section>
 
-      <!-- ── Monthly breakdown table ────────────────────────────── -->
-      <Card>
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >Monthly Breakdown</span
+      <!-- ── Analytical Split: Monthly Ledger (Left) + Revenue Mix (Right) ── -->
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-12 items-start">
+        <!-- LEFT: Monthly Ledger -->
+        <section
+          class="xl:col-span-8 rounded-xl border border-surface-200 bg-surface-0 overflow-hidden"
+        >
+          <div
+            class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 px-4 py-3"
           >
-          <span class="text-xs text-surface-400 font-normal ml-2"
-            >(click a row to view transactions)</span
-          >
-        </template>
-        <template #content>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+                Monthly Ledger
+              </span>
+              <span class="text-xs text-surface-400">(click a row to view transactions)</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs">
+              <span class="text-surface-500">Sort:</span>
+              <button
+                type="button"
+                class="rounded-md border px-2 py-0.5 text-xs cursor-pointer transition-colors"
+                :class="
+                  monthlySortField === 'month'
+                    ? 'border-primary bg-primary text-white font-semibold'
+                    : 'border-surface-200 bg-surface-50 text-surface-600 hover:text-surface-900'
+                "
+                @click="setMonthlySort('month')"
+              >
+                Newest
+              </button>
+              <button
+                type="button"
+                class="rounded-md border px-2 py-0.5 text-xs cursor-pointer transition-colors"
+                :class="
+                  monthlySortField === 'total'
+                    ? 'border-primary bg-primary text-white font-semibold'
+                    : 'border-surface-200 bg-surface-50 text-surface-600 hover:text-surface-900'
+                "
+                @click="setMonthlySort('total')"
+              >
+                Highest $
+              </button>
+            </div>
+          </div>
+
           <DataTable
-            :value="data.monthly"
+            :value="monthlyLedgerRows"
             size="small"
             striped-rows
-            sort-field="month"
+            :sort-field="monthlySortField"
             :sort-order="-1"
             row-hover
             class="cursor-pointer"
             @row-click="onMonthRowClick"
           >
-            <template #empty>No monthly data for this fiscal year.</template>
-            <Column field="month" header="Month" sortable style="width: 130px">
-              <template #body="{ data: row }: { data: EarningsMonthly }">
-                <span class="text-sm font-semibold text-surface-900">{{
-                  fmtMonth(row.month)
-                }}</span>
+            <template #empty>
+              <div class="py-10 text-center text-sm text-surface-400">
+                No confirmed earnings for FY {{ selectedYear }} yet.
+              </div>
+            </template>
+
+            <Column field="month" header="Payment Month" sortable style="min-width: 155px">
+              <template #body="{ data: row }">
+                <div class="py-0.5">
+                  <div class="text-sm font-semibold text-surface-900">
+                    {{ fmtMonth(row.month) }}
+                  </div>
+                  <div class="text-xs text-surface-400">
+                    {{ fmtStatementMonth(row.month) }} statement
+                  </div>
+                </div>
+              </template>
+              <template #footer>
+                <span class="text-xs font-semibold uppercase tracking-wider text-surface-600">
+                  Total ({{ monthlyLedgerRows.length }} mo)
+                </span>
               </template>
             </Column>
-            <Column field="new_business" header="New Business" sortable style="width: 150px">
-              <template #body="{ data: row }: { data: EarningsMonthly }">
-                <span class="text-sm font-semibold text-emerald-700">{{
-                  fmt(row.new_business)
-                }}</span>
+
+            <Column field="new_business" header="New Biz" sortable style="width: 120px">
+              <template #body="{ data: row }">
+                <span class="text-sm font-semibold tabular-nums text-emerald-700">
+                  {{ fmt(row.new_business) }}
+                </span>
+              </template>
+              <template #footer>
+                <span class="text-sm font-bold tabular-nums text-emerald-700">
+                  {{ fmt(ledgerSums.new_business) }}
+                </span>
               </template>
             </Column>
-            <Column field="renewal" header="Renewals" sortable style="width: 150px">
-              <template #body="{ data: row }: { data: EarningsMonthly }">
-                <span class="text-sm font-semibold text-sky-700">{{ fmt(row.renewal) }}</span>
+
+            <Column field="renewal" header="Renewals" sortable style="width: 120px">
+              <template #body="{ data: row }">
+                <span class="text-sm font-semibold tabular-nums text-sky-700">
+                  {{ fmt(row.renewal) }}
+                </span>
+              </template>
+              <template #footer>
+                <span class="text-sm font-bold tabular-nums text-sky-700">
+                  {{ fmt(ledgerSums.renewal) }}
+                </span>
               </template>
             </Column>
-            <Column field="adjustment" header="Adjustment" sortable style="width: 150px">
-              <template #body="{ data: row }: { data: EarningsMonthly }">
+
+            <Column field="adjustment" header="Adj." sortable style="width: 115px">
+              <template #body="{ data: row }">
                 <span
                   v-if="row.adjustment !== 0"
+                  v-tooltip.top="adjMap[row.month]?.description || 'Manual payment-month adjustment'"
                   :class="[
-                    'text-sm font-semibold',
-                    row.adjustment > 0 ? 'text-violet-700' : 'text-red-600',
+                    'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
+                    row.adjustment > 0
+                      ? 'bg-violet-50 text-violet-700 border border-violet-200'
+                      : 'bg-red-50 text-red-600 border border-red-200',
                   ]"
-                  >{{ fmt(row.adjustment) }}</span
                 >
-                <span v-else class="text-surface-300">—</span>
+                  {{ fmtSigned(row.adjustment) }}
+                </span>
+                <span v-else class="text-surface-300">&mdash;</span>
+              </template>
+              <template #footer>
+                <span class="text-xs font-bold tabular-nums text-surface-700">
+                  {{ ledgerSums.adjustment !== 0 ? fmtSigned(ledgerSums.adjustment) : "—" }}
+                </span>
               </template>
             </Column>
-            <Column field="total" header="Total" sortable style="width: 140px">
-              <template #body="{ data: row }: { data: EarningsMonthly }">
-                <span class="text-sm font-semibold text-surface-900">{{ fmt(row.total) }}</span>
+
+            <Column field="total" header="Total" sortable style="width: 125px">
+              <template #body="{ data: row }">
+                <span class="text-sm font-bold tabular-nums text-surface-900">
+                  {{ fmt(row.total) }}
+                </span>
+              </template>
+              <template #footer>
+                <span class="text-sm font-bold tabular-nums text-surface-900">
+                  {{ fmt(ledgerSums.total) }}
+                </span>
               </template>
             </Column>
-            <Column field="policy_count" header="Transactions" sortable style="width: 120px">
-              <template #body="{ data: row }: { data: EarningsMonthly }">
-                <span class="text-sm text-surface-700">{{ row.policy_count }}</span>
+
+            <Column header="vs Prior Yr" style="width: 105px">
+              <template #body="{ data: row }">
+                <span
+                  v-if="row.prevTotal > 0"
+                  class="text-xs font-semibold tabular-nums"
+                  :class="deltaClass(row.total, row.prevTotal)"
+                >
+                  {{ fmtPctDelta(row.total, row.prevTotal) }}
+                </span>
+                <span v-else class="text-xs text-surface-300">&mdash;</span>
+              </template>
+              <template #footer>
+                <span
+                  v-if="ledgerSums.prevTotal > 0"
+                  class="text-xs font-bold tabular-nums"
+                  :class="deltaClass(ledgerSums.total, ledgerSums.prevTotal)"
+                >
+                  {{ fmtPctDelta(ledgerSums.total, ledgerSums.prevTotal) }}
+                </span>
               </template>
             </Column>
-            <Column header="" style="width: 70px">
-              <template #body="{ data: row }: { data: EarningsMonthly }">
-                <div class="flex items-center gap-1" @click.stop>
+
+            <Column field="policy_count" header="Txns" sortable style="width: 80px">
+              <template #body="{ data: row }">
+                <span class="text-sm tabular-nums text-surface-600">{{ row.policy_count }}</span>
+              </template>
+              <template #footer>
+                <span class="text-xs font-bold tabular-nums text-surface-600">
+                  {{ ledgerSums.txns }}
+                </span>
+              </template>
+            </Column>
+
+            <Column header="" style="width: 72px">
+              <template #body="{ data: row }">
+                <div class="flex items-center justify-end gap-1" @click.stop>
                   <Button
                     icon="pi pi-sliders-h"
                     text
@@ -247,15 +476,123 @@
                     :aria-label="`Edit adjustment for ${fmtMonth(row.month)}`"
                     @click="openAdjDialog(row)"
                   />
-                  <i class="pi pi-chevron-right text-surface-400 text-xs" />
+                  <i class="pi pi-chevron-right text-xs text-surface-400" />
                 </div>
               </template>
             </Column>
           </DataTable>
-        </template>
-      </Card>
+        </section>
 
-      <!-- ── Adjustment edit dialog ─────────────────────────────── -->
+        <!-- RIGHT: Revenue Mix (By Insurer | By LOB) -->
+        <aside
+          class="xl:col-span-4 rounded-xl border border-surface-200 bg-surface-0 overflow-hidden"
+        >
+          <div
+            class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 px-4 py-3"
+          >
+            <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+              Revenue Mix
+            </span>
+            <div
+              class="inline-flex rounded-lg border border-surface-200 bg-surface-50 p-0.5 text-xs"
+              role="group"
+              aria-label="Revenue mix dimension"
+            >
+              <button
+                type="button"
+                class="rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+                :class="
+                  mixTab === 'company'
+                    ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                    : 'bg-transparent text-surface-500 hover:text-surface-900'
+                "
+                :aria-pressed="mixTab === 'company'"
+                @click="mixTab = 'company'"
+              >
+                By Insurer
+              </button>
+              <button
+                type="button"
+                class="rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+                :class="
+                  mixTab === 'lob'
+                    ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                    : 'bg-transparent text-surface-500 hover:text-surface-900'
+                "
+                :aria-pressed="mixTab === 'lob'"
+                @click="mixTab = 'lob'"
+              >
+                By LOB
+              </button>
+            </div>
+          </div>
+
+          <div
+            class="flex items-center justify-between border-b border-surface-100 bg-surface-50 px-4 py-2 text-xs text-surface-500"
+          >
+            <span>Transaction commission only</span>
+            <span class="inline-flex items-center gap-2.5">
+              <span class="inline-flex items-center gap-1">
+                <span class="h-2 w-2 rounded-full bg-emerald-500" />NB
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="h-2 w-2 rounded-full bg-sky-600" />Ren
+              </span>
+            </span>
+          </div>
+
+          <div v-if="mixItems.length" class="divide-y divide-surface-100">
+            <div v-for="item in mixItems" :key="item.name" class="space-y-2 p-3.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="truncate text-sm font-semibold text-surface-900">
+                    {{ item.name }}
+                  </div>
+                  <div class="text-xs tabular-nums text-surface-500">
+                    {{ item.count }} txn{{ item.count === 1 ? "" : "s" }} &middot;
+                    {{ pct(item.total, mixGrandTotal) }} share
+                  </div>
+                </div>
+                <div class="shrink-0 text-right tabular-nums">
+                  <div class="text-sm font-bold text-surface-900">{{ fmt(item.total) }}</div>
+                  <div
+                    v-if="item.prevTotal > 0"
+                    class="text-xs font-semibold"
+                    :class="deltaClass(item.total, item.prevTotal)"
+                  >
+                    {{ fmtPctDelta(item.total, item.prevTotal) }} YoY
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex h-2 w-full overflow-hidden rounded-full bg-surface-100">
+                <div
+                  class="h-full bg-emerald-500"
+                  :style="{ width: `${item.nbBarPct}%` }"
+                  :title="`New Business: ${fmt(item.new_business)}`"
+                />
+                <div
+                  class="h-full bg-sky-600"
+                  :style="{ width: `${item.renBarPct}%` }"
+                  :title="`Renewals: ${fmt(item.renewal)}`"
+                />
+              </div>
+
+              <div class="flex items-center justify-between text-xs tabular-nums text-surface-500">
+                <span>NB: {{ fmt(item.new_business) }}</span>
+                <span>Renewals: {{ fmt(item.renewal) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div v-else class="p-8 text-center text-sm text-surface-400">
+            No {{ mixTab === "company" ? "insurer" : "line-of-business" }} commission data for FY
+            {{ selectedYear }}.
+          </div>
+        </aside>
+      </div>
+
+      <!-- ── Adjustment Edit Dialog ─────────────────────────────────── -->
       <Dialog
         v-model:visible="adjDialog.visible"
         :header="`Adjustment — ${adjDialog.month ? fmtMonth(adjDialog.month) : ''}`"
@@ -263,14 +600,14 @@
         modal
       >
         <div class="flex flex-col gap-4">
-          <p class="text-sm text-surface-700 m-0">
+          <p class="m-0 text-sm text-surface-700">
             Enter a one-time dollar adjustment to reconcile this month's earnings with the
             accounting statement. Use a negative value to deduct.
           </p>
           <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Amount ($)</label
-            >
+            <label class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+              Amount ($)
+            </label>
             <InputNumber
               v-model="adjDialog.amount"
               mode="decimal"
@@ -281,9 +618,9 @@
             />
           </div>
           <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-              >Description / note</label
-            >
+            <label class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+              Description / note
+            </label>
             <Textarea
               v-model="adjDialog.description"
               rows="2"
@@ -294,7 +631,7 @@
           </div>
         </div>
         <template #footer>
-          <div class="flex justify-between w-full">
+          <div class="flex w-full justify-between">
             <Button
               v-if="adjDialog.existingId"
               label="Remove adjustment"
@@ -317,75 +654,21 @@
           </div>
         </template>
       </Dialog>
-
-      <!-- ── Company breakdown table ────────────────────────────── -->
-      <Card>
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >By Company</span
-          >
-        </template>
-        <template #content>
-          <DataTable
-            :value="data.by_company"
-            size="small"
-            striped-rows
-            sort-field="total"
-            :sort-order="-1"
-          >
-            <template #empty>No company data.</template>
-            <Column field="name" header="Company" sortable>
-              <template #body="{ data: row }: { data: EarningsBreakdown }">
-                <span class="text-sm font-semibold text-surface-900">{{ row.name }}</span>
-              </template>
-            </Column>
-            <Column field="new_business" header="New Business" sortable style="width: 150px">
-              <template #body="{ data: row }: { data: EarningsBreakdown }">
-                <span class="text-sm font-semibold text-emerald-700">{{
-                  fmt(row.new_business)
-                }}</span>
-              </template>
-            </Column>
-            <Column field="renewal" header="Renewals" sortable style="width: 150px">
-              <template #body="{ data: row }: { data: EarningsBreakdown }">
-                <span class="text-sm font-semibold text-sky-700">{{ fmt(row.renewal) }}</span>
-              </template>
-            </Column>
-            <Column field="total" header="Total" sortable style="width: 140px">
-              <template #body="{ data: row }: { data: EarningsBreakdown }">
-                <span class="text-sm font-semibold text-surface-900">{{ fmt(row.total) }}</span>
-              </template>
-            </Column>
-            <Column field="count" header="Transactions" sortable style="width: 120px">
-              <template #body="{ data: row }: { data: EarningsBreakdown }">
-                <span class="text-sm text-surface-700">{{ row.count }}</span>
-              </template>
-            </Column>
-            <Column header="% of Total" style="width: 110px">
-              <template #body="{ data: row }: { data: EarningsBreakdown }">
-                <span class="text-sm text-surface-500">{{
-                  pct(row.total, data.summary.total)
-                }}</span>
-              </template>
-            </Column>
-          </DataTable>
-        </template>
-      </Card>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, reactive } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import Button from "primevue/button";
-import Card from "primevue/card";
 import Select from "primevue/select";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Skeleton from "primevue/skeleton";
 import Dialog from "primevue/dialog";
 import InputNumber from "primevue/inputnumber";
+import Tag from "primevue/tag";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import type { DataTableRowClickEvent } from "primevue/datatable";
@@ -399,19 +682,45 @@ import {
   type RewriteEarningsAdjustment as EarningsAdjustment,
 } from "@/services/policyRewriteAnalyticsApi";
 
-// ─── Fiscal year selector ────────────────────────────────────────────────────
+const router = useRouter();
+const route = useRoute();
+const toast = useToast();
+
+// ─── Fiscal year selector (dynamically includes upcoming FY like 2027 when commissions exist) ──
 
 const currentYear = new Date().getFullYear();
-const latestYear = new Date().getMonth() === 11 ? currentYear + 1 : currentYear;
+const defaultLatestYear = new Date().getMonth() === 11 ? currentYear + 1 : currentYear;
 
-const fiscalYears = Array.from({ length: 8 }, (_, i) => {
-  const y = latestYear - i;
-  return { label: `FY ${y} (Dec ${y - 1}–Nov ${y})`, value: y };
+const queryYearRaw = Number(route.query.fiscal_year);
+const initialYear =
+  Number.isInteger(queryYearRaw) && queryYearRaw >= 2000 && queryYearRaw <= 2100
+    ? queryYearRaw
+    : currentYear;
+
+const selectedYear = ref(initialYear);
+const discoveredYears = ref<number[]>([]);
+
+const fiscalYears = computed(() => {
+  const yearSet = new Set<number>();
+  for (let i = 0; i < 8; i++) yearSet.add(defaultLatestYear - i);
+  yearSet.add(selectedYear.value);
+  for (const y of discoveredYears.value) yearSet.add(y);
+  return [...yearSet]
+    .sort((a, b) => b - a)
+    .map((y) => ({ label: `FY ${y} (Dec ${y - 1}–Nov ${y})`, value: y }));
 });
 
-const selectedYear = ref(currentYear);
+// ─── UI view controls ────────────────────────────────────────────────────────
 
-// ─── Data ────────────────────────────────────────────────────────────────────
+const chartMode = ref<"stacked" | "yoy">("stacked");
+const mixTab = ref<"company" | "lob">("company");
+const monthlySortField = ref<"month" | "total">("month");
+
+function setMonthlySort(field: "month" | "total") {
+  monthlySortField.value = field;
+}
+
+// ─── Data loading ────────────────────────────────────────────────────────────
 
 const data = ref<EarningsResponse | null>(null);
 const dataPrevYear = ref<EarningsResponse | null>(null);
@@ -428,6 +737,9 @@ async function load() {
     ]);
     data.value = curr;
     dataPrevYear.value = prev;
+    if (Array.isArray(curr.available_fiscal_years) && curr.available_fiscal_years.length) {
+      discoveredYears.value = curr.available_fiscal_years;
+    }
     await loadAdjustments();
   } catch {
     error.value = "Failed to load earnings data.";
@@ -438,13 +750,8 @@ async function load() {
 
 onMounted(load);
 
-const toast = useToast();
+// ─── Adjustment dialog ───────────────────────────────────────────────────────
 
-// ─── Adjustment dialog ────────────────────────────────────────────────────────
-
-// Build a map from the monthly data: payment_month → existing adjustment id
-// (the backend already merges adjustments into monthly rows, so we need a separate
-//  fetch to get the adjustment IDs for edit/delete)
 const adjMap = ref<Record<string, EarningsAdjustment>>({});
 
 async function loadAdjustments() {
@@ -515,33 +822,234 @@ async function deleteAdj() {
   }
 }
 
-// ─── Monthly stacked bar ──────────────────────────────────────────────────────
+// ─── Comparison window (handles Past FY, Current YTD, AND Upcoming FY like 2027) ──
+
+const comparisonMonths = computed(() => {
+  if (!data.value || !dataPrevYear.value) return [];
+  const today = new Date();
+  const maxDataMonth = data.value.monthly.reduce((max, row) => {
+    const m = Number(row.month.split("-")[1] ?? 0);
+    return Number.isFinite(m) ? Math.max(max, m) : max;
+  }, 0);
+
+  let monthCount = 0;
+  if (selectedYear.value < today.getFullYear()) {
+    monthCount = 12;
+  } else if (selectedYear.value === today.getFullYear()) {
+    monthCount = Math.max(today.getMonth() + 1, maxDataMonth);
+  } else {
+    // Upcoming fiscal year (e.g., FY 2027 when Dec 2026 renewals are already confirmed)
+    monthCount = maxDataMonth;
+  }
+
+  const currMap = new Map(data.value.monthly.map((m) => [m.month, m]));
+  const prevMap = new Map(dataPrevYear.value.monthly.map((m) => [m.month, m]));
+  return Array.from({ length: monthCount }, (_, i) => {
+    const month = `${selectedYear.value}-${String(i + 1).padStart(2, "0")}`;
+    const prevMonth = `${selectedYear.value - 1}-${String(i + 1).padStart(2, "0")}`;
+    return { month, curr: currMap.get(month), prev: prevMap.get(prevMonth) };
+  });
+});
+
+const periodBadge = computed(() => {
+  if (!data.value) return "";
+  const months = comparisonMonths.value;
+  if (selectedYear.value < currentYear) return `Full Year · FY ${selectedYear.value}`;
+  if (!months.length) return `FY ${selectedYear.value}`;
+  const last = months[months.length - 1]!;
+  const span =
+    months.length === 1 ? fmtMonthShort(last.month) : `Jan–${fmtMonthShort(last.month)}`;
+  if (selectedYear.value > currentYear) return `Upcoming · ${span} ${selectedYear.value}`;
+  return `YTD · ${span} ${selectedYear.value}`;
+});
+
+const kpiTotals = computed(() => {
+  const months = comparisonMonths.value;
+  const sumSide = (side: "curr" | "prev") =>
+    months.reduce(
+      (acc, entry) => ({
+        newBusiness: acc.newBusiness + (entry[side]?.new_business ?? 0),
+        renewal: acc.renewal + (entry[side]?.renewal ?? 0),
+        adjustment: acc.adjustment + (entry[side]?.adjustment ?? 0),
+        total: acc.total + (entry[side]?.total ?? 0),
+        txns: acc.txns + (entry[side]?.policy_count ?? 0),
+      }),
+      { newBusiness: 0, renewal: 0, adjustment: 0, total: 0, txns: 0 },
+    );
+
+  if (months.length) {
+    const c = sumSide("curr");
+    const p = sumSide("prev");
+    return {
+      total: c.total,
+      newBusiness: c.newBusiness,
+      renewal: c.renewal,
+      adjustment: c.adjustment,
+      txns: c.txns,
+      prevTotal: p.total,
+      prevNewBusiness: p.newBusiness,
+      prevRenewal: p.renewal,
+      monthCount: months.length,
+    };
+  }
+  const s = data.value?.summary;
+  return {
+    total: s?.total ?? 0,
+    newBusiness: s?.new_business ?? 0,
+    renewal: s?.renewal ?? 0,
+    adjustment: s?.adjustment ?? 0,
+    txns: s?.policy_count ?? 0,
+    prevTotal: 0,
+    prevNewBusiness: 0,
+    prevRenewal: 0,
+    monthCount: Math.max(data.value?.monthly.length ?? 0, 1),
+  };
+});
+
+const renewalSharePct = computed(() => {
+  if (kpiTotals.value.total <= 0) return 0;
+  return Math.max(0, Math.min(100, (kpiTotals.value.renewal / kpiTotals.value.total) * 100));
+});
+
+const newBusinessSharePct = computed(() => {
+  if (kpiTotals.value.total <= 0) return 0;
+  return Math.max(0, Math.min(100, (kpiTotals.value.newBusiness / kpiTotals.value.total) * 100));
+});
+
+const activeMonthDivisor = computed(() => {
+  const n = data.value?.monthly.length ?? 0;
+  if (selectedYear.value > currentYear) return Math.max(n, 1);
+  return Math.max(kpiTotals.value.monthCount, 1);
+});
+
+const monthlyAverage = computed(() => kpiTotals.value.total / activeMonthDivisor.value);
+
+const paceLabel = computed(() => {
+  if (selectedYear.value === currentYear) {
+    return `Pace: ${fmt(monthlyAverage.value * 12)} / yr`;
+  }
+  if (selectedYear.value > currentYear) {
+    const n = data.value?.monthly.length ?? 0;
+    return `${n} month${n === 1 ? "" : "s"} confirmed`;
+  }
+  return `12-month total: ${fmt(kpiTotals.value.total)}`;
+});
+
+const peakMonth = computed(() => {
+  const list = data.value?.monthly ?? [];
+  if (!list.length) return null;
+  return [...list].sort((a, b) => b.total - a.total)[0] ?? null;
+});
+
+const latestMonthRow = computed(() => {
+  const list = data.value?.monthly ?? [];
+  if (!list.length) return null;
+  return [...list].sort((a, b) => b.month.localeCompare(a.month))[0] ?? null;
+});
+
+// ─── Monthly Ledger rows (enriched with prior-year total) ────────────────────
+
+const prevMonthMap = computed(() => {
+  const map = new Map<string, number>();
+  for (const row of dataPrevYear.value?.monthly ?? []) {
+    const mm = row.month.split("-")[1];
+    if (mm) map.set(mm, row.total);
+  }
+  return map;
+});
+
+const monthlyLedgerRows = computed(() =>
+  (data.value?.monthly ?? []).map((row) => {
+    const mm = row.month.split("-")[1] ?? "";
+    return {
+      ...row,
+      prevTotal: prevMonthMap.value.get(mm) ?? 0,
+    };
+  }),
+);
+
+const ledgerSums = computed(() =>
+  monthlyLedgerRows.value.reduce(
+    (acc, r) => ({
+      new_business: acc.new_business + r.new_business,
+      renewal: acc.renewal + r.renewal,
+      adjustment: acc.adjustment + r.adjustment,
+      total: acc.total + r.total,
+      prevTotal: acc.prevTotal + r.prevTotal,
+      txns: acc.txns + r.policy_count,
+    }),
+    { new_business: 0, renewal: 0, adjustment: 0, total: 0, prevTotal: 0, txns: 0 },
+  ),
+);
+
+// ─── Revenue Mix (By Insurer | By LOB) ───────────────────────────────────────
+
+const mixItems = computed(() => {
+  const currList: EarningsBreakdown[] =
+    mixTab.value === "company"
+      ? (data.value?.by_company ?? [])
+      : (data.value?.by_line_of_business ?? []);
+  const prevList: EarningsBreakdown[] =
+    mixTab.value === "company"
+      ? (dataPrevYear.value?.by_company ?? [])
+      : (dataPrevYear.value?.by_line_of_business ?? []);
+  const prevByName = new Map(prevList.map((r) => [r.name, r.total]));
+  const sorted = [...currList].sort((a, b) => b.total - a.total);
+  const maxVal = Math.max(...sorted.map((r) => Math.max(r.total, 0)), 1);
+
+  return sorted.map((row) => {
+    const scale = Math.max(row.total, 0) / maxVal;
+    const positiveSum = Math.max(row.new_business, 0) + Math.max(row.renewal, 0);
+    const nbBarPct = positiveSum > 0 ? (Math.max(row.new_business, 0) / positiveSum) * scale * 100 : 0;
+    const renBarPct = positiveSum > 0 ? (Math.max(row.renewal, 0) / positiveSum) * scale * 100 : 0;
+    return {
+      ...row,
+      prevTotal: prevByName.get(row.name) ?? 0,
+      nbBarPct,
+      renBarPct,
+    };
+  });
+});
+
+const mixGrandTotal = computed(() =>
+  mixItems.value.reduce((sum, item) => sum + item.total, 0),
+);
+
+// ─── Charts (Unified Stacked Mix / YoY Trend) ────────────────────────────────
+
+const sortedMonthly = computed(() =>
+  data.value?.monthly ? [...data.value.monthly].sort((a, b) => a.month.localeCompare(b.month)) : [],
+);
 
 const monthlySeries = computed(() => {
-  if (!data.value?.monthly) return [];
-  const sorted = [...data.value.monthly].sort((a, b) => a.month.localeCompare(b.month));
+  if (!sortedMonthly.value.length) return [];
   return [
-    { name: "New Business", data: sorted.map((m) => +m.new_business.toFixed(2)) },
-    { name: "Renewal", data: sorted.map((m) => +m.renewal.toFixed(2)) },
-    { name: "Adjustments", data: sorted.map((m) => +m.adjustment.toFixed(2)) },
+    { name: "Renewals", data: sortedMonthly.value.map((m) => +m.renewal.toFixed(2)) },
+    { name: "New Business", data: sortedMonthly.value.map((m) => +m.new_business.toFixed(2)) },
+    { name: "Adjustments", data: sortedMonthly.value.map((m) => +m.adjustment.toFixed(2)) },
   ];
 });
 
 const monthlyChartOptions = computed<ApexOptions>(() => {
-  const sorted = data.value?.monthly
-    ? [...data.value.monthly].sort((a, b) => a.month.localeCompare(b.month))
-    : [];
+  const rows = sortedMonthly.value;
   return {
     chart: {
       type: "bar",
       stacked: true,
       toolbar: { show: false },
       fontFamily: "Inter, sans-serif",
+      events: {
+        dataPointSelection: (_e: unknown, _ctx: unknown, config?: { dataPointIndex?: number }) => {
+          const idx = config?.dataPointIndex ?? -1;
+          const target = rows[idx];
+          if (target) navigateToMonth(target.month);
+        },
+      },
     },
-    plotOptions: { bar: { columnWidth: "60%", borderRadius: 3 } },
-    colors: ["#10b981", "#0369a1", "#7c3aed"],
+    plotOptions: { bar: { columnWidth: "56%", borderRadius: 3 } },
+    colors: ["#0369a1", "#10b981", "#7c3aed"],
     xaxis: {
-      categories: sorted.map((m) => fmtMonthShort(m.month)),
+      categories: rows.map((m) => fmtMonthShort(m.month)),
       labels: { style: { fontSize: "11px" } },
     },
     yaxis: {
@@ -556,31 +1064,40 @@ const monthlyChartOptions = computed<ApexOptions>(() => {
       custom: ({
         series,
         dataPointIndex,
-        w,
       }: {
         series: number[][];
         dataPointIndex: number;
-        w: Record<string, any>;
       }) => {
-        const nb = series[0]?.[dataPointIndex] ?? 0;
-        const ren = series[1]?.[dataPointIndex] ?? 0;
-        const adjustment = series[2]?.[dataPointIndex] ?? 0;
-        const total = nb + ren + adjustment;
-        const label = w.globals.labels[dataPointIndex] ?? "";
-        return `<div style="padding:8px 12px;font-size:12px;font-family:Inter,sans-serif;min-width:180px">
+        const row = rows[dataPointIndex];
+        const ren = series[0]?.[dataPointIndex] ?? 0;
+        const nb = series[1]?.[dataPointIndex] ?? 0;
+        const adj = series[2]?.[dataPointIndex] ?? 0;
+        const total = ren + nb + adj;
+        const mm = row?.month.split("-")[1] ?? "";
+        const prev = prevMonthMap.value.get(mm) ?? 0;
+        const label = row ? fmtMonth(row.month) : "";
+        const priorRow =
+          prev > 0
+            ? `<div style="display:flex;justify-content:space-between;gap:16px;margin-top:4px;color:#6b7280">
+                 <span>FY ${selectedYear.value - 1}</span>
+                 <span style="font-weight:600">${fmt(prev)} (${fmtPctDelta(total, prev)})</span>
+               </div>`
+            : "";
+        return `<div style="padding:8px 12px;font-size:12px;font-family:Inter,sans-serif;min-width:195px">
           <div style="font-weight:600;margin-bottom:6px;color:#374151">${label}</div>
-          <div style="display:flex;justify-content:space-between;gap:16px;color:#10b981">
+          <div style="display:flex;justify-content:space-between;gap:16px;color:#0284c7">
+            <span>Renewals</span><span style="font-weight:600">${fmt(ren)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;gap:16px;color:#10b981;margin-top:4px">
             <span>New Business</span><span style="font-weight:600">${fmt(nb)}</span>
           </div>
-          <div style="display:flex;justify-content:space-between;gap:16px;color:#0284c7;margin-top:4px">
-            <span>Renewal</span><span style="font-weight:600">${fmt(ren)}</span>
-          </div>
           <div style="display:flex;justify-content:space-between;gap:16px;color:#7c3aed;margin-top:4px">
-            <span>Adjustments</span><span style="font-weight:600">${fmt(adjustment)}</span>
+            <span>Adjustments</span><span style="font-weight:600">${fmt(adj)}</span>
           </div>
           <div style="display:flex;justify-content:space-between;gap:16px;border-top:1px solid #e5e7eb;margin-top:6px;padding-top:5px;font-weight:700;color:#111827">
             <span>Total</span><span>${fmt(total)}</span>
           </div>
+          ${priorRow}
         </div>`;
       },
     },
@@ -590,99 +1107,14 @@ const monthlyChartOptions = computed<ApexOptions>(() => {
   };
 });
 
-// ─── LOB horizontal bar ───────────────────────────────────────────────────────
-
-const lobSeries = computed(() => {
-  if (!data.value?.by_line_of_business) return [];
-  const sorted = [...data.value.by_line_of_business].sort((a, b) => b.total - a.total).slice(0, 8);
-  return [{ name: "Commission", data: sorted.map((l) => +l.total.toFixed(2)) }];
-});
-
-const lobChartOptions = computed<ApexOptions>(() => {
-  const sorted = data.value?.by_line_of_business
-    ? [...data.value.by_line_of_business].sort((a, b) => b.total - a.total).slice(0, 8)
-    : [];
-  return {
-    chart: { type: "bar", toolbar: { show: false }, fontFamily: "Inter, sans-serif" },
-    plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "60%" } },
-    colors: ["#687A8F"],
-    // xaxis.categories drives the left-side labels in a horizontal bar chart;
-    // xaxis.labels.formatter formats the bottom numeric axis (receives number values)
-    xaxis: {
-      categories: sorted.map((l) => l.name),
-      labels: {
-        formatter: (v: string) => `$${(Number(v) / 1000).toFixed(0)}k`,
-        style: { fontSize: "11px" },
-      },
-    },
-    yaxis: {
-      labels: {
-        style: { fontSize: "11px" },
-        maxWidth: 160,
-      },
-    },
-    tooltip: { y: { formatter: (v: number) => fmt(v) } },
-    grid: { borderColor: "#f0f0f0" },
-    dataLabels: { enabled: false },
-    legend: { show: false },
-  };
-});
-
-// ─── Year-over-year line chart ────────────────────────────────────────────────
-
-const comparisonMonths = computed(() => {
-  if (!data.value || !dataPrevYear.value) return [];
-  const today = new Date();
-  const monthCount =
-    selectedYear.value < today.getFullYear()
-      ? 12
-      : selectedYear.value === today.getFullYear()
-        ? today.getMonth() + 1
-        : 0;
-  const currMap = new Map(data.value.monthly.map((m) => [m.month, m]));
-  const prevMap = new Map(dataPrevYear.value.monthly.map((m) => [m.month, m]));
-  return Array.from({ length: monthCount }, (_, i) => {
-    const month = `${selectedYear.value}-${String(i + 1).padStart(2, "0")}`;
-    const prevMonth = `${selectedYear.value - 1}-${String(i + 1).padStart(2, "0")}`;
-    return { month, curr: currMap.get(month), prev: prevMap.get(prevMonth) };
-  });
-});
-
 const yoyData = computed(() => {
   if (!comparisonMonths.value.length) return null;
   return {
     labels: comparisonMonths.value.map((m) => fmtMonthShort(m.month)),
+    months: comparisonMonths.value.map((m) => m.month),
     currData: comparisonMonths.value.map((m) => +(m.curr?.total ?? 0).toFixed(2)),
     prevData: comparisonMonths.value.map((m) => +(m.prev?.total ?? 0).toFixed(2)),
   };
-});
-
-// ─── YTD comparison summary ───────────────────────────────────────────────────
-
-const ytdComparison = computed(() => {
-  const months = comparisonMonths.value;
-  if (!months.length) return null;
-  const isCurrentFY = selectedYear.value === currentYear;
-
-  const zero = { new_business: 0, renewal: 0, total: 0, count: 0 };
-  const sum = (side: "curr" | "prev") =>
-    months.reduce(
-      (acc, entry) => ({
-        new_business: acc.new_business + (entry[side]?.new_business ?? 0),
-        renewal: acc.renewal + (entry[side]?.renewal ?? 0),
-        total: acc.total + (entry[side]?.total ?? 0),
-        count: acc.count + (entry[side]?.policy_count ?? 0),
-      }),
-      { ...zero },
-    );
-  const curr = sum("curr");
-  const prev = sum("prev");
-  const last = months[months.length - 1]!;
-  const periodLabel = isCurrentFY
-    ? `${months.length === 1 ? "Jan" : `Jan–${fmtMonthShort(last.month)}`} ${selectedYear.value}`
-    : "Full Year";
-
-  return { curr, prev, periodLabel, isCurrentFY, monthCount: months.length };
 });
 
 const yoySeries = computed(() => {
@@ -694,7 +1126,18 @@ const yoySeries = computed(() => {
 });
 
 const yoyChartOptions = computed<ApexOptions>(() => ({
-  chart: { type: "line", toolbar: { show: false }, fontFamily: "Inter, sans-serif" },
+  chart: {
+    type: "line",
+    toolbar: { show: false },
+    fontFamily: "Inter, sans-serif",
+    events: {
+      dataPointSelection: (_e: unknown, _ctx: unknown, config?: { dataPointIndex?: number }) => {
+        const idx = config?.dataPointIndex ?? -1;
+        const ym = yoyData.value?.months[idx];
+        if (ym) navigateToMonth(ym);
+      },
+    },
+  },
   stroke: { width: [3, 2], curve: "smooth", dashArray: [0, 6] },
   colors: ["#687A8F", "#909EAE"],
   markers: { size: [4, 3] },
@@ -717,20 +1160,22 @@ const yoyChartOptions = computed<ApexOptions>(() => ({
   grid: { borderColor: "#f0f0f0" },
 }));
 
-// ─── Month row navigation ─────────────────────────────────────────────────────
+// ─── Navigation ──────────────────────────────────────────────────────────────
 
-const router = useRouter();
-
-function onMonthRowClick(e: DataTableRowClickEvent) {
-  const row = e.data as EarningsMonthly;
-  router.push({
+function navigateToMonth(month: string) {
+  void router.push({
     name: "rewrite-earnings-month-detail",
-    params: { month: row.month },
+    params: { month },
     query: { fiscal_year: selectedYear.value },
   });
 }
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+function onMonthRowClick(e: DataTableRowClickEvent) {
+  const row = e.data as EarningsMonthly;
+  navigateToMonth(row.month);
+}
+
+// ─── Formatters ──────────────────────────────────────────────────────────────
 
 function fmt(v: number | null | undefined): string {
   if (v == null) return "—";
@@ -741,17 +1186,27 @@ function fmt(v: number | null | undefined): string {
   }).format(v);
 }
 
-function fmtDelta(curr: number, prev: number): string {
+function fmtSigned(v: number): string {
+  if (v === 0) return "$0";
+  return `${v > 0 ? "+" : ""}${fmt(v)}`;
+}
+
+function fmtPctDelta(curr: number, prev: number): string {
   if (!prev) return curr > 0 ? "New" : "—";
-  const diff = curr - prev;
-  const pct = ((diff / prev) * 100).toFixed(0);
-  const sign = diff >= 0 ? "+" : "";
-  return `${sign}${fmt(diff)} (${sign}${pct}%)`;
+  const pctVal = (((curr - prev) / prev) * 100).toFixed(1);
+  return `${curr >= prev ? "+" : ""}${pctVal}%`;
 }
 
 function deltaClass(curr: number, prev: number): string {
   if (!prev) return "text-surface-400";
   return curr >= prev ? "text-emerald-600" : "text-red-500";
+}
+
+function deltaPillClass(curr: number, prev: number): string {
+  if (!prev) return "bg-surface-100 text-surface-500";
+  return curr >= prev
+    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+    : "bg-red-50 text-red-600 border border-red-200";
 }
 
 function pct(part: number, total: number): string {
@@ -762,7 +1217,7 @@ function pct(part: number, total: number): string {
 function fmtMonth(ym: string): string {
   if (!ym) return "—";
   const [year, month] = ym.split("-").map(Number);
-  return new Date(year, month - 1, 1).toLocaleDateString("en-CA", {
+  return new Date(year!, month! - 1, 1).toLocaleDateString("en-CA", {
     year: "numeric",
     month: "long",
   });
@@ -771,6 +1226,17 @@ function fmtMonth(ym: string): string {
 function fmtMonthShort(ym: string): string {
   if (!ym) return "";
   const [year, month] = ym.split("-").map(Number);
-  return new Date(year, month - 1, 1).toLocaleDateString("en-CA", { month: "short" });
+  return new Date(year!, month! - 1, 1).toLocaleDateString("en-CA", { month: "short" });
+}
+
+function fmtStatementMonth(paymentMonth: string): string {
+  if (!paymentMonth) return "";
+  const [year, month] = paymentMonth.split("-").map(Number);
+  const stmtYear = month === 1 ? year! - 1 : year!;
+  const stmtMonth = month === 1 ? 12 : month! - 1;
+  return new Date(stmtYear, stmtMonth - 1, 1).toLocaleDateString("en-CA", {
+    year: "numeric",
+    month: "short",
+  });
 }
 </script>

@@ -72,9 +72,7 @@ api_bp.register_blueprint(member_bp)
 from .social_content import social_content_bp
 api_bp.register_blueprint(social_content_bp)
 
-# GitHub Copilot account connection
-from .copilot_integration import copilot_integration_bp
-api_bp.register_blueprint(copilot_integration_bp)
+# copilot_integration_bp is now served natively by FastAPI (app/routers/oauth.py)
 
 # Renewals pipeline
 from .renewals import renewals_bp

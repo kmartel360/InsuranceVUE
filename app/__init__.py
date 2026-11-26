@@ -86,18 +86,17 @@ def create_app(config_object=Config):
         logging.getLogger(__name__).exception("Warning: Admin initialization failed")
 
     # Register application blueprints
-    # NOTE: /api/auth/* is now served natively by FastAPI (app/routers/auth.py).
-    # `load_user_from_token` remains wired here for unmigrated Flask routes only.
+    # NOTE: /api/auth/* and /auth/google/callback are now served natively by FastAPI
+    # (app/routers/auth.py & app/routers/oauth.py). `load_user_from_token` remains wired
+    # here for unmigrated Flask routes only.
     from .views import main_bp
     from .auth import load_user_from_token
     from .api import api_bp
     from .api.template import document_template_bp
     from .api.document_templates import document_templates_bp  # Document Templates module
     from .api.commercial_app import commercial_app_bp
-    from .api.google_auth import google_auth_bp
     app.register_blueprint(main_bp)
     app.register_blueprint(api_bp)
-    app.register_blueprint(google_auth_bp)
     app.register_blueprint(document_template_bp)
     app.register_blueprint(document_templates_bp)  # Document Templates module
     app.register_blueprint(commercial_app_bp)  # Commercial Application Builder module

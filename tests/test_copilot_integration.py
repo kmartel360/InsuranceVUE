@@ -25,7 +25,7 @@ def configure_copilot(app, monkeypatch):
     )
 
 
-def connect_test_account(app, client, test_user, monkeypatch):
+def connect_test_account(app, asgi_client, test_user, monkeypatch):
     configure_copilot(app, monkeypatch)
     monkeypatch.setattr(
         github_oauth_service,
@@ -39,28 +39,34 @@ def connect_test_account(app, client, test_user, monkeypatch):
     )
     with app.app_context():
         state = github_oauth_service.make_state_token(test_user.id)
-    response = client.get(
+    response = asgi_client.get(
         "/api/copilot/github/callback",
-        query_string={"code": "single-use-code", "state": state},
+        params={"code": "single-use-code", "state": state},
+        follow_redirects=False,
     )
     assert response.status_code == 302
-    assert "copilot_connected=1" in response.headers["Location"]
+    assert "copilot_connected=1" in response.headers["location"]
+    from flask import has_app_context
+    from app.extensions import db as _db
+
+    if has_app_context():
+        _db.session.remove()
 
 
-def test_copilot_github_endpoints_require_authentication(client):
-    assert client.get("/api/copilot/github/status").status_code == 401
-    assert client.get("/api/copilot/github/connect-url").status_code == 401
-    assert client.delete("/api/copilot/github/disconnect").status_code == 401
+def test_copilot_github_endpoints_require_authentication(asgi_client):
+    assert asgi_client.get("/api/copilot/github/status").status_code == 401
+    assert asgi_client.get("/api/copilot/github/connect-url").status_code == 401
+    assert asgi_client.delete("/api/copilot/github/disconnect").status_code == 401
 
 
 def test_connect_url_contains_user_bound_state_and_configured_callback(
-    app, client, auth_headers, test_user, monkeypatch,
+    app, asgi_client, auth_headers, test_user, monkeypatch,
 ):
     configure_copilot(app, monkeypatch)
-    response = client.get("/api/copilot/github/connect-url", headers=auth_headers)
+    response = asgi_client.get("/api/copilot/github/connect-url", headers=auth_headers)
     assert response.status_code == 200
 
-    authorization_url = response.get_json()["auth_url"]
+    authorization_url = response.json()["auth_url"]
     query = parse_qs(urlparse(authorization_url).query)
     assert urlparse(authorization_url).netloc == "github.com"
     assert query["client_id"] == ["github-client-id"]
@@ -71,7 +77,7 @@ def test_connect_url_contains_user_bound_state_and_configured_callback(
 
 
 def test_callback_encrypts_tokens_and_status_never_returns_credentials(
-    app, client, auth_headers, test_user, db, monkeypatch,
+    app, asgi_client, auth_headers, test_user, db, monkeypatch,
 ):
     configure_copilot(app, monkeypatch)
     monkeypatch.setattr(
@@ -92,12 +98,13 @@ def test_callback_encrypts_tokens_and_status_never_returns_credentials(
     with app.app_context():
         state = github_oauth_service.make_state_token(test_user.id)
 
-    callback = client.get(
+    callback = asgi_client.get(
         "/api/copilot/github/callback",
-        query_string={"code": "single-use-code", "state": state},
+        params={"code": "single-use-code", "state": state},
+        follow_redirects=False,
     )
     assert callback.status_code == 302
-    assert "copilot_connected=1" in callback.headers["Location"]
+    assert "copilot_connected=1" in callback.headers["location"]
 
     with app.app_context():
         user = db.session.get(models.User, test_user.id)
@@ -108,31 +115,32 @@ def test_callback_encrypts_tokens_and_status_never_returns_credentials(
         assert user.github_copilot_username == "kevin-martel"
         assert user.github_copilot_access_token_expires_at is not None
 
-    status = client.get("/api/copilot/github/status", headers=auth_headers)
+    status = asgi_client.get("/api/copilot/github/status", headers=auth_headers)
     assert status.status_code == 200
-    status_data = status.get_json()
+    status_data = status.json()
     assert status_data["configured"] is True
     assert status_data["connected"] is True
     assert status_data["username"] == "kevin-martel"
     assert status_data["connected_at"]
-    assert "github-access-secret" not in status.get_data(as_text=True)
-    assert "github-refresh-secret" not in status.get_data(as_text=True)
+    assert "github-access-secret" not in status.text
+    assert "github-refresh-secret" not in status.text
 
 
-def test_callback_rejects_invalid_state(app, client, monkeypatch):
+def test_callback_rejects_invalid_state(app, asgi_client, monkeypatch):
     monkeypatch.setitem(app.config, "FRONTEND_URL", "https://app.example.test")
-    response = client.get(
+    response = asgi_client.get(
         "/api/copilot/github/callback",
-        query_string={"code": "single-use-code", "state": "invalid"},
+        params={"code": "single-use-code", "state": "invalid"},
+        follow_redirects=False,
     )
     assert response.status_code == 302
-    assert response.headers["Location"].endswith(
+    assert response.headers["location"].endswith(
         "/account-settings?tab=integrations&copilot_error=state_invalid"
     )
 
 
 def test_callback_rejects_github_account_linked_to_another_user(
-    app, client, test_user, make_user, db, monkeypatch,
+    app, asgi_client, test_user, make_user, db, monkeypatch,
 ):
     configure_copilot(app, monkeypatch)
     other_user = make_user(email="copilot-linked@example.test", github_copilot_user_id=12345)
@@ -149,19 +157,20 @@ def test_callback_rejects_github_account_linked_to_another_user(
     with app.app_context():
         state = github_oauth_service.make_state_token(test_user.id)
 
-    response = client.get(
+    response = asgi_client.get(
         "/api/copilot/github/callback",
-        query_string={"code": "single-use-code", "state": state},
+        params={"code": "single-use-code", "state": state},
+        follow_redirects=False,
     )
     assert response.status_code == 302
-    assert "copilot_error=account_already_linked" in response.headers["Location"]
+    assert "copilot_error=account_already_linked" in response.headers["location"]
     with app.app_context():
         assert db.session.get(models.User, other_user.id).github_copilot_user_id == 12345
         assert db.session.get(models.User, test_user.id).github_copilot_user_id is None
 
 
 def test_disconnect_clears_all_linked_credentials(
-    app, client, auth_headers, test_user, db, monkeypatch,
+    app, asgi_client, auth_headers, test_user, db, monkeypatch,
 ):
     configure_copilot(app, monkeypatch)
     with app.app_context():
@@ -172,29 +181,37 @@ def test_disconnect_clears_all_linked_credentials(
         user.github_copilot_user_id = 12345
         db.session.commit()
 
-    response = client.delete("/api/copilot/github/disconnect", headers=auth_headers)
+    response = asgi_client.delete("/api/copilot/github/disconnect", headers=auth_headers)
     assert response.status_code == 200
-    assert response.get_json() == {"message": "GitHub Copilot account disconnected."}
+    assert response.json() == {"message": "GitHub Copilot account disconnected."}
     db.session.expire_all()
     user = db.session.get(models.User, test_user.id)
     assert user.github_copilot_access_token is None
     assert user.github_copilot_refresh_token is None
-    status = client.get("/api/copilot/github/status", headers=auth_headers)
-    assert status.get_json()["connected"] is False, status.get_json()
-    assert status.get_json()["username"] is None
+    status = asgi_client.get("/api/copilot/github/status", headers=auth_headers)
+    assert status.json()["connected"] is False, status.json()
+    assert status.json()["username"] is None
 
 
 def test_campaign_copy_requires_a_connected_account_and_valid_brief(
-    app, client, auth_headers, test_user, db, monkeypatch,
+    app, asgi_client, auth_headers, test_user, db, monkeypatch,
 ):
     configure_copilot(app, monkeypatch)
-    response = client.post("/api/copilot/github/campaign-copy", headers=auth_headers, json={})
+    response = asgi_client.post(
+        "/api/copilot/github/campaign-copy",
+        headers=auth_headers,
+        json={
+            "brief": "Valid brief for testing disconnected state",
+            "audience": "home",
+            "platforms": ["facebook"],
+        },
+    )
     assert response.status_code == 409
 
-    connect_test_account(app, client, test_user, monkeypatch)
-    status = client.get("/api/copilot/github/status", headers=auth_headers)
-    assert status.get_json()["connected"] is True, status.get_json()
-    response = client.post(
+    connect_test_account(app, asgi_client, test_user, monkeypatch)
+    status = asgi_client.get("/api/copilot/github/status", headers=auth_headers)
+    assert status.json()["connected"] is True, status.json()
+    response = asgi_client.post(
         "/api/copilot/github/campaign-copy",
         headers=auth_headers,
         json={
@@ -207,9 +224,9 @@ def test_campaign_copy_requires_a_connected_account_and_valid_brief(
 
 
 def test_campaign_copy_returns_editable_copy_without_saving_a_post(
-    app, client, auth_headers, test_user, db, monkeypatch,
+    app, asgi_client, auth_headers, test_user, db, monkeypatch,
 ):
-    connect_test_account(app, client, test_user, monkeypatch)
+    connect_test_account(app, asgi_client, test_user, monkeypatch)
     monkeypatch.setattr(
         campaign_copy_service,
         "generate_campaign_copy",
@@ -218,7 +235,7 @@ def test_campaign_copy_returns_editable_copy_without_saving_a_post(
             "caption": "Speak with your broker about changes in your household.",
         },
     )
-    response = client.post(
+    response = asgi_client.post(
         "/api/copilot/github/campaign-copy",
         headers=auth_headers,
         json={
@@ -229,7 +246,7 @@ def test_campaign_copy_returns_editable_copy_without_saving_a_post(
         },
     )
     assert response.status_code == 200
-    assert response.get_json()["data"] == {
+    assert response.json()["data"] == {
         "title": "Review your seasonal risks",
         "caption": "Speak with your broker about changes in your household.",
     }

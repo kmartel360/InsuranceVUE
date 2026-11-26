@@ -6,7 +6,9 @@ type ApiSchemas = components["schemas"];
 export type RewriteEarningsSummary = ApiSchemas["RewriteEarningsSummary"];
 export type RewriteEarningsMonthly = ApiSchemas["RewriteEarningsMonthly"];
 export type RewriteEarningsBreakdown = ApiSchemas["RewriteEarningsBreakdown"];
-export type RewriteEarningsResponse = ApiSchemas["RewriteEarningsResponse"];
+export type RewriteEarningsResponse = ApiSchemas["RewriteEarningsResponse"] & {
+  available_fiscal_years?: number[];
+};
 export type RewriteEarningsTransaction = ApiSchemas["RewriteEarningsTransaction"];
 export type RewriteEarningsAdjustmentLine = ApiSchemas["RewriteEarningsAdjustmentLine"];
 export type RewriteReconciliationResult = ApiSchemas["RewriteReconciliationResult"];

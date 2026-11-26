@@ -1,16 +1,6 @@
-"""
-Shared Google OAuth callback — handles the single redirect_uri registered with
-Google for all three purposes (connect, login_link, login), dispatched by the
-`purpose` claim in the `state` JWT. OAuth plumbing (auth URLs, token exchange,
-credential refresh) lives in app/services/google/oauth_service.py; the
-Calendar and Contacts APIs that use the resulting stored credentials live in
-app/api/google_calendar.py and app/api/google_contacts.py respectively.
+"""DEPRECATED(modernization): Legacy Flask Google OAuth callback superseded by ``app/routers/oauth.py``.
 
-Routes:
-  GET /auth/google/callback  → handles Google redirect for all three OAuth purposes:
-                                 connect    — Calendar/Contacts connect (stores tokens)
-                                 login_link — link google_sub for Sign in with Google (app/auth.py)
-                                 login      — unauthenticated sign-in attempt (app/auth.py)
+Unregistered from ``app/__init__.py``. Safe to delete once OAuth migration soak completes.
 """
 
 from __future__ import annotations

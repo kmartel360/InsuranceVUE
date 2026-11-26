@@ -89,6 +89,7 @@ class RewriteEarningsBreakdown(LenientModel):
 
 class RewriteEarningsResponse(LenientModel):
     fiscal_year: int
+    available_fiscal_years: list[int] = Field(default_factory=list)
     period: str
     summary: RewriteEarningsSummary
     monthly: list[RewriteEarningsMonthly]

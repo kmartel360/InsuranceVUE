@@ -113,6 +113,7 @@ class SocialImageGenerationSchema(Schema):
     apply_branding = fields.Boolean(load_default=True)
 
 
+# DEPRECATED(modernization): Superseded by app/schemas/oauth.py (CopilotCampaignBriefRequest).
 class CopilotCampaignBriefSchema(Schema):
     brief = fields.String(required=True, validate=validate.Length(min=4, max=500))
     audience = fields.String(

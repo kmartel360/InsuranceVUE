@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Checkbox from "primevue/checkbox";
 import InputNumber from "primevue/inputnumber";
+import Select from "primevue/select";
 import RewriteEarningsPage from "./RewriteEarningsPage.vue";
 import RewriteEarningsMonthDetailPage from "./RewriteEarningsMonthDetailPage.vue";
 import type {
@@ -170,6 +171,62 @@ describe("Rewrite Earnings adjustments", () => {
 
     expect(mocks.delete).toHaveBeenCalledExactlyOnceWith("/earnings-adjustments/7");
     expect(mocks.post).not.toHaveBeenCalled();
+  });
+
+  it("exposes upcoming FY 2027 as soon as available_fiscal_years includes it and renders KPIs for it", async () => {
+    mocks.get.mockImplementation(
+      async (url: string, config: { params: { fiscal_year: number } }) => {
+        if (url === "/earnings-adjustments") return ok([]);
+        const fy = config.params.fiscal_year;
+        return ok({
+          ...earnings(fy),
+          available_fiscal_years: [2027, 2026],
+          monthly: [
+            {
+              month: `${fy}-01`,
+              new_business: 0,
+              renewal: 650,
+              adjustment: 0,
+              total: 650,
+              policy_count: 3,
+            },
+          ],
+          summary: {
+            new_business: 0,
+            renewal: 650,
+            transaction_commission: 650,
+            adjustment: 0,
+            total: 650,
+            policy_count: 3,
+          },
+          by_company: [{ name: "Intact Insurance", new_business: 0, renewal: 650, total: 650, count: 3 }],
+          by_line_of_business: [{ name: "Personal Auto", new_business: 0, renewal: 650, total: 650, count: 3 }],
+        });
+      },
+    );
+
+    wrapper = mount(RewriteEarningsPage, { global });
+    await flushPromises();
+
+    // Even in March 2026 (system time), FY 2027 must appear in the fiscal year selector!
+    const fySelect = wrapper.findComponent(Select);
+    const optionValues = (fySelect.props("options") as Array<{ value: number }>).map((o) => o.value);
+    expect(optionValues).toContain(2027);
+    expect(optionValues[0]).toBe(2027);
+
+    // Switch to FY 2027 and verify upcoming KPIs & revenue mix render cleanly
+    fySelect.vm.$emit("update:modelValue", 2027);
+    fySelect.vm.$emit("change");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Upcoming · Jan 2027");
+    expect(wrapper.text()).toContain("$650");
+    expect(wrapper.text()).toContain("Intact Insurance");
+
+    // Toggle revenue mix to By LOB
+    const byLobBtn = wrapper.findAll("button").find((b) => b.text().trim() === "By LOB")!;
+    await byLobBtn.trigger("click");
+    expect(wrapper.text()).toContain("Personal Auto");
   });
 });
 

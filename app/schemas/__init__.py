@@ -75,6 +75,12 @@ from .iam import (
     UserSessionsEnvelope,
     UsersListResponse,
 )
+from .oauth import (
+    CopilotCampaignBriefRequest,
+    CopilotCampaignCopyResponse,
+    GitHubCopilotConnectUrlResponse,
+    GitHubCopilotStatusResponse,
+)
 
 __all__ = [
     "AdminCreateUserRequest",
@@ -87,11 +93,15 @@ __all__ = [
     "BranchAccessResponse",
     "BranchAccessUpdateResponse",
     "ChangeSelfPasswordRequest",
+    "CopilotCampaignBriefRequest",
+    "CopilotCampaignCopyResponse",
     "CreateRoleRequest",
     "DeactivateUserResponse",
     "EffectiveAccessResponse",
     "EmailEntry",
     "ForgotPasswordRequest",
+    "GitHubCopilotConnectUrlResponse",
+    "GitHubCopilotStatusResponse",
     "GoogleAuthUrlResponse",
     "GoogleSignInStatusResponse",
     "IamAuditLogItem",

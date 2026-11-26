@@ -1,0 +1,505 @@
+"""FastAPI OAuth Callback & Integration Router (Google OAuth + GitHub Copilot).
+
+Replaces legacy Flask blueprints:
+- ``app/api/google_auth.py`` (``GET /auth/google/callback`` — shared redirect URI for
+  Google Sign-In ``login``, ``login_link``, and Google Calendar/Contacts ``connect``)
+- ``app/api/copilot_integration.py`` (``/api/copilot/github/*`` — GitHub Copilot OAuth
+  account linking & isolated campaign-copy endpoint)
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import UTC, datetime
+from typing import Any
+
+import sqlalchemy as sa
+from fastapi import Depends, Query, Request, status
+from fastapi.responses import JSONResponse, RedirectResponse
+from sqlalchemy.orm import Session
+
+import models
+from app.config import get_config
+from app.extensions import db
+from app.fastapi_deps import get_current_user, get_db
+from app.observability import bind_actor, get_logger
+from app.routers.auth import _set_auth_cookies
+from app.routers.base import create_router
+from app.schemas.auth import MessageResponse
+from app.schemas.oauth import (
+    CopilotCampaignBriefRequest,
+    CopilotCampaignCopyResponse,
+    GitHubCopilotConnectUrlResponse,
+    GitHubCopilotStatusResponse,
+)
+from app.services.auth.auth_service import generate_access_token, generate_refresh_token
+from app.services.copilot import campaign_copy_service
+from app.services.copilot import github_oauth_service as github_oauth
+from app.services.google import oauth_service
+from app.services.google.logging_setup import get_google_auth_logger
+from app.utils.core.audit import create_audit_log
+
+logger = get_logger(__name__)
+
+router = create_router(prefix="", tags=["OAuth & Integrations"])
+
+
+def _google_frontend_base() -> str:
+    return str(get_config("FRONTEND_URL", "https://insure.kmartel.com") or "https://insure.kmartel.com").rstrip("/")
+
+
+def _copilot_frontend_redirect(result: str) -> str:
+    base = str(get_config("FRONTEND_URL", "http://localhost:5173") or "http://localhost:5173").rstrip("/")
+    return f"{base}/account-settings?tab=integrations&{result}"
+
+
+# ===========================================================================
+# Google OAuth Callback (GET /auth/google/callback)
+# ===========================================================================
+
+
+@router.get("/auth/google/callback", include_in_schema=False)
+def google_oauth_callback(
+    request: Request,
+    error: str | None = Query(default=None),
+    code: str = Query(default=""),
+    state: str = Query(default=""),
+    session: Session = Depends(get_db),
+) -> RedirectResponse:
+    """Handle redirect from Google — dispatches by signed ``state.purpose``."""
+    os.environ.setdefault("OAUTHLIB_INSECURE_TRANSPORT", "1")
+    os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
+
+    frontend_base = _google_frontend_base()
+    gauth_log = get_google_auth_logger()
+    redacted_args = {
+        k: ("<redacted>" if k in ("code", "state") else v)
+        for k, v in request.query_params.items()
+    }
+    remote_addr = request.client.host if request.client else None
+    gauth_log.info("oauth_callback: incoming request args=%s remote_addr=%s", redacted_args, remote_addr)
+
+    if error:
+        logger.warning("auth.google.callback.denied", error=error)
+        gauth_log.warning("oauth_callback: Google returned error=%s", error)
+        return RedirectResponse(
+            url=f"{frontend_base}/account-settings?google_error=access_denied",
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    if not code or not state:
+        logger.warning("auth.google.callback.missing_params", has_code=bool(code), has_state=bool(state))
+        gauth_log.error("oauth_callback: missing code or state (code_present=%s state_present=%s)", bool(code), bool(state))
+        return RedirectResponse(
+            url=f"{frontend_base}/account-settings?google_error=invalid_response",
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    state_payload = oauth_service.verify_state_token(state)
+    if not state_payload:
+        logger.warning("auth.google.callback.invalid_state")
+        gauth_log.error("oauth_callback: invalid or expired state token (state_len=%s)", len(state))
+        return RedirectResponse(
+            url=f"{frontend_base}/account-settings?google_error=state_invalid",
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    purpose = str(state_payload.get("purpose") or "connect")
+    raw_uid = state_payload.get("user_id")
+    user_id = int(raw_uid) if isinstance(raw_uid, int) else None
+    gauth_log.info("oauth_callback: dispatching purpose=%s user_id=%s", purpose, user_id)
+
+    if purpose == "login_link":
+        return _handle_google_login_link(session, code, state, user_id, frontend_base)
+    if purpose == "login":
+        return _handle_google_login(session, code, state, frontend_base)
+    return _handle_google_connect(session, code, state, user_id, frontend_base)
+
+
+def _handle_google_connect(
+    session: Session,
+    code: str,
+    state: str,
+    user_id: int | None,
+    frontend_base: str,
+) -> RedirectResponse:
+    gauth_log = get_google_auth_logger()
+    user = session.get(models.User, user_id) if user_id else None
+    if user is None or not user.active:
+        gauth_log.error("_handle_connect_callback: user_not_found (user_id=%s)", user_id)
+        return RedirectResponse(
+            url=f"{frontend_base}/account-settings?google_error=user_not_found",
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    try:
+        creds = oauth_service.exchange_code_for_credentials(code, state)
+        user.google_calendar_access_token = creds.token
+        user.google_calendar_refresh_token = creds.refresh_token
+        user.google_calendar_token_expiry = creds.expiry
+
+        try:
+            user_info = oauth_service.get_userinfo(creds)
+            user.google_calendar_email = user_info.get("email")
+        except Exception:
+            logger.warning("auth.google.connect.userinfo_failed", user_id=user.id)
+            gauth_log.exception("_handle_connect_callback: get_userinfo failed for user %s", user.id)
+            user.google_calendar_email = None
+
+        bind_actor(user.id, user.email)
+        create_audit_log(
+            db,
+            operation="google_connect",
+            entity_type="User",
+            entity_id=user.id,
+            changes={"google_calendar_email": user.google_calendar_email},
+            note="Connected Google Calendar/Contacts OAuth",
+        )
+        session.commit()
+        logger.info("auth.google.connect.succeeded", user_id=user.id)
+        gauth_log.info("_handle_connect_callback: SUCCESS user=%s email=%s", user.id, user.google_calendar_email)
+    except Exception as exc:
+        exc_type = type(exc).__name__
+        session.rollback()
+        if exc_type == "InvalidGrantError":
+            fresh_user = session.get(models.User, user_id) if user_id else None
+            if fresh_user and fresh_user.google_calendar_refresh_token:
+                logger.warning("auth.google.connect.duplicate_callback_ok", user_id=user_id)
+                gauth_log.warning(
+                    "_handle_connect_callback: invalid_grant treated as success (duplicate callback) user=%s",
+                    user_id,
+                )
+                return RedirectResponse(
+                    url=f"{frontend_base}/account-settings?google_connected=1",
+                    status_code=status.HTTP_302_FOUND,
+                )
+        logger.exception("auth.google.connect.failed", user_id=user_id, exc_type=exc_type)
+        gauth_log.exception("_handle_connect_callback: token exchange FAILED user=%s exc_type=%s", user_id, exc_type)
+        return RedirectResponse(
+            url=f"{frontend_base}/account-settings?google_error=token_exchange_failed&hint={exc_type}",
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    return RedirectResponse(
+        url=f"{frontend_base}/account-settings?google_connected=1",
+        status_code=status.HTTP_302_FOUND,
+    )
+
+
+def _handle_google_login_link(
+    session: Session,
+    code: str,
+    state: str,
+    user_id: int | None,
+    frontend_base: str,
+) -> RedirectResponse:
+    gauth_log = get_google_auth_logger()
+    user = session.get(models.User, user_id) if user_id else None
+    if user is None or not user.active:
+        gauth_log.error("_handle_login_link_callback: user_not_found (user_id=%s)", user_id)
+        return RedirectResponse(
+            url=f"{frontend_base}/account-settings?tab=integrations&google_signin_error=user_not_found",
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    try:
+        creds = oauth_service.exchange_code_for_credentials(code, state, scopes=oauth_service.LOGIN_SCOPES)
+        info = oauth_service.get_userinfo(creds)
+        sub = info.get("id")
+        email = info.get("email")
+    except Exception:
+        session.rollback()
+        logger.exception("auth.google.link.failed", user_id=user_id)
+        gauth_log.exception("_handle_login_link_callback: token exchange/userinfo FAILED user=%s", user_id)
+        return RedirectResponse(
+            url=f"{frontend_base}/account-settings?tab=integrations&google_signin_error=token_exchange_failed",
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    if not sub:
+        gauth_log.error("_handle_login_link_callback: userinfo response missing sub (user=%s)", user_id)
+        return RedirectResponse(
+            url=f"{frontend_base}/account-settings?tab=integrations&google_signin_error=invalid_response",
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    existing_id = session.execute(
+        sa.select(models.User.id).where(models.User.google_sub == sub, models.User.id != user.id).limit(1)
+    ).scalar_one_or_none()
+    if existing_id is not None:
+        logger.warning("auth.google.link.already_linked", user_id=user.id, existing_user_id=existing_id)
+        gauth_log.warning("_handle_login_link_callback: sub already linked to user %s", existing_id)
+        return RedirectResponse(
+            url=f"{frontend_base}/account-settings?tab=integrations&google_signin_error=already_linked",
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    user.google_sub = sub
+    user.google_login_email = email
+    bind_actor(user.id, user.email)
+    create_audit_log(
+        db,
+        operation="google_signin_link",
+        entity_type="User",
+        entity_id=user.id,
+        changes={"google_login_email": email},
+        note="Linked Google Sign-In identity",
+    )
+    session.commit()
+    logger.info("auth.google.link.succeeded", user_id=user.id)
+    gauth_log.info("_handle_login_link_callback: SUCCESS user=%s email=%s", user.id, email)
+    return RedirectResponse(
+        url=f"{frontend_base}/account-settings?tab=integrations&google_signin_linked=1",
+        status_code=status.HTTP_302_FOUND,
+    )
+
+
+def _handle_google_login(
+    session: Session,
+    code: str,
+    state: str,
+    frontend_base: str,
+) -> RedirectResponse:
+    gauth_log = get_google_auth_logger()
+    try:
+        creds = oauth_service.exchange_code_for_credentials(code, state, scopes=oauth_service.LOGIN_SCOPES)
+        info = oauth_service.get_userinfo(creds)
+        sub = info.get("id")
+    except Exception:
+        logger.exception("auth.google.login.exchange_failed")
+        gauth_log.exception("_handle_login_callback: token exchange/userinfo FAILED")
+        return RedirectResponse(
+            url=f"{frontend_base}/login?google_error=token_exchange_failed",
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    if not sub:
+        gauth_log.error("_handle_login_callback: userinfo response missing sub")
+        return RedirectResponse(
+            url=f"{frontend_base}/login?google_error=invalid_response",
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    user = session.execute(
+        sa.select(models.User).where(models.User.google_sub == sub).limit(1)
+    ).scalar_one_or_none()
+    if user is None or not user.active:
+        logger.warning("auth.google.login.unlinked")
+        gauth_log.warning("_handle_login_callback: unlinked/unknown Google account")
+        return RedirectResponse(
+            url=f"{frontend_base}/login?google_error=account_not_linked",
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    access_token = generate_access_token(user)
+    refresh_token = generate_refresh_token(session, user)
+
+    resp = RedirectResponse(
+        url=f"{frontend_base}/accounts?google_login=1",
+        status_code=status.HTTP_302_FOUND,
+    )
+    _set_auth_cookies(
+        resp,
+        access_token=access_token,
+        refresh_token=refresh_token,
+        remember_me=True,
+    )
+    logger.info("auth.login.succeeded", user_id=user.id, method="google")
+    gauth_log.info("_handle_login_callback: SUCCESS user=%s", user.id)
+    return resp
+
+
+# ===========================================================================
+# GitHub Copilot OAuth & Campaign Copy (/api/copilot/github/*)
+# ===========================================================================
+
+
+@router.get("/api/copilot/github/status", response_model=GitHubCopilotStatusResponse)
+def copilot_github_status(
+    current_user: models.User = Depends(get_current_user),
+) -> Any:
+    return {
+        "configured": github_oauth.is_configured(),
+        "connected": bool(current_user.github_copilot_access_token),
+        "username": current_user.github_copilot_username,
+        "connected_at": (
+            current_user.github_copilot_connected_at.isoformat()
+            if current_user.github_copilot_connected_at
+            else None
+        ),
+    }
+
+
+@router.get("/api/copilot/github/connect-url", response_model=GitHubCopilotConnectUrlResponse)
+def copilot_github_connect_url(
+    current_user: models.User = Depends(get_current_user),
+) -> Any:
+    if not github_oauth.is_configured():
+        return JSONResponse(
+            status_code=503,
+            content={"error": "GitHub Copilot integration is not configured."},
+        )
+    state = github_oauth.make_state_token(current_user.id)
+    return {"auth_url": github_oauth.build_authorization_url(state)}
+
+
+@router.post("/api/copilot/github/campaign-copy", response_model=CopilotCampaignCopyResponse)
+def copilot_github_campaign_copy(
+    payload: CopilotCampaignBriefRequest,
+    current_user: models.User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> Any:
+    if not current_user.github_copilot_access_token:
+        return JSONResponse(
+            status_code=409,
+            content={"error": "Connect your GitHub Copilot account to continue."},
+        )
+
+    brief = payload.model_dump()
+    try:
+        generated = campaign_copy_service.generate_campaign_copy(current_user.id, brief)
+    except github_oauth.CopilotIntegrationError as exc:
+        message = str(exc)
+        status_code = 409 if message.startswith(("Connect", "Reconnect")) else 502
+        return JSONResponse(
+            status_code=status_code,
+            content={"error": "Copilot request failed", "message": message},
+        )
+    except Exception as exc:
+        logger.warning(
+            "copilot.campaign_copy.failed",
+            user_id=current_user.id,
+            exc_type=type(exc).__name__,
+        )
+        return JSONResponse(
+            status_code=502,
+            content={
+                "error": "Copilot request failed",
+                "message": "Copilot could not generate campaign copy. Please try again.",
+            },
+        )
+
+    create_audit_log(
+        db,
+        operation="generate",
+        entity_type="copilot_campaign_copy",
+        entity_id=current_user.id,
+        note=f"Generated campaign copy for {brief['audience']} audience on {', '.join(brief['platforms'])}.",
+    )
+    session.commit()
+    return {"success": True, "data": generated}
+
+
+@router.get("/api/copilot/github/callback", include_in_schema=False)
+def copilot_github_callback(
+    error: str | None = Query(default=None),
+    code: str = Query(default=""),
+    state: str = Query(default=""),
+    session: Session = Depends(get_db),
+) -> RedirectResponse:
+    if error:
+        logger.warning("copilot.github.callback.denied", error=error)
+        return RedirectResponse(
+            url=_copilot_frontend_redirect("copilot_error=access_denied"),
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    state_data = github_oauth.verify_state_token(state) if state else None
+    if not code or not state_data:
+        logger.warning("copilot.github.callback.invalid_state")
+        return RedirectResponse(
+            url=_copilot_frontend_redirect("copilot_error=state_invalid"),
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    raw_uid = state_data.get("user_id")
+    user = session.get(models.User, int(raw_uid)) if isinstance(raw_uid, int) else None
+    if user is None or not user.active:
+        return RedirectResponse(
+            url=_copilot_frontend_redirect("copilot_error=user_not_found"),
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    try:
+        token_data = github_oauth.exchange_code(code)
+        github_user = github_oauth.get_github_user(token_data["access_token"])
+        linked_id = session.execute(
+            sa.select(models.User.id)
+            .where(
+                models.User.github_copilot_user_id == github_user["id"],
+                models.User.id != user.id,
+            )
+            .limit(1)
+        ).scalar_one_or_none()
+        if linked_id is not None:
+            return RedirectResponse(
+                url=_copilot_frontend_redirect("copilot_error=account_already_linked"),
+                status_code=status.HTTP_302_FOUND,
+            )
+
+        user.github_copilot_access_token = github_oauth.encrypt_token(token_data["access_token"])
+        user.github_copilot_refresh_token = github_oauth.encrypt_token(token_data.get("refresh_token"))
+        user.github_copilot_access_token_expires_at = github_oauth.expires_at(token_data, "expires_in")
+        user.github_copilot_refresh_token_expires_at = github_oauth.expires_at(
+            token_data, "refresh_token_expires_in"
+        )
+        user.github_copilot_user_id = github_user["id"]
+        user.github_copilot_username = str(github_user["login"])[:39]
+        user.github_copilot_connected_at = datetime.now(UTC).replace(tzinfo=None)
+
+        bind_actor(user.id, user.email)
+        create_audit_log(
+            db,
+            operation="connect",
+            entity_type="user_github_copilot",
+            entity_id=user.id,
+            note=f"GitHub account {user.github_copilot_username} connected.",
+        )
+        session.commit()
+    except Exception as exc:
+        session.rollback()
+        logger.warning(
+            "copilot.github.callback.failed",
+            user_id=user.id,
+            exc_type=type(exc).__name__,
+        )
+        return RedirectResponse(
+            url=_copilot_frontend_redirect("copilot_error=connection_failed"),
+            status_code=status.HTTP_302_FOUND,
+        )
+
+    logger.info("copilot.github.connected", user_id=user.id, github_username=user.github_copilot_username)
+    return RedirectResponse(
+        url=_copilot_frontend_redirect("copilot_connected=1"),
+        status_code=status.HTTP_302_FOUND,
+    )
+
+
+@router.delete("/api/copilot/github/disconnect", response_model=MessageResponse)
+def copilot_github_disconnect(
+    current_user: models.User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> Any:
+    session.execute(
+        sa.update(models.User)
+        .where(models.User.id == current_user.id)
+        .values(
+            github_copilot_access_token=None,
+            github_copilot_refresh_token=None,
+            github_copilot_access_token_expires_at=None,
+            github_copilot_refresh_token_expires_at=None,
+            github_copilot_user_id=None,
+            github_copilot_username=None,
+            github_copilot_connected_at=None,
+        )
+    )
+    create_audit_log(
+        db,
+        operation="disconnect",
+        entity_type="user_github_copilot",
+        entity_id=current_user.id,
+        note="GitHub Copilot account disconnected.",
+    )
+    session.commit()
+    logger.info("copilot.github.disconnected", user_id=current_user.id)
+    return {"message": "GitHub Copilot account disconnected."}

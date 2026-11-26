@@ -882,6 +882,75 @@
         "title": "ChangeSelfPasswordRequest",
         "type": "object"
       },
+      "CopilotCampaignBriefRequest": {
+        "properties": {
+          "audience": {
+            "enum": [
+              "home",
+              "auto",
+              "commercial",
+              "general"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
+          "brief": {
+            "maxLength": 500,
+            "minLength": 4,
+            "title": "Brief",
+            "type": "string"
+          },
+          "platforms": {
+            "items": {
+              "enum": [
+                "facebook",
+                "instagram"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Platforms",
+            "type": "array"
+          },
+          "tone": {
+            "default": "professional",
+            "enum": [
+              "professional",
+              "friendly",
+              "educational"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "brief",
+          "audience",
+          "platforms"
+        ],
+        "title": "CopilotCampaignBriefRequest",
+        "type": "object"
+      },
+      "CopilotCampaignCopyResponse": {
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "CopilotCampaignCopyResponse",
+        "type": "object"
+      },
       "CreateRoleRequest": {
         "properties": {
           "description": {
@@ -1022,6 +1091,61 @@
           "email"
         ],
         "title": "ForgotPasswordRequest",
+        "type": "object"
+      },
+      "GitHubCopilotConnectUrlResponse": {
+        "properties": {
+          "auth_url": {
+            "title": "Auth Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "auth_url"
+        ],
+        "title": "GitHubCopilotConnectUrlResponse",
+        "type": "object"
+      },
+      "GitHubCopilotStatusResponse": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "configured",
+          "connected",
+          "username",
+          "connected_at"
+        ],
+        "title": "GitHubCopilotStatusResponse",
         "type": "object"
       },
       "GoogleAuthUrlResponse": {
@@ -5425,6 +5549,110 @@
         "summary": "Verify",
         "tags": [
           "Auth & IAM"
+        ]
+      }
+    },
+    "/api/copilot/github/campaign-copy": {
+      "post": {
+        "operationId": "copilot_github_campaign_copy_api_copilot_github_campaign_copy_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopilotCampaignBriefRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopilotCampaignCopyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Copilot Github Campaign Copy",
+        "tags": [
+          "OAuth & Integrations"
+        ]
+      }
+    },
+    "/api/copilot/github/connect-url": {
+      "get": {
+        "operationId": "copilot_github_connect_url_api_copilot_github_connect_url_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubCopilotConnectUrlResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Copilot Github Connect Url",
+        "tags": [
+          "OAuth & Integrations"
+        ]
+      }
+    },
+    "/api/copilot/github/disconnect": {
+      "delete": {
+        "operationId": "copilot_github_disconnect_api_copilot_github_disconnect_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Copilot Github Disconnect",
+        "tags": [
+          "OAuth & Integrations"
+        ]
+      }
+    },
+    "/api/copilot/github/status": {
+      "get": {
+        "operationId": "copilot_github_status_api_copilot_github_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubCopilotStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Copilot Github Status",
+        "tags": [
+          "OAuth & Integrations"
         ]
       }
     },

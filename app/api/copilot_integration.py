@@ -1,4 +1,7 @@
-"""GitHub Copilot account linking endpoints."""
+"""DEPRECATED(modernization): Legacy Flask GitHub Copilot OAuth blueprint superseded by ``app/routers/oauth.py``.
+
+Unregistered from ``app/api/__init__.py``. Safe to delete once OAuth migration soak completes.
+"""
 
 from __future__ import annotations
 

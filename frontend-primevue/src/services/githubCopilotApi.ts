@@ -1,19 +1,17 @@
 import { api } from "@/services/api";
+import type { components } from "@/api/generated/schema";
 
-export interface GitHubCopilotStatus {
-  configured: boolean;
-  connected: boolean;
-  username: string | null;
-  connected_at: string | null;
-}
+export type GitHubCopilotStatus = components["schemas"]["GitHubCopilotStatusResponse"];
 
 export const githubCopilotApi = {
   getStatus(): Promise<{ data: GitHubCopilotStatus }> {
-    return api.get("/copilot/github/status");
+    return api.get<GitHubCopilotStatus>("/copilot/github/status");
   },
 
-  getConnectUrl(): Promise<{ data: { auth_url: string } }> {
-    return api.get("/copilot/github/connect-url");
+  getConnectUrl(): Promise<{ data: components["schemas"]["GitHubCopilotConnectUrlResponse"] }> {
+    return api.get<components["schemas"]["GitHubCopilotConnectUrlResponse"]>(
+      "/copilot/github/connect-url",
+    );
   },
 
   disconnect(): Promise<void> {

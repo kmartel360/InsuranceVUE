@@ -188,11 +188,11 @@ def test_branding_logo_must_belong_to_current_user(client, auth_headers, make_us
 
 
 def test_image_generation_returns_branded_preview_without_saving(
-    client, auth_headers, test_user, app, monkeypatch, db,
+    client, asgi_client, auth_headers, test_user, app, monkeypatch, db,
 ):
     from tests.test_copilot_integration import connect_test_account
     from app.services.copilot import image_generation_service
-    connect_test_account(app, client, test_user, monkeypatch)
+    connect_test_account(app, asgi_client, test_user, monkeypatch)
     client.put('/api/social-content/branding', headers=auth_headers, json={
         'business_name': 'All-Risks', 'broker_name': 'Kevin Martel',
         'tagline': 'Protect what matters most.',
@@ -211,13 +211,13 @@ def test_image_generation_returns_branded_preview_without_saving(
 
 
 def test_image_generation_validates_request_and_rejects_bad_provider_bytes(
-    client, auth_headers, test_user, app, monkeypatch,
+    client, asgi_client, auth_headers, test_user, app, monkeypatch,
 ):
     from tests.test_copilot_integration import connect_test_account
     from app.services.copilot import image_generation_service
     assert client.post('/api/social-content/generate-image', json={}).status_code == 401
     assert client.post('/api/social-content/generate-image', headers=auth_headers, json={}).status_code == 422
-    connect_test_account(app, client, test_user, monkeypatch)
+    connect_test_account(app, asgi_client, test_user, monkeypatch)
     monkeypatch.setattr(image_generation_service, 'generate_image', lambda *args: b'not an image')
     response = client.post('/api/social-content/generate-image', headers=auth_headers, json={
         'prompt': 'Ontario home on a clear winter morning', 'format': 'square',

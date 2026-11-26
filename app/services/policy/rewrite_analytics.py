@@ -42,6 +42,72 @@ def _statement_months(fiscal_year):
     }
 
 
+def _fiscal_year_for_statement_month(statement_month):
+    if not statement_month:
+        return None
+    try:
+        payment_month = _payment_month(statement_month)
+        return int(payment_month.split("-")[0])
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def _fiscal_year_for_payment_month(payment_month):
+    if not payment_month:
+        return None
+    try:
+        return int(str(payment_month).split("-")[0])
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def available_fiscal_years(writing_user_id):
+    """Return sorted descending fiscal years with confirmed earnings or adjustments.
+
+    December statement months pay out in January of the following year (FY+1),
+    so as soon as a confirmed December statement transaction or next-year payment
+    adjustment exists, that upcoming fiscal year is included automatically.
+    """
+    today = datetime.now(_TORONTO).date()
+    years = {today.year}
+    if today.month == 12:
+        years.add(today.year + 1)
+
+    for model in LEDGERS.values():
+        stmt_rows = (
+            db.session.query(model.statement_month)
+            .join(
+                models.PolicyRewriteQuote,
+                model.quote_id == models.PolicyRewriteQuote.id,
+            )
+            .filter(
+                models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+                models.PolicyRewriteQuote.status == "issued",
+                model.status == "confirmed",
+                model.statement_month.isnot(None),
+            )
+            .distinct()
+            .all()
+        )
+        for (statement_month,) in stmt_rows:
+            fy = _fiscal_year_for_statement_month(statement_month)
+            if fy is not None:
+                years.add(fy)
+
+    adj_rows = (
+        db.session.query(models.EarningsAdjustment.payment_month)
+        .filter(models.EarningsAdjustment.payment_month.isnot(None))
+        .distinct()
+        .all()
+    )
+    for (payment_month,) in adj_rows:
+        fy = _fiscal_year_for_payment_month(payment_month)
+        if fy is not None:
+            years.add(fy)
+
+    return sorted(years, reverse=True)
+
+
 def _company_rate(snapshot):
     try:
         return float(snapshot["company"]["rate"])
@@ -263,6 +329,7 @@ def earnings(writing_user_id, fiscal_year):
 
     return {
         "fiscal_year": fiscal_year,
+        "available_fiscal_years": available_fiscal_years(writing_user_id),
         "period": (
             f"December {fiscal_year - 1} - November {fiscal_year} "
             f"(Paid in {fiscal_year})"
