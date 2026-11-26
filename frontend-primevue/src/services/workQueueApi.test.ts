@@ -156,5 +156,13 @@ describe("workQueueApi helpers", () => {
     expect(formatWorkQueueTiming(xDate)).toBe("3d overdue");
     expect(resolveWorkQueueTargetRoute(activity)).toBe("/accounts/100234?tab=activities");
     expect(formatWorkQueueTiming(activity)).toBe("Unscheduled");
+
+    const standalone: WorkQueueItem = {
+      ...activity,
+      id: "activity:4",
+      customer_code: null,
+      client_name: null,
+    };
+    expect(resolveWorkQueueTargetRoute(standalone)).toBe("/activities?view=list");
   });
 });

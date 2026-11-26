@@ -12,19 +12,21 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-            >Client <span class="text-red-500">*</span></label
+            >Client
+            <span class="text-surface-400 font-normal normal-case">(optional)</span></label
           >
           <AutoComplete
             v-model="clientSearch"
             :suggestions="clientSuggestions"
             option-label="label"
-            placeholder="Search by code or name…"
+            placeholder="Search client or leave blank for general task…"
             :disabled="isSystemActivity || !!prefilledClientCode"
             :loading="loadingClients"
             force-selection
             class="w-full"
             @complete="searchClients"
             @option-select="onClientSelect"
+            @clear="onClientClear"
           />
         </div>
         <div>
@@ -144,6 +146,30 @@
         />
       </div>
 
+      <!-- Google Calendar Sync toggle -->
+      <div
+        v-if="hasGoogleCalendar"
+        class="flex items-center justify-between rounded-lg border border-surface-200 bg-surface-50 px-3 py-2.5"
+      >
+        <div>
+          <label for="activity-sync-gcal" class="text-sm font-semibold text-surface-900 block">
+            Sync to Google Calendar
+          </label>
+          <p class="text-xs text-surface-500 m-0">
+            {{
+              form.follow_up_date
+                ? "Adds or updates an all-day reminder on your connected Google Calendar."
+                : "Set a follow-up date above to sync this task to Google Calendar."
+            }}
+          </p>
+        </div>
+        <ToggleSwitch
+          v-model="syncToGoogle"
+          input-id="activity-sync-gcal"
+          :disabled="!form.follow_up_date && !props.activity?.google_event_id"
+        />
+      </div>
+
       <!-- System activity notice -->
       <div
         v-if="isSystemActivity"
@@ -183,6 +209,7 @@ import Select from "primevue/select";
 import AutoComplete from "primevue/autocomplete";
 import DatePicker from "primevue/datepicker";
 import Tag from "primevue/tag";
+import ToggleSwitch from "primevue/toggleswitch";
 import {
   activitiesApi,
   type ClientActivity,
@@ -201,6 +228,7 @@ interface Props {
   prefilledClientCode?: string | null;
   prefilledPolicyId?: number | null;
   prefilledFollowUpDate?: string | null;
+  gcalConnected?: boolean | null;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -208,6 +236,7 @@ const props = withDefaults(defineProps<Props>(), {
   prefilledClientCode: null,
   prefilledPolicyId: null,
   prefilledFollowUpDate: null,
+  gcalConnected: null,
 });
 
 const emit = defineEmits<{
@@ -253,6 +282,17 @@ const defaultForm = (): FormData => ({
 const form = ref<FormData>(defaultForm());
 const loading = ref(false);
 const titleError = ref<string | null>(null);
+const syncToGoogle = ref(false);
+
+const hasGoogleCalendar = computed(() => {
+  if (props.gcalConnected != null) return props.gcalConnected;
+  try {
+    const raw = localStorage.getItem("gcal_state");
+    return raw ? !!JSON.parse(raw).connected : false;
+  } catch {
+    return false;
+  }
+});
 
 // Client autocomplete
 const clientSearch = ref<string | { label: string; value: string } | null>(null);
@@ -263,11 +303,23 @@ const loadingClients = ref(false);
 const policyOptions = ref<{ label: string; value: number | null }[]>([]);
 const loadingPolicies = ref(false);
 
-// Follow-up date as a Date object for DatePicker
+// Follow-up date as a local Date object for DatePicker (avoids UTC day-shift)
 const followUpDateObj = computed({
-  get: () => (form.value.follow_up_date ? new Date(form.value.follow_up_date) : null),
+  get: () => {
+    if (!form.value.follow_up_date) return null;
+    const [y, m, d] = form.value.follow_up_date.split("-").map(Number);
+    if (!y || !m || !d) return null;
+    return new Date(y, m - 1, d);
+  },
   set: (d: Date | null) => {
-    form.value.follow_up_date = d ? d.toISOString().slice(0, 10) : null;
+    if (!d) {
+      form.value.follow_up_date = null;
+      return;
+    }
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    form.value.follow_up_date = `${y}-${m}-${day}`;
   },
 });
 
@@ -277,12 +329,10 @@ const isEditMode = computed(() => !!props.activity?.id);
 const isSystemActivity = computed(() => props.activity?.source === "system");
 const dialogTitle = computed(() => {
   if (isEditMode.value) return isSystemActivity.value ? "View Activity" : "Edit Activity";
-  return "New Activity";
+  return "New Activity / Task";
 });
 
-const canSave = computed(
-  () => !!form.value.title.trim() && !!form.value.client_customer_code && !loading.value,
-);
+const canSave = computed(() => !!form.value.title.trim() && !loading.value);
 
 // ─── Options ─────────────────────────────────────────────────────────────────
 
@@ -343,10 +393,12 @@ watch(
         related_document_id: a.related_document_id ?? null,
         follow_up_date: a.follow_up_date ?? null,
       };
+      syncToGoogle.value = !!a.google_event_id;
       if (a.client_customer_code) {
         await populateClient(a.client_customer_code, a.client_name);
       }
     } else {
+      syncToGoogle.value = false;
       if (props.prefilledClientCode) {
         form.value.client_customer_code = props.prefilledClientCode;
         await populateClient(props.prefilledClientCode);
@@ -356,6 +408,7 @@ watch(
       }
       if (props.prefilledFollowUpDate) {
         form.value.follow_up_date = props.prefilledFollowUpDate;
+        if (hasGoogleCalendar.value) syncToGoogle.value = true;
       }
     }
   },
@@ -401,6 +454,21 @@ function onClientSelect(event: { value: { label: string; value: string } }) {
   form.value.related_policy_id = null;
   loadPolicies(event.value.value);
 }
+
+function onClientClear() {
+  form.value.client_customer_code = "";
+  form.value.related_policy_id = null;
+  policyOptions.value = [];
+}
+
+watch(clientSearch, (val) => {
+  if (!val || (typeof val === "string" && !val.trim())) {
+    if (form.value.client_customer_code && !props.prefilledClientCode) {
+      form.value.client_customer_code = "";
+      form.value.related_policy_id = null;
+    }
+  }
+});
 
 async function populateClient(code: string, name?: string | null) {
   if (name) {
@@ -454,30 +522,35 @@ function validateTitle() {
 
 async function handleSave() {
   validateTitle();
-  if (titleError.value || !form.value.client_customer_code) return;
+  if (titleError.value) return;
 
   loading.value = true;
   try {
+    const clientCode = form.value.client_customer_code || null;
+    const syncFlag = hasGoogleCalendar.value ? syncToGoogle.value : undefined;
     let saved: ClientActivity;
     if (isEditMode.value) {
       saved = await activitiesApi.update(props.activity!.id, {
         title: form.value.title,
+        client_customer_code: clientCode,
         description: form.value.description || null,
         status: form.value.status,
         priority: form.value.priority,
         follow_up_date: form.value.follow_up_date,
-        related_policy_id: form.value.related_policy_id,
+        related_policy_id: clientCode ? form.value.related_policy_id : null,
+        ...(syncFlag !== undefined ? { sync_to_google: syncFlag } : {}),
       });
     } else {
       saved = await activitiesApi.create({
         activity_type: form.value.activity_type,
         title: form.value.title,
-        client_customer_code: form.value.client_customer_code,
+        client_customer_code: clientCode,
         description: form.value.description || null,
         status: form.value.status,
         priority: form.value.priority,
         follow_up_date: form.value.follow_up_date,
-        related_policy_id: form.value.related_policy_id,
+        related_policy_id: clientCode ? form.value.related_policy_id : null,
+        ...(syncFlag !== undefined ? { sync_to_google: syncFlag } : {}),
       });
     }
     toast.add({
@@ -507,6 +580,7 @@ function close() {
 function resetForm() {
   form.value = defaultForm();
   titleError.value = null;
+  syncToGoogle.value = false;
   clientSearch.value = null;
   clientSuggestions.value = [];
   policyOptions.value = [];

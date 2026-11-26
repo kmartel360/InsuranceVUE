@@ -139,7 +139,16 @@
                 />
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <button
+                      v-if="item.kind === 'activity' && !item.customer_code"
+                      type="button"
+                      class="text-sm font-semibold text-surface-900 hover:text-primary hover:underline truncate bg-transparent border-0 p-0 cursor-pointer text-left"
+                      @click="emit('edit-activity', item.meta.activity_id)"
+                    >
+                      {{ item.title }}
+                    </button>
                     <RouterLink
+                      v-else
                       :to="targetRoute(item)"
                       class="text-sm font-semibold text-surface-900 hover:text-primary hover:underline truncate"
                     >
@@ -147,11 +156,13 @@
                     </RouterLink>
                     <span class="text-xs text-surface-400">·</span>
                     <RouterLink
+                      v-if="item.customer_code"
                       :to="`/accounts/${item.customer_code}`"
                       class="text-xs font-semibold text-primary hover:underline truncate"
                     >
                       {{ item.client_name || item.customer_code }}
                     </RouterLink>
+                    <span v-else class="text-xs text-surface-500">General task</span>
                   </div>
                   <p v-if="item.subtitle" class="text-xs text-surface-500 m-0 mt-0.5 truncate">
                     {{ item.subtitle }}

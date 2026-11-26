@@ -20,7 +20,7 @@ import logging
 from flask import Blueprint, current_app, g, jsonify, request
 from google.auth.exceptions import RefreshError
 
-from app.services.google import oauth_service
+from app.services.google import calendar_service, oauth_service
 from app.services.google.oauth_service import GoogleReauthRequired
 import models
 
@@ -166,7 +166,7 @@ def list_events():
 def create_event():
     """
     Create an event in the user's primary Google Calendar.
-    Body: { title, start, end, allDay, description, location }
+    Body: { title, start, end, allDay, description, location, timeZone }
     """
     user, err = _require_auth()
     if err:
@@ -175,52 +175,94 @@ def create_event():
     if not user.google_calendar_refresh_token:
         return jsonify({'success': False, 'error': 'Google Calendar not connected'}), 400
 
-    try:
-        creds = oauth_service.get_credentials(user)
-    except GoogleReauthRequired as exc:
-        return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': str(exc)}), 403
-    if not creds:
-        return jsonify({'success': False, 'error': 'Google Calendar token expired or revoked. Please reconnect.'}), 401
-
     body = request.get_json(silent=True) or {}
-    title       = body.get('title', 'New Event')
+    title       = (body.get('title') or '').strip() or 'New Event'
     start_str   = body.get('start')
     end_str     = body.get('end')
     all_day     = bool(body.get('allDay', False))
-    description = body.get('description', '')
-    location    = body.get('location', '')
+    description = body.get('description') or ''
+    location    = body.get('location') or ''
+    time_zone   = body.get('timeZone')
 
     if not start_str:
         return jsonify({'error': 'start is required'}), 400
 
     try:
-        from googleapiclient.discovery import build
-
-        if all_day:
-            event_body = {
-                'summary':     title,
-                'description': description,
-                'location':    location,
-                'start': {'date': start_str[:10]},
-                'end':   {'date': (end_str or start_str)[:10]},
-            }
-        else:
-            event_body = {
-                'summary':     title,
-                'description': description,
-                'location':    location,
-                'start': {'dateTime': start_str, 'timeZone': 'UTC'},
-                'end':   {'dateTime': end_str or start_str, 'timeZone': 'UTC'},
-            }
-
-        service = build('calendar', 'v3', credentials=creds)
-        created = service.events().insert(calendarId='primary', body=event_body).execute()
-
-        return jsonify({'success': True, 'data': {'gcal_id': created['id'], 'html_link': created.get('htmlLink')}})
-    except RefreshError as exc:
-        oauth_service.handle_refresh_error(user, exc)
+        created = calendar_service.create_google_event(
+            user,
+            title=title,
+            start_str=start_str,
+            end_str=end_str,
+            all_day=all_day,
+            description=description,
+            location=location,
+            time_zone=time_zone,
+        )
+        return jsonify({'success': True, 'data': created}), 201
+    except GoogleReauthRequired as exc:
+        return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': str(exc)}), 403
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 401
     except Exception as exc:
         logger.exception('Failed to create Google Calendar event for user %s', user.id)
+        return jsonify({'success': False, 'error': str(exc)}), 500
+
+
+@google_calendar_api_bp.route('/events/<event_id>', methods=['PATCH'])
+def update_event(event_id):
+    """
+    Update an existing event in the user's primary Google Calendar.
+    Body: { title?, start?, end?, allDay?, description?, location?, timeZone? }
+    """
+    user, err = _require_auth()
+    if err:
+        return err
+
+    if not user.google_calendar_refresh_token:
+        return jsonify({'success': False, 'error': 'Google Calendar not connected'}), 400
+
+    body = request.get_json(silent=True) or {}
+    try:
+        updated = calendar_service.update_google_event(
+            user,
+            event_id,
+            title=body.get('title'),
+            start_str=body.get('start'),
+            end_str=body.get('end'),
+            all_day=bool(body.get('allDay', False)),
+            description=body.get('description'),
+            location=body.get('location'),
+            time_zone=body.get('timeZone'),
+        )
+        return jsonify({'success': True, 'data': updated})
+    except GoogleReauthRequired as exc:
+        return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': str(exc)}), 403
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 401
+    except Exception as exc:
+        logger.exception('Failed to update Google Calendar event %s for user %s', event_id, user.id)
+        return jsonify({'success': False, 'error': str(exc)}), 500
+
+
+@google_calendar_api_bp.route('/events/<event_id>', methods=['DELETE'])
+def delete_event(event_id):
+    """Delete an event from the user's primary Google Calendar."""
+    user, err = _require_auth()
+    if err:
+        return err
+
+    if not user.google_calendar_refresh_token:
+        return jsonify({'success': False, 'error': 'Google Calendar not connected'}), 400
+
+    try:
+        calendar_service.delete_google_event(user, event_id)
+        return jsonify({'success': True})
+    except GoogleReauthRequired as exc:
+        return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': str(exc)}), 403
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 401
+    except Exception as exc:
+        logger.exception('Failed to delete Google Calendar event %s for user %s', event_id, user.id)
         return jsonify({'success': False, 'error': str(exc)}), 500
 
 

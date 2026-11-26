@@ -10,6 +10,7 @@ from app.extensions import db
 from app.utils.pagination import paginate, get_sort_params, apply_sorting
 from app.utils.filters import apply_filters
 from app.auth import get_current_user
+from app.services.google import calendar_service
 from . import api_bp
 from .schemas import ClientActivitySchema
 from .utils import apply_activity_visibility, activity_in_scope, account_in_scope
@@ -121,29 +122,48 @@ def get_activity(id):
 
 
 @api_bp.route('/activities', methods=['POST'])
-@body(activity_schema)
-@response(activity_schema, 201)
 @other_responses({400: 'Invalid data', 500: 'Internal server error'})
-def create_activity(activity):
+def create_activity():
     """
-    Create a new activity.
-    Sets created_by_user_id from current user automatically.
+    Create a new activity (client-linked or standalone general task).
+    Sets created_by_user_id from current user automatically and optionally syncs
+    to the user's connected Google Calendar when `sync_to_google` is true.
     """
-    # Set created_by from current user
+    raw = dict(request.get_json(silent=True) or {})
+    sync_to_google = raw.pop('sync_to_google', None)
+    if raw.get('client_customer_code') == '':
+        raw['client_customer_code'] = None
+
+    try:
+        activity = activity_schema.load(raw)
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
     current_user = get_current_user()
     if current_user:
         activity.created_by_user_id = current_user.id
-    
-    # Validate client exists
-    client = models.Account.query.filter_by(customer_code=activity.client_customer_code).first()
-    if not client:
-        return jsonify({'error': 'Client not found'}), 404
-    if not account_in_scope(current_user, client):
-        return jsonify({'error': 'Client not found'}), 404
-    
+
+    if activity.client_customer_code:
+        client = models.Account.query.filter_by(customer_code=activity.client_customer_code).first()
+        if not client or not account_in_scope(current_user, client):
+            return jsonify({'error': 'Client not found'}), 404
+    else:
+        activity.client_customer_code = None
+        activity.related_policy_id = None
+
     db.session.add(activity)
+    db.session.flush()
+    if sync_to_google is True:
+        calendar_service.sync_activity_to_google(current_user, activity, sync_enabled=True)
     db.session.commit()
-    return activity
+
+    activity = models.ClientActivity.query.options(
+        db.joinedload(models.ClientActivity.client),
+        db.joinedload(models.ClientActivity.policy),
+        db.joinedload(models.ClientActivity.created_by),
+        db.joinedload(models.ClientActivity.closed_by),
+    ).get(activity.id)
+    return jsonify(activity_schema.dump(activity)), 201
 
 
 @api_bp.route('/activities/<int:id>', methods=['PUT'])
@@ -151,36 +171,52 @@ def create_activity(activity):
 def update_activity(id):
     """
     Update an existing activity.
-    Handles status changes automatically (sets closed_at, closed_by_user_id).
+    Handles status changes automatically (sets closed_at, closed_by_user_id)
+    and keeps any linked Google Calendar event in sync.
     """
+    current_user = get_current_user()
     activity = models.ClientActivity.query.get_or_404(id)
-    if not activity_in_scope(get_current_user(), activity):
+    if not activity_in_scope(current_user, activity):
         abort(404)
-    data = request.get_json()
-    
-    # Track status change
+    data = dict(request.get_json(silent=True) or {})
+    sync_to_google = data.pop('sync_to_google', None)
+    if 'client_customer_code' in data and data['client_customer_code'] == '':
+        data['client_customer_code'] = None
+
     old_status = activity.status
 
-    # Load and validate data into instance
     try:
         activity = activity_schema.load(data, instance=activity, partial=True)
     except ValidationError as err:
         return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
-    
+
+    if activity.client_customer_code:
+        client = models.Account.query.filter_by(customer_code=activity.client_customer_code).first()
+        if not client or not account_in_scope(current_user, client):
+            return jsonify({'error': 'Client not found'}), 404
+    else:
+        activity.client_customer_code = None
+        activity.related_policy_id = None
+
     # Handle status change to closed
     if old_status != 'closed' and activity.status == 'closed':
         activity.closed_at = datetime.utcnow()
-        current_user = get_current_user()
         if current_user:
             activity.closed_by_user_id = current_user.id
-    
+
     # Handle status change to open (reopen)
     if old_status == 'closed' and activity.status == 'open':
         activity.closed_at = None
         activity.closed_by_user_id = None
-    
+
+    db.session.flush()
+    calendar_service.sync_activity_to_google(
+        current_user,
+        activity,
+        sync_enabled=sync_to_google if isinstance(sync_to_google, bool) else None,
+    )
     db.session.commit()
-    
+
     # Reload with relationships
     activity = models.ClientActivity.query.options(
         db.joinedload(models.ClientActivity.client),
@@ -188,17 +224,19 @@ def update_activity(id):
         db.joinedload(models.ClientActivity.created_by),
         db.joinedload(models.ClientActivity.closed_by)
     ).get(id)
-    
+
     return jsonify(activity_schema.dump(activity))
 
 
 @api_bp.route('/activities/<int:id>', methods=['DELETE'])
 @other_responses({404: 'Activity not found', 500: 'Internal server error'})
 def delete_activity(id):
-    """Delete an activity"""
+    """Delete an activity and best-effort remove any linked Google Calendar event."""
+    current_user = get_current_user()
     activity = models.ClientActivity.query.get_or_404(id)
-    if not activity_in_scope(get_current_user(), activity):
+    if not activity_in_scope(current_user, activity):
         abort(404)
+    calendar_service.delete_activity_google_event(current_user, activity)
     db.session.delete(activity)
     db.session.commit()
     return '', 204

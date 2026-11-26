@@ -46,35 +46,14 @@
           </button>
         </div>
 
-        <template v-if="viewMode !== 'queue'">
-          <Button
-            label="Export .ics"
-            icon="pi pi-download"
-            severity="secondary"
-            size="small"
-            v-tooltip.top="
-              'Download activities as iCal — import into Google Calendar, Outlook, Apple Calendar'
-            "
-            :loading="exporting"
-            @click="exportIcs"
-          />
-          <Button
-            label="Import .ics"
-            icon="pi pi-upload"
-            severity="secondary"
-            size="small"
-            v-tooltip.top="'Overlay an external .ics calendar on the grid'"
-            @click="importFileRef?.click()"
-          />
-          <input
-            ref="importFileRef"
-            type="file"
-            accept=".ics"
-            class="hidden"
-            @change="onImportFile"
-          />
-        </template>
-
+        <Button
+          v-if="gcalConnected"
+          label="New Calendar Event"
+          icon="pi pi-calendar-plus"
+          severity="secondary"
+          outlined
+          @click="openCreateGcalEvent()"
+        />
         <Button label="New Activity" icon="pi pi-plus" @click="openCreate()" />
       </div>
     </div>
@@ -161,19 +140,6 @@
               />
             </IconField>
           </div>
-        </div>
-
-        <!-- Imported calendar indicator -->
-        <div
-          v-if="hasImportedCalendar"
-          class="mt-3 flex items-center gap-3 p-3 bg-violet-50 rounded-lg border border-violet-200"
-        >
-          <i class="pi pi-calendar text-violet-600" />
-          <span class="text-sm text-violet-700">
-            Overlaying external calendar: <span class="font-semibold">{{ importedFileName }}</span>
-            <span class="text-xs text-violet-500 ml-1">(purple events)</span>
-          </span>
-          <Button label="Clear" size="small" severity="secondary" text @click="clearImport" />
         </div>
 
         <!-- Google Calendar indicator -->
@@ -399,7 +365,16 @@
       v-model:visible="showDialog"
       :activity="editingActivity"
       :prefilled-follow-up-date="newActivityDate"
+      :gcal-connected="gcalConnected"
       @saved="onActivitySaved"
+    />
+    <GoogleEventDialog
+      v-model:visible="showGcalDialog"
+      :event="editingGcalEvent"
+      :initial-date="newGcalDate"
+      :initial-time="newGcalTime"
+      @saved="onGcalEventChanged"
+      @deleted="onGcalEventChanged"
     />
   </div>
 </template>
@@ -421,19 +396,26 @@ import Paginator from "primevue/paginator";
 import FullCalendar from "@fullcalendar/vue3";
 import themePlugin from "@fullcalendar/vue3/themes/breezy";
 import dayGridPlugin from "@fullcalendar/vue3/daygrid";
+import timeGridPlugin from "@fullcalendar/vue3/timegrid";
 import listPlugin from "@fullcalendar/vue3/list";
 import interactionPlugin from "@fullcalendar/vue3/interaction";
-import type { CalendarOptions, EventClickInfo, DateClickInfo } from "@fullcalendar/vue3";
+import type {
+  CalendarOptions,
+  EventClickInfo,
+  DateClickInfo,
+  EventDropInfo,
+} from "@fullcalendar/vue3";
 import "@fullcalendar/vue3/skeleton.css";
 import "@fullcalendar/vue3/themes/breezy/theme.css";
 import "@fullcalendar/vue3/themes/breezy/palettes/indigo.css";
-import ICAL from "ical.js";
-import { api } from "@/services/api";
 import { activitiesApi, type ClientActivity } from "@/services/activitiesApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
 import { isGoogleReauthError } from "@/utils/googleReauth";
 import { fmtDate, fmtDateTime } from "@/utils/datetime";
 import ActivityDialog from "@/components/ActivityDialog.vue";
+import GoogleEventDialog, {
+  type EditableGoogleEvent,
+} from "@/components/calendar/GoogleEventDialog.vue";
 import WorkQueuePanel, { type WorkQueueFilter } from "@/components/work-queue/WorkQueuePanel.vue";
 import { notifyWorkQueueUpdated } from "@/services/workQueueApi";
 
@@ -512,10 +494,10 @@ const calendarRef = ref<InstanceType<typeof FullCalendar> | null>(null);
 const showDialog = ref(false);
 const editingActivity = ref<ClientActivity | null>(null);
 const newActivityDate = ref<string | null>(null);
-const importFileRef = ref<HTMLInputElement | null>(null);
-const hasImportedCalendar = ref(false);
-const importedFileName = ref("");
-const exporting = ref(false);
+const showGcalDialog = ref(false);
+const editingGcalEvent = ref<EditableGoogleEvent | null>(null);
+const newGcalDate = ref<string | null>(null);
+const newGcalTime = ref<string | null>(null);
 
 // ─── Google Calendar state ────────────────────────────────────────────────────
 
@@ -756,43 +738,128 @@ async function loadUnscheduled() {
 // ─── Calendar options ─────────────────────────────────────────────────────────
 
 const calendarOptions = computed<CalendarOptions>(() => ({
-  plugins: [themePlugin, dayGridPlugin, listPlugin, interactionPlugin],
+  plugins: [themePlugin, dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin],
   initialView: "dayGridMonth",
   headerToolbar: {
     left: "prev,next today",
     center: "title",
-    right: "dayGridMonth,listMonth",
+    right: "dayGridMonth,timeGridWeek,timeGridDay,listMonth",
   },
   buttons: {
     today: { text: "Today" },
     dayGridMonth: { text: "Month" },
+    timeGridWeek: { text: "Week" },
+    timeGridDay: { text: "Day" },
     listMonth: { text: "Agenda" },
   },
   eventSources: [
     { id: "activities", events: fetchCalendarEvents },
     { id: "google-calendar", events: fetchGcalEvents },
   ],
+  editable: true,
+  eventDurationEditable: false,
   dateClick: onDateClick,
   eventClick: onEventClick,
+  eventDrop: onEventDrop,
   height: "auto",
   firstDay: 0,
   dayMaxEvents: 4,
   eventDisplay: "block",
-  displayEventTime: false,
+  displayEventTime: true,
   nowIndicator: true,
 }));
 
+function openCreateGcalEvent(initialDate: string | null = null, initialTime: string | null = null) {
+  editingGcalEvent.value = null;
+  newGcalDate.value = initialDate;
+  newGcalTime.value = initialTime;
+  showGcalDialog.value = true;
+}
+
+function onGcalEventChanged() {
+  calendarRef.value?.getApi().getEventSourceById("google-calendar")?.refetch();
+}
+
 function onDateClick(arg: DateClickInfo) {
-  newActivityDate.value = arg.dateStr;
+  // Clicking a time slot in Week/Day view opens a Google Calendar event when connected.
+  if (arg.dateStr.includes("T") && gcalConnected.value) {
+    const [datePart, timePart] = arg.dateStr.split("T");
+    openCreateGcalEvent(datePart ?? null, timePart?.slice(0, 5) ?? null);
+    return;
+  }
+  newActivityDate.value = arg.dateStr.slice(0, 10);
   editingActivity.value = null;
   showDialog.value = true;
 }
 
 function onEventClick(arg: EventClickInfo) {
-  const activity = arg.event.extendedProps?.activity as ClientActivity | undefined;
-  if (!activity) return; // imported event — not editable
+  const ext = arg.event.extendedProps ?? {};
+  if (ext.source === "google" && ext.gcal_id) {
+    editingGcalEvent.value = {
+      gcalId: String(ext.gcal_id),
+      title: arg.event.title,
+      start: arg.event.startStr,
+      end: arg.event.endStr || null,
+      allDay: arg.event.allDay,
+      description: String(ext.description ?? ""),
+      location: String(ext.location ?? ""),
+      htmlLink: String(ext.html_link ?? ""),
+    };
+    newGcalDate.value = null;
+    newGcalTime.value = null;
+    showGcalDialog.value = true;
+    return;
+  }
+  const activity = ext.activity as ClientActivity | undefined;
+  if (!activity) return;
   newActivityDate.value = null;
   openEdit(activity);
+}
+
+async function onEventDrop(arg: EventDropInfo) {
+  const ext = arg.event.extendedProps ?? {};
+  if (ext.source === "google" && ext.gcal_id) {
+    try {
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Toronto";
+      await googleCalendarApi.updateEvent(String(ext.gcal_id), {
+        start: arg.event.startStr,
+        ...(arg.event.endStr ? { end: arg.event.endStr } : {}),
+        allDay: arg.event.allDay,
+        timeZone,
+      });
+      toast.add({ severity: "success", summary: "Google Calendar event rescheduled", life: 2200 });
+    } catch {
+      arg.revert();
+      toast.add({
+        severity: "error",
+        summary: "Reschedule failed",
+        detail: "Could not move Google Calendar event",
+        life: 3000,
+      });
+    }
+    return;
+  }
+
+  const activity = ext.activity as ClientActivity | undefined;
+  if (!activity) {
+    arg.revert();
+    return;
+  }
+  try {
+    await activitiesApi.update(activity.id, {
+      follow_up_date: arg.event.startStr.slice(0, 10),
+    });
+    notifyWorkQueueUpdated();
+    toast.add({ severity: "success", summary: "Follow-up date updated", life: 2200 });
+  } catch {
+    arg.revert();
+    toast.add({
+      severity: "error",
+      summary: "Reschedule failed",
+      detail: "Could not update activity date",
+      life: 3000,
+    });
+  }
 }
 
 // ─── List mode loading ────────────────────────────────────────────────────────
@@ -829,98 +896,6 @@ function applyFilters() {
   } else {
     calendarRef.value?.getApi().refetchEvents();
     loadUnscheduled();
-  }
-}
-
-// ─── Import / Export ──────────────────────────────────────────────────────────
-
-function onImportFile(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0];
-  if (!file) return;
-  clearImport();
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    try {
-      const text = e.target?.result as string;
-      const jcal = ICAL.parse(text);
-      const comp = new ICAL.Component(jcal);
-      const vevents = comp.getAllSubcomponents("vevent");
-      const fcEvents = vevents.map((vevent: ICAL.Component) => {
-        const ev = new ICAL.Event(vevent);
-        const start = ev.startDate;
-        const end = ev.endDate;
-        const base = {
-          id: `ics-${ev.uid ?? Math.random()}`,
-          title: ev.summary ?? "(no title)",
-          start: start.toJSDate(),
-          allDay: start.isDate,
-          color: "#8b5cf6",
-          contrastColor: "#ffffff",
-          extendedProps: { imported: true },
-        };
-        return end ? { ...base, end: end.toJSDate() } : base;
-      });
-      calendarRef.value?.getApi().addEventSource({
-        id: "imported-ics",
-        events: fcEvents,
-      });
-      hasImportedCalendar.value = true;
-      importedFileName.value = file.name;
-      toast.add({
-        severity: "info",
-        summary: "Imported",
-        detail: `${fcEvents.length} events overlaid`,
-        life: 2500,
-      });
-    } catch {
-      toast.add({
-        severity: "error",
-        summary: "Import failed",
-        detail: "Could not parse the .ics file",
-        life: 3500,
-      });
-    }
-  };
-  reader.readAsText(file);
-  if (importFileRef.value) importFileRef.value.value = "";
-}
-
-function clearImport() {
-  calendarRef.value?.getApi().getEventSourceById("imported-ics")?.remove();
-  hasImportedCalendar.value = false;
-  importedFileName.value = "";
-}
-
-async function exportIcs() {
-  exporting.value = true;
-  try {
-    const params = { ...buildFilterParams() };
-    delete params.include;
-    const response = await api.get("/activities/export.ics", { params, responseType: "blob" });
-    const blob = new Blob([response.data], { type: "text/calendar" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "activities.ics";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    toast.add({
-      severity: "success",
-      summary: "Exported",
-      detail: "Calendar file downloaded",
-      life: 2500,
-    });
-  } catch {
-    toast.add({
-      severity: "error",
-      summary: "Error",
-      detail: "Failed to export activities",
-      life: 3000,
-    });
-  } finally {
-    exporting.value = false;
   }
 }
 

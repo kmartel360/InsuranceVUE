@@ -443,13 +443,14 @@ class ClientActivity(db.Model):
     priority = db.Column(db.String(16), default='medium', nullable=False, index=True)
     # Priority: low, medium, high, urgent
     
-    # Relationships
+    # Relationships (client_customer_code is optional for standalone/general tasks)
     client_customer_code = db.Column(
         db.String(6), 
         db.ForeignKey("account.customer_code"), 
-        nullable=False, 
+        nullable=True, 
         index=True
     )
+    google_event_id = db.Column(db.String(255), nullable=True)
     
     related_policy_id = db.Column(
         db.Integer, 

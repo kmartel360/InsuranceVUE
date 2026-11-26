@@ -318,20 +318,63 @@ def member_in_scope(user, member) -> bool:
 
 def apply_activity_visibility(query, user):
     """
-    ClientActivity carries no branch/brokerage ownership of its own — scope via
-    the Account it's attached to (client_customer_code).
+    Scope ClientActivity rows to what `user` is permitted to see:
+    - Client-linked activities follow Account visibility.
+    - Standalone activities (client_customer_code IS NULL) are private to their
+      creator or assignee.
     """
+    import sqlalchemy as sa
     import models
-    return apply_account_visibility(
-        query.join(models.Account, models.Account.customer_code == models.ClientActivity.client_customer_code),
-        user,
+
+    if not user:
+        return query.filter(sa.false())
+
+    query = query.outerjoin(
+        models.Account,
+        models.Account.customer_code == models.ClientActivity.client_customer_code,
+    )
+    standalone_own = sa.and_(
+        models.ClientActivity.client_customer_code.is_(None),
+        sa.or_(
+            models.ClientActivity.created_by_user_id == user.id,
+            models.ClientActivity.assigned_to_user_id == user.id,
+        ),
+    )
+
+    if user_is_admin(user) or user.can_view_all_clients:
+        return query.filter(
+            sa.or_(models.ClientActivity.client_customer_code.isnot(None), standalone_own)
+        )
+    if user.user_level == 'corporate' and user.brokerage_id:
+        return query.filter(
+            sa.or_(
+                sa.and_(
+                    models.ClientActivity.client_customer_code.isnot(None),
+                    models.Account.brokerage_id == user.brokerage_id,
+                ),
+                standalone_own,
+            )
+        )
+    branch_ids = get_account_branch_scope(user)
+    if not branch_ids:
+        return query.filter(standalone_own)
+    return query.filter(
+        sa.or_(
+            sa.and_(
+                models.ClientActivity.client_customer_code.isnot(None),
+                models.Account.branch_id.in_(branch_ids),
+            ),
+            standalone_own,
+        )
     )
 
 
 def activity_in_scope(user, activity) -> bool:
     """Single-record equivalent of apply_activity_visibility."""
-    if activity is None:
+    if not user or activity is None:
         return False
+    if activity.client_customer_code is None:
+        return activity.created_by_user_id == user.id or activity.assigned_to_user_id == user.id
     return account_in_scope(user, activity.client)
 
 

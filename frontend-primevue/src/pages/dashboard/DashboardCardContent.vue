@@ -121,11 +121,13 @@
                     </RouterLink>
                     <p class="text-xs text-surface-500 m-0 truncate">
                       <RouterLink
+                        v-if="item.customer_code"
                         :to="`/accounts/${item.customer_code}`"
                         class="text-primary hover:underline font-medium"
                       >
                         {{ item.client_name || item.customer_code }}
                       </RouterLink>
+                      <span v-else class="font-medium text-surface-600">General task</span>
                       <span v-if="item.subtitle"> · {{ item.subtitle }}</span>
                     </p>
                   </div>
@@ -155,7 +157,7 @@
                       ctx.openCloseActivityDialog({
                         id: item.meta.activity_id,
                         title: item.title,
-                        client_name: item.client_name,
+                        client_name: item.client_name ?? undefined,
                       })
                     "
                   />

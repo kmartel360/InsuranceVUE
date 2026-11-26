@@ -23,6 +23,84 @@
       </template>
 
       <div v-if="client" class="space-y-5">
+        <!-- A/B Layout Switcher Bar -->
+        <div
+          class="flex flex-wrap items-center justify-end gap-2"
+          data-testid="account-detail-layout-switcher"
+        >
+          <span class="text-xs font-medium text-surface-500">Layout:</span>
+          <div
+            class="inline-flex items-center rounded-lg border border-surface-200 bg-surface-50 p-0.5 text-xs"
+            role="group"
+            aria-label="Account detail layout"
+          >
+            <button
+              type="button"
+              class="rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+              :class="
+                !isNewLayout
+                  ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                  : 'bg-transparent text-surface-500 hover:text-surface-900'
+              "
+              :aria-pressed="!isNewLayout"
+              @click="setLayoutMode('classic')"
+            >
+              Classic
+            </button>
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+              :class="
+                isNewLayout
+                  ? 'bg-surface-0 font-semibold text-surface-900 shadow-xs'
+                  : 'bg-transparent text-surface-500 hover:text-surface-900'
+              "
+              :aria-pressed="isNewLayout"
+              @click="setLayoutMode('new')"
+            >
+              New
+              <span
+                class="rounded bg-amber-100 px-1 py-0.2 text-[10px] font-semibold uppercase tracking-wide text-amber-800"
+              >
+                Beta
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- NEW REDESIGNED VIEW (A/B Variant B) -->
+        <AccountDetailRedesigned
+          v-if="isNewLayout"
+          ref="redesignedRef"
+          :client="client"
+          :customer-code="customerCode"
+          :issued-rewrite-policies="issuedRewritePolicies"
+          :unissued-rewrite-quotes="unissuedRewriteQuotes"
+          :rewrite-loading="rewriteLoading"
+          :rewrite-load-error="rewriteLoadError"
+          :active-tab="activeTab"
+          :supporting-data-warning="supportingDataWarning"
+          :overflow-action-items="overflowActionItems"
+          :address-street="addressStreet"
+          :client-address="clientAddress"
+          :client-notes="clientNotes"
+          @update:active-tab="activeTab = $event"
+          @back="router.back()"
+          @edit-account="showClientDrawer = true"
+          @send-email="sendEmail"
+          @open-change-code="openChangeCodeDialog"
+          @add-member="openAddMember"
+          @edit-member="openEditMember"
+          @edit-link="openLinkEdit"
+          @reload="load"
+          @quotes-reload="onQuotesReload"
+          @retry-supporting-data="loadSupportingData"
+          @document-send-email="onDocumentSendEmail"
+          @client-changed="refreshClientAndMembers"
+        />
+
+        <!-- CLASSIC VIEW (A/B Variant A) -->
+        <template v-else>
         <!-- Page header — name + inline identity + actions in one block -->
         <div class="flex items-start gap-3">
           <Button
@@ -228,6 +306,7 @@
             </Tabs>
           </template>
         </Card>
+        </template>
 
         <ClientEditDrawer
           v-model="showClientDrawer"
@@ -414,6 +493,8 @@ import MemberLinkEditDialog from "@/components/accounts/MemberLinkEditDialog.vue
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import SendEmailDialog from "@/components/client/SendEmailDialog.vue";
 import ClientMembersCard from "@/components/accounts/ClientMembersCard.vue";
+import AccountDetailRedesigned from "@/components/accounts/AccountDetailRedesigned.vue";
+import { useAccountDetailLayout } from "@/composables/useAccountDetailLayout";
 import ShortRateCalculatorDialog from "@/components/insurance/ShortRateCalculatorDialog.vue";
 import ClientQuotesTab from "@/components/accounts/ClientQuotesTab.vue";
 import RewriteAccountPolicies from "@/modules/policy-rewrite/components/RewriteAccountPolicies.vue";
@@ -475,6 +556,7 @@ const router = useRouter();
 const toast = useToast();
 const authStore = useAuthStore();
 const { setTabTitle } = usePageTab();
+const { isNewLayout, setLayoutMode } = useAccountDetailLayout();
 
 const client = ref<Client | null>(null);
 const loading = ref(false);
@@ -506,9 +588,14 @@ const dialogWidth = "min(420px, calc(100vw - 2rem))";
 const actionsMenu = ref();
 const membersCardRef = ref<InstanceType<typeof ClientMembersCard>>();
 const documentsTabRef = ref<InstanceType<typeof ClientDocumentsTab>>();
+const redesignedRef = ref<InstanceType<typeof AccountDetailRedesigned>>();
 
-// Derived from members card
-const accountMembers = computed<AccountMember[]>(() => membersCardRef.value?.accountMembers ?? []);
+// Derived from members card (classic) or members rail (new)
+const accountMembers = computed<AccountMember[]>(() =>
+  isNewLayout.value
+    ? (redesignedRef.value?.accountMembers ?? [])
+    : (membersCardRef.value?.accountMembers ?? []),
+);
 const entityMember = computed(
   () => accountMembers.value.find((m) => m.member_type === "entity") ?? null,
 );
@@ -585,7 +672,7 @@ const supportingDataWarning = computed(() => {
   return relationshipTypesError.value;
 });
 
-// Actions menu
+// Actions menu (Classic)
 const actionItems = computed(() => {
   const documentItems = [
     {
@@ -593,7 +680,8 @@ const actionItems = computed(() => {
       icon: "pi pi-file-export",
       command: () => {
         activeTab.value = "documents";
-        documentsTabRef.value?.openGenerate();
+        if (isNewLayout.value) redesignedRef.value?.openGenerateDocument();
+        else documentsTabRef.value?.openGenerate();
       },
     },
     {
@@ -601,7 +689,8 @@ const actionItems = computed(() => {
       icon: "pi pi-upload",
       command: () => {
         activeTab.value = "documents";
-        documentsTabRef.value?.openUpload();
+        if (isNewLayout.value) redesignedRef.value?.openUploadDocument();
+        else documentsTabRef.value?.openUpload();
       },
     },
   ];
@@ -686,6 +775,78 @@ const actionItems = computed(() => {
   ];
 });
 
+// Focused overflow menu for New layout (frequent actions are promoted to header buttons)
+const overflowActionItems = computed(() => [
+  {
+    label: "Tools & Documents",
+    items: [
+      {
+        label: "Calculate Short Rate",
+        icon: "pi pi-calculator",
+        command: () => {
+          showShortRateCalculator.value = true;
+        },
+      },
+      {
+        label: "Generate Document",
+        icon: "pi pi-file-export",
+        command: () => {
+          activeTab.value = "documents";
+          redesignedRef.value?.openGenerateDocument();
+        },
+      },
+      {
+        label: "Upload Document",
+        icon: "pi pi-upload",
+        command: () => {
+          activeTab.value = "documents";
+          redesignedRef.value?.openUploadDocument();
+        },
+      },
+    ],
+  },
+  { separator: true },
+  {
+    label: "Account Admin",
+    items: [
+      {
+        label: client.value?.is_prospect ? "Convert to Client" : "Mark as Prospect",
+        icon: client.value?.is_prospect ? "pi pi-arrow-right-arrow-left" : "pi pi-user-plus",
+        command: () => toggleProspectStatus(),
+      },
+      {
+        label: "Change Customer Code",
+        icon: "pi pi-hashtag",
+        command: () => openChangeCodeDialog(),
+      },
+      {
+        label: "Merge Client",
+        icon: "pi pi-sitemap",
+        command: () => {
+          showMergeDialog.value = true;
+        },
+      },
+      {
+        label: client.value?.active ? "Deactivate Client" : "Activate Client",
+        icon: client.value?.active ? "pi pi-user-minus" : "pi pi-user-plus",
+        command: () =>
+          client.value?.active ? (showDeactivateDialog.value = true) : toggleClientActive(),
+      },
+      ...(isAdmin.value
+        ? [
+            {
+              label: "Reset test account",
+              icon: "pi pi-trash",
+              command: () => {
+                showTestResetDialog.value = true;
+              },
+            },
+          ]
+        : []),
+    ],
+  },
+]);
+
 // Handlers
 const tabStore = useTabStore();
 
@@ -730,7 +891,10 @@ async function onTestAccountReset(result: TestAccountResetResult) {
 }
 
 async function refreshClientAndMembers() {
-  await Promise.all([load(), membersCardRef.value?.loadMembers?.()]);
+  await Promise.all([
+    load(),
+    isNewLayout.value ? redesignedRef.value?.loadMembers?.() : membersCardRef.value?.loadMembers?.(),
+  ]);
 }
 
 function openAddMember() {

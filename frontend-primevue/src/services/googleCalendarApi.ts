@@ -29,7 +29,10 @@ export interface CreateGoogleEventPayload {
   allDay?: boolean;
   description?: string;
   location?: string;
+  timeZone?: string;
 }
+
+export type UpdateGoogleEventPayload = Partial<CreateGoogleEventPayload>;
 
 export const googleCalendarApi = {
   /** Get a Google OAuth authorization URL for the current user */
@@ -52,6 +55,19 @@ export const googleCalendarApi = {
     payload: CreateGoogleEventPayload,
   ): Promise<{ data: { data: { gcal_id: string; html_link: string } } }> {
     return api.post("/google-calendar/events", payload);
+  },
+
+  /** Update an existing event in the user's Google Calendar */
+  updateEvent(
+    eventId: string,
+    payload: UpdateGoogleEventPayload,
+  ): Promise<{ data: { data: { gcal_id: string; html_link: string } } }> {
+    return api.patch(`/google-calendar/events/${encodeURIComponent(eventId)}`, payload);
+  },
+
+  /** Delete an event from the user's Google Calendar */
+  deleteEvent(eventId: string): Promise<{ data: { success: boolean } }> {
+    return api.delete(`/google-calendar/events/${encodeURIComponent(eventId)}`);
   },
 
   /** Disconnect Google Calendar (revoke + clear tokens) */

@@ -26,6 +26,7 @@ export interface ActivityQueueMeta {
   follow_up_date: string | null;
   description: string | null;
   unscheduled: boolean;
+  google_event_id?: string | null;
 }
 
 export interface RenewalQueueMeta {
@@ -60,8 +61,8 @@ export interface WorkQueueItemBase {
   days_delta: number | null;
   title: string;
   subtitle: string;
-  customer_code: string;
-  client_name: string;
+  customer_code: string | null;
+  client_name: string | null;
   policy_number: string | null;
   quote_id: number | null;
   coverage_type: string | null;
@@ -152,7 +153,7 @@ function toRewriteRouteTarget(
 
 export function resolveWorkQueueTargetRoute(item: WorkQueueItem): RouteLocationRaw {
   if (item.kind === "pending_financial") {
-    if (item.quote_id != null) {
+    if (item.quote_id != null && item.customer_code) {
       const routePolicy = toRewriteRouteTarget(item);
       if (item.meta.change_id != null) {
         return {
@@ -166,11 +167,11 @@ export function resolveWorkQueueTargetRoute(item: WorkQueueItem): RouteLocationR
         params: { customerCode: item.customer_code, quoteId: item.quote_id },
       };
     }
-    return `/accounts/${item.customer_code}?tab=policies`;
+    return item.customer_code ? `/accounts/${item.customer_code}?tab=policies` : "/accounts";
   }
 
   if (item.kind === "renewal") {
-    if (item.quote_id != null) {
+    if (item.quote_id != null && item.customer_code) {
       return {
         name: rewritePolicyRoute(toRewriteRouteTarget(item), "detail"),
         params: { customerCode: item.customer_code, quoteId: item.quote_id },
@@ -180,10 +181,12 @@ export function resolveWorkQueueTargetRoute(item: WorkQueueItem): RouteLocationR
   }
 
   if (item.kind === "x_date") {
-    return `/accounts/${item.customer_code}?tab=quotes`;
+    return item.customer_code ? `/accounts/${item.customer_code}?tab=quotes` : "/prospects?tab=x-dates";
   }
 
-  return `/accounts/${item.customer_code}?tab=activities`;
+  return item.customer_code
+    ? `/accounts/${item.customer_code}?tab=activities`
+    : "/activities?view=list";
 }
 
 export function formatWorkQueueTiming(item: WorkQueueItem): string {

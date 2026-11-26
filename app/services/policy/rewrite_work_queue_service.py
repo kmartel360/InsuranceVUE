@@ -250,8 +250,8 @@ def _activity_items(user, today):
                 activity.activity_type.replace("_", " ").title() if activity.activity_type else None,
                 f"Priority: {activity.priority.title()}" if activity.priority else None,
             ]),
-            "customer_code": account.customer_code,
-            "client_name": account.name,
+            "customer_code": account.customer_code if account else None,
+            "client_name": account.name if account else None,
             "policy_number": None,
             "quote_id": None,
             "coverage_type": None,
@@ -264,6 +264,7 @@ def _activity_items(user, today):
                 "follow_up_date": follow_up.isoformat() if follow_up else None,
                 "description": activity.description,
                 "unscheduled": follow_up is None,
+                "google_event_id": activity.google_event_id,
             },
         })
 

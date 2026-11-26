@@ -1154,8 +1154,9 @@ class ClientActivitySchema(ma.SQLAlchemySchema):
         validate=validate.OneOf(['low', 'medium', 'high', 'urgent'])
     )
     
-    # Relationships
-    client_customer_code = ma.auto_field(required=True)
+    # Relationships (client_customer_code optional for standalone tasks)
+    client_customer_code = ma.auto_field(required=False, allow_none=True)
+    google_event_id = ma.auto_field(dump_only=True)
     related_policy_id = ma.auto_field()
     related_document_id = ma.auto_field()
     

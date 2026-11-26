@@ -12,6 +12,8 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     Accordion: typeof import('primevue/accordion')['default']
+    AccountDetailRedesigned: typeof import('./components/accounts/AccountDetailRedesigned.vue')['default']
+    AccountMembersRail: typeof import('./components/accounts/AccountMembersRail.vue')['default']
     ActivityDialog: typeof import('./components/ActivityDialog.vue')['default']
     AddressAutocomplete: typeof import('./components/ui/AddressAutocomplete.vue')['default']
     ApiErrorDialog: typeof import('./components/ApiErrorDialog.vue')['default']
@@ -51,6 +53,7 @@ declare module 'vue' {
     GlobalSearch: typeof import('./components/ui/GlobalSearch.vue')['default']
     GoogleContactLinkDialog: typeof import('./components/contacts/GoogleContactLinkDialog.vue')['default']
     GoogleContactSyncDialog: typeof import('./components/contacts/GoogleContactSyncDialog.vue')['default']
+    GoogleEventDialog: typeof import('./components/calendar/GoogleEventDialog.vue')['default']
     GoogleReauthDialog: typeof import('./components/GoogleReauthDialog.vue')['default']
     IconField: typeof import('primevue/iconfield')['default']
     ImportDocumentsDialog: typeof import('./components/documents/ImportDocumentsDialog.vue')['default']

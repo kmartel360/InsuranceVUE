@@ -22,8 +22,9 @@ export type ActivityPriority = "low" | "medium" | "high" | "urgent";
 export interface ClientActivity {
   id: number;
   activity_type: ActivityType;
-  client_customer_code: string;
-  client_name?: string;
+  client_customer_code: string | null;
+  client_name?: string | null;
+  google_event_id?: string | null;
   title: string;
   description?: string | null;
   status: ActivityStatus;
@@ -66,17 +67,19 @@ export interface ActivityListParams {
 export interface CreateActivityPayload {
   activity_type: ActivityType;
   title: string;
-  client_customer_code: string;
+  client_customer_code?: string | null;
   description?: string | null;
   status?: ActivityStatus;
   priority?: ActivityPriority;
   follow_up_date?: string | null;
   related_policy_id?: number | null;
   related_document_id?: number | null;
+  sync_to_google?: boolean;
 }
 
 export interface UpdateActivityPayload {
   title?: string;
+  client_customer_code?: string | null;
   description?: string | null;
   status?: ActivityStatus;
   priority?: ActivityPriority;
@@ -84,6 +87,7 @@ export interface UpdateActivityPayload {
   related_policy_id?: number | null;
   related_document_id?: number | null;
   notes?: string | null;
+  sync_to_google?: boolean;
 }
 
 // ─── API calls ───────────────────────────────────────────────────────────────

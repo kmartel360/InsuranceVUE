@@ -7,7 +7,12 @@ import ActivityDialog from "@/components/ActivityDialog.vue";
 import CloseActivityDialog from "@/components/CloseActivityDialog.vue";
 import { formatDate } from "@/utils/formatters";
 
-const props = defineProps<{ customerCode: string; clientName: string | null }>();
+const props = defineProps<{
+  customerCode: string;
+  clientName: string | null;
+  initialFilter?: string;
+}>();
+const emit = defineEmits<{ (e: "changed"): void }>();
 const toast = useToast();
 
 interface Activity {
@@ -23,7 +28,7 @@ interface Activity {
 
 const activities = ref<Activity[]>([]);
 const loading = ref(false);
-const activityFilter = ref("all");
+const activityFilter = ref(props.initialFilter ?? "all");
 const activityFilterOptions = [
   { label: "All Activities", value: "all" },
   { label: "Open Only", value: "open" },
@@ -72,7 +77,21 @@ async function load() {
 
 function onActivitySaved() {
   showActivityDialog.value = false;
-  load();
+  void load();
+  emit("changed");
+}
+
+function onActivityClosed() {
+  void load();
+  emit("changed");
+}
+
+function setFilter(filter: string) {
+  activityFilter.value = filter;
+}
+
+function openNewActivity() {
+  showActivityDialog.value = true;
 }
 
 async function toggleActivityStatus(activity: Activity) {
@@ -89,6 +108,7 @@ async function toggleActivityStatus(activity: Activity) {
   try {
     await activitiesApi.reopen(activity.id);
     await load();
+    emit("changed");
   } catch {
     toast.add({
       severity: "error",
@@ -117,6 +137,7 @@ function activityPrioritySeverity(p: string): "secondary" | "info" | "warn" | "d
 }
 
 onMounted(load);
+defineExpose({ load, setFilter, openNewActivity });
 </script>
 
 <template>
@@ -221,7 +242,7 @@ onMounted(load);
       :visible="showCloseDialog"
       :activity="activityToClose"
       @update:visible="showCloseDialog = $event"
-      @closed="load"
+      @closed="onActivityClosed"
     />
   </div>
 </template>

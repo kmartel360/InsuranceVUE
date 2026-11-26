@@ -8,6 +8,7 @@ import TestAccountResetDialog from "@/components/accounts/TestAccountResetDialog
 import ClientQuotesTab from "@/components/accounts/ClientQuotesTab.vue";
 import ClientDocumentsTab from "@/components/accounts/ClientDocumentsTab.vue";
 import ClientPoliciesTab from "@/components/accounts/ClientPoliciesTab.vue";
+import AccountDetailRedesigned from "@/components/accounts/AccountDetailRedesigned.vue";
 import RewriteAccountPolicies from "@/modules/policy-rewrite/components/RewriteAccountPolicies.vue";
 import Tabs from "primevue/tabs";
 import Tab from "primevue/tab";
@@ -434,3 +435,49 @@ it.each([false, true])(
     );
   },
 );
+
+it("switches between Classic and New layouts via the A/B toggle and persists the choice", async () => {
+  const records = [rewriteRecord(1, "quote"), rewriteRecord(2, "issued", "confirmed")];
+  const component = await open(true, records);
+
+  // Defaults to Classic
+  expect(component.findComponent(AccountDetailRedesigned).exists()).toBe(false);
+  expect(component.findComponent(RewriteAccountPolicies).exists()).toBe(true);
+
+  const switcher = component.find('[data-testid="account-detail-layout-switcher"]');
+  expect(switcher.exists()).toBe(true);
+  const buttons = switcher.findAll("button");
+  const classicBtn = buttons.find((b) => b.text().includes("Classic"))!;
+  const newBtn = buttons.find((b) => b.text().includes("New"))!;
+
+  expect(classicBtn.attributes("aria-pressed")).toBe("true");
+  expect(newBtn.attributes("aria-pressed")).toBe("false");
+
+  // Toggle to New
+  await newBtn.trigger("click");
+  await flushPromises();
+
+  expect(localStorage.getItem("icm_account_detail_layout")).toBe("new");
+  expect(newBtn.attributes("aria-pressed")).toBe("true");
+  expect(component.findComponent(AccountDetailRedesigned).exists()).toBe(true);
+  expect(component.findComponent(AccountDetailRedesigned).props()).toMatchObject({
+    customerCode: "123456",
+    issuedRewritePolicies: [records[1]],
+    unissuedRewriteQuotes: [records[0]],
+  });
+
+  // Toggle back to Classic
+  await classicBtn.trigger("click");
+  await flushPromises();
+
+  expect(localStorage.getItem("icm_account_detail_layout")).toBe("classic");
+  expect(component.findComponent(AccountDetailRedesigned).exists()).toBe(false);
+  expect(component.findComponent(RewriteAccountPolicies).exists()).toBe(true);
+});
+
+it("restores the persisted New layout from localStorage on load", async () => {
+  localStorage.setItem("icm_account_detail_layout", "new");
+  const component = await open(true, [rewriteRecord(2, "issued", "confirmed")]);
+  expect(component.findComponent(AccountDetailRedesigned).exists()).toBe(true);
+  expect(component.findComponent(RewriteAccountPolicies).exists()).toBe(false);
+});
