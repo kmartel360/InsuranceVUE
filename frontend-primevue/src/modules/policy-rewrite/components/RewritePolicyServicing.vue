@@ -21,6 +21,7 @@ const props = defineProps<{
   quoteId: number;
   version: number;
   compact?: boolean;
+  hideTriggers?: boolean;
   transaction?: { ledger: "policy" | "lifecycle"; id: number };
 }>();
 const emit = defineEmits<{ saved: [] }>();
@@ -34,9 +35,7 @@ const selectedKey = ref("");
 const number = ref("");
 const reason = ref("");
 const premium = ref<number | null>(null);
-const insurerRate = ref<number | null>(null);
-const brokerage = ref<number | null>(null);
-const agent = ref<number | null>(null);
+const agreementId = ref<number | null>(null);
 const month = ref("");
 const clearReconciliation = ref(false);
 const selectedDrafts = ref<number[]>([]);
@@ -51,15 +50,52 @@ const transactionOptions = computed(() =>
     label: `${transactionLabels[row.transaction_type] ?? row.transaction_type} #${row.id} · ${formatDate(row.effective_date)} · ${row.statement_month ?? "Pending"}`,
   })),
 );
-const branch = computed(() => 100 - (brokerage.value ?? 0) - (agent.value ?? 0));
+
+function formatRatePercent(rate: string | number | null | undefined): string {
+  if (rate == null || rate === "") return "—";
+  return `${Number((Number(rate) * 100).toFixed(6))}%`;
+}
+
+function formatSharePercent(pct: string | number | null | undefined): string {
+  if (pct == null || pct === "") return "—";
+  return `${Number(Number(pct).toFixed(6))}%`;
+}
+
+const agreementOptions = computed(() => {
+  const saved = selected.value?.agreement_snapshot.company;
+  const rows = context.value?.insurer_agreements ?? [];
+  const options = rows.map((row) => {
+    const title = row.label?.trim() || row.insurance_company_name || `Agreement #${row.id}`;
+    const rate = formatRatePercent(row.commission_rate);
+    const meta = row.transaction_types ? ` · ${row.transaction_types}` : "";
+    return {
+      value: row.id,
+      label: `${title} — ${rate}${meta}`,
+      rate: row.commission_rate,
+    };
+  });
+  if (saved && !options.some((opt) => opt.value === saved.id)) {
+    const title = saved.label?.trim() || saved.name || `Agreement #${saved.id}`;
+    options.unshift({
+      value: saved.id,
+      label: `${title} — ${formatRatePercent(saved.rate)} (Current)`,
+      rate: saved.rate,
+    });
+  }
+  return options;
+});
+
+const effectiveInsurerRate = computed(() => {
+  const picked = agreementOptions.value.find((opt) => opt.value === agreementId.value);
+  return picked?.rate ?? selected.value?.agreement_snapshot.company.rate ?? null;
+});
+
 const amountsChanged = computed(() => {
   const row = selected.value;
   return (
     !!row &&
     (premium.value !== (row.premium === null ? null : Number(row.premium)) ||
-      insurerRate.value !== Number(row.agreement_snapshot.company.rate) * 100 ||
-      brokerage.value !== Number(row.agreement_snapshot.brokerage.percentage) ||
-      agent.value !== Number(row.agreement_snapshot.agent.percentage))
+      (agreementId.value !== null && agreementId.value !== row.agreement_snapshot.company.id))
   );
 });
 const affected = computed(() => {
@@ -88,24 +124,12 @@ const valid = computed(() => {
       (premium.value !== null && /^\d{4}-(0[1-9]|1[0-2])$/.test(month.value))) &&
     (!["NBS", "RWL"].includes(row.transaction_type) ||
       (premium.value !== null && premium.value >= 0)) &&
-    insurerRate.value !== null &&
-    insurerRate.value >= 0 &&
-    insurerRate.value <= 100 &&
-    brokerage.value !== null &&
-    brokerage.value >= 0 &&
-    brokerage.value <= 100 &&
-    agent.value !== null &&
-    agent.value >= 0 &&
-    agent.value <= 100 &&
-    branch.value >= 0 &&
     (!reconciledCount.value || clearReconciliation.value)
   );
 });
 watch(selected, (row) => {
   premium.value = row?.premium == null ? null : Number(row.premium);
-  insurerRate.value = row ? Number(row.agreement_snapshot.company.rate) * 100 : null;
-  brokerage.value = row ? Number(row.agreement_snapshot.brokerage.percentage) : null;
-  agent.value = row ? Number(row.agreement_snapshot.agent.percentage) : null;
+  agreementId.value = row?.agreement_snapshot.company.id ?? null;
   month.value = row?.statement_month ?? "";
   reason.value = "";
   clearReconciliation.value = false;
@@ -177,7 +201,6 @@ async function save() {
       });
     } else {
       const row = selected.value!;
-      const basis = row.agreement_snapshot;
       await policyRewriteApi.editTransaction(
         props.customerCode,
         props.quoteId,
@@ -187,18 +210,7 @@ async function save() {
           version: context.value.version,
           premium: premium.value,
           statement_month: row.status === "confirmed" ? month.value : null,
-          insurer_rate:
-            insurerRate.value === Number(basis.company.rate) * 100
-              ? basis.company.rate
-              : (insurerRate.value! / 100).toFixed(8),
-          brokerage_percentage:
-            brokerage.value === Number(basis.brokerage.percentage)
-              ? basis.brokerage.percentage
-              : String(brokerage.value),
-          agent_percentage:
-            agent.value === Number(basis.agent.percentage)
-              ? basis.agent.percentage
-              : String(agent.value),
+          commission_agreement_id: agreementId.value,
           reason: reason.value.trim(),
           clear_reconciliation: clearReconciliation.value,
         },
@@ -213,10 +225,12 @@ async function save() {
     saving.value = false;
   }
 }
+
+defineExpose({ open });
 </script>
 
 <template>
-  <div class="inline-flex flex-wrap gap-2">
+  <div v-if="!hideTriggers" class="inline-flex flex-wrap gap-2">
     <Button
       v-if="!transaction"
       :label="compact ? undefined : 'Edit policy number'"
@@ -313,7 +327,7 @@ async function save() {
             incremental adjustments.
           </p>
           <Message v-if="selected.source" severity="info" :closable="false">
-            Amounts and rates follow the original transaction.
+            Premium and insurer agreement follow the original transaction.
             <Button
               label="Edit original"
               text
@@ -339,48 +353,60 @@ async function save() {
               />
             </div>
             <div>
-              <label for="correction-rate" class="field-label">Insurer commission %</label>
-              <InputNumber
-                input-id="correction-rate"
-                v-model="insurerRate"
-                :min="0"
-                :max="100"
-                :max-fraction-digits="6"
-                :disabled="saving || !!selected.source"
-                fluid
+              <label for="correction-agreement" class="field-label">Insurer agreement</label>
+              <Select
+                input-id="correction-agreement"
+                v-model="agreementId"
+                :options="agreementOptions"
+                option-label="label"
+                option-value="value"
+                class="w-full"
                 size="small"
+                :disabled="saving || !!selected.source || agreementOptions.length <= 1"
               />
             </div>
-            <div>
-              <label for="correction-brokerage" class="field-label">Brokerage share %</label>
-              <InputNumber
-                input-id="correction-brokerage"
-                v-model="brokerage"
-                :min="0"
-                :max="100"
-                :max-fraction-digits="6"
-                :disabled="saving || !!selected.source"
-                fluid
-                size="small"
-              />
+            <div
+              class="rounded-lg border border-surface-200 bg-surface-50 p-3 sm:col-span-2 space-y-2"
+            >
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
+                <div>
+                  <span class="block text-surface-500 uppercase tracking-wider font-semibold"
+                    >Insurer Rate</span
+                  >
+                  <span class="mt-0.5 block font-semibold tabular-nums text-surface-900">{{
+                    formatRatePercent(effectiveInsurerRate)
+                  }}</span>
+                </div>
+                <div>
+                  <span class="block text-surface-500 uppercase tracking-wider font-semibold"
+                    >Brokerage</span
+                  >
+                  <span class="mt-0.5 block font-semibold tabular-nums text-surface-900">{{
+                    formatSharePercent(selected.agreement_snapshot.brokerage.percentage)
+                  }}</span>
+                </div>
+                <div>
+                  <span class="block text-surface-500 uppercase tracking-wider font-semibold"
+                    >Branch</span
+                  >
+                  <span class="mt-0.5 block font-semibold tabular-nums text-surface-900">{{
+                    formatSharePercent(selected.agreement_snapshot.branch.percentage)
+                  }}</span>
+                </div>
+                <div>
+                  <span class="block text-surface-500 uppercase tracking-wider font-semibold"
+                    >Producer</span
+                  >
+                  <span class="mt-0.5 block font-semibold tabular-nums text-surface-900">{{
+                    formatSharePercent(selected.agreement_snapshot.agent.percentage)
+                  }}</span>
+                </div>
+              </div>
+              <p class="m-0 text-xs text-surface-500">
+                Commission splits are set by the brokerage, branch, and producer agreements on file
+                and cannot be overridden freehand.
+              </p>
             </div>
-            <div>
-              <label for="correction-agent" class="field-label">Agent share %</label>
-              <InputNumber
-                input-id="correction-agent"
-                v-model="agent"
-                :min="0"
-                :max="100"
-                :max-fraction-digits="6"
-                :disabled="saving || !!selected.source"
-                fluid
-                size="small"
-              />
-            </div>
-            <p class="m-0 text-sm text-surface-700 sm:col-span-2">
-              Branch share: {{ Number(branch.toFixed(6)) }}%. Commission amounts recalculate using
-              the saved allocation identities and rounding rules.
-            </p>
           </div>
           <div v-if="selected.status === 'confirmed'">
             <label for="correction-month" class="field-label">Statement month</label>

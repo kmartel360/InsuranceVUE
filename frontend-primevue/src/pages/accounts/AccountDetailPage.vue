@@ -832,17 +832,6 @@ const overflowActionItems = computed(() => [
         command: () =>
           client.value?.active ? (showDeactivateDialog.value = true) : toggleClientActive(),
       },
-      ...(isAdmin.value
-        ? [
-            {
-              label: "Reset test account",
-              icon: "pi pi-trash",
-              command: () => {
-                showTestResetDialog.value = true;
-              },
-            },
-          ]
-        : []),
     ],
   },
 ]);

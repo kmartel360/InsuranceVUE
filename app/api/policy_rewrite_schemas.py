@@ -51,21 +51,10 @@ class PolicyRewriteTransactionEditSchema(PolicyRewriteCorrectionCommandSchema):
     statement_month = fields.String(
         required=True, allow_none=True, validate=validate.Regexp(_STATEMENT_MONTH_PATTERN),
     )
-    insurer_rate = fields.Decimal(
-        required=True, validate=[_validate_finite_decimal, validate.Range(min=0, max=1)],
-    )
-    brokerage_percentage = fields.Decimal(
-        required=True, validate=[_validate_finite_decimal, validate.Range(min=0, max=100)],
-    )
-    agent_percentage = fields.Decimal(
-        required=True, validate=[_validate_finite_decimal, validate.Range(min=0, max=100)],
+    commission_agreement_id = fields.Integer(
+        required=False, allow_none=True, strict=True, validate=validate.Range(min=1),
     )
     clear_reconciliation = fields.Boolean(required=True)
-
-    @validates_schema
-    def valid_split(self, data, **kwargs):
-        if data["brokerage_percentage"] + data["agent_percentage"] > 100:
-            raise MarshmallowValidationError({"agent_percentage": ["Brokerage and agent shares cannot exceed 100%."]})
 
 
 class PolicyRewriteDraftRenewalSelectionSchema(Schema):

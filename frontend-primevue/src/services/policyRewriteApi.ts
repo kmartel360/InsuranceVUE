@@ -1466,6 +1466,18 @@ export interface RewriteCorrectionTransaction {
   source: { ledger: "policy" | "lifecycle"; id: number } | null;
 }
 
+export interface RewriteCorrectionAgreementOption {
+  id: number;
+  insurance_company_id: number;
+  insurance_company_name: string | null;
+  line_of_business_id: number;
+  label: string | null;
+  commission_rate: string;
+  transaction_types: string | null;
+  effective_date: string | null;
+  end_date: string | null;
+}
+
 export interface RewriteCorrectionContext {
   version: number;
   policy_number: string | null;
@@ -1476,15 +1488,14 @@ export interface RewriteCorrectionContext {
     policy_number: string | null;
     start_date: string;
   }>;
+  insurer_agreements?: RewriteCorrectionAgreementOption[];
 }
 
 export interface RewriteTransactionEdit {
   version: number;
   premium: number | null;
   statement_month: string | null;
-  insurer_rate: string;
-  brokerage_percentage: string;
-  agent_percentage: string;
+  commission_agreement_id: number | null;
   reason: string;
   clear_reconciliation: boolean;
 }

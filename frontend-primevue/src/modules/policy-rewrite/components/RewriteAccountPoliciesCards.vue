@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Message from "primevue/message";
@@ -68,6 +68,15 @@ const action = ref<"renew" | "cancel" | "renewal-cancel" | "restore" | "finance"
 );
 const actionPolicy = ref<PolicyRewriteLineQuote | null>(null);
 const target = ref<TransactionRow>();
+const servicingPolicy = ref<PolicyRewriteLineQuote | null>(null);
+const servicingRef = ref<InstanceType<typeof RewritePolicyServicing>>();
+
+async function openServicing(policy: PolicyRewriteLineQuote, mode: "number" | "transaction") {
+  menu.value?.hide();
+  servicingPolicy.value = policy;
+  await nextTick();
+  void servicingRef.value?.open(mode);
+}
 
 function open(policy: PolicyRewriteLineQuote, changes = false) {
   tabs.pendingNewTab = true;
@@ -174,7 +183,7 @@ function moreActions(policy: PolicyRewriteLineQuote, event: MouseEvent) {
         void loadHistory(policy);
       },
     },
-    ...(canRenew(policy)
+    ...(canRenew(policy) && !isRenewalDue(policy)
       ? [
           {
             label: "Renew Policy",
@@ -183,6 +192,17 @@ function moreActions(policy: PolicyRewriteLineQuote, event: MouseEvent) {
           },
         ]
       : []),
+    { separator: true },
+    {
+      label: "Edit Policy Number",
+      icon: "pi pi-pencil",
+      command: () => openServicing(policy, "number"),
+    },
+    {
+      label: "Edit Transactions",
+      icon: "pi pi-file-edit",
+      command: () => openServicing(policy, "transaction"),
+    },
     { separator: true },
     {
       label: "Cancel Policy",
@@ -293,6 +313,7 @@ watch(
   () => {
     action.value = null;
     actionPolicy.value = null;
+    servicingPolicy.value = null;
     expanded.value = {};
     historical.value = false;
   },
@@ -534,13 +555,6 @@ watch(
                   initial-source-key="quote"
                   compact
                 />
-                <RewritePolicyServicing
-                  :customer-code="customerCode"
-                  :quote-id="p.id"
-                  :version="p.version"
-                  compact
-                  @saved="emit('reload')"
-                />
                 <Button
                   icon="pi pi-ellipsis-v"
                   aria-label="More actions"
@@ -724,6 +738,15 @@ watch(
       :action="action"
       :target="target"
       @close="action = null"
+      @saved="emit('reload')"
+    />
+    <RewritePolicyServicing
+      v-if="servicingPolicy"
+      ref="servicingRef"
+      :customer-code="customerCode"
+      :quote-id="servicingPolicy.id"
+      :version="servicingPolicy.version"
+      hide-triggers
       @saved="emit('reload')"
     />
   </section>

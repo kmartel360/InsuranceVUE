@@ -60,6 +60,7 @@ def correction_context(customer_code, quote_id):
                  "start_date": row.start_date.isoformat()}
                 for row in service.draft_renewals(quote)
             ],
+            "insurer_agreements": service.insurer_agreements(quote),
         }})
     except PolicyRewriteQuoteError as error:
         return _error(str(error), error.status_code)

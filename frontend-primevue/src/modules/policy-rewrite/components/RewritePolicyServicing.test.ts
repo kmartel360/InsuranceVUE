@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import InputNumber from "primevue/inputnumber";
+import Select from "primevue/select";
 import type { RewriteCorrectionContext } from "@/services/policyRewriteApi";
 import RewritePolicyServicing from "./RewritePolicyServicing.vue";
 
@@ -59,6 +60,30 @@ function context(): RewriteCorrectionContext {
       { id: 21, version: 2, policy_number: "BINDER-001", start_date: "2027-01-01" },
       { id: 22, version: 3, policy_number: "BINDER-001", start_date: "2027-01-01" },
     ],
+    insurer_agreements: [
+      {
+        id: 1,
+        insurance_company_id: 10,
+        insurance_company_name: "Insurer",
+        line_of_business_id: 1,
+        label: "Standard",
+        commission_rate: "0.125",
+        transaction_types: "NBS,RWL",
+        effective_date: "2025-01-01",
+        end_date: null,
+      },
+      {
+        id: 2,
+        insurance_company_id: 10,
+        insurance_company_name: "Insurer",
+        line_of_business_id: 1,
+        label: "Preferred",
+        commission_rate: "0.15",
+        transaction_types: "NBS,RWL",
+        effective_date: "2025-01-01",
+        end_date: null,
+      },
+    ],
   };
 }
 let wrapper: VueWrapper;
@@ -108,9 +133,25 @@ function setAmount(inputId: string, value: number) {
   input.vm.$emit("update:modelValue", value);
 }
 
+function setAgreement(agreementId: number) {
+  const select = wrapper.findAllComponents(Select).find((component) => {
+    const props = component.props() as { inputId: string };
+    return props.inputId === "correction-agreement";
+  });
+  if (!select) throw new Error("Missing insurer agreement select");
+  select.vm.$emit("update:modelValue", agreementId);
+}
+
 it("edits a statement month in place, requiring an explicit reconciliation warning acknowledgement", async () => {
   mountEditor({ ledger: "lifecycle", id: 8 });
   await open("Edit transaction");
+  expect(wrapper.find("#correction-rate").exists()).toBe(false);
+  expect(wrapper.find("#correction-brokerage").exists()).toBe(false);
+  expect(wrapper.find("#correction-agent").exists()).toBe(false);
+  expect(wrapper.text()).toContain("12.5%");
+  expect(wrapper.text()).toContain("10%");
+  expect(wrapper.text()).toContain("25%");
+  expect(wrapper.text()).toContain("65%");
   await wrapper.get("#correction-month").setValue("2026-10");
   await wrapper.get("#correction-reason").setValue("Processed on October statement");
   await submit();
@@ -123,27 +164,26 @@ it("edits a statement month in place, requiring an explicit reconciliation warni
     version: 4,
     premium: -100.01,
     statement_month: "2026-10",
-    insurer_rate: "0.125",
-    brokerage_percentage: "10",
-    agent_percentage: "65",
+    commission_agreement_id: 1,
     reason: "Processed on October statement",
     clear_reconciliation: true,
   });
   expect(wrapper.emitted("saved")).toHaveLength(1);
 });
 
-it("locks inverse amounts, navigates to the original and warns about every affected reconciled inverse", async () => {
+it("locks inverse amounts, navigates to the original and switches insurer agreement instead of freehand rates", async () => {
   mountEditor({ ledger: "lifecycle", id: 9 });
   await open("Edit transaction");
   expect(wrapper.get("#correction-premium").attributes("disabled")).toBeDefined();
   const original = wrapper.findAll("button").find((button) => button.text() === "Edit original");
   await original!.trigger("click");
   setAmount("correction-premium", -200.01);
-  setAmount("correction-rate", 15);
+  setAgreement(2);
   await flushPromises();
+  expect(wrapper.text()).toContain("15%");
   expect(wrapper.text()).toContain("1 linked inverse transaction");
   expect(wrapper.text()).toContain("clears reconciliation on 2 transaction");
-  await wrapper.get("#correction-reason").setValue("Correct insurer premium and rate");
+  await wrapper.get("#correction-reason").setValue("Correct insurer premium and agreement");
   await wrapper.get('input[type="checkbox"]').setValue(true);
   await submit();
   expect(mocks.edit).toHaveBeenCalledExactlyOnceWith(
@@ -153,7 +193,7 @@ it("locks inverse amounts, navigates to the original and warns about every affec
     8,
     expect.objectContaining({
       premium: -200.01,
-      insurer_rate: "0.15000000",
+      commission_agreement_id: 2,
       clear_reconciliation: true,
       statement_month: "2026-09",
     }),
@@ -233,8 +273,9 @@ it("blocks editing when the loaded correction context is stale", async () => {
   expect(mocks.number).not.toHaveBeenCalled();
 });
 
-it("preserves the full saved rate precision for a month-only correction", async () => {
+it("preserves the saved insurer agreement id for a month-only correction", async () => {
   const loaded = context();
+  loaded.transactions[0]!.agreement_snapshot.company.id = 99;
   loaded.transactions[0]!.agreement_snapshot.company.rate = "0.123456789012345";
   mocks.context.mockResolvedValue(loaded);
   mountEditor({ ledger: "lifecycle", id: 8 });
@@ -248,6 +289,6 @@ it("preserves the full saved rate precision for a month-only correction", async 
     7,
     "lifecycle",
     8,
-    expect.objectContaining({ insurer_rate: "0.123456789012345" }),
+    expect.objectContaining({ commission_agreement_id: 99 }),
   );
 });

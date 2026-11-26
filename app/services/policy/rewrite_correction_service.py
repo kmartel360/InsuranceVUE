@@ -61,6 +61,27 @@ def draft_renewals(quote, *, lock=False):
     return (query.with_for_update() if lock else query).all()
 
 
+def insurer_agreements(quote):
+    rows = models.CommissionCompanyAgreement.query.filter_by(
+        insurance_company_id=quote.insurance_company_id,
+        line_of_business_id=quote.line_of_business_id,
+    ).order_by(models.CommissionCompanyAgreement.id).all()
+    return [
+        {
+            "id": row.id,
+            "insurance_company_id": row.insurance_company_id,
+            "insurance_company_name": row.insurance_company.name if row.insurance_company else None,
+            "line_of_business_id": row.line_of_business_id,
+            "label": row.label,
+            "commission_rate": str(Decimal(row.commission_rate)),
+            "transaction_types": row.transaction_types,
+            "effective_date": row.effective_date.isoformat() if row.effective_date else None,
+            "end_date": row.end_date.isoformat() if row.end_date else None,
+        }
+        for row in rows
+    ]
+
+
 def require_issued(quote):
     if quote.status != "issued":
         raise PolicyRewriteQuoteError("Administrative corrections require an issued policy.", 409)
@@ -85,25 +106,33 @@ def edit_transaction(quote, ledger, transaction_id, data):
         raise PolicyRewriteQuoteError("Opening premium must be known and nonnegative.")
 
     basis = deepcopy(target.agreement_snapshot)
-    basis["company"]["rate"] = str(data["insurer_rate"])
-    for tier in ("brokerage", "agent"):
-        basis[tier]["percentage"] = str(data[f"{tier}_percentage"])
-    basis["branch"]["percentage"] = str(
-        Decimal("100") - data["brokerage_percentage"] - data["agent_percentage"]
-    )
-    # Compare numeric rates, not their JSON string formatting.
-    amounts_changed = target.premium != data["premium"] or any(
-        Decimal(target.agreement_snapshot[tier][field]) != Decimal(basis[tier][field])
-        for tier, field in (
-            ("company", "rate"), ("brokerage", "percentage"),
-            ("agent", "percentage"),
-        )
-    )
+    agreement_id = data.get("commission_agreement_id")
+    current_company = basis.get("company") or {}
+    current_agreement_id = current_company.get("id")
+    agreement_changed = agreement_id is not None and agreement_id != current_agreement_id
+    if agreement_changed:
+        agreement = models.CommissionCompanyAgreement.query.filter_by(
+            id=agreement_id,
+            insurance_company_id=quote.insurance_company_id,
+            line_of_business_id=quote.line_of_business_id,
+        ).one_or_none()
+        if agreement is None:
+            raise PolicyRewriteQuoteError(
+                "Select a valid insurer commission agreement for this policy's insurer and line of business.",
+            )
+        basis["company"] = {
+            "id": agreement.id,
+            "name": agreement.insurance_company.name if agreement.insurance_company else current_company.get("name"),
+            "rate": str(Decimal(agreement.commission_rate)),
+            "effective_date": agreement.effective_date.isoformat() if agreement.effective_date else None,
+            "label": agreement.label,
+        }
+    amounts_changed = target.premium != data["premium"] or agreement_changed
     if amounts_changed:
         validate_financial_basis(basis)
     if source_key(target) and amounts_changed:
         raise PolicyRewriteQuoteError(
-            "Correct amounts and rates on the original transaction; its linked inverses update together. "
+            "Correct premium and insurer agreement on the original transaction; its linked inverses update together. "
             "This inverse's statement month can be edited independently.", 409,
         )
     if not amounts_changed and target.statement_month == data["statement_month"]:

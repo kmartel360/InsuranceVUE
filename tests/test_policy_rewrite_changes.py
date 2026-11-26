@@ -15,12 +15,25 @@ def correction_payload(client, path, headers, ledger, transaction_id, **override
     basis = row["agreement_snapshot"]
     return {
         "version": context["version"], "premium": row["premium"],
-        "statement_month": row["statement_month"], "insurer_rate": basis["company"]["rate"],
-        "brokerage_percentage": basis["brokerage"]["percentage"],
-        "agent_percentage": basis["agent"]["percentage"],
+        "statement_month": row["statement_month"],
+        "commission_agreement_id": basis["company"]["id"],
         "reason": "Insurer statement correction", "clear_reconciliation": False,
         **overrides,
     }
+
+
+def _alt_agreement(db, base_agreement, rate, label="Alternate"):
+    alt = models.CommissionCompanyAgreement(
+        insurance_company_id=base_agreement.insurance_company_id,
+        line_of_business_id=base_agreement.line_of_business_id,
+        commission_rate=Decimal(rate),
+        effective_date=base_agreement.effective_date,
+        transaction_types=base_agreement.transaction_types,
+        label=label,
+    )
+    db.session.add(alt)
+    db.session.commit()
+    return alt
 
 
 def test_correction_moves_cancelled_statement_without_premium_activity(app, db, make_user, admin_headers):
@@ -79,31 +92,41 @@ def test_correction_moves_cancelled_statement_without_premium_activity(app, db, 
 
 
 def test_pending_opening_correction_finalizes_without_rewriting_contract(app, db, make_user, admin_headers):
-    client, path, opening, _, _ = setup_policy(app, db, make_user, admin_headers)
+    client, path, opening, _, agreement = setup_policy(app, db, make_user, admin_headers)
+    alt = _alt_agreement(db, agreement, "0.15", label="Preferred 15%")
     original = deepcopy(models.PolicyRewriteRevision.query.filter_by(revision_type="issue").one().contract_snapshot)
     tx_id = opening["transaction"]["id"]
+    context = client.get(path + "/corrections", headers=admin_headers).json["data"]
+    assert {row["id"] for row in context["insurer_agreements"]} >= {agreement.id, alt.id}
     payload = correction_payload(
         client, path, admin_headers, "policy", tx_id,
-        premium="1000.01", insurer_rate="0.15", brokerage_percentage="10", agent_percentage="60",
+        premium="1000.01", commission_agreement_id=alt.id,
     )
     response = client.patch(f"{path}/transactions/policy/{tx_id}", headers=admin_headers, json=payload)
     assert response.status_code == 200, response.json
     tx = models.PolicyRewriteTransaction.query.one()
     assert tx.status == "pending" and tx.gross_commission is None and tx.statement_month is None
+    assert tx.agreement_snapshot["company"]["id"] == alt.id
+    assert Decimal(tx.agreement_snapshot["company"]["rate"]) == Decimal("0.15")
+    # Brokerage/branch/agent split remains locked to the original commission setup (10 / 25 / 65).
+    assert Decimal(tx.agreement_snapshot["brokerage"]["percentage"]) == Decimal("10")
+    assert Decimal(tx.agreement_snapshot["branch"]["percentage"]) == Decimal("25")
+    assert Decimal(tx.agreement_snapshot["agent"]["percentage"]) == Decimal("65")
     response = client.post(path + "/finalize-financials", headers=admin_headers, json={
         "version": response.json["data"]["version"], "statement_month": "2026-10",
     })
     assert response.status_code == 200, response.json
     tx = models.PolicyRewriteTransaction.query.one()
     assert (tx.premium, tx.gross_commission, tx.brokerage_amount, tx.branch_amount, tx.agent_amount) == (
-        Decimal("1000.01"), Decimal("150.00"), Decimal("15.00"), Decimal("45.00"), Decimal("90.00"),
+        Decimal("1000.01"), Decimal("150.00"), Decimal("15.00"), Decimal("37.50"), Decimal("97.50"),
     )
     assert models.PolicyRewriteRevision.query.filter_by(revision_type="issue").one().contract_snapshot == original
     assert models.PolicyRewriteQuote.query.one().premium == Decimal(original["premium"])
 
 
 def test_correction_propagates_exact_inverses_and_clears_all_affected_reconciliation(app, db, make_user, admin_headers):
-    client, path, _, account, _ = setup_policy(app, db, make_user, admin_headers)
+    client, path, _, account, agreement = setup_policy(app, db, make_user, admin_headers)
+    alt = _alt_agreement(db, agreement, "0.17", label="Preferred 17%")
     result = issue(client, path, admin_headers, edit(client, path, admin_headers, start(
         client, path, admin_headers, "2027-02-01T00:01",
     ), "10.01"), {"statement_month": "2026-09"})
@@ -137,7 +160,7 @@ def test_correction_propagates_exact_inverses_and_clears_all_affected_reconcilia
         row.reconciled_by = account.writing_user_id
         row.reconciled_at = datetime(2026, 11, 1)
     db.session.commit()
-    payload = correction_payload(client, path, admin_headers, "policy", tx_id, premium="20.01", insurer_rate="0.17", clear_reconciliation=True)
+    payload = correction_payload(client, path, admin_headers, "policy", tx_id, premium="20.01", commission_agreement_id=alt.id, clear_reconciliation=True)
     response = client.patch(f"{path}/transactions/policy/{tx_id}", headers=admin_headers, json=payload)
     assert response.status_code == 200, response.json
     assert len(response.json["data"]["transactions"]) == 3
@@ -146,7 +169,8 @@ def test_correction_propagates_exact_inverses_and_clears_all_affected_reconcilia
         assert getattr(void, field) == -getattr(source, field)
         assert getattr(restored_row, field) == getattr(source, field)
     assert source.premium == Decimal("20.01")
-    assert source.agreement_snapshot["company"]["rate"] == "0.17"
+    assert source.agreement_snapshot["company"]["id"] == alt.id
+    assert Decimal(source.agreement_snapshot["company"]["rate"]) == Decimal("0.17")
     assert source.agreement_snapshot == void.agreement_snapshot == restored_row.agreement_snapshot
     assert all(not row.reconciled and row.reconciled_at is row.reconciled_by is None for row in (source, void, restored_row))
     assert [row.statement_month for row in (source, void, restored_row)] == ["2026-09", "2026-10", "2026-11"]
@@ -159,10 +183,11 @@ def test_correction_propagates_exact_inverses_and_clears_all_affected_reconcilia
 
 
 def test_corrected_change_rate_survives_actual_premium_finalization_and_later_reversal(app, db, make_user, admin_headers):
-    client, path, _, _, _ = setup_policy(app, db, make_user, admin_headers)
+    client, path, _, _, agreement = setup_policy(app, db, make_user, admin_headers)
+    alt = _alt_agreement(db, agreement, "0.2", label="Preferred 20%")
     result = issue(client, path, admin_headers, edit(client, path, admin_headers, start(client, path, admin_headers), "10"))
     tx = result["change"]["transactions"][0]
-    payload = correction_payload(client, path, admin_headers, "policy", tx["id"], insurer_rate="0.2")
+    payload = correction_payload(client, path, admin_headers, "policy", tx["id"], commission_agreement_id=alt.id)
     corrected = client.patch(f"{path}/transactions/policy/{tx['id']}", headers=admin_headers, json=payload)
     assert corrected.status_code == 200, corrected.json
     finalized = client.post(f"{path}/changes/transactions/{tx['id']}/finalize", headers=admin_headers, json={
@@ -187,8 +212,8 @@ def test_transaction_corrections_validate_version_shape_and_atomic_audit(app, db
     payload = correction_payload(client, path, admin_headers, "policy", tx_id, premium="100")
     for invalid in (
         {"reason": " "}, {"effective_date": "2027-02-01"}, {"transaction_type": "XLC"},
-        {"insurer_rate": "NaN"}, {"premium": "-1"},
-        {"agent_percentage": "99", "brokerage_percentage": "10"},
+        {"insurer_rate": "0.15"}, {"brokerage_percentage": "10"}, {"agent_percentage": "60"},
+        {"commission_agreement_id": 999999}, {"premium": "-1"},
     ):
         response = client.patch(endpoint, headers=admin_headers, json={**payload, **invalid})
         assert response.status_code == 422, response.json
