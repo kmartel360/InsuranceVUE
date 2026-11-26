@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/services/activitiesApi", () => ({
-  activitiesApi: { list: mocks.listActivities },
+  activitiesApi: { listByClient: mocks.listActivities },
 }));
 vi.mock("@/services/clientsApi", () => ({
   clientsApi: { update: mocks.updateClient },

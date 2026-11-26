@@ -300,7 +300,7 @@ const activityToClose = ref<ClientActivity | null>(null);
 async function loadOpenActivities() {
   openActivitiesLoading.value = true;
   try {
-    openActivities.value = await activitiesApi.list(props.customerCode, { status: "open" });
+    openActivities.value = await activitiesApi.listByClient(props.customerCode, { status: "open" });
   } catch {
     openActivities.value = [];
   } finally {
@@ -361,7 +361,10 @@ async function saveInlineNotes() {
   try {
     const trimmed = notesDraft.value.trim() || null;
     if (props.client.customer_type === "commercial" && entityMember.value) {
-      await membersApi.update(entityMember.value.id, { notes: trimmed });
+      await membersApi.update(entityMember.value.id, {
+        notes: trimmed,
+        version: entityMember.value.version,
+      });
     } else {
       await clientsApi.update(props.customerCode, {
         notes: trimmed,
@@ -946,7 +949,7 @@ defineExpose({
                 :key="customerCode"
                 :customer-code="customerCode"
                 :client-name="client.name"
-                :initial-filter="activityTabFilter"
+                :initial-filter="activityTabFilter ?? undefined"
                 @changed="loadOpenActivities"
               />
             </TabPanel>

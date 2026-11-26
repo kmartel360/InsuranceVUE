@@ -6165,6 +6165,85 @@
         "title": "CopilotCampaignCopyResponse",
         "type": "object"
       },
+      "CoverageBuilderDetailEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CoverageBuilderDetailResponse"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "CoverageBuilderDetailEnvelope",
+        "type": "object"
+      },
+      "CoverageBuilderDetailResponse": {
+        "properties": {
+          "definition": {
+            "additionalProperties": true,
+            "title": "Definition",
+            "type": "object"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "has_unpublished_changes": {
+            "title": "Has Unpublished Changes",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "published_version": {
+            "title": "Published Version",
+            "type": "integer"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "title": "Updated By",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageBuilderPublishedSummaryResponse"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "version",
+          "published_version",
+          "has_unpublished_changes",
+          "updated_at",
+          "updated_by",
+          "definition",
+          "versions"
+        ],
+        "title": "CoverageBuilderDetailResponse",
+        "type": "object"
+      },
       "CoverageBuilderEnvelope": {
         "properties": {
           "data": {
@@ -6276,6 +6355,34 @@
           "version"
         ],
         "title": "CoverageBuilderPublishRequest",
+        "type": "object"
+      },
+      "CoverageBuilderPublishedSummaryResponse": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "published_at": {
+            "title": "Published At",
+            "type": "string"
+          },
+          "published_by": {
+            "title": "Published By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "name",
+          "published_at",
+          "published_by"
+        ],
+        "title": "CoverageBuilderPublishedSummaryResponse",
         "type": "object"
       },
       "CoverageBuilderSummaryListEnvelope": {
@@ -26880,7 +26987,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                  "$ref": "#/components/schemas/CoverageBuilderDetailEnvelope"
                 }
               }
             },

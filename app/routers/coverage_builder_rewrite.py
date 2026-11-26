@@ -35,6 +35,7 @@ from app.api.coverage_builder_rewrite_schemas import (
 from app.fastapi_deps import get_db, require_permission
 from app.routers.base import create_router
 from app.schemas.coverage_builder_rewrite import (
+    CoverageBuilderDetailEnvelope,
     CoverageBuilderEnvelope,
     CoverageBuilderPublishReadinessEnvelope,
     CoverageBuilderPublishRequest,
@@ -196,7 +197,7 @@ def create_component_route(
     )
 
 
-@router.get("/components/{component_id}", response_model=CoverageBuilderEnvelope)
+@router.get("/components/{component_id}", response_model=CoverageBuilderDetailEnvelope)
 def get_component_route(
     component_id: int,
     _actor: models.User = Depends(require_permission("coverage_builder.manage")),

@@ -31,6 +31,16 @@ class CoverageBuilderPublishedSummaryResponse(LenientModel):
     published_by: str
 
 
+class CoverageBuilderDetailResponse(CoverageBuilderSummaryResponse):
+    definition: dict[str, Any]
+    versions: list[CoverageBuilderPublishedSummaryResponse]
+
+
+class CoverageBuilderDetailEnvelope(LenientModel):
+    success: bool = True
+    data: CoverageBuilderDetailResponse
+
+
 class CoverageBuilderPublishReadinessIssue(LenientModel):
     path: str
     message: str

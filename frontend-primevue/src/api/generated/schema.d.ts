@@ -5691,6 +5691,40 @@ export interface components {
              */
             success: boolean;
         };
+        /** CoverageBuilderDetailEnvelope */
+        CoverageBuilderDetailEnvelope: {
+            data: components["schemas"]["CoverageBuilderDetailResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** CoverageBuilderDetailResponse */
+        CoverageBuilderDetailResponse: {
+            /** Definition */
+            definition: {
+                [key: string]: unknown;
+            };
+            /** Description */
+            description: string;
+            /** Has Unpublished Changes */
+            has_unpublished_changes: boolean;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Published Version */
+            published_version: number;
+            /** Updated At */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string;
+            /** Version */
+            version: number;
+            /** Versions */
+            versions: components["schemas"]["CoverageBuilderPublishedSummaryResponse"][];
+        };
         /** CoverageBuilderEnvelope */
         CoverageBuilderEnvelope: {
             /** Data */
@@ -5735,6 +5769,17 @@ export interface components {
         CoverageBuilderPublishRequest: {
             /** Version */
             version: number;
+        };
+        /** CoverageBuilderPublishedSummaryResponse */
+        CoverageBuilderPublishedSummaryResponse: {
+            /** Name */
+            name: string;
+            /** Number */
+            number: number;
+            /** Published At */
+            published_at: string;
+            /** Published By */
+            published_by: string;
         };
         /** CoverageBuilderSummaryListEnvelope */
         CoverageBuilderSummaryListEnvelope: {
@@ -13745,7 +13790,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CoverageBuilderEnvelope"];
+                    "application/json": components["schemas"]["CoverageBuilderDetailEnvelope"];
                 };
             };
             /** @description Validation Error */
