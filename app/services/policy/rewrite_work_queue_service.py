@@ -80,6 +80,11 @@ def _pending_financial_items(user, today, pending_overdue_days):
             models.PolicyRewriteTransaction.status == "pending",
             models.PolicyRewriteQuote.status == "issued",
             models.PolicyRewriteQuote.writing_user_id == user.id,
+            models.PolicyRewriteQuote.is_historical_stub.is_(False),
+            ~and_(
+                models.PolicyRewriteQuote.opening_premium_unrecorded.is_(True),
+                models.PolicyRewriteTransaction.transaction_type.in_(("NBS", "RWL")),
+            ),
         )
         .all()
     )
@@ -151,6 +156,7 @@ def _pending_financial_items(user, today, pending_overdue_days):
             models.PolicyRewriteLifecycleTransaction.status == "pending",
             models.PolicyRewriteQuote.status == "issued",
             models.PolicyRewriteQuote.writing_user_id == user.id,
+            models.PolicyRewriteQuote.is_historical_stub.is_(False),
         )
         .all()
     )
