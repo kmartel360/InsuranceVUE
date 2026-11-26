@@ -147,7 +147,7 @@ def test_book_is_complete_scoped_and_excludes_nonfinancial_allocations(
     assert "pagination" not in book
 
 
-def test_account_financials_uses_recorded_agent_history_only(client, db, auth_headers, report_term):
+def test_account_financials_uses_recorded_agent_history_only(asgi_client, db, auth_headers, report_term):
     report_term.is_active = False
     report_term.policy_status = "renewed"
     report_term.term_type = "RWL"
@@ -160,6 +160,8 @@ def test_account_financials_uses_recorded_agent_history_only(client, db, auth_he
         make_policy_event(db, report_term, transaction_type="XLC", premium=-100,
                           actual_commission=Decimal("-6.03"), gross_commission=-10, status="paid"),
     ]
+    row_ids = {row.id for row in rows}
+    row_1_id = rows[1].id
     for fields in (
         {"status": "pending", "actual_commission": None},
         {"transaction_type": "NRW"},
@@ -169,24 +171,29 @@ def test_account_financials_uses_recorded_agent_history_only(client, db, auth_he
         make_policy_event(db, report_term, gross_commission=999, **fields)
     quote = make_policy(db, account=db.session.get(models.Account, report_term.client_customer_code))
     make_policy_event(db, quote, actual_commission=999, gross_commission=999)
-    result = get(client, auth_headers, f"accounts/{report_term.client_customer_code}/financials")["data"]
-    assert {row["id"] for row in result["transactions"]} == {row.id for row in rows}
+    response = asgi_client.get(
+        f"/api/accounts/{report_term.client_customer_code}/financials",
+        headers=auth_headers,
+    )
+    assert response.status_code == 200, response.json()
+    result = response.json()["data"]
+    assert {row["id"] for row in result["transactions"]} == row_ids
     assert result["lifetime_commission"] == 54.22
     assert result["lifetime_premium"] == 1100
     assert result["yearly_summary"][0]["total_commission"] == 54.22
     assert result["yearly_summary"][0]["renewal_commission"] == 54.22
     assert result["policy_summary"][0]["total_commission"] == 54.22
-    assert next(row for row in result["transactions"] if row["id"] == rows[1].id)["commission"] == 0
+    assert next(row for row in result["transactions"] if row["id"] == row_1_id)["commission"] == 0
 
 
 @pytest.mark.parametrize("missing", ["actual_commission", "premium"])
 def test_account_financials_rejects_incomplete_history_without_gross_or_zero_fallback(
-    client, db, auth_headers, report_term, missing, caplog,
+    asgi_client, db, auth_headers, report_term, missing, caplog,
 ):
     tx = make_policy_event(db, report_term, gross_commission=999, **{missing: None})
-    response = client.get(f"/api/accounts/{report_term.client_customer_code}/financials", headers=auth_headers)
+    response = asgi_client.get(f"/api/accounts/{report_term.client_customer_code}/financials", headers=auth_headers)
     assert response.status_code == 422
-    payload = response.get_json()
+    payload = response.json()
     assert payload["success"] is False
     assert payload["error"] == "Incomplete financial history"
     assert str(tx.id) in payload["message"]

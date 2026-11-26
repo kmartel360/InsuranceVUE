@@ -194,7 +194,7 @@ def list_activities(
     if use_pagination:
         safe_page = max(1, page or 1)
         raw_limit = limit if limit is not None else (per_page if per_page is not None else 50)
-        safe_limit = max(1, min(raw_limit, 500))
+        safe_limit = max(1, min(raw_limit, 1000))
 
         total = int(
             session.execute(sa.select(sa.func.count()).select_from(stmt.subquery())).scalar_one()

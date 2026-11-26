@@ -37,40 +37,49 @@ def member_preview(client, headers, survivor, duplicate):
     return response.get_json()["data"]
 
 
-def test_account_merge_moves_identity_term_transaction_and_shells(client, auth_headers, db):
+def test_account_merge_moves_identity_term_transaction_and_shells(asgi_client, auth_headers, db):
     target, source = make_account(db), make_account(db, notes="Source-only notes")
     term = make_policy(db, account=source)
     event = make_policy_event(db, term)
     auto = make_auto_policy(db, linked_policy_id=term.id, client_customer_code=source.customer_code)
     home = make_home_policy(db, client_customer_code=source.customer_code)
     identity_id, source_code = term.policy_id, source.customer_code
-    response = client.post(
+    term_id, event_id, auto_id, home_id = term.id, event.id, auto.id, home.id
+    target_code = target.customer_code
+    response = asgi_client.post(
         account_url(target, source), headers=auth_headers,
         json=account_merge_versions(target, source),
     )
-    assert response.status_code == 200, response.get_json()
+    assert response.status_code == 200, response.json()
     db.session.expire_all()
     assert db.session.get(models.Account, source_code) is None
-    for row in (db.session.get(models.Policy, identity_id), term, event, auto, home):
-        assert row.client_customer_code == target.customer_code
+    for row in (
+        db.session.get(models.Policy, identity_id),
+        db.session.get(models.PolicyTerm, term_id),
+        db.session.get(models.PolicyTransaction, event_id),
+        db.session.get(models.AutoPolicy, auto_id),
+        db.session.get(models.HomePolicy, home_id),
+    ):
+        assert row.client_customer_code == target_code
     audit = models.AuditLog.query.filter_by(operation="merge", entity_type="client").one()
     assert "Source-only notes" in audit.changes
 
 
-def test_account_merge_moves_policy_rewrite_quotes(client, auth_headers, db, test_user):
+def test_account_merge_moves_policy_rewrite_quotes(asgi_client, auth_headers, db, test_user):
     target, source = make_account(db), make_account(db)
     quote = make_rewrite_quote(db, source, test_user)
-    quote_id, source_code = quote.id, source.customer_code
-    response = client.post(account_url(target, source), headers=auth_headers, json={"dry_run": True})
-    preview = response.get_json()["preview"]
+    quote_id, source_code, target_code = quote.id, source.customer_code, target.customer_code
+    versions = account_merge_versions(target, source)
+    response = asgi_client.post(account_url(target, source), headers=auth_headers, json={"dry_run": True})
+    preview = response.json()["preview"]
     assert next(item["count"] for item in preview["records"] if item["kind"] == "rewrite_quotes") == 1
-    response = client.post(account_url(target, source), headers=auth_headers, json={
-        **account_merge_versions(target, source), "preview_token": preview["preview_token"],
+    response = asgi_client.post(account_url(target, source), headers=auth_headers, json={
+        **versions, "preview_token": preview["preview_token"],
     })
-    assert response.status_code == 200, response.get_json()
+    assert response.status_code == 200, response.json()
     db.session.expire_all()
     assert db.session.get(models.Account, source_code) is None
-    assert db.session.get(models.PolicyRewriteQuote, quote_id).client_customer_code == target.customer_code
+    assert db.session.get(models.PolicyRewriteQuote, quote_id).client_customer_code == target_code
     audit = models.AuditLog.query.filter_by(operation="merge", entity_type="client").one()
     assert "rewrite_quotes" in audit.changes
 
@@ -128,32 +137,37 @@ def account_graph(db, test_user, tmp_path):
     return target, source, term, document, file
 
 
-def test_account_merge_transfers_complete_graph_and_preserves_files(client, auth_headers, db, account_graph):
+def test_account_merge_transfers_complete_graph_and_preserves_files(asgi_client, auth_headers, db, account_graph):
     from app.services.merge_service import ACCOUNT_REFERENCES
 
     target, source, term, document, file = account_graph
-    source_code, term_assignment = source.customer_code, (term.writing_user_id, term.branch_id)
-    response = client.post(account_url(target, source), headers=auth_headers, json={"dry_run": True})
-    preview = response.get_json()["preview"]
+    source_code, target_code = source.customer_code, target.customer_code
+    term_id, doc_id = term.id, document.id
+    term_assignment = (term.writing_user_id, term.branch_id)
+    versions = account_merge_versions(target, source)
+    response = asgi_client.post(account_url(target, source), headers=auth_headers, json={"dry_run": True})
+    preview = response.json()["preview"]
     assert next(item["count"] for item in preview["records"] if item["kind"] == "documents") == 1
     assert preview["google_links_coalesced_ids"]
     assert db.session.get(models.Account, source_code) is not None
-    response = client.post(account_url(target, source), headers=auth_headers, json={
-        **account_merge_versions(target, source), "preview_token": preview["preview_token"],
+    response = asgi_client.post(account_url(target, source), headers=auth_headers, json={
+        **versions, "preview_token": preview["preview_token"],
     })
-    assert response.status_code == 200, response.get_json()
+    assert response.status_code == 200, response.json()
     db.session.expire_all()
     for model, column, _ in ACCOUNT_REFERENCES:
         assert model.query.filter(getattr(model, column) == source_code).count() == 0
-    assert document.client_customer_code == target.customer_code
-    assert (term.writing_user_id, term.branch_id) == term_assignment
-    assert document.file_path == str(file) and document.pdf_version_path == str(file)
+    reloaded_doc = db.session.get(models.Document, doc_id)
+    reloaded_term = db.session.get(models.PolicyTerm, term_id)
+    assert reloaded_doc.client_customer_code == target_code
+    assert (reloaded_term.writing_user_id, reloaded_term.branch_id) == term_assignment
+    assert reloaded_doc.file_path == str(file) and reloaded_doc.pdf_version_path == str(file)
     assert file.read_bytes() == b"Document content must survive"
     assert models.GoogleContactClient.query.one().label == "Target label"
     assert "Source label" in models.AuditLog.query.filter_by(operation="merge", entity_type="client").one().changes
 
 
-def test_account_merge_checks_both_account_scopes(client, db, make_user):
+def test_account_merge_checks_both_account_scopes(asgi_client, db, make_user):
     from tests.factories import make_branch
 
     branch, foreign_branch = make_branch(db), make_branch(db)
@@ -161,11 +175,12 @@ def test_account_merge_checks_both_account_scopes(client, db, make_user):
     headers = established_session_headers(user)
     target = make_account(db, branch_id=branch.id)
     source = make_account(db, branch_id=foreign_branch.id)
-    assert client.post(account_url(target, source), headers=headers).status_code == 404
-    assert db.session.get(models.Account, source.customer_code) is not None
+    source_code = source.customer_code
+    assert asgi_client.post(account_url(target, source), headers=headers).status_code == 404
+    assert db.session.get(models.Account, source_code) is not None
 
 
-def test_account_merge_preserves_overlapping_link_history_and_primary_selection(client, auth_headers, db):
+def test_account_merge_preserves_overlapping_link_history_and_primary_selection(asgi_client, auth_headers, db):
     target, source = make_account(db), make_account(db)
     primary = make_member(db, target, is_primary=True)
     incoming = make_member(db, source, is_primary=True)
@@ -175,47 +190,49 @@ def test_account_merge_preserves_overlapping_link_history_and_primary_selection(
     )
     db.session.add(overlap)
     db.session.commit()
-    overlap_id = overlap.id
-    preview = client.post(account_url(target, source), headers=auth_headers, json={"dry_run": True})
+    overlap_id, target_code, primary_id, incoming_id = overlap.id, target.customer_code, primary.id, incoming.id
+    versions = account_merge_versions(target, source)
+    preview = asgi_client.post(account_url(target, source), headers=auth_headers, json={"dry_run": True})
     assert preview.status_code == 200
-    assert preview.get_json()["preview"]["member_links_duplicate_count"] == 1
-    response = client.post(
+    assert preview.json()["preview"]["member_links_duplicate_count"] == 1
+    response = asgi_client.post(
         account_url(target, source), headers=auth_headers,
-        json=account_merge_versions(target, source),
+        json=versions,
     )
     assert response.status_code == 200
     db.session.expire_all()
     historical = db.session.get(models.AccountMemberLink, overlap_id)
     assert historical is not None
-    assert historical.customer_code == target.customer_code
+    assert historical.customer_code == target_code
     assert historical.end_date == date.today()
     assert historical.relationship == "spouse"
-    moved = models.AccountMemberLink.query.filter_by(member_id=incoming.id).one()
+    moved = models.AccountMemberLink.query.filter_by(member_id=incoming_id).one()
     assert moved.is_primary is False
-    assert models.AccountMemberLink.query.filter_by(member_id=primary.id, end_date=None).one().is_primary
+    assert models.AccountMemberLink.query.filter_by(member_id=primary_id, end_date=None).one().is_primary
 
 
-def test_account_merge_audit_failure_rolls_back_everything(client, auth_headers, db, monkeypatch, account_graph):
+def test_account_merge_audit_failure_rolls_back_everything(asgi_client, auth_headers, db, monkeypatch, account_graph):
     from app.services import merge_service
 
     target, source, term, document, file = account_graph
-    source_code, term_id, identity_id = source.customer_code, term.id, term.policy_id
+    source_code, term_id, identity_id, doc_id = source.customer_code, term.id, term.policy_id, document.id
 
     def fail(*args, **kwargs):
         raise RuntimeError("Injected merge audit failure")
 
     monkeypatch.setattr(merge_service, "log_merge", fail)
-    response = client.post(
+    response = asgi_client.post(
         account_url(target, source), headers=auth_headers,
         json=account_merge_versions(target, source),
     )
     assert response.status_code == 500
     db.session.expire_all()
+    reloaded_doc = db.session.get(models.Document, doc_id)
     assert db.session.get(models.Account, source_code) is not None
     assert db.session.get(models.PolicyTerm, term_id).client_customer_code == source_code
     assert db.session.get(models.Policy, identity_id).client_customer_code == source_code
-    assert document.client_customer_code == source_code
-    assert document.file_path == str(file)
+    assert reloaded_doc.client_customer_code == source_code
+    assert reloaded_doc.file_path == str(file)
     assert file.read_bytes() == b"Document content must survive"
     assert models.GoogleContactClient.query.count() == 2
     assert models.Referral.query.one().referrer_customer_code == source_code
@@ -223,9 +240,9 @@ def test_account_merge_audit_failure_rolls_back_everything(client, auth_headers,
 
 
 @pytest.mark.parametrize("stage", ["delete", "commit"])
-def test_account_merge_late_failure_preserves_graph_and_removes_merge_audit(client, auth_headers, db, account_graph, stage):
+def test_account_merge_late_failure_preserves_graph_and_removes_merge_audit(asgi_client, auth_headers, db, account_graph, stage):
     target, source, term, document, _ = account_graph
-    source_code, term_id = source.customer_code, term.id
+    source_code, term_id, doc_id = source.customer_code, term.id, document.id
     fired = False
 
     def fail(*args):
@@ -238,7 +255,7 @@ def test_account_merge_late_failure_preserves_graph_and_removes_merge_audit(clie
     event = "before_delete" if stage == "delete" else "before_commit"
     sa.event.listen(subject, event, fail)
     try:
-        response = client.post(
+        response = asgi_client.post(
             account_url(target, source), headers=auth_headers,
             json=account_merge_versions(target, source),
         )
@@ -248,28 +265,30 @@ def test_account_merge_late_failure_preserves_graph_and_removes_merge_audit(clie
     db.session.expire_all()
     assert db.session.get(models.Account, source_code) is not None
     assert db.session.get(models.PolicyTerm, term_id).client_customer_code == source_code
-    assert document.client_customer_code == source_code
+    assert db.session.get(models.Document, doc_id).client_customer_code == source_code
     assert models.AuditLog.query.filter_by(operation="merge").count() == 0
 
 
-def test_account_merge_rejects_self_and_stale_preview(client, auth_headers, db):
+def test_account_merge_rejects_self_and_stale_preview(asgi_client, auth_headers, db):
     target, source = make_account(db), make_account(db)
-    assert client.post(
+    target_code, source_code = target.customer_code, source.customer_code
+    assert asgi_client.post(
         account_url(target, target), headers=auth_headers,
         json=account_merge_versions(target, target),
     ).status_code == 400
-    preview = client.post(account_url(target, source), headers=auth_headers, json={"dry_run": True})
-    preview_data = preview.get_json()["preview"]
+    preview = asgi_client.post(f"/api/accounts/{target_code}/merge/{source_code}", headers=auth_headers, json={"dry_run": True})
+    preview_data = preview.json()["preview"]
     token = preview_data["preview_token"]
-    source.notes = "Changed after preview"
+    reloaded_source = db.session.get(models.Account, source_code)
+    reloaded_source.notes = "Changed after preview"
     db.session.commit()
-    response = client.post(account_url(target, source), headers=auth_headers, json={
+    response = asgi_client.post(f"/api/accounts/{target_code}/merge/{source_code}", headers=auth_headers, json={
         "target_version": preview_data["target_version"], "source_version": preview_data["source_version"],
         "preview_token": token,
     })
     assert response.status_code == 409
-    assert response.get_json()["error"] == "Version conflict"
-    assert db.session.get(models.Account, source.customer_code) is not None
+    assert response.json()["error"] == "Version conflict"
+    assert db.session.get(models.Account, source_code) is not None
 
 
 def test_member_merge_unions_all_contact_entries_and_audits(client, auth_headers, db):
@@ -491,7 +510,9 @@ def test_member_merge_moves_one_way_google_contact_link(client, auth_headers, db
 
 
 @pytest.mark.parametrize("kind", ["account", "member"])
-def test_competing_merges_delete_source_once_and_preserve_ownership(app, auth_headers, db, kind):
+def test_competing_merges_delete_source_once_and_preserve_ownership(asgi_app, auth_headers, db, kind):
+    from fastapi.testclient import TestClient
+
     if kind == "account":
         first, second, source = make_account(db), make_account(db), make_account(db)
         term = make_policy(db, account=source)
@@ -518,7 +539,7 @@ def test_competing_merges_delete_source_once_and_preserve_ownership(app, auth_he
 
     def execute(index):
         gate.wait(timeout=5)
-        with app.test_client() as worker:
+        with TestClient(asgi_app) as worker:
             return worker.post(urls[index], json=bodies[index], headers=auth_headers).status_code
 
     db.session.remove()
@@ -533,10 +554,13 @@ def test_competing_merges_delete_source_once_and_preserve_ownership(app, auth_he
         assert db.session.get(models.AccountMember, winner).phones == [{"type": "mobile", "number": "555-0199"}]
 
 
-def test_account_merge_waits_for_existing_account_lock(app, auth_headers, db):
+def test_account_merge_waits_for_existing_account_lock(asgi_app, auth_headers, db):
+    from fastapi.testclient import TestClient
+
     target, source = make_account(db), make_account(db)
     url = account_url(target, source)
     code = source.customer_code
+    versions = account_merge_versions(target, source)
     engine = db.engine
     schema = db.session.execute(sa.text("SELECT current_schema()")).scalar_one()
     blocker_pid = db.session.execute(sa.text("SELECT pg_backend_pid()")).scalar_one()
@@ -545,9 +569,9 @@ def test_account_merge_waits_for_existing_account_lock(app, auth_headers, db):
     ).with_for_update())
 
     def execute():
-        with app.test_client() as worker:
+        with TestClient(asgi_app) as worker:
             return worker.post(
-                url, headers=auth_headers, json=account_merge_versions(target, source),
+                url, headers=auth_headers, json=versions,
             ).status_code
 
     with ThreadPoolExecutor(max_workers=1) as executor:
@@ -572,10 +596,14 @@ def test_account_merge_waits_for_existing_account_lock(app, auth_headers, db):
         assert future.result(timeout=10) == 200
 
 
-def test_account_and_member_merges_use_compatible_lock_order(app, auth_headers, db):
+def test_account_and_member_merges_use_compatible_lock_order(asgi_app, auth_headers, db):
+    from fastapi.testclient import TestClient
+
     target, source = make_account(db), make_account(db)
     survivor, duplicate = make_member(db, target), make_member(db, source)
-    duplicate_id, survivor_id, target_code = duplicate.id, survivor.id, target.customer_code
+    duplicate_id, survivor_id, target_code, source_code = (
+        duplicate.id, survivor.id, target.customer_code, source.customer_code,
+    )
     urls = [account_url(target, source), f"/api/members/{survivor_id}/merge"]
     bodies = [
         account_merge_versions(target, source),
@@ -585,7 +613,7 @@ def test_account_and_member_merges_use_compatible_lock_order(app, auth_headers, 
 
     def execute(index):
         gate.wait(timeout=5)
-        with app.test_client() as worker:
+        with TestClient(asgi_app) as worker:
             return worker.post(urls[index], json=bodies[index], headers=auth_headers).status_code
 
     db.session.remove()
@@ -597,20 +625,20 @@ def test_account_and_member_merges_use_compatible_lock_order(app, auth_headers, 
     if member_status in (400, 409):
         current_survivor = db.session.get(models.AccountMember, survivor_id)
         current_duplicate = db.session.get(models.AccountMember, duplicate_id)
-        with app.test_client() as worker:
+        with TestClient(asgi_app) as worker:
             response = worker.post(urls[1], json={
                 "duplicate_id": duplicate_id,
                 **member_merge_versions(current_survivor, current_duplicate),
             }, headers=auth_headers)
-            assert response.status_code == 200, response.get_json()
+            assert response.status_code == 200, response.json()
     if account_status == 409:
         current_target = db.session.get(models.Account, target_code)
-        current_source = db.session.get(models.Account, source.customer_code)
-        with app.test_client() as worker:
+        current_source = db.session.get(models.Account, source_code)
+        with TestClient(asgi_app) as worker:
             response = worker.post(
                 urls[0], json=account_merge_versions(current_target, current_source), headers=auth_headers,
             )
-            assert response.status_code == 200, response.get_json()
+            assert response.status_code == 200, response.json()
     assert db.session.get(models.AccountMember, duplicate_id) is None
     assert {row.customer_code for row in models.AccountMemberLink.query.all()} == {target_code}
 

@@ -4,6 +4,164 @@
  */
 
 export interface paths {
+    "/api/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Accounts Route */
+        get: operations["list_accounts_route_api_accounts_get"];
+        put?: never;
+        /** Create Account Route */
+        post: operations["create_account_route_api_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/generate-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Generate Account Code Route */
+        get: operations["generate_account_code_route_api_accounts_generate_code_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Accounts Route */
+        get: operations["search_accounts_route_api_accounts_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Account Route */
+        get: operations["get_account_route_api_accounts__customer_code__get"];
+        /** Update Account Route */
+        put: operations["update_account_route_api_accounts__customer_code__put"];
+        post?: never;
+        /** Delete Account Route */
+        delete: operations["delete_account_route_api_accounts__customer_code__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/financials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Account Financials Route */
+        get: operations["get_account_financials_route_api_accounts__customer_code__financials_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/merge/{other_code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge Accounts Route */
+        post: operations["merge_accounts_route_api_accounts__customer_code__merge__other_code__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Account Policy Rewrite Route */
+        put: operations["update_account_policy_rewrite_route_api_accounts__customer_code__policy_rewrite_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/test-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect Test Account Reset Route */
+        get: operations["inspect_test_account_reset_route_api_accounts__customer_code__test_reset_get"];
+        /** Mark Test Account Route */
+        put: operations["mark_test_account_route_api_accounts__customer_code__test_reset_put"];
+        post?: never;
+        /** Execute Test Account Reset Route */
+        delete: operations["execute_test_account_reset_route_api_accounts__customer_code__test_reset_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{old_customer_code}/change-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change Account Code Route */
+        post: operations["change_account_code_route_api_accounts__old_customer_code__change_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/activities": {
         parameters: {
             query?: never;
@@ -1006,6 +1164,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/policy-rewrite/analytics/book-of-business/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Rewrite Book Of Business Pdf */
+        get: operations["get_rewrite_book_of_business_pdf_api_policy_rewrite_analytics_book_of_business_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/policy-rewrite/analytics/commission-trend": {
         parameters: {
             query?: never;
@@ -1108,6 +1283,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/policy-rewrite/analytics/earnings/statement-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Rewrite Earnings Statement Pdf */
+        get: operations["get_rewrite_earnings_statement_pdf_api_policy_rewrite_analytics_earnings_statement_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/policy-rewrite/analytics/earnings/transactions/{ledger}/{transaction_id}/reconcile": {
         parameters: {
             query?: never;
@@ -1172,6 +1364,111 @@ export interface paths {
          * @deprecated
          */
         delete: operations["delete_policy_type_alias_api_policy_types__lob_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prospects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Prospects Route */
+        get: operations["list_prospects_route_api_prospects_get"];
+        put?: never;
+        /** Create Prospect Route */
+        post: operations["create_prospect_route_api_prospects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prospects/x-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List X Dates Route */
+        get: operations["list_x_dates_route_api_prospects_x_dates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prospects/x-dates/{quote_id}/action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Act On X Date Route */
+        post: operations["act_on_x_date_route_api_prospects_x_dates__quote_id__action_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prospects/{prospect_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Prospect Route */
+        get: operations["get_prospect_route_api_prospects__prospect_id__get"];
+        /** Update Prospect Route */
+        put: operations["update_prospect_route_api_prospects__prospect_id__put"];
+        post?: never;
+        /** Delete Prospect Route */
+        delete: operations["delete_prospect_route_api_prospects__prospect_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prospects/{prospect_id}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Convert Prospect Route */
+        post: operations["convert_prospect_route_api_prospects__prospect_id__convert_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prospects/{prospect_id}/log-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log Prospect Email Route */
+        post: operations["log_prospect_email_route_api_prospects__prospect_id__log_email_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1365,6 +1662,40 @@ export interface paths {
         /** Update System Setting */
         put: operations["update_system_setting_api_system_settings__setting_id__put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/test-account-resets/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Pending Test Resets Route */
+        get: operations["list_pending_test_resets_route_api_test_account_resets_pending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/test-account-resets/{reset_id}/cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Test Reset Cleanup Route */
+        post: operations["retry_test_reset_cleanup_route_api_test_account_resets__reset_id__cleanup_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1618,6 +1949,116 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountFinancialsData */
+        AccountFinancialsData: {
+            /** Lifetime Commission */
+            lifetime_commission: number;
+            /** Lifetime Premium */
+            lifetime_premium: number;
+            /** Policy Summary */
+            policy_summary: components["schemas"]["FinancialPolicySummaryResponse"][];
+            /** Transactions */
+            transactions: components["schemas"]["FinancialTransactionResponse"][];
+            /** Yearly Summary */
+            yearly_summary: components["schemas"]["FinancialYearlySummaryResponse"][];
+        };
+        /** AccountFinancialsResponse */
+        AccountFinancialsResponse: {
+            data: components["schemas"]["AccountFinancialsData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** AccountMergePreviewResponse */
+        AccountMergePreviewResponse: {
+            /**
+             * Dry Run
+             * @default true
+             * @constant
+             */
+            dry_run: true;
+            /** Preview */
+            preview: {
+                [key: string]: unknown;
+            };
+        };
+        /** AccountMergeRequest */
+        AccountMergeRequest: {
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /** Preview Token */
+            preview_token?: string | null;
+            /** Source Version */
+            source_version?: number | null;
+            /** Target Version */
+            target_version?: number | null;
+        };
+        /** AccountMergeResultResponse */
+        AccountMergeResultResponse: {
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /** Message */
+            message: string;
+            /**
+             * Status
+             * @default merged
+             * @constant
+             */
+            status: "merged";
+        };
+        /** AccountPolicyRewriteEnrollmentData */
+        AccountPolicyRewriteEnrollmentData: {
+            /** Policy Rewrite Available */
+            policy_rewrite_available: boolean;
+            /** Policy Rewrite Enabled */
+            policy_rewrite_enabled: boolean;
+            /** Policy Rewrite Global Enabled */
+            policy_rewrite_global_enabled: boolean;
+            /** Version */
+            version: number;
+        };
+        /** AccountPolicyRewriteEnrollmentRequest */
+        AccountPolicyRewriteEnrollmentRequest: {
+            /** Enabled */
+            enabled: boolean;
+            /** Version */
+            version: number;
+        };
+        /** AccountPolicyRewriteEnrollmentResponse */
+        AccountPolicyRewriteEnrollmentResponse: {
+            data: components["schemas"]["AccountPolicyRewriteEnrollmentData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** AccountSearchResultResponse */
+        AccountSearchResultResponse: {
+            /** City */
+            city: string | null;
+            /** Customer Code */
+            customer_code: string;
+            /** Customer Type */
+            customer_type: string | null;
+            /** Email */
+            email: string | null;
+            /** Matching Policy */
+            matching_policy: string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+            /** Province */
+            province: string | null;
+        };
         /** ActivitiesPaginatedResponse */
         ActivitiesPaginatedResponse: {
             /** Data */
@@ -2778,6 +3219,26 @@ export interface components {
              */
             success: boolean;
         };
+        /** ChangeCustomerCodeRequest */
+        ChangeCustomerCodeRequest: {
+            /** New Customer Code */
+            new_customer_code: string;
+            /** Version */
+            version: number;
+        };
+        /** ChangeCustomerCodeResponse */
+        ChangeCustomerCodeResponse: {
+            /** Affected Records */
+            affected_records: {
+                [key: string]: number;
+            };
+            /** Message */
+            message: string;
+            /** New Code */
+            new_code: string;
+            /** Old Code */
+            old_code: string;
+        };
         /** ChangeSelfPasswordRequest */
         ChangeSelfPasswordRequest: {
             /** Confirm Password */
@@ -3112,10 +3573,75 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /** FinancialPolicySummaryResponse */
+        FinancialPolicySummaryResponse: {
+            /** First Date */
+            first_date: string | null;
+            /** Insurance Company */
+            insurance_company: string | null;
+            /** Last Date */
+            last_date: string | null;
+            /** Line Of Business */
+            line_of_business: string | null;
+            /** Policy Number */
+            policy_number: string;
+            /** Total Commission */
+            total_commission: number;
+            /** Total Premium */
+            total_premium: number;
+        };
+        /** FinancialTransactionResponse */
+        FinancialTransactionResponse: {
+            /** Commission */
+            commission: number;
+            /** Date */
+            date: string;
+            /** Id */
+            id: number;
+            /** Insurer */
+            insurer: string | null;
+            /** Lob */
+            lob: string | null;
+            /** Policy Number */
+            policy_number: string | null;
+            /** Premium */
+            premium: number;
+            /** Statement Month */
+            statement_month: string | null;
+            /** Type */
+            type: string | null;
+        };
+        /** FinancialYearlySummaryResponse */
+        FinancialYearlySummaryResponse: {
+            /** New Biz Commission */
+            new_biz_commission: number;
+            /** Renewal Commission */
+            renewal_commission: number;
+            /** Total Commission */
+            total_commission: number;
+            /** Total Premium */
+            total_premium: number;
+            /** Year */
+            year: number;
+        };
         /** ForgotPasswordRequest */
         ForgotPasswordRequest: {
             /** Email */
             email: string;
+        };
+        /** GeneratedCustomerCodeData */
+        GeneratedCustomerCodeData: {
+            /** Customer Code */
+            customer_code: string;
+        };
+        /** GeneratedCustomerCodeResponse */
+        GeneratedCustomerCodeResponse: {
+            data: components["schemas"]["GeneratedCustomerCodeData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
         };
         /** GitHubCopilotConnectUrlResponse */
         GitHubCopilotConnectUrlResponse: {
@@ -3547,6 +4073,25 @@ export interface components {
              */
             success: boolean;
         };
+        /** PendingTestAccountResetItem */
+        PendingTestAccountResetItem: {
+            /** Created At */
+            created_at: string;
+            /** Customer Code */
+            customer_code: string;
+            /** Reset Id */
+            reset_id: string;
+        };
+        /** PendingTestAccountResetsResponse */
+        PendingTestAccountResetsResponse: {
+            /** Data */
+            data: components["schemas"]["PendingTestAccountResetItem"][];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** PermissionCatalogueResponse */
         PermissionCatalogueResponse: {
             /** Data */
@@ -3613,6 +4158,325 @@ export interface components {
             number: string;
             /** Type */
             type: string;
+        };
+        /** ProspectConvertRequest */
+        ProspectConvertRequest: {
+            /** Version */
+            version: number;
+        };
+        /** ProspectConvertResponse */
+        ProspectConvertResponse: {
+            /** Customer Code */
+            customer_code: string;
+            data: components["schemas"]["ProspectResponse"];
+            /** Message */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /** Version */
+            version: number;
+        };
+        /** ProspectCreateRequest */
+        ProspectCreateRequest: {
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+            /** Address */
+            address?: string | null;
+            /** Assigned User Id */
+            assigned_user_id?: number | null;
+            /** Branch Id */
+            branch_id?: number | null;
+            /** Brokerage Id */
+            brokerage_id?: number | null;
+            /** City */
+            city?: string | null;
+            /** Company Name */
+            company_name?: string | null;
+            /** Contact */
+            contact?: string | null;
+            /**
+             * Customer Type
+             * @default personal
+             * @enum {string}
+             */
+            customer_type: "personal" | "commercial";
+            /**
+             * Do Not Solicit
+             * @default false
+             */
+            do_not_solicit: boolean;
+            /** Emails */
+            emails?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Estimated Annual Premium */
+            estimated_annual_premium?: number | string | null;
+            /** First Name */
+            first_name?: string | null;
+            /** Follow Up Date */
+            follow_up_date?: string | null;
+            /** Last Name */
+            last_name?: string | null;
+            /** Lifecycle Status */
+            lifecycle_status?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Phones */
+            phones?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Prospect Stage */
+            prospect_stage?: string | null;
+            /** Province */
+            province?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Writing User Id */
+            writing_user_id?: number | null;
+        };
+        /** ProspectDeleteResponse */
+        ProspectDeleteResponse: {
+            /** Message */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** ProspectDetailResponse */
+        ProspectDetailResponse: {
+            data: components["schemas"]["ProspectResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** ProspectEmailLogRequest */
+        ProspectEmailLogRequest: {
+            /** Quote Id */
+            quote_id: number;
+            /** Quote Version */
+            quote_version: number;
+            /**
+             * Schedule Follow Up
+             * @default false
+             */
+            schedule_follow_up: boolean;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+            /** Version */
+            version: number;
+        };
+        /** ProspectEmailLogResponse */
+        ProspectEmailLogResponse: {
+            /** Follow Up Date */
+            follow_up_date: string | null;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /** Version */
+            version: number;
+        };
+        /** ProspectQuoteSummaryResponse */
+        ProspectQuoteSummaryResponse: {
+            /** Client Customer Code */
+            client_customer_code: string;
+            /** Contract Type */
+            contract_type: string | null;
+            /** Coverage Type */
+            coverage_type: string | null;
+            /** Expiry Date */
+            expiry_date: string;
+            /** Id */
+            id: number;
+            /** Insurance Company Name */
+            insurance_company_name: string;
+            /** Line Of Business Name */
+            line_of_business_name: string;
+            /** Policy Number */
+            policy_number: string | null;
+            /** Premium */
+            premium: number | null;
+            /** Start Date */
+            start_date: string;
+            /** Status */
+            status: string;
+            /** Version */
+            version: number;
+        };
+        /** ProspectResponse */
+        ProspectResponse: {
+            /** Address */
+            address: string | null;
+            /** Assigned User Id */
+            assigned_user_id: number | null;
+            /** Assigned User Name */
+            assigned_user_name: string | null;
+            /** Branch Id */
+            branch_id: number | null;
+            /** Brokerage Id */
+            brokerage_id: number | null;
+            /** City */
+            city: string | null;
+            /** Company Name */
+            company_name: string | null;
+            /** Created At */
+            created_at: string | null;
+            /** Customer Code */
+            customer_code: string;
+            /**
+             * Customer Type
+             * @enum {string}
+             */
+            customer_type: "personal" | "commercial";
+            /** Display Name */
+            display_name: string;
+            /** Do Not Solicit */
+            do_not_solicit: boolean;
+            /** Emails */
+            emails: {
+                [key: string]: unknown;
+            }[];
+            /** Estimated Annual Premium */
+            estimated_annual_premium: number | null;
+            /** First Name */
+            first_name: string | null;
+            /** Follow Up Date */
+            follow_up_date: string | null;
+            /** Id */
+            id: string;
+            /** Is Prospect */
+            is_prospect: boolean;
+            /** Last Name */
+            last_name: string | null;
+            /** Lifecycle Status */
+            lifecycle_status: string | null;
+            /** Lines Of Business Interest */
+            lines_of_business_interest: string[];
+            /** Notes */
+            notes: string | null;
+            /** Phones */
+            phones: {
+                [key: string]: unknown;
+            }[];
+            /** Postal Code */
+            postal_code: string | null;
+            /** Prospect Stage */
+            prospect_stage: string | null;
+            /** Province */
+            province: string | null;
+            /** Quotes */
+            quotes: components["schemas"]["ProspectQuoteSummaryResponse"][];
+            /** Source */
+            source: string | null;
+            /** Status */
+            status: string;
+            /** Updated At */
+            updated_at: string | null;
+            /** Version */
+            version: number;
+        };
+        /** ProspectUpdateRequest */
+        ProspectUpdateRequest: {
+            /** Active */
+            active?: boolean | null;
+            /** Address */
+            address?: string | null;
+            /** Assigned User Id */
+            assigned_user_id?: number | null;
+            /** Branch Id */
+            branch_id?: number | null;
+            /** Brokerage Id */
+            brokerage_id?: number | null;
+            /** City */
+            city?: string | null;
+            /** Company Name */
+            company_name?: string | null;
+            /** Contact */
+            contact?: string | null;
+            /** Customer Type */
+            customer_type?: ("personal" | "commercial") | null;
+            /** Do Not Solicit */
+            do_not_solicit?: boolean | null;
+            /** Emails */
+            emails?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Estimated Annual Premium */
+            estimated_annual_premium?: number | string | null;
+            /** First Name */
+            first_name?: string | null;
+            /** Follow Up Date */
+            follow_up_date?: string | null;
+            /** Last Name */
+            last_name?: string | null;
+            /** Lifecycle Status */
+            lifecycle_status?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Phones */
+            phones?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Prospect Stage */
+            prospect_stage?: string | null;
+            /** Province */
+            province?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Version */
+            version?: number | null;
+            /** Writing User Id */
+            writing_user_id?: number | null;
+        };
+        /** ProspectsListResponse */
+        ProspectsListResponse: {
+            /** Data */
+            data: components["schemas"]["ProspectResponse"][];
+            meta?: components["schemas"]["ProspectsMetaResponse"] | null;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** ProspectsMetaResponse */
+        ProspectsMetaResponse: {
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
         };
         /** ReferralCreateRequest */
         ReferralCreateRequest: {
@@ -4427,6 +5291,98 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** TestAccountDeleteRequest */
+        TestAccountDeleteRequest: {
+            /** Confirmation Code */
+            confirmation_code: string;
+            /** Preview Token */
+            preview_token: string;
+            /** Version */
+            version: number;
+        };
+        /** TestAccountMarkData */
+        TestAccountMarkData: {
+            /** Is Test Data */
+            is_test_data: boolean;
+            /** Version */
+            version: number;
+        };
+        /** TestAccountMarkRequest */
+        TestAccountMarkRequest: {
+            /** Confirmation Code */
+            confirmation_code: string;
+            /** Is Test Data */
+            is_test_data: boolean;
+            /** Version */
+            version: number;
+        };
+        /** TestAccountMarkResponse */
+        TestAccountMarkResponse: {
+            data: components["schemas"]["TestAccountMarkData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** TestAccountResetPreviewResponse */
+        TestAccountResetPreviewResponse: {
+            /** Account Name */
+            account_name: string;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Customer Code */
+            customer_code: string;
+            /** File Bytes */
+            file_bytes: number;
+            /** File Count */
+            file_count: number;
+            /** Preserved Member Ids */
+            preserved_member_ids: number[];
+            /** Preview Token */
+            preview_token: string;
+            /** Version */
+            version: number;
+        };
+        /** TestAccountResetResultData */
+        TestAccountResetResultData: {
+            /** Cleanup Pending */
+            cleanup_pending: boolean;
+            /** Reset Id */
+            reset_id: string;
+        };
+        /** TestAccountResetResultResponse */
+        TestAccountResetResultResponse: {
+            data: components["schemas"]["TestAccountResetResultData"];
+            /** Message */
+            message?: string | null;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** TestAccountResetStateData */
+        TestAccountResetStateData: {
+            /** Enabled */
+            enabled: boolean;
+            /** Is Test Data */
+            is_test_data: boolean;
+            preview: components["schemas"]["TestAccountResetPreviewResponse"] | null;
+            /** Version */
+            version: number;
+        };
+        /** TestAccountResetStateResponse */
+        TestAccountResetStateResponse: {
+            data: components["schemas"]["TestAccountResetStateData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** TokenPolicyResponse */
         TokenPolicyResponse: {
             /** Access Token Hours */
@@ -4756,6 +5712,110 @@ export interface components {
             csrf_token: string;
             user: components["schemas"]["AuthUserResponse"];
         };
+        /** XDateActionEnvelope */
+        XDateActionEnvelope: {
+            data: components["schemas"]["XDateActionResultResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** XDateActionRequest */
+        XDateActionRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "next_year" | "ignore";
+            /** Version */
+            version: number;
+        };
+        /** XDateActionResultResponse */
+        XDateActionResultResponse: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "next_year" | "ignore";
+            /** Id */
+            id: number;
+            /** Version */
+            version: number;
+            /** X Date */
+            x_date: string;
+            /** X Date Dismissed At */
+            x_date_dismissed_at: string | null;
+            /** X Date Follow Up Date */
+            x_date_follow_up_date: string | null;
+        };
+        /** XDateProspectInfoResponse */
+        XDateProspectInfoResponse: {
+            /** Display Name */
+            display_name: string;
+            /** Do Not Solicit */
+            do_not_solicit: boolean;
+            /** Emails */
+            emails: {
+                [key: string]: unknown;
+            }[];
+            /** Id */
+            id: string;
+            /** Phones */
+            phones: {
+                [key: string]: unknown;
+            }[];
+            /** Status */
+            status: string | null;
+            /** Version */
+            version: number;
+        };
+        /** XDateRecordResponse */
+        XDateRecordResponse: {
+            /** Client Customer Code */
+            client_customer_code: string;
+            /** Contract Type */
+            contract_type: string | null;
+            /** Coverage Type */
+            coverage_type: string | null;
+            /** Days Remaining */
+            days_remaining: number;
+            /** Expiry Date */
+            expiry_date: string;
+            /** Id */
+            id: number;
+            /** Insurance Company Name */
+            insurance_company_name: string;
+            /** Line Of Business Name */
+            line_of_business_name: string;
+            /** Overdue */
+            overdue: boolean;
+            /** Policy Number */
+            policy_number: string | null;
+            /** Premium */
+            premium: number | null;
+            prospect: components["schemas"]["XDateProspectInfoResponse"];
+            /** Start Date */
+            start_date: string;
+            /** Status */
+            status: string;
+            /** Version */
+            version: number;
+            /** X Date */
+            x_date: string;
+            /** X Date Follow Up Date */
+            x_date_follow_up_date: string | null;
+        };
+        /** XDatesListResponse */
+        XDatesListResponse: {
+            /** Data */
+            data: components["schemas"]["XDateRecordResponse"][];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -4765,6 +5825,475 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_accounts_route_api_accounts_get: {
+        parameters: {
+            query?: {
+                page?: number | null;
+                limit?: number | null;
+                per_page?: number | null;
+                sort?: string;
+                order?: string;
+                include?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_account_route_api_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_account_code_route_api_accounts_generate_code_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedCustomerCodeResponse"];
+                };
+            };
+        };
+    };
+    search_accounts_route_api_accounts_search_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSearchResultResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_account_route_api_accounts__customer_code__get: {
+        parameters: {
+            query?: {
+                include?: string;
+            };
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_account_route_api_accounts__customer_code__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_account_route_api_accounts__customer_code__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                } | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_account_financials_route_api_accounts__customer_code__financials_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountFinancialsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_accounts_route_api_accounts__customer_code__merge__other_code__post: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                customer_code: string;
+                other_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AccountMergeRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountMergePreviewResponse"] | components["schemas"]["AccountMergeResultResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_account_policy_rewrite_route_api_accounts__customer_code__policy_rewrite_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountPolicyRewriteEnrollmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPolicyRewriteEnrollmentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inspect_test_account_reset_route_api_accounts__customer_code__test_reset_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestAccountResetStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_test_account_route_api_accounts__customer_code__test_reset_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestAccountMarkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestAccountMarkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    execute_test_account_reset_route_api_accounts__customer_code__test_reset_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestAccountDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestAccountResetResultResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_account_code_route_api_accounts__old_customer_code__change_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                old_customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeCustomerCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeCustomerCodeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_activities_route_api_activities_get: {
         parameters: {
             query?: {
@@ -7387,6 +8916,39 @@ export interface operations {
             };
         };
     };
+    get_rewrite_book_of_business_pdf_api_policy_rewrite_analytics_book_of_business_pdf_get: {
+        parameters: {
+            query?: {
+                active_only?: boolean;
+                segment?: "all" | "personal" | "commercial";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_rewrite_commission_trend_api_policy_rewrite_analytics_commission_trend_get: {
         parameters: {
             query?: {
@@ -7538,6 +9100,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RewriteEarningsMonthDetailEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rewrite_earnings_statement_pdf_api_policy_rewrite_analytics_earnings_statement_pdf_get: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */
@@ -7734,6 +9328,312 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_prospects_route_api_prospects_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                source?: string | null;
+                assigned_user_id?: number | null;
+                brokerage_id?: number | null;
+                branch_id?: number | null;
+                search?: string | null;
+                page?: number | null;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProspectsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_prospect_route_api_prospects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProspectCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProspectDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_x_dates_route_api_prospects_x_dates_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                lob?: string | null;
+                status?: ("new" | "contacted" | "quoted" | "won" | "lost") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["XDatesListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    act_on_x_date_route_api_prospects_x_dates__quote_id__action_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["XDateActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["XDateActionEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_prospect_route_api_prospects__prospect_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prospect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProspectDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_prospect_route_api_prospects__prospect_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prospect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProspectUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProspectDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_prospect_route_api_prospects__prospect_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prospect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProspectDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    convert_prospect_route_api_prospects__prospect_id__convert_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prospect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProspectConvertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProspectConvertResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_prospect_email_route_api_prospects__prospect_id__log_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prospect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProspectEmailLogRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProspectEmailLogResponse"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -8287,6 +10187,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemSettingUpdateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pending_test_resets_route_api_test_account_resets_pending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingTestAccountResetsResponse"];
+                };
+            };
+        };
+    };
+    retry_test_reset_cleanup_route_api_test_account_resets__reset_id__cleanup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestAccountResetResultResponse"];
                 };
             };
             /** @description Validation Error */

@@ -1,13 +1,18 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
 import type { AddressEntry, EmailEntry, PhoneEntry, Policy } from "@/services/accountsApi";
 import type { AppliedQuoteResult } from "@/services/autoPolicyApi";
 import type { PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 
+type ApiSchemas = components["schemas"];
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type ProspectStatus = "new" | "contacted" | "quoted" | "won" | "lost";
 export type ProspectSource = "referral" | "cold_call" | "web" | "walk_in" | "other";
-export type CustomerType = "personal" | "commercial";
+export type CustomerType = ApiSchemas["ProspectResponse"]["customer_type"];
+export type ProspectResponse = ApiSchemas["ProspectResponse"];
+export type XDateRecordResponse = ApiSchemas["XDateRecordResponse"];
 
 /** Lightweight open rewrite draft; IDs never refer to legacy Policy/PolicyTerm rows. */
 export type ProspectQuote = Pick<
@@ -46,16 +51,8 @@ export interface XDateRecord extends ProspectQuote {
   };
 }
 
-export type XDateAction = "next_year" | "ignore";
-
-export interface XDateActionResult {
-  id: number;
-  version: number;
-  action: XDateAction;
-  x_date: string;
-  x_date_follow_up_date: string | null;
-  x_date_dismissed_at: string | null;
-}
+export type XDateAction = ApiSchemas["XDateActionRequest"]["action"];
+export type XDateActionResult = ApiSchemas["XDateActionResultResponse"];
 
 export interface Prospect {
   /** 6-digit customer_code — a prospect IS a Client row flagged is_prospect=true. */

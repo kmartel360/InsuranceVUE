@@ -216,7 +216,7 @@ const router = createRouter({
         {
           path: "tax-estimator",
           name: "tax-estimator",
-          component: () => import("@/pages/tax/TaxEstimatorPage.vue"),
+          redirect: { path: "/budget", query: { tab: "tax" } },
           meta: { title: "Tax Estimator", icon: "pi-calculator" },
         },
         {

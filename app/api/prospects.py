@@ -1,8 +1,8 @@
 """
-Prospects API — CRM pipeline for tracking potential clients before conversion.
+DEPRECATED(modernization): Replaced by ``app/routers/prospects.py`` (FastAPI)
+and ``app/services/crm/prospect_service.py``.
 
-Open quotes and X-dates come only from PolicyRewriteQuote drafts. Email
-follow-ups update the shared Account, never quote dates or review evidence.
+No longer imported by ``app/api/__init__.py`` and will be deleted during cleanup.
 """
 import logging
 from datetime import date

@@ -1,4 +1,5 @@
 import { api } from "@/services/api";
+import type { components } from "@/api/generated/schema";
 
 // ─── Shared primitives ────────────────────────────────────────────────────────
 
@@ -402,43 +403,10 @@ export type ClientsPage = AccountsPage;
 
 // ─── Account Financials ───────────────────────────────────────────────────────
 
-export interface FinancialYearlySummary {
-  year: number;
-  new_biz_commission: number;
-  renewal_commission: number;
-  total_commission: number;
-  total_premium: number;
-}
-
-export interface FinancialPolicySummary {
-  policy_number: string;
-  line_of_business: string | null;
-  insurance_company: string | null;
-  total_premium: number;
-  total_commission: number;
-  first_date: string | null;
-  last_date: string | null;
-}
-
-export interface FinancialTransaction {
-  id: number;
-  date: string;
-  policy_number: string | null;
-  type: string | null;
-  lob: string | null;
-  insurer: string | null;
-  premium: number | null;
-  commission: number | null;
-  statement_month: string | null;
-}
-
-export interface AccountFinancials {
-  yearly_summary: FinancialYearlySummary[];
-  policy_summary: FinancialPolicySummary[];
-  transactions: FinancialTransaction[];
-  lifetime_commission: number;
-  lifetime_premium: number;
-}
+export type FinancialYearlySummary = components["schemas"]["FinancialYearlySummaryResponse"];
+export type FinancialPolicySummary = components["schemas"]["FinancialPolicySummaryResponse"];
+export type FinancialTransaction = components["schemas"]["FinancialTransactionResponse"];
+export type AccountFinancials = components["schemas"]["AccountFinancialsData"];
 
 /** @deprecated renamed to AccountFinancials */
 export type ClientFinancials = AccountFinancials;
@@ -465,16 +433,7 @@ export interface ImportedQuotePreview {
   mapped_detail?: Record<string, unknown>;
 }
 
-export interface AccountSearchResult {
-  customer_code: string;
-  customer_type: string | null;
-  name: string;
-  email: string | null;
-  phone: string | null;
-  city: string | null;
-  province: string | null;
-  matching_policy: string | null;
-}
+export type AccountSearchResult = components["schemas"]["AccountSearchResultResponse"];
 
 // ─── API ──────────────────────────────────────────────────────────────────────
 

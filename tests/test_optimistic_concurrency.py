@@ -120,7 +120,7 @@ def test_member_schema_exposes_opaque_read_only_version(db):
     assert schema.fields["version"].dump_only
 
 
-def test_prospect_conversion_returns_updated_account_version(client, auth_headers, db, test_user):
+def test_prospect_conversion_returns_updated_account_version(asgi_client, auth_headers, db, test_user):
     account = make_account(
         db,
         is_prospect=True,
@@ -129,14 +129,15 @@ def test_prospect_conversion_returns_updated_account_version(client, auth_header
     )
     expected_version = account.version
 
-    response = client.post(
+    response = asgi_client.post(
         f"/api/prospects/{account.customer_code}/convert",
         headers=auth_headers,
         json={"version": expected_version},
     )
 
-    assert response.status_code == 201, response.get_json()
-    body = response.get_json()
+    assert response.status_code == 201, response.text
+    body = response.json()
+    db.session.refresh(account)
     assert body["version"] == account.version
     assert body["version"] > expected_version
 
@@ -151,7 +152,7 @@ def test_noop_flush_does_not_increment_version(db, versioned_row):
 
 
 @pytest.mark.parametrize("operation", ["account", "member", "policy", "issue", "revert", "action", "insureds", "google"])
-def test_http_mapper_conflicts_return_409_and_roll_back(client, db, commissioned, monkeypatch, operation):
+def test_http_mapper_conflicts_return_409_and_roll_back(client, asgi_client, db, commissioned, monkeypatch, operation):
     term, _, operator, headers = commissioned
     account = db.session.get(models.Account, term.client_customer_code)
     member = make_member(db, account)
@@ -163,11 +164,13 @@ def test_http_mapper_conflicts_return_409_and_roll_back(client, db, commissioned
         raise StaleDataError("Injected failed version predicate")
 
     method, payload = "post", {}
+    use_asgi = False
     if operation == "account":
-        monkeypatch.setattr("app.api.account.db.session.commit", conflict)
+        monkeypatch.setattr("app.routers.accounts.update_account", conflict)
         path, method, payload = f"/api/accounts/{account.customer_code}", "put", {
             "notes": "editing", "version": account.version,
         }
+        use_asgi = True
     elif operation in {"member", "google"}:
         monkeypatch.setattr("app.services.member_service.update_profile", conflict)
         path, method, payload = f"/api/members/{member.id}", "put", {
@@ -201,11 +204,19 @@ def test_http_mapper_conflicts_return_409_and_roll_back(client, db, commissioned
         payload = {"version": term.version}
         if operation == "action":
             payload.update({"action": "policy_change", "start_date": "2026-02-01", "premium": 100})
-    response = getattr(client, method)(path, headers=headers, json=payload)
-    assert response.status_code == 409, response.get_json()
-    assert response.get_json()["error"] == "Version conflict"
-    assert response.get_json()["success"] is False
+    if use_asgi:
+        response = getattr(asgi_client, method)(path, headers=headers, json=payload)
+        body = response.json()
+    else:
+        response = getattr(client, method)(path, headers=headers, json=payload)
+        body = response.get_json()
+    assert response.status_code == 409, body
+    assert body["error"] == "Version conflict"
+    assert body["success"] is False
     db.session.expire_all()
+    account = db.session.get(models.Account, account.customer_code)
+    member = db.session.get(models.AccountMember, member.id)
+    term = db.session.get(models.PolicyTerm, term.id)
     assert (account.notes, member.notes, term.policy_number, account.version, member.version, term.version) == before
 
 

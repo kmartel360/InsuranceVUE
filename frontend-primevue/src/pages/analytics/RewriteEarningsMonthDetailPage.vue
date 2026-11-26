@@ -1,14 +1,26 @@
 <template>
   <div class="space-y-5">
     <!-- Header -->
-    <div class="flex items-center gap-3">
-      <Button icon="pi pi-arrow-left" text rounded severity="secondary" @click="router.back()" />
-      <div>
-        <h2 class="text-2xl font-bold text-surface-900 m-0">
-          {{ month ? fmtMonth(month) : "Transactions" }}
-        </h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">Earnings detail &mdash; payment month</p>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <Button icon="pi pi-arrow-left" text rounded severity="secondary" @click="router.back()" />
+        <div>
+          <h2 class="text-2xl font-bold text-surface-900 m-0">
+            {{ month ? fmtMonth(month) : "Transactions" }}
+          </h2>
+          <p class="text-sm text-surface-500 m-0 mt-0.5">Earnings detail &mdash; payment month</p>
+        </div>
       </div>
+      <Button
+        v-if="detail"
+        label="Download Statement PDF"
+        icon="pi pi-file-pdf"
+        severity="secondary"
+        outlined
+        size="small"
+        :loading="downloadingPdf"
+        @click="downloadStatementPdf"
+      />
     </div>
 
     <!-- Loading -->
@@ -220,9 +232,11 @@ import {
   type RewriteEarningsMonthDetail as EarningsMonthDetail,
   type RewriteEarningsTransaction as EarningsTransaction,
 } from "@/services/policyRewriteAnalyticsApi";
+import { downloadNative } from "@/utils/native";
 
 const route = useRoute();
 const router = useRouter();
+const toast = useToast();
 
 const month = route.params.month as string;
 
@@ -230,7 +244,34 @@ const month = route.params.month as string;
 
 const detail = ref<EarningsMonthDetail | null>(null);
 const loading = ref(false);
+const downloadingPdf = ref(false);
 const error = ref<string | null>(null);
+
+async function downloadStatementPdf() {
+  if (!month || downloadingPdf.value) return;
+  downloadingPdf.value = true;
+  try {
+    const { blob, filename } = await policyRewriteAnalyticsApi.downloadEarningsStatementPdf(month);
+    const savedMsg = await downloadNative(filename, blob);
+    if (savedMsg) {
+      toast.add({
+        severity: "success",
+        summary: "Statement Saved",
+        detail: savedMsg,
+        life: 4000,
+      });
+    }
+  } catch {
+    toast.add({
+      severity: "error",
+      summary: "Statement Failed",
+      detail: "Could not generate the monthly commission statement PDF.",
+      life: 4000,
+    });
+  } finally {
+    downloadingPdf.value = false;
+  }
+}
 
 async function load() {
   loading.value = true;
@@ -274,7 +315,6 @@ const sortedTransactions = computed(() => {
 
 // ─── Reconciliation ───────────────────────────────────────────────────────────
 
-const toast = useToast();
 // Policy and lifecycle ledgers have independent ids.
 const rowKey = (tx: EarningsTransaction) => `${tx.ledger}:${tx.id}`;
 const reconcilingKeys = ref<Set<string>>(new Set());

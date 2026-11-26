@@ -24,11 +24,11 @@ def isolate_prospect_document_storage(monkeypatch, tmp_path):
     monkeypatch.setattr(FileStorageService, "_get_upload_dir", classmethod(lambda cls: tmp_path))
 
 
-def test_prospect_creation_defaults_to_creator_ownership_and_audits(client, db, make_user):
+def test_prospect_creation_defaults_to_creator_ownership_and_audits(asgi_client, db, make_user):
     branch = make_branch(db)
     agent = make_user(branch_id=branch.id, brokerage_id=branch.brokerage_id, user_level="agent")
-    response = client.post("/api/prospects", headers=headers_for(agent), json={"name": "New prospect"})
-    assert response.status_code == 201, response.get_json()
+    response = asgi_client.post("/api/prospects", headers=headers_for(agent), json={"name": "New prospect"})
+    assert response.status_code == 201, response.text
     account = db.session.query(models.Account).one()
     assert (account.brokerage_id, account.branch_id, account.writing_user_id) == (
         branch.brokerage_id, branch.id, agent.id,
@@ -44,7 +44,7 @@ def test_prospect_creation_defaults_to_creator_ownership_and_audits(client, db, 
     "no_branch", "inactive_branch", "foreign_branch", "wrong_brokerage",
     "foreign_writer", "inactive_writer", "missing_writer", "zero_writer", "string_branch",
 ])
-def test_prospect_creation_rejects_invalid_ownership_without_rows(client, db, make_user, case):
+def test_prospect_creation_rejects_invalid_ownership_without_rows(asgi_client, db, make_user, case):
     branch, other = make_branch(db), make_branch(db)
     agent = make_user(
         branch_id=None if case == "no_branch" else branch.id,
@@ -66,22 +66,22 @@ def test_prospect_creation_rejects_invalid_ownership_without_rows(client, db, ma
         "zero_writer": {"assigned_user_id": 0},
         "string_branch": {"branch_id": str(branch.id)},
     }.get(case, {})
-    response = client.post("/api/prospects", headers=headers_for(agent), json={
+    response = asgi_client.post("/api/prospects", headers=headers_for(agent), json={
         "name": "Must not save", **payload,
     })
-    assert response.status_code == 422, response.get_json()
+    assert response.status_code == 422, response.text
     assert db.session.query(models.Account).count() == 0
     assert db.session.query(models.AuditLog).filter_by(entity_type="account", operation="create").count() == 0
 
 
-def test_prospect_creation_preserves_assigned_user_alias(client, db, make_user):
+def test_prospect_creation_preserves_assigned_user_alias(asgi_client, db, make_user):
     branch = make_branch(db)
     admin = make_user(is_admin=True, branch_id=branch.id, brokerage_id=branch.brokerage_id)
     writer = make_user(email="writer@example.com", branch_id=branch.id, brokerage_id=branch.brokerage_id)
-    response = client.post("/api/prospects", headers=headers_for(admin), json={
+    response = asgi_client.post("/api/prospects", headers=headers_for(admin), json={
         "name": "Assigned prospect", "branch_id": branch.id, "assigned_user_id": writer.id,
     })
-    assert response.status_code == 201, response.get_json()
+    assert response.status_code == 201, response.text
     assert db.session.query(models.Account).one().writing_user_id == writer.id
 
 
@@ -90,7 +90,7 @@ def test_prospect_creation_preserves_assigned_user_alias(client, db, make_user):
     ("prospects", "branch_id"), ("prospects", "brokerage_id"), ("prospects", "writing_user_id"),
     ("prospects", "assigned_user_id"),
 ])
-def test_edits_cannot_clear_ownership(client, db, make_user, route, field):
+def test_edits_cannot_clear_ownership(asgi_client, db, make_user, route, field):
     branch = make_branch(db)
     agent = make_user(branch_id=branch.id, brokerage_id=branch.brokerage_id, user_level="agent")
     account = make_account(
@@ -98,11 +98,11 @@ def test_edits_cannot_clear_ownership(client, db, make_user, route, field):
         writing_user_id=agent.id, notes="Original",
     )
     expected_version = account.version
-    response = client.put(
+    response = asgi_client.put(
         f"/api/{route}/{account.customer_code}", headers=headers_for(agent),
         json={field: None, "notes": "Must roll back", "version": expected_version},
     )
-    assert response.status_code == 422, response.get_json()
+    assert response.status_code == 422, response.text
     db.session.expire_all()
     assert (account.branch_id, account.brokerage_id, account.writing_user_id, account.notes, account.version) == (
         branch.id, branch.brokerage_id, agent.id, "Original", expected_version,
@@ -110,7 +110,7 @@ def test_edits_cannot_clear_ownership(client, db, make_user, route, field):
 
 
 @pytest.mark.parametrize("route", ["accounts", "prospects"])
-def test_valid_writer_reassignment_is_audited(client, db, make_user, route):
+def test_valid_writer_reassignment_is_audited(asgi_client, db, make_user, route):
     branch = make_branch(db)
     agent = make_user(branch_id=branch.id, brokerage_id=branch.brokerage_id, user_level="agent")
     writer = make_user(email="writer@example.com", branch_id=branch.id, brokerage_id=branch.brokerage_id)
@@ -118,11 +118,11 @@ def test_valid_writer_reassignment_is_audited(client, db, make_user, route):
         db, is_prospect=True, branch_id=branch.id, brokerage_id=branch.brokerage_id,
         writing_user_id=agent.id,
     )
-    response = client.put(
+    response = asgi_client.put(
         f"/api/{route}/{account.customer_code}", headers=headers_for(agent),
         json={"writing_user_id": writer.id, "version": account.version},
     )
-    assert response.status_code == 200, response.get_json()
+    assert response.status_code == 200, response.text
     db.session.expire_all()
     assert account.writing_user_id == writer.id
     audit = db.session.query(models.AuditLog).filter_by(
@@ -132,21 +132,21 @@ def test_valid_writer_reassignment_is_audited(client, db, make_user, route):
 
 
 @pytest.mark.parametrize("route", ["accounts", "prospects"])
-def test_unrelated_edit_does_not_assign_legacy_owner(client, db, make_user, route):
+def test_unrelated_edit_does_not_assign_legacy_owner(asgi_client, db, make_user, route):
     admin = make_user(is_admin=True)
     account = make_account(db, is_prospect=True)
-    response = client.put(
+    response = asgi_client.put(
         f"/api/{route}/{account.customer_code}", headers=headers_for(admin),
         json={"notes": "Keep unowned", "version": account.version, "writing_user_id": None},
     )
-    assert response.status_code == 200, response.get_json()
+    assert response.status_code == 200, response.text
     db.session.expire_all()
     assert (account.branch_id, account.brokerage_id, account.writing_user_id) == (None, None, None)
 
 
 @pytest.mark.parametrize("route", ["accounts", "prospects"])
 @pytest.mark.parametrize("case", ["foreign_branch", "wrong_brokerage", "foreign_writer", "missing_writer"])
-def test_edits_reject_invalid_ownership_without_partial_save(client, db, make_user, route, case):
+def test_edits_reject_invalid_ownership_without_partial_save(asgi_client, db, make_user, route, case):
     branch, other = make_branch(db), make_branch(db)
     agent = make_user(branch_id=branch.id, brokerage_id=branch.brokerage_id, user_level="agent")
     foreign = make_user(email="foreign@example.com", branch_id=other.id, brokerage_id=other.brokerage_id)
@@ -160,11 +160,11 @@ def test_edits_reject_invalid_ownership_without_partial_save(client, db, make_us
         "foreign_writer": {"writing_user_id": foreign.id},
         "missing_writer": {"writing_user_id": 999999},
     }[case]
-    response = client.put(
+    response = asgi_client.put(
         f"/api/{route}/{account.customer_code}", headers=headers_for(agent),
         json={**fields, "notes": "Must roll back", "version": account.version},
     )
-    assert response.status_code == 422, response.get_json()
+    assert response.status_code == 422, response.text
     db.session.expire_all()
     assert (account.branch_id, account.brokerage_id, account.writing_user_id, account.notes) == (
         branch.id, branch.brokerage_id, agent.id, "Original",
@@ -172,23 +172,23 @@ def test_edits_reject_invalid_ownership_without_partial_save(client, db, make_us
     assert db.session.query(models.AuditLog).filter_by(entity_type="account", operation="update").count() == 0
 
 
-def test_prospect_rejects_conflicting_writer_aliases(client, db, make_user):
+def test_prospect_rejects_conflicting_writer_aliases(asgi_client, db, make_user):
     branch = make_branch(db)
     agent = make_user(branch_id=branch.id, brokerage_id=branch.brokerage_id)
     writer = make_user(email="writer@example.com", branch_id=branch.id, brokerage_id=branch.brokerage_id)
-    response = client.post("/api/prospects", headers=headers_for(agent), json={
+    response = asgi_client.post("/api/prospects", headers=headers_for(agent), json={
         "name": "Ambiguous", "writing_user_id": agent.id, "assigned_user_id": writer.id,
     })
-    assert response.status_code == 422, response.get_json()
+    assert response.status_code == 422, response.text
     assert db.session.query(models.Account).count() == 0
 
 
 @pytest.fixture
-def rewrite_prospect(app, db, make_user, admin_headers):
+def rewrite_prospect(app, asgi_client, db, make_user, admin_headers):
     from tests.test_policy_rewrite_auto_quotes import _financial_policy
     from app.services.policy.rewrite_lines import add_months
 
-    client, path, payload, account, _ = _financial_policy(
+    _flask_client, path, payload, account, _ = _financial_policy(
         app, db, make_user, admin_headers, issue=False,
     )
     quote = db.session.get(models.PolicyRewriteQuote, payload["id"])
@@ -197,7 +197,7 @@ def rewrite_prospect(app, db, make_user, admin_headers):
     quote.start_date = date.today() + timedelta(days=30)
     quote.expiry_date = add_months(quote.start_date, 12)
     db.session.commit()
-    return SimpleNamespace(client=client, path=path, quote=quote, account=account)
+    return SimpleNamespace(client=asgi_client, path=path, quote=quote, account=account)
 
 
 def _copy_prospect_quote(db, quote, **overrides):
@@ -220,11 +220,11 @@ def test_prospect_list_and_detail_use_only_open_rewrite_quotes(rewrite_prospect,
     )
     _copy_prospect_quote(db, ctx.quote, status="withdrawn")
     _copy_prospect_quote(db, ctx.quote, status="issued")
-    listing = ctx.client.get("/api/prospects", headers=admin_headers, query_string={"page": 1})
-    assert listing.status_code == 200, listing.json
+    listing = ctx.client.get("/api/prospects", headers=admin_headers, params={"page": 1})
+    assert listing.status_code == 200, listing.text
     detail = ctx.client.get(f"/api/prospects/{ctx.account.customer_code}", headers=admin_headers)
-    assert detail.status_code == 200, detail.json
-    for data in (listing.json["data"][0], detail.json["data"]):
+    assert detail.status_code == 200, detail.text
+    for data in (listing.json()["data"][0], detail.json()["data"]):
         assert data["version"] == ctx.account.version
         assert [quote["id"] for quote in data["quotes"]] == [ctx.quote.id]
         summary = data["quotes"][0]
@@ -258,15 +258,15 @@ def test_rewrite_x_dates_apply_visibility_window_and_prospect_filters(rewrite_pr
         start_date=date.today() + timedelta(days=2),
     )
     response = ctx.client.get("/api/prospects/x-dates?days=90", headers=headers)
-    assert response.status_code == 200, response.json
-    assert [row["id"] for row in response.json["data"]] == [overdue.id, ctx.quote.id]
-    assert response.json["data"][0]["overdue"] is True
-    assert response.json["data"][1]["prospect"]["version"] == ctx.account.version
-    assert ctx.client.get("/api/prospects/x-dates?lob=NoSuchLine", headers=headers).json["data"] == []
+    assert response.status_code == 200, response.text
+    assert [row["id"] for row in response.json()["data"]] == [overdue.id, ctx.quote.id]
+    assert response.json()["data"][0]["overdue"] is True
+    assert response.json()["data"][1]["prospect"]["version"] == ctx.account.version
+    assert ctx.client.get("/api/prospects/x-dates?lob=NoSuchLine", headers=headers).json()["data"] == []
     ctx.account.lifecycle_status = "lost"
     db.session.commit()
-    assert ctx.client.get("/api/prospects/x-dates", headers=headers).json["data"] == []
-    assert len(ctx.client.get("/api/prospects/x-dates?status=lost", headers=headers).json["data"]) == 2
+    assert ctx.client.get("/api/prospects/x-dates", headers=headers).json()["data"] == []
+    assert len(ctx.client.get("/api/prospects/x-dates?status=lost", headers=headers).json()["data"]) == 2
     assert ctx.client.get("/api/prospects/x-dates?days=-1", headers=headers).status_code == 422
 
 
@@ -295,7 +295,7 @@ def test_prospect_email_schedules_follow_up_without_changing_reviewed_quotes(
             "subject": "Renewal follow-up", "schedule_follow_up": schedule,
         },
     )
-    assert response.status_code == 200, response.json
+    assert response.status_code == 200, response.text
     db.session.expire_all()
     assert ctx.account.follow_up_date == (add_months(before[0], 12) if schedule else date.today())
     assert (ctx.quote.start_date, ctx.quote.expiry_date, ctx.quote.version, ctx.quote.commission_basis) == before
@@ -336,7 +336,7 @@ def test_prospect_email_rejects_stale_or_legacy_commands_atomically(
     response = ctx.client.post(
         f"/api/prospects/{ctx.account.customer_code}/log-email", headers=admin_headers, json=payload,
     )
-    assert response.status_code == status, response.json
+    assert response.status_code == status, response.text
     db.session.expire_all()
     assert ctx.account.notes == "Existing notes"
     assert ctx.account.follow_up_date is None
@@ -358,7 +358,7 @@ def test_prospect_email_audit_failure_rolls_back_follow_up(rewrite_prospect, db,
             "schedule_follow_up": True,
         },
     )
-    assert response.status_code == 500, response.json
+    assert response.status_code == 500, response.text
     db.session.expire_all()
     assert ctx.account.notes == "Existing notes"
     assert ctx.account.follow_up_date is None
@@ -371,7 +371,7 @@ def test_prospect_rewrite_history_is_preserved_on_delete_and_conversion(rewrite_
     response = ctx.client.post(
         base + "/convert", headers=admin_headers, json={"version": ctx.account.version},
     )
-    assert response.status_code == 201, response.json
+    assert response.status_code == 201, response.text
     db.session.expire_all()
     assert ctx.account.is_prospect is False
     assert ctx.quote.client_customer_code == ctx.account.customer_code

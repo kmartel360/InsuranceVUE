@@ -253,20 +253,20 @@ def test_repeated_direct_ledger_write_is_idempotent(client, db, commissioned):
 
 
 @pytest.mark.parametrize("premium,commission,gross", [(None, None, None), (0, 0, 50), (-50, -5, -10)])
-def test_financial_history_rejects_unknown_and_preserves_explicit_zero(client, db, commissioned, premium, commission, gross):
+def test_financial_history_rejects_unknown_and_preserves_explicit_zero(asgi_client, db, commissioned, premium, commission, gross):
     term, _, _, headers = commissioned
     term.issued_at = datetime(2026, 1, 1)
     db.session.commit()
     event = make_policy_event(
         db, term, premium=premium, actual_commission=commission, gross_commission=gross,
     )
-    response = client.get(f"/api/accounts/{term.client_customer_code}/financials", headers=headers)
+    response = asgi_client.get(f"/api/accounts/{term.client_customer_code}/financials", headers=headers)
     if premium is None or commission is None:
-        assert response.status_code == 422, response.get_json()
-        assert response.get_json()["error"] == "Incomplete financial history"
+        assert response.status_code == 422, response.json()
+        assert response.json()["error"] == "Incomplete financial history"
         return
-    assert response.status_code == 200, response.get_json()
-    result = response.get_json()["data"]
+    assert response.status_code == 200, response.json()
+    result = response.json()["data"]
     row = next(item for item in result["transactions"] if item["id"] == event.id)
     assert row["premium"] == premium and row["commission"] == commission
     assert result["lifetime_premium"] == (premium if premium is not None else 0)

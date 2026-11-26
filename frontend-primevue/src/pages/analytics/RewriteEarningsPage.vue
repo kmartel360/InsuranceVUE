@@ -35,6 +35,19 @@
         />
         <Button
           v-if="data && latestMonthRow"
+          label="Statement PDF"
+          icon="pi pi-file-pdf"
+          severity="secondary"
+          outlined
+          size="small"
+          class="h-9"
+          v-tooltip.bottom="`Download ${fmtMonth(latestMonthRow.month)} commission statement PDF`"
+          :loading="downloadingStatementMonth === latestMonthRow.month"
+          :disabled="downloadingStatementMonth !== null"
+          @click="downloadStatementPdf(latestMonthRow.month)"
+        />
+        <Button
+          v-if="data && latestMonthRow"
           label="Adjustment"
           icon="pi pi-sliders-h"
           severity="secondary"
@@ -463,9 +476,21 @@
               </template>
             </Column>
 
-            <Column header="" style="width: 72px">
+            <Column header="" style="width: 104px">
               <template #body="{ data: row }">
                 <div class="flex items-center justify-end gap-1" @click.stop>
+                  <Button
+                    icon="pi pi-file-pdf"
+                    text
+                    rounded
+                    size="small"
+                    severity="secondary"
+                    v-tooltip.top="'Download statement PDF'"
+                    :aria-label="`Download statement PDF for ${fmtMonth(row.month)}`"
+                    :loading="downloadingStatementMonth === row.month"
+                    :disabled="downloadingStatementMonth !== null"
+                    @click="downloadStatementPdf(row.month)"
+                  />
                   <Button
                     icon="pi pi-sliders-h"
                     text
@@ -771,10 +796,39 @@ import {
   type RewriteEarningsBreakdown as EarningsBreakdown,
   type RewriteEarningsAdjustment as EarningsAdjustment,
 } from "@/services/policyRewriteAnalyticsApi";
+import { downloadNative } from "@/utils/native";
 
 const router = useRouter();
 const route = useRoute();
 const toast = useToast();
+const downloadingStatementMonth = ref<string | null>(null);
+
+async function downloadStatementPdf(paymentMonth: string) {
+  if (downloadingStatementMonth.value) return;
+  downloadingStatementMonth.value = paymentMonth;
+  try {
+    const { blob, filename } =
+      await policyRewriteAnalyticsApi.downloadEarningsStatementPdf(paymentMonth);
+    const savedMsg = await downloadNative(filename, blob);
+    if (savedMsg) {
+      toast.add({
+        severity: "success",
+        summary: "Statement Saved",
+        detail: savedMsg,
+        life: 4000,
+      });
+    }
+  } catch {
+    toast.add({
+      severity: "error",
+      summary: "Statement Failed",
+      detail: `Could not generate the ${fmtMonth(paymentMonth)} commission statement PDF.`,
+      life: 4000,
+    });
+  } finally {
+    downloadingStatementMonth.value = null;
+  }
+}
 
 // ─── Fiscal year selector (dynamically includes upcoming FY like 2027 when commissions exist) ──
 

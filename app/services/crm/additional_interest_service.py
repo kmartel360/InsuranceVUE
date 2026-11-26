@@ -21,10 +21,19 @@ _InterestModel: Any = models.AdditionalInterest
 class CrmServiceError(Exception):
     """Domain error with HTTP status code for Track A CRM services."""
 
-    def __init__(self, message: str, status_code: int = 400) -> None:
+    def __init__(
+        self,
+        message: str,
+        status_code: int = 400,
+        *,
+        error: str | None = None,
+        details: dict[str, Any] | None = None,
+    ) -> None:
         super().__init__(message)
         self.message = message
         self.status_code = status_code
+        self.error = error
+        self.details = details
 
 
 def _clean_opt_str(value: str | None) -> str | None:

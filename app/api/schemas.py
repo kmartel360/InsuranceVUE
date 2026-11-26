@@ -24,6 +24,8 @@ _VALID_TX_TYPES = set(models.PolicyTransaction.TRANSACTION_TYPES)
 
 
 class TestAccountCommandSchema(Schema):
+    """DEPRECATED(modernization): Superseded by Pydantic v2 schemas in ``app/schemas/accounts.py``."""
+
     class Meta:
         unknown = RAISE
 
@@ -32,10 +34,14 @@ class TestAccountCommandSchema(Schema):
 
 
 class TestAccountMarkSchema(TestAccountCommandSchema):
+    """DEPRECATED(modernization): Superseded by ``TestAccountMarkRequest`` in ``app/schemas/accounts.py``."""
+
     is_test_data = fields.Boolean(required=True)
 
 
 class TestAccountDeleteSchema(TestAccountCommandSchema):
+    """DEPRECATED(modernization): Superseded by ``TestAccountDeleteRequest`` in ``app/schemas/accounts.py``."""
+
     preview_token = fields.String(required=True, validate=validate.Regexp(r"^[a-f0-9]{64}$"))
 
 
@@ -343,6 +349,7 @@ class AccountMemberCreateCommandSchema(Schema):
 
 
 class ProspectEmailLogSchema(Schema):
+    """DEPRECATED(modernization): Superseded by ``ProspectEmailLogRequest`` in ``app/schemas/prospects.py``."""
     class Meta:
         unknown = RAISE
 
@@ -354,6 +361,7 @@ class ProspectEmailLogSchema(Schema):
 
 
 class ProspectXDatesQuerySchema(Schema):
+    """DEPRECATED(modernization): Superseded by FastAPI query params in ``app/routers/prospects.py``."""
     class Meta:
         unknown = RAISE
 
@@ -363,6 +371,8 @@ class ProspectXDatesQuerySchema(Schema):
 
 
 class AccountMergeSchema(Schema):
+    """DEPRECATED(modernization): Superseded by ``AccountMergeRequest`` in ``app/schemas/accounts.py``."""
+
     dry_run = fields.Boolean(load_default=False)
     preview_token = fields.String(validate=validate.Regexp(r"^[0-9a-f]{64}$"))
     target_version = fields.Integer(strict=True, validate=validate.Range(min=1))

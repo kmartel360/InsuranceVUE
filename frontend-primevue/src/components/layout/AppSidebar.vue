@@ -219,7 +219,6 @@ const allNavItems: NavItem[] = [
   { label: "Social Content", to: "/social-content", icon: "pi-images", permission: "marketing.manage" },
   { label: "Earnings", to: "/rewrite-earnings", icon: "pi-chart-line", permission: "commissions.read" },
   { label: "Budget & Tax", to: "/budget", icon: "pi-wallet", permission: "finance.personal" },
-  { label: "Tax Estimator", to: "/tax-estimator", icon: "pi-calculator", permission: "finance.personal" },
   { label: "Additional Interests", to: "/contacts", icon: "pi-address-book" },
   { label: "Insurers", to: "/insurance-companies", icon: "pi-building" },
   { label: "Google Contacts", to: "/google-contacts", icon: "pi-google" },

@@ -1,3 +1,11 @@
+"""DEPRECATED(modernization): Superseded by FastAPI router ``app/routers/accounts.py``
+and ``app/services/crm/account_crm_service.py`` (Track A Slice A4a).
+
+The legacy ``POST /api/accounts/<customer_code>/policies`` convenience shim has been
+relocated to ``app/api/policy_event.py``; this module is unregistered from
+``app/api/__init__.py`` and kept temporarily for reference until final Flask removal.
+"""
+
 from flask import abort, jsonify, request
 import logging
 logger = logging.getLogger(__name__)

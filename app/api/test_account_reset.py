@@ -1,4 +1,8 @@
-"""Administrator-only test reset commands, never regular lifecycle deletion."""
+"""DEPRECATED(modernization): Superseded by FastAPI router ``app/routers/accounts.py``
+and ``app/services/crm/test_account_reset_crm_service.py`` (Track A Slice A4a).
+
+Unregistered from ``app/api/__init__.py``; kept temporarily for reference until final Flask removal.
+"""
 
 import logging
 

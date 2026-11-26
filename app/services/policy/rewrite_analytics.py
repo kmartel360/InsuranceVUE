@@ -240,6 +240,7 @@ def _earning_row(transaction, quote, account, company, lob, ledger, fallback_mem
         "statement_month": transaction.statement_month,
         "premium": _money(transaction.premium),
         "commission_rate": _company_rate(transaction.agreement_snapshot),
+        "gross_commission": _money(transaction.gross_commission),
         "commission": _money(commission),
         **reconciliation_state(transaction),
     }

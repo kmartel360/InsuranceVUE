@@ -62,6 +62,32 @@ def get_rewrite_earnings_month_detail(
     return {"success": True, "data": report}
 
 
+@router.get(
+    "/earnings/statement-pdf",
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def get_rewrite_earnings_statement_pdf(
+    query: Annotated[RewriteEarningsMonthQuerySchema, Query()],
+    user: models.User = Depends(get_current_user),
+    _session: Session = Depends(get_db),
+) -> Response:
+    from app.services.policy.commission_statement_report import (
+        build_commission_statement_data,
+        render_commission_statement_pdf,
+    )
+
+    statement_data = build_commission_statement_data(user.id, query.month)
+    pdf_stream, filename = render_commission_statement_pdf(statement_data)
+    return Response(
+        content=pdf_stream.getvalue(),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        },
+    )
+
+
 @router.get("/book-of-business", response_model=RewriteBookOfBusinessEnvelope)
 def get_rewrite_book_of_business(
     query: Annotated[RewriteBookOfBusinessQuerySchema, Query()],

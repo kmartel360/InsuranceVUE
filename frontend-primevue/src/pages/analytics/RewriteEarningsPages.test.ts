@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   patch: vi.fn(),
   delete: vi.fn(),
   toast: vi.fn(),
+  downloadNative: vi.fn(),
 }));
 vi.mock("@/services/api", () => ({
   api: {
@@ -28,6 +29,9 @@ vi.mock("@/services/api", () => ({
     patch: mocks.patch,
     delete: mocks.delete,
   },
+}));
+vi.mock("@/utils/native", () => ({
+  downloadNative: mocks.downloadNative,
 }));
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
 vi.mock("vue-router", () => ({
@@ -388,5 +392,73 @@ describe("Rewrite Earnings month reconciliation", () => {
       "Maple Ridge Contracting Inc.",
       "Reynolds, Sarah",
     ]);
+  });
+
+  it("downloads the monthly commission statement PDF from the month detail header", async () => {
+    const pdfBlob = new Blob(["%PDF-1.4"], { type: "application/pdf" });
+    mocks.get.mockImplementation(async (url: string) => {
+      if (url === "/policy-rewrite/analytics/earnings/statement-pdf") {
+        return {
+          data: pdfBlob,
+          headers: { "content-disposition": 'attachment; filename="Commission_Statement_2026-02.pdf"' },
+        };
+      }
+      return ok(detail());
+    });
+    mocks.downloadNative.mockResolvedValue(null);
+
+    wrapper = mount(RewriteEarningsMonthDetailPage, { global });
+    await flushPromises();
+
+    const pdfBtn = wrapper
+      .findAll("button")
+      .find((b) => b.text().includes("Download Statement PDF"))!;
+    await pdfBtn.trigger("click");
+    await flushPromises();
+
+    expect(mocks.get).toHaveBeenCalledWith("/policy-rewrite/analytics/earnings/statement-pdf", {
+      params: { month: "2026-02" },
+      responseType: "blob",
+    });
+    expect(mocks.downloadNative).toHaveBeenCalledWith(
+      "Commission_Statement_2026-02.pdf",
+      pdfBlob,
+    );
+  });
+
+  it("downloads a monthly commission statement PDF directly from the Earnings overview table", async () => {
+    const pdfBlob = new Blob(["%PDF-1.4"], { type: "application/pdf" });
+    mocks.get.mockImplementation(
+      async (url: string, config?: { params?: { fiscal_year?: number; month?: string } }) => {
+        if (url === "/earnings-adjustments") return ok([]);
+        if (url === "/policy-rewrite/analytics/earnings/statement-pdf") {
+          return {
+            data: pdfBlob,
+            headers: {
+              "content-disposition": `attachment; filename="Commission_Statement_${config?.params?.month}.pdf"`,
+            },
+          };
+        }
+        return ok(earnings(config?.params?.fiscal_year ?? 2026));
+      },
+    );
+    mocks.downloadNative.mockResolvedValue(null);
+
+    wrapper = mount(RewriteEarningsPage, { global });
+    await flushPromises();
+
+    const rowPdfBtn = wrapper.find('button[aria-label="Download statement PDF for February 2026"]');
+    expect(rowPdfBtn.exists()).toBe(true);
+    await rowPdfBtn.trigger("click");
+    await flushPromises();
+
+    expect(mocks.get).toHaveBeenCalledWith("/policy-rewrite/analytics/earnings/statement-pdf", {
+      params: { month: "2026-02" },
+      responseType: "blob",
+    });
+    expect(mocks.downloadNative).toHaveBeenCalledWith(
+      "Commission_Statement_2026-02.pdf",
+      pdfBlob,
+    );
   });
 });

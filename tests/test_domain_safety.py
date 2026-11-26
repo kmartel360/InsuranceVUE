@@ -17,7 +17,7 @@ def headers_for(user):
     return established_session_headers(user)
 
 
-def test_account_detail_edit_roundtrip_preserves_all_drawer_fields(client, db, make_user):
+def test_account_detail_edit_roundtrip_preserves_all_drawer_fields(asgi_client, db, make_user):
     branch = make_branch(db)
     agent = make_user(branch_id=branch.id, brokerage_id=branch.brokerage_id, user_level="agent")
     headers = headers_for(agent)
@@ -28,57 +28,57 @@ def test_account_detail_edit_roundtrip_preserves_all_drawer_fields(client, db, m
         do_not_solicit=True, estimated_annual_premium=1234,
     )
     account = make_account(db, **fields)
-    detail = client.get(f"/api/accounts/{account.customer_code}", headers=headers).get_json()
+    detail = asgi_client.get(f"/api/accounts/{account.customer_code}", headers=headers).json()
     payload = {key: detail.get(key) for key in fields}
     payload["version"] = detail["version"]
-    response = client.put(f"/api/accounts/{account.customer_code}", headers=headers, json=payload)
+    response = asgi_client.put(f"/api/accounts/{account.customer_code}", headers=headers, json=payload)
     assert response.status_code == 200
     db.session.expire_all()
     reloaded = db.session.get(models.Account, account.customer_code)
     for key, value in fields.items():
         assert getattr(reloaded, key) == value
-    assert client.get(f"/api/accounts/{account.customer_code}", headers=headers).status_code == 200
+    assert asgi_client.get(f"/api/accounts/{account.customer_code}", headers=headers).status_code == 200
 
 
-def test_agent_creates_visible_owned_account_and_can_link_and_edit(client, db, make_user):
+def test_agent_creates_visible_owned_account_and_can_link_and_edit(asgi_client, db, make_user):
     branch = make_branch(db)
     agent = make_user(branch_id=branch.id, brokerage_id=branch.brokerage_id, user_level="agent")
     headers = headers_for(agent)
-    response = client.post("/api/accounts", headers=headers, json={
+    response = asgi_client.post("/api/accounts", headers=headers, json={
         "customer_code": "112233", "name": "Owned Account",
     })
     assert response.status_code == 201
-    data = response.get_json()
+    data = response.json()
     assert (data["branch_id"], data["brokerage_id"], data["writing_user_id"]) == (
         branch.id, branch.brokerage_id, agent.id,
     )
-    assert client.get("/api/accounts/112233", headers=headers).status_code == 200
-    linked = client.post("/api/accounts/112233/members", headers=headers, json={
+    assert asgi_client.get("/api/accounts/112233", headers=headers).status_code == 200
+    linked = asgi_client.post("/api/accounts/112233/members", headers=headers, json={
         "first_name": "New", "last_name": "Member", "member_type": "insured", "is_primary": True,
         "account_version": data["version"],
     })
     assert linked.status_code == 201
-    assert client.put("/api/accounts/112233", headers=headers, json={
-        "notes": "Edited", "version": linked.get_json()["data"]["account_version"],
+    assert asgi_client.put("/api/accounts/112233", headers=headers, json={
+        "notes": "Edited", "version": linked.json()["data"]["account_version"],
     }).status_code == 200
 
 
 @pytest.mark.parametrize("kind", ["agent", "corporate", "admin"])
-def test_creation_requires_resolvable_branch(client, db, make_user, kind):
+def test_creation_requires_resolvable_branch(asgi_client, db, make_user, kind):
     user = make_user(user_level=kind, is_admin=kind == "admin")
-    response = client.post("/api/accounts", headers=headers_for(user), json={
+    response = asgi_client.post("/api/accounts", headers=headers_for(user), json={
         "customer_code": "112233", "name": "Unowned",
     })
     assert response.status_code == 422
     assert db.session.get(models.Account, "112233") is None
 
 
-def test_creation_rejection_keeps_its_structured_error_body(client, db, make_user):
+def test_creation_rejection_keeps_its_structured_error_body(asgi_client, db, make_user):
     user = make_user(user_level="agent")
-    response = client.post("/api/accounts", headers=headers_for(user), json={
+    response = asgi_client.post("/api/accounts", headers=headers_for(user), json={
         "customer_code": "112233", "name": "Unowned",
     })
-    body = response.get_json()
+    body = response.json()
     assert response.status_code == 422
     assert body["success"] is False
     assert body["error"] == "Validation failed"
@@ -88,7 +88,7 @@ def test_creation_rejection_keeps_its_structured_error_body(client, db, make_use
 
 
 @pytest.mark.parametrize("assignment", ["foreign_branch", "wrong_brokerage", "missing_writer", "foreign_writer"])
-def test_creation_rejects_invalid_or_out_of_scope_assignment(client, db, make_user, assignment):
+def test_creation_rejects_invalid_or_out_of_scope_assignment(asgi_client, db, make_user, assignment):
     branch, other = make_branch(db), make_branch(db)
     agent = make_user(branch_id=branch.id, brokerage_id=branch.brokerage_id, user_level="agent")
     foreign = make_user(email="foreign@example.com", branch_id=other.id, brokerage_id=other.brokerage_id)
@@ -98,7 +98,7 @@ def test_creation_rejects_invalid_or_out_of_scope_assignment(client, db, make_us
         "missing_writer": {"writing_user_id": 999999},
         "foreign_writer": {"writing_user_id": foreign.id},
     }[assignment]
-    response = client.post("/api/accounts", headers=headers_for(agent), json={
+    response = asgi_client.post("/api/accounts", headers=headers_for(agent), json={
         "customer_code": "112233", "name": "Invalid assignment", **fields,
     })
     assert response.status_code in (403, 422)
@@ -106,23 +106,23 @@ def test_creation_rejects_invalid_or_out_of_scope_assignment(client, db, make_us
 
 
 @pytest.mark.parametrize("kind", ["admin", "corporate", "shared_agent"])
-def test_explicit_in_scope_creation_assignment(client, db, make_user, kind):
+def test_explicit_in_scope_creation_assignment(asgi_client, db, make_user, kind):
     branch = make_branch(db)
     user = make_user(
         is_admin=kind == "admin", user_level="corporate" if kind == "corporate" else "agent",
         brokerage_id=branch.brokerage_id,
         accessible_branch_ids=[branch.id] if kind == "shared_agent" else None,
     )
-    response = client.post("/api/accounts", headers=headers_for(user), json={
+    response = asgi_client.post("/api/accounts", headers=headers_for(user), json={
         "customer_code": "112233", "name": "Explicit branch", "branch_id": branch.id,
     })
     assert response.status_code == 201
-    assert client.get("/api/accounts/112233", headers=headers_for(user)).status_code == 200
+    assert asgi_client.get("/api/accounts/112233", headers=headers_for(user)).status_code == 200
 
 
-def test_duplicate_creation_cannot_mutate_an_existing_account(client, auth_headers, db):
+def test_duplicate_creation_cannot_mutate_an_existing_account(asgi_client, auth_headers, db):
     account = make_account(db, notes="Original notes")
-    response = client.post("/api/accounts", headers=auth_headers, json={
+    response = asgi_client.post("/api/accounts", headers=auth_headers, json={
         "customer_code": account.customer_code, "name": "Replacement", "notes": "Changed",
     })
     assert response.status_code == 409

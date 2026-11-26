@@ -1,5 +1,18 @@
 """Typed CRM service package (Global Search, Dashboard Card Stats, Additional Interests, Referrals, etc.)."""
 
+from .account_crm_service import (
+    change_account_customer_code,
+    create_account,
+    deactivate_account,
+    generate_unique_customer_code,
+    get_account_detail,
+    get_account_financials,
+    list_accounts,
+    merge_or_preview_accounts,
+    search_accounts,
+    update_account,
+    update_policy_rewrite_enrollment,
+)
 from .activity_service import (
     bulk_close_activities,
     bulk_open_activities,
@@ -20,6 +33,17 @@ from .additional_interest_service import (
     update_additional_interest,
 )
 from .dashboard_service import get_dashboard_card_stats
+from .prospect_service import (
+    apply_prospect_x_date_action,
+    convert_prospect,
+    create_prospect,
+    delete_prospect,
+    get_prospect,
+    list_prospects,
+    list_upcoming_x_dates,
+    log_prospect_email,
+    update_prospect,
+)
 from .referral_service import (
     create_referral,
     delete_referral,
@@ -28,28 +52,60 @@ from .referral_service import (
     update_referral,
 )
 from .search_service import run_global_search
+from .test_account_reset_crm_service import (
+    execute_test_reset,
+    inspect_test_reset,
+    list_pending_test_resets,
+    mark_test_account,
+    retry_test_reset_cleanup,
+)
 
 __all__ = [
     "CrmServiceError",
+    "apply_prospect_x_date_action",
     "bulk_close_activities",
     "bulk_open_activities",
+    "change_account_customer_code",
+    "convert_prospect",
+    "create_account",
     "create_activity",
     "create_additional_interest",
+    "create_prospect",
     "create_referral",
+    "deactivate_account",
     "delete_activity",
     "delete_additional_interest",
+    "delete_prospect",
     "delete_referral",
+    "execute_test_reset",
     "export_activities_ics",
+    "generate_unique_customer_code",
+    "get_account_detail",
+    "get_account_financials",
     "get_activity",
     "get_activity_statistics",
     "get_additional_interest",
     "get_dashboard_card_stats",
+    "get_prospect",
     "get_referral",
+    "inspect_test_reset",
+    "list_accounts",
     "list_activities",
     "list_additional_interests",
+    "list_pending_test_resets",
+    "list_prospects",
     "list_referrals",
+    "list_upcoming_x_dates",
+    "log_prospect_email",
+    "mark_test_account",
+    "merge_or_preview_accounts",
+    "retry_test_reset_cleanup",
     "run_global_search",
+    "search_accounts",
+    "update_account",
     "update_activity",
     "update_additional_interest",
+    "update_policy_rewrite_enrollment",
+    "update_prospect",
     "update_referral",
 ]

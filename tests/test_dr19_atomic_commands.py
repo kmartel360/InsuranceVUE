@@ -5,7 +5,7 @@ from tests.test_policy_projection import quote_payload
 
 
 def test_account_and_initial_members_are_created_in_one_transaction(
-    client, auth_headers, db, test_user,
+    asgi_client, auth_headers, db, test_user,
 ):
     payload = {
         "customer_code": "912301",
@@ -23,26 +23,26 @@ def test_account_and_initial_members_are_created_in_one_transaction(
             "addresses": [],
         }],
     }
-    response = client.post("/api/accounts", headers=auth_headers, json=payload)
+    response = asgi_client.post("/api/accounts", headers=auth_headers, json=payload)
 
-    assert response.status_code == 201, response.get_json()
+    assert response.status_code == 201, response.json()
     account = db.session.get(models.Account, "912301")
     assert account is not None
     link = models.AccountMemberLink.query.filter_by(
         customer_code=account.customer_code,
     ).one()
     assert link.member.first_name == "Primary"
-    retry = client.post("/api/accounts", headers=auth_headers, json=payload)
+    retry = asgi_client.post("/api/accounts", headers=auth_headers, json=payload)
     assert retry.status_code == 409
-    assert retry.get_json()["success"] is False
-    assert "already exists" in retry.get_json()["message"].lower()
+    assert retry.json()["success"] is False
+    assert "already exists" in retry.json()["message"].lower()
     assert models.AccountMemberLink.query.filter_by(customer_code="912301").count() == 1
 
 
 def test_account_creation_rolls_back_when_an_initial_member_is_invalid(
-    client, auth_headers, db, test_user,
+    asgi_client, auth_headers, db, test_user,
 ):
-    response = client.post("/api/accounts", headers=auth_headers, json={
+    response = asgi_client.post("/api/accounts", headers=auth_headers, json={
         "customer_code": "912302",
         "branch_id": test_user.branch_id,
         "customer_type": "personal",
@@ -59,8 +59,8 @@ def test_account_creation_rolls_back_when_an_initial_member_is_invalid(
         ],
     })
 
-    assert response.status_code == 422, response.get_json()
-    body = response.get_json()
+    assert response.status_code == 422, response.json()
+    body = response.json()
     assert body["success"] is False
     assert body["error"] == "Validation failed"
     assert body["message"] == "The Account and its initial Members were not saved."

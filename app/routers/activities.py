@@ -48,8 +48,8 @@ def _handle_error(exc: CrmServiceError) -> JSONResponse:
 def list_activities_route(
     request: Request,
     page: int | None = Query(default=None, ge=1),
-    limit: int | None = Query(default=None, ge=1, le=500),
-    per_page: int | None = Query(default=None, ge=1, le=500),
+    limit: int | None = Query(default=None, ge=1, le=1000),
+    per_page: int | None = Query(default=None, ge=1, le=1000),
     sort: str = Query(default="created_at"),
     order: str = Query(default="desc"),
     include: str | None = Query(default=None),

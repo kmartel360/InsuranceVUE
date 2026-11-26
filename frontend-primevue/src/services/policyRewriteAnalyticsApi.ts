@@ -72,6 +72,20 @@ export const policyRewriteAnalyticsApi = {
     return response.data.data as RewriteEarningsMonthDetail;
   },
 
+  async downloadEarningsStatementPdf(month: string): Promise<{ blob: Blob; filename: string }> {
+    const response = await api.get("/policy-rewrite/analytics/earnings/statement-pdf", {
+      params: { month },
+      responseType: "blob",
+    });
+    const disposition = String(response.headers?.["content-disposition"] ?? "");
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    const filename = match?.[1] ?? `Commission_Statement_${month}.pdf`;
+    return {
+      blob: response.data as Blob,
+      filename,
+    };
+  },
+
   async getBookOfBusiness(
     params: { active_only?: boolean } = {},
   ): Promise<RewriteBookOfBusinessResponse> {

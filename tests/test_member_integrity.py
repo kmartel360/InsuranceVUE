@@ -122,14 +122,14 @@ def test_unlink_and_relink_preserve_intervals_and_clear_source(client, db, membe
 
 
 @pytest.mark.parametrize("field,value", [("name", "Override"), ("address1", "Override"), ("city", "Override")])
-def test_conflicting_account_edit_is_rejected_atomically(client, db, member_context, field, value):
+def test_conflicting_account_edit_is_rejected_atomically(asgi_client, db, member_context, field, value):
     accounts, member, headers = member_context
     account = accounts[0]
     before = account.name, account.address1, account.city, account.version, account.notes
-    response = client.put(f"/api/accounts/{account.customer_code}", headers=headers, json={
+    response = asgi_client.put(f"/api/accounts/{account.customer_code}", headers=headers, json={
         field: value, "notes": "Must roll back", "version": account.version,
     })
-    assert response.status_code == 422, response.get_json()
+    assert response.status_code == 422, response.json()
     db.session.expire_all()
     assert (account.name, account.address1, account.city, account.version, account.notes) == before
 
@@ -158,31 +158,35 @@ def test_blank_last_defining_name_rejects(client, db, member_context):
     assert member.first_name == "Old" and accounts[0].address1 == "Old Street"
 
 
-def test_unchanged_account_derived_fields_and_independent_contacts_remain_editable(client, db, member_context):
+def test_unchanged_account_derived_fields_and_independent_contacts_remain_editable(asgi_client, db, member_context):
     accounts, _, headers = member_context
     account = accounts[0]
-    response = client.put(f"/api/accounts/{account.customer_code}", headers=headers, json={
+    response = asgi_client.put(f"/api/accounts/{account.customer_code}", headers=headers, json={
         "name": account.name, "address1": account.address1, "city": account.city,
         "phones": [{"number": "555", "type": "work"}], "notes": "Independent",
         "version": account.version,
     })
-    assert response.status_code == 200, response.get_json()
-    assert account.notes == "Independent" and account.phones == [{"number": "555", "type": "work"}]
+    assert response.status_code == 200, response.json()
+    db.session.expire_all()
+    reloaded = db.session.get(models.Account, account.customer_code)
+    assert reloaded.notes == "Independent" and reloaded.phones == [{"number": "555", "type": "work"}]
 
 
-def test_account_without_sources_keeps_direct_edit_and_unrelated_contact_changes(client, db, commissioned):
+def test_account_without_sources_keeps_direct_edit_and_unrelated_contact_changes(asgi_client, db, commissioned):
     headers = commissioned[3]
     account = make_account(db, address1="Independent", name="Independent name")
     member = make_member(db, account, member_type="contact", first_name="Contact")
-    response = client.put(f"/api/accounts/{account.customer_code}", headers=headers, json={
+    response = asgi_client.put(f"/api/accounts/{account.customer_code}", headers=headers, json={
         "name": "Edited Account", "address1": "Edited address", "version": account.version,
     })
     assert response.status_code == 200
-    response = client.put(f"/api/members/{member.id}", headers=headers, json={
+    response = asgi_client.put(f"/api/members/{member.id}", headers=headers, json={
         "first_name": "Changed", "version": member.version,
     })
     assert response.status_code == 200
-    assert account.name == "Edited Account" and account.address1 == "Edited address"
+    db.session.expire_all()
+    reloaded = db.session.get(models.Account, account.customer_code)
+    assert reloaded.name == "Edited Account" and reloaded.address1 == "Edited address"
 
 
 @pytest.mark.parametrize("primary", [True, False])
@@ -412,17 +416,18 @@ def test_member_merge_refreshes_both_profiles_without_touching_ended_account(cli
     assert historical.name == "History must stay"
 
 
-def test_account_merge_refreshes_derived_name_and_preserves_independent_fields(client, db, member_context):
+def test_account_merge_refreshes_derived_name_and_preserves_independent_fields(asgi_client, db, member_context):
     accounts, _, headers = member_context
     target = make_account(db, name="Original target", notes="Keep target metadata")
-    response = client.post(
+    response = asgi_client.post(
         f"/api/accounts/{target.customer_code}/merge/{accounts[0].customer_code}", headers=headers,
         json={"target_version": target.version, "source_version": accounts[0].version},
     )
-    assert response.status_code == 200, response.get_json()
+    assert response.status_code == 200, response.json()
     db.session.expire_all()
-    assert target.name == "Old Name" and target.address1 == "Old Street"
-    assert target.notes == "Keep target metadata"
+    reloaded = db.session.get(models.Account, target.customer_code)
+    assert reloaded.name == "Old Name" and reloaded.address1 == "Old Street"
+    assert reloaded.notes == "Keep target metadata"
 
 
 def test_empty_source_fields_clear_but_contact_arrays_stay_independent(client, db, member_context):
@@ -443,16 +448,12 @@ def test_empty_source_fields_clear_but_contact_arrays_stay_independent(client, d
     assert all(account.emails == [{"email": "account@example.test"}] for account in accounts)
 
 
-def test_account_creation_has_explicit_session_independent_of_previous_update(client, db, commissioned):
-    from app.api.account import client_schema
-    from app.extensions import db as application_db
-
-    assert client_schema.session is application_db.session
-    response = client.post("/api/accounts", headers=commissioned[3], json={
+def test_account_creation_has_explicit_session_independent_of_previous_update(asgi_client, db, commissioned):
+    response = asgi_client.post("/api/accounts", headers=commissioned[3], json={
         "customer_code": "990099", "name": "Initialization independent",
         "branch_id": commissioned[0].branch_id,
     })
-    assert response.status_code == 201, response.get_json()
+    assert response.status_code == 201, response.json()
 
 
 def test_projection_version_only_changes_when_derived_values_change(client, db, member_context):
@@ -566,19 +567,20 @@ def test_google_rejects_invalid_address_fields_without_treating_them_as_clears(c
 
 
 @pytest.mark.parametrize("has_entity", [False, True])
-def test_account_type_change_updates_projection_once_and_clears_removed_source(client, db, member_context, has_entity):
+def test_account_type_change_updates_projection_once_and_clears_removed_source(asgi_client, db, member_context, has_entity):
     accounts, _, headers = member_context
     account = accounts[0]
     if has_entity:
         make_member(db, account, member_type="entity", company_name="Business Inc", is_primary=True,
                     addresses=[{"address1": "Company street"}])
     version = account.version
-    response = client.put(f"/api/accounts/{account.customer_code}", headers=headers, json={
+    response = asgi_client.put(f"/api/accounts/{account.customer_code}", headers=headers, json={
         "customer_type": "commercial", "version": version,
     })
-    assert response.status_code == 200, response.get_json()
+    assert response.status_code == 200, response.json()
     db.session.expire_all()
-    assert account.version == version + 1
-    assert account.name == ("Business Inc" if has_entity else "Old Name")
-    assert account.address1 == ("Company street" if has_entity else None)
-    assert account.address2 is None
+    reloaded = db.session.get(models.Account, account.customer_code)
+    assert reloaded.version == version + 1
+    assert reloaded.name == ("Business Inc" if has_entity else "Old Name")
+    assert reloaded.address1 == ("Company street" if has_entity else None)
+    assert reloaded.address2 is None

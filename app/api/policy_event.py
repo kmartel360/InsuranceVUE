@@ -382,3 +382,26 @@ def delete_policy_event(event):
             'deleted_policy_id': policy_id,
             'deleted_policy_number': policy.policy_number if policy else None
         }), 200
+
+
+@api_bp.route('/accounts/<customer_code>/policies', methods=['POST'])
+@other_responses({404: 'Client not found', 400: 'Invalid policy data'})
+def create_client_policy(customer_code):
+    """Legacy convenience shim delegating to POST /api/policy-events with NBS type.
+
+    Relocated from ``app/api/account.py`` when Account routes migrated to FastAPI
+    (Track A Slice A4a); to be retired alongside legacy ``policy_event.py``.
+    """
+    from flask import abort
+
+    client = models.Account.query.get_or_404(customer_code)
+    if not account_in_scope(get_current_user(), client):
+        abort(404)
+
+    data = request.get_json()
+    if not data:
+        return jsonify({'error': 'No data provided'}), 400
+
+    data['client_customer_code'] = customer_code
+    data['transaction_type'] = 'NBS'
+    return create_policy_event()

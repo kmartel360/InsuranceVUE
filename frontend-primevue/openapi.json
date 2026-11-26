@@ -1,6 +1,312 @@
 {
   "components": {
     "schemas": {
+      "AccountFinancialsData": {
+        "properties": {
+          "lifetime_commission": {
+            "title": "Lifetime Commission",
+            "type": "number"
+          },
+          "lifetime_premium": {
+            "title": "Lifetime Premium",
+            "type": "number"
+          },
+          "policy_summary": {
+            "items": {
+              "$ref": "#/components/schemas/FinancialPolicySummaryResponse"
+            },
+            "title": "Policy Summary",
+            "type": "array"
+          },
+          "transactions": {
+            "items": {
+              "$ref": "#/components/schemas/FinancialTransactionResponse"
+            },
+            "title": "Transactions",
+            "type": "array"
+          },
+          "yearly_summary": {
+            "items": {
+              "$ref": "#/components/schemas/FinancialYearlySummaryResponse"
+            },
+            "title": "Yearly Summary",
+            "type": "array"
+          }
+        },
+        "required": [
+          "yearly_summary",
+          "policy_summary",
+          "transactions",
+          "lifetime_commission",
+          "lifetime_premium"
+        ],
+        "title": "AccountFinancialsData",
+        "type": "object"
+      },
+      "AccountFinancialsResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AccountFinancialsData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "AccountFinancialsResponse",
+        "type": "object"
+      },
+      "AccountMergePreviewResponse": {
+        "properties": {
+          "dry_run": {
+            "const": true,
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "preview": {
+            "additionalProperties": true,
+            "title": "Preview",
+            "type": "object"
+          }
+        },
+        "required": [
+          "preview"
+        ],
+        "title": "AccountMergePreviewResponse",
+        "type": "object"
+      },
+      "AccountMergeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "preview_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Token"
+          },
+          "source_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Version"
+          },
+          "target_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Version"
+          }
+        },
+        "title": "AccountMergeRequest",
+        "type": "object"
+      },
+      "AccountMergeResultResponse": {
+        "properties": {
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "const": "merged",
+            "default": "merged",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "details"
+        ],
+        "title": "AccountMergeResultResponse",
+        "type": "object"
+      },
+      "AccountPolicyRewriteEnrollmentData": {
+        "properties": {
+          "policy_rewrite_available": {
+            "title": "Policy Rewrite Available",
+            "type": "boolean"
+          },
+          "policy_rewrite_enabled": {
+            "title": "Policy Rewrite Enabled",
+            "type": "boolean"
+          },
+          "policy_rewrite_global_enabled": {
+            "title": "Policy Rewrite Global Enabled",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "policy_rewrite_enabled",
+          "policy_rewrite_available",
+          "policy_rewrite_global_enabled",
+          "version"
+        ],
+        "title": "AccountPolicyRewriteEnrollmentData",
+        "type": "object"
+      },
+      "AccountPolicyRewriteEnrollmentRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "version"
+        ],
+        "title": "AccountPolicyRewriteEnrollmentRequest",
+        "type": "object"
+      },
+      "AccountPolicyRewriteEnrollmentResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AccountPolicyRewriteEnrollmentData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "AccountPolicyRewriteEnrollmentResponse",
+        "type": "object"
+      },
+      "AccountSearchResultResponse": {
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "customer_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Type"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "matching_policy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matching Policy"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
+          }
+        },
+        "required": [
+          "customer_code",
+          "customer_type",
+          "name",
+          "email",
+          "phone",
+          "city",
+          "province",
+          "matching_policy"
+        ],
+        "title": "AccountSearchResultResponse",
+        "type": "object"
+      },
       "ActivitiesPaginatedResponse": {
         "properties": {
           "data": {
@@ -4512,6 +4818,59 @@
         "title": "BrokeragesListResponse",
         "type": "object"
       },
+      "ChangeCustomerCodeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "new_customer_code": {
+            "maxLength": 6,
+            "minLength": 6,
+            "title": "New Customer Code",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "new_customer_code"
+        ],
+        "title": "ChangeCustomerCodeRequest",
+        "type": "object"
+      },
+      "ChangeCustomerCodeResponse": {
+        "properties": {
+          "affected_records": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Affected Records",
+            "type": "object"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "new_code": {
+            "title": "New Code",
+            "type": "string"
+          },
+          "old_code": {
+            "title": "Old Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "old_code",
+          "new_code",
+          "affected_records"
+        ],
+        "title": "ChangeCustomerCodeResponse",
+        "type": "object"
+      },
       "ChangeSelfPasswordRequest": {
         "properties": {
           "confirm_password": {
@@ -5580,6 +5939,198 @@
         "title": "EndCompanyAgreementRequest",
         "type": "object"
       },
+      "FinancialPolicySummaryResponse": {
+        "properties": {
+          "first_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Date"
+          },
+          "insurance_company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance Company"
+          },
+          "last_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Date"
+          },
+          "line_of_business": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business"
+          },
+          "policy_number": {
+            "title": "Policy Number",
+            "type": "string"
+          },
+          "total_commission": {
+            "title": "Total Commission",
+            "type": "number"
+          },
+          "total_premium": {
+            "title": "Total Premium",
+            "type": "number"
+          }
+        },
+        "required": [
+          "policy_number",
+          "line_of_business",
+          "insurance_company",
+          "total_premium",
+          "total_commission",
+          "first_date",
+          "last_date"
+        ],
+        "title": "FinancialPolicySummaryResponse",
+        "type": "object"
+      },
+      "FinancialTransactionResponse": {
+        "properties": {
+          "commission": {
+            "title": "Commission",
+            "type": "number"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "insurer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurer"
+          },
+          "lob": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lob"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          },
+          "premium": {
+            "title": "Premium",
+            "type": "number"
+          },
+          "statement_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement Month"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "policy_number",
+          "type",
+          "lob",
+          "insurer",
+          "premium",
+          "commission",
+          "statement_month"
+        ],
+        "title": "FinancialTransactionResponse",
+        "type": "object"
+      },
+      "FinancialYearlySummaryResponse": {
+        "properties": {
+          "new_biz_commission": {
+            "title": "New Biz Commission",
+            "type": "number"
+          },
+          "renewal_commission": {
+            "title": "Renewal Commission",
+            "type": "number"
+          },
+          "total_commission": {
+            "title": "Total Commission",
+            "type": "number"
+          },
+          "total_premium": {
+            "title": "Total Premium",
+            "type": "number"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "new_biz_commission",
+          "renewal_commission",
+          "total_commission",
+          "total_premium"
+        ],
+        "title": "FinancialYearlySummaryResponse",
+        "type": "object"
+      },
       "ForgotPasswordRequest": {
         "properties": {
           "email": {
@@ -5593,6 +6144,36 @@
           "email"
         ],
         "title": "ForgotPasswordRequest",
+        "type": "object"
+      },
+      "GeneratedCustomerCodeData": {
+        "properties": {
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_code"
+        ],
+        "title": "GeneratedCustomerCodeData",
+        "type": "object"
+      },
+      "GeneratedCustomerCodeResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GeneratedCustomerCodeData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "GeneratedCustomerCodeResponse",
         "type": "object"
       },
       "GitHubCopilotConnectUrlResponse": {
@@ -7189,6 +7770,50 @@
         "title": "PasswordResetResponse",
         "type": "object"
       },
+      "PendingTestAccountResetItem": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "reset_id": {
+            "title": "Reset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reset_id",
+          "customer_code",
+          "created_at"
+        ],
+        "title": "PendingTestAccountResetItem",
+        "type": "object"
+      },
+      "PendingTestAccountResetsResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PendingTestAccountResetItem"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "PendingTestAccountResetsResponse",
+        "type": "object"
+      },
       "PermissionCatalogueResponse": {
         "properties": {
           "data": {
@@ -7462,6 +8087,1263 @@
           "number"
         ],
         "title": "PhoneEntry",
+        "type": "object"
+      },
+      "ProspectConvertRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ProspectConvertRequest",
+        "type": "object"
+      },
+      "ProspectConvertResponse": {
+        "properties": {
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ProspectResponse"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message",
+          "customer_code",
+          "version",
+          "data"
+        ],
+        "title": "ProspectConvertResponse",
+        "type": "object"
+      },
+      "ProspectCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "assigned_user_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned User Id"
+          },
+          "branch_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Id"
+          },
+          "brokerage_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brokerage Id"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "customer_type": {
+            "default": "personal",
+            "enum": [
+              "personal",
+              "commercial"
+            ],
+            "title": "Customer Type",
+            "type": "string"
+          },
+          "do_not_solicit": {
+            "default": false,
+            "title": "Do Not Solicit",
+            "type": "boolean"
+          },
+          "emails": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emails"
+          },
+          "estimated_annual_premium": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Annual Premium"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "follow_up_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Date"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "lifecycle_status": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lifecycle Status"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "phones": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phones"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "prospect_stage": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Stage"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "writing_user_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Writing User Id"
+          }
+        },
+        "title": "ProspectCreateRequest",
+        "type": "object"
+      },
+      "ProspectDeleteResponse": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "ProspectDeleteResponse",
+        "type": "object"
+      },
+      "ProspectDetailResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProspectResponse"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ProspectDetailResponse",
+        "type": "object"
+      },
+      "ProspectEmailLogRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "quote_id": {
+            "minimum": 1.0,
+            "title": "Quote Id",
+            "type": "integer"
+          },
+          "quote_version": {
+            "minimum": 1.0,
+            "title": "Quote Version",
+            "type": "integer"
+          },
+          "schedule_follow_up": {
+            "default": false,
+            "title": "Schedule Follow Up",
+            "type": "boolean"
+          },
+          "subject": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Subject",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "quote_id",
+          "quote_version"
+        ],
+        "title": "ProspectEmailLogRequest",
+        "type": "object"
+      },
+      "ProspectEmailLogResponse": {
+        "properties": {
+          "follow_up_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Date"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notes",
+          "version",
+          "follow_up_date"
+        ],
+        "title": "ProspectEmailLogResponse",
+        "type": "object"
+      },
+      "ProspectQuoteSummaryResponse": {
+        "properties": {
+          "client_customer_code": {
+            "title": "Client Customer Code",
+            "type": "string"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "coverage_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Type"
+          },
+          "expiry_date": {
+            "title": "Expiry Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "insurance_company_name": {
+            "title": "Insurance Company Name",
+            "type": "string"
+          },
+          "line_of_business_name": {
+            "title": "Line Of Business Name",
+            "type": "string"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          },
+          "premium": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Premium"
+          },
+          "start_date": {
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "client_customer_code",
+          "status",
+          "policy_number",
+          "insurance_company_name",
+          "line_of_business_name",
+          "coverage_type",
+          "contract_type",
+          "start_date",
+          "expiry_date",
+          "premium"
+        ],
+        "title": "ProspectQuoteSummaryResponse",
+        "type": "object"
+      },
+      "ProspectResponse": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "assigned_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned User Id"
+          },
+          "assigned_user_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned User Name"
+          },
+          "branch_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Id"
+          },
+          "brokerage_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brokerage Id"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "customer_type": {
+            "enum": [
+              "personal",
+              "commercial"
+            ],
+            "title": "Customer Type",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "do_not_solicit": {
+            "title": "Do Not Solicit",
+            "type": "boolean"
+          },
+          "emails": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "estimated_annual_premium": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Annual Premium"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "follow_up_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Date"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_prospect": {
+            "title": "Is Prospect",
+            "type": "boolean"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "lifecycle_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lifecycle Status"
+          },
+          "lines_of_business_interest": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines Of Business Interest",
+            "type": "array"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "phones": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Phones",
+            "type": "array"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "prospect_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Stage"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
+          },
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/ProspectQuoteSummaryResponse"
+            },
+            "title": "Quotes",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "customer_code",
+          "customer_type",
+          "first_name",
+          "last_name",
+          "company_name",
+          "display_name",
+          "phones",
+          "emails",
+          "address",
+          "city",
+          "province",
+          "postal_code",
+          "source",
+          "status",
+          "lifecycle_status",
+          "prospect_stage",
+          "is_prospect",
+          "do_not_solicit",
+          "notes",
+          "follow_up_date",
+          "estimated_annual_premium",
+          "lines_of_business_interest",
+          "brokerage_id",
+          "branch_id",
+          "assigned_user_id",
+          "assigned_user_name",
+          "created_at",
+          "updated_at",
+          "quotes"
+        ],
+        "title": "ProspectResponse",
+        "type": "object"
+      },
+      "ProspectUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "assigned_user_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned User Id"
+          },
+          "branch_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Id"
+          },
+          "brokerage_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brokerage Id"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "customer_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "personal",
+                  "commercial"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Type"
+          },
+          "do_not_solicit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Do Not Solicit"
+          },
+          "emails": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emails"
+          },
+          "estimated_annual_premium": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Annual Premium"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "follow_up_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Date"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "lifecycle_status": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lifecycle Status"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "phones": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phones"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "prospect_stage": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Stage"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "writing_user_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Writing User Id"
+          }
+        },
+        "title": "ProspectUpdateRequest",
+        "type": "object"
+      },
+      "ProspectsListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ProspectResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProspectsMetaResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ProspectsListResponse",
+        "type": "object"
+      },
+      "ProspectsMetaResponse": {
+        "properties": {
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "per_page": {
+            "title": "Per Page",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "per_page",
+          "total",
+          "pages"
+        ],
+        "title": "ProspectsMetaResponse",
         "type": "object"
       },
       "ReferralCreateRequest": {
@@ -9868,6 +11750,248 @@
         "title": "SystemSettingsGroupedResponse",
         "type": "object"
       },
+      "TestAccountDeleteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmation_code": {
+            "maxLength": 6,
+            "minLength": 6,
+            "title": "Confirmation Code",
+            "type": "string"
+          },
+          "preview_token": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Preview Token",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "confirmation_code",
+          "preview_token"
+        ],
+        "title": "TestAccountDeleteRequest",
+        "type": "object"
+      },
+      "TestAccountMarkData": {
+        "properties": {
+          "is_test_data": {
+            "title": "Is Test Data",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "is_test_data",
+          "version"
+        ],
+        "title": "TestAccountMarkData",
+        "type": "object"
+      },
+      "TestAccountMarkRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmation_code": {
+            "maxLength": 6,
+            "minLength": 6,
+            "title": "Confirmation Code",
+            "type": "string"
+          },
+          "is_test_data": {
+            "title": "Is Test Data",
+            "type": "boolean"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "confirmation_code",
+          "is_test_data"
+        ],
+        "title": "TestAccountMarkRequest",
+        "type": "object"
+      },
+      "TestAccountMarkResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TestAccountMarkData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "TestAccountMarkResponse",
+        "type": "object"
+      },
+      "TestAccountResetPreviewResponse": {
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "file_bytes": {
+            "title": "File Bytes",
+            "type": "integer"
+          },
+          "file_count": {
+            "title": "File Count",
+            "type": "integer"
+          },
+          "preserved_member_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Preserved Member Ids",
+            "type": "array"
+          },
+          "preview_token": {
+            "title": "Preview Token",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "customer_code",
+          "account_name",
+          "version",
+          "preview_token",
+          "counts",
+          "preserved_member_ids",
+          "file_count",
+          "file_bytes"
+        ],
+        "title": "TestAccountResetPreviewResponse",
+        "type": "object"
+      },
+      "TestAccountResetResultData": {
+        "properties": {
+          "cleanup_pending": {
+            "title": "Cleanup Pending",
+            "type": "boolean"
+          },
+          "reset_id": {
+            "title": "Reset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reset_id",
+          "cleanup_pending"
+        ],
+        "title": "TestAccountResetResultData",
+        "type": "object"
+      },
+      "TestAccountResetResultResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TestAccountResetResultData"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "TestAccountResetResultResponse",
+        "type": "object"
+      },
+      "TestAccountResetStateData": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "is_test_data": {
+            "title": "Is Test Data",
+            "type": "boolean"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TestAccountResetPreviewResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "is_test_data",
+          "version",
+          "preview"
+        ],
+        "title": "TestAccountResetStateData",
+        "type": "object"
+      },
+      "TestAccountResetStateResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TestAccountResetStateData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "TestAccountResetStateResponse",
+        "type": "object"
+      },
       "TokenPolicyResponse": {
         "properties": {
           "access_token_hours": {
@@ -11008,6 +13132,309 @@
         ],
         "title": "VerifyResponse",
         "type": "object"
+      },
+      "XDateActionEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/XDateActionResultResponse"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "XDateActionEnvelope",
+        "type": "object"
+      },
+      "XDateActionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "next_year",
+              "ignore"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "version"
+        ],
+        "title": "XDateActionRequest",
+        "type": "object"
+      },
+      "XDateActionResultResponse": {
+        "properties": {
+          "action": {
+            "enum": [
+              "next_year",
+              "ignore"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "x_date": {
+            "title": "X Date",
+            "type": "string"
+          },
+          "x_date_dismissed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X Date Dismissed At"
+          },
+          "x_date_follow_up_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X Date Follow Up Date"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "action",
+          "x_date",
+          "x_date_follow_up_date",
+          "x_date_dismissed_at"
+        ],
+        "title": "XDateActionResultResponse",
+        "type": "object"
+      },
+      "XDateProspectInfoResponse": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "do_not_solicit": {
+            "title": "Do Not Solicit",
+            "type": "boolean"
+          },
+          "emails": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "phones": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Phones",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "display_name",
+          "status",
+          "do_not_solicit",
+          "emails",
+          "phones"
+        ],
+        "title": "XDateProspectInfoResponse",
+        "type": "object"
+      },
+      "XDateRecordResponse": {
+        "properties": {
+          "client_customer_code": {
+            "title": "Client Customer Code",
+            "type": "string"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "coverage_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Type"
+          },
+          "days_remaining": {
+            "title": "Days Remaining",
+            "type": "integer"
+          },
+          "expiry_date": {
+            "title": "Expiry Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "insurance_company_name": {
+            "title": "Insurance Company Name",
+            "type": "string"
+          },
+          "line_of_business_name": {
+            "title": "Line Of Business Name",
+            "type": "string"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          },
+          "premium": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Premium"
+          },
+          "prospect": {
+            "$ref": "#/components/schemas/XDateProspectInfoResponse"
+          },
+          "start_date": {
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "x_date": {
+            "title": "X Date",
+            "type": "string"
+          },
+          "x_date_follow_up_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X Date Follow Up Date"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "client_customer_code",
+          "status",
+          "policy_number",
+          "insurance_company_name",
+          "line_of_business_name",
+          "coverage_type",
+          "contract_type",
+          "start_date",
+          "expiry_date",
+          "premium",
+          "x_date",
+          "x_date_follow_up_date",
+          "days_remaining",
+          "overdue",
+          "prospect"
+        ],
+        "title": "XDateRecordResponse",
+        "type": "object"
+      },
+      "XDatesListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/XDateRecordResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "XDatesListResponse",
+        "type": "object"
       }
     }
   },
@@ -11017,9 +13444,9 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/api/activities": {
+    "/api/accounts": {
       "get": {
-        "operationId": "list_activities_route_api_activities_get",
+        "operationId": "list_accounts_route_api_accounts_get",
         "parameters": [
           {
             "in": "query",
@@ -11064,6 +13491,785 @@
               "anyOf": [
                 {
                   "maximum": 500,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Per Page"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "name",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "asc",
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Include",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response List Accounts Route Api Accounts Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Accounts Route",
+        "tags": [
+          "Accounts"
+        ]
+      },
+      "post": {
+        "operationId": "create_account_route_api_accounts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Create Account Route Api Accounts Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Account Route",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
+    "/api/accounts/generate-code": {
+      "get": {
+        "operationId": "generate_account_code_route_api_accounts_generate_code_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedCustomerCodeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Generate Account Code Route",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
+    "/api/accounts/search": {
+      "get": {
+        "operationId": "search_accounts_route_api_accounts_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 15,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_inactive",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Inactive",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccountSearchResultResponse"
+                  },
+                  "title": "Response Search Accounts Route Api Accounts Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Accounts Route",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}": {
+      "delete": {
+        "operationId": "delete_account_route_api_accounts__customer_code__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Account Route",
+        "tags": [
+          "Accounts"
+        ]
+      },
+      "get": {
+        "operationId": "get_account_route_api_accounts__customer_code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Include",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Get Account Route Api Accounts  Customer Code  Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Account Route",
+        "tags": [
+          "Accounts"
+        ]
+      },
+      "put": {
+        "operationId": "update_account_route_api_accounts__customer_code__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Update Account Route Api Accounts  Customer Code  Put"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Account Route",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/financials": {
+      "get": {
+        "operationId": "get_account_financials_route_api_accounts__customer_code__financials_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountFinancialsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Account Financials Route",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/merge/{other_code}": {
+      "post": {
+        "operationId": "merge_accounts_route_api_accounts__customer_code__merge__other_code__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "other_code",
+            "required": true,
+            "schema": {
+              "title": "Other Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AccountMergeRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AccountMergePreviewResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AccountMergeResultResponse"
+                    }
+                  ],
+                  "title": "Response Merge Accounts Route Api Accounts  Customer Code  Merge  Other Code  Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge Accounts Route",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite": {
+      "put": {
+        "operationId": "update_account_policy_rewrite_route_api_accounts__customer_code__policy_rewrite_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountPolicyRewriteEnrollmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountPolicyRewriteEnrollmentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Account Policy Rewrite Route",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/test-reset": {
+      "delete": {
+        "operationId": "execute_test_account_reset_route_api_accounts__customer_code__test_reset_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestAccountDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestAccountResetResultResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Execute Test Account Reset Route",
+        "tags": [
+          "Accounts",
+          "Test Account Reset"
+        ]
+      },
+      "get": {
+        "operationId": "inspect_test_account_reset_route_api_accounts__customer_code__test_reset_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestAccountResetStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Test Account Reset Route",
+        "tags": [
+          "Accounts",
+          "Test Account Reset"
+        ]
+      },
+      "put": {
+        "operationId": "mark_test_account_route_api_accounts__customer_code__test_reset_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestAccountMarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestAccountMarkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Test Account Route",
+        "tags": [
+          "Accounts",
+          "Test Account Reset"
+        ]
+      }
+    },
+    "/api/accounts/{old_customer_code}/change-code": {
+      "post": {
+        "operationId": "change_account_code_route_api_accounts__old_customer_code__change_code_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "old_customer_code",
+            "required": true,
+            "schema": {
+              "title": "Old Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeCustomerCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeCustomerCodeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Account Code Route",
+        "tags": [
+          "Accounts"
+        ]
+      }
+    },
+    "/api/activities": {
+      "get": {
+        "operationId": "list_activities_route_api_activities_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000,
                   "minimum": 1,
                   "type": "integer"
                 },
@@ -14844,6 +18050,63 @@
         ]
       }
     },
+    "/api/policy-rewrite/analytics/book-of-business/pdf": {
+      "get": {
+        "operationId": "get_rewrite_book_of_business_pdf_api_policy_rewrite_analytics_book_of_business_pdf_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "active_only",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Active Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "segment",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "personal",
+                "commercial"
+              ],
+              "title": "Segment",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Rewrite Book Of Business Pdf",
+        "tags": [
+          "Policy Rewrite Analytics"
+        ]
+      }
+    },
     "/api/policy-rewrite/analytics/commission-trend": {
       "get": {
         "operationId": "get_rewrite_commission_trend_api_policy_rewrite_analytics_commission_trend_get",
@@ -15061,6 +18324,48 @@
           }
         },
         "summary": "Get Rewrite Earnings Month Detail",
+        "tags": [
+          "Policy Rewrite Analytics"
+        ]
+      }
+    },
+    "/api/policy-rewrite/analytics/earnings/statement-pdf": {
+      "get": {
+        "operationId": "get_rewrite_earnings_statement_pdf_api_policy_rewrite_analytics_earnings_statement_pdf_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Rewrite Earnings Statement Pdf",
         "tags": [
           "Policy Rewrite Analytics"
         ]
@@ -15340,6 +18645,579 @@
         "summary": "Update Policy Type Alias",
         "tags": [
           "Reference Catalogues"
+        ]
+      }
+    },
+    "/api/prospects": {
+      "get": {
+        "operationId": "list_prospects_route_api_prospects_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "assigned_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assigned User Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "brokerage_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Brokerage Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Branch Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page"
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Per Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectsListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Prospects Route",
+        "tags": [
+          "Prospects"
+        ]
+      },
+      "post": {
+        "operationId": "create_prospect_route_api_prospects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProspectCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Prospect Route",
+        "tags": [
+          "Prospects"
+        ]
+      }
+    },
+    "/api/prospects/x-dates": {
+      "get": {
+        "operationId": "list_x_dates_route_api_prospects_x_dates_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "maximum": 365,
+              "minimum": 0,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lob",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lob"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "new",
+                    "contacted",
+                    "quoted",
+                    "won",
+                    "lost"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XDatesListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List X Dates Route",
+        "tags": [
+          "Prospects"
+        ]
+      }
+    },
+    "/api/prospects/x-dates/{quote_id}/action": {
+      "post": {
+        "operationId": "act_on_x_date_route_api_prospects_x_dates__quote_id__action_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/XDateActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XDateActionEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Act On X Date Route",
+        "tags": [
+          "Prospects"
+        ]
+      }
+    },
+    "/api/prospects/{prospect_id}": {
+      "delete": {
+        "operationId": "delete_prospect_route_api_prospects__prospect_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectDeleteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Prospect Route",
+        "tags": [
+          "Prospects"
+        ]
+      },
+      "get": {
+        "operationId": "get_prospect_route_api_prospects__prospect_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prospect Route",
+        "tags": [
+          "Prospects"
+        ]
+      },
+      "put": {
+        "operationId": "update_prospect_route_api_prospects__prospect_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProspectUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Prospect Route",
+        "tags": [
+          "Prospects"
+        ]
+      }
+    },
+    "/api/prospects/{prospect_id}/convert": {
+      "post": {
+        "operationId": "convert_prospect_route_api_prospects__prospect_id__convert_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProspectConvertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectConvertResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Convert Prospect Route",
+        "tags": [
+          "Prospects"
+        ]
+      }
+    },
+    "/api/prospects/{prospect_id}/log-email": {
+      "post": {
+        "operationId": "log_prospect_email_route_api_prospects__prospect_id__log_email_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProspectEmailLogRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectEmailLogResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Log Prospect Email Route",
+        "tags": [
+          "Prospects"
         ]
       }
     },
@@ -16216,6 +20094,71 @@
         "summary": "Update System Setting",
         "tags": [
           "System Settings"
+        ]
+      }
+    },
+    "/api/test-account-resets/pending": {
+      "get": {
+        "operationId": "list_pending_test_resets_route_api_test_account_resets_pending_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingTestAccountResetsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Pending Test Resets Route",
+        "tags": [
+          "Accounts",
+          "Test Account Reset"
+        ]
+      }
+    },
+    "/api/test-account-resets/{reset_id}/cleanup": {
+      "post": {
+        "operationId": "retry_test_reset_cleanup_route_api_test_account_resets__reset_id__cleanup_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reset_id",
+            "required": true,
+            "schema": {
+              "title": "Reset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestAccountResetResultResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Test Reset Cleanup Route",
+        "tags": [
+          "Accounts",
+          "Test Account Reset"
         ]
       }
     },

@@ -1,33 +1,10 @@
 import { api } from "@/services/api";
+import type { components } from "@/api/generated/schema";
 
-export interface TestAccountResetPreview {
-  customer_code: string;
-  account_name: string;
-  version: number;
-  preview_token: string;
-  counts: Record<string, number>;
-  preserved_member_ids: number[];
-  file_count: number;
-  file_bytes: number;
-}
-
-export interface TestAccountResetState {
-  enabled: boolean;
-  is_test_data: boolean;
-  version: number;
-  preview: TestAccountResetPreview | null;
-}
-
-export interface TestAccountResetResult {
-  reset_id: string;
-  cleanup_pending: boolean;
-}
-
-export interface PendingTestAccountReset {
-  reset_id: string;
-  customer_code: string;
-  created_at: string;
-}
+export type TestAccountResetPreview = components["schemas"]["TestAccountResetPreviewResponse"];
+export type TestAccountResetState = components["schemas"]["TestAccountResetStateData"];
+export type TestAccountResetResult = components["schemas"]["TestAccountResetResultData"];
+export type PendingTestAccountReset = components["schemas"]["PendingTestAccountResetItem"];
 
 export const testAccountResetApi = {
   async inspect(code: string): Promise<TestAccountResetState> {
