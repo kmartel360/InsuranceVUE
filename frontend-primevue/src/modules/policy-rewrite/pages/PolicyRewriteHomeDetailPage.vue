@@ -170,6 +170,10 @@ onActivated(() => {
             :customer-code="customerCode"
             :quote-id="quote.id"
             :context="documentContextForQuote(quote)"
+            :initial-source-key="
+              quote.status === 'issued' && issuedRevision ? `revision:${issuedRevision.id}` : 'quote'
+            "
+            quote-proposal
             @generated="documentsRefresh++"
           />
           <RewritePolicyServicing

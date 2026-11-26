@@ -11,6 +11,7 @@ import { downloadNative } from "@/utils/native";
 import type { RewriteDocumentContext } from "../services/documentGeneration";
 import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
 import RewriteLiabilitySlipsDialog from "./RewriteLiabilitySlipsDialog.vue";
+import RewriteAutoQuoteEmailDialog from "./RewriteAutoQuoteEmailDialog.vue";
 
 const props = defineProps<{
   customerCode: string;
@@ -25,6 +26,7 @@ const props = defineProps<{
 const emit = defineEmits<{ generated: [document: RewriteGeneratedDocument] }>();
 const showDocument = ref(false);
 const showSlips = ref(false);
+const showQuoteEmail = ref(false);
 const downloadingProposal = ref(false);
 
 let toast: ReturnType<typeof useToast> | null = null;
@@ -34,9 +36,14 @@ try {
   toast = null;
 }
 
-const showQuoteProposal = computed(
-  () => Boolean(props.quoteProposal) && props.context?.contractType === "auto",
-);
+const proposalContractType = computed<"auto" | "home" | null>(() => {
+  if (!props.quoteProposal) return null;
+  if (props.context?.contractType === "auto" || props.context?.contractType === "home") {
+    return props.context.contractType;
+  }
+  return null;
+});
+const showQuoteProposal = computed(() => proposalContractType.value !== null);
 
 function proposalSource(): RewriteAutoQuoteProposalSource {
   const key = props.initialSourceKey ?? "";
@@ -50,14 +57,22 @@ function proposalSource(): RewriteAutoQuoteProposalSource {
 }
 
 async function downloadProposal() {
-  if (downloadingProposal.value || props.disabled || !showQuoteProposal.value) return;
+  const contractType = proposalContractType.value;
+  if (downloadingProposal.value || props.disabled || !contractType) return;
   downloadingProposal.value = true;
   try {
-    const { blob, filename } = await policyRewriteApi.downloadAutoQuoteProposal(
-      props.customerCode,
-      props.quoteId,
-      proposalSource(),
-    );
+    const { blob, filename } =
+      contractType === "home"
+        ? await policyRewriteApi.downloadHomeQuoteProposal(
+            props.customerCode,
+            props.quoteId,
+            proposalSource(),
+          )
+        : await policyRewriteApi.downloadAutoQuoteProposal(
+            props.customerCode,
+            props.quoteId,
+            proposalSource(),
+          );
     const savedMessage = await downloadNative(filename, blob);
     if (savedMessage && toast) {
       toast.add({
@@ -71,7 +86,9 @@ async function downloadProposal() {
     const response = cause as { response?: { data?: { message?: string } } };
     const message =
       response.response?.data?.message ??
-      (cause instanceof Error ? cause.message : "Could not generate the Auto quote proposal PDF.");
+      (cause instanceof Error
+        ? cause.message
+        : `Could not generate the ${contractType === "home" ? "Home" : "Auto"} quote proposal PDF.`);
     toast?.add({
       severity: "error",
       summary: "Quote proposal failed",
@@ -88,6 +105,7 @@ watch(
   () => {
     showDocument.value = false;
     showSlips.value = false;
+    showQuoteEmail.value = false;
   },
 );
 </script>
@@ -108,6 +126,20 @@ watch(
       :outlined="!compact"
       :size="compact ? 'small' : undefined"
       @click.stop="downloadProposal"
+    />
+    <Button
+      v-if="showQuoteProposal"
+      :label="compact ? undefined : 'Email proposal'"
+      icon="pi pi-envelope"
+      aria-label="Email quote proposal"
+      title="Email quote proposal"
+      severity="secondary"
+      :disabled="disabled"
+      :text="compact"
+      :rounded="compact"
+      :outlined="!compact"
+      :size="compact ? 'small' : undefined"
+      @click.stop="showQuoteEmail = true"
     />
     <Button
       v-if="liabilitySlips"
@@ -153,6 +185,14 @@ watch(
       :quote-id="quoteId"
       :initial-source-key="initialSourceKey"
       @generated="emit('generated', $event)"
+    />
+    <RewriteAutoQuoteEmailDialog
+      v-if="showQuoteEmail && proposalContractType"
+      v-model="showQuoteEmail"
+      :customer-code="customerCode"
+      :quote-id="quoteId"
+      :contract-type="proposalContractType"
+      :initial-source-key="initialSourceKey"
     />
   </div>
 </template>

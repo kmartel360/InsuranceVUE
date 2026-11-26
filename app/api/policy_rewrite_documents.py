@@ -13,7 +13,14 @@ from app.extensions import db
 from app.services.policy.rewrite_documents import service
 from app.services.policy.rewrite_documents.liability_slips import generate_liability_slips
 from app.services.policy.rewrite_documents.auto_remarks import print_auto_remarks
-from app.services.policy.rewrite_documents.auto_quote_proposal import print_auto_quote_proposal
+from app.services.policy.rewrite_documents.auto_quote_proposal import (
+    get_auto_quote_proposal_email_draft,
+    print_auto_quote_proposal,
+)
+from app.services.policy.rewrite_documents.home_quote_proposal import (
+    get_home_quote_proposal_email_draft,
+    print_home_quote_proposal,
+)
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from .policy_rewrite import _account_for_user, _error
 from .policy_rewrite_document_schemas import (
@@ -116,6 +123,98 @@ def download_auto_quote_proposal(customer_code, quote_id):
     )
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@bp.route(_QUOTE_BASE + "/auto-quote-proposal/email-draft", methods=["GET"])
+def auto_quote_proposal_email_draft(customer_code, quote_id):
+    account, _user, quote = _account_quote(customer_code, quote_id)
+    if account is None:
+        return _error("Account or policy not found.", 404)
+    try:
+        query = RewriteAutoQuoteProposalQuerySchema().load(request.args.to_dict())
+        revision = None
+        if "revision_id" in query:
+            revision, _cancellation, error = _revision_or_cancellation(quote, query["revision_id"], None)
+            if error:
+                return error
+        draft = get_auto_quote_proposal_email_draft(
+            quote,
+            revision=revision,
+            saved_quote="revision_id" not in query,
+            version=query.get("version"),
+        )
+    except ValidationError as error:
+        return _error("Invalid quote email draft request.", 422, details=error.messages)
+    except PolicyRewriteQuoteError as error:
+        return _error(str(error), error.status_code)
+    except Exception:
+        logger.exception("Auto quote proposal email draft failed (quote_id=%s)", quote.id)
+        return _error("The quote email draft could not be generated.", 500)
+    return jsonify({"success": True, "data": draft})
+
+
+@bp.route(_QUOTE_BASE + "/home-quote-proposal", methods=["GET"])
+def download_home_quote_proposal(customer_code, quote_id):
+    account, _user, quote = _account_quote(customer_code, quote_id)
+    if account is None:
+        return _error("Account or policy not found.", 404)
+    try:
+        query = RewriteAutoQuoteProposalQuerySchema().load(request.args.to_dict())
+        revision = None
+        if "revision_id" in query:
+            revision, _cancellation, error = _revision_or_cancellation(quote, query["revision_id"], None)
+            if error:
+                return error
+        output, filename = print_home_quote_proposal(
+            quote,
+            revision=revision,
+            saved_quote="revision_id" not in query,
+            version=query.get("version"),
+        )
+    except ValidationError as error:
+        return _error("Invalid quote proposal request.", 422, details=error.messages)
+    except PolicyRewriteQuoteError as error:
+        return _error(str(error), error.status_code)
+    except Exception:
+        logger.exception("Home quote proposal could not be generated (quote_id=%s)", quote.id)
+        return _error("The quote proposal PDF could not be generated.", 500)
+    response = send_file(
+        output,
+        mimetype="application/pdf",
+        as_attachment=not query["inline"],
+        download_name=filename,
+        max_age=0,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@bp.route(_QUOTE_BASE + "/home-quote-proposal/email-draft", methods=["GET"])
+def home_quote_proposal_email_draft(customer_code, quote_id):
+    account, _user, quote = _account_quote(customer_code, quote_id)
+    if account is None:
+        return _error("Account or policy not found.", 404)
+    try:
+        query = RewriteAutoQuoteProposalQuerySchema().load(request.args.to_dict())
+        revision = None
+        if "revision_id" in query:
+            revision, _cancellation, error = _revision_or_cancellation(quote, query["revision_id"], None)
+            if error:
+                return error
+        draft = get_home_quote_proposal_email_draft(
+            quote,
+            revision=revision,
+            saved_quote="revision_id" not in query,
+            version=query.get("version"),
+        )
+    except ValidationError as error:
+        return _error("Invalid quote email draft request.", 422, details=error.messages)
+    except PolicyRewriteQuoteError as error:
+        return _error(str(error), error.status_code)
+    except Exception:
+        logger.exception("Home quote proposal email draft failed (quote_id=%s)", quote.id)
+        return _error("The quote email draft could not be generated.", 500)
+    return jsonify({"success": True, "data": draft})
 
 
 def _load_template_upload(schema):

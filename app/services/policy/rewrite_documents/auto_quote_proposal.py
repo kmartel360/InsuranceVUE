@@ -2247,14 +2247,127 @@ def _resolve_snapshot_for_proposal(quote, *, revision=None, saved_quote: bool = 
     return quote, deepcopy(revision.contract_snapshot)
 
 
-def print_auto_quote_proposal(
+def _proposal_filename(payload: dict[str, Any]) -> str:
+    safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "-", str(payload["quote_ref"])).strip("-") or f"Quote-{payload['quote_id']}"
+    return f"Auto Quote Proposal - {safe_ref}.pdf"
+
+
+def _strip_markup(text: str) -> str:
+    clean = re.sub(r"<[^>]+>", "", text)
+    return clean.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+
+
+def _extract_first_name(insured_name: str, snapshot: dict[str, Any] | None = None) -> str:
+    if snapshot:
+        insureds = snapshot.get("named_insureds") or []
+        if insureds:
+            first = (insureds[0].get("first_name") or "").strip()
+            if first:
+                return first
+            company = (insureds[0].get("company_name") or "").strip()
+            if company:
+                return company
+    cleaned = (insured_name or "").strip()
+    if not cleaned:
+        return "there"
+    first_person = cleaned.split("&", 1)[0].strip()
+    return first_person.split()[0] if first_person else "there"
+
+
+def build_auto_quote_email_draft(
+    payload: dict[str, Any],
+    *,
+    recipient_email: str | None = None,
+    first_name: str | None = None,
+) -> dict[str, Any]:
+    """Build a ready-to-send client email draft matching the Style 1 Auto Quote Proposal."""
+    carrier = payload.get("carrier") or "your insurer"
+    eff_date = _fmt_date(payload.get("effective_date"))
+    exp_date = _fmt_date(payload.get("expiry_date"))
+    term_months = payload.get("term_months", 12)
+    annual_prem = _fmt_money(payload.get("premium"))
+    monthly_prem = _fmt_money(monthly_with_fee(payload.get("premium"), term_months))
+    greeting_name = (first_name or "").strip() or _extract_first_name(payload.get("insured_name") or "")
+
+    vehicles = payload.get("vehicles") or []
+    veh_names = [
+        " ".join(str(v[k]).strip() for k in ("year", "make", "model") if v.get(k) not in (None, "")).strip()
+        for v in vehicles
+    ]
+    veh_summary = ", ".join(n for n in veh_names if n) or "Quoted vehicle"
+
+    review_lines = [f"• {_strip_markup(item)}" for item in build_review_items(payload)]
+    review_block = "\n".join(review_lines)
+
+    broker = payload.get("broker") or {}
+    broker_name = broker.get("name") or "Your Broker"
+    brokerage = broker.get("brokerage") or "All-Risks Insurance Brokers"
+    broker_phone = broker.get("phone") or ""
+    broker_email = broker.get("email") or ""
+    branch_address = broker.get("address") or ""
+
+    contact_sentence = (
+        f"Feel free to reply to this email or call me directly at {broker_phone} if you have any questions."
+        if broker_phone
+        else "Feel free to reply to this email if you have any questions."
+    )
+
+    sig_lines = [broker_name, f"Insurance Broker | {brokerage}"]
+    if broker_phone:
+        sig_lines.append(f"Direct: {broker_phone}")
+    if broker_email:
+        sig_lines.append(f"Email: {broker_email}")
+    if branch_address:
+        sig_lines.append(branch_address)
+
+    prem_label = "Estimated Annual Premium" if term_months == 12 else f"Estimated {term_months}-Month Premium"
+    subject = f"Your Personal Auto Insurance Quote — {carrier} (Effective {eff_date})"
+    body = (
+        f"Hi {greeting_name},\n\n"
+        f"Thank you for the opportunity to quote your auto insurance. "
+        f"I have attached your personalized Personal Auto Insurance Proposal with {carrier} for your review.\n\n"
+        f"Quote Snapshot:\n"
+        f"• Insurer: {carrier}\n"
+        f"• Term: {term_months} Months ({eff_date} – {exp_date})\n"
+        f"• Vehicles Quoted: {veh_summary}\n"
+        f"• {prem_label}: {annual_prem}\n"
+        f"• Estimated Monthly Payment: {monthly_prem}/month (includes the 1.3% monthly payment plan fee)\n\n"
+        f"What's Inside the Attached Proposal:\n"
+        f"• Page 1 — Premium summary, per-vehicle cost breakdown, and coverages at a glance\n"
+        f"• Page 2 — Vehicle underwriting details, rated drivers, items to confirm before binding, and next steps\n"
+        f"• Reference Pages (at the end) — Statutory & optional Accident Benefits pricing breakdown, plus a plain-English guide to your coverages and endorsements\n\n"
+        f"Items to Review Before Binding:\n"
+        f"{review_block}\n\n"
+        f"Next Steps:\n"
+        f"Please take a few minutes to review the attached proposal and let me know if you would like to adjust any deductibles, "
+        f"modify physical damage coverage, or customize any optional Accident Benefits. Once you confirm the details above and your "
+        f"preferred payment plan (annual or monthly), I can order the required MVR and Autoplus reports and get your policy bound right away.\n\n"
+        f"{contact_sentence}\n\n"
+        f"Best regards,\n\n"
+        + "\n".join(sig_lines)
+        + "\n\n---\n"
+        f"Please note: This email and attached proposal are for quotation and discussion purposes only. "
+        f"No coverage is bound or in force until formally confirmed in writing by {brokerage}. "
+        f"Quoted rates remain subject to MVR/Autoplus verification and insurer underwriting approval."
+    )
+
+    return {
+        "to": (recipient_email or "").strip(),
+        "subject": subject,
+        "body": body,
+        "filename": _proposal_filename(payload),
+        "insured_name": payload.get("insured_name") or "",
+        "quote_ref": payload.get("quote_ref") or "",
+    }
+
+
+def _load_proposal_payload(
     quote,
     *,
     revision=None,
     saved_quote: bool = True,
     version: int | None = None,
-) -> tuple[BytesIO, str]:
-    """Build and render the Style 1 Auto Quote Proposal PDF for a saved quote or revision."""
+) -> tuple[Any, dict[str, Any], dict[str, Any]]:
     line = db.session.get(models.LineOfBusiness, quote.line_of_business_id)
     if line is None or line.coverage_type != "auto":
         raise PolicyRewriteQuoteError("Quote proposals are only available for Auto quotes.", 422)
@@ -2265,7 +2378,6 @@ def print_auto_quote_proposal(
     if not isinstance(snapshot, dict) or not isinstance(snapshot.get("contract_data"), dict):
         raise PolicyRewriteQuoteError("The saved Auto quote snapshot is invalid.", 409)
 
-    # Backfill broker/office details if missing on older snapshots
     doc_details = snapshot.setdefault("document_details", {})
     commission_basis = snapshot.get("commission_basis") or {}
     if not doc_details.get("assigned_office") and commission_basis:
@@ -2277,7 +2389,6 @@ def print_auto_quote_proposal(
         agent_id = (commission_basis.get("agent") or {}).get("id") or quote.writing_user_id
         doc_details["broker_information"] = broker_information(branch_id, agent_id)
 
-    # Fetch any missing driver names from account_members
     driver_ids = [
         d["member_id"]
         for d in (snapshot["contract_data"].get("drivers") or [])
@@ -2305,7 +2416,54 @@ def print_auto_quote_proposal(
         driver_members=driver_members,
         fallback_insurer=insurer.name if insurer else None,
     )
+    return quote, snapshot, payload
+
+
+def _resolve_recipient_email(quote, snapshot: dict[str, Any]) -> str:
+    account = getattr(quote, "account", None)
+    if account and getattr(account, "primary_email", None):
+        return str(account.primary_email).strip()
+    for ni in snapshot.get("named_insureds") or []:
+        mid = ni.get("member_id")
+        if mid:
+            member = db.session.get(models.AccountMember, mid)
+            emails = getattr(member, "emails", None) if member else None
+            if isinstance(emails, list) and emails:
+                primary = next((e.get("email") for e in emails if isinstance(e, dict) and e.get("type") == "primary" and e.get("email")), None)
+                if primary:
+                    return str(primary).strip()
+                first = next((e.get("email") for e in emails if isinstance(e, dict) and e.get("email")), None)
+                if first:
+                    return str(first).strip()
+    return ""
+
+
+def print_auto_quote_proposal(
+    quote,
+    *,
+    revision=None,
+    saved_quote: bool = True,
+    version: int | None = None,
+) -> tuple[BytesIO, str]:
+    """Build and render the Style 1 Auto Quote Proposal PDF for a saved quote or revision."""
+    _quote, _snapshot, payload = _load_proposal_payload(
+        quote, revision=revision, saved_quote=saved_quote, version=version,
+    )
     pdf_stream = render_auto_quote_proposal(payload)
-    safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "-", str(payload["quote_ref"])).strip("-") or f"Quote-{quote.id}"
-    filename = f"Auto Quote Proposal - {safe_ref}.pdf"
-    return pdf_stream, filename
+    return pdf_stream, _proposal_filename(payload)
+
+
+def get_auto_quote_proposal_email_draft(
+    quote,
+    *,
+    revision=None,
+    saved_quote: bool = True,
+    version: int | None = None,
+) -> dict[str, Any]:
+    """Build an auto-populated client email draft for an Auto quote proposal."""
+    loaded_quote, snapshot, payload = _load_proposal_payload(
+        quote, revision=revision, saved_quote=saved_quote, version=version,
+    )
+    recipient = _resolve_recipient_email(loaded_quote, snapshot)
+    first_name = _extract_first_name(payload.get("insured_name") or "", snapshot)
+    return build_auto_quote_email_draft(payload, recipient_email=recipient, first_name=first_name)

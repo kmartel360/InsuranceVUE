@@ -5,6 +5,7 @@ import { policyRewriteApi } from "@/services/policyRewriteApi";
 import RewriteDocumentActions from "./RewriteDocumentActions.vue";
 import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
 import RewriteLiabilitySlipsDialog from "./RewriteLiabilitySlipsDialog.vue";
+import RewriteAutoQuoteEmailDialog from "./RewriteAutoQuoteEmailDialog.vue";
 import { documentContextForQuote } from "../services/documentGeneration";
 
 const mocks = vi.hoisted(() => ({
@@ -39,7 +40,11 @@ function open(
     },
     global: {
       plugins: [PrimeVue],
-      stubs: { RewriteGenerateDocumentDialog: true, RewriteLiabilitySlipsDialog: true },
+      stubs: {
+        RewriteGenerateDocumentDialog: true,
+        RewriteLiabilitySlipsDialog: true,
+        RewriteAutoQuoteEmailDialog: true,
+      },
     },
   });
 }
@@ -94,24 +99,53 @@ it("disables generation for an unresolved source and closes dialogs when the acc
   await wrapper.setProps({ customerCode: "654321" });
   expect(wrapper.findComponent(RewriteGenerateDocumentDialog).exists()).toBe(false);
 });
-it("downloads the Auto quote proposal PDF for Auto contracts only", async () => {
+it("downloads and emails quote proposals for Auto and Home contracts only", async () => {
   const blob = new Blob(["%PDF-1.4"], { type: "application/pdf" });
-  const download = vi
+  const autoDownload = vi
     .spyOn(policyRewriteApi, "downloadAutoQuoteProposal")
     .mockResolvedValue({ blob, filename: "Auto Quote Proposal - ARIB608821PA.pdf" });
+  const homeDownload = vi
+    .spyOn(policyRewriteApi, "downloadHomeQuoteProposal")
+    .mockResolvedValue({ blob, filename: "Home Quote Proposal - ARIB014247HO.pdf" });
   mocks.downloadNative.mockResolvedValue(null);
 
   open(false, { contractType: "auto", lineOfBusinessId: 2 }, { quoteProposal: true, initialSourceKey: "quote" });
   await wrapper.get('button[aria-label="Quote proposal"]').trigger("click");
   await flushPromises();
-  expect(download).toHaveBeenCalledWith("123456", 9, { saved_quote: true });
+  expect(autoDownload).toHaveBeenCalledWith("123456", 9, { saved_quote: true });
   expect(mocks.downloadNative).toHaveBeenCalledWith("Auto Quote Proposal - ARIB608821PA.pdf", blob);
 
   await wrapper.setProps({ initialSourceKey: "revision:11" });
   await wrapper.get('button[aria-label="Quote proposal"]').trigger("click");
   await flushPromises();
-  expect(download).toHaveBeenLastCalledWith("123456", 9, { revision_id: 11 });
+  expect(autoDownload).toHaveBeenLastCalledWith("123456", 9, { revision_id: 11 });
 
-  await wrapper.setProps({ context: { contractType: "home", lineOfBusinessId: 3 } });
+  await wrapper.get('button[aria-label="Email quote proposal"]').trigger("click");
+  expect(
+    propsOf<{ quoteId: number; contractType: string; initialSourceKey: string }>(
+      wrapper.findComponent(RewriteAutoQuoteEmailDialog),
+    ),
+  ).toMatchObject({ quoteId: 9, contractType: "auto", initialSourceKey: "revision:11" });
+
+  await wrapper.setProps({
+    context: { contractType: "home", lineOfBusinessId: 3 },
+    initialSourceKey: "quote",
+  });
+  await wrapper.get('button[aria-label="Quote proposal"]').trigger("click");
+  await flushPromises();
+  expect(homeDownload).toHaveBeenCalledWith("123456", 9, { saved_quote: true });
+  expect(mocks.downloadNative).toHaveBeenLastCalledWith(
+    "Home Quote Proposal - ARIB014247HO.pdf",
+    blob,
+  );
+  await wrapper.get('button[aria-label="Email quote proposal"]').trigger("click");
+  expect(
+    propsOf<{ quoteId: number; contractType: string; initialSourceKey: string }>(
+      wrapper.findComponent(RewriteAutoQuoteEmailDialog),
+    ),
+  ).toMatchObject({ quoteId: 9, contractType: "home", initialSourceKey: "quote" });
+
+  await wrapper.setProps({ context: { contractType: "commercial", lineOfBusinessId: 4 } });
   expect(wrapper.find('button[aria-label="Quote proposal"]').exists()).toBe(false);
+  expect(wrapper.find('button[aria-label="Email quote proposal"]').exists()).toBe(false);
 });

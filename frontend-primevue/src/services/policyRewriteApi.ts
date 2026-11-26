@@ -956,6 +956,15 @@ export type RewriteAutoQuoteProposalSource =
   | { saved_quote?: true; version?: number }
   | { revision_id: number };
 
+export interface RewriteAutoQuoteEmailDraft {
+  to: string;
+  subject: string;
+  body: string;
+  filename: string;
+  insured_name: string;
+  quote_ref: string;
+}
+
 export interface RewriteAutoContract {
   application_remarks?: RewriteAutoApplicationRemarks;
   vehicles: RewriteAutoVehicle[];
@@ -1820,6 +1829,52 @@ export const policyRewriteApi = {
       }
     }
     return { blob: response.data, filename };
+  },
+
+  async getAutoQuoteProposalEmailDraft(
+    customerCode: string,
+    quoteId: number,
+    source?: RewriteAutoQuoteProposalSource,
+  ): Promise<RewriteAutoQuoteEmailDraft> {
+    const response = await api.get<ApiEnvelope<RewriteAutoQuoteEmailDraft>>(
+      `/accounts/${encodeURIComponent(customerCode)}/policy-rewrite/quotes/${quoteId}/auto-quote-proposal/email-draft`,
+      { params: source },
+    );
+    return response.data.data;
+  },
+
+  async downloadHomeQuoteProposal(
+    customerCode: string,
+    quoteId: number,
+    source?: RewriteAutoQuoteProposalSource,
+  ): Promise<{ blob: Blob; filename: string }> {
+    const response = await api.get<Blob>(
+      `/accounts/${encodeURIComponent(customerCode)}/policy-rewrite/quotes/${quoteId}/home-quote-proposal`,
+      { params: source, responseType: "blob" },
+    );
+    const disposition = String(response.headers?.["content-disposition"] ?? "");
+    const match = /filename\*?=(?:UTF-8''|")?([^";\r\n]+)"?/i.exec(disposition);
+    let filename = `Home Quote Proposal - Quote ${quoteId}.pdf`;
+    if (match?.[1]) {
+      try {
+        filename = decodeURIComponent(match[1].trim());
+      } catch {
+        filename = match[1].trim();
+      }
+    }
+    return { blob: response.data, filename };
+  },
+
+  async getHomeQuoteProposalEmailDraft(
+    customerCode: string,
+    quoteId: number,
+    source?: RewriteAutoQuoteProposalSource,
+  ): Promise<RewriteAutoQuoteEmailDraft> {
+    const response = await api.get<ApiEnvelope<RewriteAutoQuoteEmailDraft>>(
+      `/accounts/${encodeURIComponent(customerCode)}/policy-rewrite/quotes/${quoteId}/home-quote-proposal/email-draft`,
+      { params: source },
+    );
+    return response.data.data;
   },
   async listChanges<TContract = RewriteAutoContract>(
     customerCode: string,
