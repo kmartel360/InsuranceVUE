@@ -236,6 +236,8 @@ def _normalize_statement_month(data, **kwargs):
 
 
 class MemberRelationshipTypeSchema(ma.SQLAlchemySchema):
+    """DEPRECATED(modernization): Superseded by Pydantic v2 schemas in ``app/schemas/members.py``."""
+
     class Meta:
         model = models.MemberRelationshipType
         load_instance = True
@@ -380,6 +382,8 @@ class AccountMergeSchema(Schema):
 
 
 class MemberMergeSchema(Schema):
+    """DEPRECATED(modernization): Superseded by ``MemberMergeRequest`` in ``app/schemas/members.py``."""
+
     duplicate_id = fields.Integer(strict=True, required=True, validate=validate.Range(min=1))
     survivor_version = fields.Integer(strict=True, required=True, validate=validate.Range(min=1))
     duplicate_version = fields.Integer(strict=True, required=True, validate=validate.Range(min=1))

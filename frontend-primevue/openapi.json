@@ -2488,6 +2488,151 @@
         "title": "AssignUserResponse",
         "type": "object"
       },
+      "AuditMemberRowResponse": {
+        "properties": {
+          "account_count": {
+            "title": "Account Count",
+            "type": "integer"
+          },
+          "addresses": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Addresses",
+            "type": "array"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "emails": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "has_address": {
+            "title": "Has Address",
+            "type": "boolean"
+          },
+          "has_dob": {
+            "title": "Has Dob",
+            "type": "boolean"
+          },
+          "has_email": {
+            "title": "Has Email",
+            "type": "boolean"
+          },
+          "has_google_contact": {
+            "title": "Has Google Contact",
+            "type": "boolean"
+          },
+          "has_phone": {
+            "title": "Has Phone",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_driver_only": {
+            "title": "Is Driver Only",
+            "type": "boolean"
+          },
+          "is_entity": {
+            "title": "Is Entity",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phones": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Phones",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "is_entity",
+          "phones",
+          "emails",
+          "addresses",
+          "created_at",
+          "account_count",
+          "has_google_contact",
+          "has_phone",
+          "has_email",
+          "has_address",
+          "has_dob",
+          "is_driver_only"
+        ],
+        "title": "AuditMemberRowResponse",
+        "type": "object"
+      },
+      "AuditMembersPageData": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/AuditMemberRowResponse"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "per_page": {
+            "title": "Per Page",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "members",
+          "total",
+          "page",
+          "per_page"
+        ],
+        "title": "AuditMembersPageData",
+        "type": "object"
+      },
+      "AuditMembersResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AuditMembersPageData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "AuditMembersResponse",
+        "type": "object"
+      },
       "AuthProviderInfo": {
         "properties": {
           "enabled": {
@@ -7714,6 +7859,605 @@
           }
         },
         "title": "LogoutRequest",
+        "type": "object"
+      },
+      "MemberEnvelopeResponse": {
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "MemberEnvelopeResponse",
+        "type": "object"
+      },
+      "MemberMergeOverrides": {
+        "additionalProperties": false,
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "dob": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dob"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "title": "MemberMergeOverrides",
+        "type": "object"
+      },
+      "MemberMergeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "duplicate_id": {
+            "minimum": 1.0,
+            "title": "Duplicate Id",
+            "type": "integer"
+          },
+          "duplicate_version": {
+            "minimum": 1.0,
+            "title": "Duplicate Version",
+            "type": "integer"
+          },
+          "overrides": {
+            "$ref": "#/components/schemas/MemberMergeOverrides"
+          },
+          "preview_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Token"
+          },
+          "primary_choices": {
+            "additionalProperties": {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "phones",
+                "emails",
+                "addresses"
+              ]
+            },
+            "title": "Primary Choices",
+            "type": "object"
+          },
+          "survivor_version": {
+            "minimum": 1.0,
+            "title": "Survivor Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "duplicate_id",
+          "survivor_version",
+          "duplicate_version"
+        ],
+        "title": "MemberMergeRequest",
+        "type": "object"
+      },
+      "MemberRelationshipTypeCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "label": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "member_type": {
+            "enum": [
+              "insured",
+              "contact",
+              "both"
+            ],
+            "title": "Member Type",
+            "type": "string"
+          },
+          "sort_order": {
+            "default": 0,
+            "title": "Sort Order",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "member_type"
+        ],
+        "title": "MemberRelationshipTypeCreateRequest",
+        "type": "object"
+      },
+      "MemberRelationshipTypeDetailResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MemberRelationshipTypeResponse"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "MemberRelationshipTypeDetailResponse",
+        "type": "object"
+      },
+      "MemberRelationshipTypeResponse": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "member_type": {
+            "enum": [
+              "insured",
+              "contact",
+              "both"
+            ],
+            "title": "Member Type",
+            "type": "string"
+          },
+          "sort_order": {
+            "title": "Sort Order",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "label",
+          "member_type",
+          "is_active",
+          "sort_order"
+        ],
+        "title": "MemberRelationshipTypeResponse",
+        "type": "object"
+      },
+      "MemberRelationshipTypeUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "member_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "insured",
+                  "contact",
+                  "both"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Type"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
+          }
+        },
+        "title": "MemberRelationshipTypeUpdateRequest",
+        "type": "object"
+      },
+      "MemberRelationshipTypesListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/MemberRelationshipTypeResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "MemberRelationshipTypesListResponse",
+        "type": "object"
+      },
+      "MembersListEnvelopeResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "MembersListEnvelopeResponse",
+        "type": "object"
+      },
+      "MergeAccountSummaryResponse": {
+        "properties": {
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "member_type": {
+            "title": "Member Type",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_code",
+          "name",
+          "member_type"
+        ],
+        "title": "MergeAccountSummaryResponse",
+        "type": "object"
+      },
+      "MergeContactPlanResponse": {
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "field": {
+            "enum": [
+              "phones",
+              "emails",
+              "addresses"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "primary_indices": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Primary Indices",
+            "type": "array"
+          },
+          "requires_primary_choice": {
+            "title": "Requires Primary Choice",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "field",
+          "entries",
+          "primary_indices",
+          "requires_primary_choice"
+        ],
+        "title": "MergeContactPlanResponse",
+        "type": "object"
+      },
+      "MergeFieldDiffResponse": {
+        "properties": {
+          "duplicate_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Value"
+          },
+          "field": {
+            "enum": [
+              "company_name",
+              "first_name",
+              "last_name",
+              "dob",
+              "notes"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "survivor_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Survivor Value"
+          }
+        },
+        "required": [
+          "field",
+          "survivor_value",
+          "duplicate_value"
+        ],
+        "title": "MergeFieldDiffResponse",
+        "type": "object"
+      },
+      "MergePreviewData": {
+        "properties": {
+          "contact_merge": {
+            "items": {
+              "$ref": "#/components/schemas/MergeContactPlanResponse"
+            },
+            "title": "Contact Merge",
+            "type": "array"
+          },
+          "duplicate": {
+            "additionalProperties": true,
+            "title": "Duplicate",
+            "type": "object"
+          },
+          "duplicate_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/MergeAccountSummaryResponse"
+            },
+            "title": "Duplicate Accounts",
+            "type": "array"
+          },
+          "duplicate_has_google_contact": {
+            "title": "Duplicate Has Google Contact",
+            "type": "boolean"
+          },
+          "duplicate_policy_driver_count": {
+            "title": "Duplicate Policy Driver Count",
+            "type": "integer"
+          },
+          "duplicate_policy_insured_count": {
+            "title": "Duplicate Policy Insured Count",
+            "type": "integer"
+          },
+          "field_diffs": {
+            "items": {
+              "$ref": "#/components/schemas/MergeFieldDiffResponse"
+            },
+            "title": "Field Diffs",
+            "type": "array"
+          },
+          "overlapping_account_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Overlapping Account Codes",
+            "type": "array"
+          },
+          "preview_token": {
+            "title": "Preview Token",
+            "type": "string"
+          },
+          "role_collisions": {
+            "items": {
+              "$ref": "#/components/schemas/MergeRoleCollisionResponse"
+            },
+            "title": "Role Collisions",
+            "type": "array"
+          },
+          "survivor": {
+            "additionalProperties": true,
+            "title": "Survivor",
+            "type": "object"
+          },
+          "survivor_has_google_contact": {
+            "title": "Survivor Has Google Contact",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "survivor",
+          "duplicate",
+          "field_diffs",
+          "duplicate_accounts",
+          "overlapping_account_codes",
+          "duplicate_policy_insured_count",
+          "duplicate_policy_driver_count",
+          "role_collisions",
+          "duplicate_has_google_contact",
+          "survivor_has_google_contact",
+          "contact_merge",
+          "preview_token"
+        ],
+        "title": "MergePreviewData",
+        "type": "object"
+      },
+      "MergePreviewResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MergePreviewData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "MergePreviewResponse",
+        "type": "object"
+      },
+      "MergeRoleCollisionResponse": {
+        "properties": {
+          "duplicate_role": {
+            "title": "Duplicate Role",
+            "type": "string"
+          },
+          "policy_id": {
+            "title": "Policy Id",
+            "type": "integer"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          },
+          "survivor_role": {
+            "title": "Survivor Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_id",
+          "policy_number",
+          "duplicate_role",
+          "survivor_role"
+        ],
+        "title": "MergeRoleCollisionResponse",
         "type": "object"
       },
       "MessageResponse": {
@@ -13888,6 +14632,223 @@
         ]
       }
     },
+    "/api/accounts/{customer_code}/members": {
+      "get": {
+        "operationId": "list_account_members_route_api_accounts__customer_code__members_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembersListEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Account Members Route",
+        "tags": [
+          "Account Members"
+        ]
+      },
+      "post": {
+        "operationId": "create_or_link_account_member_route_api_accounts__customer_code__members_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Or Link Account Member Route",
+        "tags": [
+          "Account Members"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/members/{member_id}": {
+      "delete": {
+        "operationId": "unlink_account_member_route_api_accounts__customer_code__members__member_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "title": "Member Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unlink Account Member Route",
+        "tags": [
+          "Account Members"
+        ]
+      },
+      "put": {
+        "operationId": "update_account_member_route_api_accounts__customer_code__members__member_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "title": "Member Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Account Member Route",
+        "tags": [
+          "Account Members"
+        ]
+      }
+    },
     "/api/accounts/{customer_code}/merge/{other_code}": {
       "post": {
         "operationId": "merge_accounts_route_api_accounts__customer_code__merge__other_code__post",
@@ -16841,6 +17802,632 @@
         "summary": "Update Lob Endpoint",
         "tags": [
           "Reference Catalogues"
+        ]
+      }
+    },
+    "/api/member-relationship-types": {
+      "get": {
+        "operationId": "list_relationship_types_route_api_member_relationship_types_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Active",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRelationshipTypesListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Relationship Types Route",
+        "tags": [
+          "Account Members",
+          "Member Relationship Types"
+        ]
+      },
+      "post": {
+        "operationId": "create_relationship_type_route_api_member_relationship_types_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberRelationshipTypeCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRelationshipTypeDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Relationship Type Route",
+        "tags": [
+          "Account Members",
+          "Member Relationship Types"
+        ]
+      }
+    },
+    "/api/member-relationship-types/{type_id}": {
+      "delete": {
+        "operationId": "delete_relationship_type_route_api_member_relationship_types__type_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type_id",
+            "required": true,
+            "schema": {
+              "title": "Type Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Relationship Type Route",
+        "tags": [
+          "Account Members",
+          "Member Relationship Types"
+        ]
+      },
+      "put": {
+        "operationId": "update_relationship_type_route_api_member_relationship_types__type_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type_id",
+            "required": true,
+            "schema": {
+              "title": "Type Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberRelationshipTypeUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRelationshipTypeDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Relationship Type Route",
+        "tags": [
+          "Account Members",
+          "Member Relationship Types"
+        ]
+      }
+    },
+    "/api/members/audit": {
+      "get": {
+        "operationId": "audit_members_route_api_members_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "link_status",
+            "required": false,
+            "schema": {
+              "default": "any",
+              "enum": [
+                "any",
+                "linked",
+                "unlinked"
+              ],
+              "title": "Link Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "missing_phone",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Missing Phone",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "missing_email",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Missing Email",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "missing_address",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Missing Address",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "missing_dob",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Missing Dob",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "missing_account",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Missing Account",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_driver_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Driver Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Per Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditMembersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Audit Members Route",
+        "tags": [
+          "Account Members"
+        ]
+      }
+    },
+    "/api/members/search": {
+      "get": {
+        "operationId": "search_members_route_api_members_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "insured",
+                    "contact",
+                    "entity"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembersListEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Members Route",
+        "tags": [
+          "Account Members"
+        ]
+      }
+    },
+    "/api/members/{member_id}": {
+      "delete": {
+        "operationId": "delete_member_global_route_api_members__member_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "title": "Member Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Member Global Route",
+        "tags": [
+          "Account Members"
+        ]
+      },
+      "get": {
+        "operationId": "get_member_detail_route_api_members__member_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "title": "Member Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Member Detail Route",
+        "tags": [
+          "Account Members"
+        ]
+      },
+      "put": {
+        "operationId": "update_member_global_route_api_members__member_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "title": "Member Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Member Global Route",
+        "tags": [
+          "Account Members"
+        ]
+      }
+    },
+    "/api/members/{survivor_id}/merge": {
+      "post": {
+        "operationId": "merge_member_route_api_members__survivor_id__merge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "survivor_id",
+            "required": true,
+            "schema": {
+              "title": "Survivor Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberMergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberEnvelopeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge Member Route",
+        "tags": [
+          "Account Members"
+        ]
+      }
+    },
+    "/api/members/{survivor_id}/merge-preview/{duplicate_id}": {
+      "get": {
+        "operationId": "merge_member_preview_route_api_members__survivor_id__merge_preview__duplicate_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "survivor_id",
+            "required": true,
+            "schema": {
+              "title": "Survivor Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "duplicate_id",
+            "required": true,
+            "schema": {
+              "title": "Duplicate Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergePreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge Member Preview Route",
+        "tags": [
+          "Account Members"
         ]
       }
     },

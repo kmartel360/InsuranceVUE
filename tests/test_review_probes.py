@@ -524,7 +524,7 @@ def test_account_policy_summaries_gate_transaction_history(application):
 
 
 def test_member_audit_filters_contact_json_before_pagination(
-    client, admin_headers, db,
+    asgi_client, admin_headers, db,
 ):
     members = []
     for index in range(100):
@@ -564,15 +564,15 @@ def test_member_audit_filters_contact_json_before_pagination(
 
         sa_event.listen(db.engine, 'before_cursor_execute', capture)
         try:
-            response = client.get(
+            response = asgi_client.get(
                 f'/api/members/audit?{flag}=true&page=2&per_page=10',
                 headers=admin_headers,
             )
         finally:
             sa_event.remove(db.engine, 'before_cursor_execute', capture)
 
-        assert response.status_code == 200, response.get_json()
-        data = response.get_json()['data']
+        assert response.status_code == 200, response.json()
+        data = response.json()['data']
         assert data['total'] == expected_total
         assert data['page'] == 2 and len(data['members']) == 10
         assert all(not member[key] for member in data['members'])

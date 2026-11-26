@@ -176,6 +176,8 @@ def test_http_mapper_conflicts_return_409_and_roll_back(client, asgi_client, db,
         path, method, payload = f"/api/members/{member.id}", "put", {
             "notes": "editing", "version": member.version,
         }
+        if operation == "member":
+            use_asgi = True
         if operation == "google":
             contact = models.GoogleContact(
                 user_id=operator.id, google_resource_name="people/version",

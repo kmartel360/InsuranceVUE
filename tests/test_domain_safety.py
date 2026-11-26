@@ -347,7 +347,7 @@ def test_policy_event_create_rejects_invalid_domain_values_before_mutation(
 
 
 @pytest.mark.parametrize("bound,removed", [(False, False), (True, False), (True, True)])
-def test_member_driver_roles_use_correct_model_and_identifier(client, auth_headers, db, bound, removed):
+def test_member_driver_roles_use_correct_model_and_identifier(asgi_client, auth_headers, db, bound, removed):
     account = make_account(db)
     member = make_member(db, account)
     shell = make_auto_policy(db, client_customer_code=account.customer_code)
@@ -363,20 +363,23 @@ def test_member_driver_roles_use_correct_model_and_identifier(client, auth_heade
         role=None,
     ))
     db.session.commit()
-    response = client.get(f"/api/members/{member.id}", headers=auth_headers)
+    term_id = term.id if term else None
+    shell_id = shell.id
+    account_name = account.name
+    response = asgi_client.get(f"/api/members/{member.id}", headers=auth_headers)
     assert response.status_code == 200
-    roles = response.get_json()["data"]["policy_roles"]
+    roles = response.json()["data"]["policy_roles"]
     driver = next(role for role in roles if role["role_type"] == "driver")
-    assert driver["policy_id"] == (term.id if term else None)
-    assert driver["auto_policy_id"] == shell.id
-    assert driver["policy_kind"] == ("policy_term" if term else "auto_policy")
+    assert driver["policy_id"] == term_id
+    assert driver["auto_policy_id"] == shell_id
+    assert driver["policy_kind"] == ("policy_term" if term_id else "auto_policy")
     assert driver["role"] == "driver"
     assert driver["is_active"] == (bound and not removed)
-    assert driver["client_name"] == account.name
+    assert driver["client_name"] == account_name
     assert driver["removed_date"] == ("2026-02-01" if removed else None)
 
 
-def test_standalone_driver_member_without_account_is_serialized(client, auth_headers, db):
+def test_standalone_driver_member_without_account_is_serialized(asgi_client, auth_headers, db):
     member = models.AccountMember(first_name="Driver", last_name="Only")
     shell = make_auto_policy(db)
     db.session.add(member)
@@ -386,9 +389,10 @@ def test_standalone_driver_member_without_account_is_serialized(client, auth_hea
         added_date=date(2026, 1, 1), role="principal",
     ))
     db.session.commit()
-    response = client.get(f"/api/members/{member.id}", headers=auth_headers)
+    shell_id = shell.id
+    response = asgi_client.get(f"/api/members/{member.id}", headers=auth_headers)
     assert response.status_code == 200
-    data = response.get_json()["data"]
+    data = response.json()["data"]
     assert data["accounts"] == []
     assert data["policy_roles"][0]["customer_code"] is None
-    assert data["policy_roles"][0]["auto_policy_id"] == shell.id
+    assert data["policy_roles"][0]["auto_policy_id"] == shell_id

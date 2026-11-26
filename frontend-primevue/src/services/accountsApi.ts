@@ -106,56 +106,25 @@ export type UpdateMemberPayload = AccountMemberProfilePayload & Partial<AccountM
 /** @deprecated use CreateMemberPayload / UpdateMemberPayload */
 export type AccountMemberPayload = AccountMemberProfilePayload & AccountMemberLinkPayload;
 
-export interface MemberSearchResultAccount {
-  customer_code: string;
-  name: string;
-  customer_type: string | null;
-  active: boolean;
-  member_type: "insured" | "contact" | "entity";
-  relationship: string | null;
-  is_primary: boolean;
-}
+export type MemberSearchResultAccount =
+  components["schemas"]["MemberSearchResultAccountResponse"];
 
 export type MemberSearchResult = AccountMember & {
   accounts: MemberSearchResultAccount[];
 };
 
-export interface MemberDetailAccount extends MemberSearchResultAccount {
-  link_id: number;
-  end_date: string | null;
-}
+export type MemberDetailAccount = components["schemas"]["MemberDetailAccountResponse"];
 
-export interface MemberPolicyRole {
-  policy_id: number | null;
-  policy_kind: "policy_term" | "auto_policy";
-  auto_policy_id: number | null;
-  removed_date: string | null;
-  policy_number: string;
-  customer_code: string | null;
-  client_name: string | null;
-  line_of_business: string | null;
-  role_type: "insured" | "driver";
-  role: string;
-  is_active: boolean;
-}
+export type MemberPolicyRole = components["schemas"]["MemberPolicyRoleResponse"];
 
 export type MemberDetail = AccountMember & {
   accounts: MemberDetailAccount[];
   policy_roles: MemberPolicyRole[];
 };
 
-export interface MergeFieldDiff {
-  field: "company_name" | "first_name" | "last_name" | "dob" | "notes";
-  survivor_value: string | null;
-  duplicate_value: string | null;
-}
+export type MergeFieldDiff = components["schemas"]["MergeFieldDiffResponse"];
 
-export interface MergeRoleCollision {
-  policy_id: number;
-  policy_number: string | null;
-  duplicate_role: string;
-  survivor_role: string;
-}
+export type MergeRoleCollision = components["schemas"]["MergeRoleCollisionResponse"];
 
 export interface MergePreview {
   survivor: AccountMember;
@@ -206,31 +175,15 @@ export type MergeOverrides = Partial<
   Record<"company_name" | "first_name" | "last_name" | "dob" | "notes", string | null>
 >;
 
-export interface MemberRelationshipType {
-  id: number;
-  code: string;
-  label: string;
-  member_type: "insured" | "contact" | "both";
-  is_active: boolean;
-  sort_order: number;
-}
+export type MemberRelationshipType = components["schemas"]["MemberRelationshipTypeResponse"];
 
-export interface AuditMemberRow {
-  id: number;
-  name: string;
-  is_entity: boolean;
+export type AuditMemberRow = Omit<
+  components["schemas"]["AuditMemberRowResponse"],
+  "phones" | "emails"
+> & {
   phones: PhoneEntry[];
   emails: EmailEntry[];
-  addresses: Record<string, unknown>[];
-  created_at: string | null;
-  account_count: number;
-  has_google_contact: boolean;
-  has_phone: boolean;
-  has_email: boolean;
-  has_address: boolean;
-  has_dob: boolean;
-  is_driver_only: boolean;
-}
+};
 
 export interface MergeCandidate {
   id: number;
@@ -241,12 +194,12 @@ export interface MergeCandidate {
   accounts: { customer_code: string; name: string; member_type: string }[];
 }
 
-export interface AuditMembersPage {
+export type AuditMembersPage = Omit<
+  components["schemas"]["AuditMembersPageData"],
+  "members"
+> & {
   members: AuditMemberRow[];
-  total: number;
-  page: number;
-  per_page: number;
-}
+};
 
 // ─── Policy ───────────────────────────────────────────────────────────────────
 

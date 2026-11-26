@@ -776,8 +776,7 @@ def delete_client(customer_code):
     return '', 204
 
 
-@api_bp.route('/accounts/<customer_code>/policies', methods=['POST'])
-@other_responses({404: 'Client not found', 400: 'Invalid policy data'})
+# Relocated to app/api/policy_event.py::create_client_policy (Slice A4a)
 def create_client_policy(customer_code):
     """
     Create a new policy for a client with NBS event.

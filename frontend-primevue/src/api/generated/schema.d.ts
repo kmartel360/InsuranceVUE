@@ -92,6 +92,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{customer_code}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Account Members Route */
+        get: operations["list_account_members_route_api_accounts__customer_code__members_get"];
+        put?: never;
+        /** Create Or Link Account Member Route */
+        post: operations["create_or_link_account_member_route_api_accounts__customer_code__members_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Account Member Route */
+        put: operations["update_account_member_route_api_accounts__customer_code__members__member_id__put"];
+        post?: never;
+        /** Unlink Account Member Route */
+        delete: operations["unlink_account_member_route_api_accounts__customer_code__members__member_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{customer_code}/merge/{other_code}": {
         parameters: {
             query?: never;
@@ -911,6 +947,129 @@ export interface paths {
         post?: never;
         /** Delete Lob Endpoint */
         delete: operations["delete_lob_endpoint_api_line_of_business__lob_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/member-relationship-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Relationship Types Route */
+        get: operations["list_relationship_types_route_api_member_relationship_types_get"];
+        put?: never;
+        /** Create Relationship Type Route */
+        post: operations["create_relationship_type_route_api_member_relationship_types_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/member-relationship-types/{type_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Relationship Type Route */
+        put: operations["update_relationship_type_route_api_member_relationship_types__type_id__put"];
+        post?: never;
+        /** Delete Relationship Type Route */
+        delete: operations["delete_relationship_type_route_api_member_relationship_types__type_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audit Members Route */
+        get: operations["audit_members_route_api_members_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Members Route */
+        get: operations["search_members_route_api_members_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Member Detail Route */
+        get: operations["get_member_detail_route_api_members__member_id__get"];
+        /** Update Member Global Route */
+        put: operations["update_member_global_route_api_members__member_id__put"];
+        post?: never;
+        /** Delete Member Global Route */
+        delete: operations["delete_member_global_route_api_members__member_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/{survivor_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge Member Route */
+        post: operations["merge_member_route_api_members__survivor_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/{survivor_id}/merge-preview/{duplicate_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Merge Member Preview Route */
+        get: operations["merge_member_preview_route_api_members__survivor_id__merge_preview__duplicate_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2581,6 +2740,63 @@ export interface components {
             /** User Id */
             user_id: number;
         };
+        /** AuditMemberRowResponse */
+        AuditMemberRowResponse: {
+            /** Account Count */
+            account_count: number;
+            /** Addresses */
+            addresses: {
+                [key: string]: unknown;
+            }[];
+            /** Created At */
+            created_at: string | null;
+            /** Emails */
+            emails: {
+                [key: string]: unknown;
+            }[];
+            /** Has Address */
+            has_address: boolean;
+            /** Has Dob */
+            has_dob: boolean;
+            /** Has Email */
+            has_email: boolean;
+            /** Has Google Contact */
+            has_google_contact: boolean;
+            /** Has Phone */
+            has_phone: boolean;
+            /** Id */
+            id: number;
+            /** Is Driver Only */
+            is_driver_only: boolean;
+            /** Is Entity */
+            is_entity: boolean;
+            /** Name */
+            name: string;
+            /** Phones */
+            phones: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** AuditMembersPageData */
+        AuditMembersPageData: {
+            /** Members */
+            members: components["schemas"]["AuditMemberRowResponse"][];
+            /** Page */
+            page: number;
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
+        };
+        /** AuditMembersResponse */
+        AuditMembersResponse: {
+            data: components["schemas"]["AuditMembersPageData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** AuthProviderInfo */
         AuthProviderInfo: {
             /** Enabled */
@@ -4045,6 +4261,219 @@ export interface components {
              * @default
              */
             refresh_token: string;
+        };
+        /** MemberEnvelopeResponse */
+        MemberEnvelopeResponse: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** MemberMergeOverrides */
+        MemberMergeOverrides: {
+            /** Company Name */
+            company_name?: string | null;
+            /** Dob */
+            dob?: string | null;
+            /** First Name */
+            first_name?: string | null;
+            /** Last Name */
+            last_name?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** MemberMergeRequest */
+        MemberMergeRequest: {
+            /** Duplicate Id */
+            duplicate_id: number;
+            /** Duplicate Version */
+            duplicate_version: number;
+            overrides?: components["schemas"]["MemberMergeOverrides"];
+            /** Preview Token */
+            preview_token?: string | null;
+            /** Primary Choices */
+            primary_choices?: {
+                [key: string]: number;
+            };
+            /** Survivor Version */
+            survivor_version: number;
+        };
+        /** MemberRelationshipTypeCreateRequest */
+        MemberRelationshipTypeCreateRequest: {
+            /** Code */
+            code: string;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Label */
+            label: string;
+            /**
+             * Member Type
+             * @enum {string}
+             */
+            member_type: "insured" | "contact" | "both";
+            /**
+             * Sort Order
+             * @default 0
+             */
+            sort_order: number;
+        };
+        /** MemberRelationshipTypeDetailResponse */
+        MemberRelationshipTypeDetailResponse: {
+            data: components["schemas"]["MemberRelationshipTypeResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** MemberRelationshipTypeResponse */
+        MemberRelationshipTypeResponse: {
+            /** Code */
+            code: string;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Label */
+            label: string;
+            /**
+             * Member Type
+             * @enum {string}
+             */
+            member_type: "insured" | "contact" | "both";
+            /** Sort Order */
+            sort_order: number;
+        };
+        /** MemberRelationshipTypeUpdateRequest */
+        MemberRelationshipTypeUpdateRequest: {
+            /** Code */
+            code?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Label */
+            label?: string | null;
+            /** Member Type */
+            member_type?: ("insured" | "contact" | "both") | null;
+            /** Sort Order */
+            sort_order?: number | null;
+        };
+        /** MemberRelationshipTypesListResponse */
+        MemberRelationshipTypesListResponse: {
+            /** Data */
+            data: components["schemas"]["MemberRelationshipTypeResponse"][];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** MembersListEnvelopeResponse */
+        MembersListEnvelopeResponse: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** MergeAccountSummaryResponse */
+        MergeAccountSummaryResponse: {
+            /** Customer Code */
+            customer_code: string;
+            /** Member Type */
+            member_type: string;
+            /** Name */
+            name: string;
+        };
+        /** MergeContactPlanResponse */
+        MergeContactPlanResponse: {
+            /** Entries */
+            entries: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "phones" | "emails" | "addresses";
+            /** Primary Indices */
+            primary_indices: number[];
+            /** Requires Primary Choice */
+            requires_primary_choice: boolean;
+        };
+        /** MergeFieldDiffResponse */
+        MergeFieldDiffResponse: {
+            /** Duplicate Value */
+            duplicate_value: string | null;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "company_name" | "first_name" | "last_name" | "dob" | "notes";
+            /** Survivor Value */
+            survivor_value: string | null;
+        };
+        /** MergePreviewData */
+        MergePreviewData: {
+            /** Contact Merge */
+            contact_merge: components["schemas"]["MergeContactPlanResponse"][];
+            /** Duplicate */
+            duplicate: {
+                [key: string]: unknown;
+            };
+            /** Duplicate Accounts */
+            duplicate_accounts: components["schemas"]["MergeAccountSummaryResponse"][];
+            /** Duplicate Has Google Contact */
+            duplicate_has_google_contact: boolean;
+            /** Duplicate Policy Driver Count */
+            duplicate_policy_driver_count: number;
+            /** Duplicate Policy Insured Count */
+            duplicate_policy_insured_count: number;
+            /** Field Diffs */
+            field_diffs: components["schemas"]["MergeFieldDiffResponse"][];
+            /** Overlapping Account Codes */
+            overlapping_account_codes: string[];
+            /** Preview Token */
+            preview_token: string;
+            /** Role Collisions */
+            role_collisions: components["schemas"]["MergeRoleCollisionResponse"][];
+            /** Survivor */
+            survivor: {
+                [key: string]: unknown;
+            };
+            /** Survivor Has Google Contact */
+            survivor_has_google_contact: boolean;
+        };
+        /** MergePreviewResponse */
+        MergePreviewResponse: {
+            data: components["schemas"]["MergePreviewData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** MergeRoleCollisionResponse */
+        MergeRoleCollisionResponse: {
+            /** Duplicate Role */
+            duplicate_role: string;
+            /** Policy Id */
+            policy_id: number;
+            /** Policy Number */
+            policy_number: string | null;
+            /** Survivor Role */
+            survivor_role: string;
         };
         /** MessageResponse */
         MessageResponse: {
@@ -6073,6 +6502,148 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AccountFinancialsResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_account_members_route_api_accounts__customer_code__members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembersListEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_or_link_account_member_route_api_accounts__customer_code__members_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_account_member_route_api_accounts__customer_code__members__member_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_account_member_route_api_accounts__customer_code__members__member_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                } | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -8124,6 +8695,376 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_relationship_types_route_api_member_relationship_types_get: {
+        parameters: {
+            query?: {
+                active?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRelationshipTypesListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_relationship_type_route_api_member_relationship_types_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberRelationshipTypeCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRelationshipTypeDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_relationship_type_route_api_member_relationship_types__type_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberRelationshipTypeUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRelationshipTypeDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_relationship_type_route_api_member_relationship_types__type_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    audit_members_route_api_members_audit_get: {
+        parameters: {
+            query?: {
+                link_status?: "any" | "linked" | "unlinked";
+                missing_phone?: boolean;
+                missing_email?: boolean;
+                missing_address?: boolean;
+                missing_dob?: boolean;
+                missing_account?: boolean;
+                include_driver_only?: boolean;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditMembersResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_members_route_api_members_search_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                type?: ("insured" | "contact" | "entity") | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembersListEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_member_detail_route_api_members__member_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_member_global_route_api_members__member_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_member_global_route_api_members__member_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                } | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_member_route_api_members__survivor_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survivor_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberMergeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberEnvelopeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_member_preview_route_api_members__survivor_id__merge_preview__duplicate_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survivor_id: number;
+                duplicate_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergePreviewResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

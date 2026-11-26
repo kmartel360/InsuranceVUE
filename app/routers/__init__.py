@@ -9,6 +9,7 @@ from .catalog import router as catalog_router
 from .commissions import router as commissions_router
 from .crm import router as crm_router
 from .iam import router as iam_router
+from .members import router as members_router
 from .oauth import router as oauth_router
 from .organizations import router as organizations_router
 from .policy_rewrite_analytics import router as policy_rewrite_analytics_router
@@ -24,6 +25,7 @@ __all__ = [
     "commissions_router",
     "crm_router",
     "iam_router",
+    "members_router",
     "oauth_router",
     "organizations_router",
     "policy_rewrite_analytics_router",
@@ -43,6 +45,7 @@ def all_routers() -> list[APIRouter]:
         commissions_router,
         crm_router,
         iam_router,
+        members_router,
         organizations_router,
         policy_rewrite_analytics_router,
         prospects_router,

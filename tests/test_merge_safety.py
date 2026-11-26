@@ -29,12 +29,12 @@ def member_merge_versions(survivor, duplicate):
     return {"survivor_version": survivor.version, "duplicate_version": duplicate.version}
 
 
-def member_preview(client, headers, survivor, duplicate):
-    response = client.get(
+def member_preview(asgi_client, headers, survivor, duplicate):
+    response = asgi_client.get(
         f"/api/members/{survivor.id}/merge-preview/{duplicate.id}", headers=headers,
     )
     assert response.status_code == 200
-    return response.get_json()["data"]
+    return response.json()["data"]
 
 
 def test_account_merge_moves_identity_term_transaction_and_shells(asgi_client, auth_headers, db):
@@ -291,7 +291,7 @@ def test_account_merge_rejects_self_and_stale_preview(asgi_client, auth_headers,
     assert db.session.get(models.Account, source_code) is not None
 
 
-def test_member_merge_unions_all_contact_entries_and_audits(client, auth_headers, db):
+def test_member_merge_unions_all_contact_entries_and_audits(asgi_client, auth_headers, db):
     account = make_account(db)
     shared = {"type": "mobile", "number": "555-0101"}
     extra = {"type": "work", "number": "555-0102"}
@@ -302,22 +302,23 @@ def test_member_merge_unions_all_contact_entries_and_audits(client, auth_headers
         emails=[{"type": "work", "email": "unique@example.com"}],
         addresses=[{"type": "home", "is_primary": True, "address1": "42 Main St"}],
     )
-    duplicate_id = duplicate.id
-    response = client.post(
-        f"/api/members/{survivor.id}/merge", headers=auth_headers,
+    survivor_id, duplicate_id = survivor.id, duplicate.id
+    response = asgi_client.post(
+        f"/api/members/{survivor_id}/merge", headers=auth_headers,
         json={"duplicate_id": duplicate_id, **member_merge_versions(survivor, duplicate)},
     )
-    assert response.status_code == 200, response.get_json()
+    assert response.status_code == 200, response.json()
     db.session.expire_all()
-    assert survivor.phones == [shared, extra, different_label]
-    assert survivor.emails == [{"type": "work", "email": "unique@example.com"}]
-    assert survivor.addresses[0]["address1"] == "42 Main St"
+    reloaded_survivor = db.session.get(models.AccountMember, survivor_id)
+    assert reloaded_survivor.phones == [shared, extra, different_label]
+    assert reloaded_survivor.emails == [{"type": "work", "email": "unique@example.com"}]
+    assert reloaded_survivor.addresses[0]["address1"] == "42 Main St"
     assert db.session.get(models.AccountMember, duplicate_id) is None
     audit = models.AuditLog.query.filter_by(operation="merge", entity_type="member").one()
     assert json.loads(audit.changes)["duplicate"]["id"] == duplicate_id
 
 
-def test_member_merge_requires_explicit_primary_choice_and_rejects_stale_preview(client, auth_headers, db):
+def test_member_merge_requires_explicit_primary_choice_and_rejects_stale_preview(asgi_client, auth_headers, db):
     account = make_account(db)
     survivor = make_member(db, account, addresses=[{
         "type": "home", "is_primary": True, "address1": "1 First St",
@@ -325,35 +326,46 @@ def test_member_merge_requires_explicit_primary_choice_and_rejects_stale_preview
     duplicate = make_member(db, account, addresses=[{
         "type": "mailing", "is_primary": True, "address1": "2 Second St",
     }])
-    url = f"/api/members/{survivor.id}/merge"
-    preview = member_preview(client, auth_headers, survivor, duplicate)
-    response = client.post(url, headers=auth_headers, json={
-        "duplicate_id": duplicate.id, **member_merge_versions(survivor, duplicate),
+    survivor_id, duplicate_id = survivor.id, duplicate.id
+    url = f"/api/members/{survivor_id}/merge"
+    preview = member_preview(asgi_client, auth_headers, survivor, duplicate)
+    survivor = db.session.get(models.AccountMember, survivor_id)
+    duplicate = db.session.get(models.AccountMember, duplicate_id)
+    response = asgi_client.post(url, headers=auth_headers, json={
+        "duplicate_id": duplicate_id, **member_merge_versions(survivor, duplicate),
     })
     assert response.status_code == 422
-    assert db.session.get(models.AccountMember, duplicate.id) is not None
+    assert db.session.get(models.AccountMember, duplicate_id) is not None
+    duplicate = db.session.get(models.AccountMember, duplicate_id)
     duplicate.notes = "Changed since preview"
     db.session.commit()
-    response = client.post(url, headers=auth_headers, json={
-        "duplicate_id": duplicate.id, "primary_choices": {"addresses": 1},
+    survivor = db.session.get(models.AccountMember, survivor_id)
+    duplicate = db.session.get(models.AccountMember, duplicate_id)
+    response = asgi_client.post(url, headers=auth_headers, json={
+        "duplicate_id": duplicate_id, "primary_choices": {"addresses": 1},
         "preview_token": preview["preview_token"],
         **member_merge_versions(survivor, duplicate),
     })
     assert response.status_code == 400
-    assert response.get_json()["error"] == "Merge preview changed"
-    preview = member_preview(client, auth_headers, survivor, duplicate)
-    response = client.post(url, headers=auth_headers, json={
-        "duplicate_id": duplicate.id, "primary_choices": {"addresses": 1},
+    assert response.json()["error"] == "Merge preview changed"
+    survivor = db.session.get(models.AccountMember, survivor_id)
+    duplicate = db.session.get(models.AccountMember, duplicate_id)
+    preview = member_preview(asgi_client, auth_headers, survivor, duplicate)
+    survivor = db.session.get(models.AccountMember, survivor_id)
+    duplicate = db.session.get(models.AccountMember, duplicate_id)
+    response = asgi_client.post(url, headers=auth_headers, json={
+        "duplicate_id": duplicate_id, "primary_choices": {"addresses": 1},
         "preview_token": preview["preview_token"],
         **member_merge_versions(survivor, duplicate),
     })
-    assert response.status_code == 200, response.get_json()
+    assert response.status_code == 200, response.json()
     db.session.expire_all()
-    assert len(survivor.addresses) == 2
-    assert [entry["is_primary"] for entry in survivor.addresses] == [False, True]
+    reloaded_survivor = db.session.get(models.AccountMember, survivor_id)
+    assert len(reloaded_survivor.addresses) == 2
+    assert [entry["is_primary"] for entry in reloaded_survivor.addresses] == [False, True]
 
 
-def test_member_merge_audit_failure_rolls_back_contacts_and_links(client, auth_headers, db, monkeypatch):
+def test_member_merge_audit_failure_rolls_back_contacts_and_links(asgi_client, auth_headers, db, monkeypatch):
     from app.services import merge_service
 
     account = make_account(db)
@@ -365,7 +377,7 @@ def test_member_merge_audit_failure_rolls_back_contacts_and_links(client, auth_h
         raise RuntimeError("Injected merge audit failure")
 
     monkeypatch.setattr(merge_service, "create_audit_log", fail)
-    response = client.post(f"/api/members/{survivor_id}/merge", headers=auth_headers, json={
+    response = asgi_client.post(f"/api/members/{survivor_id}/merge", headers=auth_headers, json={
         "duplicate_id": duplicate_id, **member_merge_versions(survivor, duplicate),
     })
     assert response.status_code == 500
@@ -375,7 +387,7 @@ def test_member_merge_audit_failure_rolls_back_contacts_and_links(client, auth_h
     assert models.AccountMemberLink.query.filter_by(member_id=duplicate_id, end_date=None).count() == 1
 
 
-def test_member_merge_preserves_driver_snapshots_google_matches_and_link_history(client, auth_headers, db, test_user):
+def test_member_merge_preserves_driver_snapshots_google_matches_and_link_history(asgi_client, auth_headers, db, test_user):
     account = make_account(db)
     survivor, duplicate = make_member(db, account), make_member(db, account)
     term = make_policy(db, account=account)
@@ -394,71 +406,80 @@ def test_member_merge_preserves_driver_snapshots_google_matches_and_link_history
     db.session.flush()
     survivor.google_contact_id, duplicate.google_contact_id = preferred.id, google.id
     link_id = models.AccountMemberLink.query.filter_by(member_id=duplicate.id).one().id
-    duplicate_id = duplicate.id
+    survivor_id, duplicate_id = survivor.id, duplicate.id
+    driver_id, google_id, preferred_id = driver.id, google.id, preferred.id
     db.session.commit()
-    response = client.post(f"/api/members/{survivor.id}/merge", headers=auth_headers, json={
+    response = asgi_client.post(f"/api/members/{survivor_id}/merge", headers=auth_headers, json={
         "duplicate_id": duplicate_id, "overrides": {"last_name": "Chosen"},
         **member_merge_versions(survivor, duplicate),
     })
-    assert response.status_code == 200, response.get_json()
+    assert response.status_code == 200, response.json()
     db.session.expire_all()
-    assert survivor.last_name == "Chosen"
-    assert survivor.google_contact_id == preferred.id
-    assert google.matched_member_id == survivor.id
-    assert driver.member_id == survivor.id
-    assert driver.first_name == "Bound" and driver.last_name == "Snapshot"
-    assert driver.removed_date == date(2026, 2, 1)
+    reloaded_survivor = db.session.get(models.AccountMember, survivor_id)
+    reloaded_google = db.session.get(models.GoogleContact, google_id)
+    reloaded_driver = db.session.get(models.AutoDriver, driver_id)
+    assert reloaded_survivor.last_name == "Chosen"
+    assert reloaded_survivor.google_contact_id == preferred_id
+    assert reloaded_google.matched_member_id == survivor_id
+    assert reloaded_driver.member_id == survivor_id
+    assert reloaded_driver.first_name == "Bound" and reloaded_driver.last_name == "Snapshot"
+    assert reloaded_driver.removed_date == date(2026, 2, 1)
     link = db.session.get(models.AccountMemberLink, link_id)
-    assert link.member_id == survivor.id and link.end_date == date.today()
+    assert link.member_id == survivor_id and link.end_date == date.today()
     assert models.PolicyInsured.query.one().role == "named_insured"
     assert "secondary_insured" in models.AuditLog.query.filter_by(operation="merge", entity_type="member").one().changes
 
 
 @pytest.mark.parametrize("field,key", [("phones", "number"), ("emails", "email")])
-def test_member_merge_primary_phone_email_selection_preserves_both_values(client, auth_headers, db, field, key):
+def test_member_merge_primary_phone_email_selection_preserves_both_values(asgi_client, auth_headers, db, field, key):
     account = make_account(db)
     first = "first@example.com" if field == "emails" else "first"
     second = "second@example.com" if field == "emails" else "second"
     survivor = make_member(db, account, **{field: [{"type": "primary", key: first}]})
     duplicate = make_member(db, account, **{field: [{"type": "primary", key: second}]})
-    preview = member_preview(client, auth_headers, survivor, duplicate)
+    survivor_id, duplicate_id = survivor.id, duplicate.id
+    versions = member_merge_versions(survivor, duplicate)
+    preview = member_preview(asgi_client, auth_headers, survivor, duplicate)
     assert next(group for group in preview["contact_merge"] if group["field"] == field)["requires_primary_choice"]
-    response = client.post(f"/api/members/{survivor.id}/merge", headers=auth_headers, json={
-        "duplicate_id": duplicate.id, "primary_choices": {field: 1}, "preview_token": preview["preview_token"],
-        **member_merge_versions(survivor, duplicate),
+    response = asgi_client.post(f"/api/members/{survivor_id}/merge", headers=auth_headers, json={
+        "duplicate_id": duplicate_id, "primary_choices": {field: 1}, "preview_token": preview["preview_token"],
+        **versions,
     })
     assert response.status_code == 200
-    entries = response.get_json()["data"][field]
+    entries = response.json()["data"][field]
     assert [entry[key] for entry in entries] == [second, first]
     assert [entry["type"] for entry in entries] == ["primary", "other"]
     assert [entry["is_primary"] for entry in entries] == [True, False]
 
 
-def test_member_primary_selection_keeps_contact_labels_and_first_entry_contract(client, auth_headers, db):
+def test_member_primary_selection_keeps_contact_labels_and_first_entry_contract(asgi_client, auth_headers, db):
     account = make_account(db)
     survivor = make_member(db, account, phones=[{"type": "primary", "number": "first"}])
     duplicate = make_member(db, account, phones=[{"type": "work", "number": "second", "is_primary": True}])
-    preview = member_preview(client, auth_headers, survivor, duplicate)
-    response = client.post(f"/api/members/{survivor.id}/merge", headers=auth_headers, json={
-        "duplicate_id": duplicate.id, "primary_choices": {"phones": 1},
+    survivor_id, duplicate_id = survivor.id, duplicate.id
+    versions = member_merge_versions(survivor, duplicate)
+    preview = member_preview(asgi_client, auth_headers, survivor, duplicate)
+    response = asgi_client.post(f"/api/members/{survivor_id}/merge", headers=auth_headers, json={
+        "duplicate_id": duplicate_id, "primary_choices": {"phones": 1},
         "preview_token": preview["preview_token"],
-        **member_merge_versions(survivor, duplicate),
+        **versions,
     })
     assert response.status_code == 200
-    entries = response.get_json()["data"]["phones"]
+    entries = response.json()["data"]["phones"]
     assert entries[0] == {"type": "work", "number": "second", "is_primary": True}
     assert entries[1] == {"type": "other", "number": "first", "is_primary": False}
 
 
-def test_member_merge_rejects_malformed_primary_marker(client, auth_headers, db):
+def test_member_merge_rejects_malformed_primary_marker(asgi_client, auth_headers, db):
     account = make_account(db)
     survivor = make_member(db, account)
     duplicate = make_member(db, account, addresses=[{"address1": "Keep", "is_primary": "true"}])
-    response = client.post(f"/api/members/{survivor.id}/merge", headers=auth_headers, json={
-        "duplicate_id": duplicate.id, **member_merge_versions(survivor, duplicate),
+    duplicate_id = duplicate.id
+    response = asgi_client.post(f"/api/members/{survivor.id}/merge", headers=auth_headers, json={
+        "duplicate_id": duplicate_id, **member_merge_versions(survivor, duplicate),
     })
     assert response.status_code == 422
-    assert db.session.get(models.AccountMember, duplicate.id) is not None
+    assert db.session.get(models.AccountMember, duplicate_id) is not None
 
 
 @pytest.mark.parametrize("payload", [
@@ -466,47 +487,51 @@ def test_member_merge_rejects_malformed_primary_marker(client, auth_headers, db)
     {"primary_choices": {"addresses": True}}, {"primary_choices": {"wrong": 0}},
     {"overrides": {"dob": "bad-date"}}, {"overrides": None},
 ])
-def test_member_invalid_choices_and_overrides_leave_profiles_unchanged(client, auth_headers, db, payload):
+def test_member_invalid_choices_and_overrides_leave_profiles_unchanged(asgi_client, auth_headers, db, payload):
     account = make_account(db)
     survivor = make_member(db, account, notes="Original")
     duplicate = make_member(db, account)
-    preview = member_preview(client, auth_headers, survivor, duplicate)
-    response = client.post(f"/api/members/{survivor.id}/merge", headers=auth_headers, json={
-        "duplicate_id": duplicate.id, "preview_token": preview["preview_token"], **payload,
-        **member_merge_versions(survivor, duplicate),
+    survivor_id, duplicate_id = survivor.id, duplicate.id
+    versions = member_merge_versions(survivor, duplicate)
+    preview = member_preview(asgi_client, auth_headers, survivor, duplicate)
+    response = asgi_client.post(f"/api/members/{survivor_id}/merge", headers=auth_headers, json={
+        "duplicate_id": duplicate_id, "preview_token": preview["preview_token"], **payload,
+        **versions,
     })
     assert response.status_code == 422
     db.session.expire_all()
-    assert survivor.notes == "Original"
-    assert db.session.get(models.AccountMember, duplicate.id) is not None
+    assert db.session.get(models.AccountMember, survivor_id).notes == "Original"
+    assert db.session.get(models.AccountMember, duplicate_id) is not None
 
 
-def test_member_merge_rejects_malformed_stored_contacts(client, auth_headers, db):
+def test_member_merge_rejects_malformed_stored_contacts(asgi_client, auth_headers, db):
     account = make_account(db)
     survivor = make_member(db, account, phones=[])
     duplicate = make_member(db, account, phones=[{"number": "not-an-array"}])
-    response = client.post(f"/api/members/{survivor.id}/merge", headers=auth_headers, json={
-        "duplicate_id": duplicate.id, **member_merge_versions(survivor, duplicate),
+    duplicate_id = duplicate.id
+    response = asgi_client.post(f"/api/members/{survivor.id}/merge", headers=auth_headers, json={
+        "duplicate_id": duplicate_id, **member_merge_versions(survivor, duplicate),
     })
     assert response.status_code == 422
-    assert db.session.get(models.AccountMember, duplicate.id) is not None
+    assert db.session.get(models.AccountMember, duplicate_id) is not None
 
 
-def test_member_merge_moves_one_way_google_contact_link(client, auth_headers, db, test_user):
+def test_member_merge_moves_one_way_google_contact_link(asgi_client, auth_headers, db, test_user):
     account = make_account(db)
     survivor, duplicate = make_member(db, account), make_member(db, account)
     contact = models.GoogleContact(user_id=test_user.id, google_resource_name="people/oneway")
     db.session.add(contact)
     db.session.flush()
     duplicate.google_contact_id = contact.id
+    survivor_id, contact_id = survivor.id, contact.id
     db.session.commit()
-    response = client.post(f"/api/members/{survivor.id}/merge", headers=auth_headers, json={
+    response = asgi_client.post(f"/api/members/{survivor_id}/merge", headers=auth_headers, json={
         "duplicate_id": duplicate.id, **member_merge_versions(survivor, duplicate),
     })
     assert response.status_code == 200
     db.session.expire_all()
-    assert survivor.google_contact_id == contact.id
-    assert contact.matched_member_id == survivor.id
+    assert db.session.get(models.AccountMember, survivor_id).google_contact_id == contact_id
+    assert db.session.get(models.GoogleContact, contact_id).matched_member_id == survivor_id
 
 
 @pytest.mark.parametrize("kind", ["account", "member"])
@@ -647,11 +672,12 @@ def test_account_and_member_merges_use_compatible_lock_order(asgi_app, auth_head
     {}, {"duplicate_id": True}, {"duplicate_id": "no"}, {"duplicate_id": 0},
     {"duplicate_id": 1, "overrides": {"phones": []}},
 ])
-def test_member_merge_rejects_invalid_payload_without_mutation(client, auth_headers, db, body):
+def test_member_merge_rejects_invalid_payload_without_mutation(asgi_client, auth_headers, db, body):
     survivor = make_member(db, make_account(db))
+    survivor_id = survivor.id
     body = {
         "survivor_version": survivor.version, "duplicate_version": 1, **body,
     }
-    response = client.post(f"/api/members/{survivor.id}/merge", headers=auth_headers, json=body)
+    response = asgi_client.post(f"/api/members/{survivor_id}/merge", headers=auth_headers, json=body)
     assert response.status_code == 422
-    assert db.session.get(models.AccountMember, survivor.id) is not None
+    assert db.session.get(models.AccountMember, survivor_id) is not None

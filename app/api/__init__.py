@@ -62,9 +62,7 @@ api_bp.register_blueprint(google_contacts_bp)
 from .places import places_bp
 api_bp.register_blueprint(places_bp)
 
-# Account Members (personal insureds + commercial contacts)
-from .account_members import member_bp
-api_bp.register_blueprint(member_bp)
+# Account Members (personal insureds + commercial contacts) are now served natively by FastAPI (app/routers/members.py)
 
 # Social content library and post drafts
 from .social_content import social_content_bp

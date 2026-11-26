@@ -1,3 +1,9 @@
+"""DEPRECATED(modernization): Superseded by FastAPI router ``app/routers/members.py``
+and ``app/services/crm/member_crm_service.py`` (Track A Slice A4b).
+
+Unregistered from ``app/api/__init__.py``; kept temporarily for reference until final Flask removal.
+"""
+
 """
 Account Members API — CRUD for account-scoped Member links.
 
